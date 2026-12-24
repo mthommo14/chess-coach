@@ -374,14 +374,15 @@ export const isMyAiMove = ({ subject, line, side }: Board): boolean =>
 const TAB = 30;
 
 /** What tells a board of a note from the others: its own name, its words when they are few, or what is said of the position. */
-function noteBoardName({ name, answer, text, verdict }: NoteBoard, title: string, all: readonly NoteBoard[]): string | null {
+function noteBoardName({ name, answer, text, verdict }: NoteBoard, { id, title, boards: all }: Pick<Note, 'id' | 'title' | 'boards'>): string | null {
   if (name || all.length < 2) return name;
   if (answer) return 'A move to find';
-  // An opening's own moves are called like the note.
-  if (text === title) return 'How it begins';
+  // The moves of an opening and those of a famous game are called like the note.
+  if (text === title) return id.startsWith('games/') ? 'The whole game' : 'How it begins';
   const words = text.replace(/\.$/, '');
   if (words.length <= TAB) return words || null;
-  if (verdict && all.filter((one) => one.verdict === verdict).length === 1) return verdict;
+  // That a move is allowed is only what the note is checked by.
+  if (verdict && !/ is allowed$/.test(verdict) && all.filter((one) => one.verdict === verdict).length === 1) return verdict;
   const start = /"(.+?)"/.exec(words)?.[1] ?? words.split(/[,:.] /)[0]!;
   return start.length <= TAB ? start : null;
 }
@@ -396,7 +397,7 @@ export const noteBoards = (newId: () => string, note: Pick<Note, 'id' | 'title' 
     return newBoard(
       newId(),
       { kind: 'note', id: note.id, title: note.title, at, answer: one.answer, question: one.question, tries: 0, verdict: one.verdict, text: one.text, after: one.answer && one.moves[0]?.uci === one.answer.uci ? one.moves.slice(1) : [] },
-      { name: noteBoardName(one, note.title, note.boards), line: note.id.startsWith('openings/') ? { ...line, cursor: line.moves.length } : line, side: one.orientation, orientation: one.orientation },
+      { name: noteBoardName(one, note), line: note.id.startsWith('openings/') ? { ...line, cursor: line.moves.length } : line, side: one.orientation, orientation: one.orientation },
     );
   });
 

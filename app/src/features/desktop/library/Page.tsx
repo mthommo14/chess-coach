@@ -133,7 +133,7 @@ export function WithContents({ label, chapters, children }: { readonly label: st
             </button>
           ))}
         </nav>
-        {children}
+        <div>{children}</div>
       </div>
     </div>
   );
@@ -196,16 +196,20 @@ export function Rows({ label, rows, onPoint }: {
 /** What there is to read or to learn, two or three beside one another: a board one can recognise, a name, and two lines about it. */
 export function Entries({ label, entries, onPoint }: {
   readonly label: string;
-  /** One without a position has a sheet with a sign in its place, and that of a page of words when it says none. */
+  /**
+   * One without a position has a sheet with a sign in its place, and that of a page of words when it says none. Where no
+   * one has a position or a sign there are only words.
+   */
   readonly entries: readonly (RowProps & { readonly id: string; readonly icon?: IconName })[];
   readonly onPoint?: (id: string) => void;
 }) {
   const { list, stop } = useList(entries, onPoint);
+  const pictured = entries.some((one) => one.fen || one.icon);
   return (
     <div className="entries" role="group" aria-label={label} {...list}>
       {entries.map((one, index) => (
         <button key={one.id} type="button" className={`item${one.current ? ' on' : ''}`} data-thread={one.color ?? undefined} data-ahead={one.ahead} aria-label={one.label} aria-current={one.current || undefined} onClick={one.onClick} {...stop(index)}>
-          {one.fen ? <SmallBoard size={56} fen={one.fen} flip={one.flip} /> : <span className="no-picture"><Icon name={one.icon ?? 'book-open'} /></span>}
+          {one.fen ? <SmallBoard size={56} fen={one.fen} flip={one.flip} /> : pictured ? <span className="no-picture"><Icon name={one.icon ?? 'book-open'} /></span> : null}
           <span className="grow">
             <b>{one.title}</b>
             {one.detail ? <small>{one.detail}</small> : null}

@@ -94,12 +94,30 @@ test('a lesson has its lines with what is known of each', () => {
   expect(html).not.toContain('Its puzzles');
 });
 
-test('the encyclopedia asks for everyday words, and a topic says which notes are above the player', () => {
-  expect(page('encyclopedia')).toContain('4 notes on the game.');
+test('the encyclopedia asks for everyday words, and has its topics beside every page of it', () => {
+  expect(page('encyclopedia')).toContain('Search 4 notes in your own words');
   expect(page('encyclopedia', '?castle')).toContain('value="castle"');
+  for (const at of [null, 'openings', VIENNA.id]) expect(page('encyclopedia', at)).toContain('>Tactics<small>1</small></button>');
+  expect(page('encyclopedia', 'openings')).toMatch(/aria-current="page"[^>]*>Openings/);
+});
+
+test('a topic says who its notes are for, from what one begins with to what is hardest', () => {
+  provide('encyclopedia', { ...book, topics: [{ id: 'openings', title: 'Openings', about: 'Ideas.', notes: [VIENNA, note('openings/principles', 'Opening principles')] }] });
   const html = page('encyclopedia', 'openings');
-  expect(html).toContain('The Vienna Game');
-  expect(html).toContain('<span class="end">Club</span>');
+  expect(html.indexOf('To begin with')).toBeGreaterThan(0);
+  expect(html.indexOf('For club players')).toBeGreaterThan(html.indexOf('To begin with'));
+  provide('encyclopedia', book);
+  // Where all of them are for the same players there is nothing to tell apart.
+  expect(page('encyclopedia', 'openings')).not.toContain('For club players');
+});
+
+test('the encyclopedia begins with what the player meets', () => {
+  const met = { opening: 'Vienna Game: Falkbeer Variation', yours: true, outcome: 'won', opponent: 'Alex', players: null, color: 'white', board: null };
+  provide('games:newest', { games: [{ ...met, id: 'g1' }, { ...met, id: 'g2', outcome: 'lost' }] });
+  expect(page('encyclopedia')).toMatch(/Openings you meet.*The Vienna Game.*In 2 of your last 2 games/);
+  provide(`note:${VIENNA.id}`, { ...VIENNA, text: 'One.', practise: null, boards: [], game: null, opening: null, related: [], puzzles: [], lessons: [] });
+  const html = page('encyclopedia', VIENNA.id);
+  for (const words of ['Seen in your games', 'In 2 of your last 2 games: 1 won and 1 lost.', 'Beat Alex', 'Lost to Alex']) expect(html).toContain(words);
 });
 
 test('a note without a board is not taught on one, and says what goes with it', () => {
@@ -107,7 +125,21 @@ test('a note without a board is not taught on one, and says what goes with it', 
   provide(`note:${FORKS.id}`, whole({ has_board: false }));
   const plain = page('encyclopedia', FORKS.id);
   expect(plain).not.toContain('Teach me this');
-  for (const words of ['<p>One.</p><p>Two.</p>', 'Goes with it', '798,143', 'Everything', '>Tactics</button>']) expect(plain).toContain(words);
+  // The first sentence says what it is, and stands out.
+  expect(plain).toMatch(/class="opens"><div class="words"><p>One\.<\/p><\/div><\/div><div class="words"><p>Two\.<\/p>/);
+  for (const words of ['Goes with it', '10 puzzles: Fork', '798,143']) expect(plain).toContain(words);
   provide(`note:${FORKS.id}`, whole({ boards: [{ start_fen: START_FEN, moves: [], orientation: 'white', verdict: null, answer: null, name: null, question: null, text: '' }] }));
   expect(page('encyclopedia', FORKS.id)).toContain('Teach me this');
+});
+
+test('a figure of a note has its moves, and never the move that is to be found on it', () => {
+  const board = { start_fen: START_FEN, moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }], orientation: 'white', verdict: 'About equal', answer: null, name: null, question: null, text: 'Both take a share of the centre.' };
+  const whole = { ...FORKS, text: 'One.', practise: null, game: null, opening: null, related: [], puzzles: [], lessons: [] };
+  provide(`note:${FORKS.id}`, { ...whole, boards: [board, { ...board, answer: board.moves[0], question: 'Take the centre.' }] });
+  const html = page('encyclopedia', FORKS.id);
+  const [line, asked] = html.split('class="figure"').slice(1);
+  for (const words of ['<h3>About equal</h3>', 'Both take a share', '<i>1.</i>']) expect(line).toContain(words);
+  expect(line!.match(/<button[^>]*class="move/g)).toHaveLength(2);
+  for (const words of ['A move to find', 'Take the centre.', 'Try it']) expect(asked).toContain(words);
+  expect(asked).not.toMatch(/class="move|Both take|About equal/);
 });

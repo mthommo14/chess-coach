@@ -299,7 +299,7 @@
 @container contents (min-width: 580px) {
   .with-contents > div {
     display: grid;
-    grid-template-columns: clamp(186px, 28%, 232px) minmax(0, 1fr);
+    grid-template-columns: clamp(204px, 28%, 232px) minmax(0, 1fr);
     align-items: start;
   }
   .contents {
@@ -314,6 +314,13 @@
   }
   .contents > button > small {
     margin-left: auto;
+  }
+}
+
+/* The names need all the room there is, and how many there are of each can be seen once it is open. */
+@container contents (min-width: 580px) and (max-width: 719.98px) {
+  .contents > button > small {
+    display: none;
   }
 }
 

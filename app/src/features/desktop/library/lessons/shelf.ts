@@ -181,13 +181,21 @@ export function inPairs(walks: readonly WalkSummary[], lessons: readonly LessonS
   return [...walks.flatMap((walk) => [walk, ...linesOf(walk)]), ...lessons.filter((lesson) => !paired.has(lesson))];
 }
 
-const plain = (name: string) => shortOpening(name.replace(/^The /, '').replace(/, or .*$/, '').replace(/Defence/g, 'Defense')).toLowerCase();
+/** "The Petrov, or Russian Defence" and "Petrov's Defense" are the same. */
+const plain = (name: string) => shortOpening(name.replace(/^The /, '').replace(/, or .*$/, '').replace(/Defence/g, 'Defense')).replace(/'s (?:Opening|Defense)$/, '').toLowerCase();
 
-/** In how many of these games the player had the opening a note is about. */
-export function metIn(title: string, games: readonly Pick<GameSummary, 'opening'>[]): number {
+/** A name that other openings have for a line of theirs too, with the one that a note means by it. */
+const MEANT: Readonly<Record<string, string>> = { berlin: 'ruy lopez' };
+
+/** Those of these games in which the player had the opening a note is about. */
+export function gamesWith<T extends Pick<GameSummary, 'opening'>>(title: string, games: readonly T[]): readonly T[] {
   const name = plain(title);
-  return games.filter(({ opening }) => opening !== null && opening.split(': ').some((part) => plain(part) === name)).length;
+  return games.filter(({ opening }) => {
+    const parts = opening?.split(': ').map(plain) ?? [];
+    return parts.includes(name) && (MEANT[name] ?? parts[0]) === parts[0];
+  });
 }
+export const metIn = (title: string, games: readonly Pick<GameSummary, 'opening'>[]): number => gamesWith(title, games).length;
 
 export interface Offer {
   readonly note: NoteSummary;

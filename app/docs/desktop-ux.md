@@ -309,6 +309,32 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - A motif is shown by the position that explains it in the encyclopedia, and says how many of its puzzles were right the first time.
 - Nothing on the page tells the answer of a puzzle that is not solved: a missed move is named by its game, never by the move.
 
+### Lessons
+
+- The whole path is there at one look: every step a small board, joined to the next by a line.
+  Under it stand its name and "Known", "Next, 10 min" or how long it takes, and a step that is known has a mark on its corner.
+- The page begins with one thing to do.
+  That is the lesson that was left half way, or else the next step of the path, or else a line that is due.
+- A step has a place of its own that says what one can do after it, why it is on the path, its parts and what to read about it.
+- For somebody who has never played, the six pieces are the beginning of the path and stand in a row above it.
+- After the path come openings, endings and ideas: first what was begun, then what the player meets in their games.
+
+### Encyclopedia
+
+- The topics stand at the left on every page of it, and what is open of them at the right.
+  Where there is no room beside the page they are a strip over it, and a note has the page for itself.
+- It begins with what is about this player: the openings they meet, what their path is at, and games to play through, which are others every day.
+- The search goes across all notes from wherever one is, and understands everyday words.
+  What was found stands in the place of the page, and the way back from a note leads to it again.
+- A topic is grouped by who its notes are for, from what one begins with to what is hardest.
+- A note is read as a page of a book: its first sentence is large, a line is about 70 characters wide, and its positions are printed diagrams with their moves beside them (`library/encyclopedia/Figure.tsx`).
+  A diagram flies to the board when it is pressed, and a move lies there for as long as one points at it.
+  The diagram of an opening or of a whole game shows where its moves lead, and any other where they begin.
+- A diagram with a move to find says neither the move nor what comes of it until it is found on the board.
+- "Seen in your games" stands there only when there is a number for it: an opening by its name, and all else by the reason the path gives for it (`library/encyclopedia/mine.ts`).
+- At the end come how to practise it, what goes with it, and the notes before and after it in its topic.
+  Where the moves of a game are from is said last and quietly.
+
 ## The menu, the search and the pages are one shape
 
 The bar grows into the menu, the menu into a page, and both fold back the same way (`shell/fold/`).

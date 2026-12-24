@@ -1,29 +1,35 @@
 // The box to look something up in, and what was found under it. The first thing found is one press of Enter away.
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
-import type { EncyclopediaFound, NoteSummary } from '@/api/types';
 import { formatLine } from '@/features/puzzle/moveText';
 
+import { endOfLine } from '../../coach/moves';
 import { ask, teach } from '../../drive/actions';
 import { Icon } from '../../Icon';
 import { openingName } from '../../shell/find';
 import { isComposing } from '../../shell/keymap';
 import { START_FEN } from '../../store/model';
-import { Blank, Btn, Failed, Field, IconBtn, Skeleton } from '../../ui';
-import { Rows, Section } from '../Page';
+import { Blank, Btn, Failed, Field, IconBtn } from '../../ui';
+import { Coming, Entries, Section } from '../Page';
 import { EXAMPLES, foundWords } from './shelf';
 import type { useFinding } from './useFinding';
 
-interface ForNotes {
-  /** What stands at the right of a note. */
-  readonly endOf: (note: NoteSummary) => string | undefined;
-  /** The note that is on the board. */
-  readonly shown: string | null;
-  readonly onPoint: (note: NoteSummary) => void;
-  readonly onNote: (note: NoteSummary) => void;
+type Finding = Pick<ReturnType<typeof useFinding>, 'words' | 'answer' | 'failed' | 'type' | 'again'>;
+
+/** What was found among the notes, as the page around it opens them. */
+interface Notes {
+  readonly entries: Parameters<typeof Entries>[0]['entries'];
+  readonly onPoint: (id: string) => void;
 }
 
-export function Finder({ finding, label, ...notes }: ForNotes & { readonly finding: ReturnType<typeof useFinding>; readonly label: string }) {
+/** `children` is what the page has while nothing is looked up. */
+export function Finder({ finding, label, examples = false, children, ...notes }: Notes & {
+  readonly finding: Finding;
+  readonly label: string;
+  /** Says in which words one can ask. */
+  readonly examples?: boolean;
+  readonly children?: ReactNode;
+}) {
   const { words, answer, failed, type, again } = finding;
   const root = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLInputElement>(null);
@@ -58,43 +64,46 @@ export function Finder({ finding, label, ...notes }: ForNotes & { readonly findi
     box.current?.focus();
   };
   return (
-    <div ref={root} className="lookup">
-      <Field
-        ref={box}
-        label={label}
-        bare
-        role="searchbox"
-        enterKeyHint="search"
-        placeholder={label}
-        maxLength={200}
-        value={words}
-        onChange={(event) => write(event.target.value)}
-        onKeyDown={onKeyDown}
-        action={about ? <IconBtn icon="x" label="Clear" onClick={() => put('')} /> : <span className="glass"><Icon name="search" size={18} /></span>}
-      />
-      {about ? null : (
-        <p className="examples">
-          Such as{' '}
-          {EXAMPLES.map((example, index) => (
-            <span key={example}>
-              {index === EXAMPLES.length - 1 ? 'or ' : ''}
-              <button type="button" onClick={() => put(example)}>{example}</button>
-              {index < EXAMPLES.length - 1 ? ', ' : '.'}
-            </span>
-          ))}
-        </p>
-      )}
-      <span className="sr-only" role="status">{about && answer ? foundWords(answer.data) : ''}</span>
-      {about === '' ? null : (
-        <div className="results">
-          {failed ? <Failed onRetry={again}>The encyclopedia did not answer.</Failed> : answer ? <Found found={answer.data} about={answer.words} {...notes} /> : <Skeleton label="Looking it up" rows={3} />}
-        </div>
-      )}
-    </div>
+    <>
+      <div ref={root} className="lookup">
+        <Field
+          ref={box}
+          label={label}
+          bare
+          role="searchbox"
+          enterKeyHint="search"
+          placeholder={label}
+          maxLength={200}
+          value={words}
+          onChange={(event) => write(event.target.value)}
+          onKeyDown={onKeyDown}
+          action={about ? <IconBtn icon="x" label="Clear" onClick={() => put('')} /> : <span className="glass"><Icon name="search" size={18} /></span>}
+        />
+        {about || !examples ? null : (
+          <p className="examples">
+            Such as{' '}
+            {EXAMPLES.map((example, index) => (
+              <span key={example}>
+                {index === EXAMPLES.length - 1 ? 'or ' : ''}
+                <button type="button" onClick={() => put(example)}>{example}</button>
+                {index < EXAMPLES.length - 1 ? ', ' : '.'}
+              </span>
+            ))}
+          </p>
+        )}
+        <span className="sr-only" role="status">{about && answer ? foundWords(answer.data) : ''}</span>
+        {about === '' ? null : (
+          <div className="results">
+            {failed ? <Failed onRetry={again}>The encyclopedia did not answer.</Failed> : answer ? <Found found={answer.data} about={answer.words} {...notes} /> : <Coming what="entries" count={4} label="Looking it up" />}
+          </div>
+        )}
+      </div>
+      {about ? null : children}
+    </>
   );
 }
 
-function Found({ found: { notes, openings }, about, endOf, shown, onPoint, onNote }: ForNotes & { readonly found: EncyclopediaFound; readonly about: string }) {
+function Found({ found: { notes, openings }, about, entries, onPoint }: Notes & { readonly found: NonNullable<Finding['answer']>['data']; readonly about: string }) {
   if (notes.length + openings.length === 0) {
     return (
       <Blank
@@ -110,20 +119,14 @@ function Found({ found: { notes, openings }, about, endOf, shown, onPoint, onNot
   }
   return (
     <>
-      {notes.length > 0 ? (
-        <Rows
-          label="What was found"
-          rows={notes.map((note) => ({ id: note.id, title: note.title, detail: note.about, end: endOf(note), current: note.id === shown, onClick: () => onNote(note) }))}
-          onPoint={(id) => onPoint(notes.find((note) => note.id === id)!)}
-        />
-      ) : null}
+      {entries.length > 0 ? <Entries label="What was found" entries={entries} onPoint={onPoint} /> : null}
       {openings.length > 0 ? (
         <Section title="Openings to learn">
-          <Rows
+          <Entries
             label="Openings to learn"
-            rows={openings.map(({ name, moves }) => {
+            entries={openings.map(({ name, moves }) => {
               const { short, family } = openingName(name);
-              return { id: name, title: short, detail: formatLine(START_FEN, moves), label: `${short}${family ? `, ${family}` : ''}`, onClick: () => teach({ opening: name }, short) };
+              return { id: name, title: short, detail: formatLine(START_FEN, moves), fen: endOfLine({ start: START_FEN, moves }), label: `${short}${family ? `, ${family}` : ''}`, onClick: () => teach({ opening: name }, short) };
             })}
           />
         </Section>
