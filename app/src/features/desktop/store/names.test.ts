@@ -40,6 +40,8 @@ describe('names', () => {
     });
 
     test('become those of the line that the board shows instead', () => {
+      // The name speaks of 2.Bc4 as well, but the board was laid for the other.
+      expect(boardNames([shows(laid('a', "Stockfish's 2.Nf3 in place of 2.Bc4", 'g1f3 b8c6'), '2.Bc4 loses a pawn', 'f1c4')])).toEqual(['2.Bc4 loses a pawn']);
       const board = laid('a', "Stockfish's 2.Nf3", 'g1f3 b8c6');
       expect(boardNames([shows(board, 'The game with 2.Bc4', 'f1c4 b8c6')])).toEqual(['The game with 2.Bc4']);
       expect(boardNames([laid('a', "Stockfish's 2.Nf3", 'f1c4 b8c6')])).toEqual(['2.Bc4']);

@@ -94,15 +94,20 @@ const namesOn = (way: ReturnType<typeof wayOf>): readonly string[] => way.moves.
 
 /**
  * The name that a board was given. One that speaks of a move is only true while the board shows that move: where it has
- * another one in that place, or another position altogether, it is called by what it shows. "12.Qe2 in place of 12.Be2" is
- * true with either of the two.
+ * another one in that place, or another position altogether, it is called by what it shows. Where a name speaks of two, as
+ * "12.Qe2 in place of 12.Be2" does, it is about the one that the board was laid for.
  */
 function givenName(board: Board): string | null {
   const { name, show, line } = board;
   const spoken = movesIn(name ?? '');
   if (spoken.length === 0) return name;
   const way = namesOn(wayOf(board));
-  const isOther = ({ at, san }: (typeof spoken)[number]) => spoken.some((one) => one.at === at) && !spoken.some((one) => one.at === at && one.san === san);
+  const laid = namesOn(line).flatMap(movesIn);
+  const isOther = ({ at, san }: (typeof spoken)[number]) => {
+    const there = spoken.filter((one) => one.at === at);
+    const own = there.filter((one) => laid.some((move) => move.at === at && move.san === one.san));
+    return there.length > 0 && !(own.length > 0 ? own : there).some((one) => one.san === san);
+  };
   if (!way.flatMap(movesIn).some(isOther) && !(show && placeIn(line, show.start) === -1)) return name;
   return show ? laidName(show.title) || showName(show, 1) || name : way[0]!;
 }
