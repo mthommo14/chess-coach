@@ -2,6 +2,13 @@
    how the game went. It lies beside the board, over the talk, beside the small board of a phone or in its one sheet, so it
    goes by the room that it has itself. */
 
+/* How far in everything begins. Over the talk it is as wide as that, and begins where that does. */
+:is(.score, .sheet) {
+  --in: 14px;
+}
+.score[data-over] {
+  --in: 20px;
+}
 .score-in {
   display: flex;
   flex: 1;
@@ -19,7 +26,7 @@
   align-items: flex-start;
   height: auto;
   min-height: 44px;
-  padding-left: 14px;
+  padding-left: var(--in);
 }
 .score > .head > .named {
   padding: 12px 0 4px;
@@ -39,7 +46,7 @@
 /* ---------- the two sides ---------- */
 
 .score-in > .side-line {
-  padding: 0 14px;
+  padding: 0 var(--in);
 }
 
 /* ---------- the moves ---------- */
@@ -53,7 +60,7 @@
   min-height: 0;
   /* Nothing is seen in what is left under the last whole row (coach/MoveRows.tsx). */
   --foot: calc(100% - var(--rest, 0px));
-  padding: 6px 8px calc(6px + var(--rest, 0px));
+  padding: 6px calc(var(--in) - 6px) calc(6px + var(--rest, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
   /* The move on the board has one more row in sight before it and after it, and the list comes to rest with a whole row at its top. */
@@ -141,7 +148,7 @@
   font-weight: 560;
 }
 .moves.empty {
-  padding: 10px 14px;
+  padding: 10px var(--in);
   color: var(--ink-2);
   font: var(--t-small);
 }
@@ -152,7 +159,7 @@
    name and the moves over it stay where they are. */
 .stockfish {
   min-height: calc(38px + 20px * var(--lines, 1));
-  padding: 8px 14px 10px;
+  padding: 8px var(--in) 10px;
   color: var(--ink-2);
   font: var(--t-small);
 }
@@ -191,7 +198,7 @@
 
 .course {
   height: 88px;
-  padding: 0 14px 14px;
+  padding: 0 var(--in) 14px;
 }
 .graph {
   position: relative;
@@ -277,7 +284,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  padding: 2px 14px 10px;
+  padding: 2px var(--in) 10px;
 }
 .about-it > .count {
   color: var(--ink-2);
@@ -337,14 +344,14 @@
   flex: 1 0 calc(var(--kept) * var(--row) + 12px);
 }
 .the-set > .count {
-  padding: 2px 14px 0;
+  padding: 2px var(--in) 0;
   color: var(--ink-2);
   font: var(--t-small);
 }
 .tally {
   flex: 0 1 auto;
   min-height: 0;
-  padding: 6px 8px 8px;
+  padding: 6px calc(var(--in) - 6px) 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding: 40px 0;
@@ -494,7 +501,7 @@
     align-items: center;
     justify-content: space-between;
     min-height: 0;
-    padding: 0 16px 10px 14px;
+    padding: 0 var(--in) 10px;
   }
   .stockfish > .btn {
     margin-top: 0;
