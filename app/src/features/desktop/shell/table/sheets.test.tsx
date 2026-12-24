@@ -161,6 +161,27 @@ test('an edge is under the hand that pulls it, and is only kept when it is let g
   expect(kept.get().talk.w).toBeNull();
 });
 
+test('a sheet that is pulled so narrow that it goes comes back when the hand turns round, and goes for good when it is let go', () => {
+  const from = lies('talk');
+  const grip = find('.grip');
+  const away = () => sheet('talk').hasAttribute('data-away');
+  const go = (x: number) => {
+    hand('pointermove', x, 400, 100);
+    frame();
+  };
+  pull(grip, [from.x - 10, 400], [from.x + 300, 400]);
+  expect(away()).toBe(true);
+  expect(kept.get()).toEqual(UNMOVED);
+  go(from.x + 40);
+  expect(away()).toBe(false);
+  expect(Math.abs(place(sheet('talk'))[0]! - (from.x + 50))).toBeLessThanOrEqual(1);
+  go(from.x + 320);
+  hand('pointerup', from.x + 320, 400);
+  expect(away()).toBe(true);
+  // Brought back it is as wide as is best.
+  expect(kept.get().talk).toEqual({ ...UNMOVED.talk, open: false });
+});
+
 test('the arrow keys pull it as well, and Enter gives the best size', () => {
   const from = lies('talk');
   const grip = find('.grip');

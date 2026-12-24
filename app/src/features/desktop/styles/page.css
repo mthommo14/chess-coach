@@ -137,6 +137,10 @@
 .grip:is(:focus-visible, [data-held])::after {
   opacity: 0.8;
 }
+/* Its sheet has gone from under it, and the hand can still bring that back. */
+[data-pulls='gone'] .grip[data-held]::after {
+  opacity: 0;
+}
 .tongue {
   border-radius: 0 8px 8px 0;
   box-shadow: var(--shadow-sheet);

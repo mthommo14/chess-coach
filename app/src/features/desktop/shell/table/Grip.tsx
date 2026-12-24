@@ -15,24 +15,26 @@ export function Grip({ of: name, size, flat }: { readonly of: SheetName; /** How
     const plan = table.plan();
     if (!plan) return null;
     const before = kept.get();
-    let now = { moved: before, gone: false };
-    let { stacked } = plan;
+    let now = before;
+    let [stacked, gone] = [plan.stacked, false];
     // The board is only stretched meanwhile (stage.css).
     document.documentElement.dataset.pulls = 'edge';
     return {
       cursor: isFlat(name, plan) ? 'ns-resize' : 'ew-resize',
       to: (by) => {
-        now = pulled(name, by, plan, before, table.draft);
-        if (now.gone) return false;
-        const draft = table.draft(now.moved);
+        const next = pulled(name, by, plan, before, table.draft);
+        // Pulled too narrow it goes, and comes back with a hand that turns round.
+        now = next.gone ? withSheet(next.moved, name, false) : next.moved;
+        const draft = table.draft(now);
         // Where a list that is pulled wide leaves no room for both sheets beside the board, one goes over the other.
-        table.lay(draft, draft.stacked === stacked ? 'along' : 'travel');
-        ({ stacked } = draft);
+        table.lay(draft, draft.stacked === stacked && next.gone === gone ? 'along' : 'travel');
+        [stacked, gone] = [draft.stacked, next.gone];
+        document.documentElement.dataset.pulls = gone ? 'gone' : 'edge';
         return true;
       },
       end: (done) => {
         delete document.documentElement.dataset.pulls;
-        table.release(() => done && kept.set(now.gone ? withSheet(now.moved, name, false) : now.moved));
+        table.release(() => done && kept.set(now));
       },
     };
   });
