@@ -20,7 +20,7 @@ import { holdOf, planOf, type Lying } from '../geometry';
 import { useOver } from '../over';
 import { usePage } from '../page';
 import type { LibraryView } from '../store/model';
-import { titleOf } from '../store/names';
+import { sheetName, titleOf } from '../store/names';
 import { usePick, usePickSame } from '../store/pick';
 import { wayBack } from '../store/status';
 import { activeThread, boardOnShow, isLooking, pairOf, tintOf } from '../store/threads';
