@@ -80,7 +80,7 @@ const startedOn = (fen: string): readonly Start[] => [
 export const startsFor = (board: Board): readonly Start[] => (hasBegun(board) ? startedOn(playFen(board)) : STARTS);
 
 export const LEVELS: readonly { readonly level: LevelName; readonly piece: 'P' | 'N' | 'R' | 'Q'; readonly label: string }[] = [
-  { level: 'new', piece: 'P', label: 'I only just learned them' },
+  { level: 'new', piece: 'P', label: 'I only just learned the rules' },
   { level: 'beginner', piece: 'N', label: 'A few games' },
   { level: 'club', piece: 'R', label: 'I play every week' },
   { level: 'strong', piece: 'Q', label: 'I play in tournaments' },
