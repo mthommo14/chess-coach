@@ -10,6 +10,7 @@ MOST_LOST must be one that the book itself calls wrong (`bad`), and the end must
 (`verdict`). Anything else stops the command, so that no contradiction gets on the shelf.
 """
 
+import html
 import html.parser
 import json
 import re
@@ -130,7 +131,87 @@ def _gutenberg(files: list[bytes]) -> Text:
     return page.out
 
 
-READERS: dict[str, Callable[[list[bytes]], Text]] = {"gutenberg": _gutenberg}
+def _typed(files: list[bytes], headings: bool = True) -> Text:
+    """A text without marks: a blank line ends a paragraph, unless the sentence goes on after it, as at the end of a
+    page. A number alone is the number of a page, and a few words in capitals are a heading."""
+    out = Text()
+    begun = ""  # a paragraph that has not come to its end
+    for block in re.split(r"\n\s*\n", b"\n\n".join(files).decode("utf-8").replace("\r", "").replace("\f", "\n\n")):
+        words = " ".join(block.split())
+        if not words or re.fullmatch(r"\W*\d+\W*", words):
+            continue
+        if begun and words[0].islower():
+            words = f"{begun} {words}"
+        elif begun:
+            out.add(begun)
+        words = re.sub(r"(?<=[a-z])- (?=[a-z])", "", words)  # a word that was broken at the end of a line
+        begun = ""
+        if headings and words.isupper() and 6 < len(words) < 80 and not re.search(r"\d", words):
+            out.head(_title(words))
+        if re.search(r"[.!?:;\"')]$", words) or words.isupper():
+            out.add(words)
+        else:
+            begun = words
+    out.add(begun)
+    return out
+
+
+def _scan(files: list[bytes]) -> Text:
+    """What a machine read off the pages of a book. Its capitals are as often stains as headings, and its moves have
+    a long dash."""
+    text = b"\n\n".join(files).decode("utf-8")
+    text = re.sub(r"(?<=\b[KQRBP])\s*\N{EM DASH}\s*(?=[KQRB])|(?<=\bKt)\s*\N{EM DASH}\s*(?=[KQRB])", "-", text)
+    text = re.sub(r"(?<=[a-z)]) +([;:!?])", r"\1", text)
+    return _typed([text.encode()], headings=False)
+
+
+_LINK = re.compile(r"\[\[(?:[^\[\]|]*\|)?([^\[\]|]*)\]\]")
+_PICTURE = re.compile(r"\[\[(?:File|Image|Category):(?:[^\[\]]|\[\[[^\[\]]*\]\])*\]\]", re.IGNORECASE)
+
+
+def _template(found: re.Match) -> str:
+    """What a reader sees of a {{template}}: nothing, except where it only holds words."""
+    name, *given = [part.strip() for part in found[1].split("|")]
+    name = name.lower()
+    if name in ("circa", "c."):
+        return f"about {given[0]}" if given else "about"
+    if name == "convert" and len(given) > 1:
+        return f"{given[0]} {given[1]}"
+    if name in ("ill", "interlanguage link", "langx") and given:
+        return given[0] if name != "langx" else given[-1]
+    if name in ("lang", "transl", "transliteration", "nowrap", "chessgloss", "chessprobgloss") and given:
+        return given[-1]
+    return {"snd": " - ", "spnd": " - ", "spaced ndash": " - ", "nbsp": " "}.get(name, "")
+
+
+def _wiki(files: list[bytes]) -> Text:
+    """The words of a Wikipedia page, without notes, tables, pictures and boxes."""
+    text = b"\n\n".join(files).decode("utf-8")
+    text = re.sub(r"<!--.*?-->|<ref[^>/]*/>|<ref[^>]*>.*?</ref>|<gallery.*?</gallery>", "", text, flags=re.DOTALL)
+    while (less := re.sub(r"\{\{([^{}]*)\}\}", _template, text)) != text:
+        text = less
+    while (less := re.sub(r"\{\|(?:(?!\{\|).)*?\|\}", "", text, flags=re.DOTALL)) != text:
+        text = less
+    text = _LINK.sub(r"\1", _PICTURE.sub("", text))
+    text = re.sub(r"\[https?://\S+ ([^\]]*)\]", r"\1", text)
+    text = html.unescape(re.sub(r"'{2,}|</?[a-zA-Z][^>]*>", "", text))
+    out = Text()
+    for line in text.splitlines():
+        line = line.lstrip(":; ")
+        words = " ".join(re.sub(r"\(\W*\)", "", line).split())
+        if heading := re.fullmatch(r"=+ ?(.*?) ?=+", words):
+            out.head(heading[1])
+        elif words:
+            out.add(words)
+    return out
+
+
+READERS: dict[str, Callable[[list[bytes]], Text]] = {
+    "gutenberg": _gutenberg,
+    "typed": _typed,
+    "scan": _scan,
+    "wiki": _wiki,
+}
 
 
 @cache
@@ -171,6 +252,9 @@ def chosen() -> dict[str, list[Choice]]:
         ]
         for source, choices in found.items()
     }
+
+
+_TODAYS = re.compile(r"\b\d+\.(?:\.\.)? ?(?:[KQRBN]?[a-h]?x?[a-h][1-8]|O-O|0-0)")  # a move as we write it
 
 
 def _place(text: str, words: str, start: int = 0) -> int:
@@ -215,12 +299,12 @@ def cut(source: Source, choice: Choice, name: str, look: "Look | None") -> Passa
             text = f"Position: {first.fen()}\n{text}"
     else:
         text = moves.names(_say(choice, text))
-        if left := moves.MOVE.search(text) or moves.LEFT.search(text):
+        if left := moves.MOVE.search(text) or moves.LEFT.search(text) or _TODAYS.search(text):
             raise WrongError(f"it has moves and no board: {left[0]!r}")
     text = _tidy(text)
     if len(text.split()) < FEWEST_WORDS:
         raise WrongError(f"only {len(text.split())} words")
-    path = " > ".join(filter(None, (source.title, head)))
+    path = " > ".join(dict.fromkeys(filter(None, (source.title, head))))
     made = Passage(f"{source.kind}:{source.id}/{number}#{name}", source.id, source.kind, choice.title, path, text,
                    choice.level, key, checked, source.credit)  # fmt: skip
     if wrong := passages.problem(made):
@@ -245,8 +329,10 @@ def diagrams() -> dict[str, dict[str, str]]:
 
 def _tidy(text: str) -> str:
     text = text.replace("_", "").replace("\N{EM DASH}", " - ").replace("\N{EN DASH}", "-")
-    text = re.sub(r"\[\w{1,3}\]", "", text)  # the mark of a footnote
-    return "\n".join(" ".join(line.split()) for line in text.splitlines() if line.strip())
+    text = re.sub(r"\[(?:\d{1,3}|[A-Z])\]", "", text)  # the mark of a footnote
+    return "\n".join(
+        " ".join(line.split()) for line in text.splitlines() if not re.fullmatch(r"\s*(?:[IVXL]+\.)?\s*", line)
+    )
 
 
 # ---------- Stockfish ----------

@@ -158,6 +158,57 @@ def test_a_move_called_bad_must_be_bad(book):
 def test_moves_without_a_board_are_never_passed_on(book):
     with pytest.raises(WrongError, match="moves and no board"):
         cut.cut(book, Choice("White keeps", "3 K - B 3.", "x", "beginner"), "0", None)
+    todays = Choice("The rook cuts", "on an open board.", "x", "beginner", say=(("a rook alone", "1.Ra7 alone"),))
+    with pytest.raises(WrongError, match="moves and no board"):
+        cut.cut(book, todays, "0", None)
+
+
+SCAN = """THE  ART  OF  CHESS
+
+The  first  thing  that  a  player  has  to  learn  is  pa-
+tience ;  and  he  will  learn  it  only  by  being
+
+37
+
+beaten  often.
+
+1.  P— K4  Kt—KB3
+
+ENDINGS  WITH  PAWNS
+
+A  king  in  the  middle  is  worth  a  pawn.
+"""
+
+
+def test_a_scan_is_put_together_again():
+    text = cut.READERS["scan"]([SCAN.encode()])
+    assert "learn is patience; and he will learn it only by being beaten often.\n" in text.text
+    assert "1. P-K4 Kt-KB3" in text.text
+    assert not text.heads
+
+
+def test_a_typed_text_has_its_headings_in_capitals():
+    text = cut.READERS["typed"]([SCAN.encode()])
+    assert text.head_of(text.text.index("A king in")) == (2, "Endings with Pawns")
+
+
+WIKI = """{{Infobox person|name=A. Player|born={{birth date|1850|1|2}}}}
+[[File:Player.jpg|thumb|A picture of [[A. Player]]]]
+'''A. Player''' ({{IPA|x}}; born {{circa|1850}}) was a [[Chess master|master]].<ref name="a">A book.</ref>
+{| class="wikitable"
+| 1 || 2
+|}
+== A trip to {{lang|fr|Paris}} ==
+He kept the {{chessgloss|bishop pair}}<ref name="a" /> and said: "I am tired."<!-- when? -->
+"""
+
+
+def test_a_wiki_page_is_read_without_its_notes_boxes_and_tables():
+    text = cut.READERS["wiki"]([WIKI.encode()])
+    assert text.text == (
+        'A. Player (; born about 1850) was a master.\nHe kept the bishop pair and said: "I am tired."\n'
+    )
+    assert text.head_of(len(text.text)) == (1, "A trip to Paris")
 
 
 # ---------- what is in the repository ----------

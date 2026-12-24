@@ -41,6 +41,594 @@
      "sha256": "9ef012bbb24a579e6c0679387ac375998ad50475cd42da1cc0ea12910b0a004c"
     }
    ]
+  },
+  {
+   "id": "lasker-common-sense",
+   "kind": "book",
+   "reader": "scan",
+   "title": "Common Sense in Chess",
+   "author": "Emanuel Lasker (1868-1941)",
+   "year": 1896,
+   "licence": "public domain",
+   "free": "Australia: he gave the lectures in English himself and died in 1941, so it has been free since 1992. The United States: first published in 1896, and this copy says nothing of anything newer. Sure.",
+   "page": "https://archive.org/details/commonsenseinche00laskrich",
+   "good_for": "Attack, defence, weak points and what each piece is worth in an ending, in words, by a world champion.",
+   "beware": "His verdicts on openings are of 1895. He thinks knights must always come out before bishops, and that doubled and isolated pawns hardly matter.",
+   "credit": "Emanuel Lasker, Common Sense in Chess (1896), public domain, from the Internet Archive",
+   "files": [
+    {
+     "name": "commonsenseinche00laskrich_djvu.txt",
+     "url": "https://archive.org/download/commonsenseinche00laskrich/commonsenseinche00laskrich_djvu.txt",
+     "sha256": "c1206485eadbda898133e083f58ebd9e00a05ebcd7396e0fd10acf3ec2ea81dd"
+    }
+   ]
+  },
+  {
+   "id": "penn-maxims",
+   "kind": "book",
+   "reader": "gutenberg",
+   "title": "Maxims and Hints for a Chess Player",
+   "author": "Richard Penn (1784-1863)",
+   "year": 1842,
+   "licence": "public domain",
+   "free": "Australia: he died in 1863. The United States: published in 1842. Sure.",
+   "page": "https://www.gutenberg.org/ebooks/36821",
+   "good_for": "Dry, funny advice on behaviour, excuses, losing, and how to get better.",
+   "beware": "He writes about odds games, which nobody plays now.",
+   "credit": "Richard Penn, Maxims and Hints for a Chess Player (1842), public domain, from Project Gutenberg",
+   "files": [
+    {
+     "name": "36821-h.htm",
+     "url": "https://gutenberg.pglaf.org/3/6/8/2/36821/36821-h/36821-h.htm",
+     "sha256": "a8e5a38dc9c4e986d8f06f33744ef193970fb6cb7b9d1f67d592d751cdd25aca"
+    }
+   ]
+  },
+  {
+   "id": "bird-reminiscences",
+   "kind": "book",
+   "reader": "typed",
+   "title": "Chess History and Reminiscences",
+   "author": "Henry Edward Bird (1829-1908)",
+   "year": 1893,
+   "licence": "public domain",
+   "free": "Australia: he died in 1908. The United States: published in 1893. Sure.",
+   "page": "https://www.gutenberg.org/ebooks/4902",
+   "good_for": "What it was like among the chess players of London from 1844 on, told by one of them.",
+   "beware": "His history of chess before 1800 is out of date, so none of it is used. He has quarrels to settle and thinks highly of himself.",
+   "credit": "Henry Edward Bird, Chess History and Reminiscences (1893), public domain, from Project Gutenberg",
+   "files": [
+    {
+     "name": "4902.txt",
+     "url": "https://gutenberg.pglaf.org/4/9/0/4902/4902.txt",
+     "sha256": "807da730eca35d573925c2d806d3d8b49492b81e4eca71ebc32881284b4d8d53"
+    }
+   ]
+  },
+  {
+   "id": "wiki-philidor",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "François-André Danican Philidor",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Fran%C3%A7ois-Andr%C3%A9_Danican_Philidor",
+   "good_for": "Stories: François-André Danican Philidor.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"François-André Danican Philidor\", version 1388987639, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1388987639.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Fran%C3%A7ois-Andr%C3%A9_Danican_Philidor&action=raw&oldid=1388987639",
+     "sha256": "ac92df1f374d831ed1bb6278560a89ca93e058f0b00eccd1236f7f164f7baeaf"
+    }
+   ]
+  },
+  {
+   "id": "wiki-greco",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Gioachino Greco",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Gioachino_Greco",
+   "good_for": "Stories: Gioachino Greco.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Gioachino Greco\", version 1362381914, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1362381914.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Gioachino_Greco&action=raw&oldid=1362381914",
+     "sha256": "6bd83a089f983e32f968c7393605fa35bf67858fb78353fc1976d974ebfa78fc"
+    }
+   ]
+  },
+  {
+   "id": "wiki-ruy-lopez",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Ruy López de Segura",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Ruy_L%C3%B3pez_de_Segura",
+   "good_for": "Stories: Ruy López de Segura.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Ruy López de Segura\", version 1378600618, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1378600618.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Ruy_L%C3%B3pez_de_Segura&action=raw&oldid=1378600618",
+     "sha256": "2ce60d2798c2a8dc79a97fabd682b07a1c5426d685d59e2da5562e41cd0e1f4e"
+    }
+   ]
+  },
+  {
+   "id": "wiki-anderssen",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Adolf Anderssen",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Adolf_Anderssen",
+   "good_for": "Stories: Adolf Anderssen.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Adolf Anderssen\", version 1388674217, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1388674217.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Adolf_Anderssen&action=raw&oldid=1388674217",
+     "sha256": "72776c82bbc17d55b32609fa0f4dd968cb1dba87e607bbc428116af0e0a764ec"
+    }
+   ]
+  },
+  {
+   "id": "wiki-staunton",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Howard Staunton",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Howard_Staunton",
+   "good_for": "Stories: Howard Staunton.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Howard Staunton\", version 1390727154, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1390727154.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Howard_Staunton&action=raw&oldid=1390727154",
+     "sha256": "71e6ef9a24854f3f06de8d7d78bb85b35587a0cfafc837b7998ee49a43d9f5d1"
+    }
+   ]
+  },
+  {
+   "id": "wiki-labourdonnais",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Louis-Charles Mahé de La Bourdonnais",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Louis-Charles_Mah%C3%A9_de_La_Bourdonnais",
+   "good_for": "Stories: Louis-Charles Mahé de La Bourdonnais.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Louis-Charles Mahé de La Bourdonnais\", version 1363404541, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1363404541.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Louis-Charles_Mah%C3%A9_de_La_Bourdonnais&action=raw&oldid=1363404541",
+     "sha256": "c0dc682eb6914a9ad1350e390e388120e6d1c3e353c4aaf4655cc7c79de0aceb"
+    }
+   ]
+  },
+  {
+   "id": "wiki-blackburne",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Joseph Henry Blackburne",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Joseph_Henry_Blackburne",
+   "good_for": "Stories: Joseph Henry Blackburne.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Joseph Henry Blackburne\", version 1383741944, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1383741944.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Joseph_Henry_Blackburne&action=raw&oldid=1383741944",
+     "sha256": "b21bc1f0a5b9315564faea3b463d2506929fb453f241200cbce407a3f8f16abc"
+    }
+   ]
+  },
+  {
+   "id": "wiki-pillsbury",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Harry Nelson Pillsbury",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Harry_Nelson_Pillsbury",
+   "good_for": "Stories: Harry Nelson Pillsbury.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Harry Nelson Pillsbury\", version 1378256673, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1378256673.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Harry_Nelson_Pillsbury&action=raw&oldid=1378256673",
+     "sha256": "847cec5cfe58c19d808c7f00375781f6d8c52653aa36e77bdaabc632b4122126"
+    }
+   ]
+  },
+  {
+   "id": "wiki-zukertort",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Johannes Zukertort",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Johannes_Zukertort",
+   "good_for": "Stories: Johannes Zukertort.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Johannes Zukertort\", version 1360789167, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1360789167.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Johannes_Zukertort&action=raw&oldid=1360789167",
+     "sha256": "bb026dc0ec45fbb587b37590c3ab97a3cffa484367a5bb5b6384cce215182d7b"
+    }
+   ]
+  },
+  {
+   "id": "wiki-tarrasch",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Siegbert Tarrasch",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Siegbert_Tarrasch",
+   "good_for": "Stories: Siegbert Tarrasch.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Siegbert Tarrasch\", version 1392858519, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1392858519.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Siegbert_Tarrasch&action=raw&oldid=1392858519",
+     "sha256": "1e461a0da8c6c0353e605d9872d51c894ba3713d00b91a092bdd818b203074bb"
+    }
+   ]
+  },
+  {
+   "id": "wiki-rubinstein",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Akiba Rubinstein",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Akiba_Rubinstein",
+   "good_for": "Stories: Akiba Rubinstein.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Akiba Rubinstein\", version 1392186179, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1392186179.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Akiba_Rubinstein&action=raw&oldid=1392186179",
+     "sha256": "a0d904b4766387726b555531564dd2cd114600771fcae2e4bb395dbd086e1f62"
+    }
+   ]
+  },
+  {
+   "id": "wiki-marshall",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Frank Marshall",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Frank_Marshall_%28chess_player%29",
+   "good_for": "Stories: Frank Marshall.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Frank Marshall (chess player)\", version 1389996850, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1389996850.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Frank_Marshall_%28chess_player%29&action=raw&oldid=1389996850",
+     "sha256": "004c0af17243951052e0992240619167806dabdaa79aa6893f0ccfd3f795fef4"
+    }
+   ]
+  },
+  {
+   "id": "wiki-schlechter",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Carl Schlechter",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Carl_Schlechter",
+   "good_for": "Stories: Carl Schlechter.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Carl Schlechter\", version 1368379153, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1368379153.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Carl_Schlechter&action=raw&oldid=1368379153",
+     "sha256": "0603d7922ace4eba0e12cad5dc7e109f7ad86721cb4ee80395e412775696c38a"
+    }
+   ]
+  },
+  {
+   "id": "wiki-sultan-khan",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Sultan Khan",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Sultan_Khan_%28chess_player%29",
+   "good_for": "Stories: Sultan Khan.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Sultan Khan (chess player)\", version 1392181786, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1392181786.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Sultan_Khan_%28chess_player%29&action=raw&oldid=1392181786",
+     "sha256": "85751101ca11f9b904b2d4f53838093962640bcdd4efc6fe7cb835e50639d685"
+    }
+   ]
+  },
+  {
+   "id": "wiki-menchik",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Vera Menchik",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Vera_Menchik",
+   "good_for": "Stories: Vera Menchik.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Vera Menchik\", version 1392727498, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1392727498.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Vera_Menchik&action=raw&oldid=1392727498",
+     "sha256": "784fc2150e1e0ac139bb5630bdd849c7cc5198cad3ab62d92edab5fe3655c599"
+    }
+   ]
+  },
+  {
+   "id": "wiki-bronstein",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "David Bronstein",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/David_Bronstein",
+   "good_for": "Stories: David Bronstein.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"David Bronstein\", version 1392177884, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1392177884.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=David_Bronstein&action=raw&oldid=1392177884",
+     "sha256": "18f006378031b2ea658a0d49e71ed339b094f325db8de59c9f7c6606bfa19526"
+    }
+   ]
+  },
+  {
+   "id": "wiki-korchnoi",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Viktor Korchnoi",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Viktor_Korchnoi",
+   "good_for": "Stories: Viktor Korchnoi.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Viktor Korchnoi\", version 1392182094, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1392182094.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Viktor_Korchnoi&action=raw&oldid=1392182094",
+     "sha256": "6803f8b2f3663a030751c5303617dacef92af9cbfc6468f522a4228a8c4b5baf"
+    }
+   ]
+  },
+  {
+   "id": "wiki-keres",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Paul Keres",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Paul_Keres",
+   "good_for": "Stories: Paul Keres.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Paul Keres\", version 1392181737, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1392181737.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Paul_Keres&action=raw&oldid=1392181737",
+     "sha256": "9d4a5af18ee32f7e5ce13341afa65ed2e16bbe59a8dd9c9182498069ccda18e4"
+    }
+   ]
+  },
+  {
+   "id": "wiki-reti",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Richard Réti",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Richard_R%C3%A9ti",
+   "good_for": "Stories: Richard Réti.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Richard Réti\", version 1377715550, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1377715550.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Richard_R%C3%A9ti&action=raw&oldid=1377715550",
+     "sha256": "824dc85abe4746bbd0ebe5812558278d951fd456d67cab20a793bbe4a68dc76b"
+    }
+   ]
+  },
+  {
+   "id": "wiki-blindfold",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Blindfold chess",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Blindfold_chess",
+   "good_for": "Stories: Blindfold chess.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Blindfold chess\", version 1391283297, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1391283297.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Blindfold_chess&action=raw&oldid=1391283297",
+     "sha256": "ea9e38c13442cdbb369639272d1599a3fb40c3700a7850e830bc0e3f77c1f9eb"
+    }
+   ]
+  },
+  {
+   "id": "wiki-turk",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Mechanical Turk",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Mechanical_Turk",
+   "good_for": "Stories: Mechanical Turk.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Mechanical Turk\", version 1392430080, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1392430080.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Mechanical_Turk&action=raw&oldid=1392430080",
+     "sha256": "0ae1bd5b095c1d0f3d84e3149aac8842898e558f78bf3db8106270fc34a5c321"
+    }
+   ]
+  },
+  {
+   "id": "wiki-lewis",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Lewis chessmen",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Lewis_chessmen",
+   "good_for": "Stories: Lewis chessmen.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Lewis chessmen\", version 1388052496, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1388052496.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Lewis_chessmen&action=raw&oldid=1388052496",
+     "sha256": "4e26cdead8b069e23f5693a8e8f17c3fb563549c8c6e9c8612d4d8f91f537a65"
+    }
+   ]
+  },
+  {
+   "id": "wiki-1972",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "World Chess Championship 1972",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/World_Chess_Championship_1972",
+   "good_for": "Stories: World Chess Championship 1972.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"World Chess Championship 1972\", version 1390719088, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1390719088.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=World_Chess_Championship_1972&action=raw&oldid=1390719088",
+     "sha256": "abb91102f14d97c22ec67af209cdbc5dacf9298f7461659a82a4a9d5ddfa4431"
+    }
+   ]
+  },
+  {
+   "id": "wiki-regence",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "Café de la Régence",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/Caf%C3%A9_de_la_R%C3%A9gence",
+   "good_for": "Stories: Café de la Régence.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"Café de la Régence\", version 1363826645, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1363826645.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=Caf%C3%A9_de_la_R%C3%A9gence&action=raw&oldid=1363826645",
+     "sha256": "93aaa9f967e4783a0fe5f5982c8a5a1e9ec603620245d93d499aec55a95fa81c"
+    }
+   ]
+  },
+  {
+   "id": "wiki-history",
+   "kind": "wiki",
+   "reader": "wiki",
+   "title": "History of chess",
+   "author": "the writers of Wikipedia",
+   "year": 2026,
+   "licence": "Creative Commons Attribution-ShareAlike 4.0",
+   "free": "Free with the name of the page and the licence beside it; what is made from it stays under the same licence. Sure.",
+   "page": "https://en.wikipedia.org/wiki/History_of_chess",
+   "good_for": "How clocks, the strong queen and the sealed move came into chess.",
+   "beware": "Anybody can write in Wikipedia. Its stories are as good as the books they come from, and nobody here opened those.",
+   "credit": "Wikipedia, \"History of chess\", version 1392190042, CC BY-SA 4.0, shortened",
+   "files": [
+    {
+     "name": "1392190042.txt",
+     "url": "https://en.wikipedia.org/w/index.php?title=History_of_chess&action=raw&oldid=1392190042",
+     "sha256": "4f397599f68bfefe6362aed403bef3f50fb244a5a5d19764f67c845e31b13de5"
+    }
+   ]
   }
  ]
 }
