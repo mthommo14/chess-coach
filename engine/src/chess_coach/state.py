@@ -377,7 +377,7 @@ def forget_chats(before: str) -> None:
     """Delete every word of the conversations that were put away before then."""
     with connect() as con:
         gone = [r[0] for r in con.execute("SELECT session_id FROM chat_sessions WHERE deleted_at < ?", (before,))]
-        for table in ("chat_messages", "chat_history", "board_events", "chat_sessions") if gone else ():
+        for table in ("chat_messages", "chat_history", "turn_traces", "board_events", "chat_sessions") if gone else ():
             con.execute(f"DELETE FROM {table} WHERE session_id IN ({_marks(gone)})", gone)
 
 
@@ -878,11 +878,11 @@ def save_walk_place(walk_id: str, place: dict) -> str:
 # Every table a player has, and the order `reset` empties them in: one that points at another comes before it.
 STATE_TABLES = ("puzzle_set_items", "puzzle_sets", "attempts", "chat_sessions", "chat_messages", "chat_history",
                 "model_spend_by", "model_spend", "board_events", "lesson_drills", "lessons", "coach_memory", "jobs",
-                "simulations", "puzzle_mistakes", "player_settings", "walks", "plans")  # fmt: skip
+                "simulations", "puzzle_mistakes", "player_settings", "walks", "plans", "turn_traces")  # fmt: skip
 
 
 # What was said, what it cost, and moves that `coach/walks.py` tells better.
-NOT_SHOWN = ("chat_messages", "chat_history", "model_spend", "model_spend_by", "walks")
+NOT_SHOWN = ("chat_messages", "chat_history", "turn_traces", "model_spend", "model_spend_by", "walks")
 Shown = dict[str, tuple[list[tuple[str, str]], str]]
 _TYPES = {"TEXT": "VARCHAR", "INTEGER": "BIGINT", "REAL": "DOUBLE"}
 

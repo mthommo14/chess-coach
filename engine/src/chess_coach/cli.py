@@ -157,6 +157,18 @@ def _knowledge(args: argparse.Namespace) -> None:
     knowledge.run(args.only, args.endings)
 
 
+def _traces(args: argparse.Namespace) -> None:
+    from chess_coach.coach import trace
+
+    if args.turn is None:
+        for turn in reversed(trace.last(args.last)):
+            print(trace.in_a_line(turn))
+    elif found := trace.read(args.turn):
+        print(trace.in_words(found))
+    else:
+        raise SystemExit(f"There is no turn {args.turn}. `chess-coach traces` lists the last ones.")
+
+
 def _mcp(args: argparse.Namespace) -> None:
     from chess_coach import mcp_server
 
@@ -316,6 +328,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--endings", action="store_true",
                    help="first ask the tablebase which moves keep the result, for the lessons on endings")  # fmt: skip
     p.set_defaults(func=_knowledge)
+
+    p = sub.add_parser("traces", help="how the coach came to its last answers, or to one of them step by step")
+    p.add_argument("turn", nargs="?", type=int, help="the number of one turn, as the list gives it")
+    p.add_argument("--last", type=int, default=20, help="how many turns to list (default 20)")
+    p.set_defaults(func=_traces)
 
     p = sub.add_parser("job", help="run one background job (started by the app and the MCP server)")
     p.add_argument("id")

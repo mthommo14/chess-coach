@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from chess_coach import knowledge, state
-from chess_coach.coach import chat, first, known, openrouter, proof, reread, tools
+from chess_coach.coach import chat, first, known, openrouter, paid, proof, reread, tools
 from tests import world
 from tests.chat_fakes import parse_stream
 
@@ -436,7 +436,7 @@ def test_a_call_without_a_price_is_not_counted_as_free(server):
     client, replies, _ = server
     replies.append(stream({"content": "Hi."}, cost=None))
     ask(client, "Hi")
-    assert state.spent_today() == openrouter.UNPRICED_USD
+    assert state.spent_today() == paid.UNPRICED_USD
 
 
 def test_broken_arguments_go_back_to_the_model(server):

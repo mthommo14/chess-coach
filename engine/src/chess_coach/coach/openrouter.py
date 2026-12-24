@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import re
+import time
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
@@ -25,7 +26,7 @@ import httpx
 from chess_coach import state
 from chess_coach.coach import board as practice
 from chess_coach.coach import first as rules
-from chess_coach.coach import known, proof, ready, reread, tools
+from chess_coach.coach import known, paid, proof, ready, reread, tools, trace
 from chess_coach.coach.first import First
 from chess_coach.coach.messages import (
     AssistantMessage,
@@ -35,10 +36,11 @@ from chess_coach.coach.messages import (
     ToolUseBlock,
     UserMessage,
 )
+from chess_coach.coach.paid import OverBudgetError
 
 log = logging.getLogger("chess_coach.openrouter")
 
-URL = "https://openrouter.ai/api/v1/chat/completions"
+URL = f"{paid.API}/chat/completions"
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1214"
 
 
@@ -62,11 +64,6 @@ MODELS = {
     DEFAULT_MODEL: Terms("relace/prime,fireworks/spot/flex,cloudflare", 0.08, 0.35),
     "qwen/qwen4-35b-a3b": Terms("primeintellect/flex,primeintellect/fp8"),
 }
-# What every provider must agree to, also one that OpenRouter picks itself: a player's games and questions are not kept
-# after the answer, and nobody learns from them.
-PRIVACY = {"zdr": True, "data_collection": "deny"}
-DAILY_USD = 1.0
-UNPRICED_USD = 0.01  # what a call counts as when its price is not reported: unknown is not free
 MAX_ROUNDS = 12  # replies that ask for tools; the last call has its tools off, so a turn always ends in words
 MAX_TOKENS = 6000
 FEW_WORDS = 9
@@ -80,13 +77,6 @@ MORE = re.compile(
 )
 
 
-FOR_THE_APP = ("board", "choices", "play", "watch", "level", "under")  # what the app shows beside the answer
-
-
-class OverBudgetError(RuntimeError):
-    """The day's money for the coach is spent."""
-
-
 def enabled() -> bool:
     return os.environ.get("CHESS_COACH_PROVIDER") == "openrouter"
 
@@ -97,10 +87,6 @@ def model() -> str:
 
 def terms() -> Terms:
     return MODELS.get(model(), Terms())
-
-
-def daily_usd() -> float:
-    return float(os.environ.get("CHESS_COACH_DAILY_USD") or DAILY_USD)
 
 
 def _tools() -> list[dict]:
@@ -129,11 +115,8 @@ class OpenRouterClient:
         self._stop = asyncio.Event()
 
     async def connect(self) -> None:
-        key = os.environ.get("OPENROUTER_API_KEY")
-        if not key:
-            raise RuntimeError("OPENROUTER_API_KEY is not set.")
         self._http = httpx.AsyncClient(
-            headers={"Authorization": f"Bearer {key}"}, timeout=httpx.Timeout(90, connect=10), transport=self._transport
+            headers=paid.headers(), timeout=httpx.Timeout(90, connect=10), transport=self._transport
         )
         self._messages = state.chat_messages(self.session_id)
 
@@ -218,7 +201,7 @@ class OpenRouterClient:
                 text, problem = self._proof(said, last=proofs == MOST_PROOFS)
                 if problem:
                     proofs += 1
-                    self.sent_back.append((said, problem))
+                    self._send_back(said, problem)
                     self._aside = [{"role": "assistant", "content": said}] if said else []
                     self._aside.append({"role": "user", "content": problem})
                     continue
@@ -252,7 +235,7 @@ class OpenRouterClient:
         )  # fmt: skip
         try:
             async with asyncio.timeout(known.PATIENCE):
-                reply = await self._send(body)
+                reply = await self._send(body, "which known question it is")
         except (TimeoutError, httpx.HTTPError) as err:
             log.warning("Nobody said which question it is: %r", err)
             return ""
@@ -272,7 +255,7 @@ class OpenRouterClient:
         )  # fmt: skip
         try:
             async with asyncio.timeout(known.PATIENCE):
-                reply = await self._send(body)
+                reply = await self._send(body, "whether the checked answer fits")
         except (TimeoutError, httpx.HTTPError, OverBudgetError) as err:
             log.warning("Nobody said whether the answer fits: %r", err)
             return False
@@ -293,15 +276,19 @@ class OpenRouterClient:
         )  # fmt: skip
         try:
             async with asyncio.timeout(reread.PATIENCE):
-                reply = await self._send(body)
+                reply = await self._send(body, "a second reading")
         except (TimeoutError, httpx.HTTPError, OverBudgetError) as err:
             log.warning("Nobody read the answer again: %r", err)
             return text
         found = reread.wrong(reply["content"] or "", text)
         if not found or self._stop.is_set():
             return text
-        self.sent_back.append((text, "\n".join(f"- {why}: {said}" for said, why, _ in found)))
+        self._send_back(text, "\n".join(f"- {why}: {said}" for said, why, _ in found))
         return self._proof(reread.put_right(text, found), last=True)[0]
+
+    def _send_back(self, said: str, problem: str) -> None:
+        self.sent_back.append((said, problem))
+        trace.note("sent_back", said=said, problem=problem)
 
     def _last_turn(self) -> int:
         """Where the turn before this one begins."""
@@ -324,7 +311,7 @@ class OpenRouterClient:
         )
         for c, args, problem in asked:
             payload, ok = await self._run(c["function"]["name"], args, problem)
-            told = {k: v for k, v in payload.items() if k not in FOR_THE_APP}
+            told = {k: v for k, v in payload.items() if k not in trace.FOR_THE_APP}
             self._ready += [payload["says"]] if ok and payload.get("says") else []
             self._new.append({"role": "tool", "tool_call_id": c["id"], "content": tools.as_text(told)})
             result = ToolResultBlock(tool_use_id=c["id"], content=tools.as_text(payload), is_error=not ok)
@@ -366,7 +353,8 @@ class OpenRouterClient:
             *self._aside,
         ]
         body = self._body(messages, effort=os.environ.get("CHESS_COACH_EFFORT") or "medium", most=MAX_TOKENS)
-        return await self._send(body | {"tools": _tools(), "tool_choice": "auto" if use_tools else "none"})
+        body |= {"tools": _tools(), "tool_choice": "auto" if use_tools else "none"}
+        return await self._send(body, "the answer")
 
     def _body(self, messages: list[dict], *, effort: str, most: int) -> dict:
         body = {
@@ -375,7 +363,7 @@ class OpenRouterClient:
             "stream": True,
             "max_tokens": most,
             "reasoning": {"effort": effort},
-            "provider": PRIVACY
+            "provider": paid.PRIVACY
             | {
                 "allow_fallbacks": True,
                 "max_price": {"prompt": terms().prompt, "completion": terms().completion},
@@ -385,9 +373,10 @@ class OpenRouterClient:
             body["provider"]["order"] = route.split(",")
         return body
 
-    async def _send(self, body: dict) -> dict:
-        """One call to the model, as the whole message. Its words wait until they have been read (`proof.py`)."""
-        reserved = state.reserve_spend(_most(body), daily_usd())
+    async def _send(self, body: dict, what: str) -> dict:
+        """One call to the model, as the whole message. Its words wait until they have been read (`proof.py`). `what`
+        says for the trace what it is asked for."""
+        began, reserved = time.monotonic(), state.reserve_spend(_most(body), paid.daily_usd())
         if reserved is None:
             raise OverBudgetError
         text, calls, usage, provider = "", {}, None, "nobody"
@@ -413,16 +402,16 @@ class OpenRouterClient:
             usage = {"cost": 0}  # refused before it ran
             raise
         finally:
-            self._count(usage, reserved, provider)
+            self._count(usage, reserved, provider, what, time.monotonic() - began)
         reply: dict = {"role": "assistant", "content": text or None}
         if calls:
             reply["tool_calls"] = [calls[i] for i in sorted(calls)]
         return reply
 
-    def _count(self, usage: dict | None, reserved: int, provider: str) -> None:
+    def _count(self, usage: dict | None, reserved: int, provider: str, what: str, seconds: float) -> None:
         usage = usage or {}
         cost = usage.get("cost")
-        cost = UNPRICED_USD if cost is None else float(cost)
+        cost = paid.UNPRICED_USD if cost is None else float(cost)
         cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
         fresh, written = (usage.get("prompt_tokens") or 0) - cached, usage.get("completion_tokens") or 0
         self.usage["input_tokens"] += fresh
@@ -433,6 +422,8 @@ class OpenRouterClient:
         log.info("%s answered: %d tokens fresh, %d from its cache, %d written, $%.6f",
                  provider, fresh, cached, written, cost)  # fmt: skip
         state.settle_spend(reserved, cost)
+        trace.note("model", what=what, provider=provider, fresh=fresh, cached=cached, written=written, usd=cost,
+                   seconds=seconds)  # fmt: skip
 
 
 def _sent(kept: list[dict]) -> list[dict]:
@@ -451,7 +442,7 @@ def _most(body: dict) -> float:
     """The most a call can cost: a token is at least one byte, and nothing dearer than its `Terms` may answer."""
     size = len(json.dumps(body, ensure_ascii=False).encode())
     dollars = (size * terms().prompt + MAX_TOKENS * terms().completion) / 1e6
-    return max(UNPRICED_USD, dollars)
+    return max(paid.UNPRICED_USD, dollars)
 
 
 def _add_call(calls: dict[int, dict], part: dict) -> None:

@@ -21,7 +21,20 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 from chess_coach import level, state, turns
-from chess_coach.coach import board, direct, first, lines, messages, offers, openrouter, recap, tools, typed, unsolved
+from chess_coach.coach import (
+    board,
+    direct,
+    first,
+    lines,
+    messages,
+    offers,
+    openrouter,
+    recap,
+    tools,
+    trace,
+    typed,
+    unsolved,
+)
 from chess_coach.coach.halves import Halves
 from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
@@ -182,6 +195,7 @@ class Turn:
         self.kept: int | None = None  # its row in the conversation that can be read back
         self.events: list[dict] = []  # what the app was sent, for that row
         self.translator = Translator()
+        self.trace = trace.Trace()
 
     async def work(self, what, *args):
         """Something slow, in a thread, which is not waited for any longer once the player presses Stop."""
@@ -368,6 +382,7 @@ class ChatManager:
 
     async def _produce(self, turn: Turn, message: str, parsed: board.BoardState | None, queue: asyncio.Queue) -> None:
         tr = turn.translator
+        turn.trace = trace.begin()
 
         async def emit(events) -> None:
             for name, data in events:
@@ -380,6 +395,7 @@ class ChatManager:
             claudes = await turn.work(_claudes_own, turn.session_id)
             prompt = await turn.work(_prompt, message, parsed, turn.session_id, claudes is not None)
             ready = await turn.work(first.ready_for, message, parsed) if openrouter.enabled() else {}
+            trace.note("coach", model=openrouter.model() if openrouter.enabled() else model(), prompt=prompt)
             client = new_client(turn.session_id, claudes)
             await client.connect()
             turn.client = client
@@ -391,6 +407,7 @@ class ChatManager:
                     return
                 await client.query(prompt, **ready)
                 async for msg in _while_it_speaks(client.receive_response()):
+                    trace.hear(msg)
                     await emit(tr.feed(msg))
                     if kind(msg) == "ResultMessage":
                         await asyncio.to_thread(
@@ -429,12 +446,17 @@ class ChatManager:
             return False
         if do is None:
             return False
-        tr, call = turn.translator, direct.new_id()
-        await emit(tr.feed(messages.AssistantMessage([messages.ToolUseBlock(call, do.tool, do.args)], model="")))
+        call = direct.new_id()
+
+        async def tell(msg) -> None:
+            trace.hear(msg)
+            await emit(turn.translator.feed(msg))
+
+        await tell(messages.AssistantMessage([messages.ToolUseBlock(call, do.tool, do.args)], model=""))
         payload, ok = await turn.work(direct.run, do, parsed, turn.session_id)
-        await emit(tr.feed(messages.UserMessage([messages.ToolResultBlock(call, tools.as_text(payload), not ok)])))
+        await tell(messages.UserMessage([messages.ToolResultBlock(call, tools.as_text(payload), not ok)]))
         if ok:
-            await emit(tr.feed(messages.AssistantMessage([messages.TextBlock(payload["says"])], model="")))
+            await tell(messages.AssistantMessage([messages.TextBlock(payload["says"])], model=""))
             if openrouter.enabled():
                 said = [{"role": "user", "content": message}, {"role": "assistant", "content": payload["says"]}]
                 await asyncio.to_thread(state.add_chat_messages, turn.session_id, said)
@@ -446,6 +468,7 @@ class ChatManager:
         status = "failed" if failed else "stopped" if turn.stopped.is_set() else "done"
         try:
             await asyncio.to_thread(state.end_chat_turn, turn.kept, status, turn.events)
+            await asyncio.to_thread(trace.keep, turn.trace, turn.kept, turn.session_id)
         except Exception:
             log.exception("the answer could not be kept")
 

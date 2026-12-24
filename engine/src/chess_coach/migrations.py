@@ -305,4 +305,18 @@ CREATE TABLE plans (
 );
 """,
     ),
+    Migration(
+        11,
+        "how the coach came to each answer",
+        """
+CREATE TABLE turn_traces (
+    id          INTEGER PRIMARY KEY,      -- the turn's id in chat_history, which has the question and the answer
+    session_id  TEXT NOT NULL,
+    seconds     REAL NOT NULL,            -- from the question to the last word
+    usd         REAL NOT NULL,
+    steps_json  TEXT NOT NULL             -- everything that happened in between (coach/trace.py)
+);
+CREATE INDEX turn_traces_session ON turn_traces(session_id, id);
+""",
+    ),
 )
