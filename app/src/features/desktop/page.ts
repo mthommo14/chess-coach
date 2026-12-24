@@ -1,6 +1,6 @@
 // What every page of the web app stands on: the theme, the table and the thread on the page itself, so that everything in
 // it takes its colours from there.
-import { useLayoutEffect } from 'react';
+import { useInsertionEffect, useLayoutEffect } from 'react';
 
 import { useAppearance } from './appearance';
 import { useScheme } from './scheme';
@@ -20,8 +20,9 @@ export function usePage(thread: Tint) {
     void document.body.offsetHeight;
     delete root.dataset.still;
   }, [scheme, table]);
-  // Only the squares and the edges of boards have its colours, and those never fade, so nothing has to be held still.
-  useLayoutEffect(() => {
+  // Only the squares and the edges of boards have its colours, and those never fade, so nothing has to be held still. It is
+  // there before anything on the page is measured: everything takes its colours from here, and would be styled twice.
+  useInsertionEffect(() => {
     document.documentElement.dataset.thread = thread;
   }, [thread]);
 }
