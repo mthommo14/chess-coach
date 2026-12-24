@@ -19,6 +19,10 @@ It takes time, so Black looks for play on the kingside or a knight on the square
   You push two pawns against three to leave a weak one behind.
   In the Exchange Queen's Gambit White plays b4-b5 against the pawn on c6: whatever Black does, a weak pawn is left behind for the rooks.
   The aim is that target, not a passed pawn.
+- What are the plans in the Carlsbad structure?
+  White pushes the b-pawn to b5 to leave a weak pawn on c6, or prepares e4 with a pawn on f3.
+  Black puts a knight on e4 or c4 and plays for the white king with the pieces.
+  Who gets there first usually has the better game.
 
 ## Boards
 

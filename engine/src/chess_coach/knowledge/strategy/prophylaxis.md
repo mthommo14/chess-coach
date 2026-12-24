@@ -23,6 +23,11 @@ If their idea is harmless, go on with your own.
   Before every quiet move, finish the sentence "if I pass, they play ...", and answer it with a real move.
   If their idea hurts, stop it; if it is harmless, go on with yours.
   Practise it in positions from your own games, playing the other side.
+- What is overprotection?
+  Guarding an important square or pawn more often than it is attacked.
+  The word is Aron Nimzowitsch's.
+  The guards stand well, because they look at the key point, and each of them is free to leave when something better turns up.
+  Do it only for a point that matters.
 
 ## Practise
 

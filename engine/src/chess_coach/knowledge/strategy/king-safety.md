@@ -25,6 +25,10 @@ When both sides castle on opposite sides, speed matters more than material, and 
   It is fine when the pin really bothers you, and a waste of time when it does not.
   In the opening, first bring out your pieces.
   Once you have castled, moving the pawns there loosens the king a little.
+- When should I not castle?
+  When their pawns and pieces are already waiting on that side, or when the queens are gone and the king is useful in the middle.
+  Also wait a move when you can win something now.
+  Without such a reason castle, because a king in an open centre is the bigger risk.
 
 ## Practise
 

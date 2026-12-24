@@ -23,3 +23,8 @@ Before you worry, ask whether anything can attack them.
   Usually take towards the centre: it gives you more centre pawns.
   Take the other way when you need the open line, or when it keeps your king safer.
   Look what each capture opens before you choose.
+- Should I take a knight with my bishop to double their pawns?
+  Not only for that.
+  You give up a bishop, and they often get an open line.
+  Do it when the doubled pawns can really be attacked, or when that knight guards something important.
+  Best of all is when the position is closed and your knights are better.

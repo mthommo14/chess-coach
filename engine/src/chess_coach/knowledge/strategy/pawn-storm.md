@@ -19,3 +19,7 @@ When you defend, do not move the pawns in front of your king, and open the centr
   When your own king is on the other side, or the centre is closed.
   Otherwise he hits back in the centre and your king feels it first.
   Aim at a pawn that has already moved.
+- How do I attack the king without sacrificing anything?
+  Bring one more attacker than they have defenders.
+  Open a line with a pawn, trade off the piece that guards the king best, and make threats that also improve your pieces.
+  When the defence runs out you win something without giving anything.

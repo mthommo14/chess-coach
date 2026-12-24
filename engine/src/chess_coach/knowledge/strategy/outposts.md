@@ -19,3 +19,7 @@ To avoid giving them away, think twice before pushing the pawns beside your cent
   A square in or near their half that no enemy pawn can attack and your own pawn protects.
   A knight there is often worth as much as a rook.
   Look at which squares their last pawn move left behind.
+- How do I get rid of a knight on an outpost?
+  Trade it, best for a bishop that has little to do.
+  If you cannot, attack the pawn that holds it, so that it loses its support.
+  And look first what the knight really attacks: if it is nothing, play on the other side.

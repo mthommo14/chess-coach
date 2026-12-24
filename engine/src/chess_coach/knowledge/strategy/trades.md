@@ -21,6 +21,15 @@ A trade that brings an enemy piece to a better square is often a small gift.
   Avoid trading pieces when you are behind, and trade pawns instead.
   Every piece less makes the other side's extra one count more.
   Fewer pawns bring you closer to a draw.
+- My opponent just wants to trade everything. What do I do?
+  Do not run away from trades, because that costs you time and good squares.
+  Look for something in each one: a better pawn, an open line, their best piece gone.
+  Keep the pieces that do more than theirs.
+  An equal ending can still be won by the better player.
+- What does it mean to simplify?
+  Trading pieces so that the position gets easier to play.
+  It is right when you are ahead in material or when you are under attack.
+  When you are behind or have the attack yourself, keep the pieces on.
 
 ## Practise
 

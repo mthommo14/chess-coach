@@ -24,3 +24,7 @@ Against one, put a piece right in front of it, best of all a knight or the king.
   Put a piece right in front of it, best a knight, or later the king.
   The pawn cannot go on, and it cannot attack the piece that stops it.
   Do it early, since every step makes the pawn stronger.
+- When is a passed pawn weak?
+  When it is stopped by a piece in front of it and no pawn of yours can guard it.
+  Then your pieces have to look after it, and theirs are free.
+  In that case trade pieces only if your king can come and help, or use the pawn to pull theirs away.
