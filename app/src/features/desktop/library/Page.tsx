@@ -1,20 +1,63 @@
-// What a page of the library is made of: one true sentence, sections of rows or of small boards, and a filter.
-import { useEffect, useRef, type FocusEvent, type PointerEvent, type ReactNode } from 'react';
+// What a page of the library is made of: its name, one true sentence, and parts with rows, small boards or entries. What is
+// pointed at in one of them is on the board beside the page, and `UnderBoard` says what that is.
+import { createContext, use, useEffect, useLayoutEffect, useRef, type FocusEvent, type PointerEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
+import { useAppearance, wornColor } from '../appearance';
 import { Icon } from '../Icon';
 import { SmallBoard } from '../Mini';
-import type { ThreadColor } from '../threads';
+import { signUp } from '../signs';
+import { usePick } from '../store/pick';
+import { nextColor, type ThreadColor } from '../threads';
 import { MenuBtn, Row, useStops, type MenuItem, type RowProps } from '../ui';
 
-/** The page. `lead` says something that is true about this player today, `about` one line more, and `acts` are two buttons at most. */
-export function Page({ lead, about, acts, children }: { readonly lead: ReactNode; readonly about?: ReactNode; readonly acts?: ReactNode; readonly children?: ReactNode }) {
+// ---------- the page ----------
+
+/**
+ * The page. A page of the menu has its `name`, which stands there from the first moment, and under it `lead`: something
+ * that is true about this player today. In a place inside a page `lead` is the title itself.
+ */
+export function Page({ name, lead, about, acts, tools, children }: {
+  readonly name?: string;
+  readonly lead?: ReactNode;
+  /** One line more. */
+  readonly about?: ReactNode;
+  /** Two buttons at most. */
+  readonly acts?: ReactNode;
+  /** What looks for something on the page, at the right of its title. */
+  readonly tools?: ReactNode;
+  readonly children?: ReactNode;
+}) {
+  const title = <h1 className="lead">{name ?? lead}</h1>;
+  // What nobody has talked about yet lies in the wood that its thread will have, as the board beside the page does.
+  const wood = wornColor(useAppearance(), usePick((space) => nextColor(space.threads)));
   return (
-    <div className="page">
-      <h1 className="lead">{lead}</h1>
+    <div className="page" data-thread={wood}>
+      {tools ? <div className="top">{title}<div className="tools">{tools}</div></div> : title}
+      {name && lead ? <p className="today">{lead}</p> : null}
       {about ? <p className="about">{about}</p> : null}
       {acts ? <div className="acts">{acts}</div> : null}
       {children}
     </div>
+  );
+}
+
+/** Where `UnderBoard` puts its words: a place of the leaf that does not scroll with the page. */
+export const UnderPlace = createContext<HTMLElement | null>(null);
+
+/** What is on the board beside the page: its name, a line or two, and what can be done with it. */
+export function UnderBoard({ title, acts, children }: { readonly title: ReactNode; readonly acts?: ReactNode; readonly children?: ReactNode }) {
+  const place = use(UnderPlace);
+  return (
+    place &&
+    createPortal(
+      <>
+        <h2 className="clip">{title}</h2>
+        {children ? <p>{children}</p> : null}
+        {acts ? <div className="acts">{acts}</div> : null}
+      </>,
+      place,
+    )
   );
 }
 
@@ -51,7 +94,51 @@ export function Filter({ title, items, children }: { readonly title: string; rea
   );
 }
 
-const POINT_MS = 120;
+// ---------- contents ----------
+
+export interface Chapter {
+  readonly id: string;
+  readonly title: string;
+  /** How many things there are in it. */
+  readonly count?: number;
+  readonly current?: boolean;
+  readonly onClick: () => void;
+}
+
+/** What there is on the page, at its left, and at its right what is open of it. A narrow page has it as a strip on top. */
+export function WithContents({ label, chapters, children }: { readonly label: string; readonly chapters: readonly Chapter[]; readonly children: ReactNode }) {
+  const at = chapters.findIndex((chapter) => chapter.current);
+  const { list, stop } = useStops(chapters.length, at);
+  const nav = useRef<HTMLElement>(null);
+  const id = chapters[at]?.id;
+  // The one that is open is in sight, wherever it was opened from. Only the contents move for that, never the page.
+  useLayoutEffect(() => {
+    const [box, open] = [nav.current, nav.current?.querySelector<HTMLElement>('[aria-current]')];
+    if (!box || !open) return;
+    const [outer, inner] = [box.getBoundingClientRect(), open.getBoundingClientRect()];
+    if (inner.left < outer.left || inner.right > outer.right) box.scrollLeft += inner.left - outer.left - 48;
+    if (inner.top < outer.top || inner.bottom > outer.bottom) box.scrollTop += inner.top - outer.top - 48;
+  }, [id]);
+  return (
+    <div className="with-contents">
+      <div>
+        <nav ref={nav} className="contents" aria-label={label} {...list}>
+          {chapters.map(({ id: key, title, count, current, onClick }, index) => (
+            <button key={key} type="button" aria-current={current ? 'page' : undefined} onClick={onClick} {...stop(index)}>
+              {title}
+              {count === undefined ? null : <small>{count}</small>}
+            </button>
+          ))}
+        </nav>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// ---------- things to open ----------
+
+const POINT_MS = 60;
 
 /** Says which one is pointed at, or has the focus, once it has been for a moment. The board shows it. */
 function usePointed(onPoint: ((index: number) => void) | undefined) {
@@ -80,19 +167,48 @@ function usePointed(onPoint: ((index: number) => void) | undefined) {
   };
 }
 
-/** Rows that open something. The list is one stop of the Tab key, and the arrow keys move in it. */
+/** A list is one stop of the Tab key, the arrow keys move in it, and the board can show each thing before it is opened. */
+function useList(things: readonly { readonly id: string; readonly current?: boolean }[], onPoint: ((id: string) => void) | undefined) {
+  const { list, stop } = useStops(things.length, things.findIndex((one) => one.current));
+  const pointed = usePointed(onPoint && ((index) => things[index] && onPoint(things[index].id)));
+  return { list: { ...list, ...pointed }, stop };
+}
+
+/** Rows that open something. */
 export function Rows({ label, rows, onPoint }: {
   readonly label: string;
   readonly rows: readonly (RowProps & { readonly id: string })[];
-  /** The board can show it before it is opened. */
   readonly onPoint?: (id: string) => void;
 }) {
-  const { list, stop } = useStops(rows.length, rows.findIndex((row) => row.current));
-  const pointed = usePointed(onPoint && ((index) => rows[index] && onPoint(rows[index].id)));
+  const { list, stop } = useList(rows, onPoint);
   return (
-    <div className="rows" role="group" aria-label={label} {...list} {...pointed}>
+    <div className="rows" role="group" aria-label={label} {...list}>
       {rows.map(({ id, ...row }, index) => (
         <Row key={id} {...row} stop={stop(index)} />
+      ))}
+    </div>
+  );
+}
+
+/** What there is to read or to learn, two or three beside one another: a board one can recognise, a name, and two lines about it. */
+export function Entries({ label, entries, onPoint }: {
+  readonly label: string;
+  /** One without a position has a sheet of words in its place. */
+  readonly entries: readonly (RowProps & { readonly id: string })[];
+  readonly onPoint?: (id: string) => void;
+}) {
+  const { list, stop } = useList(entries, onPoint);
+  return (
+    <div className="entries" role="group" aria-label={label} {...list}>
+      {entries.map((one, index) => (
+        <button key={one.id} type="button" className={`item${one.current ? ' on' : ''}`} data-thread={one.color ?? undefined} data-ahead={one.ahead} aria-label={one.label} aria-current={one.current || undefined} onClick={one.onClick} {...stop(index)}>
+          {one.fen ? <SmallBoard size={56} fen={one.fen} flip={one.flip} /> : <span className="no-board"><Icon name="book-open" /></span>}
+          <span className="grow">
+            <b>{one.title}</b>
+            {one.detail ? <small>{one.detail}</small> : null}
+          </span>
+          {one.end ? <span className="end">{one.end}</span> : null}
+        </button>
       ))}
     </div>
   );
@@ -102,23 +218,25 @@ export interface BoardChoice {
   readonly id: string;
   readonly fen: string;
   readonly flip?: boolean;
-  /** Its board is grey until there is a thread about it. */
+  /** The wood of the thread that is about it, when there is one. */
   readonly color?: ThreadColor | null;
   readonly title: string;
   readonly detail?: ReactNode;
+  /** What came of it, as a mark on its corner. */
+  readonly came?: 'right' | 'wrong';
   readonly current?: boolean;
   readonly onClick: () => void;
 }
 
 /** Small boards with real pieces, where the choice is made by eye. */
 export function Boards({ label, boards, onPoint }: { readonly label: string; readonly boards: readonly BoardChoice[]; readonly onPoint?: (id: string) => void }) {
-  const { list, stop } = useStops(boards.length, boards.findIndex((board) => board.current));
-  const pointed = usePointed(onPoint && ((index) => boards[index] && onPoint(boards[index].id)));
+  const { list, stop } = useList(boards, onPoint);
   return (
-    <div className="thumbs" role="group" aria-label={label} {...list} {...pointed}>
+    <div className="thumbs" role="group" aria-label={label} {...list}>
       {boards.map((board, index) => (
-        <button key={board.id} type="button" className={`thumb${board.current ? ' on' : ''}`} data-thread={board.color ?? 'plain'} aria-current={board.current || undefined} onClick={board.onClick} {...stop(index)}>
+        <button key={board.id} type="button" className={`thumb${board.current ? ' on' : ''}`} data-thread={board.color ?? undefined} aria-current={board.current || undefined} onClick={board.onClick} {...stop(index)}>
           <SmallBoard fen={board.fen} flip={board.flip} />
+          {board.came ? <Came how={board.came} /> : null}
           <b className="clip">{board.title}</b>
           {board.detail ? <small className="clip">{board.detail}</small> : null}
         </button>
@@ -126,6 +244,25 @@ export function Boards({ label, boards, onPoint }: { readonly label: string; rea
     </div>
   );
 }
+
+const Came = ({ how }: { readonly how: NonNullable<BoardChoice['came']> }) => (
+  <span className={`came ${how}`}>
+    <Icon name={how === 'right' ? 'check' : 'x'} size={14} />
+    <span className="sr-only">{how === 'right' ? 'Right' : 'Wrong'}</span>
+  </span>
+);
+
+/** The shape of small boards or of entries that are still loading. For rows and words there is `Skeleton`. */
+export function Coming({ what, count, label }: { readonly what: 'boards' | 'entries'; readonly count: number; readonly label: string }) {
+  useEffect(signUp, []);
+  return (
+    <div className={`skeleton of-${what}`} role="status" aria-label={label}>
+      {Array.from({ length: count }, (_, index) => <i key={index} />)}
+    </div>
+  );
+}
+
+// ---------- settings ----------
 
 /** One line of a page of settings: what it is, what it does, and the choice at the right. */
 export function Setting({ title, about, children }: { readonly title: string; readonly about?: string; readonly children?: ReactNode }) {

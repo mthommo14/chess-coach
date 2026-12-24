@@ -1,0 +1,368 @@
+/* What every page of the library is made of (library/Page.tsx). How wide a page is depends on what else lies on the table,
+   so what stands beside one another is decided by the page's own width and not by the window's. */
+
+/* ---------- the page ---------- */
+
+.page {
+  max-width: 1120px;
+  padding: 20px 20px 32px;
+}
+.page > .lead,
+.top > .lead {
+  max-width: 640px;
+  font: var(--t-page);
+  text-wrap: balance;
+}
+/* The name of the page, with what looks for something in it at the right. */
+.page > .top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  min-height: 36px;
+}
+.page > .top > .tools {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-2);
+  margin-block: -2px;
+}
+/* What is true today, under a name. */
+.page > .today {
+  max-width: 640px;
+  margin-top: 10px;
+  font: var(--t-head);
+  text-wrap: pretty;
+}
+.page > .about {
+  max-width: 640px;
+  margin-top: 6px;
+  color: var(--ink-2);
+}
+.page > .today + .about {
+  margin-top: 2px;
+}
+.lead:focus {
+  outline: 0;
+}
+
+/* ---------- under the board ---------- */
+
+/* What is on the board of the page, in the room between the board and the pill. */
+.under-board {
+  position: absolute;
+  top: calc(26px + var(--b) + 18px + 20px);
+  bottom: 70px;
+  left: 26px;
+  width: var(--b);
+  overflow: hidden;
+}
+.under-board h2 {
+  font: var(--t-head);
+}
+.under-board p {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.under-board > .acts {
+  margin-top: var(--s-3);
+}
+/* A phone has no room there, and says it in the page. */
+.app:not([data-hold='table']) .under-board {
+  display: none;
+}
+
+/* ---------- a part of it ---------- */
+
+.section > header {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 36px 0 var(--s-3);
+}
+.section > header small {
+  color: var(--ink-3);
+}
+.section > .about {
+  max-width: 640px;
+  margin-top: 10px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+/* A filter: a quiet word with an arrow, at the right of a section's head. */
+.filter {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin: -7px -10px -7px auto;
+  padding: 7px 10px;
+  border-radius: var(--r-control);
+  color: var(--ink-2);
+  font: var(--t-ui);
+  white-space: nowrap;
+}
+
+/* ---------- small boards, to choose by eye ---------- */
+
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: var(--s-5) var(--s-4);
+}
+.thumb {
+  position: relative;
+  /* Its words begin at the top, also beside one with more of them. */
+  align-self: start;
+}
+.thumb b {
+  display: block;
+  padding-top: 10px;
+  font: var(--t-ui);
+}
+.thumb small {
+  display: block;
+  color: var(--ink-3);
+}
+.thumb:focus-visible {
+  outline: 0;
+}
+.thumb:is(.on, :focus-visible) .small-board {
+  box-shadow:
+    0 0 0 2px var(--sheet),
+    0 0 0 4.5px var(--focus);
+}
+/* What came of it, on the corner of the board. */
+.thumb > .came {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px var(--sheet);
+  color: var(--sheet);
+}
+.thumb > .came.wrong {
+  background: var(--red);
+}
+.thumb > .came > .icon {
+  stroke-width: 3;
+}
+
+/* ---------- entries ---------- */
+
+/* Something to read about, with a board that says what it is before its name does. Beside one another where there is room. */
+.entries {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
+  gap: var(--s-1) var(--s-3);
+  margin: 0 calc(-1 * var(--s-2));
+}
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: var(--s-2);
+  border-radius: var(--r-row);
+  transition: background-color var(--quick);
+}
+.item > .grow {
+  padding-top: 1px;
+}
+.item b {
+  display: block;
+  font: var(--t-ui);
+  text-wrap: pretty;
+}
+.item small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-3);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.item .end {
+  flex: none;
+  color: var(--ink-3);
+  font: var(--t-small);
+  font-variant-numeric: tabular-nums;
+}
+/* Words alone. */
+.item > .no-board {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 59px;
+  border-radius: var(--r-mini);
+  background: var(--sunk);
+  color: var(--ink-3);
+}
+.item:active {
+  background: var(--press);
+}
+.item.on {
+  background: var(--pen-2);
+}
+.item.on b {
+  color: var(--pen);
+}
+.item:is(.on, :active) :is(small, .end) {
+  color: var(--ink-2);
+}
+.item:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---------- contents ---------- */
+
+/* What there is, at the left of a page, and what is open of it beside that. On a narrow page it is a strip over it. */
+.with-contents {
+  container: contents / inline-size;
+}
+.contents {
+  display: flex;
+  gap: 2px;
+  padding: var(--s-3) var(--s-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.contents > button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--low);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-row);
+  color: var(--ink-2);
+  font: var(--t-ui);
+  white-space: nowrap;
+}
+.contents > button > small {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.contents > button:active {
+  background: var(--press);
+}
+.contents > [aria-current] {
+  background: var(--pen-2);
+  color: var(--pen);
+}
+.contents > [aria-current] > small {
+  color: var(--ink-2);
+}
+.contents > button:focus-visible {
+  outline-offset: -2px;
+}
+@container contents (min-width: 580px) {
+  .with-contents > div {
+    display: grid;
+    grid-template-columns: clamp(186px, 28%, 232px) minmax(0, 1fr);
+    align-items: start;
+  }
+  .contents {
+    position: sticky;
+    top: 0;
+    flex-direction: column;
+    gap: 1px;
+    /* As high as the leaf without the text box, so that a low window can scroll it by itself. */
+    max-height: calc(100dvh - 130px);
+    padding: 20px 0 20px var(--s-2);
+    overflow: hidden auto;
+  }
+  .contents > button > small {
+    margin-left: auto;
+  }
+}
+
+/* ---------- a choice, with what it is about ---------- */
+
+/* A choice with long words goes under what it is about where there is no room beside it. */
+.set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--s-4);
+  min-height: 56px;
+  padding: var(--s-2) 0;
+}
+.set > span {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.set b {
+  display: block;
+  font: var(--t-ui);
+}
+.set small {
+  display: block;
+  color: var(--ink-3);
+}
+.set > .seg {
+  flex: none;
+}
+
+/* ---------- what is still coming ---------- */
+
+/* The same places as the boards and the entries have, so that nothing moves when they are here. */
+.skeleton:is(.of-boards, .of-entries) {
+  margin-top: 24px;
+}
+.skeleton.of-boards {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: var(--s-5) var(--s-4);
+}
+.skeleton.of-boards > i {
+  width: auto;
+  height: auto;
+  aspect-ratio: 5 / 6;
+  background: linear-gradient(var(--press), var(--press)) top / 100% calc(100% - 34px) no-repeat, linear-gradient(var(--press), var(--press)) 0 calc(100% - 4px) / 62% 12px no-repeat;
+}
+.skeleton.of-entries {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
+  gap: var(--s-1) var(--s-3);
+}
+.skeleton.of-entries > i {
+  width: auto;
+  height: 75px;
+  background:
+    linear-gradient(var(--press), var(--press)) 0 8px / 56px 59px no-repeat,
+    linear-gradient(var(--press), var(--press)) 70px 16px / 40% 12px no-repeat,
+    linear-gradient(var(--press), var(--press)) 70px 38px / 62% 10px no-repeat;
+}
+
+@media (hover: hover) {
+  .item:not(.on, :active):hover {
+    background: var(--sunk);
+    transition: none;
+  }
+  .contents > button:not([aria-current], :active):hover {
+    background: var(--sunk);
+    color: var(--ink);
+  }
+  :is(.item, .contents > button):hover :is(small, .end) {
+    color: var(--ink-2);
+  }
+}
+
+@media (max-width: 900px) {
+  .page {
+    padding: 12px 16px 24px;
+  }
+  .filter {
+    margin-block: -12px;
+    padding-block: 12px;
+  }
+}

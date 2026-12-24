@@ -358,9 +358,10 @@ export function Menu({ handle, ...rest }: MenuProps & { readonly handle: Ref<Men
 // ---------- rows ----------
 
 export interface RowProps {
-  /** The position it is about, as a small board at the left; grey until there is a thread about it. */
+  /** The position it is about, as a small board at the left. */
   readonly fen?: string | null;
   readonly flip?: boolean;
+  /** The wood of the thread that is about it. Without one it has the wood of the page. */
   readonly color?: ThreadColor | null;
   readonly title: ReactNode;
   readonly detail?: ReactNode;
@@ -379,7 +380,7 @@ export interface RowProps {
 export function Row({ stop, ...props }: RowProps & { readonly stop?: { readonly 'data-stop': number; readonly tabIndex: number } }) {
   return (
     <button type="button" className={`row${props.current ? ' on' : ''}`} data-thread={props.color ?? undefined} data-ahead={props.ahead} aria-label={props.label} aria-current={props.current || undefined} onClick={props.onClick} {...stop}>
-      {props.fen ? <SmallBoard size={40} fen={props.fen} flip={props.flip} grey={!props.color} /> : null}
+      {props.fen ? <SmallBoard size={40} fen={props.fen} flip={props.flip} /> : null}
       <span className="grow">
         <b className="clip">{props.title}</b>
         {props.detail ? <small className="clip">{props.detail}</small> : null}

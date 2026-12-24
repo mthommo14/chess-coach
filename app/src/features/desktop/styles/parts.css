@@ -596,22 +596,7 @@ kbd {
   outline-offset: -2px;
 }
 
-/* ---------- a page of the library ---------- */
-
-.page {
-  max-width: 1120px;
-  padding: 20px 20px 32px;
-}
-.page > .lead {
-  max-width: 640px;
-  font: var(--t-page);
-  text-wrap: balance;
-}
-.page > .about {
-  max-width: 640px;
-  margin-top: 6px;
-  color: var(--ink-2);
-}
+/* Buttons beside one another, under what they are about. */
 .acts {
   display: flex;
   flex-wrap: wrap;
@@ -619,82 +604,9 @@ kbd {
   gap: var(--s-2);
   margin-top: var(--s-4);
 }
-.section > header {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  margin: 36px 0 var(--s-3);
-}
-.section > header small {
-  color: var(--ink-3);
-}
-.section > .about {
-  max-width: 640px;
-  margin-top: 10px;
-  color: var(--ink-3);
-  font: var(--t-small);
-}
-/* A filter: a quiet word with an arrow, at the right of a section's head. */
-.filter {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  margin: -7px -10px -7px auto;
-  padding: 7px 10px;
-  border-radius: var(--r-control);
-  color: var(--ink-2);
-  font: var(--t-ui);
-  white-space: nowrap;
-}
-.thumbs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
-  gap: var(--s-5) var(--s-4);
-}
-.thumb b {
-  display: block;
-  padding-top: 10px;
-  font: var(--t-ui);
-}
-.thumb small {
-  display: block;
-  color: var(--ink-3);
-}
-.thumb:focus-visible {
-  outline: 0;
-}
-.thumb:is(.on, :focus-visible) .small-board {
-  box-shadow:
-    0 0 0 2px var(--sheet),
-    0 0 0 4.5px var(--focus);
-}
 
-/* ---------- settings ---------- */
+/* ---------- things chosen by eye ---------- */
 
-/* A choice with long words goes under what it is about where there is no room beside it. */
-.set {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px var(--s-4);
-  min-height: 56px;
-  padding: var(--s-2) 0;
-}
-.set > span {
-  flex: 1 1 160px;
-  min-width: 0;
-}
-.set b {
-  display: block;
-  font: var(--t-ui);
-}
-.set small {
-  display: block;
-  color: var(--ink-3);
-}
-.set > .seg {
-  flex: none;
-}
 /* Things chosen by eye: a board, a set of pieces, a table. They lie in one row, or in two of the same length where one has
    no room, so that none is ever left over in a row of its own. The middle of the clamp is far below nothing where there is
    room for all of them, and far above the page where there is not. */
@@ -1034,13 +946,6 @@ kbd {
   /* There is no keyboard to press them on. */
   kbd {
     display: none;
-  }
-  .page {
-    padding: 12px 16px 24px;
-  }
-  .filter {
-    margin-block: -12px;
-    padding-block: 12px;
   }
   .toaster {
     padding: 0 8px;
