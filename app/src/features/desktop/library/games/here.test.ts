@@ -4,7 +4,7 @@ import { move } from '../../store/moves';
 import { gameFrom, resign } from '../../store/play';
 import { gameBoard } from '../../store/subjects';
 import { makeThread } from '../../store/threads';
-import { endHere, gamesHere, isStockfish, leadHere, rowHere } from './here';
+import { aboutHere, endHere, gamesHere, isStockfish, rowHere, saidHere } from './here';
 
 const MOVES = ['e2e4', 'e7e5', 'g1f3'].map((uci) => ({ uci }));
 const board = (id: string): Board => ({ ...gameFrom(id, { color: 'white', level: 3 }), line: lineFrom(START_FEN, MOVES, 'me') });
@@ -29,8 +29,9 @@ describe('the games against Stockfish that nobody has gone through', () => {
   it('say how they ended and that they wait', () => {
     const [game] = gamesHere([thread('a', [over('one')], 1)]);
     expect(rowHere(game!)).toEqual({ title: 'Lost to Stockfish, step 3', detail: '2 moves. Not gone through yet' });
-    expect(leadHere(game!)).toEqual({ lead: 'You lost to Stockfish at step 3.', about: 'We have not gone through it yet.' });
-    expect(leadHere({ outcome: 'won', opponent: 'Stockfish' }).lead).toBe('You beat Stockfish.');
+    expect(saidHere(game!)).toBe('You lost to Stockfish at step 3');
+    expect(saidHere({ outcome: 'won', opponent: 'Stockfish' })).toBe('You beat Stockfish');
+    expect(aboutHere(game!)).toBe('This is how it ended, after 2 moves. We have not gone through it yet.');
   });
 
   it('are shown where they ended, on a board of the page', () => {

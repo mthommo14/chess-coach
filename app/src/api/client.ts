@@ -317,11 +317,11 @@ export const api = {
   addPlayer: (player: NewPlayer) => post<PlayerDetails>('/players', player),
   /** `q` is words to find: an opponent, an opening. `yours` false gives the games of others that were kept. */
   games: (
-    query: { readonly q?: string; readonly outcome?: GameOutcome; readonly speed?: GameSpeed; readonly yours?: boolean; readonly sort?: GameSort; readonly rising?: boolean; readonly limit: number; readonly offset?: number },
+    query: { readonly q?: string; readonly outcome?: GameOutcome; readonly speed?: GameSpeed; readonly yours?: boolean; readonly analysed?: boolean; readonly sort?: GameSort; readonly rising?: boolean; readonly limit: number; readonly offset?: number },
     signal?: AbortSignal,
   ) =>
     requestJson<GamesPage>(
-      `/games?limit=${query.limit}&offset=${query.offset ?? 0}${query.outcome ? `&outcome=${query.outcome}` : ''}${query.speed ? `&time_class=${query.speed}` : ''}${query.yours === false ? '&yours=false' : ''}${query.sort ? `&sort=${query.sort}&order=${query.rising ? 'asc' : 'desc'}` : ''}${query.q ? `&q=${encodeURIComponent(query.q)}` : ''}`,
+      `/games?limit=${query.limit}&offset=${query.offset ?? 0}${query.outcome ? `&outcome=${query.outcome}` : ''}${query.speed ? `&time_class=${query.speed}` : ''}${query.yours === false ? '&yours=false' : ''}${query.analysed === undefined ? '' : `&analysed=${query.analysed}`}${query.sort ? `&sort=${query.sort}&order=${query.rising ? 'asc' : 'desc'}` : ''}${query.q ? `&q=${encodeURIComponent(query.q)}` : ''}`,
       { signal },
     ),
   game: (id: string) => requestJson<GameReview>(`/games/${encodeURIComponent(id)}`),

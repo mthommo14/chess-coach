@@ -7,7 +7,6 @@ import { outcomeText, plural } from '../../format';
 import type { Board, Thread } from '../../store/model';
 import { isAgainst } from '../../store/play';
 import type { ThreadColor } from '../../threads';
-import type { Lead } from './words';
 
 export interface GameHere {
   /** The board it was played on. */
@@ -36,10 +35,12 @@ const SAID: Readonly<Record<GameOutcome, string>> = { won: 'You beat', lost: 'Yo
 
 /** "Stockfish, step 3" reads as a name in a list, and not in a sentence. */
 export const inWords = (opponent: string): string => opponent.replace(', step', ' at step');
-/** The first sentence for who has no games of their own yet. */
-export const leadHere = ({ outcome, opponent }: Pick<GameHere, 'outcome' | 'opponent'>): Lead => ({ lead: `${SAID[outcome]} ${inWords(opponent)}.`, about: 'We have not gone through it yet.' });
+/** What is so about one of them: "You lost to Stockfish at step 3". */
+export const saidHere = ({ outcome, opponent }: Pick<GameHere, 'outcome' | 'opponent'>): string => `${SAID[outcome]} ${inWords(opponent)}`;
 
 const movesOf = ({ line }: Board) => plural(Math.ceil(line.moves.length / 2), 'move');
+/** Under the board that shows how it ended. */
+export const aboutHere = ({ board }: Pick<GameHere, 'board'>): string => `This is how it ended, after ${movesOf(board)}. We have not gone through it yet.`;
 export const rowHere = ({ board, outcome, opponent }: GameHere) => ({ title: outcomeText(outcome, opponent), detail: `${movesOf(board)}. Not gone through yet` });
 
 /** How it ended, for the board of the page. It is a picture: the game itself stays where it was played. */
