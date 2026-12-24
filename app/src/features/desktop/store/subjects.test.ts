@@ -269,7 +269,8 @@ describe('who has the pieces, and whose turn it is', () => {
   test('is said over the board', () => {
     expect(stripOf(play)).toMatchObject({ left: 'White to move', side: 'white', right: 'engine' });
     const one = move(play, 'e2e4', 0);
-    expect(stripOf(one)).toMatchObject({ left: 'Stockfish', side: 'black', right: { says: 'thinking' } });
+    // The same whoever has the move: that Stockfish thinks is said in the bar.
+    expect(stripOf(one)).toMatchObject({ left: 'Stockfish', side: 'black', right: { says: 'Evaluation hidden while you play' } });
     expect(stripOf(engineMove(one, playFen(one), 'e7e5', 4))).toMatchObject({ left: 'Stockfish, step 4', right: { says: 'Evaluation hidden while you play' } });
     expect(stripOf(move(startTrial(play), 'e2e4', 0))).toMatchObject({ left: 'Just trying. Nothing here counts.', right: 'engine' });
     expect(stripOf({ ...reviewed(), retry: 3 })).toMatchObject({ left: 'Your move again, in place of 2.Qh5', right: null });

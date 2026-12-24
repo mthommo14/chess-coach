@@ -80,7 +80,7 @@ const WINS = /^(crushing|advantage|mate)/;
 const fact = (says: string, since: string | null = null): Fact => ({ says, since });
 const toMove = (fen: string) => `${colorName(turnOf(fen))} to move`;
 
-const NO_ENGINE = fact('No engine until you have solved it');
+const NO_ENGINE = fact('Evaluation hidden until you solve it');
 
 /** A set that says in its title what there is to find. */
 const MATE_IN_ONE = /\b(?:check)?mate in (?:one|1)\b/i;
@@ -152,7 +152,8 @@ function aboutPlay(board: Board, down: boolean): Pick<Strip, 'side' | 'left' | '
   if (isTwo(board)) return { side: turnOf(shownFen(board)), left: `${toMove(shownFen(board))}${checked ? ', and in check' : ''}`, right: null };
   if (isGame(board) && checked && !owesMove(board)) return { side: null, left: 'You are in check. Your move', right: down ? NO_STOCKFISH : HIDDEN };
   const theirs = other(board.side);
-  if (isGame(board)) return { side: theirs, left: opponentName(board), right: down ? NO_STOCKFISH : owesMove(board) ? fact('thinking') : HIDDEN };
+  // The bar says who thinks. Here it would come and go with every move.
+  if (isGame(board)) return { side: theirs, left: opponentName(board), right: down ? NO_STOCKFISH : HIDDEN };
   return { side: turnOf(shownFen(board)), left: toMove(shownFen(board)), right: 'engine' };
 }
 

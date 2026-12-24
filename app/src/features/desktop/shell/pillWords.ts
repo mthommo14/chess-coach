@@ -33,12 +33,10 @@ export function pillWords(board: Board, strip: Strip, controls: readonly Control
   // In a game that is being played the strip has the name of the other side, which says nothing of what goes on.
   if (!show && !trial && last && strip.side !== null) {
     if (strip.right === NO_STOCKFISH) return says(NO_STOCKFISH.says);
-    const against = isAgainst(board) && isGame(board);
-    const sides = against ? ['You', 'Stockfish'] : ai ? [ai.white.name, ai.black.name] : [];
-    const all = sides.map((name) => (name === 'You' ? YOUR_MOVE : thinks(name)));
-    if (isThinking(strip)) return says(thinks(against ? 'Stockfish' : strip.left), all);
-    if (against && !owesMove(board)) return says(YOUR_MOVE, all);
-    if (subject.kind === 'ai' && subject.status === 'your_move') return says(strip.left, all);
+    if (isAgainst(board) && isGame(board)) return says(owesMove(board) ? thinks('Stockfish') : YOUR_MOVE, [YOUR_MOVE, thinks('Stockfish')]);
+    const sides = ai ? [ai.white.name, ai.black.name].map((name) => (name === 'You' ? YOUR_MOVE : thinks(name))) : [];
+    if (isThinking(strip)) return says(thinks(strip.left), sides);
+    if (subject.kind === 'ai' && subject.status === 'your_move') return says(strip.left, sides);
   }
   const live = last && subject.kind === 'ai' && subject.status !== 'done';
   const move = line.moves[line.cursor - 1];

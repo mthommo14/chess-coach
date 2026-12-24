@@ -123,7 +123,7 @@ test('what a wrong try runs into is shown without a score, for it begins with th
   const shown = startShow(solving, { title: null, start: MATE, steps: [], at: 0, playing: false } as never);
   for (const one of [shown, startTrial(solving)]) {
     expect(conceals(one)).toBe(true);
-    expect(stripOf(one).right).toMatchObject({ says: 'No engine until you have solved it' });
+    expect(stripOf(one).right).toMatchObject({ says: 'Evaluation hidden until you solve it' });
   }
 });
 

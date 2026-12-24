@@ -145,10 +145,9 @@ describe('the clock', () => {
   });
 });
 
-test('a game against a Stockfish that did not start says so, and not that it is thinking', () => {
+test('a game against a Stockfish that did not start says so', () => {
   const theirs = plays(against(), 'e2e4');
   expect(owesMove(theirs)).toBe(true);
-  expect(stripOf(theirs).right).toEqual({ says: 'thinking', since: null });
   expect(stripOf(theirs, { down: true }).right).toBe(NO_STOCKFISH);
   // A hint would not come either, so it is said on the player's own move as well.
   expect(stripOf(against(), { down: true }).right).toBe(NO_STOCKFISH);

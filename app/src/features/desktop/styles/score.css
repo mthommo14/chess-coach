@@ -125,9 +125,10 @@
 
 /* ---------- Stockfish ---------- */
 
-/* It has its place before it says anything, so that the moves over it stay where they are. */
+/* It is as high as the number with the lines that were asked for, whatever it says and also when it says nothing, so that the
+   name and the moves over it stay where they are. */
 .stockfish {
-  min-height: 40px;
+  min-height: calc(38px + 20px * var(--lines, 1));
   padding: 8px 14px 10px;
   color: var(--ink-2);
   font: var(--t-small);

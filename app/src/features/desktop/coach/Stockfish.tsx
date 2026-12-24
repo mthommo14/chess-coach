@@ -1,6 +1,6 @@
 // What Stockfish thinks of the position, on the scoresheet: a number with its best lines for who reads numbers, and words for
 // everybody else. Where it is kept from the player, or there is a fact to say instead, that stands here.
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 
 import type { Move } from '@/api/types';
 
@@ -26,11 +26,17 @@ export function Stockfish() {
   const down = useIsDown();
   const { right } = stripOf(board, { review, ai, gone: useGone(board), failed: useFailed(board), down, left: library === 'lessons' });
   const shown = evaluationFor(useAppearance(), usePlayer().data?.level.name ?? null);
-  if (right === null) return <div className="stockfish" />;
-  if (right !== 'engine') return <div className="stockfish"><Says fact={right} />{right === NO_STOCKFISH ? <Again /> : null}</div>;
+  if (right === null) return <Foot />;
+  if (right !== 'engine') return <Foot><Says fact={right} />{right === NO_STOCKFISH ? <Again /> : null}</Foot>;
   // Somebody who is not told in numbers has a lesson to follow, and no use for who mates in 9.
-  if (shown === 'off' || conceals(board) || isPicture(board, library) || (shown === 'words' && board.subject.kind === 'walk')) return <div className="stockfish" />;
+  if (shown === 'off' || conceals(board) || isPicture(board, library) || (shown === 'words' && board.subject.kind === 'walk')) return <Foot />;
   return <Evaluated numbers={shown === 'numbers'} />;
+}
+
+/** Its place, which is there for as many lines as were asked for whether there is anything to say or not. */
+function Foot({ tip, children }: { readonly tip?: string; readonly children?: ReactNode }) {
+  const { lines } = useAppearance();
+  return <div className="stockfish" style={{ '--lines': lines } as CSSProperties} data-tip={tip}>{children}</div>;
 }
 
 const Again = () => <Btn look="quiet" onClick={startAgain}>Try again</Btn>;
@@ -38,22 +44,21 @@ const Again = () => <Btn look="quiet" onClick={startAgain}>Try again</Btn>;
 function Evaluated({ numbers }: { readonly numbers: boolean }) {
   const { cp, fen, lines, depth, status } = useEvaluation();
   const { lines: wanted } = useAppearance();
-  if (cp === null) return <div className="stockfish">{status === 'failed' ? <><p>{NO_STOCKFISH.says}</p><Again /></> : null}</div>;
-  if (!numbers) return <div className="stockfish"><p>{evaluationWords(cp)}</p></div>;
+  if (cp === null) return <Foot>{status === 'failed' ? <><p>{NO_STOCKFISH.says}</p><Again /></> : null}</Foot>;
+  if (!numbers) return <Foot><p>{evaluationWords(cp)}</p></Foot>;
   const deep = depth === null ? null : `depth ${depth}`;
   // How deep it looked is for who asks, by resting on it, and for who cannot see how long it has thought.
   return (
-    <div className="stockfish" data-tip={deep ? `Stockfish, ${deep}` : undefined}>
+    <Foot tip={deep ? `Stockfish, ${deep}` : undefined}>
       <header>
         <span>Stockfish</span>
         <b>{evaluationNumber(cp)}</b>
         {deep ? <span className="sr-only">{deep}</span> : null}
       </header>
-      {/* As many as were asked for have their place, so that the moves over them stay where they are. */}
-      {Array.from({ length: wanted }, (_, index) => (
-        <p key={index} className="best">{lines[index] ? <Best fen={fen} moves={lines[index].moves} number={wanted > 1 ? evaluationNumber(lines[index].cp) : null} /> : null}</p>
+      {lines.slice(0, wanted).map((line, index) => (
+        <p key={index} className="best"><Best fen={fen} moves={line.moves} number={wanted > 1 ? evaluationNumber(line.cp) : null} /></p>
       ))}
-    </div>
+    </Foot>
   );
 }
 
