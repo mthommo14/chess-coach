@@ -85,10 +85,12 @@ function useLoading(board: Board) {
   const setWaits = subject.kind === 'puzzles' && subject.session === null;
   const { data: walk, missing: walkGone } = useWalk(board);
   const walkWaits = subject.kind === 'walk' && subject.walk === null;
+  // A page puts the moves of a game on its board itself, at the move that it speaks of.
+  const looking = usePick(isLooking);
 
   useEffect(() => {
-    if (review) change((now) => gameLoaded(now, review), id);
-  }, [review, id]);
+    if (review && !looking) change((now) => gameLoaded(now, review), id);
+  }, [review, id, looking]);
   useEffect(() => {
     if (lesson?.lines.length) change((now) => lessonLoaded(now, lesson, openingLine(lesson)), id);
   }, [lesson, id]);
