@@ -57,7 +57,11 @@ export const puzzleSight = (set: PuzzleSet, progress: SetProgress, index: number
 /** Opens the set at that puzzle, whichever it stands at. */
 export function openPuzzleOf(set: PuzzleSet, progress: SetProgress, index: number) {
   openSet(set);
+  const { subject } = workspace.onShow();
+  const lay = subject.kind === 'puzzles' ? (subject.session ?? subject.resume)?.index : undefined;
   workspace.change((board) => pickPuzzle(setLoaded(board, set, progress, Date.now()), index, Date.now()));
+  // What the coach offered was about the puzzle that lay there. "Why does it work?" would give this one away.
+  if (lay !== undefined && lay !== index) workspace.changeThread((thread) => (thread.choices ? { ...thread, choices: null } : thread));
 }
 
 /** A brilliant move that was played, in its game. */
