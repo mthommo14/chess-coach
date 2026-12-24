@@ -70,7 +70,20 @@
   width: round(down, 100%, 8px);
   height: auto;
 }
-.wide > .small-light {
+/* Who lays it somewhere says so. */
+:where(span.small-board) {
+  position: relative;
+}
+span.small-board {
+  overflow: clip;
+}
+.small-board > canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+.wide .small-light {
   fill: var(--sq-light);
 }
 .small-last {

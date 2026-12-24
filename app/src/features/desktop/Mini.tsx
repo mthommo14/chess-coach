@@ -1,11 +1,12 @@
 // A position as a small picture: the mini, whose pieces are marks, and the small board, on which they can be recognised.
-import { memo } from 'react';
+import { memo, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
 import { squareToCell } from '@/features/board/geometry';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
-import { useAppearance } from './appearance';
+import { useAppearance, type PieceSet } from './appearance';
 import { pieceUrl } from './board/pieces';
+import { stamp } from './board/stamps';
 
 export interface Placed {
   readonly code: PieceCode;
@@ -129,17 +130,47 @@ export const SmallBoard = memo(function SmallBoard({ fen, flip = false, last = n
       </svg>
     );
   }
-  return (
-    <svg className={`small-board wide ${className}`} data-thread={wood} style={side ? { width: side } : undefined} viewBox={`0 0 8 ${side ? (8 * (side + lipOf(side))) / side : 8 + 1 / 3}`} aria-hidden>
+  const squares = (
+    <>
       <path className="small-light" d="M0 0h8v8H0z" />
       <path className="small-dark" d={DARK} />
       {last?.match(/../g)?.map((square) => {
         const { col, row } = squareToCell(square, flip ? 'black' : 'white');
         return <rect key={square} className={(col + row) % 2 === 1 ? 'small-last on-dark' : 'small-last'} x={col} y={row} width="1" height="1" />;
       })}
+    </>
+  );
+  if (side) {
+    return (
+      <span className={`small-board wide ${className}`} data-thread={wood} style={{ width: side }} aria-hidden>
+        <svg viewBox={`0 0 8 ${(8 * (side + lipOf(side))) / side}`}>{squares}</svg>
+        <Stamped fen={fen} flip={flip} side={side} set={pieces} />
+      </span>
+    );
+  }
+  return (
+    <svg className={`small-board wide ${className}`} data-thread={wood} viewBox={`0 0 8 ${8 + 1 / 3}`} aria-hidden>
+      {squares}
       {placed.map((one) => (
         <image key={`${one.file}${one.row}`} href={pieceUrl(pieces, one.code)} x={turn(one.file)} y={turn(one.row)} width="1" height="1" />
       ))}
     </svg>
   );
 });
+
+const onResize = (tell: () => void) => {
+  window.addEventListener('resize', tell);
+  return () => window.removeEventListener('resize', tell);
+};
+
+/** The pieces as one picture, over the squares. It has a pixel for each of the screen, so it needs to know its size. */
+function Stamped({ fen, flip, side, set }: { readonly fen: string; readonly flip: boolean; readonly side: number; readonly set: PieceSet }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  // Another one when the page is zoomed or goes to another screen.
+  const wide = Math.round(side * useSyncExternalStore(onResize, () => window.devicePixelRatio));
+  useLayoutEffect(() => {
+    const turn = (at: number) => (flip ? 7 - at : at);
+    return stamp(canvas.current!, wide, set, piecesOf(fen).map(({ code, file, row }) => ({ code, col: turn(file), row: turn(row) })));
+  }, [fen, flip, wide, set]);
+  return <canvas ref={canvas} />;
+}

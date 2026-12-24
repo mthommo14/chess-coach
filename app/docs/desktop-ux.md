@@ -547,6 +547,7 @@ On a table it is as high as the window less 44 for the rail, 78 for the pill and
 - A button is 40 high and an icon's 36, and both are 44 on a phone and for a finger.
 - From 40 pixels on, a small board shows which piece is which.
   Up to 95 it has shapes drawn for that size, and from 96 the player's own set.
+  Where its size is known the pieces are one picture (`board/stamps.ts`) and not an element each, because one step back there are hundreds of them in sight.
 - The typeface is Commissioner, in two files that `dev/build-font.py` makes: the letters of western Europe, and those of the rest of Europe and of Vietnamese, which are only fetched for a name that needs them.
 
 ## Keys
