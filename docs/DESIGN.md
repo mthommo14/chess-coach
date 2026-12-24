@@ -8,7 +8,34 @@ When the owner says what they like or dislike about a screen, add it here in the
 
 It should feel like a product that a small team has cared about for years.
 The owner turned down an earlier look with two complaints: its borders were too sharp, and it felt generated.
+What the owner asks for: sheets that slide and can be put away, a crisp and smooth feel, colours and type that are chosen with care, and everything easy to find.
 T3 Code is the inspiration for the flow and the icons: calm, quick, and nothing on the screen that has not earned its place.
+
+## The picture
+
+You sit at a table, and the board on it is as large as the window allows.
+Everything else is a thing that lies on the table, and it can be moved, made wider or pushed off the edge.
+One lamp hangs over it, so every shadow falls the same way, and a thing that lies higher throws a longer one.
+
+Each material means one thing, and is used for nothing else.
+
+| Material | What it is for |
+|---|---|
+| The table | What everything lies on. The player chooses green, slate, oak or paper |
+| White paper | The coach, and the pages |
+| Yellow paper | The scoresheet |
+| Ebony | What is in the hand or there for a moment: the pill, a menu, a tip. And the one main button of a sheet |
+| The wood of a board | Whose thread it is. Nothing else has that colour except the lip of its boards and the dot of its row |
+| Ballpoint blue | What can be pressed in a text, and what is chosen |
+| Red pencil | A mistake on the board. A page that could not load is told in plain ink |
+| Green | A right answer, a better move |
+
+## Type
+
+There is one typeface, Commissioner, and titles have the same letters with their ends cut, as on an old scoreboard.
+A talk is read at 16 pixels, and nothing but the letters on the edge of a board and the names of keys is under 13.
+Weight and space make the order of a page, not size: there are four sizes of title and no more.
+Figures that stand under each other are equally wide.
 
 ## What makes a screen feel generated
 
@@ -16,13 +43,14 @@ Take these out when you see them.
 The borders and corners are the owner's own complaint; the rest is what the redesign set out to avoid, until the owner says otherwise.
 
 - Lines and boxes around everything, and hard corners.
-  Use space and the two planes, room and sheet.
-- A coloured stripe down the left of a card, glows, gradients and glass.
+  A thing is told from what is under it by its colour and its shadow.
+- A coloured stripe down the left of a card, glows, glass, and gradients that are not the light of the lamp.
 - Rows of the same card with an icon on top.
 - Small capitals above a heading, or a label that says what the heading already says.
-- More than one button in ink on a screen.
+- More than one main button on a sheet.
 - Colour that means nothing.
-  A thread's colour belongs to its board, and everything around the board is nearly grey.
+- A picture of a board that cannot be read.
+  From 40 pixels on, one can tell the pieces.
 - Words that sound like an advertisement, or that explain the screen to the player.
 
 ## What makes it feel right
@@ -33,8 +61,13 @@ The borders and corners are the owner's own complaint; the rest is what the rede
 - Words come before numbers.
 - The app says what it does not know: "That can still be luck" is better than a sure claim from ten games.
 - An empty state says what to do next, and an error says what happened and what still works.
+- What a hand does shows in the same frame.
+  A thing that is pressed gives a little, and nothing moves only because the pointer is over it.
+- A movement says where a thing came from or went to.
+  What is done with a key all day does not move, except the piece.
 - Nothing jumps when something loads.
-- It is as good on a phone as on a wide screen, and as good in dark as in light.
+  First there is nothing, then the grey shape of what comes, and never a turning wheel.
+- It is as good on a phone as on a wide screen, and as good in dark as in light, on each of the four tables.
 
 ## The last look
 

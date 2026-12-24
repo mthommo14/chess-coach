@@ -36,7 +36,7 @@ export function Looks() {
   return (
     <>
       <Section title="Table">
-        <div className="swatches" role="radiogroup" aria-label="Table" onKeyDown={(event) => pickByKey(event, tableAt, TABLES.length, (index) => setAppearance({ table: TABLES[index]! }), across(event.currentTarget))}>
+        <div className="swatches of-tables" role="radiogroup" aria-label="Table" onKeyDown={(event) => pickByKey(event, tableAt, TABLES.length, (index) => setAppearance({ table: TABLES[index]! }), across(event.currentTarget))}>
           {TABLES.map((table) => (
             <button key={table} type="button" role="radio" aria-checked={table === look.table} tabIndex={table === look.table ? 0 : -1} onClick={() => setAppearance({ table })}>
               <span className="little-table" data-table={table} data-thread={worn}>

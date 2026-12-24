@@ -15,10 +15,10 @@ import { underPicture } from './take';
 /** Large enough to be read on any screen it is sent to, and a whole number of pixels for each square. */
 const CELL = 150;
 const SIDE = CELL * 8;
+/** The front edge of the board, with the letters on it, and the paper under it. */
+const LIP = 36;
 const FOOT = 84;
 const PAD = 28;
-/** As the board draws them, in squares. */
-const EDGE = 0.027;
 
 const FILES = 'abcdefgh';
 const SQUARES = [...FILES].flatMap((file) => [1, 2, 3, 4, 5, 6, 7, 8].map((rank) => `${file}${rank}`));
@@ -28,7 +28,8 @@ function colours() {
   const page = getComputedStyle(document.documentElement);
   const board = document.querySelector('.board-wrap');
   const own = board ? getComputedStyle(board) : page;
-  return (name: string, otherwise = '#000') => (own.getPropertyValue(name) || page.getPropertyValue(name)).trim() || otherwise;
+  // The words under the board are on paper, whatever the board itself stands on.
+  return (name: string) => (/^--(sheet|ink)/.test(name) ? page : own).getPropertyValue(name).trim() || page.getPropertyValue(name).trim();
 }
 
 async function load(url: string): Promise<HTMLImageElement> {
@@ -42,7 +43,7 @@ async function load(url: string): Promise<HTMLImageElement> {
 export async function pictureOf(board: Board): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = SIDE;
-  canvas.height = SIDE + FOOT;
+  canvas.height = SIDE + LIP + FOOT;
   const pen = canvas.getContext('2d');
   if (!pen) throw new Error('no canvas');
 
@@ -82,25 +83,24 @@ export async function pictureOf(board: Board): Promise<Blob> {
   const over = overlayOf(board, { fen, review: null, label: null, engine: [] });
   for (const square of over.squares) ring(square, color('--look'));
   const check = checkSquare(fen);
-  if (check) ring(check, color('--deep-blunder', '#b63039'));
+  if (check) ring(check, color('--threat'));
 
-  const write = (square: string) => {
-    pen.fillStyle = isLightSquare(square) ? color('--mark') : '#000';
-  };
+  // The letters stand on the front edge, as on the board. The numbers have no table beside them here, so they are on the squares.
+  pen.fillStyle = color('--lip');
+  pen.fillRect(0, SIDE, SIDE, LIP);
   pen.font = `600 ${CELL * 0.15}px ${font}`;
   for (let i = 0; i < 8; i += 1) {
     const file = orientation === 'white' ? FILES[i]! : FILES[7 - i]!;
     const rank = String(orientation === 'white' ? 8 - i : i + 1);
     const left = orientation === 'white' ? 'a' : 'h';
-    const foot = orientation === 'white' ? '1' : '8';
-    write(left + rank);
+    pen.fillStyle = isLightSquare(left + rank) ? color('--mark') : '#000';
     pen.textAlign = 'left';
     pen.textBaseline = 'top';
     pen.fillText(rank, CELL * 0.05, i * CELL + CELL * 0.06);
-    write(file + foot);
-    pen.textAlign = 'right';
-    pen.textBaseline = 'alphabetic';
-    pen.fillText(file, (i + 1) * CELL - CELL * 0.05, SIDE - CELL * 0.06);
+    pen.fillStyle = color('--on-lip');
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.fillText(file, (i + 0.5) * CELL, SIDE + LIP / 2);
   }
 
   for (const { code, square } of pieces) {
@@ -146,20 +146,18 @@ export async function pictureOf(board: Board): Promise<Blob> {
   }
   pen.restore();
 
-  // A hairline, because a pale sheet and a pale square are nearly one.
-  pen.fillStyle = color('--sheet', '#fff');
-  pen.fillRect(0, SIDE, SIDE, FOOT);
-  pen.fillStyle = color('--line', '#ddd');
-  pen.fillRect(0, SIDE, SIDE, CELL * EDGE * 0.5);
+  const middle = SIDE + LIP + FOOT / 2;
+  pen.fillStyle = color('--sheet');
+  pen.fillRect(0, SIDE + LIP, SIDE, FOOT);
   pen.textBaseline = 'middle';
   pen.textAlign = 'left';
   pen.fillStyle = color('--ink');
   pen.font = `600 34px ${font}`;
-  pen.fillText(underPicture(board), PAD, SIDE + FOOT / 2);
+  pen.fillText(underPicture(board), PAD, middle);
   pen.textAlign = 'right';
   pen.fillStyle = color('--ink-3');
   pen.font = `500 28px ${font}`;
-  pen.fillText('ChessBrain', SIDE - PAD, SIDE + FOOT / 2);
+  pen.fillText('ChessBrain', SIDE - PAD, middle);
 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('no picture'))), 'image/png'));
 }

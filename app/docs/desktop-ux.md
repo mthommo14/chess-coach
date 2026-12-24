@@ -7,10 +7,10 @@ Where the code and this page disagree, one of them has a mistake.
 ## Five decisions
 
 1. **Three places that never move**: the threads on the left, the board in the middle, the sheet on the right.
-2. **The board is the coloured thing.** Each thread has a colour, and its board is made of it. Everything around the board is nearly grey.
+2. **The board is the coloured thing.** Each thread has a wood, and its boards are made of it. Nothing around the board has a colour like it.
 3. **The coach is a conversation with one text box**, and that box is on every screen, the library included.
 4. **A move is a thing you can press**, wherever it is written, and it is written with little pieces as in a chess book.
-5. **Almost no lines**: the room and the sheet are two planes, and space does the rest.
+5. **No lines round things**: a thing is told from what it lies on by its colour and its shadow.
 
 ## Threads and boards
 
@@ -240,8 +240,22 @@ The sheet takes what is left.
 - While a phone's keyboard is up, only the board, the last words and the text box are there.
 - Everything to press is 44 high on a phone.
 
-`styles/tokens.css` has the colours, the type, the space and the times, and `tokens.test.ts` holds the colours to their contrast.
-Primary buttons are ink, and there is one on a screen at most.
+## The look
+
+[docs/DESIGN.md](../../docs/DESIGN.md) says what each material and colour is for.
+`styles/tokens.css` has the colours, the type, the space, the corners and the times, and no other file has one of its own.
+
+- The player chooses one of four tables in You: green to begin with, slate, oak or paper.
+  Each is there in light and in dark, and the browser's own bar takes its colour.
+- What words stand on is named with `data-ground`: white paper needs no name, `copy` is the yellow scoresheet, `table` is the table itself, and `ebony` is the pill and every menu.
+  The parts in `styles/parts.css` then have the right colours by themselves.
+- `tokens.test.ts` holds every pair to its contrast, on each ground of each table, by day and by night: 4.5 for words, 3 for the ring of the focus.
+  It also holds the eight woods apart for eyes without one of the three cones.
+- A sheet has one main button at most.
+- A button is 40 high and an icon's 36, and both are 44 on a phone and for a finger.
+- From 40 pixels on, a small board shows which piece is which.
+  Up to 95 it has shapes drawn for that size, and from 96 the player's own set.
+- The typeface is Commissioner, in two files that `dev/build-font.py` makes: the letters of western Europe, and those of the rest of Europe and of Vietnamese, which are only fetched for a name that needs them.
 
 ## Keys
 

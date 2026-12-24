@@ -671,15 +671,17 @@ kbd {
 
 /* ---------- settings ---------- */
 
+/* A choice with long words goes under what it is about where there is no room beside it. */
 .set {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-4);
+  gap: 6px var(--s-4);
   min-height: 56px;
   padding: var(--s-2) 0;
 }
 .set > span {
-  flex: 1;
+  flex: 1 1 160px;
   min-width: 0;
 }
 .set b {
@@ -697,12 +699,18 @@ kbd {
 .swatches,
 .pieces {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--s-4) var(--s-3);
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  gap: var(--s-4) var(--s-2);
+  max-width: 720px;
   margin: var(--s-1) 0 var(--s-2);
 }
+.swatches.of-tables {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: var(--s-3);
+}
 .pieces {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: var(--s-4) var(--s-3);
 }
 :is(.swatches, .pieces) button {
   color: var(--ink-3);
@@ -1009,16 +1017,5 @@ kbd {
   }
   .toaster {
     padding: 0 8px;
-  }
-  /* Long words of a choice go under what it is about, over the whole width. */
-  .set:has(> .seg button:nth-child(3)) {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .set:has(> .seg button:nth-child(3)) > span {
-    flex-basis: 100%;
-  }
-  .set:has(> .seg button:nth-child(3)) > .seg {
-    flex: 1;
   }
 }
