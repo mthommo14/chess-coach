@@ -9,7 +9,7 @@
   margin: 8px 8px 8px 0;
   border-radius: var(--r-sheet);
   background: var(--sheet);
-  box-shadow: var(--lift);
+  box-shadow: var(--shadow-sheet);
 }
 .sheet > header {
   display: flex;
@@ -43,7 +43,7 @@
 }
 .sheet > header input:focus-visible {
   outline: 0;
-  box-shadow: 0 0 0 1.5px var(--edge);
+  box-shadow: 0 0 0 1.5px var(--ink-3);
 }
 .sheet > .middle {
   position: relative;
@@ -105,7 +105,7 @@
   max-width: 82%;
   padding: 8px 14px;
   border-radius: var(--r-box);
-  background: var(--tint);
+  background: var(--sunk);
   white-space: pre-wrap;
   text-wrap: pretty;
 }
@@ -146,7 +146,7 @@
   outline: 0;
   box-shadow:
     0 0 0 2px var(--sheet),
-    0 0 0 4px var(--accent);
+    0 0 0 4px var(--pen);
 }
 .aside {
   color: var(--ink-3);
@@ -288,7 +288,7 @@
 }
 .words a {
   text-decoration: underline;
-  text-decoration-color: var(--edge);
+  text-decoration-color: var(--ink-3);
   text-underline-offset: 3px;
 }
 .words :is(ul, ol) {
@@ -385,10 +385,8 @@
   bottom: 8px;
   width: 36px;
   border-radius: 50%;
-  background: var(--raised);
-  box-shadow:
-    0 0 0 1px var(--line),
-    var(--float);
+  background: var(--sheet);
+  box-shadow: var(--shadow-sheet);
   animation: arrive var(--quick) var(--out);
 }
 /* The heading of the answers has room for it at its end, and there it covers no words at all. */
@@ -470,7 +468,7 @@
   outline-offset: -2px;
 }
 .opt.pressed {
-  background: var(--tint);
+  background: var(--pen-2);
 }
 .opt.pressed small {
   color: var(--ink-2);
@@ -505,8 +503,8 @@
   height: 34px;
   margin: 1px;
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--key);
+  color: var(--on-key);
   transition: transform var(--quick) var(--out);
 }
 .send:active {
@@ -598,7 +596,7 @@ p.moves.aside {
   }
   .opt:hover,
   .sheet:has(.ask > h3:not(.again)) .newest:hover {
-    background: var(--tint);
+    background: var(--pen-2);
   }
   .opt:hover small {
     color: var(--ink-2);

@@ -26,7 +26,7 @@
 }
 .sign {
   flex: none;
-  fill: var(--accent);
+  fill: currentColor;
 }
 .name {
   display: flex;
@@ -62,7 +62,7 @@
   height: 10px;
   border-radius: 3px;
   background: #fcfbf8;
-  box-shadow: 0 0 0 1px var(--edge);
+  box-shadow: 0 0 0 1px var(--ink-3);
 }
 .square-of.black {
   background: #3b3941;
@@ -86,7 +86,7 @@ button.move:active {
   --g: var(--brilliant);
 }
 :is(.best, .excellent, .good) {
-  --g: var(--good);
+  --g: var(--ok);
 }
 .inaccuracy {
   --g: var(--inaccuracy);
@@ -95,7 +95,7 @@ button.move:active {
   --g: var(--mistake);
 }
 :is(.blunder, .allowed_mate) {
-  --g: var(--blunder);
+  --g: var(--red);
 }
 .book {
   --g: var(--ink-3);
@@ -123,7 +123,7 @@ button.move:active {
 }
 .btn.ink {
   background: var(--ink);
-  color: var(--room);
+  color: var(--sheet);
 }
 .btn.quiet {
   background: var(--press);
@@ -179,7 +179,7 @@ button.move:active {
   margin: 0 6px;
   border-radius: 50%;
   background: var(--ink);
-  color: var(--room);
+  color: var(--sheet);
 }
 .ib[aria-disabled='true'] {
   opacity: 0.4;
@@ -249,7 +249,7 @@ kbd {
   white-space: nowrap;
 }
 .seg [aria-checked='true'] {
-  background: var(--raised);
+  background: var(--sheet);
   color: var(--ink);
   box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
 }
@@ -277,15 +277,15 @@ kbd {
 }
 .box {
   border-radius: var(--r-box);
-  background: var(--raised);
+  background: var(--sheet);
   box-shadow:
     0 0 0 1px var(--line),
-    var(--lift);
+    var(--shadow-sheet);
 }
 .box:focus-within {
   box-shadow:
-    0 0 0 1.5px var(--edge),
-    var(--lift);
+    0 0 0 1.5px var(--ink-3),
+    var(--shadow-sheet);
 }
 .entry > .box {
   display: flex;
@@ -324,9 +324,9 @@ kbd {
   overflow-y: auto;
   border: 0;
   border-radius: var(--r-box);
-  background: var(--raised);
+  background: var(--sheet);
   color: var(--ink);
-  box-shadow: var(--float);
+  box-shadow: var(--shadow-held);
   opacity: 0;
   transform: translateY(var(--from, -4px)) scale(0.98);
   transition:
@@ -374,7 +374,7 @@ kbd {
   color: var(--ink-2);
 }
 .menu button:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: inset 0 0 0 2px var(--pen);
 }
 
 /* ---------- a row ---------- */
@@ -492,7 +492,7 @@ kbd {
 .thumb:is(.on, :focus-visible) svg {
   box-shadow:
     0 0 0 2px var(--sheet),
-    0 0 0 4px var(--accent);
+    0 0 0 4px var(--pen);
 }
 
 /* ---------- settings ---------- */
@@ -524,7 +524,7 @@ kbd {
   width: 36px;
   height: 22px;
   border-radius: 11px;
-  background: var(--edge);
+  background: var(--ink-3);
   transition: background-color var(--quick);
 }
 .toggle::before {
@@ -594,7 +594,7 @@ kbd {
 .pieces :is([aria-checked='true'], button:focus-visible) span {
   box-shadow:
     0 0 0 2px var(--sheet),
-    0 0 0 4px var(--accent);
+    0 0 0 4px var(--pen);
 }
 
 /* ---------- nothing there, loading, or gone wrong ---------- */
@@ -625,7 +625,7 @@ kbd {
   font: var(--t-ui);
 }
 .notice .btn {
-  background: var(--raised);
+  background: var(--sheet);
 }
 /* Under the head of a page, unless the page says how far. */
 :where(.page) > :where(.notice, .skeleton) {
@@ -691,7 +691,7 @@ kbd {
   padding: 5px 10px;
   border-radius: var(--r-control);
   background: var(--ink);
-  color: var(--room);
+  color: var(--sheet);
   font: var(--t-small);
   white-space: nowrap;
   pointer-events: none;
@@ -711,7 +711,7 @@ kbd {
   padding: 4px 8px 4px 16px;
   border-radius: var(--r-box);
   background: var(--ink);
-  color: var(--room);
+  color: var(--sheet);
   font: var(--t-ui);
   animation: arrive var(--move) var(--out);
 }
@@ -760,10 +760,10 @@ kbd {
 
 @media (hover: hover) {
   button.move:hover {
-    background: var(--tint);
+    background: var(--pen-2);
   }
   .btn.ink:not(:disabled):hover {
-    background: color-mix(in oklab, var(--ink) 88%, var(--room));
+    background: color-mix(in oklab, var(--ink) 88%, var(--sheet));
   }
   .btn.quiet:not(:disabled):hover {
     background: var(--line);
@@ -775,7 +775,7 @@ kbd {
     color: var(--ink);
   }
   .ib.main:not([aria-disabled='true']):hover {
-    background: color-mix(in oklab, var(--ink) 88%, var(--room));
+    background: color-mix(in oklab, var(--ink) 88%, var(--sheet));
   }
   .seg button:not(:disabled, [aria-checked='true']):hover {
     color: var(--ink);
@@ -790,7 +790,7 @@ kbd {
   .thumb:hover svg {
     box-shadow:
       0 0 0 2px var(--sheet),
-      0 0 0 4px var(--accent);
+      0 0 0 4px var(--pen);
   }
 }
 

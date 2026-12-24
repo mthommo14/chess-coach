@@ -38,8 +38,7 @@
   border-radius: var(--r-row);
 }
 .slot-of-thread.on {
-  background: var(--raised);
-  box-shadow: var(--lift);
+  background: var(--sunk);
 }
 .thread {
   display: flex;
@@ -63,7 +62,7 @@
 .thread .state {
   flex: none;
   margin-left: auto;
-  color: var(--accent);
+  color: var(--pen);
   font-weight: 600;
 }
 .more-of {
@@ -92,7 +91,7 @@
   padding: 0 8px;
   border-radius: var(--r-control);
   background: var(--sheet);
-  box-shadow: 0 0 0 1.5px var(--edge);
+  box-shadow: 0 0 0 1.5px var(--ink-3);
 }
 .cc .rename:focus-visible {
   outline-offset: -1px;
@@ -121,9 +120,8 @@
   color: var(--ink-3);
 }
 .go.on {
-  background: var(--raised);
+  background: var(--sunk);
   color: var(--ink);
-  box-shadow: var(--lift);
 }
 /* The ground of the open row is hardly lighter than the room, so its picture has the ring that a board on show has
    everywhere. */
@@ -131,8 +129,8 @@
 .go.on > .icon {
   border-radius: var(--r-mark);
   box-shadow:
-    0 0 0 2px var(--raised),
-    0 0 0 4px var(--accent);
+    0 0 0 2px var(--sunk),
+    0 0 0 4px var(--pen);
 }
 
 @media (hover: hover) {
@@ -189,11 +187,11 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--room);
+  background: var(--pen);
+  box-shadow: 0 0 0 2px var(--sheet);
 }
 .rail .slot-of-thread.on .calls {
-  box-shadow: 0 0 0 2px var(--raised);
+  box-shadow: 0 0 0 2px var(--sunk);
 }
 .rail .go {
   justify-content: center;
@@ -228,15 +226,15 @@ dialog.drawer:focus {
   touch-action: pan-y;
 }
 dialog.drawer::backdrop {
-  background: rgb(0 0 0 / 28%);
+  background: var(--veil);
   transition: opacity var(--slide) var(--drawer);
 }
 .drawer > .side {
   width: min(312px, 86vw);
   height: 100%;
   border-radius: 0 var(--r-sheet) var(--r-sheet) 0;
-  background: var(--room);
-  box-shadow: var(--float);
+  background: var(--sheet);
+  box-shadow: var(--shadow-held);
   transform: translateX(var(--pull, 0));
   transition: transform var(--slide) var(--drawer);
 }
@@ -420,11 +418,11 @@ dialog.drawer[data-leaving]::backdrop {
   border-radius: var(--r-sheet);
   background: var(--sheet);
   color: var(--ink);
-  box-shadow: var(--float);
+  box-shadow: var(--shadow-held);
   animation: arrive var(--quick) var(--out);
 }
 .over-all::backdrop {
-  background: rgb(0 0 0 / 28%);
+  background: var(--veil);
 }
 .finder[open] {
   display: flex;
@@ -512,8 +510,8 @@ dialog.drawer[data-leaving]::backdrop {
   left: 8px;
   padding: 8px 14px;
   border-radius: var(--r-control);
-  background: var(--ink);
-  color: var(--room);
+  background: var(--key);
+  color: var(--on-key);
   font: var(--t-ui);
 }
 .skips a:not(:focus) {

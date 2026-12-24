@@ -12,9 +12,7 @@
   isolation: isolate;
   flex: none;
   border-radius: var(--r-board);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 16%),
-    0 14px 32px -16px color-mix(in oklab, var(--mark) 55%, transparent);
+  box-shadow: var(--shadow-board);
   /* A badge and a warning are the same deep colours in both themes, because the board hardly changes. */
   --deep-brilliant: #02717a;
   --deep-good: #27713d;
@@ -158,7 +156,7 @@
   color: color-mix(in oklab, var(--mark) 85%, #000);
 }
 .desk b.on-d {
-  color: var(--on-sq-dark);
+  color: #000;
 }
 
 /* ---------- pieces ---------- */
@@ -423,7 +421,7 @@
   content: '';
   position: absolute;
   inset: -4px;
-  border: 3px solid var(--accent);
+  border: 3px solid var(--pen);
   border-radius: 14px;
   pointer-events: none;
 }
@@ -431,7 +429,7 @@
   position: absolute;
   width: 28px;
   height: 28px;
-  border: 3px solid var(--accent);
+  border: 3px solid var(--pen);
   pointer-events: none;
 }
 .corner.a {
@@ -478,8 +476,8 @@
   width: var(--cell);
   overflow: hidden;
   border-radius: 8px;
-  background: var(--raised);
-  box-shadow: var(--float);
+  background: var(--sheet);
+  box-shadow: var(--shadow-held);
   animation: stage-in var(--quick) linear;
 }
 .promotion > div.up {
@@ -497,10 +495,10 @@
   cursor: pointer;
 }
 .promotion button:is(:hover, :focus-visible) {
-  background: var(--tint);
+  background: var(--pen-2);
 }
 .promotion button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--pen);
   outline-offset: -3px;
   border-radius: 8px;
 }
@@ -660,13 +658,13 @@
   width: 8px;
   overflow: hidden;
   border-radius: 4px;
-  background: #fcfbf8;
+  background: var(--white-side);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 14%);
 }
 .eval i {
   position: absolute;
   inset: 0;
-  background: #3b3941;
+  background: var(--black-side);
   transform: scaleY(var(--black));
   transform-origin: top;
   transition: transform var(--bar) var(--steady);
@@ -728,7 +726,7 @@
 .chapters u {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--pen);
   transform-origin: left;
   transition: transform var(--slide) var(--out);
 }
@@ -753,7 +751,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--good);
+  background: var(--ok);
   transform: scaleX(0);
 }
 .pip.yes::before {
@@ -766,8 +764,8 @@
 .pip.on {
   margin: 0 4px;
   box-shadow:
-    0 0 0 2px var(--room),
-    0 0 0 4px var(--accent);
+    0 0 0 2px var(--sheet),
+    0 0 0 4px var(--pen);
 }
 .slot .graph {
   position: relative;
@@ -787,10 +785,10 @@
   border-radius: 6px;
 }
 .graph-w {
-  fill: #fcfbf8;
+  fill: var(--white-side);
 }
 .graph-b {
-  fill: #3b3941;
+  fill: var(--black-side);
 }
 /* As wide as the graph, so that its own percent is the graph's. The line is at its left edge. */
 .graph .here {
@@ -806,7 +804,7 @@
   left: -1px;
   width: 2px;
   border-radius: 1px;
-  background: var(--accent);
+  background: var(--pen);
 }
 .graph .moment {
   position: absolute;
@@ -882,8 +880,8 @@
   font-weight: 700;
 }
 :is(.line, .moves) .ply.on {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--pen);
+  color: var(--sheet);
 }
 :is(.line, .moves) .ply.on em {
   color: inherit;
@@ -900,16 +898,16 @@
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--pen);
 }
 .line .ply.point.on::after {
-  background: var(--on-accent);
+  background: var(--sheet);
 }
 :is(.line, .moves) .ply:focus-visible {
   outline-offset: -2px;
 }
 :is(.line, .moves) .ply.on:focus-visible {
-  outline-color: var(--on-accent);
+  outline-color: var(--sheet);
   outline-offset: -4px;
 }
 

@@ -29,7 +29,7 @@
   width: 36px;
   height: 4px;
   border-radius: 2px;
-  background: var(--edge);
+  background: var(--ink-3);
 }
 /* A finger needs more of it than can be seen, but only in the middle, so that the words beside it stay their own. */
 .pull::after {
@@ -102,7 +102,7 @@
   white-space: nowrap;
 }
 .pull ~ .foot .opt.pressed {
-  background: var(--tint);
+  background: var(--pen-2);
 }
 .pull ~ .foot .opt:only-child {
   flex: 1;
@@ -129,13 +129,11 @@
   z-index: -1;
   inset: 8px;
   border-radius: 50%;
-  background: var(--raised);
-  box-shadow:
-    0 0 0 1px var(--line),
-    var(--float);
+  background: var(--sheet);
+  box-shadow: var(--shadow-sheet);
 }
 .pull ~ .foot .answers {
-  border-radius: calc(var(--r-box) - 1px) calc(var(--r-box) - 1px) 0 0;
+  border-radius: var(--r-box) var(--r-box) 0 0;
   overflow: clip;
 }
 /* Pulled up there is room for all of them at once. */

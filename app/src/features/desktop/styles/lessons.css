@@ -71,7 +71,7 @@
 }
 .links a {
   text-decoration: underline;
-  text-decoration-color: var(--edge);
+  text-decoration-color: var(--ink-3);
   text-underline-offset: 3px;
 }
 

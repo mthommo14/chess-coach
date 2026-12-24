@@ -6,14 +6,14 @@ test('nothing stored, or nonsense, gives the defaults', () => {
   expect(parseAppearance(null)).toEqual(DEFAULT_APPEARANCE);
   expect(parseAppearance('x')).toEqual(DEFAULT_APPEARANCE);
   expect(
-    parseAppearance({ version: 3, theme: 'blue', board: 'red', pieces: 'marble', evaluation: 7, notation: 'x', pace: 'quick', speaksUp: 'never', lines: 9, arrows: 'yes', sounds: 1 }),
+    parseAppearance({ version: 4, theme: 'blue', table: 'glass', board: 'red', pieces: 'marble', evaluation: 7, notation: 'x', pace: 'quick', speaksUp: 'never', lines: 9, arrows: 'yes', sounds: 1 }),
   ).toEqual(DEFAULT_APPEARANCE);
 });
 
 test('each good field survives next to a bad one', () => {
-  const chosen = { theme: 'dark', board: 'olive', pieces: 'celtic', evaluation: 'words', notation: 'letters', pace: 'slow', speaksUp: false, lines: 3, arrows: true, sounds: false };
-  expect(parseAppearance({ version: 3, ...chosen })).toEqual(chosen);
-  expect(parseAppearance({ version: 3, ...chosen, pace: 'quick' })).toEqual({ ...chosen, pace: 'normal' });
+  const chosen = { theme: 'dark', table: 'slate', board: 'olive', pieces: 'classic', evaluation: 'words', notation: 'letters', pace: 'slow', speaksUp: false, lines: 3, arrows: true, sounds: false };
+  expect(parseAppearance({ version: 4, ...chosen })).toEqual(chosen);
+  expect(parseAppearance({ version: 4, ...chosen, pace: 'quick' })).toEqual({ ...chosen, pace: 'normal' });
 });
 
 test('the free colours of before become the nearest of the eight', () => {
@@ -28,9 +28,11 @@ test('who never picked a colour gets one for each thread', () => {
   expect(parseAppearance({ version: 2, theme: 'dark', pieces: 'celtic' })).toEqual({ ...DEFAULT_APPEARANCE, theme: 'dark', pieces: 'celtic' });
 });
 
-test('settings from the first version said Flat whether or not it was picked, so they do not count', () => {
-  expect(parseAppearance({ pieces: 'flat' }).pieces).toBe('classic');
+test('the pieces that everybody began with were written down whether or not they were picked, so they do not count', () => {
+  expect(parseAppearance({ pieces: 'flat' }).pieces).toBe('chessnut');
   expect(parseAppearance({ version: 2, pieces: 'flat' }).pieces).toBe('flat');
+  expect(parseAppearance({ version: 3, board: 'olive', pieces: 'classic' })).toEqual({ ...DEFAULT_APPEARANCE, board: 'olive' });
+  expect(parseAppearance({ version: 4, pieces: 'classic' }).pieces).toBe('classic');
 });
 
 test('a thread wears its own colour, or the one for all', () => {

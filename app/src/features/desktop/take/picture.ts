@@ -85,9 +85,7 @@ export async function pictureOf(board: Board): Promise<Blob> {
   if (check) ring(check, color('--deep-blunder', '#b63039'));
 
   const write = (square: string) => {
-    pen.fillStyle = color(isLightSquare(square) ? '--mark' : '--on-sq-dark');
-    // A browser that cannot mix colours on a canvas leaves it as it was.
-    if (isLightSquare(square)) pen.fillStyle = `color-mix(in oklab, ${color('--mark')} 85%, #000)`;
+    pen.fillStyle = isLightSquare(square) ? color('--mark') : '#000';
   };
   pen.font = `600 ${CELL * 0.15}px ${font}`;
   for (let i = 0; i < 8; i += 1) {

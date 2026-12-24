@@ -24,7 +24,7 @@
   color: var(--ink);
 }
 .clock.on.short {
-  color: var(--blunder);
+  color: var(--red);
 }
 
 /* ---------- a new game ---------- */
@@ -64,8 +64,8 @@
   color: var(--ink-3);
 }
 .whom [aria-checked='true'] {
-  background: var(--tint);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
+  background: var(--pen-2);
+  box-shadow: inset 0 0 0 1.5px var(--pen);
 }
 .whom [aria-checked='true'] small {
   color: var(--ink-2);
@@ -143,7 +143,7 @@
 }
 .tray [aria-pressed='true'] {
   background: color-mix(in oklab, var(--sq-dark) 45%, var(--sq-light));
-  box-shadow: inset 0 0 0 1.5px var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--pen);
 }
 .desk.ready {
   cursor: copy;
@@ -184,7 +184,7 @@
   height: 18px;
   place-items: center;
   border-radius: var(--r-mark);
-  box-shadow: inset 0 0 0 1.5px var(--edge);
+  box-shadow: inset 0 0 0 1.5px var(--ink-3);
 }
 .rights [aria-checked='true'] {
   color: var(--ink);

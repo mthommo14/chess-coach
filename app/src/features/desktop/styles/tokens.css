@@ -1,33 +1,45 @@
 /* Every colour, size and time of the web app. A component names them and never writes a number of its own.
-   The theme is `data-theme` on the page. A thread's colour is `data-thread` on any element, and holds for everything
-   inside it. tokens.test.ts checks the contrast, and docs/desktop-ux.md says what each one is for. */
+   Four things decide the colours, each a `data-` attribute that holds for everything inside it:
+     data-theme   light or dark, on the page
+     data-table   green, slate, oak or paper: what everything lies on, on the page
+     data-thread  the wood of a thread's boards, on anything
+     data-ground  what the words here stand on: paper (which needs no attribute), copy, table or ebony
+   A part names --sheet for its ground, --sunk and --press for the two steps down from it, and --ink, --ink-2 and --ink-3
+   for its words, and is right on all four grounds. tokens.test.ts checks the contrast, and that no name is used that is
+   not here. ../../../../../docs/DESIGN.md says what each colour is for. */
 @font-face {
-  font-family: 'Schibsted Grotesk';
-  src: url('/fonts/schibsted-grotesk.woff2') format('woff2');
-  font-weight: 400 900;
+  font-family: 'Commissioner';
+  src: url('/fonts/commissioner.woff2') format('woff2');
+  font-weight: 400 750;
   font-display: block;
 }
-/* Names with letters from outside western Europe. */
+/* The same file once more, with the ends of its strokes cut like the letters of an old scoreboard. */
 @font-face {
-  font-family: 'Schibsted Grotesk';
-  src: url('/fonts/schibsted-grotesk-ext.woff2') format('woff2');
-  font-weight: 400 900;
+  font-family: 'Commissioner Title';
+  src: url('/fonts/commissioner.woff2') format('woff2');
+  font-weight: 400 750;
+  font-variation-settings: 'FLAR' 100, 'VOLM' 25;
   font-display: block;
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 :root {
-  --font: 'Schibsted Grotesk', system-ui, sans-serif;
+  --font: 'Commissioner', system-ui, sans-serif;
+  --font-title: 'Commissioner Title', 'Commissioner', system-ui, sans-serif;
 
-  /* Type: weight, size and line. */
-  --t-title: 620 24px/30px var(--font);
-  --t-head: 620 17px/24px var(--font);
-  --t-body: 430 15px/23px var(--font);
-  --t-ui: 520 14px/20px var(--font);
+  /* Type: weight, size and line. The first four are cut, the others are plain. */
+  --t-page: 640 30px/36px var(--font-title);
+  --t-title: 640 25px/30px var(--font-title);
+  --t-place: 600 20px/26px var(--font-title);
+  --t-head: 640 19px/25px var(--font-title);
+  --t-read: 430 17px/27px var(--font);
+  --t-body: 430 16px/25px var(--font);
+  --t-ui: 540 15px/20px var(--font);
+  --t-move: 560 14.5px/20px var(--font);
   --t-small: 450 13px/18px var(--font);
-  --t-tiny: 560 12px/16px var(--font);
+  /* For the letters on the front edge of a board and the names of keys, and for nothing else. */
+  --t-tiny: 560 11px/16px var(--font);
 
-  /* Space: steps of 4. Inside a thing 4 to 12, between things 16 to 24, between groups 32. */
+  /* Space: steps of 4. Inside a thing 4 to 12, between things on the table 20, between groups 32. */
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
@@ -37,26 +49,46 @@
   --s-8: 32px;
 
   /* Corners: the bigger the thing, the rounder. */
-  --r-mark: 4px;
-  --r-control: 8px;
-  --r-row: 10px;
+  --r-mark: 5px;
+  --r-mini: 6px;
+  --r-row: 8px;
+  --r-control: 10px;
   --r-board: 10px;
-  --r-box: 14px;
-  --r-sheet: 18px;
+  --r-box: 12px;
+  --r-sheet: 14px;
+  --r-leaf: 18px;
+  --r-pill: 26px;
 
-  /* Motion. */
+  /* Times. A button that is pressed; a colour that goes; a menu, a line that comes; the pill that grows and shrinks. */
+  --tap: 110ms;
   --quick: 120ms;
   --move: 180ms;
-  --slide: 260ms;
+  /* The board and the sheets making room; a sheet put down, or pushed off the edge. */
+  --slide: 280ms;
+  --put: 220ms;
+  /* A hanging board comes down under the pointer, after it has rested there. */
+  --hang: 130ms;
+  --hang-wait: 160ms;
+  /* The pill grows into the menu, and folds back out of a page. A board comes forward, or all of them step back. */
+  --unfold-time: 200ms;
+  --fold-time: 240ms;
+  --forward: 320ms;
+  /* A piece that was taken goes to the scoresheet, and a printed diagram to the board. */
+  --fly: 340ms;
+  /* Words that come in. The one movement that stays when the player has asked for less of it. */
+  --fade: 150ms;
+
+  /* How they go: things that answer, things that travel, things to be seen starting, and the pill. */
   --out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --steady: cubic-bezier(0.3, 0, 0.1, 1);
+  --unfold: cubic-bezier(0.2, 0.9, 0.25, 1.02);
 
   /* The board. How long a piece slides says whose move it is: a hand that pressed twice knows where it goes, somebody
      who goes along the moves has to see which piece it was, and where another's came from takes the longest to see. */
   --slide-press: 140ms;
   --slide-step: 120ms;
   --slide-shown: 240ms;
-  --steady: cubic-bezier(0.3, 0, 0.1, 1);
   /* A piece that is lifted or let down, one that goes back, and how long a wrong one stands. */
   --settle: 90ms;
   --back: 180ms;
@@ -70,13 +102,42 @@
   /* For a mark on a square and a solved puzzle, nothing else. A spring that goes 5% over. */
   --pop: linear(0, 0.111, 0.34, 0.581, 0.781, 0.921, 1.004, 1.044, 1.054, 1.049, 1.036, 1.023, 1.012, 1.005, 1);
   --pop-time: 510ms;
+
+  /* One lamp hangs over the table and never moves. Every thing throws the shadow of how high it lies. */
+  --shadow-sheet: 0 1px 1px rgb(var(--cast) / 22%), 0 10px 24px -10px rgb(var(--cast) / 50%);
+  --shadow-board: 0 2px 3px rgb(var(--cast) / 35%), 0 24px 40px -14px rgb(var(--cast) / 75%);
+  --shadow-pill: 0 2px 3px rgb(var(--cast) / 40%), 0 14px 24px -8px rgb(var(--cast) / 70%);
+  /* In the hand, and what comes up over the rest: a menu, a window. */
+  --shadow-held: 0 2px 3px rgb(var(--cast) / 20%), 0 30px 50px -16px rgb(var(--cast) / 65%);
+  /* Behind a window that has to be answered. */
+  --veil: rgb(var(--cast) / 45%);
+
+  /* What an arrow means, whatever board it is on. */
+  --better: #0f7a43;
+  --threat: #c22736;
+  --look: #2450c4;
+  /* White's side and Black's: the evaluation, the graph, the mark beside a name. */
+  --white-side: #fffdf4;
+  --black-side: #1a241f;
+  /* Words on the front edge of a board, and the ring of the focus where it is dark. */
+  --on-lip: #ffffff;
+  --lamp: #f6e27a;
+  --on-ebony: #f6f4e8;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --tap: 1ms;
     --quick: 1ms;
     --move: 1ms;
     --slide: 1ms;
+    --put: 1ms;
+    --hang: 1ms;
+    --unfold-time: 1ms;
+    --fold-time: 1ms;
+    --forward: 1ms;
+    --fly: 1ms;
+    --fade: 90ms;
     --slide-press: 1ms;
     --slide-step: 1ms;
     --slide-shown: 1ms;
@@ -91,334 +152,425 @@
   }
 }
 
-[data-theme='light'] {
+/* ---------- light ---------- */
+
+[data-theme='light'],
+[data-theme='light'] [data-ground='paper'] {
   color-scheme: light;
-  --ink: #1e1e1e;
-  --ink-2: #494949;
-  --ink-3: #5f5f5f;
-  --edge: #828282;
-  --brilliant: #02717a;
-  --good: #27713d;
-  --inaccuracy: #88640d;
-  --mistake: #a7520e;
-  --blunder: #b63039;
-  /* On the board, whatever colour it has: the last move, and what an arrow means. */
-  --last-light: #fbe88a;
-  --last-dark: #f4db6a;
-  --better: #0f7a43;
-  --threat: #c22736;
-  --look: #1c5fc4;
-  --on-sq-dark: #000000;
-  --lift: 0 1px 2px rgb(0 0 0 / 5%), 0 6px 20px -8px rgb(0 0 0 / 14%);
-  --float: 0 2px 6px rgb(0 0 0 / 7%), 0 18px 48px -12px rgb(0 0 0 / 26%);
+  /* The yellow copy: the scoresheet, and nothing else. */
+  --copy: #f9f0b9;
+  --copy-2: #efe4a0;
+  --copy-3: #e4d78c;
+  /* Ballpoint: what can be pressed in a text, and what is chosen. */
+  --pen: #1d43ad;
+  --pen-2: #e6ebfa;
+  /* Red pencil for mistakes, green for right. The grades between them are for moves. */
+  --red: #b3261e;
+  --red-2: #fbe8e5;
+  --ok: #1c6b40;
+  --ok-2: #e0f1e6;
+  --brilliant: #026670;
+  --inaccuracy: #775500;
+  --mistake: #96470b;
+  /* The one main button of a sheet. */
+  --key: var(--ebony);
+  --on-key: #f6f4e8;
+  --focus: var(--pen);
+  /* The last move, on every wood. */
+  --last-light: #f8e37c;
+  --last-dark: #edd158;
 }
+
+[data-theme='light'][data-table='green'],
+[data-theme='light'] [data-table='green'],
+[data-theme='light'][data-table='green'] [data-ground='paper'] {
+  --cast: 10 26 19;
+  --table: #2f5546;
+  --table-hi: #3a6353;
+  --table-lo: #26473a;
+  --table-2: #446c5b;
+  --table-3: #4e7565;
+  --on-table: #f1f6f2;
+  --on-table-2: #ccddd4;
+  --table-focus: #f6e27a;
+  --sheet: #fdfdfb;
+  --sunk: #f1f3ef;
+  --press: #e5e9e4;
+  --line: #d6dcd6;
+  --ink: #17211c;
+  --ink-2: #47524c;
+  --ink-3: #5a655f;
+  --ebony: #16201b;
+  --ebony-2: #2a3730;
+  --ebony-3: #3b4a42;
+  --on-ebony-2: #b4beb7;
+}
+
+[data-theme='light'][data-table='slate'],
+[data-theme='light'] [data-table='slate'],
+[data-theme='light'][data-table='slate'] [data-ground='paper'] {
+  --cast: 14 22 31;
+  --table: #3b4e61;
+  --table-hi: #475c70;
+  --table-lo: #304151;
+  --table-2: #506579;
+  --table-3: #596e82;
+  --on-table: #f1f5f8;
+  --on-table-2: #d0dae4;
+  --table-focus: #f6e27a;
+  --sheet: #fcfdfe;
+  --sunk: #f0f3f5;
+  --press: #e4e8ec;
+  --line: #d6dbdf;
+  --ink: #191f25;
+  --ink-2: #495056;
+  --ink-3: #5c6369;
+  --ebony: #181e24;
+  --ebony-2: #2d343c;
+  --ebony-3: #3e4750;
+  --on-ebony-2: #b5bcc2;
+}
+
+[data-theme='light'][data-table='oak'],
+[data-theme='light'] [data-table='oak'],
+[data-theme='light'][data-table='oak'] [data-ground='paper'] {
+  --cast: 30 21 13;
+  --table: #58493a;
+  --table-hi: #665646;
+  --table-lo: #4a3c30;
+  --table-2: #6f5f4f;
+  --table-3: #786858;
+  --on-table: #f7f4f1;
+  --on-table-2: #e0d6cd;
+  --table-focus: #f6e27a;
+  --sheet: #fefdfb;
+  --sunk: #f4f2ef;
+  --press: #eae7e4;
+  --line: #ded9d5;
+  --ink: #231d18;
+  --ink-2: #544e48;
+  --ink-3: #67615b;
+  --ebony: #221c17;
+  --ebony-2: #39322b;
+  --ebony-3: #4d443c;
+  --on-ebony-2: #c0bab4;
+}
+
+[data-theme='light'][data-table='paper'],
+[data-theme='light'] [data-table='paper'],
+[data-theme='light'][data-table='paper'] [data-ground='paper'] {
+  --cast: 52 62 68;
+  --table: #e6e9ea;
+  --table-hi: #edf0f0;
+  --table-lo: #dde1e2;
+  --table-2: #d8dddf;
+  --table-3: #cbd1d3;
+  --on-table: #1b2022;
+  --on-table-2: #4b5356;
+  --table-focus: #1d43ad;
+  --sheet: #fcfdfd;
+  --sunk: #f1f2f3;
+  --press: #e6e8e9;
+  --line: #d8dadc;
+  --ink: #1c1f20;
+  --ink-2: #4c4f51;
+  --ink-3: #5f6264;
+  --ebony: #1b1e1f;
+  --ebony-2: #303436;
+  --ebony-3: #424749;
+  --on-ebony-2: #b8bcbd;
+}
+
+/* ---------- dark ---------- */
+
+[data-theme='dark'],
+[data-theme='dark'] [data-ground='paper'] {
+  color-scheme: dark;
+  --copy: #38371f;
+  --copy-2: #434126;
+  --copy-3: #4f4c2d;
+  --pen: #afc1ff;
+  --pen-2: #323f5c;
+  --red: #ff9f91;
+  --red-2: #4c2d2a;
+  --ok: #8ad8a6;
+  --ok-2: #26463a;
+  --brilliant: #6fd8de;
+  --inaccuracy: #ecc56a;
+  --mistake: #f5ab6c;
+  --key: #f0ecd8;
+  --on-key: #17211c;
+  --focus: var(--pen);
+  --last-light: #d7c56c;
+  --last-dark: #cdb64d;
+}
+
+[data-theme='dark'][data-table='green'],
+[data-theme='dark'] [data-table='green'],
+[data-theme='dark'][data-table='green'] [data-ground='paper'] {
+  --cast: 0 0 0;
+  --table: #15211c;
+  --table-hi: #1d2d26;
+  --table-lo: #0e1713;
+  --table-2: #2a3b33;
+  --table-3: #364840;
+  --on-table: #e6ece7;
+  --on-table-2: #a3b1a9;
+  --table-focus: #f6e27a;
+  --sheet: #243029;
+  --sunk: #2e3b34;
+  --press: #394740;
+  --line: #46554d;
+  --ink: #eef0e8;
+  --ink-2: #c0c8c2;
+  --ink-3: #abb6af;
+  --ebony: #35463e;
+  --ebony-2: #465950;
+  --ebony-3: #556a60;
+  --on-ebony-2: #cdd8d1;
+}
+
+[data-theme='dark'][data-table='slate'],
+[data-theme='dark'] [data-table='slate'],
+[data-theme='dark'][data-table='slate'] [data-ground='paper'] {
+  --cast: 0 0 0;
+  --table: #181f25;
+  --table-hi: #212a32;
+  --table-lo: #10151a;
+  --table-2: #2e3841;
+  --table-3: #3b444e;
+  --on-table: #e6ebef;
+  --on-table-2: #a6aeb7;
+  --table-focus: #f6e27a;
+  --sheet: #262e35;
+  --sunk: #313840;
+  --press: #3c444c;
+  --line: #49525b;
+  --ink: #ebf0f5;
+  --ink-2: #c1c6cc;
+  --ink-3: #adb4bb;
+  --ebony: #39434c;
+  --ebony-2: #4b5560;
+  --ebony-3: #5a6672;
+  --on-ebony-2: #cfd6dd;
+}
+
+[data-theme='dark'][data-table='oak'],
+[data-theme='dark'] [data-table='oak'],
+[data-theme='dark'][data-table='oak'] [data-ground='paper'] {
+  --cast: 0 0 0;
+  --table: #221d18;
+  --table-hi: #2e2821;
+  --table-lo: #181410;
+  --table-2: #3d352e;
+  --table-3: #4a423a;
+  --on-table: #ede9e5;
+  --on-table-2: #b4aba4;
+  --table-focus: #f6e27a;
+  --sheet: #322b25;
+  --sunk: #3d362f;
+  --press: #49423a;
+  --line: #584f47;
+  --ink: #f3eee9;
+  --ink-2: #cac5c0;
+  --ink-3: #b8b1ab;
+  --ebony: #494037;
+  --ebony-2: #5c5248;
+  --ebony-3: #6d6257;
+  --on-ebony-2: #dad3cd;
+}
+
+[data-theme='dark'][data-table='paper'],
+[data-theme='dark'] [data-table='paper'],
+[data-theme='dark'][data-table='paper'] [data-ground='paper'] {
+  --cast: 0 0 0;
+  --table: #1d1e1f;
+  --table-hi: #28292a;
+  --table-lo: #141515;
+  --table-2: #353738;
+  --table-3: #424444;
+  --on-table: #e8eaec;
+  --on-table-2: #a9aeb0;
+  --table-focus: #f6e27a;
+  --sheet: #2a2d2f;
+  --sunk: #34383a;
+  --press: #404446;
+  --line: #4d5254;
+  --ink: #edeff1;
+  --ink-2: #c3c6c7;
+  --ink-3: #b0b3b5;
+  --ebony: #3e4245;
+  --ebony-2: #4f5558;
+  --ebony-3: #5f6568;
+  --on-ebony-2: #d2d5d7;
+}
+
+/* ---------- what the words stand on ---------- */
+
+[data-ground='copy'] {
+  --sheet: var(--copy);
+  --sunk: var(--copy-2);
+  --press: var(--copy-3);
+  --line: var(--copy-3);
+  --pen-2: var(--copy-2);
+}
+[data-ground='table'] {
+  --sheet: var(--table);
+  --sunk: var(--table-2);
+  --press: var(--table-3);
+  --line: var(--table-3);
+  --ink: var(--on-table);
+  --ink-2: var(--on-table);
+  --ink-3: var(--on-table-2);
+  --pen: var(--on-table);
+  --pen-2: var(--table-2);
+  --focus: var(--table-focus);
+}
+[data-ground='ebony'] {
+  --sheet: var(--ebony);
+  --sunk: var(--ebony-2);
+  --press: var(--ebony-3);
+  --line: var(--ebony-3);
+  --ink: var(--on-ebony);
+  --ink-2: var(--on-ebony);
+  --ink-3: var(--on-ebony-2);
+  --pen: var(--on-ebony);
+  --pen-2: var(--ebony-2);
+  --red: #ffab9e;
+  --ok: #8ad8a6;
+  --key: var(--on-ebony);
+  --on-key: #16201b;
+  --focus: var(--lamp);
+}
+
+/* ---------- the woods ----------
+   The light and the dark squares, the front edge with the lip of a hanging board, and what is written on a light square.
+   `plain` is for a board that belongs to no thread. By night they are as if the lamp were lower. */
 
 [data-theme='light'][data-thread='plain'],
 [data-theme='light'] [data-thread='plain'] {
-  --accent: #1e1e1e;
-  --on-accent: #ffffff;
-  --room: #f1f1f1;
-  --sheet: #fdfdfd;
-  --raised: #ffffff;
-  --sunk: #ededed;
-  --press: #e3e3e3;
-  --line: #dfdfdf;
-  --tint: #ededed;
-  --sq-light: #e9e9e9;
-  --sq-dark: #949494;
-  --mark: #353535;
+  --sq-light: #e6e7e4;
+  --sq-dark: #8f9592;
+  --lip: #4c5451;
+  --mark: #3a413f;
 }
-
 [data-theme='light'][data-thread='blue'],
 [data-theme='light'] [data-thread='blue'] {
-  --accent: #356bb1;
-  --on-accent: #ffffff;
-  --room: #eaecef;
-  --sheet: #fcfcfd;
-  --raised: #ffffff;
-  --sunk: #e7e8eb;
-  --press: #dddfe1;
-  --line: #d9dbdd;
-  --tint: #ebf0f6;
-  --sq-light: #e6ecf3;
-  --sq-dark: #7896bf;
-  --mark: #2c6ab9;
+  --sq-light: #dfe8ee;
+  --sq-dark: #819fb8;
+  --lip: #395d79;
+  --mark: #2c4a62;
 }
-
 [data-theme='light'][data-thread='walnut'],
 [data-theme='light'] [data-thread='walnut'] {
-  --accent: #6f4a10;
-  --on-accent: #ffffff;
-  --room: #ecebe9;
-  --sheet: #fcfcfc;
-  --raised: #ffffff;
-  --sunk: #e9e7e5;
-  --press: #dfdedc;
-  --line: #dbdad8;
-  --tint: #f0ede8;
-  --sq-light: #f4e9dd;
-  --sq-dark: #ae8f68;
-  --mark: #714902;
+  --sq-light: #f0dfc0;
+  --sq-dark: #b78754;
+  --lip: #72441b;
+  --mark: #5a3414;
 }
-
 [data-theme='light'][data-thread='teal'],
 [data-theme='light'] [data-thread='teal'] {
-  --accent: #185157;
-  --on-accent: #ffffff;
-  --room: #e9ebec;
-  --sheet: #fcfcfc;
-  --raised: #ffffff;
-  --sunk: #e6e8e8;
-  --press: #dcdede;
-  --line: #d8dada;
-  --tint: #e8eeee;
-  --sq-light: #e2eeef;
-  --sq-dark: #5b8d93;
-  --mark: #045259;
+  --sq-light: #dcebe6;
+  --sq-dark: #61a69a;
+  --lip: #275951;
+  --mark: #1d453f;
 }
-
 [data-theme='light'][data-thread='brick'],
 [data-theme='light'] [data-thread='brick'] {
-  --accent: #632915;
-  --on-accent: #ffffff;
-  --room: #eceae9;
-  --sheet: #fcfcfc;
-  --raised: #ffffff;
-  --sunk: #e8e6e5;
-  --press: #dfdcdc;
-  --line: #dbd9d8;
-  --tint: #efeae8;
-  --sq-light: #f4e8e4;
-  --sq-dark: #ad7563;
-  --mark: #69240a;
+  --sq-light: #f5e1d5;
+  --sq-dark: #c0756d;
+  --lip: #8b4437;
+  --mark: #6f3429;
 }
-
 [data-theme='light'][data-thread='violet'],
 [data-theme='light'] [data-thread='violet'] {
-  --accent: #5b3f89;
-  --on-accent: #ffffff;
-  --room: #ecebed;
-  --sheet: #fcfcfc;
-  --raised: #ffffff;
-  --sunk: #e8e7ea;
-  --press: #dedde0;
-  --line: #dad9dc;
-  --tint: #eeecf3;
-  --sq-light: #eceaf2;
-  --sq-dark: #8d7faa;
-  --mark: #5d3b90;
+  --sq-light: #e7e4f0;
+  --sq-dark: #9487b8;
+  --lip: #51457c;
+  --mark: #403663;
 }
-
 [data-theme='light'][data-thread='olive'],
 [data-theme='light'] [data-thread='olive'] {
-  --accent: #676f16;
-  --on-accent: #ffffff;
-  --room: #ecece9;
-  --sheet: #fcfcfc;
-  --raised: #ffffff;
-  --sunk: #e8e9e5;
-  --press: #dfdfdc;
-  --line: #dbdbd8;
-  --tint: #f0f0e8;
-  --sq-light: #eaeddf;
-  --sq-dark: #a1a976;
-  --mark: #676f01;
+  --sq-light: #f3ecc9;
+  --sq-dark: #b69a46;
+  --lip: #6c5a02;
+  --mark: #554700;
 }
-
 [data-theme='light'][data-thread='plum'],
 [data-theme='light'] [data-thread='plum'] {
-  --accent: #a74a72;
-  --on-accent: #ffffff;
-  --room: #eeebed;
-  --sheet: #fcfcfc;
-  --raised: #ffffff;
-  --sunk: #ebe7e9;
-  --press: #e1dedf;
-  --line: #dddadb;
-  --tint: #f5edf0;
-  --sq-light: #f2e8eb;
-  --sq-dark: #bd8b9d;
-  --mark: #ac4473;
+  --sq-light: #f1e0e8;
+  --sq-dark: #ab799d;
+  --lip: #744565;
+  --mark: #5c3550;
 }
-
 [data-theme='light'][data-thread='green'],
 [data-theme='light'] [data-thread='green'] {
-  --accent: #2b6745;
-  --on-accent: #ffffff;
-  --room: #eaeceb;
-  --sheet: #fcfcfc;
-  --raised: #ffffff;
-  --sunk: #e6e8e7;
-  --press: #dddfdd;
-  --line: #d9dbda;
-  --tint: #eaf0ec;
-  --sq-light: #e4eee7;
-  --sq-dark: #6d947b;
-  --mark: #1b6a41;
-}
-
-[data-theme='dark'] {
-  color-scheme: dark;
-  --ink: #ededed;
-  --ink-2: #bebebe;
-  --ink-3: #9e9e9e;
-  --edge: #797979;
-  --brilliant: #56d3da;
-  --good: #72cf8e;
-  --inaccuracy: #f1c961;
-  --mistake: #f2994e;
-  --blunder: #f47a7d;
-  /* On the board, whatever colour it has: the last move, and what an arrow means. */
-  --last-light: #fbe88a;
-  --last-dark: #f4db6a;
-  --better: #0f7a43;
-  --threat: #c22736;
-  --look: #1c5fc4;
-  --on-sq-dark: #000000;
-  --lift: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px -10px rgb(0 0 0 / 60%);
-  --float: 0 2px 8px rgb(0 0 0 / 40%), 0 20px 56px -12px rgb(0 0 0 / 75%);
+  --sq-light: #e8eed5;
+  --sq-dark: #8da473;
+  --lip: #3e5f39;
+  --mark: #2f4a2b;
 }
 
 [data-theme='dark'][data-thread='plain'],
 [data-theme='dark'] [data-thread='plain'] {
-  --accent: #ededed;
-  --on-accent: #141414;
-  --room: #111111;
-  --sheet: #1a1a1a;
-  --raised: #222222;
-  --sunk: #242424;
-  --press: #2e2e2e;
-  --line: #2e2e2e;
-  --tint: #242424;
-  --sq-light: #d7d7d7;
-  --sq-dark: #898989;
-  --mark: #353535;
+  --sq-light: #c7c9c6;
+  --sq-dark: #7c827f;
+  --lip: #4c5451;
+  --mark: #3a413f;
 }
-
 [data-theme='dark'][data-thread='blue'],
 [data-theme='dark'] [data-thread='blue'] {
-  --accent: #5f9bec;
-  --on-accent: #141414;
-  --room: #15171b;
-  --sheet: #1c1e20;
-  --raised: #242629;
-  --sunk: #27292d;
-  --press: #303337;
-  --line: #303337;
-  --tint: #242d3a;
-  --sq-light: #d4dae1;
-  --sq-dark: #6d8bb3;
-  --mark: #2c6ab9;
+  --sq-light: #c1c9ce;
+  --sq-dark: #708ba0;
+  --lip: #395d79;
+  --mark: #2c4a62;
 }
-
 [data-theme='dark'][data-thread='walnut'],
 [data-theme='dark'] [data-thread='walnut'] {
-  --accent: #f2aa3f;
-  --on-accent: #141414;
-  --room: #1b1813;
-  --sheet: #201e1b;
-  --raised: #292723;
-  --sunk: #2d2a25;
-  --press: #37342f;
-  --line: #37342f;
-  --tint: #3a3020;
-  --sq-light: #e1d7cb;
-  --sq-dark: #a3855d;
-  --mark: #714902;
+  --sq-light: #d0c2a7;
+  --sq-dark: #9f764a;
+  --lip: #72441b;
+  --mark: #5a3414;
 }
-
 [data-theme='dark'][data-thread='teal'],
 [data-theme='dark'] [data-thread='teal'] {
-  --accent: #a8e8ef;
-  --on-accent: #141414;
-  --room: #181b1b;
-  --sheet: #1e2020;
-  --raised: #272929;
-  --sunk: #2a2d2d;
-  --press: #333637;
-  --line: #333637;
-  --tint: #2f393a;
-  --sq-light: #d1dcdd;
-  --sq-dark: #518288;
-  --mark: #045259;
+  --sq-light: #bfccc7;
+  --sq-dark: #559186;
+  --lip: #275951;
+  --mark: #1d453f;
 }
-
 [data-theme='dark'][data-thread='brick'],
 [data-theme='dark'] [data-thread='brick'] {
-  --accent: #e87047;
-  --on-accent: #141414;
-  --room: #1b1513;
-  --sheet: #201d1b;
-  --raised: #292523;
-  --sunk: #2d2726;
-  --press: #36312f;
-  --line: #36312f;
-  --tint: #392721;
-  --sq-light: #e2d6d2;
-  --sq-dark: #a16b58;
-  --mark: #69240a;
+  --sq-light: #d4c3b9;
+  --sq-dark: #a7675f;
+  --lip: #8b4437;
+  --mark: #6f3429;
 }
-
 [data-theme='dark'][data-thread='violet'],
 [data-theme='dark'] [data-thread='violet'] {
-  --accent: #cdb6fe;
-  --on-accent: #141414;
-  --room: #19181c;
-  --sheet: #1f1f21;
-  --raised: #28272a;
-  --sunk: #2c2b2e;
-  --press: #353437;
-  --line: #353437;
-  --tint: #35313c;
-  --sq-light: #dad8e0;
-  --sq-dark: #8275a0;
-  --mark: #5d3b90;
+  --sq-light: #c8c6d0;
+  --sq-dark: #8176a0;
+  --lip: #51457c;
+  --mark: #403663;
 }
-
 [data-theme='dark'][data-thread='olive'],
 [data-theme='dark'] [data-thread='olive'] {
-  --accent: #dbe977;
-  --on-accent: #141414;
-  --room: #1a1b16;
-  --sheet: #20201d;
-  --raised: #282925;
-  --sunk: #2c2d28;
-  --press: #363631;
-  --line: #363631;
-  --tint: #373928;
-  --sq-light: #d8dbcd;
-  --sq-dark: #979e6c;
-  --mark: #676f01;
+  --sq-light: #d2cdaf;
+  --sq-dark: #9e863e;
+  --lip: #6c5a02;
+  --mark: #554700;
 }
-
 [data-theme='dark'][data-thread='plum'],
 [data-theme='dark'] [data-thread='plum'] {
-  --accent: #c988a1;
-  --on-accent: #141414;
-  --room: #191617;
-  --sheet: #1f1d1e;
-  --raised: #282626;
-  --sunk: #2b282a;
-  --press: #353233;
-  --line: #353233;
-  --tint: #342b2e;
-  --sq-light: #dfd6d9;
-  --sq-dark: #b28093;
-  --mark: #ac4473;
+  --sq-light: #d1c3c9;
+  --sq-dark: #946a89;
+  --lip: #744565;
+  --mark: #5c3550;
 }
-
 [data-theme='dark'][data-thread='green'],
 [data-theme='dark'] [data-thread='green'] {
-  --accent: #6dd397;
-  --on-accent: #141414;
-  --room: #151a17;
-  --sheet: #1c201e;
-  --raised: #252826;
-  --sunk: #272c29;
-  --press: #313533;
-  --line: #313533;
-  --tint: #26362d;
-  --sq-light: #d2dcd5;
-  --sq-dark: #628970;
-  --mark: #1b6a41;
+  --sq-light: #c9cfb9;
+  --sq-dark: #7b8f65;
+  --lip: #3e5f39;
+  --mark: #2f4a2b;
 }
