@@ -113,12 +113,15 @@ def test_the_coach_reads_the_passages_in_the_place_of_what_it_finds_today(server
     assert [c.name for c in told.calls] == ["search_knowledge"]
     assert [p["note"] for p in told.calls[0].result["passages"]] == ["tactics/fork"] * 2
     assert json.loads(sent[0]["messages"][-1]["content"])["passages"] == told.calls[0].result["passages"]
-    assert ladder.notes_read({"turns": [{}], "calls": [vars(told.calls[0])]}) == {"tactics/fork"}
+    kept = {"turns": [{}], "calls": [vars(told.calls[0])]}
+    assert ladder.notes_read(kept) == ladder.notes_handed(kept) == {"tactics/fork"}
 
     # What the model looks up by itself afterwards is the tool as it always is.
     replies += [stream(*asks("search_knowledge", '{"query": "fork"}')), stream({"content": "Two at once."})]
     told = talk(VERSIONS["nothing"], FORK)
     assert told.calls[0].result["passages"] == [] and told.calls[1].result["best"]["id"] == "tactics/fork"
+    kept = {"turns": [{}], "calls": [vars(call) for call in told.calls]}
+    assert ladder.notes_handed(kept) == set() and "tactics/fork" in ladder.notes_read(kept)
 
 
 def test_with_every_note_in_the_prompt_nothing_is_looked_up_and_what_a_note_says_counts_as_read(server, monkeypatch):  # noqa: F811
@@ -185,4 +188,4 @@ def test_the_report_puts_the_versions_side_by_side(tmp_path, monkeypatch):
     told = ladder.report("x")
     assert "| today | 1 of 1 | 0% (0 to 79) |" in told and "| by_hand | 1 of 1 | 100% (21 to 100) |" in told
     assert "| by_hand | 1 | +100 (" in told and "1 and 0, 1.00 may be luck" in told and told.count("+1.0 |") == 1
-    assert "| today | 0% (0 to 79) | - |" in told and "| by_hand | 100% (21 to 100) | - |" in told
+    assert "| today | - | 0% (0 to 79) | - | - |" in told and "| by_hand | - | 100% (21 to 100) | - | - |" in told

@@ -439,14 +439,23 @@ def ask(args: argparse.Namespace) -> None:
 
 
 def _load(folder: Path) -> dict[str, dict]:
-    """Every question a version has answered, with the judge's marks, and whether the right note stood before it."""
+    """Every question a version has answered, with the judge's marks and the notes it was given and found."""
     judged = folder / "judged.json"
     marks = json.loads(judged.read_text(encoding="utf-8")) if judged.exists() else {}
     out = {}
     for row in _rows(folder):
         talk = json.loads((folder / f"{row['case']}.{row['n']}.json").read_text(encoding="utf-8"))
-        out[row["case"]] = row | {"marks": marks.get(f"{row['case']}.{row['n']}"), "notes": notes_read(talk)}
+        judge = marks.get(f"{row['case']}.{row['n']}")
+        out[row["case"]] = row | {"marks": judge, "notes": notes_read(talk), "handed": notes_handed(talk)}
     return out
+
+
+def notes_handed(talk: dict) -> set[str] | None:
+    """The ids of the notes whose passages stood before the model when it began its last answer. None when the version
+    hands over no passages. The app of today looks notes up in other ways, and those only `notes_read` can count."""
+    last = (c["result"] for c in talk["calls"] if c["turn"] == len(talk["turns"]) and not c["failed"])
+    told = next((result["passages"] for result in last if "passages" in result), None)
+    return None if told is None else {p.get("note") or p["book"] for p in told}
 
 
 def notes_read(talk: dict) -> set[str]:
@@ -511,15 +520,21 @@ def report(name: str, against: str = BASE) -> str:
             out.append(f"| {version} | {len(both)} | " + " | ".join(cells) + f" | {slower:+.1f} |")
     out += [
         "",
-        "| Version | Had the right note, where there is one | Had a note, where none answers |",
-        "|---|---|---|",
+        "| Version | Was handed the right note, where there is one | Had read it by the end, also by its own look-up "
+        "| Was handed a note where none answers | Had read one by the end |",
+        "|---|---|---|---|---|",
     ]
     for version, rows in found.items():
         if VERSIONS[version].reads_all:
             continue
-        has = [bool(r["notes"] & {p.note for p in wanted(k)}) for k, r in rows.items() if k in _right()]
-        has_none = [bool(r["notes"]) for k, r in rows.items() if k not in _right()]
-        out.append(f"| {version} | {_share(has)} | {_share(has_none)} |")
+        cells = []
+        for there_is_one in (True, False):
+            asked = {k: r for k, r in rows.items() if (k in _right()) == there_is_one}
+            right = {k: {p.note for p in wanted(k)} if there_is_one else r["notes"] for k, r in asked.items()}
+            handed = {k: r["handed"] for k, r in asked.items() if r["handed"] is not None}
+            cells += [_share([bool(notes & right[k]) for k, notes in handed.items()]),
+                      _share([bool(r["notes"] & right[k]) for k, r in asked.items()])]  # fmt: skip
+        out.append(f"| {version} | " + " | ".join(cells) + " |")
     return "\n".join([*out, "", *(f"- `{v}`: {VERSIONS[v].about}." for v in found)])
 
 
