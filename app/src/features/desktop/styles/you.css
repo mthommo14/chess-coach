@@ -1,8 +1,5 @@
 /* The page about the player (library/You.tsx, library/you/), and the questions before something of theirs goes. */
 
-.you h1:focus {
-  outline: 0;
-}
 .you .section {
   max-width: 640px;
 }

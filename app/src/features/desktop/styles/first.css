@@ -40,9 +40,6 @@
     opacity: 0;
   }
 }
-.hello > .lead:focus {
-  outline: 0;
-}
 .hello > .about {
   margin-top: 8px;
 }

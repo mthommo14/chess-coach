@@ -1,8 +1,5 @@
 /* The page of lessons, and what the encyclopedia has in common with it. */
 
-:is(.lessons, .encyclopedia) h1:focus {
-  outline: 0;
-}
 /* The way back stands over the title of a place in a page. */
 .way-back {
   padding: 14px 20px 0;
@@ -18,9 +15,6 @@
 }
 :is(.lessons, .encyclopedia) .section > p:not(.about) {
   max-width: 640px;
-}
-:is(.lessons, .encyclopedia) .page > :is(.skeleton, .notice) {
-  margin-top: 24px;
 }
 
 /* ---------- from the very beginning ---------- */
