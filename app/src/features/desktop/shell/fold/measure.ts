@@ -9,17 +9,17 @@ export const BAR = 452;
 const ROUND = PILL / 2;
 const LEAF: Readonly<Record<Hold, readonly [top: number, foot: number]>> = { table: [18, 18], phone: [14, 0], side: [0, 0] };
 
-/** How high the menu is. A finger needs higher rows than a pointer. */
-const HIGH = { places: { table: 424, hand: 478 }, keys: { table: 536, hand: 536 } } as const;
+/** How high the menu is. A finger needs higher rows than a pointer, and on a phone on its side they stand in two columns. */
+const HIGH = { places: { table: 424, phone: 478, side: 334 }, keys: { table: 536, phone: 536, side: 536 } } as const;
 /** It leaves so much free at the far edge of the window. */
 const FREE = 12;
 
 const middle = ({ x, w }: Rect, width: number) => x + (w - width) / 2;
 
-/** The bar in the middle of its place. */
-export function barBox({ things: { pill } }: Plan, width = BAR): Box | null {
+/** The bar in the middle of its place. Nothing has a width where nothing is laid out, as in the tests. */
+export function barBox({ things: { pill } }: Plan, width = 0): Box | null {
   if (!pill) return null;
-  const w = Math.min(pill.w, width);
+  const w = Math.min(pill.w, width || BAR);
   return boxOf({ x: middle(pill, w), y: pill.y, w, h: PILL }, ROUND);
 }
 
@@ -29,7 +29,7 @@ export function menuBox(plan: Plan, { what, width }: Pick<MenuNow, 'what' | 'wid
   if (!pill) return null;
   // The sheet of the keys takes all the room that the pill can have.
   const w = what === 'keys' ? pill.w : Math.min(pill.w, Math.max(width, BAR));
-  const h = Math.min(HIGH[what][plan.hold === 'table' ? 'table' : 'hand'], pill.y + PILL - FREE);
+  const h = Math.min(HIGH[what][plan.hold], pill.y + PILL - FREE);
   return boxOf({ x: middle(pill, w), y: pill.y + PILL - h, w, h }, ROUND);
 }
 

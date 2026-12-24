@@ -122,6 +122,10 @@
 .place > kbd {
   color: var(--ink-3);
 }
+.pictured {
+  align-self: start;
+  cursor: pointer;
+}
 .picture {
   padding-top: 4px;
 }
@@ -260,6 +264,14 @@
 
 /* ---------- in a hand ---------- */
 
+/* A finger pulls the menu out of the bar and pushes it back in (shell/fold/pull.ts). What was found scrolls. */
+.app:not([data-hold='table']) .pill,
+.panel:not([data-hold='table']) {
+  touch-action: none;
+}
+.panel > .finds {
+  touch-action: pan-y;
+}
 .panel:not([data-hold='table']) .place {
   height: 48px;
 }
@@ -272,6 +284,9 @@
 }
 /* The smallest phones have room for the words or for the signs. */
 @media (max-width: 350px) {
+  .menu-places {
+    grid-template-columns: minmax(0, 1fr) 104px;
+  }
   .menu-foot > :not(.only) > .icon {
     display: none;
   }

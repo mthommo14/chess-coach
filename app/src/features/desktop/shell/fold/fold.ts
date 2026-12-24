@@ -152,7 +152,7 @@ const windowOf = ({ frame: { width, height } }: Plan): Rect => ({ x: 0, y: 0, w:
 
 /** The menu comes, goes or stays. */
 function layMenu({ plan, menu: now }: State, was: MenuNow | null, still: boolean) {
-  const bar = barBox(plan, (now ?? was)?.width || undefined);
+  const bar = barBox(plan, (now ?? was)?.width);
   if (!ebony || !bar) return;
   if (!now) {
     fade(parts.words, 0, still ? 0 : WORDS_MS);
@@ -171,12 +171,14 @@ function layMenu({ plan, menu: now }: State, was: MenuNow | null, still: boolean
   see(true, parts.ebony, parts.words);
   fade(parts.ebony, 1, fresh || still ? 0 : WORDS_MS);
   fade(parts.words, 1, still ? 0 : WORDS_MS, fresh ? '0' : undefined);
-  ebony.lay(now.held ? bar : to, windowOf(plan), now.held || still ? null : UNFOLD);
+  // A finger says itself how far, and may have caught it on its way back.
+  if (!now.held) ebony.lay(to, windowOf(plan), still ? null : UNFOLD);
+  else if (fresh) ebony.lay(bar, windowOf(plan));
 }
 
 /** The page grows out of whatever the shape is now. */
 function openPage(plan: Plan, was: State | null, still: boolean) {
-  const [one, to, bar] = [leaf, pageBox(plan), barBox(plan)];
+  const [one, to, bar] = [leaf, pageBox(plan), barBox(plan, still ? 0 : menu.width())];
   if (!one || !to || !bar || !ebony) return;
   one.place = plan.things.leaf;
   const open = isSeen(parts.ebony);
@@ -211,7 +213,8 @@ function openPage(plan: Plan, was: State | null, still: boolean) {
 
 /** The page folds back into the pill, from wherever it is seen. */
 function closePage({ plan }: State, was: State, still: boolean) {
-  const bar = barBox(plan);
+  // It ends as the bar that says what is on the board now, so that no second one is seen there.
+  const bar = barBox(plan, still ? 0 : menu.width());
   const place = was.plan.things.leaf;
   const from = gone?.shape.seen() ?? pageBox(was.plan);
   drop(left);

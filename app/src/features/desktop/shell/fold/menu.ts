@@ -35,6 +35,8 @@ const widthNow = () => document.querySelector<HTMLElement>('.pill')?.offsetWidth
 export const menu = {
   now: () => now,
   drawn: () => drawn,
+  /** What `width` would be if it opened at this moment. */
+  width: widthNow,
   open(what: MenuWhat, { held = false, typing = true }: { readonly held?: boolean; readonly typing?: boolean } = {}) {
     if (now?.what !== what || now.held !== held || now.typing !== typing) set({ what, width: now?.width ?? widthNow(), held, typing });
   },

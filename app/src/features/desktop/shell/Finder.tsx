@@ -141,7 +141,8 @@ export function Finder({ typed, words = fieldWords(false), found, searching, typ
               </button>
             ))}
           </div>
-          {rest?.picture(pictured)}
+          {/* Whoever points at the picture means where it leads. The row beside it says the same to the keyboard. */}
+          <div className="pictured" onClick={() => go(found.find((row) => placeOf(row) === pictured), false)}>{rest?.picture(pictured)}</div>
         </div>
       ) : (
         <div id="found" className="finds" role="listbox" aria-label="Found" aria-busy={searching}>

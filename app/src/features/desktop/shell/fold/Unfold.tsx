@@ -8,6 +8,7 @@ import { isSame } from '../table/way';
 import { ebonyRef, shadowRef, wordsRef } from './fold';
 import { menuBox } from './measure';
 import { menu, useDrawnMenu, useMenu, type MenuNow } from './menu';
+import { usePulledMenu } from './pull';
 
 /** The bar with the button that opens it, and what has grown out of it. */
 const isInside = (target: EventTarget | null) => target instanceof Element && target.closest('.pill, .unfold') !== null;
@@ -22,13 +23,14 @@ export function Unfold({ plan, children }: { readonly plan: Plan; readonly child
   const [last, setLast] = useState(open);
   if (open && !(last && isSame(open, last))) setLast(open);
   const box = drawn && (open ?? last);
+  const pulled = usePulledMenu();
   return (
     <>
       <i ref={shadowRef} className="page-shadow" aria-hidden />
       <i ref={ebonyRef} className="ebony" data-open={now ? '' : undefined} aria-hidden />
       <div ref={wordsRef} className="unfold" data-ground="ebony" inert={!now}>
         {box ? (
-          <div className="panel" role="dialog" aria-label={drawn.what === 'keys' ? 'All keys' : 'Menu and search'} data-hold={plan.hold} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+          <div className="panel" role="dialog" aria-label={drawn.what === 'keys' ? 'All keys' : 'Menu and search'} data-hold={plan.hold} style={{ left: box.x, top: box.y, width: box.w, height: box.h }} {...pulled}>
             {children(drawn, box.w)}
           </div>
         ) : null}

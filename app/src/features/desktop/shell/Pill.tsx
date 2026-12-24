@@ -16,6 +16,7 @@ import { holdToast, letToastGo, pressToast, toastAt, useToast } from '../toast';
 import { Btn, IconBtn, MenuBtn, Notation } from '../ui';
 import { useGrowing } from './fold/grow';
 import { menu, useDrawnMenu, useMenu } from './fold/menu';
+import { usePulledMenu } from './fold/pull';
 import { givesFor, SHORT_HOME, type Bar } from './pillFit';
 import { fieldWords } from './places';
 import { sayingOf, type Saying } from './sayings';
@@ -94,6 +95,7 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
   const aloud = saying?.words.kind === 'words' && (saying.what === 'toast' || (saying.what === 'lost' && !heard)) ? saying.words.text : '';
   const held = saying?.what === 'toast' ? { onPointerEnter: holdToast, onPointerLeave: letToastGo, onFocus: holdToast, onBlur: letToastGo } : {};
 
+  const pulled = usePulledMenu();
   const root = useGrowing();
   const focused = useRef<Element | null>(null);
   // The button that was pressed is often gone after it, and the keyboard goes on with the one in its place: with the one
@@ -107,7 +109,7 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
     <footer ref={thing('pill')} className="pill-place" inert={away}>
       {/* Why a piece went back is said at the board, and how the board stands in the talk. */}
       <span className="sr-only" role={toast?.tone === 'error' ? 'alert' : 'status'}>{aloud}</span>
-      <div ref={root} className="pill" data-ground="ebony" data-open={open ? '' : undefined} data-gives={[...gives].join(' ')} role="group" aria-label="The board" style={{ width }} onFocus={(event) => (focused.current = event.target)} onBlur={() => (focused.current = null)}>
+      <div ref={root} className="pill" data-ground="ebony" data-open={open ? '' : undefined} data-gives={[...gives].join(' ')} role="group" aria-label="The board" style={{ width }} {...pulled} onFocus={(event) => (focused.current = event.target)} onBlur={() => (focused.current = null)}>
         <i className="ground" aria-hidden />
         <div className="bar">
           <Burger open={open} />

@@ -24,7 +24,18 @@
   top: 0;
   left: 50%;
   background: var(--ebony);
+}
+/* The menu over it has a shadow of its own, and one inside it would show where the bar ends. */
+.pill > .ground::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   box-shadow: var(--shadow-pill);
+  transition: opacity var(--move) linear;
+}
+.pill[data-open] > .ground::after {
+  opacity: 0;
 }
 .pill > .bar {
   position: relative;
@@ -222,7 +233,11 @@
 .app:not([data-hold='table']) .pill kbd {
   display: none;
 }
-/* On a phone it is as wide as the board, whatever it says. */
+/* On a phone it is as wide as its place, whatever it says. */
+.app[data-hold='side'] .pill {
+  width: 100%;
+  min-width: 0;
+}
 @container (max-width: 440px) {
   .pill {
     width: 100%;
