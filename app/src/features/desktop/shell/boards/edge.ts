@@ -4,16 +4,19 @@ import { clamp, GAP } from '../../geometry';
 
 /** The small boards, with whole pixels to a square. `rail.css` has the height of the lip. */
 export const CARD = 136;
-const CARD_ON_PHONE = 144;
+const LEAST_ON_PHONE = 120;
 export const LIP = 27;
 /** Between two boards, and after those of the open thread. */
 const BESIDE = 6;
 const AFTER = 22;
+const AFTER_ON_PHONE = 10;
 /** Where the first one hangs on a phone. */
 const MARGIN = 8;
 /** What stands beside them: the button for something new, and the one for all of them. */
 const NEW = 34;
 export const ALL = 124;
+/** On a phone, as far as the sign of the first reaches, and the button of the second (`rail.css`). */
+const ENDS_ON_PHONE = 26 + 48;
 /** So much of each is still seen where a thread has more boards than hang beside each other. */
 const LEAST_SEEN = 60;
 /** The boards of the open thread leave room for so many others. */
@@ -45,13 +48,15 @@ export interface Edge {
 
 /** `own` are the boards of the open thread, with the one that is on the table, and `others` the boards of each other thread, the first in front. */
 export function edgeOf({ width, phone, own, on, others }: { readonly width: number; readonly phone: boolean; readonly own: readonly string[]; readonly on: string; readonly others: readonly (readonly string[])[] }): Edge {
-  const w = phone ? CARD_ON_PHONE : CARD;
+  // Two threads, the button for something new and the one for all boards are in sight on a phone as well.
+  const two = (width - MARGIN - AFTER_ON_PHONE - BESIDE - ENDS_ON_PHONE) / 2;
+  const w = phone ? clamp(Math.floor(two / 8) * 8, LEAST_ON_PHONE, CARD) : CARD;
   const from = phone ? MARGIN : GAP;
   const end = phone ? Infinity : width - GAP - ALL - NEW;
   const full = w + BESIDE;
   const piles = (phone ? others.slice(0, MOST_ON_PHONE) : others).map((boards) => boards.slice(0, 1 + MOST_BEHIND));
   const wide = (pile: readonly string[]) => full + (pile.length - 1) * BEHIND.x;
-  const apart = piles.length > 0 ? AFTER - BESIDE : 0;
+  const apart = piles.length > 0 ? (phone ? AFTER_ON_PHONE : AFTER) - BESIDE : 0;
 
   const forOthers = piles.slice(0, LEFT_FOR_OTHERS).reduce((sum, pile) => sum + wide(pile), apart);
   const room = Math.max(full, end - from - forOthers);

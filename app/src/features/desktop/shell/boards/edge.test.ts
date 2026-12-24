@@ -52,6 +52,16 @@ test('two of them are in sight on a phone, and a finger finds the others past th
   expect(plan.others).toHaveLength(12);
 });
 
+test('two threads and the button for something new are in sight on a phone beside the button for all boards', () => {
+  for (const width of [360, 375, 390, 393, 412, 430, 820]) {
+    const plan = edge(width, 1, 1, { phone: true });
+    expect(row(plan)).toHaveLength(2);
+    // The sign stands in the middle of its button.
+    expect([width, plan.plus + 26 <= width - 48]).toEqual([width, true]);
+    expect(plan.w % 8).toBe(0);
+  }
+});
+
 test('what is held between two others belongs between them', () => {
   expect([placeAt(10, [88, 230, 372]), placeAt(100, [88, 230, 372]), placeAt(500, [88, 230, 372])]).toEqual([0, 1, 3]);
 });

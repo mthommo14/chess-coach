@@ -221,21 +221,19 @@
 
 /* ---------- a phone ---------- */
 
-/* Two are in sight, and a finger pulls the rest along under the button for all of them. */
+/* Two are in sight, and a finger pulls the rest along under the button for all of them. They snap to nothing: the browser goes
+   along with what it had snapped to, and a thread that was opened then hung with the head of its name over the edge. */
 .app[data-hold='phone'] > .rail {
   top: env(safe-area-inset-top, 0px);
   overflow: auto hidden;
   overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scroll-padding-left: 8px;
   scrollbar-width: none;
 }
 .app[data-hold='phone'] .along {
   right: auto;
-  width: calc(var(--end) + 92px);
+  width: calc(var(--end) + 84px);
 }
 .app[data-hold='phone'] .card {
-  scroll-snap-align: start;
   touch-action: pan-x;
 }
 .app[data-hold='phone'] .card::before {
@@ -250,7 +248,8 @@
   right: 0;
   width: 48px;
   height: 36px;
-  padding: 0;
+  /* Its sign is on one line with the names and with the sign beside it. */
+  padding: 0 0 8px;
   border-radius: 0;
 }
 /* The same table once more, over the end of the row, so that the boards go away under it. */
@@ -260,7 +259,7 @@
   inset: 0;
   z-index: -1;
   background: var(--felt);
-  mask: linear-gradient(to left, #000 44px, transparent 68px) 0 0 / 100% calc(env(safe-area-inset-top, 0px) + 36px) no-repeat;
+  mask: linear-gradient(to left, #000 44px, transparent 60px) 0 0 / 100% calc(env(safe-area-inset-top, 0px) + 36px) no-repeat;
   pointer-events: none;
 }
 /* Where the page scrolls, what is fixed would lie over the rest of it. The button goes to the end of the row, which has the
@@ -268,19 +267,19 @@
 html[data-scrolls] .app[data-hold='phone'] > .rail > .all-boards {
   position: absolute;
   right: auto;
-  left: calc(var(--end) + 44px);
+  left: calc(var(--end) + 36px);
   &::before {
     content: none;
   }
 }
 .app[data-hold='phone'] .something-new {
-  width: 44px;
+  width: 36px;
 }
 .app[data-hold='phone'] .all-boards > span {
   display: none;
 }
 .app[data-hold='phone'] .all-boards > .calls {
   position: absolute;
-  top: 8px;
+  top: 4px;
   right: 10px;
 }
