@@ -48,9 +48,12 @@
 
 :root {
   /* What the glass of a phone keeps for itself, for shell/viewport.ts. Everything that a rectangle is worked out for makes
-     room there (geometry.ts), and what lies under the pill adds what the glass takes at the foot beyond the margin. */
+     room there (geometry.ts), and what lies under the pill, or goes from side to side, adds what the glass takes beyond
+     the margin. */
   --safe: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   --safe-foot: max(0px, env(safe-area-inset-bottom, 0px) - 10px);
+  --safe-right: max(0px, env(safe-area-inset-right, 0px) - 10px);
+  --safe-left: max(0px, env(safe-area-inset-left, 0px) - 10px);
 
   --font: 'Commissioner', 'Commissioner Stand-in', system-ui, sans-serif;
   --font-title: 'Commissioner Title', 'Commissioner Stand-in', system-ui, sans-serif;

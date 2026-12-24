@@ -117,6 +117,8 @@
   }
 }
 .app[data-hold='side'] > .leaf {
+  padding-right: var(--safe-right);
+  padding-left: var(--safe-left);
   border-radius: 0;
 }
 .app[data-hold='side']:not([data-typing]) > .leaf {

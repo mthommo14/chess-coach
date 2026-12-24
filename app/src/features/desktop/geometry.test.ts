@@ -286,6 +286,10 @@ describe('a phone with a notch and a bar at its foot', () => {
     expect(side.things.board!.x).toBeGreaterThanOrEqual(47);
     expect(side.things.talk!.x + side.things.talk!.w).toBeLessThanOrEqual(844 - 45);
     expect(side.things.pill!.y + side.things.pill!.h).toBeLessThanOrEqual(390 - 19);
+    // A page covers the thread under it from edge to edge, with its board clear of the notch.
+    const page = planOf(onSide, { page: 'board' }).things;
+    expect(page.leaf).toEqual({ x: 0, y: 0, w: 844, h: 390 });
+    expect(page.board!.x).toBeGreaterThanOrEqual(47);
   });
 
   test('what is put away is off the glass, and not only off its free part', () => {

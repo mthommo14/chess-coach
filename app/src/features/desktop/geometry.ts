@@ -189,14 +189,18 @@ function onGlass(frame: Frame, typing: number | null, lay: (free: Frame, typing:
   const { width: W, height: H } = frame;
   const { x, y, w, h } = freeOf(frame);
   const plan = lay({ width: w, height: h }, typing === null ? null : typing - y);
-  const put = (at: Place): Place => ({
-    ...at,
-    // What was pushed over an edge is pushed over that of the glass.
-    x: at.x < 0 ? at.x : at.x >= w ? at.x + W - w : at.x + x,
-    y: at.y >= h ? at.y + H - h : at.y + y,
-    // A sheet that goes down to the foot goes under what the glass keeps there.
-    h: at.y + at.h === h ? H - y - at.y : at.h,
-  });
+  const put = (at: Place): Place => {
+    // A sheet that goes from side to side, or down to the foot, goes under what the glass keeps there.
+    const wide = at.x === 0 && at.w === w;
+    return {
+      ...at,
+      // What was pushed over an edge is pushed over that of the glass.
+      x: at.x < 0 || wide ? at.x : at.x >= w ? at.x + W - w : at.x + x,
+      y: at.y >= h ? at.y + H - h : at.y + y,
+      w: wide ? W : at.w,
+      h: at.y + at.h === h ? H - y - at.y : at.h,
+    };
+  };
   return { ...plan, frame, things: mapped(plan.things, put) };
 }
 
