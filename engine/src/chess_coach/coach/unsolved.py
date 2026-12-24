@@ -89,8 +89,13 @@ def _named(text: str, b: chess.Board, move: chess.Move, *, words: bool) -> bool:
 def _strings(value: Any) -> Iterator[str]:
     if isinstance(value, str):
         yield value
-    elif isinstance(value, dict | list | tuple):
-        for one in value.values() if isinstance(value, dict) else value:
+    elif isinstance(value, dict):
+        for key, one in value.items():
+            # "d4f2" is their wrong queen move as well as the capture there two moves later: `san` tells which one it is.
+            if key != "uci" or "san" not in value:
+                yield from _strings(one)
+    elif isinstance(value, list | tuple):
+        for one in value:
             yield from _strings(one)
 
 

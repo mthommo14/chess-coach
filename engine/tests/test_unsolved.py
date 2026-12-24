@@ -41,6 +41,18 @@ def test_a_pawn_move_is_more_than_the_name_of_its_square():
     assert pawn.named_in("30.e5 wins") and pawn.named_in("Push the pawn to e5.") and pawn.named_in("Play e5.")
 
 
+def test_a_wrong_try_may_go_the_way_of_a_later_move_of_the_answer():
+    """15...Nf2+ 16.Qxf2 Qxf2 is the answer, and they tried 15...Qf2: the line of that was kept back from them."""
+    b = chess.Board("r3k2r/pp3ppp/2n1p3/3p4/3q1Pn1/3B3R/PP1NQ1PP/R1B4K b kq - 1 15")
+    fork = of(b.fen(), "g4f2").moves[0]
+    for uci in ("g4f2", "e2f2"):
+        b.push_uci(uci)
+    answer = unsolved.Unsolved((fork, (b, chess.Move.from_uci("d4f2"))), CLUE)
+    assert not answer.told_by({"moves": [{"uci": "d4f2", "san": "Qf2"}, {"uci": "e2g4", "san": "Qxg4"}]})
+    assert answer.told_by({"moves": [{"uci": "g4f2", "san": "Nf2+"}]}) and answer.told_by({"moves": ["g4f2"]})
+    assert answer.told_by({"moves": [{"uci": "d4f2", "san": "Qxf2"}]})
+
+
 def said(message: str, *pieces: str) -> str:
     tr = Translator()
     tr.guard, tr.waiting = unsolved.Guard(MATE, message), ""
