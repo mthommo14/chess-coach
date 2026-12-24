@@ -17,7 +17,7 @@ export function Print({ of, onShow }: { readonly of: Printed; readonly onShow: (
   return (
     <button
       type="button"
-      className="spot"
+      className="print-press"
       aria-label="Show this position"
       data-tip="Show it on the board"
       onClick={({ currentTarget }) => fly(currentTarget.querySelector('svg')!, onShow)}

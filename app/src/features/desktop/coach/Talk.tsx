@@ -233,7 +233,7 @@ function useTalkKeys(list: RefObject<HTMLOListElement | null>) {
         End: () => go(event.currentTarget.lastElementChild),
         ArrowRight: () => inside[here + 1]?.focus(),
         ArrowLeft: () => (here > 0 ? inside[here - 1]!.focus() : go(row)),
-        ...(at === row ? { Enter: () => (row.querySelector<HTMLElement>('.spot') ?? row.querySelector<HTMLElement>('.move'))?.click() } : {}),
+        ...(at === row ? { Enter: () => (row.querySelector<HTMLElement>('.print-press') ?? row.querySelector<HTMLElement>('.move'))?.click() } : {}),
       };
       if (!ways[event.key]) return;
       event.preventDefault();

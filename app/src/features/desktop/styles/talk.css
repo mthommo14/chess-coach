@@ -298,17 +298,17 @@
 .print-arrow > .tip {
   fill: currentColor;
 }
-.spot {
+.print-press {
   display: block;
   border-radius: var(--r-mark);
   transition: scale var(--tap) var(--out);
 }
-.spot:active {
+.print-press:active {
   scale: 0.98;
 }
 /* The one that is on the board now. */
-.now .spot,
-.spot:focus-visible {
+.now .print-press,
+.print-press:focus-visible {
   outline: 0;
   box-shadow:
     0 0 0 3px var(--sheet),
@@ -362,18 +362,18 @@
 .beside {
   display: flow-root;
 }
-.beside > .spot {
+.beside > .print-press {
   float: right;
   width: 96px;
   margin: 4px 0 6px 18px;
 }
 @container talk (min-width: 480px) {
-  .beside > .spot {
+  .beside > .print-press {
     width: 128px;
     margin-left: 24px;
   }
 }
-.beside > .spot + * {
+.beside > .print-press + * {
   margin-top: 0;
 }
 /* A box has its own ground, which a picture beside it does not cut. */

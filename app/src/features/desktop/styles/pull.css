@@ -75,9 +75,6 @@
   text-align: right;
   pointer-events: none;
 }
-.tabs > .says.refused {
-  color: var(--ink);
-}
 .tabs > .rename {
   margin: 0;
 }
@@ -146,7 +143,7 @@
   }
   /* On a low phone the small diagram would take their place. The board right over them has that position with a press. */
   @media (max-height: 700px) {
-    & .beside > .spot {
+    & .beside > .print-press {
       display: none;
     }
   }
