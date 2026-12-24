@@ -2,7 +2,7 @@
 import { api, ApiError } from '@/api/client';
 import type { LessonLine, Lesson, Walk, WalkReply } from '@/api/types';
 
-import { drillOf } from '../store/subjects';
+import { chooseBranch, drillAnswer, drillOf, drillTry, lessonBoard, lessonLoaded } from '../store/subjects';
 import { START_FEN } from '../store/model';
 import { canMove } from '../store/moves';
 import { lineFrom, shownFen } from '../store/line';
@@ -10,7 +10,7 @@ import { stripOf } from '../store/status';
 import { hideToast } from '../toast';
 import { walkBoard, walkStep } from '../store/walk';
 import { workspace } from '../store/workspace';
-import { drillLesson, goOn, goPart, hint, lookAt, openWalk, playOnBoard, showMe, teach, visit } from './actions';
+import { changeDrill, drillLesson, goOn, goPart, hint, lookAt, openWalk, playOnBoard, showMe, stepTo, teach, visit } from './actions';
 
 jest.mock('../motion', () => ({ reducedMotion: () => true }));
 
@@ -48,6 +48,27 @@ test('a line of a lesson begins from memory in one press', () => {
   drillLesson(lesson, line);
   expect(workspace.onShow().subject).toMatchObject({ kind: 'lesson', id: 'lesson-1', branch: 'l2' });
   expect(drillOf(workspace.onShow())).toMatchObject({ at: 0, line: { id: 'l2' } });
+});
+
+test('a move on the board of a page is played there and nowhere else: not in a drill of the thread that stands at another position', () => {
+  const lineOf = (id: string, ...ucis: string[]) =>
+    ({ id, name: id, moves: lineFrom(START_FEN, ucis.map((uci) => ({ uci })), 'lesson').moves.map((move, index) => ({ ...move, by: index % 2 ? 'opponent' : 'you' })), drills: 0, last_mistakes: null }) as unknown as LessonLine;
+  const [french, open] = [lineOf('french', 'e2e4', 'e7e6', 'd2d4', 'd7d5'), lineOf('open', 'e2e4', 'e7e5', 'g1f3', 'b8c6')];
+  const lesson = { id: 'lesson-2', side: 'white', opening: { name: 'Pawn to e4', eco: 'C20' }, lines: [french, open] } as unknown as Lesson;
+  drillLesson(lesson, french);
+  const { id } = workspace.onShow();
+  changeDrill((board) => drillAnswer(drillTry(board, 'e2e4')), id);
+  const drill = drillOf(workspace.onShow());
+  expect(drill).toMatchObject({ at: 2, mistakes: 0 });
+
+  visit('lessons');
+  lookAt([chooseBranch(lessonLoaded(lessonBoard('seen', lesson), lesson, open), lesson, open)]);
+  stepTo(2);
+  // The move of the line on the page, and a mistake in the other.
+  playOnBoard('g1f3');
+  expect(workspace.get().library).toBeNull();
+  expect(workspace.onShow().id).toBe(id);
+  expect(drillOf(workspace.onShow())).toEqual(drill);
 });
 
 describe('a lesson that is asked for on a page, with how it should go', () => {

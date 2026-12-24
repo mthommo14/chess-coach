@@ -1,6 +1,9 @@
+import type { LessonLine } from '@/api/types';
 import { chatReducer, INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 
+import { startDrill } from '../drill';
 import { makeShow, startShow } from './layers';
+import { lineFrom } from './line';
 import { freeBoard, newBoard, PLAY, START_FEN, type Board, type Thread, type Workspace } from './model';
 import { move } from './moves';
 import { positionBoard } from './play';
@@ -337,6 +340,40 @@ describe('a page of the library', () => {
     // Where the page asks for a better move, the thread waits for it as well.
     const asked = changeBoard(seen, 'seen', (board) => ({ ...board, retry: 2, from: 'progress' as const }));
     expect(boardOnShow(takeLook(asked, 'd', NOW + 9))).toMatchObject({ id: 'b-1', retry: 2, from: 'progress' });
+  });
+
+  describe('gives way to a thread that stands somewhere else in the same thing:', () => {
+    const line = (...ucis: string[]) => ({ ...lineFrom(START_FEN, ucis.map((uci) => ({ uci })), 'lesson'), cursor: ucis.length });
+    const lesson = (id: string, branch: string, ...ucis: string[]): Board => newBoard(id, { kind: 'lesson', id: 'l', name: null, count: 2, done: 0, branch, drill: null }, { line: line(...ucis) });
+    /** The page shows `seen` while a thread has `had` of it, and another thread is on show behind the page. */
+    const given = (had: readonly Board[], seen: Board) => {
+      const home = openThread(startThread(three(), 'd', { boards: had, active: had[0]!.id }, NOW + 5), 'a');
+      return boardOnShow(takeLook(lookAt(openLibrary(home, 'lessons'), [seen]), 'e', NOW + 9));
+    };
+    const ucis = (board: Board) => board.line.moves.map(({ uci }) => uci);
+
+    test('the line of a lesson that the page shows is the one that goes on', () => {
+      const there = given([lesson('mine', 'one', 'e2e4', 'e7e5')], lesson('seen', 'two', 'e2e4', 'c7c5'));
+      expect(there).toMatchObject({ id: 'mine', subject: { branch: 'two' }, line: { cursor: 2 } });
+      expect(ucis(there)).toEqual(['e2e4', 'c7c5']);
+    });
+
+    test('a line that is being played from memory is not given up for it', () => {
+      const mine = lesson('mine', 'one', 'e2e4');
+      const drill = { ...mine, subject: { ...mine.subject, drill: startDrill({ id: 'one' } as LessonLine) } as Board['subject'] };
+      expect(given([drill], lesson('seen', 'two', 'e2e4', 'c7c5'))).toEqual(drill);
+    });
+
+    test('a game between two AIs has the moves that the page has, and never fewer', () => {
+      const ai = (id: string, ...moves: string[]) => newBoard(id, { kind: 'ai', id: 'g', title: '', status: 'playing', mine: null }, { line: line(...moves) });
+      expect(ucis(given([ai('mine', 'e2e4')], ai('seen', 'e2e4', 'e7e5')))).toEqual(['e2e4', 'e7e5']);
+      expect(ucis(given([ai('mine', 'e2e4', 'e7e5')], ai('seen', 'e2e4')))).toEqual(['e2e4', 'e7e5']);
+    });
+
+    test('of a note with several boards it is the one that the page shows', () => {
+      const note = (id: string, at: number, ...moves: string[]) => newBoard(id, { kind: 'note', id: 'n', title: 'Forks', at, answer: null, question: null, tries: 0, verdict: null, text: null, after: [] } as unknown as Board['subject'], { line: line(...moves) });
+      expect(given([note('n1', 0, 'e2e4'), note('n2', 1, 'd2d4')], note('seen', 1, 'd2d4')).id).toBe('n2');
+    });
   });
 
   test('stays open when a thread behind it is deleted', () => {

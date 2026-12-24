@@ -6,6 +6,7 @@ import { api } from '@/api/client';
 import { serverNow } from '@/api/server';
 import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, Heard, Lesson, LessonLine, LineMove, Move, Picture, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
 import { submitDrill } from '@/features/puzzle/attemptQueue';
+import { samePlace } from '@/features/puzzle/session';
 import { localId } from '@/lib/ids';
 
 import { setAppearance } from '../appearance';
@@ -294,10 +295,12 @@ const asksOnPage = ({ subject }: Board) => subject.kind === 'note' && subject.an
 /** A move by the player, whatever it means there. `on` is a board that lies on the table, and otherwise it is the one on show. */
 export function playOnBoard(uci: string, on: string = workspace.onShow().id) {
   if (threads.isLooking(workspace.get()) && asksOnPage(workspace.onShow())) return change((board) => move(board, uci, now()));
+  const seen = shownFen(workspace.board(on) ?? workspace.onShow());
   if (workspace.onShow().subject.kind === 'walk') lessonGoesOn();
   else settle();
-  // A page that gave way to the thread can have led to a board that was there already.
+  // A page that gave way to the thread can have led to a board that was there already, and that can stand somewhere else.
   const before = workspace.board(on) ?? workspace.onShow();
+  if (!samePlace(shownFen(before), seen)) return;
   const { id } = before;
   const drilled = drillOf(before);
   if (drilled && !before.trial && drillTurn(drilled) === 'you' && before.line.cursor === before.line.moves.length) {

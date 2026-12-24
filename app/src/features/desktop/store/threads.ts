@@ -5,7 +5,7 @@ import { IDLE_TURN, INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 import { plainName } from '../format';
 import { nextColor, type ThreadColor } from '../threads';
 import { hold } from './line';
-import { freeBoard, type Board, type LibraryView, type Look, type PageLook, type Pair, type Subject, type Thread, type Workspace } from './model';
+import { freeBoard, type Board, type LibraryView, type Line, type Look, type PageLook, type Pair, type Subject, type Thread, type Workspace } from './model';
 import { hasBegun } from './play';
 import { keptItems, pendingOf } from './words';
 
@@ -181,6 +181,18 @@ export function openSubject(space: Workspace, id: string, boards: readonly Board
   return showBoard(openThread(space, open.thread.id), open.board.id);
 }
 
+const sameLine = (a: Line, b: Line): boolean => a.start === b.start && a.moves.length === b.moves.length && a.moves.every(({ uci }, index) => uci === b.moves[index]!.uci);
+
+/**
+ * Whether a page shows something of a thing that its board in a thread does not have: another line of a lesson, or moves
+ * that have yet to arrive there. A line that is being played from memory is not given up for another.
+ */
+function showsMore({ subject: mine, line }: Board, { subject: theirs, line: shown }: Board): boolean {
+  if (mine.kind === 'lesson' && theirs.kind === 'lesson') return mine.drill === null && theirs.branch !== null && theirs.branch !== mine.branch;
+  if (mine.kind === 'game' && theirs.kind === 'game') return theirs.ready && !mine.ready;
+  return mine.kind === 'ai' && shown.moves.length > line.moves.length;
+}
+
 /**
  * What the open page shows becomes a thread, because the player has begun something with it. A game or a set that has a
  * thread goes on there, at the move the page was showing.
@@ -191,10 +203,12 @@ export function takeLook(space: Workspace, id: string, now: number): Workspace {
   const seen = boardOf(look);
   const open = findSubject(space, seen.subject);
   if (!open) return { ...startThread(space, id, look, now), draft: '' };
-  const { line } = open.board;
-  const there = showBoard(openThread({ ...space, draft: '' }, open.thread.id), open.board.id);
-  if (line.moves.length !== seen.line.moves.length || line.start !== seen.line.start) return there;
-  return changeBoard(there, open.board.id, (board) => ({ ...board, line: { ...board.line, cursor: seen.line.cursor }, trial: null, show: null, retry: seen.retry, from: seen.from }));
+  // Of the boards of a note it is the one that was on the page.
+  const mine = open.thread.boards.find((one) => sameSubject(one.subject, seen.subject) && sameLine(one.line, seen.line)) ?? open.board;
+  const there = showBoard(openThread({ ...space, draft: '' }, open.thread.id), mine.id);
+  const layers = { trial: null, show: null, retry: seen.retry, from: seen.from };
+  if (sameLine(mine.line, seen.line)) return changeBoard(there, mine.id, (board) => ({ ...board, ...layers, line: { ...board.line, cursor: seen.line.cursor } }));
+  return showsMore(mine, seen) ? changeBoard(there, mine.id, (board) => ({ ...board, ...layers, subject: seen.subject, line: seen.line })) : there;
 }
 
 /** Deleting the thread on show goes to the one used last; deleting the only one leaves a fresh one. */
