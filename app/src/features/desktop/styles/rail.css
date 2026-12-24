@@ -22,6 +22,9 @@
   transform: translate(var(--x), calc(var(--y) - var(--w)));
   transform-origin: 0 0;
   transition: transform var(--hang) var(--out);
+  /* Several of them hang somewhere else with each page and each thread, and without this every one is drawn again, with all
+     its pieces, in every frame of the way. That took more than half of the frames of a page that folds back. */
+  will-change: transform;
 }
 .card.behind {
   z-index: 29;
