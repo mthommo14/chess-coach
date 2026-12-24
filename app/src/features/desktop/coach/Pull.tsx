@@ -32,6 +32,9 @@ export function Pull({ up, label, onUp, children }: {
       // It can be caught on its way.
       const from = (talk.low.y - (table.mover('talk')?.seen()?.y ?? (up ? talk.high.y : talk.low.y))) / way;
       let far = 0;
+      // The names at the board go meanwhile (stage.css). The styles are told here, because a rule that looks for the hand in
+      // all of the page is asked again with every change in it.
+      document.documentElement.dataset.pulls = 'sheet';
       return {
         to: ({ y }) => {
           far = up ? y : -y;
@@ -45,6 +48,7 @@ export function Pull({ up, label, onUp, children }: {
           return true;
         },
         end: (done, _at, speed) => {
+          delete document.documentElement.dataset.pulls;
           const goes = done && goesAlong(far, up ? speed.y : -speed.y);
           table.release(() => goes && onUp(!up));
         },

@@ -750,6 +750,6 @@
   transition: opacity var(--quick);
 }
 /* They are not there when the board is small, and go as soon as it is on its way. */
-.app:has(.pull-head[data-held]) .stage .side-line {
+[data-pulls='sheet'] .stage .side-line {
   opacity: 0;
 }
