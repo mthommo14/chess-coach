@@ -65,8 +65,10 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
       key={thread.id}
       name={title}
       label="Name of this thread"
-      onDone={(name) => {
+      onDone={(name, byKey) => {
         if (name !== null) renameThread(thread.id, name);
+        // To where it was begun.
+        if (byKey) document.querySelector<HTMLElement>('[data-sheet="talk"] [aria-label="More"]')?.focus({ preventScroll: true });
         setRenaming(null);
       }}
     />

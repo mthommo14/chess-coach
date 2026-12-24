@@ -21,7 +21,8 @@ function Table({ window: size = WINDOW, lying = NOTHING }: { readonly window?: F
   const { talk, tongueTalk, tongueScore } = plan.things;
   return (
     <>
-      <main ref={thing('board')} tabIndex={-1} />
+      <main ref={thing('board')} id="board" tabIndex={-1}><i data-square="a1" tabIndex={0} /></main>
+      <nav data-sheet="list"><button type="button">A thread</button></nav>
       <section ref={thing('talk')} data-sheet="talk"><SheetHead of="talk" side={moved.talk.side} title={<h1>Talk</h1>} /></section>
       <section ref={thing('score')} data-sheet="score"><SheetHead of="score" side={moved.score.side} title={<h2>Scoresheet</h2>} /></section>
       <Grip of="talk" size={talk?.w ?? 0} flat={false} />
@@ -62,6 +63,15 @@ test('a sheet goes over the edge and comes back, and whoever was in it with the 
   doing(() => toggleSheet('talk'));
   expect(kept.get().talk.open).toBe(false);
   expect(document.activeElement).toBe(find('main'));
+});
+
+test('whoever was in the list goes on at the board when it goes away, because it leaves nothing behind to bring it back', () => {
+  doing(() => toggleSheet('list'));
+  find('nav button').focus();
+  press('b', { ctrlKey: true });
+  doing(() => toggleSheet('list'));
+  expect(kept.get().list.open).toBe(false);
+  expect(document.activeElement).toBe(find('[data-square]'));
 });
 
 test('the board alone, and then everything as it lay before', () => {

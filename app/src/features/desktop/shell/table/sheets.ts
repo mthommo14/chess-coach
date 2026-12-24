@@ -2,6 +2,7 @@
 import { flushSync } from 'react-dom';
 
 import type { SheetName } from '../../geometry';
+import { toBoard } from '../Skips';
 import { kept, withSheet } from './kept';
 import { toggled } from './moving';
 import { atOnce } from './pace';
@@ -18,7 +19,8 @@ function set(name: SheetName, open: boolean) {
   const at = document.activeElement;
   const along = open ? at === tongue(name) : (sheet(name)?.contains(at) ?? false);
   flushSync(() => kept.set(withSheet(kept.get(), name, open)));
-  if (along) (open ? sheet(name)?.querySelector<HTMLElement>('.put-away') : tongue(name))?.focus({ preventScroll: true });
+  // The list has no tongue: the menu brings it back, and its key.
+  if (along) (open ? sheet(name)?.querySelector<HTMLElement>('.put-away') : (tongue(name) ?? toBoard()))?.focus({ preventScroll: true });
 }
 
 export const putAway = (name: SheetName) => set(name, false);
