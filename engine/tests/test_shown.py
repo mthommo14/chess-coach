@@ -190,8 +190,10 @@ def against_stockfish(moves: str) -> board.BoardState:
         ("how did i do last week", []),
     ],
 )
-def test_in_a_game_against_stockfish_that_is_their_last_move(built, message, moves):
-    # 3.Bc4 lost a bishop, and 5.Nxf7 a knight.
+def test_in_a_game_against_stockfish_that_is_their_last_move(built, monkeypatch, message, moves):
+    # 3.Bc4 lost a bishop, and 5.Nxf7 a knight. Which cost the most is for `test_verdict.py`: here it is said.
+    costliest = {"fen": after("e4 e6 Nf3 d5")["fen"], "san": "Bc4", "move": "3.Bc4"}
+    monkeypatch.setattr(board, "costliest_move", lambda parsed: costliest)
     parsed = against_stockfish("e4 e6 Nf3 d5 Bc4 Nc6 Ne5 dxc4 Nxf7 Kxf7")
     assert [f.args["move"] for f in first.calls(message, parsed) if f.tool == "explain_move"] == moves
     assert bool(first.opening(message, parsed)) == (moves == ["Bc4"])
