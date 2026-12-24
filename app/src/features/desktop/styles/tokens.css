@@ -21,10 +21,34 @@
   font-variation-settings: 'FLAR' 100, 'VOLM' 25;
   font-display: block;
 }
+/* Names with letters from outside western Europe. dev/build-font.py makes both files and has the same ranges. */
+@font-face {
+  font-family: 'Commissioner';
+  src: url('/fonts/commissioner-ext.woff2') format('woff2');
+  font-weight: 400 750;
+  font-display: block;
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D9, U+02DB, U+02DD-02FF, U+0300-036F, U+0370-03FF, U+0400-045F, U+0490-0493, U+049A-049B, U+04A2-04A3, U+04AE-04B1, U+04BA-04BB, U+04D8-04D9, U+04E8-04E9, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113, U+2116;
+}
+@font-face {
+  font-family: 'Commissioner Title';
+  src: url('/fonts/commissioner-ext.woff2') format('woff2');
+  font-weight: 400 750;
+  font-variation-settings: 'FLAR' 100, 'VOLM' 25;
+  font-display: block;
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D9, U+02DB, U+02DD-02FF, U+0300-036F, U+0370-03FF, U+0400-045F, U+0490-0493, U+049A-049B, U+04A2-04A3, U+04AE-04B1, U+04BA-04BB, U+04D8-04D9, U+04E8-04E9, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113, U+2116;
+}
+/* It takes the room of the real one until that is there, so that nothing jumps. Its letters are as wide already. */
+@font-face {
+  font-family: 'Commissioner Stand-in';
+  src: local('Arial');
+  ascent-override: 101.7%;
+  descent-override: 20.6%;
+  line-gap-override: 0%;
+}
 
 :root {
-  --font: 'Commissioner', system-ui, sans-serif;
-  --font-title: 'Commissioner Title', 'Commissioner', system-ui, sans-serif;
+  --font: 'Commissioner', 'Commissioner Stand-in', system-ui, sans-serif;
+  --font-title: 'Commissioner Title', 'Commissioner Stand-in', system-ui, sans-serif;
 
   /* Type: weight, size and line. The first four are cut, the others are plain. */
   --t-page: 640 30px/36px var(--font-title);

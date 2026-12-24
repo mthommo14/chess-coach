@@ -18,16 +18,21 @@ export function aboutPage() {
     <title>About ChessBrain</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <style>
-      :root { color-scheme: light dark; --room: #f1f1f1; --sheet: #fdfdfd; --ink: #1e1e1e; --ink-2: #494949; --accent: #356bb1; }
-      @media (prefers-color-scheme: dark) { :root { --room: #111111; --sheet: #1a1a1a; --ink: #ededed; --ink-2: #bebebe; --accent: #5f9bec; } }
-      @font-face { font-family: 'Schibsted Grotesk'; src: url(/fonts/schibsted-grotesk.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
-      body { max-width: 640px; margin: 0 auto; padding: 32px 20px 80px; background: var(--room); color: var(--ink); font: 430 15px/23px 'Schibsted Grotesk', system-ui, sans-serif; overflow-wrap: anywhere; }
-      h1 { margin: 32px 0 8px; font: 620 24px/30px 'Schibsted Grotesk', system-ui, sans-serif; letter-spacing: -0.012em; }
-      h2 { margin: 32px 0 8px; font: 620 17px/24px 'Schibsted Grotesk', system-ui, sans-serif; }
+      /* A sheet on the green table, in the colours of src/features/desktop/styles/tokens.css. */
+      :root { color-scheme: light dark; --table: #2f5546; --sheet: #fdfdfb; --sunk: #f1f3ef; --ink: #17211c; --ink-2: #47524c; --pen: #1d43ad; }
+      @media (prefers-color-scheme: dark) { :root { --table: #15211c; --sheet: #243029; --sunk: #2e3b34; --ink: #eef0e8; --ink-2: #c0c8c2; --pen: #afc1ff; } }
+      @font-face { font-family: 'Commissioner'; src: url(/fonts/commissioner.woff2) format('woff2'); font-weight: 400 750; font-display: swap; }
+      @font-face { font-family: 'Commissioner Title'; src: url(/fonts/commissioner.woff2) format('woff2'); font-weight: 400 750; font-variation-settings: 'FLAR' 100, 'VOLM' 25; font-display: swap; }
+      * { box-sizing: border-box; }
+      html { background: var(--table); }
+      body { max-width: 744px; margin: 32px auto 64px; padding: 32px 40px 48px; border-radius: 14px; background: var(--sheet); color: var(--ink); font: 430 16px/25px 'Commissioner', system-ui, sans-serif; overflow-wrap: anywhere; }
+      @media (max-width: 780px) { body { margin: 0; padding: 24px 20px 48px; border-radius: 0; } }
+      h1 { margin: 24px 0 8px; font: 640 30px/36px 'Commissioner Title', system-ui, sans-serif; }
+      h2 { margin: 40px 0 8px; font: 640 19px/25px 'Commissioner Title', system-ui, sans-serif; }
       p { margin: 0 0 12px; }
-      a { color: var(--accent); }
-      a:focus-visible { outline: 2px solid; outline-offset: 2px; }
-      pre { margin: 12px 0; padding: 16px; border-radius: 14px; background: var(--sheet); color: var(--ink-2); font-size: 12px; line-height: 18px; white-space: pre-wrap; }
+      a { color: var(--pen); text-underline-offset: 3px; }
+      a:focus-visible { outline: 2px solid; outline-offset: 2px; border-radius: 2px; }
+      pre { margin: 12px 0; padding: 16px; border-radius: 12px; background: var(--sunk); color: var(--ink-2); font-size: 13px; line-height: 19px; white-space: pre-wrap; }
       code { font-size: 0.92em; }
     </style>
   </head>

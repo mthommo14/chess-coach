@@ -141,7 +141,7 @@ Text streams in small chunks, with `: ping` comments every 2 seconds; Stop (inte
 | `src/features/board/` | The chess board: geometry, piece tracking for animation, tap and drag, promotion picker, the coach's arrows and highlighted squares, pieces. |
 | `src/features/puzzle/` | The puzzle state machine (with the moves on the board and his wrong tries), the puzzle's parts in the pane, set progress and the attempt queue. |
 | `src/theme/`, `src/ui/` | Colour tokens, type scale and the small UI kit ported from T3 Code's mobile app. |
-| `dev/` | The mock backend, the `/api` proxy, the fixture, piece, icon and About page generators, and what the tests of the web workspace stand on: a browser with several windows (`fake-browser.ts`) and a real document to draw a part of the page in (`fake-page.ts`). |
+| `dev/` | The mock backend, the `/api` proxy, the fixture, piece, icon, typeface (`build-font.py`) and About page generators, and what the tests of the web workspace stand on: a browser with several windows (`fake-browser.ts`) and a real document to draw a part of the page in (`fake-page.ts`). |
 | `docs/t3-port-notes.md` | Which T3 Code files informed which of ours, and what was swapped to stay inside Expo Go. |
 | `docs/desktop-ux.md` | The design of the web workspace. |
 | `public/` | What the site serves as it is: Stockfish, piece sets, the typeface, the icons and the About page. |

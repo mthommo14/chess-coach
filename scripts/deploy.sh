@@ -112,7 +112,7 @@ cp -R "$root/ai-games" "$staging/"
 # Not under node_modules, which Vercel leaves out of the program it packs.
 cp "$stockfish"/stockfish-19-lite-single.{js,wasm} "$stockfish/../Copying.txt" "$staging/stockfish/"
 # What the site shows at /notices.txt.
-cp "$root/LICENSE" "$root/app/THIRD_PARTY_NOTICES.md" "$root/app/public/fonts/schibsted-grotesk-OFL.txt" "$staging/"
+cp "$root/LICENSE" "$root/app/THIRD_PARTY_NOTICES.md" "$root/app/public/fonts/commissioner-OFL.txt" "$staging/"
 # With where the source code is, which its licence owes to whoever uses the site.
 repository="$(git -C "$root" remote get-url origin | sed -E 's#^git@([^:]+):#https://\1/#; s#//[^/@]*@#//#; s#\.git$##')"
 {

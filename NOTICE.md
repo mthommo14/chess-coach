@@ -18,7 +18,7 @@ It includes or uses the work below.
 | Chess pieces: Celtic, Fantasy and Spatial by Maurizio Monge | MIT | In `app/public/pieces/`, from Lichess's repository. Full notice in [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
 | Chess pieces: Chessnut by Alexis Luengas | Apache-2.0 | In `app/public/pieces/chessnut/`, from Lichess's repository, with the licence. |
 | [T3 Code](https://github.com/pingdotgg/t3code) | MIT | The design of the chat and of the desktop's controls was adapted from it. Full notice in [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
-| [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) by the Schibsted Grotesk Project Authors | SIL Open Font License 1.1 | The web app's typeface, in `app/public/fonts/` with its licence. |
+| [Commissioner](https://github.com/kosbarts/Commissioner) by the Commissioner Project Authors | SIL Open Font License 1.1 | The web app's typeface, in `app/public/fonts/` with its licence. |
 | [Lucide](https://lucide.dev) by Lucide Contributors | ISC, and MIT for the parts from Feather | The web app's icons, copied into `app/src/features/desktop/icons.ts`. Full notice in [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
 | [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | MIT | A Python dependency. Not in this repository. |
 | [Interpretable Context Methodology](https://github.com/RinDig/Interpretable-Context-Methodology) by Jake Van Clief | MIT | The idea of layered context behind `engine/src/chess_coach/coach/playbook/`. The files themselves were written for this project. |

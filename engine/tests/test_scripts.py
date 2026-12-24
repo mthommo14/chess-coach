@@ -145,7 +145,7 @@ def test_start_ps1_goes_on_without_games_and_knows_whom_the_backend_is_for(insta
 SITE = (
     "hosting/app.py", "hosting/trim.py", "hosting/pyproject.toml", "hosting/uv.lock", "hosting/vercel.json",
     "engine/src/chess_coach/server.py", "third_party/lichess-puzzler-tagger/tagger.py", "ai-games/one.json",
-    "LICENSE", "NOTICE.md", "app/THIRD_PARTY_NOTICES.md", "app/public/fonts/schibsted-grotesk-OFL.txt",
+    "LICENSE", "NOTICE.md", "app/THIRD_PARTY_NOTICES.md", "app/public/fonts/commissioner-OFL.txt",
 )  # fmt: skip
 NOT_COMMITTED = (
     "engine/node_modules/stockfish/bin/stockfish-19-lite-single.js",
@@ -286,7 +286,7 @@ def test_only_what_is_named_is_laid_out_and_nothing_is_sent(site):
         "app.py", "trim.py", "pyproject.toml", "uv.lock", "vercel.json", ".vercelignore",
         "engine/src/chess_coach/server.py", "third_party/lichess-puzzler-tagger/tagger.py", "ai-games/one.json",
         "stockfish/stockfish-19-lite-single.js", "stockfish/stockfish-19-lite-single.wasm", "stockfish/Copying.txt",
-        "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "schibsted-grotesk-OFL.txt",
+        "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "commissioner-OFL.txt",
     }  # fmt: skip
     assert (staged / "app.py").read_text() == "hosting/app.py"
 

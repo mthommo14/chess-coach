@@ -17,7 +17,7 @@ from chess_coach.config import ENGINE_ROOT
 FOREVER = ("_expo/", "assets/", "engine/")
 A_WEEK = ("fonts/", "pieces/")
 ROOT = ENGINE_ROOT.parent
-NOTICES = ("NOTICE.md", "app/THIRD_PARTY_NOTICES.md", "app/public/fonts/schibsted-grotesk-OFL.txt", "LICENSE")
+NOTICES = ("NOTICE.md", "app/THIRD_PARTY_NOTICES.md", "app/public/fonts/commissioner-OFL.txt", "LICENSE")
 
 
 def build_dir() -> Path:
