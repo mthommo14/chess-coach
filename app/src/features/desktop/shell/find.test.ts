@@ -13,7 +13,7 @@ const vienna: Opening = {
 const opening = (name: string): Opening => ({ ...vienna, name });
 const game = { id: 'g1', outcome: 'won', opponent: 'Alex', opening: 'Vienna Game', ended_at: '2026-11-12T03:00:00Z' } as GameSummary;
 const set = { id: 's1', title: 'Queen sacrifices', attempted: 4, count: 10, first_fen: START, orientation: 'white' } as PuzzleSetSummary;
-const note = (title: string, about = 'A note'): NoteSummary => ({ id: title, topic: 'tactics', title, about, level: 'everyone', has_board: true });
+const note = (title: string, about = 'A note'): NoteSummary => ({ id: title, topic: 'tactics', title, about, level: 'everyone', has_board: true, board: null });
 const known: Known = {
   threads: [{ id: 't1', title: 'The Vienna Gambit', about: 'Lesson', fen: START, flip: false, color: 'blue' }],
   places: [{ view: 'games', label: 'Games' }, { view: 'puzzles', label: 'Puzzles' }],

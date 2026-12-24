@@ -1236,6 +1236,8 @@ export interface NoteSummary {
   readonly level: 'beginner' | 'improver' | 'club' | 'expert' | 'everyone';
   /** It has something to show on a board, so it can be taught there. */
   readonly has_board: boolean;
+  /** The position that stands for it in a list. */
+  readonly board: Picture | null;
 }
 
 export interface Encyclopedia {

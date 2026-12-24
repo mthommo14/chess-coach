@@ -12,7 +12,7 @@ from typing import Literal
 import duckdb
 from fastapi import APIRouter, Query
 
-from chess_coach import config, db, knowledge, notesearch, openings, state, training
+from chess_coach import config, db, knowledge, notesearch, openings, pictures, state, training
 from chess_coach.knowledge import Board, Note
 
 Topic = Literal[tuple(knowledge.TOPICS)]
@@ -23,7 +23,18 @@ ENOUGH = 100  # puzzles
 
 def summary(note: Note) -> dict:
     return {"id": note.id, "topic": note.topic, "title": note.title, "about": note.about, "level": note.level,
-            "has_board": bool(note.boards)}  # fmt: skip
+            "has_board": bool(note.boards), "board": _picture(note)}  # fmt: skip
+
+
+def _picture(note: Note) -> dict | None:
+    """The position that stands for a note in a list. Openings and whole games all begin alike, so for those it is where
+    their moves lead. Of anything else it is the first position, which gives no answer away."""
+    if not note.boards:
+        return None
+    board = note.boards[0]
+    if note.topic in ("openings", "games") and board.line:
+        return pictures.picture(board.positions[-1].fen(), note.orientation, board.line[-1])
+    return pictures.picture(board.start, note.orientation)
 
 
 def topics() -> dict:

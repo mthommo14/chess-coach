@@ -2350,7 +2350,8 @@ A `NoteSummary` is one note without its text:
   "title": "Winning rook endgames: the Lucena position",
   "about": "With your pawn on the seventh rank, your king in front of it and the enemy king cut off, you win by building a bridge.",
   "level": "club",
-  "has_board": true
+  "has_board": true,
+  "board": Picture
 }
 ```
 
@@ -2358,6 +2359,9 @@ A `NoteSummary` is one note without its text:
 - `about` is the note's first sentence.
 - `level` says who the note is mostly for: `beginner` (first games), `improver` (about 800 to 1200), `club` (about 1200 to 1800), `expert` (above that) or `everyone`.
 - `has_board` says whether the note has something to show on a board, and so whether `POST /api/walks` can teach it.
+- `board` is the position that stands for the note in a list, or `null` without one.
+  For an opening and a famous game it is where the moves of the first board lead, because they all begin alike.
+  For any other note it is where the first board starts, which gives no answer away.
 - The notes are the same for every player.
 
 #### The first lessons
