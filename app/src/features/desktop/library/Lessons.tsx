@@ -192,13 +192,15 @@ function openFirst({ note, step, done }: FirstLesson, walks: readonly WalkSummar
 /** The six pieces in a row. All of them can be opened. */
 function Pieces({ lessons, walks, shown, onPoint }: { readonly lessons: readonly FirstLesson[]; readonly walks: readonly WalkSummary[]; readonly shown: string | null; readonly onPoint: (id: string) => void }) {
   const { list, stop } = useStops(lessons.length, lessons.findIndex((one) => one.next));
+  // The page begins with the step of the path that the next of them belongs to.
+  const isOn = ({ note, next, step }: FirstLesson) => note.id === shown || (next && step !== null && placeOf(step) === shown);
   return (
     <div className="pieces-path" role="group" aria-label="The six pieces" {...list}>
       {lessons.map((one, index) => (
         <button
           key={one.note.id}
           type="button"
-          className={[one.done && 'done', one.next && 'next', one.note.id === shown && 'on'].filter(Boolean).join(' ')}
+          className={[one.done && 'done', one.next && 'next', isOn(one) && 'on'].filter(Boolean).join(' ')}
           aria-label={[one.note.title, one.done && 'done', one.next && 'next'].filter(Boolean).join(', ')}
           onClick={() => openFirst(one, walks)}
           onPointerMove={(event) => event.pointerType !== 'touch' && one.note.id !== shown && onPoint(one.note.id)}

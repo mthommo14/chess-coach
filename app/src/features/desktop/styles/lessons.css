@@ -30,7 +30,7 @@
   grid-template-columns: repeat(6, 1fr);
   gap: 6px;
   max-width: 640px;
-  margin-bottom: 4px;
+  margin-bottom: 16px;
 }
 .pieces-path button {
   display: grid;

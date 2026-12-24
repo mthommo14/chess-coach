@@ -367,6 +367,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - After that come what the player's own games are good for, the motifs, the brilliant moves and the other sets.
 - A motif is shown by the position that explains it in the encyclopedia, and says how many of its puzzles were right the first time.
 - Nothing on the page tells the answer of a puzzle that is not solved: a missed move is named by its game, never by the move.
+- Without the puzzle library and without a game there is nothing to choose, so the page says that and leads to the games.
 
 ### Lessons
 
@@ -383,6 +384,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - The topics stand at the left on every page of it, and what is open of them at the right.
   Where there is no room beside the page they are a strip over it, and a note has the page for itself.
 - It begins with what is about this player: the openings they meet, what their path is at, and games to play through, which are others every day.
+  A note that stands further up is not offered again for the path.
 - The search goes across all notes from wherever one is, and understands everyday words.
   What was found stands in the place of the page, and the way back from a note leads to it again.
 - A topic is grouped by who its notes are for, from what one begins with to what is hardest.

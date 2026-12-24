@@ -38,6 +38,14 @@ test('somebody who has never played begins at the very beginning', () => {
   expect(names(startsWith(topics, { path: path([], 'new'), games: [], rank: rankOf('new'), day: 0 }))[0]).toEqual(['From the very beginning', ['first-steps/1-pawn']]);
 });
 
+test('what stands further up is not offered again for the path', () => {
+  const steps = [step('a', 'open', ['first-steps/1-pawn', 'tactics/pin'])];
+  expect(names(startsWith(topics, { path: path(steps, 'new'), games: [], rank: rankOf('new'), day: 0 })).slice(0, 2)).toEqual([
+    ['From the very beginning', ['first-steps/1-pawn']],
+    ['For your path', ['tactics/pin']],
+  ]);
+});
+
 test('an opening says how often it was met and how that went, and only of the own games', () => {
   const petrov = topics[2]!.notes[0]!;
   const others = { opening: "Petrov's Defense", outcome: 'won', yours: false } as never;

@@ -13,7 +13,7 @@ import { useGames } from '../games';
 import { reload, useResource } from '../resource';
 import { colorName } from '../store/model';
 import { useWorkspace } from '../store/workspace';
-import { Btn, Failed, Notice } from '../ui';
+import { Blank, Btn, Failed, Notice } from '../ui';
 import { useArrival } from './arrive';
 import { Boards, Coming, Entries, Filter, Page, Section } from './Page';
 import { useSetMaker } from './practise';
@@ -169,6 +169,17 @@ function Choices({ page, starts, again, sets, open }: {
   const status = open && setStatus(open.summary, open.progress);
   const lead = status ? setLead(open.summary, status.total, status.kind === 'new' ? 0 : status.done, status.kind === 'new' ? 0 : status.firstTry) : leadOf(page, again);
   const missing = today === null && motifs.length === 0;
+  if (things.length === 0 && !counting) {
+    return (
+      <Page name="Puzzles">
+        <Blank
+          title="There are no puzzles here yet."
+          detail={`The puzzle library is not on this computer. ${played ? 'What goes wrong in your games becomes a puzzle too, once I have looked at them.' : 'What goes wrong in your own games becomes a puzzle too.'}`}
+          action={<Btn look="ink" onClick={() => visit('games')}>{played ? 'Go to your games' : 'Add a game'}</Btn>}
+        />
+      </Page>
+    );
+  }
   return (
     <Page
       name="Puzzles"
@@ -184,9 +195,7 @@ function Choices({ page, starts, again, sets, open }: {
       {under}
       {maker.error ? <div ref={(node) => node?.scrollIntoView({ block: 'nearest' })}><Notice tone="error">{maker.error}</Notice></div> : null}
       {missing ? (
-        <Notice action={played ? undefined : <Btn look="quiet" onClick={() => visit('games')}>Add a game</Btn>}>
-          The puzzle library is not on this computer. {played ? 'Your own games still give you puzzles.' : 'Your own games can give you puzzles too, once there are some.'}
-        </Notice>
+        <Notice>The puzzle library is not on this computer. {played ? 'Your own games still give you puzzles.' : 'The puzzles you have are still here.'}</Notice>
       ) : null}
       {puzzles.length > 0 ? <SetOf puzzles={choices(puzzles)} at={at} label={open!.set.title} onPoint={see} /> : null}
       {back.length > 0 ? (

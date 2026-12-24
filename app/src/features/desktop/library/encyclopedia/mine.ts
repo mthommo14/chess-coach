@@ -32,17 +32,19 @@ export function startsWith(topics: Topics, { path, games, rank, day }: { readonl
     .map((note) => ({ note, count: metIn(note.title, games) }))
     .filter(({ count }) => count >= HABIT)
     .sort((a, b) => b.count - a.count);
-  // The path is at its first step that is not known, and each note stands there once. Of what comes soon, those that can be
-  // told by a board come first.
+  const openings = met.slice(0, MOST);
+  const above = new Set([...first, ...openings.map(({ note }) => note)].map(({ id }) => id));
+  // The path is at its first step that is not known, and each note stands on the page once. Of what comes soon, those that
+  // can be told by a board come first.
   const ahead = new Set((path?.steps ?? []).filter((step) => step.state !== 'known' && !step.skipped).flatMap((step) => step.notes.map(({ id }) => id)));
-  const soon = [...ahead].map((id) => byId.get(id)).filter((note) => note !== undefined).slice(0, MOST * 2);
+  const soon = [...ahead].map((id) => byId.get(id)).filter((note) => note !== undefined).filter(({ id }) => !above.has(id)).slice(0, MOST * 2);
   const learning = [...soon.filter((note) => note.board), ...soon.filter((note) => !note.board)];
   const famous = notesOf('games').filter((note) => note.board);
   const suited = [...famous].sort((a, b) => suits(a.level, rank) - suits(b.level, rank)).slice(0, MOST * 3);
   const from = suited.length > 0 ? (day * MOST) % suited.length : 0;
   return [
     { title: 'From the very beginning', offers: first.map(about) },
-    { title: 'Openings you meet', offers: met.slice(0, MOST).map(({ note, count }) => ({ note, detail: `In ${count} of your last ${plural(games.length, 'game')}` })) },
+    { title: 'Openings you meet', offers: openings.map(({ note, count }) => ({ note, detail: `In ${count} of your last ${plural(games.length, 'game')}` })) },
     { title: 'For your path', offers: learning.slice(0, MOST).map(about) },
     { title: 'Games to play through', offers: [...suited.slice(from), ...suited.slice(0, from)].slice(0, MOST).map(about) },
   ].filter((one) => one.offers.length > 0);
