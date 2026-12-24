@@ -25,6 +25,11 @@
   padding-top: 48px;
   animation: come var(--quick) var(--out);
 }
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+}
 .hello > .lead:focus {
   outline: 0;
 }

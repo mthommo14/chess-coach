@@ -27,8 +27,8 @@ export function usePageKeys(acts: KeyActs) {
     });
     // What was done last can be taken back while the page says so.
     if (act === null || (act === 'undo' && !canUndo(toastNow()))) return;
-    // A lesson that waits has only the round one to go on with.
-    if (act === 'press') (theInkButton() ?? theRoundButton())?.click();
+    // A lesson that waits has only the round one to go on with, and a new thread the one on its page.
+    if (act === 'press') (theInkButton() ?? theRoundButton() ?? document.querySelector<HTMLElement>('[data-goes-on]:not(:disabled)'))?.click();
     else if (act === 'pause') theRoundButton()?.click();
     else if (act === 'undo') pressToast();
     else if (act === 'blur') (at as HTMLElement).blur();

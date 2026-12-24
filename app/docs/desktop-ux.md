@@ -189,6 +189,13 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 - In a window of another width the line that is being read stays where it is.
 - New words fade in, a move comes whole, and nothing is drawn more than once a frame.
 
+## Beginning
+
+- A new thread says where the player stopped, in one sentence that is worked out from their threads (`coach/stopped.ts`), with that board and one button to go on.
+  Under it stands what else is open, and then what is worth doing today, each for a fact that is known of the player (`coach/ways.ts`).
+- When nothing is open it leads with the most pressing thing to do, and for somebody nothing is known of it says that the board is theirs.
+  The pieces can be moved from the first moment, whatever is still on its way beside them.
+
 ## The search
 
 Ctrl or Cmd K looks through everything: things to do, places, threads, lessons, the encyclopedia, openings, puzzles and games.
@@ -292,7 +299,7 @@ On a table it is as high as the window less 44 for the rail, 78 for the pill and
 |---|---|
 | Left, Right, Home, End | Along the moves, also from an empty text box |
 | Space | Pauses what plays, and goes on |
-| Enter | The light button at the end of the pill, when the focus is on nothing |
+| Enter | The light button at the end of the pill, when the focus is on nothing, and on a new thread the button that goes on |
 | 1 to 5 | Chooses an answer; with Alt while typing |
 | `/` | To the text box |
 | Ctrl or Cmd K | Search |

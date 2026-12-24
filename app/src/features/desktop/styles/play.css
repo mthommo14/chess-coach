@@ -1,4 +1,64 @@
-/* Playing at the board: the clocks, the window of a new game, and the one a position is set up in. */
+/* Beginning: the page of a new thread, a new game, a position that is set up by hand, and the clocks. */
+
+/* ---------- a new thread ---------- */
+
+/* What the player goes on with, with its board, and under it what else there is. */
+.start {
+  max-width: 680px;
+}
+.first-way {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-5);
+  /* Its place is kept until it is known what stands here, so that nothing moves then. */
+  min-height: 150px;
+}
+.first-way > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.first-way .lead {
+  font: var(--t-title);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.first-way p {
+  margin-top: 6px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.first-way .btn {
+  margin-top: var(--s-4);
+}
+.its-board {
+  flex: none;
+  transition: scale var(--tap) var(--out);
+}
+.its-board:active {
+  scale: 0.97;
+}
+.ways {
+  margin-top: var(--s-5);
+}
+.ways > h2 {
+  margin-bottom: 6px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.ways .row {
+  min-height: 72px;
+}
+.no-board {
+  display: grid;
+  flex: none;
+  width: 56px;
+  height: 59px;
+  place-items: center;
+  border-radius: var(--r-mini);
+  background: var(--sunk);
+  color: var(--ink-3);
+}
 
 /* ---------- the clocks ---------- */
 
