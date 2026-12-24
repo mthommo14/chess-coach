@@ -14,7 +14,8 @@ import { workspace } from '../store/workspace';
 import { Btn, Dots, IconBtn, Row as MadeRow, San, SideSquare } from '../ui';
 import { aboutByRow, type About } from './context';
 import { daysOf } from './days';
-import { followTalk, type Following } from './following';
+import { useDrawn } from './drawn';
+import { followTalk, rowsLeft, type Following } from './following';
 import { canBeJudged, Judge } from './Judge';
 import { Markdown } from './Markdown';
 import { answerOf, captionOf, soFar, whereOf, type Entry, type Made, type Row, type Spot, type Told } from './messages';
@@ -51,6 +52,9 @@ interface Around {
   readonly hands: Hands;
 }
 
+/** From so many messages on only those near the window are painted. See `data-long` in styles/talk.css. */
+const LONG = 60;
+
 export function Talk({ chat, read, entries, choices, answers, ...around }: Around & {
   /** Whether all that was said in this thread is here. */
   readonly read: boolean;
@@ -76,16 +80,20 @@ export function Talk({ chat, read, entries, choices, answers, ...around }: Aroun
   const now = nowOf(entries, around.onBoard);
   const abouts = aboutByRow(chat.items, around.lines);
   const days = daysOf(entries);
+  const from = useDrawn(entries, () => {
+    const on = entries.findLast((entry) => (entry.kind === 'told' ? isNow(entry.row, now) : entry.item.kind === 'assistant' && answerOf(entry.item).rows.some((row) => isNow(row, now))));
+    return [...rowsLeft(workspace.get().active), ...(on ? [on.kind === 'told' ? on.row.id : on.item.id] : [])];
+  });
   return (
     <>
       <div ref={scroller} className="scroll" tabIndex={-1}>
-        <ol ref={list} className="talk" aria-label="The talk" {...keys}>
-          {entries.map((entry, index) => {
+        <ol ref={list} className="talk" aria-label="The talk" data-long={entries.length > LONG || undefined} {...keys}>
+          {entries.slice(from).map((entry, index) => {
             if (entry.kind === 'told') return <Line key={entry.row.id} row={entry.row} starts now={isNow(entry.row, now)} about={{ lines: around.lines, at: whereOf(entry.row.spot, null) }} hands={around.hands} />;
             const { item } = entry;
             if (item.kind === 'notice') return <li key={item.id} className="aside" data-row={item.id} data-starts>{item.text}</li>;
             if (item.kind === 'user') return <Mine key={item.id} item={item} day={days.get(item.id) ?? null} />;
-            const before = entries[index - 1];
+            const before = entries[from + index - 1];
             const question = before?.kind === 'item' && before.item.kind === 'user' ? before.item : null;
             const turn = chat.turn.assistantId === item.id ? chat.turn : null;
             return <Said key={item.id} item={item} question={question} since={turn?.startedAt ?? null} stopping={turn?.status === 'stopping'} now={now} abouts={abouts} hands={around.hands} />;
@@ -198,7 +206,7 @@ function useTalkKeys(list: RefObject<HTMLOListElement | null>) {
   const [walking, setWalking] = useState(false);
   // A button in the talk is reached with the arrows, wherever it is drawn.
   useLayoutEffect(() => {
-    for (const one of list.current!.querySelectorAll<HTMLElement>('a, button, [tabindex="0"]')) one.tabIndex = -1;
+    for (const one of list.current!.querySelectorAll<HTMLElement>(':is(a, button):not([tabindex="-1"]), [tabindex="0"]')) one.tabIndex = -1;
   });
   return {
     tabIndex: walking ? -1 : 0,

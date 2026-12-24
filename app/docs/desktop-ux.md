@@ -247,6 +247,9 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 - The place in each thread is kept until the page is closed.
 - In a window of another width the line that is being read stays where it is.
 - New words fade in, a move comes whole, and nothing is drawn more than once a frame.
+- A long talk opens with its end and with the place the reader left, and what was said before is put over it a little at a time (`coach/drawn.ts`).
+  From 60 messages on only those near the window are laid out and painted.
+  A message that is whole is read once and never again, so a key costs the same in a talk of 4 messages and of 600.
 
 ## Beginning
 

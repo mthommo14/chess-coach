@@ -6,6 +6,8 @@ import { afterScroll, AT_END, FROM_TOP, goesTo, turnsBack, wentTo, type Follow }
 
 /** So long the talk has to be away from its end before the way back shows. It goes at once. */
 const AWAY_MS = 150;
+/** For so many frames the place in a thread that was opened again is held. */
+const HOLDS = 6;
 /** In so many threads the place is remembered. */
 const MOST_PLACES = 100;
 
@@ -27,6 +29,12 @@ function remember(thread: string, place: Place | null) {
   if (place) places.set(thread, place);
   if (places.size > MOST_PLACES) places.delete(places.keys().next().value!);
 }
+
+/** The row that stood first when the reader left a thread, and the question that had room under it. */
+export const rowsLeft = (thread: string): readonly string[] => {
+  const place = places.get(thread);
+  return place ? [place.row, ...(place.sent === null ? [] : [place.sent])] : [];
+};
 
 export interface Following {
   /** Something was sent: it goes to the top, and its answer has the room under it. */
@@ -264,11 +272,18 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
     room();
     if (place.at !== null) go(place.at === 'start' ? start() : end());
     else {
-      box.scrollTop = row.offsetTop - place.under;
-      follow = { on: false, went: top() };
-      note();
+      hold(row, place.under);
     }
     return true;
+  }
+
+  /** Puts a row there again until it stays: in a long talk the messages get their true height only once they are near. */
+  function hold(row: HTMLElement, under: number, times = HOLDS) {
+    const to = row.offsetTop - under;
+    if (Math.abs(box.scrollTop - to) >= 1) box.scrollTop = to;
+    follow = { on: false, went: top() };
+    note();
+    frame = times > 0 ? requestAnimationFrame(() => hold(row, under, times - 1)) : 0;
   }
 
   // What is written from now on fades in, and not what is there already.

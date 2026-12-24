@@ -25,6 +25,14 @@
 .talk > li:focus-visible {
   outline-offset: 6px;
 }
+/* Of a long talk only what is near is laid out and painted. Each message keeps the height it had, and rings may stand out of it. */
+.talk[data-long] > li {
+  overflow-clip-margin: 12px;
+  content-visibility: auto;
+}
+.talk > li {
+  contain-intrinsic-size: auto 160px;
+}
 /* The parts of one answer lie as close as its paragraphs, and between two answers there is a pause. */
 .talk > li + li {
   margin-top: 14px;
@@ -498,6 +506,7 @@
   right: 0;
   bottom: 6px;
   left: 0;
+  z-index: 1;
   width: 40px;
   margin-inline: auto;
   border-radius: 50%;
@@ -505,8 +514,21 @@
   box-shadow: var(--shadow-sheet);
   animation: arrive var(--quick) var(--out);
 }
-.scroll:has(~ .newest) {
-  mask-image: linear-gradient(#000 calc(100% - 76px), transparent calc(100% - 26px));
+/* Paper over them, because a mask on a long talk costs a third of a second when it comes. It leaves the scroll bar free. */
+.middle:has(> .newest)::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  bottom: 0;
+  left: 0;
+  height: 76px;
+  background: linear-gradient(transparent, var(--sheet) 50px);
+  pointer-events: none;
+}
+/* Low in a hand it stands at the side (pull.css), and over a keyboard it is not there. */
+.app[data-hold='phone'] > .sheet:not([data-up]) > .middle::after,
+.app[data-typing] > .sheet > .middle::after {
+  content: none;
 }
 
 /* ---------- the text box, with the answers on top ---------- */

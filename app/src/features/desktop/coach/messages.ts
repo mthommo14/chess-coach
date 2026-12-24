@@ -121,7 +121,16 @@ function rowsOf(item: AssistantItem): readonly Row[] {
   return done;
 }
 
-export const answerOf = (item: AssistantItem, asked: Asked = {}): Answer => ({ looked: lookedAt(item.parts), rows: rowsOf(item), doing: doingOf(item, asked) });
+/** An item never changes once it is whole, and in a long talk nothing of it is worked out or drawn a second time. */
+const whole = new WeakMap<AssistantItem, Answer>();
+
+export function answerOf(item: AssistantItem, asked: Asked = {}): Answer {
+  const known = whole.get(item);
+  if (known) return known;
+  const answer: Answer = { looked: lookedAt(item.parts), rows: rowsOf(item), doing: doingOf(item, asked) };
+  if (item.status !== 'streaming') whole.set(item, answer);
+  return answer;
+}
 
 /**
  * After which of the rows about the board something stands that was asked, or said without being asked: the move or the

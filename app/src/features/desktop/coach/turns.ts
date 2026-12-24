@@ -28,6 +28,7 @@ import { boardOf, changeThread, layBeside, openThread, putBoard, showBoard, thre
 import { walkBoard, walkOfEvent, walkStep } from '../store/walk';
 import { asChoices, choicesFrom, keptItems, pendingOf, settled, together, waitingFor, wordsFrom } from '../store/words';
 import { newId, workspace } from '../store/workspace';
+import { boardLines, readAhead } from './context';
 import { isAsking, myTurn } from './oneAtATime';
 import { perFrame } from './perFrame';
 
@@ -197,14 +198,21 @@ async function read(id: string) {
     const mine = last !== undefined && question?.kind === 'user' && last.message === question.text;
     // The window it was asked in is still there, and sends it when it can.
     const later = !mine && question?.kind === 'user' && (await isAsking(id)) ? question : null;
+    const chatOf = (thread: Thread) => {
+      const kept = keptItems(thread.chat);
+      const lost = thread.chat.sessionId !== null && session === null;
+      return found && session ? wordsFrom(session, found, kept, asked, thread.chat.error) : together(lost ? withNotice(thread) : INITIAL_CHAT_STATE, kept, asked, thread.chat.error);
+    };
+    const before = workspace.thread(id);
+    if (!before || turnOn(id)) return;
+    const said = chatOf(before);
+    await readAhead(said.items, boardLines(before));
     // A sign that did come up is not taken away at once. See signs.ts.
     const stand = signsStand();
     if (stand > 0) await wait(stand);
     if (!workspace.thread(id) || turnOn(id)) return;
     workspace.changeThread((thread) => {
-      const kept = keptItems(thread.chat);
-      const lost = thread.chat.sessionId !== null && session === null;
-      const chat = found && session ? wordsFrom(session, found, kept, asked, thread.chat.error) : together(lost ? withNotice(thread) : INITIAL_CHAT_STATE, kept, asked, thread.chat.error);
+      const chat = thread.chat === before.chat ? said : chatOf(thread);
       // What was said here after the newest answer has its own.
       const choices = found && chat.items.at(-1)?.local === undefined ? choicesFrom(found) : thread.choices;
       if (later) return { ...thread, chat: waitingFor(chat, later, { assistantId: `${later.id}:a`, startedAt: later.createdAt }), words: 'here', cut: asked, choices };

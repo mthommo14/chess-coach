@@ -2,6 +2,7 @@
 // so the talk remembers the lines that were played in it: the nearest to an answer come first. Pure.
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 
+import type { Thread } from '../store/model';
 import { answerOf, linesOf, whereOf } from './messages';
 import { placeOf, readMoves, type KnownLine, type Place } from './moves';
 import { plainWords } from './spoken';
@@ -26,6 +27,10 @@ interface ItemLines {
 
 /** An item never changes once it is whole, and the boards go on while what was said about them does not. */
 const kept = new WeakMap<TranscriptItem, ItemLines>();
+
+/** The lines of the boards of a thread, the one on show first: a move without a number is most likely one of its own. */
+export const boardLines = ({ boards, active }: Pick<Thread, 'boards' | 'active'>): readonly KnownLine[] =>
+  [...boards.filter(({ id }) => id === active), ...boards.filter(({ id }) => id !== active)].map(({ line }) => line);
 
 /** The lines that go through the position somebody asked about come before those that do not, and the first has the way there. */
 function nearest(lines: readonly KnownLine[], fen: string | null): About {
@@ -59,12 +64,8 @@ function read(item: TranscriptItem, fen: string | null, before: readonly KnownLi
   return { rows, after, bare };
 }
 
-/**
- * What the words of each row of the talk can be about: the lines of its own board, those played in the talk before it, and
- * those of the boards of the thread.
- */
-export function aboutByRow(items: readonly TranscriptItem[], boards: readonly KnownLine[]): ReadonlyMap<string, About> {
-  const rows = new Map<string, About>();
+/** Reads the items one after another, and stops for a moment after each. */
+function* reading(items: readonly TranscriptItem[], boards: readonly KnownLine[], rows: Map<string, About>): Generator<undefined, void> {
   const bare = boards.every(({ moves }) => moves.length === 0);
   let before: readonly KnownLine[] = [];
   let fen: string | null = null;
@@ -77,6 +78,31 @@ export function aboutByRow(items: readonly TranscriptItem[], boards: readonly Kn
     }
     for (const [id, about] of one.rows) rows.set(id, about);
     before = one.after;
+    yield;
   }
+}
+
+/**
+ * What the words of each row of the talk can be about: the lines of its own board, those played in the talk before it, and
+ * those of the boards of the thread.
+ */
+export function aboutByRow(items: readonly TranscriptItem[], boards: readonly KnownLine[]): ReadonlyMap<string, About> {
+  const rows = new Map<string, About>();
+  const steps = reading(items, boards, rows);
+  while (!steps.next().done);
   return rows;
+}
+
+/** So long the page is kept busy at a time. The signs of loading go on between two of them. */
+const BUSY_MS = 12;
+
+/** The same work for a long talk that has just come, a little at a time. What was read once is not read again when it is drawn. */
+export async function readAhead(items: readonly TranscriptItem[], boards: readonly KnownLine[]): Promise<void> {
+  const steps = reading(items, boards, new Map());
+  let since = performance.now();
+  while (!steps.next().done) {
+    if (performance.now() - since < BUSY_MS) continue;
+    await new Promise((resolve) => setTimeout(resolve));
+    since = performance.now();
+  }
 }
