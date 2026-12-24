@@ -52,9 +52,11 @@ import { useRaised } from './useRaised';
 import { useViewport } from './viewport';
 
 export function Workspace() {
-  const worn = wornColor(useAppearance(), usePick(tintOf));
-  // A page of the library belongs to no thread, so only its board has a colour.
-  usePage(usePick((space) => space.library !== null) ? 'plain' : worn);
+  const look = useAppearance();
+  const worn = wornColor(look, usePick(tintOf));
+  // That of the thread, also while a page of the library lies over it, which has its own (Leaf.tsx): a new one here
+  // styles everything there is again, in the frame in which the page begins to grow.
+  usePage(wornColor(look, usePick((space) => activeThread(space).color)));
   // Before anything is drawn, because the address can lead somewhere else than to what was open last.
   useLayoutEffect(follow, []);
 
@@ -101,7 +103,7 @@ export function Workspace() {
   const lying: Lying = { page: library === null ? null : settingUp ? 'large' : !phone || (looking && opened) ? 'board' : 'none', names, two: right === null ? null : board === right ? 'r' : 'l', back: stepped, up, list: listOver, typing: typing?.height ?? null, finding: finding?.height ?? null };
   const plan = planOf(frame, lying, moved);
   const { things } = plan;
-  useForward(left, right, stepped !== null);
+  useForward(library !== null && things.board?.away ? null : left, right, stepped !== null);
   useTable(plan, lying, moved);
   useFold(plan, library, menuNow);
   const inSight = { talk: isInSight('talk', plan), score: isInSight('score', plan), list: isInSight('list', plan) };

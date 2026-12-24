@@ -48,7 +48,8 @@ export function Leaf({ view, title, size, boarded, phone, typing, under }: {
   /** Where the page says what is on the board. */
   const [place, setPlace] = useState<HTMLElement | null>(null);
   return (
-    <section ref={leafRef} className="leaf" data-ground="paper" data-page={view} data-boarded={boarded ? '' : undefined} aria-label={title} inert={under} style={{ '--b': `${size}px` } as CSSProperties}>
+    // It belongs to no thread, so only the boards on it have a colour.
+    <section ref={leafRef} className="leaf" data-thread="plain" data-ground="paper" data-page={view} data-boarded={boarded ? '' : undefined} aria-label={title} inert={under} style={{ '--b': `${size}px` } as CSSProperties}>
       <div className="on-leaf">
         <ErrorBoundary>
           <div className="scroll" tabIndex={-1}>

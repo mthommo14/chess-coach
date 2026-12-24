@@ -15,10 +15,13 @@ export function usePage(thread: Tint) {
     root.dataset.still = '';
     root.dataset.theme = scheme;
     root.dataset.table = table;
-    root.dataset.thread = thread;
     // Reading a colour makes the browser work them all out now, while nothing may fade.
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--table').trim());
     void document.body.offsetHeight;
     delete root.dataset.still;
-  }, [scheme, table, thread]);
+  }, [scheme, table]);
+  // Only the squares and the edges of boards have its colours, and those never fade, so nothing has to be held still.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.thread = thread;
+  }, [thread]);
 }
