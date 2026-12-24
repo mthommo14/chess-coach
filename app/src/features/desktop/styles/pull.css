@@ -159,8 +159,10 @@
     left: 0;
     pointer-events: none;
   }
+  /* It comes before the talk, and would lie under it. */
   & > .middle::before {
     top: 0;
+    z-index: 1;
     height: 10px;
     background: linear-gradient(var(--sheet), transparent);
   }
