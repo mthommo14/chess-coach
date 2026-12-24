@@ -190,6 +190,19 @@ def test_interrupted_result_is_not_an_error():
     assert tr.feed(result(True, None, "error_during_execution")) == []
 
 
+def test_an_answer_is_not_said_again_after_its_buttons():
+    answer = "Stockfish likes 5.Nf3 most, and after 5...c6 6.Bd3 Bg4 you are a little better with White."
+    buttons = tool_call("t1", "offer_choices", {"choices": {"options": ["Teach me"]}, "summary": "Asked you"})
+    again = text_block_events("Stockfish's choice is 5.Nf3, and you stay a little better after 5...c6.")
+    said = [d["text"] for n, d in feed_all([*text_block_events(answer), *buttons, *again, result()])
+            if n == "text_delta"]  # fmt: skip
+    assert "".join(said) == answer
+    # Buttons that came before the answer, or a look-up after them, leave the words that follow to be said.
+    for before in (buttons, [*text_block_events(answer), *buttons, *tool_call("t2", "get_profile", {})]):
+        assert "5...c6." in "".join(
+            d["text"] for n, d in feed_all([*before, *again, result()]) if n == "text_delta")  # fmt: skip
+
+
 def test_sse_format():
     assert sse("done", {}) == "event: done\ndata: {}\n\n"
     assert sse("text_delta", {"text": "a\nb"}) == 'event: text_delta\ndata: {"text":"a\\nb"}\n\n'
@@ -224,7 +237,7 @@ def test_system_prompt_rules():
         "Be honest about small samples",
         "under 35 words",
         "No headings",
-        "No closing offer",
+        "No offers and no closing question",
         "do not list the moves",
         "Every position and move on the board comes from a tool, a game, a puzzle or the block",
     ):

@@ -50,6 +50,8 @@ class Translator:
         self.block_streamed = False  # text deltas already sent for the current text block
         self.sent_text = False
         self.tool_since_text = False
+        self.said = 0  # characters of its words since it last looked something up
+        self.over = False  # it has answered and given its buttons, so what it writes now is the answer once more
         self.lines: lines.Reader | None = None  # plays the lines in a model's words through before they are passed on
         self.guard: unsolved.Guard | None = None  # keeps the move of an unsolved puzzle out of them
         self.waiting: str | None = None  # the first words of a text, until it is plain that they are for the player
@@ -63,8 +65,9 @@ class Translator:
         self.used_up_until: int | None = None  # when its plan can be used again, if it said that it cannot be now
 
     def _text(self, text: str) -> list[tuple[str, dict]]:
-        if not text:
+        if not text or self.over:
             return []
+        self.said += len(text)
         if self.sent_text and self.tool_since_text:
             text = "\n\n" + text.lstrip("\n")  # new paragraph after tool calls
         self.sent_text, self.tool_since_text = True, False
@@ -123,6 +126,8 @@ class Translator:
                 elif kind(block) == "ToolUseBlock":
                     name = short_name(block.name)
                     out += self._before(name)
+                    self.over = name == "offer_choices" and self.said > TO_ITSELF
+                    self.said = self.said if name == "offer_choices" else 0
                     self.open_tools[block.id] = name
                     self.tool_since_text = True
                     out.append(("tool_start", {"id": block.id, "name": name, "label": LABELS.get(name, "Working")}))
@@ -176,7 +181,7 @@ class Translator:
         out += [("tool_end", {"id": i, "ok": False, "summary": "Stopped"}) for i in self.open_tools]
         self.open_tools.clear()
         if self.under and not self.interrupted:
-            self.tool_since_text = True  # a paragraph of its own
+            self.tool_since_text, self.over = True, False  # a paragraph of its own
             out += self._text(self.under)
         if self.choices and self.sent_text and not self.interrupted:
             out.append(("choices", self.choices))
