@@ -125,3 +125,11 @@ test('a head sorts, and a row opens its game', () => {
   click(drawn.box.querySelector('[data-stop="3"]')!);
   expect(opened).toEqual(['g3']);
 });
+
+test('a press on the name of the opening opens the game too, and the row has the focus', () => {
+  const { opened, on } = table();
+  const name = drawn.box.querySelector('[data-row="4"] [data-tip="Italian Game"]')!;
+  for (const type of ['mousedown', 'click']) doing(() => name.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true })));
+  expect(opened).toEqual(['g4']);
+  expect(on()).toBe(4);
+});

@@ -154,6 +154,10 @@
   font: var(--t-small);
 }
 .game > .opening {
+  /* Over the button, so that the pointer finds the whole name. */
+  position: relative;
+  z-index: 1;
+  min-width: 0;
   color: var(--ink-2);
   font: var(--t-ui);
   font-weight: 440;

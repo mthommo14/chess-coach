@@ -350,6 +350,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 
 - All games are one table: the result, against whom, the opening, how it went, the accuracy and the day.
   Below 600 px of page a game has two lines, and a button for the order takes the place of the heads.
+  Where the name of an opening has no room it stands without its variation, and its tip says the whole (`library/OpeningName.tsx`).
 - The table is as high as all its games, and only the rows in sight are drawn and asked for, fifty at a time (`library/games/GameTable.tsx`).
   Rows that fly past are not asked for until the page has stood still for 90 ms, and until then they are grey lines in the places of the words.
 - The arrow keys, Page Up, Page Down, Home and End go down the table from wherever nothing else has the focus, and out of the field for searching.

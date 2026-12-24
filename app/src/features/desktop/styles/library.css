@@ -371,6 +371,22 @@
   flex: none;
 }
 
+/* ---------- the name of an opening (library/OpeningName.tsx) ---------- */
+
+.opening-name,
+.opening-name > span:first-child {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* One line is in sight, and its variation has room there or goes into the next. */
+.opening-name.parted {
+  display: flex;
+  flex-wrap: wrap;
+  height: 1lh;
+}
+
 /* ---------- what is still coming ---------- */
 
 /* The same places as the boards and the entries have, so that nothing moves when they are here. */

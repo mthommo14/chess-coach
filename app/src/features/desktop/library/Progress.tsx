@@ -18,6 +18,7 @@ import { Btn, Dots, Failed, Notice, Skeleton } from '../ui';
 import { useArrival } from './arrive';
 import { AddGame } from './games/AddGame';
 import { endWords, jobWords, turnWords } from './games/words';
+import { OpeningName } from './OpeningName';
 import { Page, Rows, Section } from './Page';
 import { AccuracyChart, Legend } from './progress/AccuracyChart';
 import { resultWords } from './progress/chart';
@@ -87,7 +88,7 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
       id: `begin:${color}:${moves}`,
       sight: board && pictureSight(`begin:${color}:${moves}`, name, board),
       side: color,
-      title: name,
+      title: <OpeningName>{name}</OpeningName>,
       detail: moves,
       end: <Shares of={one} />,
       label: `${name}, ${moves}: ${scoreWords(one)}. Play it from there`,

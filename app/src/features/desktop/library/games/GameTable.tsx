@@ -1,6 +1,6 @@
 // The table of games. It is as high as all of them, and only the rows in sight are drawn and asked for, so three thousand
 // cost no more than thirty. One goes down it with the arrow keys, and the board beside it shows the row one is at.
-import { memo, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type Ref } from 'react';
+import { memo, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type Ref } from 'react';
 
 import type { GameRow, GameSort, Job } from '@/api/types';
 
@@ -10,6 +10,7 @@ import { Icon } from '../../Icon';
 import { isGoing } from '../../jobs';
 import { reload } from '../../resource';
 import { Failed } from '../../ui';
+import { OpeningName } from '../OpeningName';
 import { isNarrow, RESULTS, ROW, ROW_OF_TWO, rowAfter, rowsInSight, scrolledTo } from './table';
 import { Went } from './Went';
 import { dayWord, endWords, jobWords } from './words';
@@ -293,6 +294,15 @@ const OneGame = memo(function OneGame({ index, top, game, on, stop, doing, onOpe
   const accuracy = game?.accuracy == null ? null : Math.round(game.accuracy);
   const label = game ? [gameTitle(game), endWords(game), game.opening, accuracy === null ? 'not looked at yet' : `accuracy ${accuracy}`, played].filter(Boolean).join(', ') : 'This game is still loading';
   const { letter, word } = game ? RESULTS[game.outcome] : { letter: '', word: '' };
+  const button = useRef<HTMLButtonElement>(null);
+  /** The name of the opening lies over the button, and a press on it is one on the button. */
+  const over = {
+    onMouseDown: (event: MouseEvent) => {
+      event.preventDefault();
+      button.current!.focus({ preventScroll: true });
+    },
+    onClick: () => button.current!.click(),
+  };
   return (
     <div className={`game${on ? ' on' : ''}${game ? '' : ' to-come'}`} role="row" aria-rowindex={index + 2} data-row={index} data-ahead={game ? `game:${game.id}` : undefined} style={{ transform: `translateY(${top}px)` }}>
       <span role="cell" className={`result ${game?.outcome ?? ''}`}>
@@ -300,12 +310,12 @@ const OneGame = memo(function OneGame({ index, top, game, on, stop, doing, onOpe
         <span className="sr-only">{word}</span>
       </span>
       <span role="cell" className="against">
-        <button type="button" data-stop={index} tabIndex={stop ? 0 : -1} aria-label={label} aria-current={on || undefined} onClick={() => game && onOpen(game)}>
+        <button ref={button} type="button" data-stop={index} tabIndex={stop ? 0 : -1} aria-label={label} aria-current={on || undefined} onClick={() => game && onOpen(game)}>
           <b className="clip">{game && (game.players ?? game.opponent)}</b>
           {game?.opponent_rating && !game.players ? <small>{game.opponent_rating}</small> : null}
         </button>
       </span>
-      <span role="cell" className="opening clip">{game?.opening}</span>
+      <span role="cell" className="opening" {...over}>{game?.opening ? <OpeningName>{game.opening}</OpeningName> : null}</span>
       <span role="cell" className="how">
         {doing ? <small className="clip">{doing}</small> : game?.graph ? <Went graph={game.graph} side={game.color} /> : <><i aria-hidden />{game ? <span className="sr-only">Not looked at yet</span> : null}</>}
       </span>

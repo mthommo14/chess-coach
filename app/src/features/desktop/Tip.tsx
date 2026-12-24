@@ -20,6 +20,8 @@ export function Tip() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let showing = false;
     let left = -Infinity;
+    /** What the last tip is about, or the one that is waited for. */
+    let about: HTMLElement | null = null;
     const hide = () => {
       clearTimeout(timer);
       if (showing) left = performance.now();
@@ -31,6 +33,7 @@ export function Tip() {
       const from = (event as PointerEvent).relatedTarget;
       if (!target || (from instanceof Node && target.contains(from))) return;
       hide();
+      about = target;
       timer = setTimeout(() => {
         if (!target.isConnected || !target.dataset.tip || isRead(target)) return;
         showing = true;
@@ -67,14 +70,20 @@ export function Tip() {
       hide();
       left = -Infinity;
     };
-    for (const name of ['focusout', 'pointerdown', 'keydown', 'scroll'] as const) document.addEventListener(name, drop, true);
+    for (const name of ['focusout', 'pointerdown', 'keydown'] as const) document.addEventListener(name, drop, true);
+    // What moves away takes its tip along. A list beside it may follow by itself what the pointer came to.
+    const onScroll = (event: Event) => {
+      if (about && (event.target as Node).contains(about)) drop();
+    };
+    document.addEventListener('scroll', onScroll, true);
     return () => {
       hide();
       document.removeEventListener('pointerdown', onDown, true);
       document.removeEventListener('pointerover', onOver);
       document.removeEventListener('pointerout', onOut);
       document.removeEventListener('focusin', onFocus);
-      for (const name of ['focusout', 'pointerdown', 'keydown', 'scroll'] as const) document.removeEventListener(name, drop, true);
+      for (const name of ['focusout', 'pointerdown', 'keydown'] as const) document.removeEventListener(name, drop, true);
+      document.removeEventListener('scroll', onScroll, true);
     };
   }, []);
 

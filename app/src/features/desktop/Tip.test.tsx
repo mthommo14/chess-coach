@@ -8,7 +8,10 @@ beforeEach(() => {
   jest.useFakeTimers();
   page = draw(
     <>
-      <button type="button" data-tip="Pull, or press twice">Edge</button>
+      <div className="holds">
+        <button type="button" data-tip="Pull, or press twice">Edge</button>
+      </div>
+      <div className="beside" />
       <Tip />
     </>,
   );
@@ -42,4 +45,15 @@ test('says nothing while the thing is pulled, when the browser brings the pointe
   pointer('pointerover', 200);
   rests();
   expect(tip()).toBe('Pull, or press twice');
+});
+
+test('goes when what it is about is moved away, and stays when a list beside it follows by itself', () => {
+  const moves = (what: string) => doing(() => page.box.querySelector(what)!.dispatchEvent(new Event('scroll')));
+  pointer('pointerover', 10);
+  moves('.beside');
+  rests();
+  moves('.beside');
+  expect(tip()).toBe('Pull, or press twice');
+  moves('.holds');
+  expect(tip()).toBeNull();
 });
