@@ -119,6 +119,10 @@
   border-radius: 50%;
   background: var(--lamp);
 }
+/* On the table and not on the wood of a lip: the colour that is seen on each of them, also on paper by day. */
+:where(.all-boards) > .calls {
+  background: var(--focus);
+}
 .lip > .rename {
   height: 21px;
   margin: 0 -6px;
