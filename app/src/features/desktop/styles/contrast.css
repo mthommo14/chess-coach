@@ -16,6 +16,19 @@
     outline: 1px solid CanvasText;
     outline-offset: -1px;
   }
+  /* The bar and the menu are cut out of their words, and the ground under those has the edge. Open there is one edge. */
+  .cc :is(.ebony, .pill > .ground) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .cc :is(.pill, .unfold)[data-ground]:not(:focus-visible),
+  .cc .pill[data-open] > .ground {
+    outline: 0;
+  }
+  .cc .burger > i {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
   /* What can be pressed in a sentence. */
   .cc button.move {
     text-decoration: underline;
@@ -47,6 +60,7 @@
       .ply.on,
       .tally .on,
       .row.on,
+      .place.on,
       .item.on,
       .contents [aria-current],
       button.move[aria-current],
@@ -70,6 +84,7 @@
       .ply.on,
       .tally .on,
       .row.on,
+      .place.on,
       .item.on,
       .contents [aria-current],
       .menu button:focus,
