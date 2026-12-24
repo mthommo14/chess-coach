@@ -35,6 +35,10 @@
   stroke: var(--red);
   stroke-width: 1.75;
 }
+/* Of the bars, which are full. */
+.legend rect.lost {
+  fill: var(--red);
+}
 
 /* ---------- a dot for each game ---------- */
 

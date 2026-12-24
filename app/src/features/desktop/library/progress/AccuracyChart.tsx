@@ -15,12 +15,15 @@ export function Dot({ outcome, left, top, size }: { readonly outcome: GameOutcom
 }
 
 const NAMES: readonly (readonly [GameOutcome, string])[] = [['won', 'Won'], ['drew', 'Drawn'], ['lost', 'Lost']];
-/** What the dots and the bars mean. `line` is for the average. */
-export function Legend({ outcomes, line }: { readonly outcomes: ReadonlySet<GameOutcome>; readonly line?: string }) {
+/** What the dots mean, or the parts of the bars. `line` is for the average. */
+export function Legend({ outcomes, bars = false, line }: { readonly outcomes: ReadonlySet<GameOutcome>; readonly bars?: boolean; readonly line?: string }) {
   return (
     <ul className="legend">
       {NAMES.filter(([outcome]) => outcomes.has(outcome)).map(([outcome, name]) => (
-        <li key={outcome}><svg width="11" height="11" aria-hidden><Dot outcome={outcome} left={50} top={50} size={4.5} /></svg>{name}</li>
+        <li key={outcome}>
+          <svg width="11" height="11" aria-hidden>{bars ? <rect className={outcome} y="0.5" width="11" height="10" rx="2" /> : <Dot outcome={outcome} left={50} top={50} size={4.5} />}</svg>
+          {name}
+        </li>
       ))}
       {line ? <li><svg width="18" height="11" aria-hidden><rect className="range" y="1" width="18" height="9" rx="2" /><path className="average" d="M0 5.5h18" /></svg>{line}</li> : null}
     </ul>
