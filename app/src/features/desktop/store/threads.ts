@@ -317,10 +317,13 @@ export const renameBoard = (space: Workspace, id: string, name: string): Workspa
 
 // ---------- the library ----------
 
-/** Opens a page of the library, or another thing on the open one. What the thread was playing waits. */
+/**
+ * Opens a page of the library, or another thing on the open one. What the thread was playing waits. On the same page the
+ * board stays as it is until there is something else to show, or that of the thread would be seen in between.
+ */
 export function openLibrary(space: Workspace, library: LibraryView, at: string | null = null): Workspace {
   if (space.library === library && space.at === at) return space;
-  return { ...changeThread(space, space.active, paused), library, at, look: null };
+  return { ...changeThread(space, space.active, paused), library, at, look: space.library === library ? space.look : null };
 }
 
 export const closeLibrary = (space: Workspace): Workspace => (space.library ? openThread(space, space.active) : space);

@@ -8,7 +8,6 @@ import { useIsDown } from '../engine/engine';
 import { shownFen } from '../store/line';
 import { usePick } from '../store/pick';
 import { stripOf } from '../store/status';
-import { isLooking } from '../store/threads';
 import { useBoard } from '../store/workspace';
 import { pillWords, type PillWords } from './pillWords';
 
@@ -33,7 +32,7 @@ export function useSays(): Says {
   const still = board.caption && board.retry === null && !board.trial && !board.show && failed === null;
   // On a page it can always be turned, so that the bar is the same on all of them.
   const besides = still ? { left: [], right: [] } : onlyLooks(board, all);
-  const row = usePick(isLooking) ? besides : all;
+  const row = usePick((space) => space.library !== null) ? besides : all;
   const strip = stripOf(board, { review, ai, gone, failed, down, left });
   return { words: pillWords(board, strip, [...row.left, ...row.right], { review, ai }), refused, row: still && row === all ? null : row };
 }

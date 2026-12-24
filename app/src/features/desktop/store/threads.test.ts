@@ -281,6 +281,11 @@ describe('a page of the library', () => {
     expect(boardOnShow(closeLibrary(looking())).id).toBe('b-1');
   });
 
+  test('keeps its board from one of its places to another until something else is shown, and another page begins without one', () => {
+    expect(boardOnShow(openLibrary(looking(), 'games', 'one')).id).toBe('b-2');
+    expect(openLibrary(looking(), 'puzzles').look).toBeNull();
+  });
+
   test('wears the colour of the thread that has the game already, or the one it would get', () => {
     expect(tintOf(lookAt(looking(), [{ ...game('1'), id: 'again' }]))).toBe(threadOf(three(), 'c')!.color);
     expect(three().threads.map((thread) => thread.color)).not.toContain(tintOf(looking()));

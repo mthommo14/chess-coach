@@ -31,13 +31,14 @@ test('the boards of what was pointed at come beside the page when they are here'
 
 test('an answer that comes late is dropped when the reader has gone on to another note of the same page', async () => {
   visit('encyclopedia', 'tactics');
-  const fork = late('tactics/fork');
-  const shown = showSight('encyclopedia', fork.sight, always);
+  const before = onShow();
+  const pin = late('tactics/pin');
+  const shown = showSight('encyclopedia', pin.sight, always);
   // A note of words alone, which has no boards of its own to take their place.
   visit('encyclopedia', 'tactics/in-words');
-  fork.come();
+  pin.come();
   expect(await shown).toBe(false);
-  expect(onShow()).toBeNull();
+  expect(onShow()).toEqual(before);
 });
 
 test.each(['lessons', 'puzzles', 'progress'] as const)('and the same on the page of %s', async (view) => {
