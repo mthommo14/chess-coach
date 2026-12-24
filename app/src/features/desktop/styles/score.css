@@ -435,6 +435,9 @@
   }
 }
 @container score (max-width: 189px) {
+  .side-line .at-step {
+    display: none;
+  }
   .moves > li:not(.branch) .ply {
     padding: 4px;
     font: var(--t-small);

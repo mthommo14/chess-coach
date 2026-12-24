@@ -17,12 +17,13 @@ export function SideLine({ side }: { readonly side: Color }) {
   const { data: review } = useReview(board);
   const { data: ai } = useAiGame(board);
   const { subject, line } = board;
-  const name = namesOf(board, { review, ai })[side];
+  // At which step Stockfish plays has no room on a narrow scoresheet, and is said by the coach as well.
+  const [name, step] = namesOf(board, { review, ai })[side].split(/(?=, step \d+$)/);
   const clock = subject.kind === 'play' && isGame(board) ? subject.clock : null;
   return (
     <div className="side-line">
       <SideSquare color={side} />
-      <b className="clip">{name}</b>
+      <b className="clip">{name}{step ? <span className="at-step">{step}</span> : null}</b>
       {clock ? <Time clock={clock} side={side} fen={playFen(board)} /> : null}
       <Taken side={side} start={line.start} now={shownFen(board)} />
     </div>
