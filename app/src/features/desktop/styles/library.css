@@ -4,8 +4,11 @@
 /* ---------- the page ---------- */
 
 .page {
+  /* Where its name begins, and how high that is. */
+  --head: 20px;
+  --name: 36px;
   max-width: 1120px;
-  padding: 20px 20px 32px;
+  padding: var(--head) 20px 32px;
 }
 .page > .lead,
 .top > .lead {
@@ -13,22 +16,23 @@
   font: var(--t-page);
   text-wrap: balance;
 }
-/* The name of the page, with what looks for something in it at the right. */
+/* The name of the page, with what looks for something in it at the right. The name stands where that of every other page
+   does: what is higher than it reaches as far over its line as under it. */
 .page > .top {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2) var(--s-4);
-  min-height: 36px;
+  gap: 14px var(--s-4);
 }
 .page > .top > .tools {
+  --high: 50px;
   display: flex;
   flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--s-2);
-  margin-block: -2px;
+  min-height: var(--high);
+  margin-block: calc((var(--name) - var(--high)) / 2);
 }
 /* What is true today, under a name. */
 .page > .today {
@@ -461,12 +465,14 @@
 
 @media (max-width: 900px) {
   .page {
-    padding: 12px 16px 24px;
+    --head: 12px;
+    --name: 31px;
+    padding: var(--head) 16px 24px;
   }
   /* Under the title there is a line of them, which begins where the words do. */
   .page > .top > .tools {
     justify-content: flex-start;
-    margin-block: 0;
+    margin-bottom: 0;
   }
   /* Three beside one another on the narrowest phone that is about. */
   .thumbs,

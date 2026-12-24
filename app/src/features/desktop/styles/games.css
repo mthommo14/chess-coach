@@ -12,18 +12,17 @@
 }
 /* While there is nothing to narrow yet, the name of the page stands where it will be. */
 .leaf[data-page='games'] .page > .lead {
-  padding: 20px 0 var(--s-2);
+  padding: var(--head) 0 var(--s-2);
 }
 .leaf[data-page='games'] .top {
   position: sticky;
   top: 0;
   z-index: 2;
-  min-height: 60px;
-  padding: var(--s-4) 0 0;
+  padding-top: var(--head);
   background: var(--sheet);
 }
 .leaf[data-page='games'] .top > .tools {
-  margin: 0;
+  margin-bottom: 0;
 }
 .leaf[data-page='games'] .today {
   margin-top: var(--s-1);
@@ -297,16 +296,13 @@
   }
 }
 @container games (max-width: 639px) {
-  .leaf[data-page='games'] .page > .lead {
-    padding-top: var(--s-4);
-  }
   .leaf[data-page='games'] .top {
     position: relative;
   }
   /* What adds a game stands beside the name of the page, and leaves the line to what looks for one. */
   .tools > .add {
     position: absolute;
-    top: 34px;
+    top: calc(var(--head) + var(--name) / 2);
     right: -8px;
     translate: 0 -50%;
   }
@@ -326,9 +322,12 @@
 }
 /* Two lines of tools are enough: the field stands beside the name of the page as well. */
 @container games (min-width: 480px) and (max-width: 639px) {
+  .leaf[data-page='games'] .top {
+    row-gap: 24px;
+  }
   .tools > .find {
     position: absolute;
-    top: 34px;
+    top: calc(var(--head) + var(--name) / 2);
     right: 44px;
     width: 230px;
     translate: 0 -50%;

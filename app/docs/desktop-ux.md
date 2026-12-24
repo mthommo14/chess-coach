@@ -327,6 +327,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 
 - A page has its name, which is there in the frame of the press, and under it one sentence that is true about this player today.
   In a place inside a page that sentence is the title itself.
+  The names of all pages stand on one line, whatever stands beside them: a button there is higher than the name, and reaches over its line as far as under it.
 - What is pointed at, or has the focus, for 60 ms lies on the board beside the page.
   Its name, one or two lines about it and what begins it stand under the board, between the board and the pill (`UnderBoard`).
   A phone has no room there and has the main button in the page.
