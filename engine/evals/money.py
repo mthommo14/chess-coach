@@ -3,8 +3,12 @@
 A name with a slash, such as `qwen/qwen4-35b-a3b`, is a paid model on OpenRouter. Any other runs on the Claude login.
 """
 
+import contextlib
 import json
+import os
+import time
 import urllib.request
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -37,9 +41,26 @@ def spent() -> float:
     return float(PAID.read_text()) if PAID.exists() else 0.0
 
 
+@contextlib.contextmanager
+def _alone() -> Iterator[None]:
+    """One program at a time adds to the total, or what another one paid would be lost."""
+    lock = PAID.with_suffix(".lock")
+    for _ in range(200):
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
+            break
+        except FileExistsError:
+            time.sleep(0.05)
+    try:
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
+
+
 def pay(usd: float) -> None:
     if usd:
-        PAID.write_text(f"{spent() + usd:.6f}\n")
+        with _alone():
+            PAID.write_text(f"{spent() + usd:.6f}\n")
 
 
 def price(model: str) -> Price:

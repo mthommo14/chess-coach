@@ -135,9 +135,10 @@ def brief(talk: dict) -> str:
     return "\n".join(out)
 
 
-async def judge(talk: dict, model: str) -> dict:
+async def reply(system: str, prompt: str, model: str) -> str:
+    """What Claude on this machine's login says at the end, with the tool for positions and nothing else to use."""
     options = ClaudeAgentOptions(
-        model=model, system_prompt=SYSTEM, tools=[], allowed_tools=["mcp__chess__position"], effort="medium",
+        model=model, system_prompt=system, tools=[], allowed_tools=["mcp__chess__position"], effort="medium",
         mcp_servers={"chess": create_sdk_mcp_server("chess", tools=[_position])}, strict_mcp_config=True,
         setting_sources=[], skills=[], plugins=[], permission_mode="dontAsk", max_turns=25,
         env={"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
@@ -145,13 +146,18 @@ async def judge(talk: dict, model: str) -> dict:
     )  # fmt: skip
     text = ""
     async with ClaudeSDKClient(options=options) as claude:
-        await claude.query(brief(talk))
+        await claude.query(prompt)
         async for msg in claude.receive_response():
             if isinstance(msg, SystemMessage) and msg.subtype == "init":
                 if msg.data.get("apiKeySource") not in client.PLAN_SOURCES:
                     raise client.Billed("The judge would not run on the Claude login. Stopped before it answered.")
             elif isinstance(msg, AssistantMessage):
                 text = "".join(b.text for b in msg.content if isinstance(b, TextBlock)) or text
+    return text
+
+
+async def judge(talk: dict, model: str) -> dict:
+    text = await reply(SYSTEM, brief(talk), model)
     verdict = json.loads(text.split("```json")[-1].split("```")[0])
     return {mark: bool(verdict[mark]) for mark in MARKS} | {
         "wrong": verdict.get("wrong") or [], "best_fix": verdict.get("best_fix") or "",
