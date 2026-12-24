@@ -3,7 +3,7 @@ import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react
 
 import { table } from './things';
 
-interface Point {
+export interface Point {
   readonly x: number;
   readonly y: number;
 }
@@ -17,11 +17,14 @@ export interface Pull {
   readonly cursor?: string;
 }
 
+/** Takes it, or gives null where there is nothing to pull. `by` is how far the pointer has gone from `target` by then. */
+type Begin = (by: Point, target: Element) => Pull | null;
+
 /** The last stretch says how fast it goes, and a pointer that has rested since then does not go at all. */
 const RESTED_MS = 60;
 
 /** Follows one pointer from where it came down, and gives what ends it early. */
-function follow(down: PointerEvent, node: HTMLElement, after: number, begin: () => Pull | null, over: () => void) {
+function follow(down: PointerEvent, node: HTMLElement, after: number, begin: Begin, over: () => void) {
   const from: Point = { x: down.clientX, y: down.clientY };
   let pull: Pull | null = null;
   let at = from;
@@ -54,7 +57,7 @@ function follow(down: PointerEvent, node: HTMLElement, after: number, begin: () 
       const next: Point = { x: event.clientX, y: event.clientY };
       if (!pull) {
         if (Math.hypot(next.x - from.x, next.y - from.y) <= after) return;
-        pull = begin();
+        pull = begin({ x: next.x - from.x, y: next.y - from.y }, down.target as Element);
         if (!pull) return finish(false);
         node.setPointerCapture(event.pointerId);
         node.dataset.held = '';
@@ -79,8 +82,9 @@ function follow(down: PointerEvent, node: HTMLElement, after: number, begin: () 
       event.stopPropagation();
       finish(false);
     }],
-    // No text is chosen on the way, and one that was chosen before is not carried off in place of the thing itself.
-    ['selectstart', (event: Event) => event.preventDefault()],
+    // No text is chosen on the way, and one that was chosen before is not carried off in place of the thing itself. A finger
+    // that has not pulled yet marks words by staying where it is.
+    ['selectstart', (event: Event) => (pull || down.pointerType !== 'touch') && event.preventDefault()],
     ['dragstart', (event: Event) => event.preventDefault()],
   ] as const;
   for (const [type, listener] of heard) document.addEventListener(type, listener as EventListener, true);
@@ -91,7 +95,7 @@ function follow(down: PointerEvent, node: HTMLElement, after: number, begin: () 
  * The handler for what is taken. `begin` is asked once the pointer has gone `after` pixels, so that a press stays a press, and
  * gives null where there is nothing to pull. While it goes on the table is the hand's, and React hears of it at the end.
  */
-export function usePulled(begin: () => Pull | null, { after = 0, on }: { readonly after?: number; /** Whether a press here is one on the thing itself, and not on a button in it. */ readonly on?: (target: Element) => boolean } = {}) {
+export function usePulled(begin: Begin, { after = 0, on }: { readonly after?: number; /** Whether a press here is one on the thing itself, and not on a button in it. */ readonly on?: (target: Element) => boolean } = {}) {
   const letGo = useRef<(() => void) | null>(null);
   useEffect(() => () => letGo.current?.(), []);
   return {

@@ -2,6 +2,7 @@
 // moves it. React draws the rows and says when something was sent. How it scrolls is no state of React's, because it
 // changes many times a second while the coach writes.
 import { msOf } from '../board/glide';
+import { DRAWER, isStill, LAY_MS } from '../shell/table/pace';
 import { afterScroll, AT_END, fromTop, goesTo, turnsBack, wentTo, type Follow } from './follow';
 
 /** So long the talk has to be away from its end before the way back shows. It goes at once. */
@@ -68,6 +69,13 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
   let restored = false;
   const quit = new AbortController();
 
+  const sheet = box.closest<HTMLElement>('.sheet');
+  const isUp = () => sheet?.dataset['up'] !== undefined;
+  let up = isUp();
+  /** A finger has had the sheet since its size was looked at last. */
+  let pulled = false;
+  /** Where the words stand in the sheet of a phone, by the first row in sight. */
+  let stood: { readonly row: HTMLElement; readonly under: number } | null = null;
   // ---------- where things are ----------
 
   const most = () => box.scrollHeight - box.clientHeight;
@@ -196,6 +204,7 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
     }
     tell();
   }
+    mark();
 
   function onSelect() {
     const selection = document.getSelection();
@@ -246,7 +255,36 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
 
   const observer = new ResizeObserver(() => {
     const wide = box.clientWidth;
+  // ---------- the sheet of a phone goes up and down ----------
+
+  function mark() {
+    if (sheet?.dataset['hold'] !== 'phone') return;
+    const row = [...list.children].findLast((one): one is HTMLElement => one instanceof HTMLElement && one.offsetTop <= box.scrollTop) ?? null;
+    stood = row && { row, under: row.offsetTop - box.scrollTop };
+  }
+
+  /** The words go to their new place with the sheet, and not in one jump. */
+  function along() {
+    if (!stood?.row.isConnected || isStill()) return;
+    const way = stood.under - (stood.row.offsetTop - box.scrollTop);
+    const seen = box.clientHeight;
+    if (Math.abs(way) < 1) return;
+    list.animate?.([{ transform: `translateY(${Math.min(seen, Math.max(-seen, way))}px)` }, { transform: 'none' }], { duration: LAY_MS, easing: DRAWER });
+  }
+
     const other = wide !== width;
+    // The sheet has its full height as soon as a finger has it. The words stay under the finger, with room under them for that.
+    if (document.documentElement.dataset['pulls'] === 'sheet') {
+      const { went } = follow;
+      list.style.minHeight = `calc(100% + ${went}px)`;
+      if (Math.abs(box.scrollTop - went) >= 1) box.scrollTop = went;
+      pulled = true;
+      return;
+    }
+    const moved = pulled || isUp() !== up;
+    if (pulled) room();
+    pulled = false;
+    up = isUp();
     width = wide;
     if (other) {
       room();
@@ -258,6 +296,8 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
     follow = { ...follow, went: top() };
     if (!other) note();
     tell();
+    if (moved) along();
+    mark();
   });
   observer.observe(box);
   observer.observe(list);

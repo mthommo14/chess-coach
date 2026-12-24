@@ -9,7 +9,6 @@ import { Icon } from '../Icon';
 import { ErrorBoundary } from '../shell/ErrorBoundary';
 import { Rename } from '../shell/Rename';
 import { SheetHead } from '../shell/table/SheetHead';
-import { thing } from '../shell/table/things';
 import { Toaster } from '../shell/Toaster';
 import { useSays } from '../shell/useSays';
 import { shownFen } from '../store/line';
@@ -27,6 +26,7 @@ import { useKnown, useWaits } from './known';
 import { entriesOf, type Spot } from './messages';
 import { pointIn } from './printed';
 import { Pull } from './Pull';
+import { sheetInHand, usePulledWords } from './pulled';
 import { Scoresheet } from './Scoresheet';
 import { Start } from './Start';
 import { Talk, type Hands } from './Talk';
@@ -59,6 +59,7 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
   const [renaming, setRenaming] = useState<string | null>(null);
   const { hold, side, away, up, onUp, typing, scored, moves, onMoves } = lies;
   const phone = hold !== 'table';
+  const hands = usePulledWords(up, onUp);
   const more = <More key={thread.id} thread={thread} onRename={() => setRenaming(thread.id)} />;
   const name = renaming === thread.id ? (
     <Rename
@@ -86,7 +87,7 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
     </div>
   );
   return (
-    <section ref={thing('talk')} className="sheet" data-sheet="talk" data-ground="paper" aria-label="Coach" data-hold={hold} data-up={up || undefined} inert={away || covered}>
+    <section ref={sheetInHand} className="sheet" data-sheet="talk" data-ground="paper" aria-label="Coach" data-hold={hold} data-up={up || undefined} inert={away || covered} {...hands}>
       {hold === 'phone' ? (
         <Pull up={up} onUp={onUp} label={moves ? 'More of the moves' : 'More of the talk'}>
           {phoneHead}

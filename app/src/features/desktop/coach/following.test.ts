@@ -203,3 +203,20 @@ test('a window of another width leaves who follows at the end, though the rows g
   grows(list.lastElementChild!, 800);
   expect(box.scrollTop).toBe(900);
 });
+test('while a finger has the sheet of a phone the words stay under it, and then they have their end at the foot again', () => {
+  seen = 200;
+  open('pulled');
+  expect(box.scrollTop).toBe(800);
+  document.documentElement.dataset['pulls'] = 'sheet';
+  seen = 400;
+  resized();
+  expect(box.scrollTop).toBe(800);
+  delete document.documentElement.dataset['pulls'];
+  resized();
+  expect(box.scrollTop).toBe(600);
+  // Nobody has gone back up, so it follows still.
+  row('c', 90, 'say');
+  resized();
+  expect(box.scrollTop).toBe(690);
+});
+
