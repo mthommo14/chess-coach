@@ -489,6 +489,7 @@ The bar grows into the menu, the menu into a page, and both fold back the same w
 - What was found lies on the large board as long as it is meant: at once by key, and after 120 ms of rest under the pointer, so that it stands still while the pointer crosses the list (`inList` in `board/glimpse.ts`).
 - Where the keyboard of a phone leaves no room for all of that, only the names are there, and they scroll.
 - With the high contrast of the system the bar, the menu and the hanging boards have an edge, because their own ground is taken away.
+  Of two boards the one that is meant has its name in the system's colour for what is chosen.
 - A mouse opens it when it goes down, and can go on to a place and be let go there.
 - A press beside it closes it and is not lost: it does what it was made on.
 

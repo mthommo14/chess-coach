@@ -124,6 +124,11 @@
   .cc .chapters button.on {
     text-decoration: underline;
   }
+  /* Of two boards the one that is meant: its name alone is in the colour of what is chosen. */
+  .cc .which[data-meant] > b {
+    forced-color-adjust: none;
+    color: Highlight;
+  }
   .cc .toggle {
     outline: 1px solid CanvasText;
   }
