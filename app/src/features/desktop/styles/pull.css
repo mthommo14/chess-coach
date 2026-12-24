@@ -172,6 +172,10 @@
   }
   & > .middle .talk {
     padding-bottom: 10px;
+    /* A word that the board brings into sight has nothing over it, where the last strip of what comes before it was left. */
+    & > li {
+      scroll-margin-top: 10px;
+    }
     & > li:last-child > .under {
       margin-bottom: 0;
     }
