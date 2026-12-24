@@ -20,8 +20,11 @@ export const endFen = ({ start, moves }: Pick<Line, 'start' | 'moves'>): string 
 /** "19.Qxd4" or "19...Nf3+": a move with its number, from the position it was played in. */
 export const moveName = (fen: string, san: string): string => formatLine(fen, [{ uci: '', san }]);
 
+/** After how many moves of the line this position stands, or -1. */
+export const placeIn = ({ start, moves }: Pick<Line, 'start' | 'moves'>, fen: string): number => (start === fen ? 0 : moves.findIndex((move) => move.fen === fen) + 1 || -1);
+
 /** The move at a place in a line, with its number. */
-export function nameAt(line: Pick<Line, 'start' | 'moves'>, cursor: number): string | null {
+export function nameAt(line: { readonly start: string; readonly moves: readonly Pick<PlayedMove, 'san' | 'fen'>[] }, cursor: number): string | null {
   const move = line.moves[cursor - 1];
   return move ? moveName(cursor === 1 ? line.start : line.moves[cursor - 2]!.fen, move.san) : null;
 }

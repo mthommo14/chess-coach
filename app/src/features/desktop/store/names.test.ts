@@ -1,7 +1,9 @@
 import type { ChatSummary } from '@/api/types';
 import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 
-import { freeBoard, type Board, type Thread } from './model';
+import { makeShow } from './layers';
+import { lineFrom } from './line';
+import { freeBoard, START_FEN, type Board, type Thread } from './model';
 import { move } from './moves';
 import { aboutOf, boardNames, cut, laidName, NEW_THREAD, rowsOf, sheetName, shortOpening, stateOf, tabNames, titleAway, titleOf } from './names';
 import { engineMove, gameFrom, playFen, positionBoard, resign } from './play';
@@ -19,6 +21,35 @@ describe('names', () => {
     const lesson = lessonBoard('c', { id: 'l', opening: { name: 'Ponziani Opening' } });
     expect(boardNames([freeBoard('a'), freeBoard('b'), game(), lesson])).toEqual(['Board', 'Board 2', 'Lost to example_friend', 'Ponziani']);
     expect(shortOpening('Caro-Kann Defense: Advance Variation')).toBe('Caro-Kann');
+  });
+
+  describe('that speak of a move', () => {
+    /** Laid by the coach for a line that begins after 1.e4 e5. */
+    const begun = lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'e7e5' }], 'coach').moves[1]!.fen;
+    const laid = (id: string, name: string, moves: string): Board => positionBoard(id, begun, { name, line: lineFrom(begun, moves.split(' ').map((uci) => ({ uci })), 'coach') });
+    const shows = (board: Board, title: string, moves: string): Board => {
+      const { moves: played } = lineFrom(begun, moves.split(' ').map((uci) => ({ uci })), 'coach');
+      return { ...board, show: makeShow({ kind: 'line', title, ask: null, start: begun, steps: played.map(({ uci, san, fen }) => ({ uci, san, fen, says: '', attacks: [], cp: null })) }, false) };
+    };
+
+    test('stay as long as that move is on the board, whichever of the two moves in the name it is', () => {
+      const board = laid('a', "Stockfish's 2.Nf3 in place of 2.Bc4", 'g1f3 b8c6');
+      expect(boardNames([board])).toEqual(["Stockfish's 2.Nf3 in place of 2.Bc4"]);
+      expect(boardNames([shows(board, '', 'g1f3 b8c6')])).toEqual(["Stockfish's 2.Nf3 in place of 2.Bc4"]);
+      expect(boardNames([laid('a', '2.Bc4 instead of 2.Nf3', 'f1c4')])).toEqual(['2.Bc4 instead of 2.Nf3']);
+    });
+
+    test('become those of the line that the board shows instead', () => {
+      const board = laid('a', "Stockfish's 2.Nf3", 'g1f3 b8c6');
+      expect(boardNames([shows(board, 'The game with 2.Bc4', 'f1c4 b8c6')])).toEqual(['The game with 2.Bc4']);
+      expect(boardNames([laid('a', "Stockfish's 2.Nf3", 'f1c4 b8c6')])).toEqual(['2.Bc4']);
+    });
+
+    test('say how two of them differ, and never end in a bare number', () => {
+      const name = "Stockfish's 2.Nf3";
+      expect(boardNames([laid('a', name, 'g1f3 b8c6 f1b5'), laid('b', name, 'g1f3 b8c6 d2d4')])).toEqual([name, `${name}, 3.d4`]);
+      expect(boardNames([laid('a', name, 'g1f3 b8c6'), laid('b', name, 'g1f3 b8c6')])).toEqual([name, `${name} (2)`]);
+    });
   });
 
   test('of the board a thread is named after are not the title once more', () => {
