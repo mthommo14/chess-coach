@@ -59,7 +59,7 @@ class MockServer {
     return {
       threads: (since: number) =>
         answer('threads', () => {
-          const threads = [...this.rows].filter(([, row]) => row.rev > since && (since > 0 || row.text !== null)).sort(([, a], [, b]) => a.rev - b.rev);
+          const threads = [...this.rows].filter(([, row]) => row.rev > since).sort(([, a], [, b]) => a.rev - b.rev);
           return { threads: threads.map(([id]) => this.told(id)), rev: this.newest(), more: false };
         }),
       keepThread: (id: string, { rev, age, thread }: { rev: number; age: number; thread: object }) => {
@@ -589,6 +589,20 @@ describe('a thread that is deleted', () => {
     expect(told(laptop)).toBe('You deleted "Evening" on another device.');
     await comes(phone);
     expect(list(phone)).toEqual([]);
+  });
+
+  test('goes also from a device that has sent it and has not heard of any other since', async () => {
+    const [laptop, phone] = [await opens(atHome), await opens(onPhone)];
+    plays(laptop, 'd2d4');
+    await wait();
+    plays(phone, 'e2e4');
+    names(phone, 'Evening');
+    await wait();
+    phone.close();
+    await comes(laptop);
+    deletes(laptop, 'Evening');
+    await wait();
+    expect(list(await opens(onPhone))).toEqual([]);
   });
 
   test('while it is on its way for the first time is deleted there too', async () => {

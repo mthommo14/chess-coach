@@ -1428,7 +1428,7 @@ Query: `since` (default 0), the `rev` of the newest change that the browser has.
 - `thread` is what the app sent, and the server does not read it.
   The app checks it like everything else that comes out of storage.
   It is `null` for a thread that is deleted.
-  With `since` 0 the deleted ones are left out.
+  Those are in the answer with `since` 0 as well: a browser can have sent a thread before it heard of any number, and a browser that never had the thread leaves it.
 - The `rev` beside the list is that of the newest change of all.
   When it is lower than what the browser has, the server has lost its threads, and the browser sends its own again.
 - An answer holds about a million characters.

@@ -914,18 +914,17 @@ def save_walk_place(walk_id: str, place: dict) -> str:
 
 def changed_threads(since: int, room: int) -> tuple[list[dict], int]:
     """The threads whose last change has a number after `since`, the lowest first, and the number of the newest change
-    of all. No more of them than have `room` characters together, but one at least. From 0 on, which is for a device
-    that knows none, the deleted ones are left out."""
+    of all. No more of them than have `room` characters together, but one at least. The deleted ones are among them also
+    from 0 on: a device can have sent a thread before it ever heard of a number."""
     with connect() as con:
         newest = _last_change(con)
-        there = "" if since else " AND thread_json IS NOT NULL"
-        sql = f"SELECT rev, coalesce(length(thread_json), 0) FROM threads WHERE rev > ?{there} ORDER BY rev"
+        sql = "SELECT rev, coalesce(length(thread_json), 0) FROM threads WHERE rev > ? ORDER BY rev"
         last, used = since, 0
         for rev, size in con.execute(sql, (since,)).fetchall():
             if last > since and used + size > room:
                 break
             last, used = rev, used + size
-        rows = con.execute(f"SELECT * FROM threads WHERE rev > ? AND rev <= ?{there} ORDER BY rev", (since, last))
+        rows = con.execute("SELECT * FROM threads WHERE rev > ? AND rev <= ? ORDER BY rev", (since, last))
         return [dict(r) for r in rows], newest
 
 

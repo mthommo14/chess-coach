@@ -68,7 +68,8 @@ def test_a_deleted_thread_is_gone_for_every_device_with_its_words(client):
     assert client.delete("/api/threads/t_1").json() == {"rev": 3}  # once is enough
     [_, gone] = changed(client, 1)["threads"]
     assert (gone["id"], gone["rev"], gone["thread"]) == ("t_1", 3, None)
-    assert names(changed(client)) == ["t_2"]  # a new device never knew it
+    # Also for a device that has sent it and has not heard of any other since: it still asks from the start.
+    assert [(one["id"], one["thread"]) for one in changed(client)["threads"]] == [("t_2", GAME), ("t_1", None)]
     with state.connect() as con:
         kept = con.execute("SELECT thread_json FROM threads WHERE id = 't_1'").fetchone()
     assert kept[0] is None
