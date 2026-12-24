@@ -145,7 +145,8 @@
   flex: 1;
   height: 44px;
   overflow: hidden;
-  padding: 0 12px 0 6px;
+  /* On a phone on its side the words need all but the last of what is there, and what comes after them has room of its own. */
+  padding: 0 4px 0 6px;
   color: var(--ink-3);
   font: var(--t-body);
   text-align: left;
