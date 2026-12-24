@@ -86,7 +86,7 @@ export function foundIn(review: Pick<GameReview, 'id' | 'moments' | 'moves' | 'o
 
 /** An account that nobody has played on yet. */
 export const noGamesItem = (): AssistantItem => said(FOUND, 'There are no games there yet, so let us play the first one. Yours come here by themselves once you have played.');
-export const PLAY_FIRST: Choices = only(begins('Play a game with me', 'Against Stockfish, and I go easy on you', { kind: 'play', opponent: 1 }));
+export const PLAY_FIRST: Choices = only(begins('Play a game with me', 'Against Stockfish', { kind: 'play', opponent: 1 }));
 
 // ---------- an account that could not be looked up ----------
 

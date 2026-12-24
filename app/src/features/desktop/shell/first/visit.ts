@@ -67,12 +67,12 @@ const STARTS: readonly Start[] = [
   LEARN,
   { way: 'rules', piece: 'N', label: 'I know the rules', detail: 'And I want to get better', fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3' },
   ACCOUNT,
-  { way: 'play', piece: 'K', label: 'Just let me play', detail: 'You are White, and I go easy on you', fen: START_FEN },
+  { way: 'play', piece: 'K', label: 'Just let me play', detail: 'You are White, against Stockfish', fen: START_FEN },
 ];
 
 /** For somebody who has moved a piece instead of answering. */
 const startedOn = (fen: string): readonly Start[] => [
-  { way: 'play', piece: 'K', label: 'Yes, play on', detail: 'I go easy on you', fen },
+  { way: 'play', piece: 'K', label: 'Yes, play on', detail: 'Against Stockfish', fen },
   { ...LEARN, label: 'Teach me from the beginning' },
   { ...ACCOUNT, label: 'Look at my games', detail: 'From Chess.com or Lichess' },
 ];
