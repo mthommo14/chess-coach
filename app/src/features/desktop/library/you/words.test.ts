@@ -106,8 +106,8 @@ describe('several players', () => {
 });
 
 test('signing out says what would be gone, by its name when it is one', () => {
-  expect(leavingWords(['Evening'])).toBe('Something in "Evening" is only in this browser, and is gone when you sign out.');
-  expect(leavingWords(['Evening', 'Morning'])).toBe('Something in 2 threads is only in this browser, and is gone when you sign out.');
+  expect(leavingWords(['Evening'])).toBe('Signing out loses part of "Evening". It could not be saved.');
+  expect(leavingWords(['Evening', 'Morning'])).toBe('Signing out loses part of 2 threads. It could not be saved.');
 });
 
 describe('an account for somebody who is here already', () => {
