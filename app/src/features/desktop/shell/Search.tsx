@@ -102,18 +102,20 @@ function go(what: () => void) {
 /** Reads what a row leads to, and has the board show it for as long as it is meant. */
 function useMeant(shows: boolean) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // It is drawn until it has folded back, and the board does not wait for that.
+    const quit = menu.subscribe(() => menu.now() ?? glimpse.end());
+    return () => {
+      quit();
       clearTimeout(timer.current);
       glimpse.end();
-    },
-    [],
-  );
+    };
+  }, []);
   return (row: Found | null, byKey: boolean) => {
     clearTimeout(timer.current);
     const ahead = row && row.goal.do !== 'more' ? aheadOf(row.goal) : null;
     if (ahead) timer.current = setTimeout(() => readAhead(ahead), AHEAD_MS);
-    if (shows && row?.fen) glimpse.at({ fen: row.fen, last: null }, byKey);
+    if (shows && row?.fen) glimpse.inList({ fen: row.fen, last: null }, byKey);
     else glimpse.off();
   };
 }

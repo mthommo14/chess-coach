@@ -26,6 +26,18 @@ test('the board follows once the pointer rests, and then from move to move at on
   expect(glimpse.now()).toBe(two);
 });
 
+test('in a list the pointer rests on each row before the board follows, and a key has it follow at once', () => {
+  glimpse.inList(one, true);
+  expect(glimpse.now()).toBe(one);
+  for (const row of [two, one, two]) {
+    glimpse.inList(row, false);
+    jest.advanceTimersByTime(60);
+  }
+  expect(glimpse.now()).toBe(one);
+  jest.advanceTimersByTime(60);
+  expect(glimpse.now()).toBe(two);
+});
+
 test('a pointer that only passes shows nothing', () => {
   glimpse.at(one);
   jest.advanceTimersByTime(40);

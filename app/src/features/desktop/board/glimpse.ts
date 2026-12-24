@@ -11,6 +11,8 @@ export interface Glimpse {
 
 /** So long the pointer rests on the first move before the board follows. From then on it follows at once. */
 const REST_MS = 90;
+/** In a list it is only crossed on the way to a row, so there it rests on each before the board follows. */
+const LIST_REST_MS = 120;
 /** From one move to the next the pointer passes over words, and the board does not go back between them. */
 const LEAVE_MS = 140;
 
@@ -55,6 +57,12 @@ export const glimpse = {
     clearTimeout(timer);
     if (now || byKey) show(next, byKey);
     else timer = setTimeout(() => show(next, byKey), REST_MS);
+  },
+  /** The same for a row of a list. */
+  inList(next: Glimpse, byKey: boolean) {
+    clearTimeout(timer);
+    if (byKey) show(next, byKey);
+    else timer = setTimeout(() => show(next, byKey), LIST_REST_MS);
   },
   /** They have left it. */
   off() {
