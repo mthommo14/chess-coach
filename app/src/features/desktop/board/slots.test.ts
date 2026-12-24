@@ -1,6 +1,6 @@
 import { newBoard, PLAY, START_FEN, type Subject } from '../store/model';
 import { pliesOf, sentenceFor } from './plies';
-import { chaptersOf, courseOfAiGame, courseOfGame, pipsOf, passes, pipsToCome, plyAt, plyByKey, slotOf } from './slots';
+import { chaptersOf, courseOfAiGame, courseOfGame, passes, plyAt, plyByKey, slotOf, tallyOf, tallyToCome, type Tally } from './slots';
 
 const review = {
   moves: [
@@ -16,7 +16,7 @@ const review = {
 
 test('which row a board has follows from what it is about, before anything is loaded', () => {
   const kinds: Subject['kind'][] = ['walk', 'game', 'ai', 'puzzles', 'play', 'lesson', 'note'];
-  expect(kinds.map((kind) => slotOf({ subject: { kind } as Subject }))).toEqual(['chapters', 'graph', 'graph', 'pips', null, null, null]);
+  expect(kinds.map((kind) => slotOf({ subject: { kind } as Subject }))).toEqual(['chapters', 'graph', 'graph', 'tally', null, null, null]);
   expect(slotOf({ subject: { kind: 'puzzles', count: 1 } as Subject })).toBeNull();
 });
 
@@ -90,29 +90,55 @@ describe('the course of a game', () => {
 describe('the puzzles of a set', () => {
   const session = (phase: string | null, index: number) =>
     ({
-      set: { puzzles: ['a', 'b', 'c'].map((id) => ({ id })) },
+      set: {
+        puzzles: [
+          { id: 'a', rating: 1450, game: null },
+          { id: 'b', rating: null, game: { id: 'g' } },
+          { id: 'c', rating: 1520, game: null },
+          { id: 'd', rating: 1600, game: null },
+        ],
+      },
       index,
       puzzle: phase && { phase },
-      progress: { results: { a: { firstTry: true }, b: { firstTry: false } } },
-    }) as unknown as Parameters<typeof pipsOf>[0];
+      progress: { results: { a: { result: 'solved', firstTry: true }, b: { result: 'solved', firstTry: false } } },
+    }) as unknown as Parameters<typeof tallyOf>[0];
+  const went = ({ rows }: Tally) => rows.map((row) => row.went);
 
-  test('while one is being solved it says which', () => expect(pipsOf(session('solving', 2))).toEqual({ pips: ['yes', 'no', 'open'], now: 2, count: 'Puzzle 3 of 3' }));
-  test('and after it how many went right', () => expect(pipsOf(session('solved', 1)).count).toBe('1 of 2 solved first time'));
+  test('each has its number, its rating and how it went, and those that nobody has come to yet cannot be opened', () => {
+    expect(tallyOf(session('solving', 2))).toEqual({
+      rows: [
+        { number: 1, about: '1450', went: 'yes', reached: true },
+        { number: 2, about: 'Your game', went: 'no', reached: true },
+        { number: 3, about: '1520', went: null, reached: true },
+        { number: 4, about: '1600', went: null, reached: false },
+      ],
+      now: 2,
+      count: 'Puzzle 3 of 4',
+    });
+  });
+  test('and after one it says how many went right', () => expect(tallyOf(session('solved', 1)).count).toBe('1 of 2 solved first time'));
   test('a skipped one is not held against anybody', () => {
     const results = { a: { result: 'solved', firstTry: true }, b: { result: 'skipped', firstTry: false } };
-    expect(pipsOf({ ...session('solved', 1), progress: { results } as never })).toMatchObject({ pips: ['yes', 'open', 'open'], count: '1 of 1 solved first time' });
+    const tally = tallyOf({ ...session('solved', 1), progress: { results } as never });
+    expect(went(tally)).toEqual(['yes', 'skipped', null, null]);
+    expect(tally.count).toBe('1 of 1 solved first time');
   });
-  test('a set that is still being made shows what is to come', () => expect(pipsToCome(3)).toEqual({ pips: ['open', 'open', 'open'], now: 0, count: 'Puzzle 1 of 3' }));
-  test('a practice without an end shows the last ones and counts on', () => {
+  test('a set that is still being made has its rows already', () => {
+    const tally = tallyToCome(2);
+    expect(tally).toEqual({ rows: [{ number: 1, about: '', went: null, reached: true }, { number: 2, about: '', went: null, reached: false }], now: 0, count: 'Puzzle 1 of 2' });
+  });
+  test('a practice without an end has all that there were and counts on', () => {
     const ids = Array.from({ length: 15 }, (_, index) => `p${index}`);
-    const results = Object.fromEntries(ids.slice(0, 14).map((id, index) => [id, { firstTry: index !== 13 }]));
-    const endless = { set: { endless: true, puzzles: ids.map((id) => ({ id })) }, index: 14, puzzle: { phase: 'solving' }, progress: { results } } as unknown as Parameters<typeof pipsOf>[0];
-    expect(pipsOf(endless)).toEqual({ pips: [...Array(10).fill('yes'), 'no', 'open'], now: 11, count: 'Puzzle 15' });
+    const results = Object.fromEntries(ids.slice(0, 14).map((id, index) => [id, { result: 'solved', firstTry: index !== 13 }]));
+    const endless = { set: { endless: true, puzzles: ids.map((id) => ({ id, rating: 1500, game: null })) }, index: 14, puzzle: { phase: 'solving' }, progress: { results } } as unknown as Parameters<typeof tallyOf>[0];
+    const tally = tallyOf(endless);
+    expect(went(tally)).toEqual([...Array(13).fill('yes'), 'no', null]);
+    expect(tally).toMatchObject({ now: 14, count: 'Puzzle 15' });
   });
-  test('the set is over', () => expect(pipsOf(session(null, 3))).toMatchObject({ now: -1, count: '1 of 2 solved first time' }));
+  test('the set is over', () => expect(tallyOf(session(null, 4))).toMatchObject({ now: -1, count: '1 of 2 solved first time' }));
   test('a set that was solved on another computer has its number, and no puzzle of it looks open', () => {
-    const over = session(null, 3);
-    expect(pipsOf({ ...over, set: { ...over.set, solved_first_try: 2 }, progress: { results: {} } as never })).toEqual({ pips: [], now: -1, count: '2 of 3 solved first time' });
+    const over = session(null, 4);
+    expect(tallyOf({ ...over, set: { ...over.set, solved_first_try: 2 }, progress: { results: {} } as never })).toEqual({ rows: [], now: -1, count: '2 of 4 solved first time' });
   });
 });
 

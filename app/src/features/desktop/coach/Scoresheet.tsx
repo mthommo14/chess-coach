@@ -1,14 +1,14 @@
 // What the board is about, on the yellow copy: the two sides with what they took and their clocks, the moves between them,
-// what Stockfish thinks, and how the game went. For a set of puzzles it has how they went, and for a lesson its parts.
+// what Stockfish thinks, and how the game went. For a set of puzzles it has their list, and for a lesson its parts.
 import type { AiGame, GameReview } from '@/api/types';
 
 import { hasSides } from '../board/sides';
 import { SideLine } from '../board/SideLine';
 import { gradesFor, sentenceFor } from '../board/plies';
-import { Chapters, Graph, Pips } from '../board/Slot';
-import { chaptersOf, courseOfAiGame, courseOfGame, pipsOf, pipsToCome, slotOf } from '../board/slots';
+import { Chapters, Graph, Tally } from '../board/Slot';
+import { chaptersOf, courseOfAiGame, courseOfGame, slotOf, tallyOf, tallyToCome } from '../board/slots';
 import { useAppearance } from '../appearance';
-import { goPart, goTo, stepTo } from '../drive/actions';
+import { goPart, goTo, openPuzzleAt, stepTo } from '../drive/actions';
 import { useAiGame, useReview } from '../drive/data';
 import { analysisOf, useEngine } from '../engine/engine';
 import { gradeOf, type Grade } from '../reviewModel';
@@ -27,7 +27,7 @@ export function Scoresheet() {
   const sides = hasSides(board);
   return (
     <div className="score-in">
-      {slot === 'pips' || slot === 'chapters' ? <About board={board} /> : null}
+      {slot === 'tally' || slot === 'chapters' ? <About board={board} /> : null}
       {sides ? <SideLine side={other(board.orientation)} /> : null}
       <Moves board={board} review={review} ai={ai} />
       {sides ? <SideLine side={board.orientation} /> : null}
@@ -47,7 +47,9 @@ function About({ board }: { readonly board: Board }) {
   const { subject } = board;
   if (subject.kind === 'walk') return <div className="about-it">{subject.walk ? <Chapters chapters={chaptersOf(subject.walk)} onGo={goPart} /> : null}</div>;
   if (subject.kind !== 'puzzles') return null;
-  return <div className="about-it">{subject.session ? <Pips {...pipsOf(subject.session)} /> : subject.waits ? <Pips {...pipsToCome(subject.count)} /> : null}</div>;
+  const tally = subject.session ? tallyOf(subject.session) : subject.waits ? tallyToCome(subject.count) : null;
+  // Its place is there before a set that is read again is.
+  return tally ? <Tally {...tally} onOpen={openPuzzleAt} /> : <div className="the-set" />;
 }
 
 /** Its place is there before the game is, so that nothing moves when that comes. */

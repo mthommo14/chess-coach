@@ -1,10 +1,11 @@
-// What the scoresheet has besides the moves, by what the board is about: Chapters, Graph or Pips.
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+// What the scoresheet has besides the moves, by what the board is about: Chapters, Graph or Tally.
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 
 import type { Color } from '@/api/types';
 
+import { Icon } from '../Icon';
 import { useStops } from '../ui';
-import { passes, plyAt, plyByKey, type Chapter, type Course, type Pips as Pipped } from './slots';
+import { passes, plyAt, plyByKey, type Chapter, type Course, type Tally as Tallied } from './slots';
 import { buzz, playSound } from './sound';
 
 /** The parts of a lesson and how far along each is. Pressing one goes there. */
@@ -97,23 +98,42 @@ function Shape({ shares, total, flip }: { readonly shares: readonly number[]; re
   );
 }
 
-/** Over this many they get narrower, and over the second number only the count is left. */
-const NARROW = 12;
-const MOST = 24;
+/** How each of them went, in words. */
+const WENT = { yes: ', solved first time', no: ', not solved first time', skipped: ', skipped' };
 
-/** The puzzles of a set: solved the first time is full, not solved a thin line, still to come pale, the one now has a ring. */
-export function Pips({ pips, now, count }: Pipped) {
-  const said = (pip: 'yes' | 'no' | 'open') => pips.filter((one) => one === pip).length;
+/** The puzzles of a set, one row each, with how they went. Pressing one opens it again. */
+export function Tally({ rows, now, count, onOpen }: Tallied & { readonly onOpen: (index: number) => void }) {
+  const root = useRef<HTMLOListElement>(null);
+  const opened = useRef(false);
+  const { list, stop } = useStops(rows.filter(({ reached }) => reached).length, now);
+  useEffect(() => {
+    root.current?.querySelector('[aria-current]')?.scrollIntoView({ block: opened.current ? 'nearest' : 'center' });
+    opened.current = true;
+  }, [now]);
   return (
-    <>
-      {pips.length > 0 && pips.length <= MOST ? (
-        <div className={`pips${pips.length > NARROW ? ' many' : ''}`} role="img" aria-label={`${said('yes')} solved first time, ${said('no')} not, ${said('open')} open`}>
-          {pips.map((pip, index) => (
-            <i key={index} className={`pip ${pip}${index === now ? ' on' : ''}`} />
+    <div className="the-set">
+      <p className="count">{count}</p>
+      {rows.length > 0 ? (
+        <ol ref={root} className="tally" aria-label="Puzzles of the set" {...list}>
+          {rows.map(({ number, about, went, reached }, index) => (
+            <li key={number}>
+              <button
+                type="button"
+                className={index === now ? 'on' : undefined}
+                aria-current={index === now || undefined}
+                aria-label={`Puzzle ${number}${/^\d/.test(about) ? `, rated ${about}` : about && `, ${about.toLowerCase()}`}${went ? WENT[went] : ''}`}
+                disabled={!reached}
+                onClick={() => onOpen(index)}
+                {...(reached ? stop(index) : null)}
+              >
+                <small>{number}</small>
+                <span className="clip">{about}</span>
+                {went === 'skipped' ? <small>Skipped</small> : <Icon name={went === 'no' ? 'x' : 'check'} size={18} className={went ?? ''} />}
+              </button>
+            </li>
           ))}
-        </div>
+        </ol>
       ) : null}
-      <span className="count">{count}</span>
-    </>
+    </div>
   );
 }

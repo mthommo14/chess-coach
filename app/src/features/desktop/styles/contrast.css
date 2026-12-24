@@ -4,7 +4,7 @@
 
 @media (forced-colors: active) {
   /* Pictures. */
-  .cc :is(.desk, .edge, .mini, .small-board, .graph, .pips, .chapters i, .swatches, .pieces, .toggle, .dots, .square-of) {
+  .cc :is(.desk, .edge, .mini, .small-board, .graph, .chapters i, .swatches, .pieces, .toggle, .dots, .square-of) {
     forced-color-adjust: none;
   }
   /* The table has no light on it: a picture as a background would stay, and every word have a patch behind it. */
@@ -45,6 +45,7 @@
       .go.on,
       .card.on,
       .ply.on,
+      .tally .on,
       .row.on,
       .item.on,
       .contents [aria-current],
@@ -67,6 +68,7 @@
       .go.on,
       .card.on,
       .ply.on,
+      .tally .on,
       .row.on,
       .item.on,
       .contents [aria-current],

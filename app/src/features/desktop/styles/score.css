@@ -27,6 +27,7 @@
 
 .moves {
   --num: 30px;
+  --row: 28px;
 }
 .score-in > .moves {
   flex: 1;
@@ -42,7 +43,7 @@
   display: grid;
   grid-template-columns: var(--num) minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  min-height: 28px;
+  min-height: var(--row);
 }
 .moves .num {
   padding-right: 6px;
@@ -269,43 +270,72 @@
   transform-origin: left;
   transition: transform var(--slide) var(--out);
 }
-.pips {
+/* The list has the room that the moves of one puzzle leave: three rows, which is more than most of them need, so that it
+   stays as it is while one is solved. */
+.the-set {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+}
+.score-in > .the-set {
+  flex: 1;
+  min-height: 0;
+}
+.score-in > .the-set ~ .moves {
+  flex: none;
+  height: calc(3 * var(--row) + 12px);
+}
+.the-set > .count {
+  padding: 2px 14px 6px;
+  color: var(--ink-2);
+  font: var(--t-small);
+}
+.tally {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 40px 0;
+}
+.tally button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px 4px;
+  gap: 12px;
+  width: 100%;
+  height: 36px;
+  padding: 0 8px 0 0;
+  border-radius: var(--r-row);
+  color: var(--ink);
+  font: var(--t-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
 }
-.pip {
-  position: relative;
-  width: 22px;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--line);
+.tally small {
+  color: var(--ink-3);
+  font: var(--t-small);
+  text-align: right;
 }
-.pips.many .pip {
-  width: 10px;
+.tally button:disabled {
+  color: var(--ink-3);
 }
-/* It fills when the puzzle is solved. */
-.pip::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--ok);
-  transform: scaleX(0);
+.tally .on {
+  background: var(--sunk);
 }
-.pip.yes::before {
+/* It pops in when the puzzle is over. */
+.tally .icon {
+  stroke-width: 2.6;
+  transform: scale(0);
+}
+.tally .icon:is(.yes, .no) {
   transform: none;
   transition: transform var(--pop-time) var(--pop) var(--mark-wait);
 }
-.pip.no {
-  background: linear-gradient(var(--mistake), var(--mistake)) center / 100% 2px no-repeat;
+.tally .yes {
+  color: var(--ok);
 }
-.pip.on {
-  margin: 0 4px;
-  box-shadow:
-    0 0 0 2px var(--sheet),
-    0 0 0 4px var(--pen);
+.tally .no {
+  color: var(--red);
 }
 
 /* ---------- pointed at ---------- */
@@ -316,6 +346,9 @@
   }
   .chapters button:hover {
     color: var(--ink);
+  }
+  .tally button:not(.on, :disabled):hover {
+    background: var(--press);
   }
 }
 
@@ -368,6 +401,12 @@
   .moves > .branch {
     grid-column: 1 / -1;
   }
+  .tally {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    align-content: start;
+    column-gap: 8px;
+  }
   .chapters {
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
@@ -388,6 +427,15 @@
   .score-in > .side-line {
     height: 32px;
   }
+  .score-in > .the-set {
+    flex: none;
+  }
+  .tally {
+    display: none;
+  }
+  .score-in > .the-set ~ .moves {
+    flex: 1;
+  }
 }
 @container score (max-height: 170px) {
   .score-in > .side-line {
@@ -397,15 +445,22 @@
 
 /* ---------- in a hand ---------- */
 
-.app:not([data-hold='table']) .moves > li:not(.branch) {
-  min-height: 40px;
+.app:not([data-hold='table']) .moves {
+  --row: 40px;
+}
+.app:not([data-hold='table']) .tally button {
+  height: 44px;
+}
+/* No head stands over it there. */
+.app:not([data-hold='table']) .the-set > .count {
+  padding-top: 10px;
 }
 .app:not([data-hold='table']) .moves > li:not(.branch) .ply {
   padding-block: 9px;
 }
 /* Beside the small board the rows are nearer to each other, so that more of them are in sight. */
-.app[data-hold='phone'] > .score .moves > li:not(.branch) {
-  min-height: 34px;
+.app[data-hold='phone'] > .score .moves {
+  --row: 34px;
 }
 .app[data-hold='phone'] > .score .moves > li:not(.branch) .ply {
   padding-block: 6px;
