@@ -332,6 +332,8 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - The bar has only the steps through the moves for that board, and the same length on every page (`onlyLooks` in `board/controlTable.ts`).
   "Hint", "Skip" and "Try it again" are for something that was begun, and a page begins it with the button under the board.
   Only a note with a move to find has "Hint" and "Show me", because its page asks for the move itself.
+- "Teach me this" asks on the page how the lesson should go, in a small menu at the button (`library/teach.tsx`), and the page stays until one of the ways is chosen.
+  The thread then begins with the lesson: what the page had on its board waits there for the first step, without a word of Stockfish beside it (`walkToCome` in `store/walk.ts`).
 - The browser's Back from a board to the page it was opened on ends where one was: as far down, with the focus on what was pressed there, and that is on the board again (`library/arrive.ts`).
   Any other way to a page begins at its top, and only Games keeps its row and its list then too.
 - From one place of the pages to another the board stays where it lies and only shows something else.

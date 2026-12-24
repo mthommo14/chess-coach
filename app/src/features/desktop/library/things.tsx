@@ -4,11 +4,12 @@ import type { ReactNode } from 'react';
 
 import type { NoteSummary } from '@/api/types';
 
-import { teach, visit } from '../drive/actions';
+import { visit } from '../drive/actions';
 import type { LibraryView } from '../store/model';
-import { Btn } from '../ui';
+import { Btn, pressed, type Press } from '../ui';
 import { UnderBoard } from './Page';
 import { pictureSight, useSight, type Sight } from './sight';
+import { teachPress } from './teach';
 
 export interface Thing {
   readonly id: string;
@@ -17,7 +18,7 @@ export interface Thing {
   /** What is said under the board while it lies there. */
   readonly under: { readonly title: ReactNode; readonly about: ReactNode };
   /** What a press begins. */
-  readonly act: { readonly label: string; readonly run: () => void; readonly busy?: boolean };
+  readonly act: Press & { readonly label: string; readonly busy?: boolean };
   /** Where a press on its row goes when that is not what begins it: a place with more about it. */
   readonly open?: () => void;
   /** The note of the encyclopedia about it. */
@@ -29,8 +30,8 @@ export interface Thing {
 /** A note of the encyclopedia: to be taught on the board, or to be read. */
 export function noteThing(note: NoteSummary, does: 'teach' | 'read', detail: string = note.about) {
   const { id, title, about, has_board: teaches, board } = note;
-  const learn = { label: 'Teach me this', run: () => teach({ note: id }, title) };
-  const read = { label: 'Read it', run: () => visit('encyclopedia', id) };
+  const learn = { label: 'Teach me this', ...teachPress({ note: id }, title, board ?? undefined) };
+  const read: Thing['act'] = { label: 'Read it', run: () => visit('encyclopedia', id) };
   return {
     id,
     sight: board ? pictureSight(id, title, board) : null,
@@ -42,7 +43,7 @@ export function noteThing(note: NoteSummary, does: 'teach' | 'read', detail: str
     under: { title, about },
     act: does === 'teach' && teaches ? learn : read,
     note: does === 'teach' && teaches ? id : null,
-    also: does === 'read' && teaches ? <Btn onClick={learn.run}>{learn.label}</Btn> : null,
+    also: does === 'read' && teaches ? <Btn {...pressed(learn)}>{learn.label}</Btn> : null,
   };
 }
 
@@ -53,7 +54,7 @@ export function useThings(view: LibraryView, things: readonly Thing[], next: Thi
   return {
     shown,
     /** Rows, entries or boards for some of them: each knows whether it is on the board, and what a press does. */
-    choices: <T extends Thing>(some: readonly T[]) => some.map((thing) => ({ ...thing, current: shown === thing.id, onClick: thing.open ?? thing.act.run })),
+    choices: <T extends Thing>(some: readonly T[]) => some.map((thing) => ({ ...thing, current: shown === thing.id, ...(thing.open ? { onClick: thing.open } : { onClick: thing.act.run, opens: thing.act.opens }) })),
     see: (id: string) => {
       const sight = things.find((thing) => thing.id === id)?.sight;
       if (sight) void point(sight);
@@ -71,7 +72,7 @@ export function useThings(view: LibraryView, things: readonly Thing[], next: Thi
 function Begin({ thing: { act, open, note, also }, more = false }: { readonly thing: Thing; readonly more?: boolean }) {
   return (
     <>
-      <Btn look="ink" busy={act.busy} onClick={act.run}>{act.label}</Btn>
+      <Btn look="ink" busy={act.busy} {...pressed(act)}>{act.label}</Btn>
       {more && note ? <Btn onClick={() => visit('encyclopedia', note)}>Read about it</Btn> : null}
       {more && open && open !== act.run ? <Btn onClick={open}>More about it</Btn> : null}
       {also}

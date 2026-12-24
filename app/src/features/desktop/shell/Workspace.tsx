@@ -17,6 +17,7 @@ import { bringToTable } from '../drive/boards';
 import { Drivers } from '../drive/Drivers';
 import { keepFirstScreen } from '../early/keep';
 import { holdOf, planOf, type Lying } from '../geometry';
+import { HowMenu } from '../library/teach';
 import { useOver } from '../over';
 import { usePage } from '../page';
 import type { LibraryView } from '../store/model';
@@ -222,6 +223,7 @@ export function Workspace() {
         {things.gripList ? <Grip of="list" size={things.list!.w} flat={false} /> : null}
         {pasting ? <Paste onPaste={pasteBoard} onClose={() => setPasting(false)} /> : null}
         <Table />
+        <HowMenu />
         <Tip />
       </ErrorBoundary>
     </div>

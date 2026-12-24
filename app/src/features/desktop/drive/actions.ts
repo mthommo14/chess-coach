@@ -4,7 +4,7 @@ import { Chess } from 'chess.js';
 
 import { api } from '@/api/client';
 import { serverNow } from '@/api/server';
-import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, Heard, Lesson, LessonLine, LineMove, Move, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
+import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, Heard, Lesson, LessonLine, LineMove, Move, Picture, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
 import { submitDrill } from '@/features/puzzle/attemptQueue';
 import { localId } from '@/lib/ids';
 
@@ -31,14 +31,14 @@ import { colorAway, rowsOf, titleAway } from '../store/names';
 import { gameFrom, isAgainst, hinted, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
 import { actOnPuzzle, aiBoard, aiTitle, answerWhole, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
-import { phaseOf, walkBoard } from '../store/walk';
+import { phaseOf, walkBoard, walkToCome } from '../store/walk';
 import { newId, workspace } from '../store/workspace';
 import { showToast } from '../toast';
 import { putAiGame } from './aiGames';
 import { beginIn } from './begins';
 import { missKey, moreKey } from './data';
 import { bestShow, missShow, replyShow, triedShow } from './shows';
-import { goWalk, helpInWalk, messageOf, nextInWalk, showWalk, startWalk, tell, tryInWalk } from './walks';
+import { goWalk, helpInWalk, messageOf, nextInWalk, showWalk, tell, tryInWalk } from './walks';
 
 const { change, update } = workspace;
 const newThreadId = () => localId('t');
@@ -245,7 +245,8 @@ export const playStockfish = ({ fen, color, opponent = 'near', title, goal }: { 
 /** Any game that begins now, in a thread of its own. */
 export const startGame = (board: Board) => update((space) => threads.startThread(space, newThreadId(), { boards: [board], active: board.id }, now()));
 
-const HOW: readonly { readonly how: WalkHow; readonly label: string; readonly message: string }[] = [
+export const HOW_ASKED = 'How would you like it?';
+export const HOW: readonly { readonly how: WalkHow; readonly label: string; readonly message: string }[] = [
   { how: 'together', label: 'Walk through it together', message: 'Walk me through it together.' },
   { how: 'you_play', label: 'Let me play the moves', message: 'Let me play the moves.' },
   { how: 'watch', label: 'Play it for me', message: 'Play it for me.' },
@@ -253,16 +254,27 @@ const HOW: readonly { readonly how: WalkHow; readonly label: string; readonly me
 
 const mine = (text: string) => ({ kind: 'user', id: localId('u'), text, createdAt: new Date().toISOString() }) as const;
 
-/** A lesson on the board, in a thread of its own. Without `how` it asks first how the player would like it. */
-export function teach(source: Pick<WalkRequest, 'note' | 'opening' | 'line' | 'step'>, title: string, how?: WalkHow) {
-  const board = freeBoard(newId());
+export type LessonSource = Pick<WalkRequest, 'note' | 'opening' | 'line' | 'step'>;
+/** What the lesson is about, which stays on the board until its first step comes. */
+export type Position = Pick<Picture, 'fen' | 'orientation'>;
+
+/** What the open page has on its board. */
+function lookedAtNow(): Position {
+  const board = workspace.onShow();
+  return threads.isLooking(workspace.get()) ? { fen: shownFen(board), orientation: board.orientation } : { fen: START_FEN, orientation: 'white' };
+}
+
+/** A lesson on the board, in a thread of its own. Without `how` it asks there first how the player would like it. */
+export function teach(source: LessonSource, title: string, how?: WalkHow, about: Position = lookedAtNow()) {
+  const board = how ? walkToCome(newId(), title, about) : freeBoard(newId());
   const asked = source.opening || /^The /.test(title) ? `Teach me the ${title.replace(/^The /, '')}` : `Teach me this: ${title}`;
   update((space) => threads.startThread(space, newThreadId(), { boards: [board], active: board.id }, now(), { asked }));
   const { id } = workspace.active();
-  tell(id, [mine(asked)], {
-    choices: how ? null : { prompt: 'How would you like it?', options: HOW.map((one) => ({ label: one.label, message: one.message, detail: null, start: { ...source, how: one.how } })) },
-  });
-  if (how) void startWalk(id, { ...source, how });
+  const options = HOW.map((one) => ({ label: one.label, message: one.message, detail: null, start: { ...source, how: one.how } }));
+  const choices = { prompt: HOW_ASKED, options };
+  tell(id, [mine(asked)], { choices: how ? null : choices });
+  const chosen = options.find(({ start }) => start.how === how);
+  if (chosen) void beginIn(id, chosen, choices);
 }
 
 // ---------- the library ----------

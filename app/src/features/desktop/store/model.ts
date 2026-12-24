@@ -135,6 +135,7 @@ export interface LessonSubject {
 /** A lesson on the board, one step at a time (`Walk` in docs/api.md). The server keeps the place. */
 export interface WalkSubject {
   readonly kind: 'walk';
+  /** Empty until the server has begun it. */
   readonly id: string;
   readonly title: string;
   /** The step on the board, with the parts of the lesson. Null until it is here. */

@@ -4,13 +4,14 @@ import { Fragment, useEffect, useRef, type KeyboardEvent, type ReactNode } from 
 import { formatLine } from '@/features/puzzle/moveText';
 
 import { endOfLine } from '../../coach/moves';
-import { ask, teach } from '../../drive/actions';
+import { ask } from '../../drive/actions';
 import { Icon } from '../../Icon';
 import { openingName } from '../../shell/find';
 import { isComposing } from '../../shell/keymap';
 import { START_FEN } from '../../store/model';
 import { Blank, Btn, Failed, Field, IconBtn } from '../../ui';
 import { Coming, Entries, Section } from '../Page';
+import { teachPress } from '../teach';
 import { EXAMPLES, foundWords } from './shelf';
 import type { useFinding } from './useFinding';
 
@@ -129,7 +130,9 @@ function Found({ found: { notes, openings }, about, entries, onPoint }: Notes & 
             label="Openings to learn"
             entries={openings.map(({ name, moves }) => {
               const { short, family } = openingName(name);
-              return { id: name, title: short, detail: formatLine(START_FEN, moves), fen: endOfLine({ start: START_FEN, moves }), label: `${short}${family ? `, ${family}` : ''}`, onClick: () => teach({ opening: name }, short) };
+              const fen = endOfLine({ start: START_FEN, moves });
+              const { opens, run } = teachPress({ opening: name }, short, { fen, orientation: 'white' });
+              return { id: name, title: short, detail: formatLine(START_FEN, moves), fen, label: `${short}${family ? `, ${family}` : ''}`, opens, onClick: run };
             })}
           />
         </Section>

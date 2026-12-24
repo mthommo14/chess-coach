@@ -15,6 +15,7 @@ import { canMove } from '../store/moves';
 import { usePick } from '../store/pick';
 import { conceals, controllerOf, isLoading, isPicture, stripOf } from '../store/status';
 import { boardOnShow } from '../store/threads';
+import { isToCome } from '../store/walk';
 import { useBoard } from '../store/workspace';
 import { DeskBoard } from './DeskBoard';
 import { Edge, Ranks } from './Edge';
@@ -93,7 +94,7 @@ function Position({ size }: { readonly size: number }) {
     <DeskBoard
       // Each board has its own selection and marks, and one does not glide into another.
       key={board.id}
-      fen={isLoading(board) ? null : fen}
+      fen={isLoading(board) && !isToCome(board) ? null : fen}
       orientation={board.orientation}
       size={size}
       lastMove={shownMove(board)}

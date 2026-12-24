@@ -80,6 +80,18 @@ export function IconBtn(props: {
   );
 }
 
+/** What a press does. One that opens a menu names it in `opens`: the browser opens it, and a second press closes it. */
+export interface Press {
+  readonly opens?: string;
+  readonly run: (at: Element) => void;
+}
+
+export const pressed = ({ opens, run }: Press) => ({
+  popoverTarget: opens,
+  'aria-haspopup': opens ? ('menu' as const) : undefined,
+  onClick: (event: { readonly currentTarget: Element }) => run(event.currentTarget),
+});
+
 // ---------- the keyboard in a list ----------
 
 /**
@@ -242,7 +254,7 @@ interface MenuProps {
 type Spot = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 
 /** A short list over the page. The browser closes it on Escape, Back or a press outside, and puts the focus back. Tab goes on from there. */
-function MenuList({ title, items, bare = false, start = false, id, spot, listRef, onOpen }: MenuProps & {
+export function MenuList({ title, items, bare = false, start = false, id, spot, listRef, onOpen }: MenuProps & {
   readonly id: string;
   /** What it stands beside. */
   readonly spot: () => Spot;
@@ -373,13 +385,15 @@ export interface RowProps {
   readonly current?: boolean;
   /** What it opens, under the name that `readAhead` in drive/data.ts knows: it is read a moment before the press. */
   readonly ahead?: string;
-  readonly onClick: () => void;
+  /** The menu that a press opens. */
+  readonly opens?: string;
+  readonly onClick: Press['run'];
 }
 
 /** Something in a list that opens. */
 export function Row({ stop, ...props }: RowProps & { readonly stop?: { readonly 'data-stop': number; readonly tabIndex: number } }) {
   return (
-    <button type="button" className={`row${props.current ? ' on' : ''}`} data-thread={props.color ?? undefined} data-ahead={props.ahead} aria-label={props.label} aria-current={props.current || undefined} onClick={props.onClick} {...stop}>
+    <button type="button" className={`row${props.current ? ' on' : ''}`} data-thread={props.color ?? undefined} data-ahead={props.ahead} aria-label={props.label} aria-current={props.current || undefined} {...pressed({ opens: props.opens, run: props.onClick })} {...stop}>
       {props.fen ? <SmallBoard size={40} fen={props.fen} flip={props.flip} /> : null}
       <span className="grow">
         <b className="clip">{props.title}</b>

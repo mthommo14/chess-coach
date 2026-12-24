@@ -8,8 +8,9 @@ import { localId } from '@/lib/ids';
 import { reducedMotion } from '../motion';
 import { fenAt, moveName } from '../store/line';
 import type { Board, Thread, WalkSubject } from '../store/model';
+import { positionBoard } from '../store/play';
 import { homeOf, isLooking, putBoard } from '../store/threads';
-import { phaseOf, untried, walkBoard, walkGoing, walkHelped, walkStep, walkTried } from '../store/walk';
+import { isToCome, phaseOf, untried, walkBoard, walkCame, walkGoing, walkHelped, walkStep, walkTried } from '../store/walk';
 import { asChoices, say, sayStep, sayWords } from '../store/words';
 import { newId, workspace } from '../store/workspace';
 import { invalidate, provide, reload } from '../resource';
@@ -54,12 +55,23 @@ export function showWalk(board: string, walk: Walk, again = false) {
   tell(home.id, step ? [step] : [], { choices: walk.choices && asChoices(walk.choices) });
 }
 
-/** Begins a lesson in a thread. */
+/** Begins a lesson in a thread, on the board that waits for it when there is one. */
 export async function beginWalk(thread: string, request: WalkRequest) {
-  const walk = await api.startWalk({ ...request, session_id: workspace.thread(thread)?.chat.sessionId ?? null });
-  const board = walkBoard(newId(), walk);
-  workspace.update((space) => putBoard(space, thread, board));
-  showWalk(board.id, walk);
+  const waits = workspace.thread(thread)?.boards.find(isToCome)?.id;
+  try {
+    const walk = await api.startWalk({ ...request, session_id: workspace.thread(thread)?.chat.sessionId ?? null });
+    if (waits !== undefined) {
+      workspace.change((board) => walkCame(board, walk), waits);
+      return showWalk(waits, walk);
+    }
+    const board = walkBoard(newId(), walk);
+    workspace.update((space) => putBoard(space, thread, board));
+    showWalk(board.id, walk);
+  } catch (error) {
+    // Nothing comes there now, and the player can go on with the position.
+    if (waits !== undefined) workspace.change(({ id, line, orientation }) => positionBoard(id, line.start, { orientation, side: orientation }), waits);
+    throw error;
+  }
 }
 
 /** The same. False when the server could not, and then the player has been told why. */
@@ -75,7 +87,7 @@ export async function startWalk(thread: string, request: WalkRequest): Promise<b
 
 export async function goWalk(id: string, go: WalkGo) {
   const lesson = lessonOf(workspace.board(id));
-  if (!lesson || busy.has(lesson.id)) return;
+  if (!lesson?.id || busy.has(lesson.id)) return;
   busy.add(lesson.id);
   try {
     let walk = await api.goWalk(lesson.id, go);

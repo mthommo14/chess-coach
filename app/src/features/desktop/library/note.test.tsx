@@ -7,9 +7,11 @@ import type { Note } from '@/api/types';
 
 import { playOnBoard, visit } from '../drive/actions';
 import { provide } from '../resource';
+import { shownFen } from '../store/line';
 import { workspace } from '../store/workspace';
 import { OneNote } from './encyclopedia/OneNote';
 import { UnderPlace } from './Page';
+import { HowMenu } from './teach';
 
 const ID = 'tactics/back-rank';
 const NOTE = {
@@ -46,6 +48,23 @@ test('a move to find is played on the board, and the reader stays on the page, w
   expect(under.textContent).toContain('The pawns take every escape square.');
   expect(drawn.box.textContent).toContain('The pawns take every escape square.');
   expect(workspace.get()).toMatchObject({ library: 'encyclopedia', at: ID });
+});
+
+test('a lesson about it asks on the page how it should go, and only then begins a thread, with its position on the board', () => {
+  // jsdom has no popovers, so the menu is always in the page here.
+  Object.assign(HTMLElement.prototype, { showPopover: () => undefined, hidePopover: () => undefined });
+  const menu = draw(<HowMenu />);
+  const learn = [...under.querySelectorAll('button')].find((one) => one.textContent === 'Teach me this')!;
+  expect(menu.box.querySelector('[role=menu]')!.id).toBe(learn.getAttribute('popovertarget'));
+  doing(() => learn.click());
+  expect(workspace.get()).toMatchObject({ library: 'encyclopedia', at: ID });
+  const ways = [...menu.box.querySelectorAll<HTMLElement>('[role=menuitem]')];
+  expect(ways.map((one) => one.textContent)).toEqual(['Walk through it together', 'Let me play the moves', 'Play it for me']);
+  doing(() => ways[1]!.click());
+  expect(workspace.get().library).toBeNull();
+  expect(workspace.active().asked).toBe('Teach me this: Back-rank mates');
+  expect(shownFen(workspace.onShow())).toBe(NOTE.boards[0]!.start_fen);
+  menu.end();
 });
 
 test('a move after that is the reader’s own, and goes on in a thread', () => {

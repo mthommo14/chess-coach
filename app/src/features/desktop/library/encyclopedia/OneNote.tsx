@@ -6,7 +6,7 @@ import type { Encyclopedia, GameRow, Note, NoteSummary } from '@/api/types';
 
 import { Markdown } from '../../coach/Markdown';
 import type { KnownLine } from '../../coach/moves';
-import { ask, goTo, openGame, playStockfish, showBoard, showMoves, teach, visit } from '../../drive/actions';
+import { ask, goTo, openGame, playStockfish, showBoard, showMoves, visit } from '../../drive/actions';
 import { bringToTable } from '../../drive/boards';
 import { useEncyclopedia, useNote, usePath, usePlayer } from '../../drive/data';
 import { gameTitle } from '../../format';
@@ -15,12 +15,13 @@ import { Icon } from '../../Icon';
 import { reload } from '../../resource';
 import type { Board, NoteSubject } from '../../store/model';
 import { useBoard, useWorkspace } from '../../store/workspace';
-import { Btn, Failed, Skeleton } from '../../ui';
+import { Btn, Failed, pressed, Skeleton } from '../../ui';
 import { Back } from '../Back';
 import { lessonWords } from '../lessons/shelf';
 import { BandPlace, Entries, Page, Section, UnderBoard } from '../Page';
 import { useSetMaker } from '../practise';
 import { noteSight, useSight } from '../sight';
+import { teachPress } from '../teach';
 import { Figure } from './Figure';
 import { seenIn } from './mine';
 import { besides, captionOf, gameWords, paragraphs, playOut, puzzleCount, rankOf, sourceName, writtenFor } from './shelf';
@@ -90,7 +91,7 @@ function Article({ note, topic }: { readonly note: Note; readonly topic: Encyclo
   const words = writtenFor(note.level, rank);
   const talks = (
     <>
-      {note.has_board ? <Btn look="ink" onClick={() => teach({ note: note.id }, note.title)}>Teach me this</Btn> : null}
+      {note.has_board ? <Btn look="ink" {...pressed(teachPress({ note: note.id }, note.title))}>Teach me this</Btn> : null}
       <Btn look={note.has_board ? undefined : 'ink'} onClick={() => ask(`Tell me more about this: ${note.title}`)}>Ask the coach</Btn>
     </>
   );

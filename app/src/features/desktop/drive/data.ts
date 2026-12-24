@@ -13,7 +13,8 @@ import { activeThread, boardOf } from '../store/threads';
 import { waitingOf } from '../store/waiting';
 import { useWorkspace, workspace } from '../store/workspace';
 
-const idOf = ({ subject }: Board, kind: Exclude<Subject['kind'], 'play'>): string | null => (subject.kind === kind ? subject.id : null);
+/** A lesson that was only asked for has none yet. */
+const idOf = ({ subject }: Board, kind: Exclude<Subject['kind'], 'play'>): string | null => (subject.kind === kind ? subject.id || null : null);
 
 /** One thing by its id. */
 const useOne = <T>(kind: string, id: string | null, load: (id: string) => Promise<T>) => useResource<T>(id === null ? null : `${kind}:${id}`, () => load(id!));

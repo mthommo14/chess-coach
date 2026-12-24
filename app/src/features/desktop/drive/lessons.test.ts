@@ -1,10 +1,12 @@
 /** What the page of lessons shows on its board goes on in a thread, with the words of its step. */
-import { api } from '@/api/client';
+import { api, ApiError } from '@/api/client';
 import type { LessonLine, Lesson, Walk } from '@/api/types';
 
 import { drillOf } from '../store/subjects';
 import { START_FEN } from '../store/model';
-import { lineFrom } from '../store/line';
+import { canMove } from '../store/moves';
+import { lineFrom, shownFen } from '../store/line';
+import { stripOf } from '../store/status';
 import { hideToast } from '../toast';
 import { walkBoard, walkStep } from '../store/walk';
 import { workspace } from '../store/workspace';
@@ -46,6 +48,41 @@ test('a line of a lesson begins from memory in one press', () => {
   drillLesson(lesson, line);
   expect(workspace.onShow().subject).toMatchObject({ kind: 'lesson', id: 'lesson-1', branch: 'l2' });
   expect(drillOf(workspace.onShow())).toMatchObject({ at: 0, line: { id: 'l2' } });
+});
+
+describe('a lesson that is asked for on a page, with how it should go', () => {
+  const ABOUT = { fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', orientation: 'white' } as const;
+  const settled = async () => {
+    for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+  };
+
+  test('begins on the position it is about, without a word of Stockfish on it, and its first step comes to the same board', async () => {
+    let come = (_: Walk) => undefined as void;
+    const startWalk = jest.spyOn(api, 'startWalk').mockReturnValue(new Promise((resolve) => (come = resolve)));
+    teach({ note: 'tactics/back-rank' }, 'Back-rank mates', 'together', ABOUT);
+    expect(startWalk).toHaveBeenCalledWith(expect.objectContaining({ note: 'tactics/back-rank', how: 'together' }));
+    const waits = workspace.onShow();
+    expect(shownFen(waits)).toBe(ABOUT.fen);
+    expect(stripOf(waits)).toMatchObject({ left: 'Getting the lesson', right: null });
+    expect(canMove(waits)).toBe(false);
+    expect(workspace.active().choices).toBeNull();
+    come(step('one', 'White takes the centre.'));
+    await settled();
+    expect(workspace.active().boards).toHaveLength(1);
+    expect(workspace.onShow()).toMatchObject({ id: waits.id, subject: { kind: 'walk', id: 'walk-1', title: 'The Italian Game' } });
+    expect(shownFen(workspace.onShow())).toBe(START_FEN);
+    expect(said()).toContain('White takes the centre.');
+  });
+
+  test('says when it cannot begin, offers the ways again, and leaves the position to play on', async () => {
+    jest.spyOn(api, 'startWalk').mockRejectedValue(new ApiError('unavailable', 'The notes are not here yet.', 503));
+    teach({ note: 'tactics/back-rank' }, 'Back-rank mates', 'watch', ABOUT);
+    await settled();
+    expect(said()).toContain('The notes are not here yet.');
+    expect(workspace.active().choices?.options).toHaveLength(3);
+    expect(workspace.onShow().subject.kind).toBe('play');
+    expect(shownFen(workspace.onShow())).toBe(ABOUT.fen);
+  });
 });
 
 test('what is asked for reads as a sentence, whatever the title is', () => {

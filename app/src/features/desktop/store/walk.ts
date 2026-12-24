@@ -1,6 +1,6 @@
 // A lesson on the board, one step at a time. The server has the steps and judges the moves; here is what they do to the
 // board. Pure. Steps that follow each other stay one line, so the player can look back over all of it.
-import type { BoardEvent, LineMove, Walk, WalkReply } from '@/api/types';
+import type { BoardEvent, LineMove, Picture, Walk, WalkReply } from '@/api/types';
 import { samePlace } from '@/features/puzzle/session';
 
 import { extend, fenAt, lineFrom } from './line';
@@ -22,6 +22,17 @@ const set = (board: Board, change: Partial<WalkSubject>, rest: Partial<Board> = 
 
 export const walkBoard = (id: string, walk: Pick<Walk, 'id' | 'title'>): Board =>
   newBoard(id, { kind: 'walk', id: walk.id, title: walk.title, walk: null, from: 0, going: false, trying: null, reply: null });
+
+/** A lesson that was just asked for, over the position that the player was looking at. The server has yet to give it an id. */
+export const walkToCome = (id: string, title: string, { fen, orientation }: Pick<Picture, 'fen' | 'orientation'>): Board => ({
+  ...walkBoard(id, { id: '', title }),
+  line: { start: fen, moves: [], cursor: 0 },
+  side: orientation,
+  orientation,
+});
+export const isToCome = (board: Board): boolean => subjectOf(board)?.id === '';
+/** It has come, and its first step takes the place of that position. */
+export const walkCame = (board: Board, { id, title }: Pick<Walk, 'id' | 'title'>): Board => (isToCome(board) ? set(board, { id, title }) : board);
 
 const isFound = (reply: WalkReply | null): boolean => reply?.result === 'right' || reply?.result === 'shown';
 

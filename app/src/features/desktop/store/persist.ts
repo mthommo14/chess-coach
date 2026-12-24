@@ -111,7 +111,8 @@ function readSubject(value: unknown): Subject | null {
       // A warning is worked out again.
     };
   }
-  if (id === null) return null;
+  // A lesson that never began has none either.
+  if (!id) return null;
   switch (stored.kind) {
     case 'game':
       return {
