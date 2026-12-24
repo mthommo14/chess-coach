@@ -305,7 +305,7 @@ def _here(parsed: practice.BoardState) -> chess.Board:
 
 
 def _not_to_move(to_play: re.Match | None, parsed: practice.BoardState) -> bool:
-    """Whether "what do I play" is asked at the end of a line, where it is not their move as it was at the start of it."""
+    """Whether "what do I play" is asked at the end of a line, where it is not their move, as it was at the start."""
     me = parsed.orientation == "white"
     mine = to_play is not None and re.search(r"\b(?:i|we|me|us)\b", to_play[0], re.I)
     return bool(mine) and parsed.mode == "line" and parsed.path()[0].turn == me != parsed.screen.turn
