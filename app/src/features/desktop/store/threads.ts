@@ -4,6 +4,7 @@ import { IDLE_TURN, INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 
 import { plainName } from '../format';
 import { nextColor, type ThreadColor } from '../threads';
+import { isShowing, rest } from './layers';
 import { hold } from './line';
 import { freeBoard, type Board, type LibraryView, type Line, type Look, type PageLook, type Pair, type Subject, type Thread, type Workspace } from './model';
 import { hasBegun } from './play';
@@ -283,8 +284,8 @@ export function putBoardAfter(space: Workspace, thread: string, after: string, b
 
 /**
  * Lays a board of a thread beside the one that is on show. It is the one touched last then, so it is the one that is meant.
- * A hand lays it at the left or the right: where two lie there already it takes the place of the one on that side, and it
- * hangs on that side of the other from then on.
+ * What plays on the other one is over with that. A hand lays it at the left or the right: where two lie there already it
+ * takes the place of the one on that side, and it hangs on that side of the other from then on.
  */
 export function layBeside(space: Workspace, id: string, side?: 'l' | 'r'): Workspace {
   const home = homeOf(space, id);
@@ -292,7 +293,8 @@ export function layBeside(space: Workspace, id: string, side?: 'l' | 'r'): Works
   const [left, right] = (side && pairOf(home)) ?? [home.active, home.active];
   const stays = side === 'l' ? right : left;
   if (stays === id) return space;
-  const laid = changeThread(showBoard(space, id), home.id, (thread) => ({ ...thread, pair: [stays, id] }));
+  const still = changeBoard(space, stays, (board) => (isShowing(board) ? rest(board) : board));
+  const laid = changeThread(showBoard(still, id), home.id, (thread) => ({ ...thread, pair: [stays, id] }));
   const at = home.boards.filter((board) => board.id !== id).findIndex((board) => board.id === stays);
   const isLeft = home.boards.findIndex((board) => board.id === id) <= at;
   return !side || isLeft === (side === 'l') ? laid : moveBoard(laid, id, side === 'l' ? at : at + 1);

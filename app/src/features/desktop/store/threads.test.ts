@@ -221,6 +221,14 @@ describe('two boards beside each other', () => {
     expect(layBeside(boards, 'c3', 'r')).toBe(boards);
   });
 
+  test('what plays on the first is over when the second is laid, and something that stands still is left alone', () => {
+    const steps = ['e2e4', 'e7e5'].map((uci) => ({ uci, san: uci, says: '', attacks: [], cp: null }));
+    const shows = (playing: boolean) => changeBoard(threeBoards(), 'c3', (board) => startShow(board, makeShow({ kind: 'line', title: '', ask: null, start: START_FEN, steps }, playing)));
+    const first = (space: Workspace) => activeThread(layBeside(space, 'b-1', 'r')).boards.find(({ id }) => id === 'c3')!;
+    expect(first(shows(true)).show?.playing ?? false).toBe(false);
+    expect(first(shows(false)).show).toEqual(boardOnShow(shows(false)).show);
+  });
+
   test('they lie as they hang at the edge, whoever says so', () => {
     const boards = threeBoards();
     const order = (space: Workspace) => activeThread(space).boards.map((board) => board.id);

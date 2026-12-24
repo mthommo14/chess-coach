@@ -620,6 +620,43 @@ describe('an answer that is read back goes on where it was left', () => {
     expect(page.run(({ shownFen }) => shownFen(onShow()))).toBe('7R/3k4/8/8/8/8/8/4K3 w - - 2 2');
   });
 
+  describe('and lines that are to be compared', () => {
+    const line = (id: string, place: BoardEvent['place'], caption: string, fen: string, moves: readonly string[]): ChatEvent => {
+      const event = rook(id, caption) as Extract<ChatEvent, { event: 'board' }>;
+      return { ...event, data: { ...event.data, kind: 'line', place, fen, moves: moves.map((uci) => ({ uci, san: uci, note: null }) as BoardEvent['moves'][number]) } };
+    };
+    const says = async (...events: readonly ChatEvent[]) => {
+      mockStream.mockImplementation(answers([...events, text('Look.'), DONE]));
+      asks();
+      await wait();
+    };
+
+    test('lie beside each other once, also when they are asked for twice', async () => {
+      plays('c2c4');
+      await says(line('one', 'second', '1.e4 e5', START, ['e2e4', 'e7e5']));
+      const [first, second] = thread().boards.map((board) => board.id);
+      page.run(({ workspace, endShow }) => workspace.change(endShow));
+      plays('g1f3');
+      await says(line('two', 'second', "The king's pawn", START, ['e2e4', 'e7e5']));
+      expect(thread().boards.map((board) => board.id)).toEqual([first, second]);
+      expect(thread()).toMatchObject({ pair: [first, second], active: second });
+      // It goes through the line again, and what the player played on after it is still there.
+      expect(onShow()).toMatchObject({ show: { event: 'two', playing: true } });
+      expect(onShow().line.moves.map((one) => one.uci)).toEqual(['e2e4', 'e7e5', 'g1f3']);
+      // Another line is another board, beside the one that both are from.
+      await says(line('three', 'second', '1.d4', START, ['d2d4']));
+      expect(thread().boards).toHaveLength(3);
+    });
+
+    test('are not shown on two boards at the same time: the first comes to rest where its line leaves what was played', async () => {
+      plays('e2e4');
+      await says(line('one', 'over', 'The game', START, ['e2e4', 'e7e5']), line('two', 'second', '1.d4', START, ['d2d4', 'd7d5']));
+      const [first, second] = thread().boards;
+      expect(first).toMatchObject({ show: null, trial: null, line: { cursor: 1 } });
+      expect(second!.show).toMatchObject({ event: 'two', playing: true });
+    });
+  });
+
   test('and a second board with a position of the first is seen from the same side, whichever side the coach names', async () => {
     plays('e2e4');
     page.run(({ workspace }) => workspace.change((board) => ({ ...board, side: 'black', orientation: 'black' })));

@@ -101,10 +101,13 @@ Those that hang at the edge come down from there, and all of them go back the sa
 - Both can be played on and gone through, and a move is answered on either.
   The one that was touched last is meant: the pill stands under it, its name is the brighter one, and the scoresheet and the coach speak of it.
   At the edge both have turned over what is left of them there, and the one that is meant is the lightest.
-  What plays by itself only goes on there.
+  What plays by itself only goes on there, and laying a second board ends what plays on the first.
+  That one stays at the position that the words were about (`rest` in `store/layers.ts`), and a finished game goes to the move that a line beside it stands in place of (`facing` in `store/laid.ts`).
 - The name of a board is true (`boardNames` in `store/names.ts`).
   One that speaks of a move is there only while the board shows that move; with another line on it the board has the name of that.
   Where two would have the same name, the later one says the first move that is only on it: "Stockfish's 12.Qe2, 13.d4".
+- The coach lays no second board with what one of the thread has on it already.
+  That one is used again, and goes through the line once more (`laidAlready` in `store/laid.ts`).
 - A third one takes the place of the one on its side, and another board of the thread lies there alone.
   The two are there again when the player comes back to either (`pairOf` in `store/threads.ts`), also after the page was closed.
 - "Put it back" under each hangs it up again, and the other one has the table for itself.

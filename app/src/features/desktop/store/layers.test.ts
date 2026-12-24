@@ -3,7 +3,7 @@ import type { BoardEvent, TriedMove } from '@/api/types';
 import { canMove, move } from './moves';
 import { canStep, lineFrom, shownFen, shownMove, step } from './line';
 import {
-  endShow, endTrial, holdFor, isAsked, judge, leaveShow, makeShow, outOf, pauseShow, playLead, playNext, playShow, pointOf, retryMove, scoreStep, showEvent, startShow, startTrial, triedFirst, tryMove,
+  endShow, endTrial, holdFor, isAsked, isShowing, judge, leaveShow, makeShow, outOf, pauseShow, playLead, playNext, playShow, pointOf, rest, retryMove, scoreStep, showEvent, startShow, startTrial, triedFirst, tryMove,
 } from './layers';
 import { freeBoard, newBoard, START_FEN, type Board } from './model';
 import { conceals, stripOf } from './status';
@@ -51,6 +51,25 @@ describe('a trial', () => {
     const back = step(step(tried, -1), -1);
     expect(canStep(back, -1)).toBe(false);
     expect(tryMove(back, 'd2d3').trial!.line.moves.map((one) => one.san)).toEqual(['d3']);
+  });
+});
+
+describe('a board that comes to rest, because the next thing is on another one', () => {
+  test('stays in its own line where the demonstration left it, and nothing waits to go on', () => {
+    const board = game(6);
+    // The moves of the game themselves, shown up to the fourth.
+    const shown = startShow(board, makeShow({ kind: 'line', title: 'The game', ask: null, start: START_FEN, steps: steps('e2e4 e7e5 f1c4 b8c6 d1h5'), until: 4 }, true));
+    expect(isShowing(shown)).toBe(true);
+    expect(rest(shown)).toMatchObject({ show: null, trial: null, line: { cursor: 4 } });
+    // 3.Qh5 g6 is another move than the one in the game, so the last thing they have in common is 3.Qh5.
+    expect(rest(startShow(board, why(board)))).toMatchObject({ show: null, line: { cursor: 5 } });
+  });
+
+  test('keeps a line from another position, at its point and standing still', () => {
+    const elsewhere = makeShow({ kind: 'line', title: 'A rook', ask: null, start: '4k3/8/8/8/8/8/8/4K2R w K - 0 1', steps: steps('h1h8 e8d7'), until: 1 }, true);
+    const still = rest(startShow(game(4), elsewhere));
+    expect(still).toMatchObject({ show: { at: 1, playing: false }, line: { cursor: 4 } });
+    expect(isShowing(still)).toBe(false);
   });
 });
 

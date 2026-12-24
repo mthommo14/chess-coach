@@ -16,8 +16,9 @@ import { invalidate } from '../resource';
 import { isThreadColor } from '../threads';
 import { showToast, toastNow } from '../toast';
 import { boardForCoach } from '../store/forCoach';
-import { showEvent, triedFirst } from '../store/layers';
-import { lineFrom, moveName, shownLine } from '../store/line';
+import { besideWhat, boardWith, facing, laidAlready } from '../store/laid';
+import { isShowing, rest, showEvent, triedFirst } from '../store/layers';
+import { lineFrom, moveName } from '../store/line';
 import type { Board, Thread, Workspace } from '../store/model';
 import { laidName } from '../store/names';
 import { gameFrom, isPlaying, onOwnBoard, positionBoard } from '../store/play';
@@ -345,7 +346,7 @@ function act(turn: Turn, thread: Thread, event: ChatEvent) {
     case 'tool_start':
       return change((board) => helpedWith(board, event.data.name), turn.board);
     case 'board':
-      return event.data.walk ? onStep(turn, event.data) : onBoard(turn, event.data);
+      return event.data.walk ? onStep(turn, event.data) : onBoard(turn, thread, event.data);
     case 'play':
       return onPlay(turn, event.data);
     case 'choices': {
@@ -398,27 +399,45 @@ function onDone({ thread: id, board: about }: Turn) {
   showToast('The coach has answered', { action: { label: 'Open', run: () => update((space) => openThread(space, id)) } });
 }
 
-function onBoard(turn: Turn, event: BoardEvent) {
-  if (event.place === 'second') {
-    const id = turn.second ?? newId();
-    const fen = event.lead?.fen ?? event.fen;
-    // Two boards that are to be compared are seen from the same side. The coach's own word for it is often only whose move it is.
-    const like = workspace.thread(turn.thread)?.boards.find((one) => one.id !== id && [one.line, shownLine(one)].some(({ start, moves }) => start === fen || moves.some((move) => move.fen === fen)));
-    const { side, orientation } = like ?? { side: event.orientation, orientation: event.orientation };
-    const at = positionBoard(id, fen, { name: laidName(event.caption), side, orientation });
-    // Its line is its own, where the demonstration leaves it: under that lies nothing else to go back to.
-    const line = lineFrom(event.fen, event.moves, 'coach');
-    const base = event.kind === 'line' ? { ...at, line: { ...line, cursor: Math.min(event.point ?? Infinity, line.moves.length) } } : at;
-    if (turn.second && workspace.board(id)) change(() => base, id);
-    else {
-      const first = turn.board;
-      turn.second = putBeside(turn, base);
-      // It lies beside the one it is to be seen with, unless the player has gone to another board in the meantime.
-      if (turn.board === id) update((space) => layBeside(showBoard(space, first), id));
-    }
-    change((board) => showEvent(board, event, plays(id)), id);
-    return;
+/** What the coach has shown on a board in the answer that is being written. */
+const isFromAnswer = ({ chat: { items } }: Thread, shown: string): boolean =>
+  items.slice(items.findLastIndex((item) => item.kind === 'user') + 1).some((item) => item.kind === 'assistant' && item.parts.some((part) => part.kind === 'board' && part.event.id === shown));
+
+/** Lays a board beside the one the player asked at. The one that has the same on it already is used again. */
+function onSecond(turn: Turn, thread: Thread, event: BoardEvent) {
+  const fen = event.lead?.fen ?? event.fen;
+  // Its line is its own, where the demonstration leaves it: under that lies nothing else to go back to.
+  const line = event.kind === 'line' ? lineFrom(event.fen, event.moves, 'coach') : { start: fen, moves: [], cursor: 0 };
+  const cursor = Math.min(event.point ?? Infinity, line.moves.length);
+  const made = turn.second === null ? null : workspace.board(turn.second);
+  const known = made ? null : laidAlready(thread.boards, line);
+  const id = made?.id ?? known?.id ?? newId();
+  // Two boards that are to be compared are seen from the same side. The coach's own word for it is often only whose move it is.
+  const { side, orientation } = boardWith(thread.boards.filter((one) => one.id !== id), fen) ?? { side: event.orientation, orientation: event.orientation };
+  const base: Board = known
+    ? { ...known, trial: null, show: null, line: { ...(known.line.moves.length > line.moves.length ? known.line : line), cursor } }
+    : positionBoard(id, fen, { name: laidName(event.caption), side, orientation, line: { ...line, cursor } });
+  if (made) change(() => base, id);
+  else {
+    const first = turn.board;
+    const beside = besideWhat(thread, first, id, fen);
+    // What this answer has shown on the board before is over with the next thing.
+    const isOver = (board: Board) => isShowing(board) || Boolean(board.show?.event && isFromAnswer(thread, board.show.event));
+    change((board) => (isOver(board) ? rest(board) : facing(board, line)), first);
+    if (beside !== null && beside !== first) change((board) => facing(board, line), beside);
+    if (known) {
+      change(() => base, id);
+      if (thread.active === first) turn.board = id;
+    } else putBeside(turn, base);
+    turn.second = id;
+    // It lies beside the one it is to be seen with, unless the player has gone to another board in the meantime.
+    if (turn.board === id && beside !== null) update((space) => layBeside(showBoard(space, beside), id));
   }
+  change((board) => showEvent(board, event, plays(id)), id);
+}
+
+function onBoard(turn: Turn, thread: Thread, event: BoardEvent) {
+  if (event.place === 'second') return onSecond(turn, thread, event);
   change((board) => (event.place === 'here' ? onOwnBoard(board, event) : null) ?? showEvent(givesAway(board, event), event, plays(turn.board)), turn.board);
 }
 
