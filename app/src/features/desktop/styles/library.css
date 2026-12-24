@@ -202,6 +202,10 @@
   gap: var(--s-1) var(--s-3);
   margin: 0 calc(-1 * var(--s-2));
 }
+/* Four stand two by two. Three of them and one alone under them look like a list that is not finished. */
+.entries:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fill, minmax(max(34%, min(100%, 248px)), 1fr));
+}
 .item {
   display: flex;
   align-items: flex-start;
