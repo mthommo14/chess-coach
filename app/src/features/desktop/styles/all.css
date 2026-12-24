@@ -104,8 +104,7 @@
 
 /* ---------- a board ---------- */
 
-/* Not for every `.spot`: a printed diagram of the coach has that name too (talk.css). */
-.everything .spot {
+.spot {
   position: absolute;
   top: 0;
   left: 0;
