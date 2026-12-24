@@ -1,3 +1,4 @@
+import { planOf } from '../../geometry';
 import { HOME, isHome, left, seenAt, wayFrom } from './way';
 
 const at = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
@@ -17,6 +18,13 @@ test('a sheet has its new size at once, and an edge that stays where it is does 
   // Both edges find another place: it goes by the one that is nearer.
   expect(wayFrom(at(100, 44, 200, 700), at(160, 44, 180, 700), false)).toEqual({ x: -40, y: 0, s: 1 });
   expect(seenAt(at(160, 44, 180, 700), { x: -40, y: 0, s: 1 }, false)).toEqual(at(120, 44, 180, 700));
+});
+
+test('the sheet of a phone goes up and down by its upper edge, because the lower one is always at the foot of the window', () => {
+  const [low, high] = [planOf({ width: 390, height: 844 }).things.talk!, planOf({ width: 390, height: 844 }, { page: null, up: true }).things.talk!];
+  expect(low.y + low.h).toBe(high.y + high.h);
+  expect(wayFrom(low, high, false)).toEqual({ x: 0, y: low.y - high.y, s: 1 });
+  expect(wayFrom(high, low, false)).toEqual({ x: 0, y: high.y - low.y, s: 1 });
 });
 
 test('what is left of a way becomes less until it is home', () => {

@@ -8,9 +8,13 @@ export interface Rect {
   readonly w: number;
   readonly h: number;
 }
-/** `away` is pushed off the table: the place is where it has gone, past the edge of the window. */
+/**
+ * `away` is pushed off the table: the place is where it has gone, past the edge of the window. What `rises` lies on the foot
+ * of the window, so that only its upper edge is seen to go anywhere.
+ */
 export interface Place extends Rect {
   readonly away?: true;
+  readonly rises?: true;
 }
 
 export type SheetName = 'talk' | 'score' | 'list';
@@ -474,7 +478,7 @@ function onPhone(frame: Frame, { page = null, names = false, up = false, list = 
     things: {
       ...common,
       board: gone ? off(board, 'l', W) : board,
-      talk: { x: 0, y: under, w: W, h: H - under },
+      talk: { x: 0, y: under, w: W, h: H - under, rises: true },
       score: scored && !gone ? score : off(score, 'r', W),
     },
   };
