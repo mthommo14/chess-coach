@@ -14,15 +14,30 @@ THEMES = ("fork", "pin", "skewer", "discoveredAttack", "hangingPiece", "trappedP
 SPARE = 40  # drawn for each, so that there are others once the first ones were tried
 
 
-@training.files_open()
 def starts(level: str | None = None) -> dict:
     """At `level`, one of `training.LEVELS`, or at the player's own."""
+    if not queries.library_ready():
+        return {"kinds": {}, "themes": {}}
     day = datetime.now(config.time_zone()).strftime("%Y-%m-%d")
-    wish = training.Wish(level=level)
-    low, high = training.LEVELS[level or config.level().name]
-    today = library.brilliant_of_the_day(day, *training.LEVELS[config.level().name])
+    own = config.level().name
+    where = config.library_db()
+    built = tuple(file.stat().st_mtime for file in (where, library.brilliant_db()) if file.exists())
+    band = training.Wish(level=level).band
+    return _chosen(day, where, built, training.LEVELS[level or own], band, training.LEVELS[own],
+                   frozenset(state.attempted_ids()))  # fmt: skip
+
+
+# Opening the files and closing them again takes some tenths of a second, and going through a million puzzles as much
+# again. So the answer is kept until one of them was tried, and what was drawn is kept for the day.
+
+
+@lru_cache(maxsize=16)
+@training.files_open()
+def _chosen(day: str, where, built: tuple, level: tuple[int, int], band: tuple[int, int], own: tuple[int, int],
+            tried: frozenset[str]) -> dict:  # fmt: skip
+    today = library.brilliant_of_the_day(day, *own)
     # The move of the day is not shown under its kind, and none is shown under two names: both would give it away.
-    gone = state.attempted_ids() | {f"lichess:{today}"}
+    gone = {*tried, f"lichess:{today}"}
 
     def fresh(drawn: dict[str, list[str]]) -> dict[str, str]:
         left = {}
@@ -32,11 +47,7 @@ def starts(level: str | None = None) -> dict:
                 gone.add(puzzle)
         return left
 
-    if not queries.library_ready():
-        return {"kinds": {}, "themes": {}}
-    where = config.library_db()
-    asked = (day, where, where.stat().st_mtime)
-    kinds, themes = fresh(_kinds(*asked, low, high)), fresh(_themes(*asked, *wish.band))
+    kinds, themes = fresh(_kinds(day, where, built, *level)), fresh(_themes(day, where, built, *band))
     puzzles = queries.get_puzzles([*kinds.values(), *themes.values()])
     return {
         "kinds": {name: training.start_of(puzzles[kinds[name]]) for name in brilliant.KINDS if name in kinds},
@@ -44,11 +55,8 @@ def starts(level: str | None = None) -> dict:
     }
 
 
-# Going through a million puzzles takes some tenths of a second, so what was drawn is kept for the day.
-
-
 @lru_cache(maxsize=16)
-def _themes(day: str, where, built: float, low: int, high: int) -> dict[str, list[str]]:
+def _themes(day: str, where, built: tuple, low: int, high: int) -> dict[str, list[str]]:
     with queries.library() as con:
         rows = con.execute(
             "SELECT theme, min_by(puzzle_id, h, ?) "
@@ -60,7 +68,7 @@ def _themes(day: str, where, built: float, low: int, high: int) -> dict[str, lis
 
 
 @lru_cache(maxsize=16)
-def _kinds(day: str, where, built: float, low: int, high: int) -> dict[str, list[str]]:
+def _kinds(day: str, where, built: tuple, low: int, high: int) -> dict[str, list[str]]:
     with library.brilliant_moves() as con:
         if con is None:
             return {}
