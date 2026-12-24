@@ -378,8 +378,10 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
       note();
     },
     end: () => {
-      const seen = [...list.children].find((row): row is HTMLElement => row instanceof HTMLElement && row.dataset['row'] !== undefined && row.offsetTop + row.offsetHeight > box.scrollTop);
-      remember(thread, seen ? { row: seen.dataset['row']!, under: seen.offsetTop - box.scrollTop, at: follow.on ? at : null, sent: sent?.row.isConnected ? (sent.row.dataset['row'] ?? null) : null } : null);
+      // When something newer stands under its answer, the question is no longer where to read.
+      const asked = sent?.row.isConnected && sent.last === startsLast() ? (sent.row.dataset['row'] ?? null) : null;
+      const seen =[...list.children].find((row): row is HTMLElement => row instanceof HTMLElement && row.dataset['row'] !== undefined && row.offsetTop + row.offsetHeight > box.scrollTop);
+      remember(thread, seen ? { row: seen.dataset['row']!, under: seen.offsetTop - box.scrollTop, at: follow.on ? at : null, sent: asked } : null);
       stay();
       if (timer) clearTimeout(timer);
       observer.disconnect();

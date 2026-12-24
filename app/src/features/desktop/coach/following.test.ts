@@ -195,6 +195,20 @@ test('each thread keeps the place where the reader was', () => {
   expect(box.scrollTop).toBe(130);
 });
 
+test('a talk that went on after a question opens at its newest part, and not at the question again', () => {
+  open('went on');
+  row('q', 60, 'me');
+  row('answer', 300, 'say');
+  talk.sent('q');
+  const next = row('next', 380, 'say');
+  resized();
+  expect(next.offsetTop - box.scrollTop).toBe(24);
+  // The moves are looked at, and then the talk again.
+  talk.end();
+  talk = followTalk(box, list, { thread: 'went on', news: false, onAway });
+  expect(next.offsetTop - box.scrollTop).toBe(24);
+});
+
 test('a thread opens at the move on the board, also when what stands over it turns out to be lower than it was taken for', () => {
   open('opens');
   const now = row('now', 100, 'say');
