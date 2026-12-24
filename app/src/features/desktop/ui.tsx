@@ -233,12 +233,14 @@ interface MenuProps {
   readonly items: readonly MenuItem[];
   /** Without a heading over the list. */
   readonly bare?: boolean;
+  /** It begins where the words of its button begin, wherever that is in the window. */
+  readonly start?: boolean;
 }
 
 type Spot = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 
 /** A short list over the page. The browser closes it on Escape, Back or a press outside, and puts the focus back. Tab goes on from there. */
-function MenuList({ title, items, bare = false, id, spot, listRef, onOpen }: MenuProps & {
+function MenuList({ title, items, bare = false, start = false, id, spot, listRef, onOpen }: MenuProps & {
   readonly id: string;
   /** What it stands beside. */
   readonly spot: () => Spot;
@@ -273,7 +275,7 @@ function MenuList({ title, items, bare = false, id, spot, listRef, onOpen }: Men
         lift.current = layOver(() => listRef.current?.hidePopover());
         const box = spot();
         const { innerWidth: width, innerHeight: height } = window;
-        const across = (box.left + box.right) / 2 > width / 2 ? { right: Math.max(8, width - box.right) } : { left: Math.max(8, box.left) };
+        const across = !start && (box.left + box.right) / 2 > width / 2 ? { right: Math.max(8, width - box.right) } : { left: Math.max(8, box.left) };
         // It opens towards the longer side of the window.
         const down = height - box.bottom >= box.top;
         const room = (down ? height - box.bottom : box.top) - 14;
@@ -327,7 +329,7 @@ export function MenuBtn(props: MenuProps & {
       <button ref={button} type="button" className={props.className} popoverTarget={id} aria-haspopup="menu" aria-expanded={open} aria-label={props.label} data-tip={open ? undefined : props.label}>
         {props.children}
       </button>
-      <MenuList title={props.title} items={props.items} bare={props.bare} id={id} listRef={list} spot={() => button.current!.getBoundingClientRect()} onOpen={setOpen} />
+      <MenuList title={props.title} items={props.items} bare={props.bare} start={props.start} id={id} listRef={list} spot={() => button.current!.getBoundingClientRect()} onOpen={setOpen} />
     </>
   );
 }

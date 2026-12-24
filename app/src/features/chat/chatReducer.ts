@@ -1,7 +1,7 @@
 // The chat transcript and turn state, driven by the API's server-sent events.
 // Pure, so it is unit tested without any UI.
 
-import type { BoardEvent, BoardState, ChatEvent, ErrorCode, LessonSummary, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, BoardState, ChatEvent, ErrorCode, Heard, LessonSummary, PuzzleSetSummary } from '@/api/types';
 
 import { failureKind } from './turnError';
 
@@ -56,6 +56,10 @@ export interface AssistantItem {
   readonly status: AssistantStatus;
   /** Set on what the app itself said without being asked: the board it was about. */
   readonly board?: BoardState | null;
+  /** The number the server has for the question and this answer. */
+  readonly turn?: number;
+  /** What the player has said about it. */
+  readonly heard?: Heard | null;
   readonly local?: Local;
 }
 
@@ -143,6 +147,8 @@ export type ChatAction =
    * solves. An item that is there already is put right where it stands.
    */
   | { readonly type: 'said'; readonly items: readonly TranscriptItem[] }
+  /** What the player says about an answer, or null when they take it back. */
+  | { readonly type: 'heard'; readonly turn: number; readonly heard: Heard | null }
   | { readonly type: 'dismiss_error' }
   | { readonly type: 'new_chat' }
   | { readonly type: 'hydrate'; readonly sessionId: string | null; readonly items: readonly TranscriptItem[] };
@@ -256,6 +262,9 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return { ...state, items: writing ? [...items.slice(0, -1), ...added, end] : [...items, ...added] };
     }
 
+    case 'heard':
+      return { ...state, items: state.items.map((item) => (item.kind === 'assistant' && item.turn === action.turn ? { ...item, heard: action.heard } : item)) };
+
     case 'dismiss_error':
       return { ...state, error: null };
 
@@ -296,7 +305,7 @@ function applyEvent(state: ChatState, event: ChatEvent, partId: string): ChatSta
   if (state.turn.status === 'idle' && event.event !== 'session') return state;
   switch (event.event) {
     case 'session':
-      return { ...state, sessionId: event.data.session_id };
+      return { ...state, sessionId: event.data.session_id, items: updateAssistant(state, (item) => ({ ...item, turn: event.data.turn })) };
 
     case 'text_delta':
       return {

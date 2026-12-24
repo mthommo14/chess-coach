@@ -3,14 +3,14 @@
 // the board on show away from a player who has gone somewhere else.
 import { api, ApiError } from '@/api/client';
 import { coachIs } from '@/api/server';
-import type { BoardEvent, ChatEvent, ChatTurn, PlayStart } from '@/api/types';
-import { canStop, chatReducer, INITIAL_CHAT_STATE, SESSION_LOST_MESSAGE, type ChatAction, type UserItem } from '@/features/chat/chatReducer';
+import type { BoardEvent, ChatEvent, ChatTurn, Heard, PlayStart } from '@/api/types';
+import { canStop, chatReducer, INITIAL_CHAT_STATE, SESSION_LOST_MESSAGE, type AssistantItem, type ChatAction, type UserItem } from '@/features/chat/chatReducer';
 import { runTurn } from '@/features/chat/runTurn';
 import { localId } from '@/lib/ids';
 
 import { setAppearance } from '../appearance';
 import { clockOf } from '../board/play/clock';
-import { plays } from '../drive/walks';
+import { messageOf, plays } from '../drive/walks';
 import { resumeJobs } from '../jobs';
 import { invalidate } from '../resource';
 import { isThreadColor } from '../threads';
@@ -456,6 +456,18 @@ export function stopIn(id: string) {
       if (turns.has(turn) && turn.controller === controller) controller?.abort();
     }, STOP_GRACE_MS);
   }
+}
+
+/** What the player says about an answer. It stands there at once, and goes again when the server cannot keep it. */
+export function hearIn(id: string, turn: number, heard: Heard | null) {
+  const chat = workspace.thread(id)?.chat;
+  const answer = chat?.items.find((item): item is AssistantItem => item.kind === 'assistant' && item.turn === turn);
+  if (!chat?.sessionId || !answer) return;
+  reduce(id, { type: 'heard', turn, heard });
+  api.hear(chat.sessionId, turn, heard).catch((error) => {
+    reduce(id, { type: 'heard', turn, heard: answer.heard ?? null });
+    showToast(messageOf(error), { tone: 'error' });
+  });
 }
 
 // ---------- on the server ----------

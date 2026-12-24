@@ -4,7 +4,7 @@ import { Chess } from 'chess.js';
 
 import { api } from '@/api/client';
 import { serverNow } from '@/api/server';
-import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, Lesson, LessonLine, LineMove, Move, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
+import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, Heard, Lesson, LessonLine, LineMove, Move, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
 import { submitDrill } from '@/features/puzzle/attemptQueue';
 import { localId } from '@/lib/ids';
 
@@ -15,7 +15,7 @@ import { lineIn } from '../coach/moves';
 import { CLUE, withoutLateClue } from '../coach/late';
 import { gamesIn, gamesWords } from '../coach/pasted';
 import { isAboutShown } from '../coach/typed';
-import { answerCoach, askIn, askLater, deleteAway, deleteWords, renameAway, restoreWords, retryIn, shareName, stopIn } from '../coach/turns';
+import { answerCoach, askIn, askLater, deleteAway, deleteWords, hearIn, renameAway, restoreWords, retryIn, shareName, stopIn } from '../coach/turns';
 import { drillTurn, type Drill } from '../drill';
 import { engine } from '../engine/engine';
 import { followJob } from '../jobs';
@@ -635,6 +635,7 @@ export function choose(choice: Choice) {
 
 export const stop = () => stopIn(workspace.active().id);
 export const askAgain = () => retryIn(workspace.active().id);
+export const hear = (turn: number, heard: Heard | null) => hearIn(workspace.active().id, turn, heard);
 
 export const show = (made: Show | null) => {
   if (made) change((board) => startShow(board, made));

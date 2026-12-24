@@ -164,6 +164,57 @@
 .looked {
   color: var(--ink-3);
 }
+/* Whether an answer helped. It stands in the space between two messages. */
+.say > div > .heard {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-height: 20px;
+  margin: 8px 0 -8px;
+  color: var(--ink-3);
+}
+.heard > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  border-radius: 5px;
+  font: var(--t-small);
+  line-height: 20px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+/* As high for a finger as any other button. */
+@media (pointer: coarse) {
+  .heard > button {
+    margin-block: -12px;
+    padding-block: 12px;
+  }
+  /* Their words can stand under what they said, and each keeps a part of the room between them. */
+  .heard {
+    row-gap: 8px;
+  }
+  .heard > button:has(~ button) {
+    margin-bottom: -4px;
+    padding-bottom: 4px;
+  }
+  .heard > button ~ button {
+    margin-top: -4px;
+    padding-top: 4px;
+  }
+}
+.heard > .menu + button {
+  color: var(--ink-2);
+}
+.heard > form {
+  flex-basis: 100%;
+  margin-top: 6px;
+  color: var(--ink);
+  scroll-margin: 12px;
+}
+.heard > form .btn {
+  margin: 0;
+}
 .looked > button {
   display: inline-flex;
   align-items: center;
@@ -521,6 +572,13 @@ p.moves.aside {
 }
 
 @media (hover: hover) {
+  /* Under an older answer it shows itself to whoever is there. */
+  .say:not(:last-child, :hover, :focus-within) > div > .heard:not(.said) {
+    opacity: 0;
+  }
+  .heard > button:hover {
+    color: var(--ink);
+  }
   .opt:hover,
   .sheet:has(.ask > h3:not(.again)) .newest:hover {
     background: var(--tint);

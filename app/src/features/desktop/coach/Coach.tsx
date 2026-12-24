@@ -2,7 +2,7 @@
 import { useState } from 'react';
 
 import { useAppearance, wornColor } from '../appearance';
-import { askAgain, deleteThread, goBack, goTo, openLesson, openPuzzleAt, openSet, renameThread, showBoard, showEvent, showMoves, stepTo } from '../drive/actions';
+import { askAgain, deleteThread, goBack, goTo, hear, openLesson, openPuzzleAt, openSet, renameThread, showBoard, showEvent, showMoves, stepTo } from '../drive/actions';
 import { useAiGame, useReview } from '../drive/data';
 import { Icon } from '../Icon';
 import { Library } from '../library/Library';
@@ -168,6 +168,7 @@ function Conversation({ thread }: { readonly thread: Thread }) {
     openSet,
     openLesson,
     again: askAgain,
+    hear,
   };
   // The board on show first: a move without a number is most likely one of its own.
   const lines = [board, ...boards.filter((one) => one !== board)].map(({ line }) => line);

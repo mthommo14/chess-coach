@@ -105,6 +105,8 @@ function answerOf(turn: ChatTurn, turns: readonly ChatTurn[]): UserItem['answer'
 function addTurn(state: ChatState, turn: ChatTurn, id: string, turns: readonly ChatTurn[]): ChatState {
   const user: UserItem = { kind: 'user', id, text: turn.message, createdAt: turn.created_at, board: turn.board, answer: answerOf(turn, turns) };
   let next = chatReducer(state, { type: 'turn_started', user, assistantId: `${id}:a`, now: turn.created_at });
+  next = chatReducer(next, { type: 'event', event: { event: 'session', data: { session_id: state.sessionId!, turn: turn.id } }, partId: id });
+  next = chatReducer(next, { type: 'heard', turn: turn.id, heard: turn.heard });
   if (turn.status === 'running') return next;
   if (turn.status === 'stopped') next = chatReducer(next, { type: 'stop_requested' });
   const events: ChatEvent[] = turn.status === 'failed' ? [...turn.events] : [...turn.events, { event: 'done', data: {} }];

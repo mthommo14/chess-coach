@@ -515,7 +515,8 @@ export interface ChatRequest {
 }
 
 export type ChatEvent =
-  | { readonly event: 'session'; readonly data: { readonly session_id: string } }
+  /** `turn` is the number of this question and its answer. */
+  | { readonly event: 'session'; readonly data: { readonly session_id: string; readonly turn: number } }
   | { readonly event: 'text_delta'; readonly data: { readonly text: string } }
   | {
       readonly event: 'tool_start';
@@ -538,13 +539,24 @@ export type ChatEvent =
     }
   | { readonly event: 'done'; readonly data: Record<string, never> };
 
+/** What the player says about an answer: `wrong` is not right, and `missed` is not what was asked. */
+export type Verdict = 'helped' | 'wrong' | 'missed';
+
+export interface Heard {
+  readonly verdict: Verdict;
+  /** One line of the player's own. */
+  readonly words: string | null;
+}
+
 /** One question and its answer as the server kept them. `events` is empty while the turn is running. */
 export interface ChatTurn {
+  readonly id: number;
   readonly message: string;
   readonly board: BoardState | null;
   readonly status: 'running' | 'done' | 'stopped' | 'failed';
   readonly events: readonly ChatEvent[];
   readonly created_at: IsoTimestamp;
+  readonly heard: Heard | null;
 }
 
 export type ChatEventName = ChatEvent['event'];

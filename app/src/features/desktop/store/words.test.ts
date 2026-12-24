@@ -6,11 +6,13 @@ import { askedOf, choicesFrom, FROM_BEFORE, keptItems, pendingOf, say, sayStep, 
 
 const AT = '2026-12-24T00:00:00Z';
 const turn = (message: string, set: Partial<ChatTurn> = {}): ChatTurn => ({
+  id: 1,
   message,
   board: null,
   status: 'done',
   events: [{ event: 'text_delta', data: { text: `About ${message}` } }],
   created_at: AT,
+  heard: null,
   ...set,
 });
 const asked = (id: string, text: string, set: Partial<UserItem> = {}): UserItem => ({ kind: 'user', id, text, createdAt: AT, ...set });
@@ -28,6 +30,12 @@ describe('a conversation from the server', () => {
     expect(chat.items.map((item) => (item.kind === 'assistant' ? item.status : null))).toEqual([null, 'done', null, 'stopped']);
     expect(chat).toMatchObject({ sessionId: 's', error: null, turn: { status: 'idle' } });
     expect(askedOf(chat)).toBe(2);
+  });
+
+  test('has beside each answer its number and what the player said about it', () => {
+    const wrong = { verdict: 'wrong', words: 'It is a pin' } as const;
+    const chat = wordsFrom('s', [turn('One', { id: 4 }), turn('Two', { id: 7, heard: wrong })], [], null);
+    expect(chat.items.flatMap((item) => (item.kind === 'assistant' ? [[item.turn, item.heard]] : []))).toEqual([[4, null], [7, wrong]]);
   });
 
   test('has what only this browser knows at its place', () => {

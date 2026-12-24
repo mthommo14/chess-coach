@@ -31,6 +31,7 @@ import type {
   GameSpeed,
   GamesPage,
   Health,
+  Heard,
   Job,
   JobRequest,
   Kept,
@@ -248,6 +249,9 @@ export const api = {
   chat: async (sessionId: string, signal?: AbortSignal) =>
     (await requestJson<{ turns: ChatTurn[] }>(chatPath(sessionId), { signal })).turns,
   interrupt: (sessionId: string) => post<OkResponse>(`${chatPath(sessionId)}/interrupt`),
+  /** Keeps what the player says about an answer. Null takes it back. */
+  hear: (sessionId: string, turn: number, said: Heard | null) =>
+    requestJson<{ heard: Heard | null }>(`${chatPath(sessionId)}/turns/${turn}/heard`, { method: 'PUT', body: said ?? { verdict: null } }),
   /** The player's conversations, the one used last first. `before` is the `next` of the page before. */
   chats: (before: string | null = null, signal?: AbortSignal) =>
     requestJson<ChatsPage>(`/chats?limit=100${before ? `&before=${encodeURIComponent(before)}` : ''}`, { signal }),

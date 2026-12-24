@@ -2,7 +2,7 @@
 import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
 
 import type * as ClientModule from '@/api/client';
-import type { BoardEvent, ChatEvent, ChatTurn, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, ChatEvent, ChatTurn, Heard, PuzzleSetSummary } from '@/api/types';
 
 import type * as ToastModule from '../toast';
 import type * as MovesModule from '../store/moves';
@@ -17,6 +17,7 @@ const mockApi = {
   chats: jest.fn(),
   changeChat: jest.fn(),
   interrupt: jest.fn(),
+  hear: jest.fn(),
   jobs: jest.fn(),
   walk: jest.fn(),
 };
@@ -34,11 +35,11 @@ type Page = FakeWindow<ReturnType<typeof load>>;
 
 const text = (words: string): ChatEvent => ({ event: 'text_delta', data: { text: words } });
 const DONE: ChatEvent = { event: 'done', data: {} };
-const turn = (set: Partial<ChatTurn> = {}): ChatTurn => ({ message: 'Why?', board: null, status: 'done', events: [text('Take the knight.')], created_at: new Date().toISOString(), ...set });
+const turn = (set: Partial<ChatTurn> = {}): ChatTurn => ({ id: 1, message: 'Why?', board: null, status: 'done', events: [text('Take the knight.')], created_at: new Date().toISOString(), heard: null, ...set });
 
 /** The server takes the question and says this much; then the answer is whole, or the connection goes. */
 const answers = (events: readonly ChatEvent[], completed = true) => async (_: unknown, tell: Tell) => {
-  tell({ event: 'session', data: { session_id: 's1' } });
+  tell({ event: 'session', data: { session_id: 's1', turn: 1 } });
   events.forEach(tell);
   return { completed };
 };
@@ -65,6 +66,36 @@ const asks = (words = 'Why?') => page.run(({ workspace, askIn }) => askIn(worksp
 const words = (on = page) =>
   thread(on).chat.items.map((item) => (item.kind === 'assistant' ? item.parts.map((part) => (part.kind === 'text' ? part.text : part.kind)).join('') : item.text));
 const starts = () => page.run(({ workspace, threads, newId }) => workspace.update((space) => threads.newThread(space, { thread: newId(), board: newId() }, Date.now())));
+
+describe('what the player says about an answer', () => {
+  const heard = () => thread().chat.items.map((item) => (item.kind === 'assistant' ? (item.heard ?? null) : 'asked'));
+  const says = (given: Heard | null) => page.run(({ workspace, hearIn }) => hearIn(workspace.active().id, 1, given));
+  beforeEach(async () => {
+    mockStream.mockImplementation(answers([text('Take the knight.'), DONE]));
+    asks();
+    await wait();
+  });
+
+  test('stands there at once and goes to the server with the number of the answer', () => {
+    mockApi.hear.mockReturnValue(new Promise(() => undefined));
+    const missed: Heard = { verdict: 'missed', words: 'I asked about the bishop' };
+    says(missed);
+    expect(heard()).toEqual(['asked', missed]);
+    expect(mockApi.hear).toHaveBeenCalledWith('s1', 1, missed);
+    says(null);
+    expect(heard()).toEqual(['asked', null]);
+  });
+
+  test('goes back to what it was when the server does not keep it, and says so', async () => {
+    mockApi.hear.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('away'));
+    says({ verdict: 'helped', words: null });
+    await wait();
+    says({ verdict: 'wrong', words: null });
+    await wait();
+    expect(heard()).toEqual(['asked', { verdict: 'helped', words: null }]);
+    expect(page.run(({ toast }) => toast())).toMatchObject({ tone: 'error' });
+  });
+});
 
 test('a set that the coach made opens on the board by itself', async () => {
   const set = { id: 'set1', title: 'Three forks', first_fen: null, orientation: 'white' } as unknown as PuzzleSetSummary;
@@ -94,7 +125,7 @@ describe('a question that is sent while the coach answers', () => {
       askLater(workspace.active().id);
     });
   const after = (events: readonly ChatEvent[], completed = true) => async (_: unknown, tell: Tell) => {
-    tell({ event: 'session', data: { session_id: 's1' } });
+    tell({ event: 'session', data: { session_id: 's1', turn: 1 } });
     await new Promise((resolve) => setTimeout(resolve, 1000));
     events.forEach(tell);
     return { completed };
@@ -155,7 +186,7 @@ test('an answer that comes while the player is elsewhere goes to its own thread'
   const asked = thread().id;
   starts();
   const shown: BoardEvent = { id: 'e', kind: 'position', fen: '4k3/8/8/8/8/8/8/4K2R w K - 0 1', orientation: 'white', caption: 'A rook', arrows: [], highlights: [], moves: [], prompt: null, answers: [], answer_kind: null };
-  for (const event of [{ event: 'session', data: { session_id: 's1' } }, { event: 'board', data: shown }, text('Look.'), DONE] as const) tell(event);
+  for (const event of [{ event: 'session', data: { session_id: 's1', turn: 1 } }, { event: 'board', data: shown }, text('Look.'), DONE] as const) tell(event);
   end({ completed: true });
   await wait();
   expect(thread().id).not.toBe(asked);
@@ -216,7 +247,7 @@ describe('two windows', () => {
     let tell!: Tell;
     mockStream.mockImplementation((_: unknown, to: Tell) => {
       tell = to;
-      to({ event: 'session', data: { session_id: 's1' } });
+      to({ event: 'session', data: { session_id: 's1', turn: 1 } });
       return new Promise((resolve) => (end = resolve));
     });
     asks();
@@ -251,7 +282,7 @@ describe('two windows', () => {
       const kept: ChatTurn[] = [];
       mockApi.chat.mockImplementation(async () => [...kept]);
       mockStream.mockImplementation(({ message, session_id: session }: { readonly message: string; readonly session_id: string | null }, tell: Tell) => {
-        tell({ event: 'session', data: { session_id: 's1' } });
+        tell({ event: 'session', data: { session_id: 's1', turn: 1 } });
         return new Promise((resolve) => {
           const answer = () => {
             const events = [text(`On ${message}`)];

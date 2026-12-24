@@ -56,7 +56,7 @@ describe('chatReducer', () => {
 
   it('records the session and joins text deltas into one text part', () => {
     const state = run(start(), [
-      event({ event: 'session', data: { session_id: 'ses_1' } }),
+      event({ event: 'session', data: { session_id: 'ses_1', turn: 1 } }),
       event({ event: 'text_delta', data: { text: 'Good ' } }),
       event({ event: 'text_delta', data: { text: 'idea, ' } }),
       event({ event: 'text_delta', data: { text: '**Alex**.' } }),
@@ -113,7 +113,7 @@ describe('chatReducer', () => {
       now: NOW,
     });
     state = run(state, [
-      event({ event: 'session', data: { session_id: 's1' } }),
+      event({ event: 'session', data: { session_id: 's1', turn: 1 } }),
       event({ event: 'text_delta', data: { text: 'Like this.' } }),
       event({ event: 'board', data: shown }),
       event({ event: 'done', data: {} }),
@@ -158,7 +158,7 @@ describe('chatReducer', () => {
 
   it('fails the reply on an error event mid-stream, keeps the partial text and offers retry', () => {
     const state = run(start(), [
-      event({ event: 'session', data: { session_id: 'ses_1' } }),
+      event({ event: 'session', data: { session_id: 'ses_1', turn: 1 } }),
       event({ event: 'text_delta', data: { text: 'Let me look' } }),
       event({ event: 'tool_start', data: { id: 't1', name: 'search_my_games', label: 'Searching your games' } }),
       event({ event: 'error', data: { code: 'unavailable', message: 'The analysis service stopped responding.' } }),
@@ -210,7 +210,7 @@ describe('chatReducer', () => {
 
   it('carries on in a new conversation when the backend no longer has the saved one', () => {
     // An earlier exchange in a conversation the backend has since lost, then a new message.
-    const earlier = run(start(), [event({ event: 'session', data: { session_id: 'old' } }), event({ event: 'done', data: {} })]);
+    const earlier = run(start(), [event({ event: 'session', data: { session_id: 'old', turn: 1 } }), event({ event: 'done', data: {} })]);
     const sent = chatReducer(earlier, { type: 'turn_started', user: user('Hello?', 'u2'), assistantId: 'a2', now: NOW });
     const lost = chatReducer(sent, { type: 'session_lost', noticeId: 'n1', now: NOW });
     expect(lost.sessionId).toBeNull();
@@ -221,7 +221,7 @@ describe('chatReducer', () => {
     // The message is resent in the new conversation, after the notice.
     const resent = run(lost, [
       { type: 'turn_started', user: user('Hello?', 'u2'), assistantId: 'a3', now: NOW, retry: true },
-      event({ event: 'session', data: { session_id: 'new' } }),
+      event({ event: 'session', data: { session_id: 'new', turn: 1 } }),
     ]);
     expect(resent.items.map((item) => item.id)).toEqual(['u1', 'a1', 'n1', 'u2', 'a3']);
     expect(resent.sessionId).toBe('new');
@@ -250,7 +250,7 @@ describe('chatReducer', () => {
 
   it('settles a reply left streaming when the app restarted', () => {
     const streaming = run(start(), [
-      event({ event: 'session', data: { session_id: 'ses_1' } }),
+      event({ event: 'session', data: { session_id: 'ses_1', turn: 1 } }),
       event({ event: 'tool_start', data: { id: 't1', name: 'x', label: 'Working' } }),
     ]);
     const hydrated = chatReducer(INITIAL_CHAT_STATE, { type: 'hydrate', sessionId: 'ses_1', items: streaming.items });

@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import { useServer } from '@/api/server';
-import type { BoardEvent, LessonSummary, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, Heard, LessonSummary, PuzzleSetSummary } from '@/api/types';
 import type { AssistantItem, ChatState, TurnError, UserItem } from '@/features/chat/chatReducer';
 
 import { plural } from '../format';
@@ -12,6 +12,7 @@ import { reducedMotion } from '../motion';
 import type { Choices } from '../store/model';
 import { Btn, Dots, IconBtn, Mini, Row as MadeRow, San, SideSquare, Sign } from '../ui';
 import { aboutByRow, type About } from './context';
+import { canBeJudged, Judge } from './Judge';
 import { Markdown } from './Markdown';
 import { answerOf, pictureOf, soFar, whereOf, type Entry, type Made, type Row, type Spot, type Told } from './messages';
 import type { KnownLine } from './moves';
@@ -25,6 +26,8 @@ export interface Hands {
   readonly openSet: (set: PuzzleSetSummary) => void;
   readonly openLesson: (lesson: LessonSummary) => void;
   readonly again: () => void;
+  /** What the player says about the answer with this number. */
+  readonly hear: (turn: number, heard: Heard | null) => void;
 }
 
 /** What is the same for every message. */
@@ -239,7 +242,7 @@ function useTalkKeys(list: RefObject<HTMLOListElement | null>) {
       const at = event.target as HTMLElement;
       const row = at.closest('.talk > li');
       if (!walking || !row || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      const inside = [...row.querySelectorAll<HTMLElement>('a, button')];
+      const inside = [...row.querySelectorAll<HTMLElement>('a, button:not(.menu button)')];
       const here = inside.indexOf(at);
       const ways: Record<string, () => void> = {
         ArrowUp: () => go(row.previousElementSibling),
@@ -301,7 +304,7 @@ function Said({ item, starts, stopping, abouts, now, hands }: Pick<Around, 'hand
   const { rows, looked, doing } = answerOf(item, stopping);
   if (rows.length === 0 && !doing && item.status !== 'stopped') return null;
   const drawn: readonly Row[] = rows.length > 0 ? rows : [{ id: item.id, spot: null, parts: [] }];
-  const end = doing ? <p className="doing">{doing}<Dots /></p> : item.status === 'stopped' ? <p className="aside">Stopped.</p> : null;
+  const end = doing ? <p className="doing">{doing}<Dots /></p> : item.status === 'stopped' ? <p className="aside">Stopped.</p> : canBeJudged(item) ? <Judged item={item} hands={hands} /> : null;
   return drawn.map((row, index) => (
     <Line
       key={row.id}
@@ -315,6 +318,12 @@ function Said({ item, starts, stopping, abouts, now, hands }: Pick<Around, 'hand
       hands={hands}
     />
   ));
+}
+
+/** Its line is there from the first word on, so that nothing moves when the question comes. */
+function Judged({ item: { turn, status, heard = null }, hands }: Pick<Around, 'hands'> & { readonly item: AssistantItem }) {
+  if (status === 'streaming') return <div className="heard" />;
+  return status === 'done' ? <Judge heard={heard} onSay={(said) => hands.hear(turn!, said)} /> : null;
 }
 
 const NOTHING: About = { lines: [], at: whereOf(null, null) };

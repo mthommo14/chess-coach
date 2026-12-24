@@ -426,7 +426,7 @@ async function runChat(req, res, body) {
                 : generalReplyScript(message);
 
   try {
-    send('session', { session_id: sessionId });
+    send('session', { session_id: sessionId, turn: Date.now() });
     await sleep(350);
     let toolNumber = 0;
     for (const step of script) {
@@ -535,6 +535,12 @@ const server = createServer(async (req, res) => {
       const session = sessions.get(decodeURIComponent(interrupt[1]));
       if (session?.running) session.interrupted = true;
       sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (req.method === 'PUT' && /^\/api\/chat\/[^/]+\/turns\/\d+\/heard$/.test(path)) {
+      const { verdict, words = null } = await readJson(req);
+      sendJson(res, 200, { heard: verdict && { verdict, words } });
       return;
     }
 
