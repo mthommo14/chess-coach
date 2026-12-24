@@ -16,15 +16,20 @@ const box = (square: string, flip: boolean) => {
   return `M${col} ${row}h1v1h-1z`;
 };
 
+function isDark(square: string): boolean {
+  const { col, row } = squareToCell(square, 'white');
+  return (col + row) % 2 === 1;
+}
+
 export const Diagram = memo(function Diagram({ of: { fen, flip, last, arrows, squares } }: { readonly of: Printed }) {
   const { pieces } = useAppearance();
   const turn = (at: number) => (flip ? 7 - at : at);
-  const marked = [...(last ? [last.from, last.to] : []), ...squares];
   return (
     <svg className="diagram" viewBox="0 0 8 8" aria-hidden>
       <g className="print">
         <path className="print-paper" d="M0 0h8v8H0z" />
-        {marked.length > 0 ? <path className="print-mark" d={marked.map((square) => box(square, flip)).join('')} /> : null}
+        {squares.length > 0 ? <path className="print-mark" d={squares.map((square) => box(square, flip)).join('')} /> : null}
+        {last ? [last.from, last.to].map((square) => <path key={square} className={isDark(square) ? 'print-mark last on-dark' : 'print-mark last'} d={box(square, flip)} />) : null}
         <path className="print-ink" d={HATCHED} />
       </g>
       <g className="men">

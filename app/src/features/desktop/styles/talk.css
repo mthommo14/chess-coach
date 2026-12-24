@@ -399,6 +399,9 @@
   inset: 0;
   border-radius: 0;
 }
+.flying > .diagram:first-child .on-dark {
+  fill: var(--last-dark);
+}
 /* The board as it was, until the print has come. */
 .as-it-was {
   position: absolute;

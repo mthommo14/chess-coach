@@ -53,10 +53,14 @@ function flightOf(diagram: SVGElement, size: number): { readonly flying: HTMLEle
   flying.setAttribute('aria-hidden', 'true');
   flying.dataset['thread'] = diagram.closest<HTMLElement>('[data-thread]')?.dataset['thread'] ?? 'plain';
   flying.style.width = flying.style.height = `${size}px`;
-  const [print, men] = [diagram.cloneNode(true) as SVGElement, diagram.cloneNode(true) as SVGElement];
-  print.querySelector('.men')?.remove();
-  men.querySelector('.print')?.remove();
-  flying.append(print, men);
+  const without = (what: string) => {
+    const one = diagram.cloneNode(true) as SVGElement;
+    for (const part of one.querySelectorAll(what)) part.remove();
+    return one;
+  };
+  const [print, men] = [without('.men'), without('.print')];
+  // Under the print is the board it turns into, and that has its last move marked as well.
+  flying.append(without('.men, .print > :not(.last)'), print, men);
   return { flying, print };
 }
 
