@@ -87,6 +87,7 @@ function Choices({ page, starts, again, sets, open }: {
       act: { label: cameOf(result) ? 'Look at it again' : 'Solve it', run: () => openPuzzleOf(open!.set, open!.progress, index) },
       fen: puzzle.fen,
       flip: puzzle.orientation === 'black',
+      color: colorOf('puzzles', open!.set.id),
       title: puzzleName(puzzle, index),
       came: cameOf(result),
     };
