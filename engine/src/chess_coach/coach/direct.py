@@ -29,7 +29,7 @@ class Do:
 # ---------- what a message asks for ----------
 
 _POLITE = re.compile(
-    r"^(?:(?:ok(?:ay)?|yes|yeah|right|now|so|and|well|please|coach|can you|could you|let'?s)[,\s]+)+"
+    r"^(?:(?:ok(?:ay)?|yes|yeah|right|now|so|and|well|please|coach|can (?:yo)?u|could (?:yo)?u|let'?s)[,\s]+)+"
     r"|[\s,]+(?:please|now|then|thanks|coach)$"
 )
 

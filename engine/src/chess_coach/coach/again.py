@@ -22,12 +22,12 @@ TOOL = "show_again"
 
 _IT = r"(?:it|this|that|them|these|those|(?:this|that|the) line|(?:these|those|the) moves|(?:this|that) (?:one|move))"
 _BOARD = r"on (?:the|my|a|this) (?:\w+ )?board"
-_HOW = rf"(?:{_BOARD}|on (?:here|there|it)|here|there|to me|move by move|step by step|as well|too|again)"
+_HOW = rf"(?:{_BOARD}|on (?:here|there|it)|here|there|to me|for me|move by move|step by step|as well|too|again)"
 _ASKS = re.compile(
     rf"(?:just )?show(?: me)?(?: {_IT})?(?: {_HOW})*"
     rf"|(?:let me|(?:i want|i'd like|i would like) to|can i|could i|may i) see(?: {_IT})?(?: {_HOW})*"
     rf"|(?:put|play|draw|set|do) {_IT}(?: (?:up|out|through|down))?(?: {_HOW})* {_BOARD}(?: {_HOW})*"
-    rf"|play {_IT} (?:out|through)|{_BOARD}"
+    rf"|play {_IT} (?:out|through)(?: {_HOW})*|{_BOARD}"
     rf"|(?:what|how) (?:does|would|did) {_IT} look(?: like)?(?: {_HOW})*"
 )
 

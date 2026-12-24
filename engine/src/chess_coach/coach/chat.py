@@ -24,11 +24,14 @@ import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+import chess
+
 from chess_coach import harness, level, state, turns
 from chess_coach.coach import (
     again,
     board,
     direct,
+    explain,
     first,
     jev,
     lines,
@@ -129,10 +132,18 @@ def _ready(message: str, parsed: board.BoardState | None, session_id: str) -> di
     try:
         if parsed is not None:
             board.seat(parsed, session_id)
-        return first.ready_for(message, parsed, {board.key(b) for b in again.last_line(session_id)})
+        ready = first.ready_for(message, parsed, {board.key(b) for b in again.last_line(session_id)})
+        ready["first"] = [f for f in ready["first"] if not _gives_away(f, session_id)]
+        return ready
     except Exception:  # the coach has all the tools and can look by itself
         log.exception("could not tell what the question needs")
         return {"question": message, "first": [], "opening": "", "look_up": None}
+
+
+def _gives_away(one: first.First, session_id: str) -> bool:
+    """Whether it asks for the best move where they are still looking for it."""
+    fen = one.args.get("fen")
+    return one.args.get("move") == explain.BEST and fen is not None and board.is_solving(session_id, chess.Board(fen))
 
 
 def _run(one: first.First, session_id: str) -> tuple[dict, bool]:

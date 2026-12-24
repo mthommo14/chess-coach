@@ -307,12 +307,15 @@ def _here(parsed: practice.BoardState) -> chess.Board:
 def _about_the_position(message: str, parsed: practice.BoardState, seen: Collection[str]) -> list[First]:
     """What a question about the position on the board needs: the best move there and what follows it, or for "is this
     good?" the player's own move that led to it. `seen` are the positions of the line the last answer put on the board:
-    how one of those stands was told with it. Nothing while they are to find a move themselves."""
+    how one of those stands was told with it. "What do I play then?" over the line that punishes their move is asked
+    about the position before it. Nothing while they are to find a move themselves."""
     message = message.replace("\u2019", "'")
     comes_next, stands, good = (rule.search(message) for rule in (_COMES_NEXT, _STANDS, _IS_GOOD))
-    if not (comes_next or stands or good or _TO_PLAY.search(message)) or len(message.split()) > BRIEF:
+    to_play, better = _TO_PLAY.search(message), _BETTER.search(message)
+    instead = (to_play or better) and not comes_next and practice.shows_a_mistake(parsed)
+    if not (comes_next or stands or good or to_play or instead) or len(message.split()) > BRIEF:
         return []
-    here = _here(parsed)
+    here = parsed.path()[0] if instead else _here(parsed)
     if practice.asks_for_a_move(parsed) or practice.on_a_step(parsed) or here.is_game_over():
         return []
     if here.board_fen() == chess.STARTING_BOARD_FEN:

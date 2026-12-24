@@ -565,6 +565,12 @@ def on_a_step(parsed: BoardState) -> bool:
     return bool(parsed.walk and parsed.event_id and parsed.event_id.startswith(f"{parsed.walk}:"))
 
 
+def shows_a_mistake(parsed: BoardState) -> bool:
+    """Whether the line of the coach on the board is a bad move and what punishes it."""
+    event = state.get_board_event(parsed.event_id) if parsed.mode == "line" and parsed.event_id else None
+    return event is not None and any(arrow["tone"] == "bad" for arrow in event["arrows"])
+
+
 def asks_for_a_move(parsed: BoardState) -> bool:
     """Whether the position on screen asks the player for a move they have not found yet."""
     from chess_coach.coach import walks

@@ -187,6 +187,21 @@ def test_a_move_that_only_misses_something_comes_first_and_the_better_one_is_a_p
     assert the(pressed, "text_delta")["text"].startswith("5.Nxe5 is the best move.")
 
 
+def test_what_to_play_then_is_asked_about_the_position_before_the_mistake(chat_client):
+    FakeClient.script = [*text_block_events("The queen takes on g2 and then the rook."), result()]
+    events = chat(chat_client, "why is Nxf7 not good here?", after(TRAP))
+    for message in ("ah ok. what do i play then", "what should i have played"):
+        then = chat(chat_client, message, on_show(the(events, "board")), events[0][1]["session_id"])
+        assert [line(data)[0] for name, data in then if name == "board"] == ["Bxf7+"]
+
+
+def test_over_an_unsolved_puzzle_the_best_move_is_not_looked_up(chat_client):
+    FakeClient.script = [*text_block_events("Their knight takes the queen."), result()]
+    events = chat(chat_client, "why is that not good?", solving("h5e5"))
+    then = chat(chat_client, "what do i play then", on_show(the(events, "board")), events[0][1]["session_id"])
+    assert names(then) == ["session", "text_delta", "done"]
+
+
 def test_a_wrong_try_in_a_puzzle_is_on_the_board_and_the_answer_is_not(chat_client):
     FakeClient.script = [*text_block_events("Their knight takes the queen."), result()]
     sent = solving("h5e5")
@@ -260,6 +275,7 @@ def test_the_cheap_coach_shows_it_too(server, built):  # noqa: F811
         ("how does that look?", True),
         ("show me again", True),
         ("play it out", True),
+        ("can u play that out for me", True),
         ("show me the answer", False),
         ("show me the best move", False),
         ("show me a fork", False),
