@@ -10,6 +10,7 @@ import { openingName } from '../../shell/find';
 import { isComposing } from '../../shell/keymap';
 import { START_FEN } from '../../store/model';
 import { Blank, Btn, Failed, Field, IconBtn } from '../../ui';
+import { useStepOut } from '../out';
 import { Coming, Entries, Section } from '../Page';
 import { teachPress } from '../teach';
 import { EXAMPLES, foundWords } from './shelf';
@@ -24,11 +25,13 @@ interface Notes {
 }
 
 /** `children` is what the page has while nothing is looked up. */
-export function Finder({ finding, label, examples = false, children, ...notes }: Notes & {
+export function Finder({ finding, label, examples = false, onOut = null, children, ...notes }: Notes & {
   readonly finding: Finding;
   readonly label: string;
   /** Says in which words one can ask. */
   readonly examples?: boolean;
+  /** The step out of the page it stands on, which has no way back over its title. What is looked up is left before that. */
+  readonly onOut?: (() => void) | null;
   readonly children?: ReactNode;
 }) {
   const { words, answer, failed, type, again } = finding;
@@ -64,6 +67,7 @@ export function Finder({ finding, label, examples = false, children, ...notes }:
     write(typed);
     box.current?.focus();
   };
+  useStepOut(about ? () => put('') : onOut);
   return (
     <>
       <div ref={root} className="lookup">

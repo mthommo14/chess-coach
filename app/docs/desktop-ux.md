@@ -613,7 +613,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | Ctrl or Cmd J | The board alone, and everything as it was |
 | F2, Delete | On a thread or a hanging board: a new name, and delete or close, once for each press |
 | Shift Left, Shift Right | On a hanging board: hangs it one place on |
-| Escape | Out of what was entered last: a menu, the search, what is laid over the board, a page of the library |
+| Escape | One step out of what was entered last: a menu, the search, what is laid over the board, a place inside a page to where it was entered from, and the page (`library/out.ts`) |
 
 What a key does to the table is there at once, and what a pointer does travels.
 A press with the mouse on a button of the bar leaves the keyboard where it was, so a move can be typed right after "Take back".

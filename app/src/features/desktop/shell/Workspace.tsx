@@ -17,6 +17,7 @@ import { bringToTable } from '../drive/boards';
 import { Drivers } from '../drive/Drivers';
 import { keepFirstScreen } from '../early/keep';
 import { holdOf, planOf, type Lying } from '../geometry';
+import { stepOut } from '../library/out';
 import { HowMenu } from '../library/teach';
 import { useOver } from '../over';
 import { usePage } from '../page';
@@ -170,12 +171,13 @@ export function Workspace() {
     end: toEnd,
     type,
     turn: flip,
-    // Out of what was entered last: the list or the sheet over the board, what lies on the board, then the page.
+    // Out of what was entered last: the list or the sheet over the board, what lies on the board, then the page, from a
+    // place inside it to where it begins.
     leave: () => {
       if (listOver) setListed(false);
       else if (up) setRaised(false);
-      else if (library && wayBack(workspace.onShow()) === null) leaveLibrary();
-      else goBack();
+      else if (!library || wayBack(workspace.onShow()) !== null) goBack();
+      else if (!stepOut()) leaveLibrary();
     },
     list: byKey(toggleList),
     talk: byKey(() => toggleSheet('talk')),

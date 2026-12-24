@@ -136,7 +136,7 @@ function Browse({ book, error, topic: id, finding, onNote }: {
   return (
     <Page name={id === null ? 'Encyclopedia' : undefined} lead={id === null ? undefined : (topic?.title ?? 'A topic')}>
       {things.length > 0 ? under : null}
-      <Finder finding={finding} label={book ? `Search ${book.count} notes in your own words` : 'Search in your own words'} examples={id === null} entries={choices(found)} onPoint={see}>
+      <Finder finding={finding} label={book ? `Search ${book.count} notes in your own words` : 'Search in your own words'} examples={id === null} onOut={id === null ? null : () => visit('encyclopedia')} entries={choices(found)} onPoint={see}>
         {!ready && !error ? (
           <Coming what="entries" count={10} label={id === null ? 'Loading the encyclopedia' : 'Loading the topic'} />
         ) : !book ? (
