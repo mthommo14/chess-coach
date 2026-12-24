@@ -1,0 +1,736 @@
+/* The talk with the coach, set like a page of a chess book: words in one column, small printed diagrams among them, and
+   moves in ballpoint. Then the text box under it, with the answers to press (coach/). sheet.css has what the two lie in,
+   page.css the sheet and its head, pull.css what a phone has instead of that. */
+
+/* ---------- the column ---------- */
+
+.talk {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 20px 28px;
+  container: talk / inline-size;
+}
+/* Under the head of the sheet there is room enough already. */
+.sheet > .head + .middle .talk {
+  padding-top: 8px;
+}
+/* On a sheet that is pulled wide a line still holds 62 to 72 letters, which is as far as an eye goes back without losing it. */
+.talk > li {
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+  scroll-margin: 16px 0 28px;
+  border-radius: var(--r-row);
+}
+.talk > li:focus-visible {
+  outline-offset: 6px;
+}
+/* The parts of one answer lie as close as its paragraphs, and between two answers there is a pause. */
+.talk > li + li {
+  margin-top: 14px;
+}
+.talk > li + li[data-starts] {
+  margin-top: 26px;
+}
+.talk > li > * + * {
+  margin-top: 12px;
+}
+
+/* ---------- a question ---------- */
+
+.talk > .me > .asks {
+  width: fit-content;
+  max-width: 86%;
+  margin-left: auto;
+  padding: 8px 14px;
+  border-radius: var(--r-box);
+  background: var(--sunk);
+  color: var(--ink);
+  white-space: pre-wrap;
+  text-wrap: pretty;
+}
+.me .move {
+  margin: 0;
+  padding: 0;
+}
+/* A long message of the player's own, such as a pasted game. */
+.asks > .long {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+.asks > button {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font: var(--t-ui);
+}
+/* Where a talk goes on after a night. */
+.day {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.day::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.talk > .me > .day + .asks {
+  margin-top: 16px;
+}
+
+/* ---------- the words ---------- */
+
+.aside {
+  color: var(--ink-3);
+}
+.words > * + * {
+  margin-top: 12px;
+}
+.words > h3 {
+  margin-top: 22px;
+}
+.words > h3:first-child {
+  margin-top: 0;
+}
+.words > h3 + * {
+  margin-top: 6px;
+}
+.words strong {
+  font-weight: 640;
+}
+.words em {
+  font-weight: 560;
+}
+.words a {
+  text-decoration: underline;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 3px;
+}
+.words :is(ul, ol) {
+  display: grid;
+  gap: 7px;
+  padding-left: 20px;
+}
+.words ul {
+  list-style: disc;
+}
+.words ol {
+  list-style: decimal;
+}
+.words li {
+  padding-left: 2px;
+}
+.words li::marker {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.words li > :is(ul, ol) {
+  margin-top: 7px;
+}
+/* The browser's own way to keep a last word from standing alone makes the lines before it short. */
+.words :is(p, li) {
+  text-wrap: wrap;
+}
+.words blockquote {
+  padding-left: 14px;
+  box-shadow: inset 2px 0 var(--line);
+  color: var(--ink-2);
+}
+.words code {
+  font: inherit;
+  font-weight: 560;
+}
+.words hr {
+  height: 1px;
+  border: 0;
+  background: var(--line);
+}
+.code {
+  display: flex;
+  align-items: flex-start;
+  border-radius: var(--r-row);
+  background: var(--sunk);
+}
+.code pre {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0 10px 14px;
+  font: 13px/20px ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.code .btn {
+  flex: none;
+  min-width: 72px;
+  height: 32px;
+  margin: 4px;
+}
+
+/* A move is written with the ballpoint, as on the scoresheet. Its ground comes with the pointer, and is full while it is
+   on the board. A comma right after it is still to be read then. */
+.talk button.move {
+  margin: 0 0 0 -2px;
+  padding: 1px 2px;
+  background: none;
+  line-height: 20px;
+  font-weight: 580;
+}
+.talk button.move[aria-current] {
+  background: var(--pen);
+}
+.score-of {
+  font-weight: 580;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.score-of.good {
+  color: var(--ok);
+}
+.score-of.bad {
+  color: var(--red);
+}
+
+/* A table has no lines: every second row lies on a band. */
+.words .table {
+  overflow-x: auto;
+  border-radius: var(--r-row);
+}
+.words table {
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font: var(--t-small);
+}
+.words :is(th, td) {
+  padding: 7px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.words th {
+  padding-block: 0 5px;
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.words tbody tr:nth-child(odd) > td {
+  background: var(--sunk);
+}
+.words td:first-child {
+  border-radius: var(--r-row) 0 0 var(--r-row);
+}
+.words td:last-child {
+  border-radius: 0 var(--r-row) var(--r-row) 0;
+}
+.words td:only-child {
+  border-radius: var(--r-row);
+}
+/* A cell that is a grade has its colour, the same as on the scoresheet. */
+.words td[data-grade] {
+  color: var(--ok);
+  font-weight: 580;
+}
+.words td[data-grade='brilliant'] {
+  color: var(--brilliant);
+}
+.words td[data-grade='inaccuracy'] {
+  color: var(--inaccuracy);
+}
+.words td[data-grade='mistake'] {
+  color: var(--mistake);
+}
+.words td[data-grade='blunder'] {
+  color: var(--red);
+}
+
+/* A word of an answer that is being written. Words that were there when the talk was opened do not fade in: `data-live`
+   comes a frame later (coach/following.ts). A table comes as it is. */
+.talk[data-live] :is(.fresh, .plate) {
+  transition: opacity var(--fade);
+}
+@starting-style {
+  .talk[data-live] :is(:not(td, th, code) > .fresh, .plate) {
+    opacity: 0;
+  }
+}
+
+/* ---------- a printed diagram ---------- */
+
+/* Dark squares hatched in the wood's own ink, on paper with a breath of that wood. In the dark it is a card that lies there. */
+.diagram {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--r-mark);
+}
+.print-paper {
+  fill: color-mix(in oklab, var(--sq-light) 55%, var(--sheet));
+}
+[data-theme='dark'] .print-paper {
+  fill: var(--sq-light);
+}
+.print-ink {
+  fill: var(--lip);
+  opacity: 0.68;
+}
+.print-mark {
+  fill: var(--last-light);
+}
+.print-arrow {
+  --tone: var(--look);
+  fill: var(--tone);
+  opacity: 0.85;
+}
+.print-arrow.better {
+  --tone: var(--better);
+}
+.print-arrow.threat {
+  --tone: var(--threat);
+}
+.spot {
+  display: block;
+  border-radius: var(--r-mark);
+  transition: scale var(--tap) var(--out);
+}
+.spot:active {
+  scale: 0.98;
+}
+/* The one that is on the board now. */
+.now .spot,
+.spot:focus-visible {
+  outline: 0;
+  box-shadow:
+    0 0 0 3px var(--sheet),
+    0 0 0 5px var(--pen);
+}
+
+/* A demonstration: the diagram, and beside it what it shows and its moves. */
+.plate {
+  display: grid;
+  grid-template-columns: round(down, clamp(136px, 42cqi, 216px), 8px) minmax(0, 1fr);
+  column-gap: 18px;
+  align-items: start;
+  margin-block: 4px;
+}
+.talk > li > .plate + *,
+.talk > li > * + .plate {
+  margin-top: 16px;
+}
+.plate-says {
+  margin-top: -4px;
+}
+.plate-says > .words {
+  font: var(--t-ui);
+  font-weight: 600;
+  text-wrap: balance;
+}
+/* Its moves stand as on the scoresheet: the numbers quiet, and room for the ground of each. */
+.plate-line {
+  margin: 6px 0 0 -4px;
+  font: var(--t-move);
+  line-height: 26px;
+}
+.plate-move {
+  white-space: nowrap;
+}
+.plate-move > i {
+  padding-inline: 4px 1px;
+  color: var(--ink-3);
+  font-style: normal;
+  font-weight: 450;
+}
+.talk .plate-move > button.move {
+  margin: 0;
+  padding: 1px 4px;
+}
+.plate-says > .btn {
+  margin: 4px 0 0 -12px;
+}
+
+/* A moment of a game, at the side of what is said of it. */
+.beside {
+  display: flow-root;
+}
+.beside > .spot {
+  float: right;
+  width: 96px;
+  margin: 4px 0 6px 18px;
+}
+@container talk (min-width: 480px) {
+  .beside > .spot {
+    width: 128px;
+    margin-left: 24px;
+  }
+}
+.beside > .spot + * {
+  margin-top: 0;
+}
+/* A box has its own ground, which a picture beside it does not cut. */
+.beside > :is(.rows, .under) {
+  clear: both;
+}
+
+/* The print on its way to the board, over everything but what is open. Under it the board has the position already. */
+.flying {
+  position: absolute;
+  z-index: 45;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  border-radius: var(--r-mini);
+  background: conic-gradient(var(--sq-dark) 25%, var(--sq-light) 0 50%, var(--sq-dark) 0 75%, var(--sq-light) 0) 0 0 / 25% 25%;
+  box-shadow: var(--shadow-held);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.flying > .diagram {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+}
+/* The board as it was, until the print has come. */
+.as-it-was {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* ---------- around the words ---------- */
+
+/* What it is doing, in the place where its words will be. */
+.doing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-3);
+}
+.doing > .lasts {
+  font: var(--t-small);
+  font-variant-numeric: tabular-nums;
+}
+/* One side of a game between AIs, over its move. */
+.speaker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.speaker > span + span {
+  margin-left: auto;
+}
+.talk > li > .speaker + * {
+  margin-top: 2px;
+}
+.talk .rows {
+  margin-inline: -10px;
+}
+.talk .made {
+  width: auto;
+  margin: 6px -10px -2px;
+}
+/* What an answer was made from, and whether it helped: one quiet line in the pause after it. */
+.talk > li > .under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  min-height: 20px;
+  margin-block: 8px -12px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.under > .heard {
+  display: contents;
+}
+.under button:not(.btn, [role]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  border-radius: var(--r-mark);
+  font: var(--t-small);
+  line-height: 20px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+/* As high for a finger as any other button. */
+@media (pointer: coarse) {
+  .under button:not(.btn, [role]) {
+    margin-block: -12px;
+    padding-block: 12px;
+  }
+  /* Their words can stand under what they said, and each keeps a part of the room between them. */
+  .talk > li > .under {
+    row-gap: 24px;
+  }
+}
+.heard > .menu + button {
+  color: var(--ink-2);
+}
+.under form {
+  flex-basis: 100%;
+  margin-top: 6px;
+  color: var(--ink);
+  scroll-margin: 12px;
+}
+.looked .icon {
+  transition: rotate var(--quick) var(--out);
+}
+.looked[aria-expanded='true'] .icon {
+  rotate: 90deg;
+}
+.looked-at {
+  flex-basis: 100%;
+  order: 1;
+  padding: 6px 0 2px;
+}
+.looked-at > li {
+  padding: 2px 0;
+}
+
+/* Back to the newest words. While it is there the last lines fade out behind it, so that it covers none that can be read. */
+.newest {
+  position: absolute;
+  right: 0;
+  bottom: 6px;
+  left: 0;
+  width: 40px;
+  margin-inline: auto;
+  border-radius: 50%;
+  background: var(--sheet);
+  box-shadow: var(--shadow-sheet);
+  animation: arrive var(--quick) var(--out);
+}
+.scroll:has(~ .newest) {
+  mask-image: linear-gradient(#000 calc(100% - 76px), transparent calc(100% - 26px));
+}
+
+/* ---------- the text box, with the answers on top ---------- */
+
+.foot {
+  flex: none;
+  padding: 0 12px 12px;
+}
+.foot > .box {
+  max-width: 592px;
+  margin-inline: auto;
+}
+/* What stands between the player and an answer. */
+.heed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  font: var(--t-ui);
+}
+.heed > span {
+  flex: 1;
+}
+.answers {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--move) var(--out);
+}
+/* The answer that was pressed can be seen for a moment first. */
+.answers.gone {
+  grid-template-rows: 0fr;
+  transition-delay: 120ms;
+}
+@starting-style {
+  .answers {
+    grid-template-rows: 0fr;
+  }
+}
+.answers > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.ask {
+  padding: 12px 8px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.ask > h3 {
+  padding: 0 8px 6px;
+  font: var(--t-ui);
+}
+.ask > .again {
+  display: none;
+}
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: var(--r-control);
+  font: var(--t-ui);
+}
+.opt small {
+  display: block;
+  color: var(--ink-3);
+}
+.opt kbd {
+  background: var(--sunk);
+  color: var(--ink-2);
+}
+.opt:focus-visible {
+  outline-offset: -2px;
+}
+.opt.pressed {
+  background: var(--pen-2);
+}
+.opt.pressed small {
+  color: var(--ink-2);
+}
+.type {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 6px 6px 8px;
+}
+.type textarea {
+  flex: 1;
+  height: 36px;
+  max-height: 144px;
+  padding: 7px 6px;
+  overflow-y: auto;
+  line-height: 22px;
+  resize: none;
+}
+/* The box around it shows the focus. */
+.type textarea:focus-visible {
+  outline: 0;
+}
+.type > .ib {
+  border-radius: 50%;
+}
+.send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 1px;
+  border-radius: 50%;
+  background: var(--key);
+  color: var(--on-key);
+  transition: transform var(--quick) var(--out);
+}
+.send:active {
+  transform: scale(0.94);
+}
+.send i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+/* ---------- pointed at ---------- */
+
+@media (hover: hover) {
+  .talk button.move:not([aria-current]):hover {
+    background: var(--pen-2);
+  }
+  /* Under an older answer it shows itself to whoever is there. */
+  .say:not(:last-child, :hover, :focus-within) > .under:not(:has(> .said)) {
+    opacity: 0;
+  }
+  .under button:not(.btn, [role]):hover,
+  .asks > button:hover {
+    color: var(--ink);
+  }
+  .opt:hover {
+    background: var(--pen-2);
+  }
+  .opt:hover small {
+    color: var(--ink-2);
+  }
+  .words a:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* ---------- on a phone ---------- */
+
+.app:not([data-hold='table']) {
+  & .talk {
+    padding: 12px 16px 20px;
+  }
+  & .talk > li + li[data-starts] {
+    margin-top: 22px;
+  }
+  & .foot {
+    padding: 0 8px 8px;
+  }
+  /* The answers stand two beside each other, so that more of what the coach said last can be read. */
+  & .ask {
+    padding: 8px 8px 4px;
+  }
+  & .opts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 4px;
+  }
+  & .opts > .opt:only-child {
+    grid-column: 1 / -1;
+  }
+  & .opt {
+    min-height: 44px;
+  }
+  & .type textarea {
+    height: 44px;
+    padding: 11px 6px;
+  }
+  & .send {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+  & .newest {
+    width: 44px;
+  }
+}
+/* Where it is low the answers can be scrolled, and what is asked stands over them once more. */
+@media (max-height: 640px) {
+  .app:not([data-hold='table']) {
+    & .foot {
+      display: flex;
+      flex: 0 1 auto;
+      min-height: 0;
+    }
+    & .foot > .box {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-width: 0;
+    }
+    & .answers {
+      min-height: 0;
+    }
+    & .ask {
+      max-height: 100%;
+      overflow-y: auto;
+    }
+    & .ask > h3 {
+      padding-bottom: 0;
+    }
+    & .ask > .again {
+      display: block;
+    }
+    & .opt {
+      padding: 4px 8px;
+      font: var(--t-small);
+      font-weight: 540;
+    }
+  }
+}

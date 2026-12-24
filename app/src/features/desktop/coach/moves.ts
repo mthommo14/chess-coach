@@ -57,7 +57,7 @@ const START: KnownLine = { start: START_FEN, moves: [] };
 
 /** The positions of a line, from its start on, as far as its moves are legal. A line is played through once. */
 const positions = new WeakMap<KnownLine, readonly string[]>();
-function positionsOf(line: KnownLine): readonly string[] {
+export function positionsOf(line: KnownLine): readonly string[] {
   const known = positions.get(line);
   if (known) return known;
   const fens = [line.start];
@@ -73,6 +73,9 @@ function positionsOf(line: KnownLine): readonly string[] {
   positions.set(line, fens);
   return fens;
 }
+
+/** The position a line ends in. */
+export const endOfLine = (line: KnownLine): string => positionsOf(line).at(-1)!;
 
 /** Where the pieces stand and whose move it is. */
 const standing = (fen: string) => fen.split(' ', 2).join(' ');

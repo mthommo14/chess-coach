@@ -32,7 +32,8 @@ export function showName(show: Show, at = show.at): string | null {
   return step ? moveName(at === 1 ? show.start : show.steps[at - 2]!.fen, step.san) : null;
 }
 
-const ends = (uci: string): LastMove => ({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
+/** The two squares of a move. */
+export const ends = (uci: string): LastMove => ({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
 
 const before = (board: Board): PlayedMove | null => board.line.moves[board.line.cursor - 1] ?? null;
 

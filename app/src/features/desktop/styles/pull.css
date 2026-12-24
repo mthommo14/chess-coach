@@ -185,14 +185,17 @@
 
 /* ---------- back to the newest words ---------- */
 
-/* Half on what is under it, where the words fade out, it covers next to nothing of them. */
-.app[data-hold='phone'] > .sheet > .middle > .newest {
+/* While the sheet is low there are too few lines for them to fade out behind it (talk.css). Half on what is under it, at
+   the side, it covers next to nothing of them. */
+.app[data-hold='phone'] > .sheet:not([data-up]) > .middle > .newest {
+  right: 10px;
   bottom: -20px;
+  left: auto;
   z-index: 1;
   background: none;
   box-shadow: none;
 }
-.app[data-hold='phone'] > .sheet > .middle > .newest::before {
+.app[data-hold='phone'] > .sheet:not([data-up]) > .middle > .newest::before {
   content: '';
   position: absolute;
   z-index: -1;

@@ -23,7 +23,7 @@ export interface Branch {
 }
 
 /** The number of the move after this position, counted in half moves from the first. */
-function halfOf(fen: string): number {
+export function halfOf(fen: string): number {
   const fields = fen.split(' ');
   return (Number(fields[5]) || 1) * 2 + (fields[1] === 'b' ? 1 : 0);
 }

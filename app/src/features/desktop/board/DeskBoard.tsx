@@ -34,6 +34,8 @@ export interface DeskBoardProps {
   readonly lastMove?: { readonly from: string; readonly to: string } | null;
   /** The moves that the player goes along: while they are the same, another position is a step. Null when others move. */
   readonly course?: object | null;
+  /** What it shows is there only for as long as somebody points at a move in a text (glimpse.ts). It comes and goes without a sound. */
+  readonly glimpse?: boolean;
   /** The pieces of the side to move can be moved. */
   readonly interactive: boolean;
   /** The square of a piece that is in the hand when the board appears, to show somebody new what a press does. */
@@ -97,7 +99,7 @@ export function DeskBoard(props: DeskBoardProps) {
   const { fen, orientation, size, interactive, onMove, lastMove: last = null } = props;
   const cell = size / 8;
 
-  const { course = null, solved = false, refused = 0 } = props;
+  const { course = null, solved = false, refused = 0, glimpse = false } = props;
   const [track, setTrack] = useState(() => follow(null, fen, orientation, size, null, false));
   // Each of these belongs to one position.
   const [picked, setPicked] = useState<Picked | null>(fen && props.start ? { fen, square: props.start, ahead: false } : null);
@@ -112,15 +114,23 @@ export function DeskBoard(props: DeskBoardProps) {
   const [live, setLive] = useState<Stroke | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const [status, setStatus] = useState('');
-  const [was, setWas] = useState({ course, solved, refused });
+  const [was, setWas] = useState({ course, solved, refused, glimpse });
+  /** The last change was a glimpse that came or went. */
+  const [glimpsed, setGlimpsed] = useState(false);
   /** For who does not see the board. The same words are said again when they are so again. */
   const say = (words: string) => setStatus((now) => (now === words ? `${words}\u00a0` : words));
 
   let shown = track;
   if (track.fen !== fen || track.orientation !== orientation || track.size !== size) {
-    shown = follow(track, fen, orientation, size, tried, course !== null && course === was.course);
+    const passing = glimpse || was.glimpse;
+    shown = follow(track, fen, orientation, size, tried, passing || (course !== null && course === was.course));
     setTrack(shown);
-    if (track.fen !== fen) {
+    if (glimpsed !== passing) setGlimpsed(passing);
+    if (passing) {
+      // What is in the hand is there again when nobody points any more, and only what is over is not shown once more.
+      if (won) setWon(null);
+      if (miss) setMiss(null);
+    } else if (track.fen !== fen) {
       // What was in the hand is not in it again when the same position comes back.
       if (picked && !(picked.ahead && fen && isNext(picked.fen, fen))) setPicked(null);
       if (promotion) setPromotion(null);
@@ -129,8 +139,8 @@ export function DeskBoard(props: DeskBoardProps) {
       if (miss) setMiss(null);
     }
   }
-  if (was.course !== course || was.solved !== solved || was.refused !== refused) {
-    setWas({ course, solved, refused });
+  if (was.course !== course || was.solved !== solved || was.refused !== refused || was.glimpse !== glimpse) {
+    setWas({ course, solved, refused, glimpse });
     if (was.solved !== solved) setWon(solved && shown.glide ? fen : null);
     if (was.refused !== refused) {
       // Asking for the answer counts like a wrong move, and then no piece comes back.
@@ -139,7 +149,7 @@ export function DeskBoard(props: DeskBoardProps) {
     }
   }
 
-  const next = lined && fen ? aheadNow(lined, fen) : 'wait';
+  const next = lined && fen && !glimpse ? aheadNow(lined, fen) : 'wait';
   if (fen && next !== 'wait') {
     setLined(null);
     if (next !== 'drop') {
@@ -429,7 +439,7 @@ export function DeskBoard(props: DeskBoardProps) {
     const leafing = isLeafing(shown.way, now - changed.current);
     board.toggleAttribute('data-leaf', leafing);
     changed.current = now;
-    if (!shown.fen || !shown.glide) return;
+    if (!shown.fen || !shown.glide || glimpsed) return;
     const sound = won === shown.fen ? 'solved' : soundOf(shown.fen, shown.takes);
     // To ask the page for a time makes it work out every style at once: not between two frames of a held key.
     playSound(sound, leafing ? 0 : msOf(board, '--glide'));

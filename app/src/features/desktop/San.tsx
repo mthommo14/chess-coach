@@ -1,6 +1,6 @@
 // A move as a chess book prints it: a little piece in place of its letter. The letter is still in the page, unseen, so
 // what is copied is "Nf3", and a screen reader gets "knight f3".
-import type { ReactNode } from 'react';
+import type { FocusEvent, PointerEvent, ReactNode } from 'react';
 
 import { useAppearance } from './appearance';
 import { FIGURINE_BOX, FIGURINES } from './board/pieceArt';
@@ -32,7 +32,7 @@ export function Notation({ san }: { readonly san: string }) {
 }
 
 /** A move. With `onPress` it is a button that shows the position after it. */
-export function San({ san, number = '', className = 'move', current = false, onPress, stop, children }: {
+export function San({ san, number = '', className = 'move', current = false, onPress, onPoint, stop, children }: {
   readonly san: string;
   /** "5." or "5..." before it. */
   readonly number?: string;
@@ -41,6 +41,8 @@ export function San({ san, number = '', className = 'move', current = false, onP
   /** The move on the board. */
   readonly current?: boolean;
   readonly onPress?: () => void;
+  /** Somebody has come to it, with the pointer or with a key, and null when they have left it. A finger only presses. */
+  readonly onPoint?: (how: 'pointer' | 'key' | null) => void;
   /** Its place in a list that is one stop of the Tab key, from `useStops`. */
   readonly stop?: { readonly 'data-stop': number; readonly tabIndex: number };
   /** After the move: a grade. */
@@ -55,8 +57,18 @@ export function San({ san, number = '', className = 'move', current = false, onP
   );
   const said = `${number ? `${number} ` : ''}${sayMove(san)}`;
   if (onPress) {
+    const point = onPoint && {
+      onPointerEnter: ({ pointerType }: PointerEvent) => {
+        if (pointerType !== 'touch') onPoint('pointer');
+      },
+      onPointerLeave: () => onPoint(null),
+      onFocus: ({ currentTarget }: FocusEvent) => {
+        if (currentTarget.matches(':focus-visible')) onPoint('key');
+      },
+      onBlur: () => onPoint(null),
+    };
     return (
-      <button type="button" className={className} aria-label={said} aria-current={current || undefined} onClick={onPress} {...stop}>
+      <button type="button" className={className} aria-label={said} aria-current={current || undefined} onClick={onPress} {...point} {...stop}>
         {signs}
       </button>
     );

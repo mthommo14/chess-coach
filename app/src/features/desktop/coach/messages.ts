@@ -18,10 +18,12 @@ export type Spot =
 
 export type Made = { readonly kind: 'set'; readonly set: PuzzleSetSummary } | { readonly kind: 'lesson'; readonly lesson: LessonSummary };
 
-/** One row: the picture at the left, and what stands beside it, in order. */
+/** One row: the position it is about, and what is said of it, in order. */
 export interface Row {
   readonly id: string;
   readonly spot: Spot | null;
+  /** The board came after these words, and stands under them. */
+  readonly ends?: boolean;
   readonly parts: readonly (string | Made)[];
 }
 
@@ -84,8 +86,8 @@ function doingOf({ parts, status }: AssistantItem, { stopping = false, about = n
   return last.kind === 'tool' && last.status === 'ok' && last.summary && !DOES.has(last.name) ? last.summary : 'Finding the words';
 }
 
-/** What a row about a board says when the coach put it up without a word. */
-const captionOf = (event: BoardEvent) => event.prompt ?? event.caption;
+/** What stands beside a board of the coach, and what a row says when the coach put one up without a word. */
+export const captionOf = (event: BoardEvent) => event.prompt ?? event.caption;
 
 /** Each board begins a row of its own, with the words that come after it. */
 function rowsOf(item: AssistantItem): readonly Row[] {
@@ -113,7 +115,7 @@ function rowsOf(item: AssistantItem): readonly Row[] {
     const before = done.at(-1);
     // A board that ends the words before it is the one they are about.
     if (one.spot?.kind !== 'event' || one.parts.length > 0) done.push(one);
-    else if (before && before.spot === null) done[done.length - 1] = { ...before, spot: one.spot };
+    else if (before && before.spot === null) done[done.length - 1] = { ...before, spot: one.spot, ends: true };
     else done.push({ ...one, parts: [captionOf(one.spot.event)] });
   }
   return done;

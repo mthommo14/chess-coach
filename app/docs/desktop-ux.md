@@ -182,6 +182,24 @@ At most one thing at a time, and only on the board on show: a demonstration, the
 - A message at the foot that is about one thread, such as "You gave up" with its Undo, is only seen in that thread, and Ctrl Z does nothing for it elsewhere (`toast.ts`).
 - How strong Stockfish plays is said by how often it blunders, as measured in `engine/README.md`, and never by the number of a step alone.
 
+The talk is set like a page of a chess book (`styles/talk.css`).
+
+- The words run over the whole column and there is no picture of the coach beside them.
+  On a sheet that is pulled wide the column stops at 560, where a line holds 62 to 72 letters.
+- What the player asked stands at the right on a quiet ground, and that is the only sign of who speaks.
+- Where the coach shows a position, a printed diagram stands in the words: dark squares hatched, as books have them, with the squares of the last move in yellow (`coach/Diagram.tsx`, `coach/printed.ts`).
+  It has everything from what the message holds already, and the model is asked for nothing more.
+  Beside it are its caption, its moves and "Play it".
+  What the app says about a moment of a game has a smaller one at its side.
+- A diagram that is pressed flies to the board and turns into it on the way (`coach/fly.ts`).
+  The board has the position from the first moment, so nothing waits for the flight, and any key or press ends it.
+- Moves in the words are ballpoint blue, and the one on the board is filled.
+  While somebody points at one the board shows it, without a sound and without changing anything, and goes back when they leave it (`board/glimpse.ts`).
+  A press keeps it there.
+- A number of Stockfish's has the colour of good or bad news for the player, and says in words what it means when one points at it (`coach/scores.ts`).
+- What the coach looked at stands under its answer, beside "Did this help?", so that an answer begins with its words.
+- Where a talk goes on after a night the day stands over the question (`coach/days.ts`).
+
 The talk follows what is new, or the reader has released it (`coach/follow.ts` has the rules, `coach/following.ts` the page).
 
 - What was sent stands near the top, and its answer grows under it.

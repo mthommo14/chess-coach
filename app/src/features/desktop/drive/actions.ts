@@ -656,6 +656,13 @@ export const showMiss = () => {
 /** What the coach put on the board, once more. */
 export const showEvent = (event: BoardEvent) => change((board) => laidOver(board, event, plays()));
 
+/** The same, standing still after so many of its moves. A question of the coach's has nothing to stand in the middle of. */
+export const showEventAt = (event: BoardEvent, at: number) =>
+  change((board) => {
+    const over = laidOver(board, event, false);
+    return over.show ? go(over, at) : over;
+  });
+
 /** The position after a move in the words, laid over the board. `at` is how many of the moves are played. */
 export const showMoves = (start: string, moves: readonly Pick<LineMove, 'uci' | 'san'>[], at: number) =>
   change((board) => {

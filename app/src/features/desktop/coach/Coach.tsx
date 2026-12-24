@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { useAppearance, wornColor } from '../appearance';
-import { askAgain, deleteThread, goBack, goTo, hear, openLesson, openPuzzleAt, openSet, renameThread, showBoard, showEvent, showMoves } from '../drive/actions';
+import { askAgain, deleteThread, goBack, goTo, hear, openLesson, openPuzzleAt, openSet, renameThread, showBoard, showEvent, showEventAt, showMoves } from '../drive/actions';
 import type { Hold, SideOf } from '../geometry';
 import { Icon } from '../Icon';
 import { ErrorBoundary } from '../shell/ErrorBoundary';
@@ -24,6 +24,7 @@ import { Failed, MenuBtn, Skeleton } from '../ui';
 import { Composer } from './Composer';
 import { useKnown, useWaits } from './known';
 import { entriesOf, type Spot } from './messages';
+import { pointIn } from './printed';
 import { Pull } from './Pull';
 import { Scoresheet } from './Scoresheet';
 import { Start } from './Start';
@@ -95,7 +96,7 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
         </SheetHead>
       )}
       <div className="middle">
-        <ErrorBoundary key={thread.id}>
+        <ErrorBoundary key={`${thread.id} ${inPlace}`}>
           {inPlace ? <Scoresheet /> : <Conversation thread={thread} />}
         </ErrorBoundary>
       </div>
@@ -166,7 +167,7 @@ function isOnBoard(board: Board, about: Board, spot: Spot): boolean {
 function put(thread: Thread, about: Board, spot: Spot) {
   if (spot.kind === 'event') {
     const lesson = thread.boards.find((board) => lessonStep(board) === spot.event.id);
-    if (!lesson) return showEvent(spot.event);
+    if (!lesson) return showEventAt(spot.event, pointIn(spot.event));
     showBoard(lesson.id);
     // The step of the lesson lies under whatever is laid over it.
     return goBack();
@@ -190,6 +191,9 @@ function Conversation({ thread }: { readonly thread: Thread }) {
   const hands: Hands = {
     show: (spot) => put(thread, about, spot),
     play: ({ start, moves }) => showMoves(start, moves, moves.length),
+    stand: showEventAt,
+    replay: showEvent,
+    side: about.side,
     openSet,
     openLesson,
     again: askAgain,

@@ -12,6 +12,7 @@ import './pill.css';
 import './leaf.css';
 import './side.css';
 import './sheet.css';
+import './talk.css';
 import './score.css';
 import './first.css';
 import './sign-in.css';
