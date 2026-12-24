@@ -22,6 +22,7 @@ import { useThread, workspace } from '../store/workspace';
 import { alongOf } from '../take/away';
 import { Failed, MenuBtn, Skeleton } from '../ui';
 import { Composer } from './Composer';
+import { boardLines } from './context';
 import { useKnown, useWaits } from './known';
 import { entriesOf, type Spot } from './messages';
 import { pointIn } from './printed';
@@ -145,10 +146,9 @@ function Tabs({ moves, onMoves }: { readonly moves: boolean; readonly onMoves: (
   );
 }
 
-/** What goes on at the board. The pill of a phone has only room for a move. */
+/** How the board stands. The pill of a phone has only room for a move, and for what goes away again. */
 function Aside() {
-  const { words, refused } = useSays();
-  if (refused !== null) return <span className="says refused">{refused}</span>;
+  const { words } = useSays();
   return <span className="says clip">{words.kind === 'words' ? words.text : ''}</span>;
 }
 
@@ -192,7 +192,7 @@ const HANDS: Omit<Hands, 'side'> = {
 };
 
 function Conversation({ thread }: { readonly thread: Thread }) {
-  const { chat, words, boards } = thread;
+  const { chat, words, boards, active } = thread;
   const color = wornColor(useAppearance(), thread.color);
   const board = boardOf(thread);
   const about = toldBoard(thread);
@@ -203,8 +203,7 @@ function Conversation({ thread }: { readonly thread: Thread }) {
   if (words === 'failed') return <div className="scroll"><div className="talk"><Failed onRetry={() => void readWords(thread.id)}>The words of this thread did not come.</Failed></div></div>;
   if (words !== 'here' && chat.items.length === 0 && chat.sessionId !== null) return <div className="scroll"><div className="talk"><Skeleton label="Reading the talk" lines={4} /></div></div>;
   const hands: Hands = { ...HANDS, side: about.side };
-  // The board on show first: a move without a number is most likely one of its own.
-  const lines = [board, ...boards.filter((one) => one !== board)].map(({ line }) => line);
+  const lines = boardLines({ boards, active });
   const stands = standsOf(about, known);
   const entries = entriesOf(chat.items, toldOf(about, known, chat.items), stands);
   if (entries.length === 0 && waits) return <div className="scroll"><div className="talk"><Skeleton label="Looking at it" /></div></div>;
