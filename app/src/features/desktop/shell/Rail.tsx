@@ -157,7 +157,8 @@ function useMenu(hover: Hover) {
     },
     more: (id: string, where: Parameters<MenuHandle['open']>[0]) => {
       setOf(id);
-      menu.current?.open(where);
+      // Under all that is said of the board, which is more than its edge while it is down.
+      menu.current?.open((where instanceof Element && where.querySelector('.whole-name')) || where);
     },
   };
 }

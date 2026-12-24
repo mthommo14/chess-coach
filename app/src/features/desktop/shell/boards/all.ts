@@ -85,15 +85,18 @@ export function spreadOf({ frame, hold, threads, large }: { readonly frame: Fram
   const left = Math.round((frame.width - wide(cols)) / 2);
 
   const groups: Group[] = [];
-  /** Lays the boards of a thread from this column on, each of them over so many columns. Gives back where they end. */
-  const lay = ({ id, boards }: Thread, col: number, y: number, over: number): number => {
+  /**
+   * Lays the boards of a thread from this column on, each of them over so many columns. Its name is as wide as they are, or
+   * over so many columns. Gives back where they end.
+   */
+  const lay = ({ id, boards }: Thread, col: number, y: number, over: number, named?: number): number => {
     const inRow = Math.floor((cols - col) / over);
     const w = wide(over);
     const x = left + col * (one + gap);
     const first = y + HEAD + UNDER_HEAD;
     groups.push({
       id,
-      head: { x, y, w: wide(over * Math.min(inRow, boards.length)), h: HEAD },
+      head: { x, y, w: wide(named ?? over * Math.min(inRow, boards.length)), h: HEAD },
       spots: boards.map((board, index) => ({ id: board.id, thread: id, x: x + (index % inRow) * (w + gap), y: first + Math.floor(index / inRow) * (w + LIP + gap), w })),
     });
     return first + Math.ceil(boards.length / inRow) * (w + LIP + gap) - gap;
@@ -111,7 +114,8 @@ export function spreadOf({ frame, hold, threads, large }: { readonly frame: Fram
     const count = thread.boards.length;
     if (thread.id === large) {
       const isLarge = hold === 'table' && count * 2 <= cols && wide(2) <= frame.height * LARGE_SHARE;
-      bottom = lay(thread, 0, y, isLarge ? 2 : 1);
+      // Where nothing lies beside it the name has the whole row.
+      bottom = isLarge ? lay(thread, 0, y, 2) : lay(thread, 0, y, 1, cols);
       from = isLarge ? count * 2 : cols;
       col = from;
       beside = ROWS_BESIDE - 1;

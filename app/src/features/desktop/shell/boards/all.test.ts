@@ -37,6 +37,12 @@ test('its boards are like the others where large ones would leave none of those 
   expect(of(spread(1440, 900, [3, 1], null), 't0')[0]!.w).toBe(168);
 });
 
+test('the name of the open thread has the whole row where nothing lies beside it, as on a phone', () => {
+  const { groups } = spread(390, 844, [1, 1]);
+  expect(groups.map(({ head }) => head.w)).toEqual([352, 168]);
+  expect(spread(1440, 900, [1, 1]).groups[0]!.head.w).toBe(360);
+});
+
 test('the boards of a thread stay together, and a thread with more than a row begins one', () => {
   const plan = spread(1440, 900, [1, 3, 3, 2, 9, 1], null);
   const rows = (thread: string) => new Set(of(plan, thread).map(({ y }) => y)).size;

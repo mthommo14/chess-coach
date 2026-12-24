@@ -63,11 +63,12 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+/* What it is about stands beside the name. Where both have no room it goes on to the next line, which is not seen. */
 .thread-head.large {
-  flex-direction: row;
+  flex-flow: row wrap;
   align-items: baseline;
-  justify-content: flex-start;
-  gap: 12px;
+  align-content: flex-start;
+  gap: 0 12px;
   padding-top: 14px;
 }
 .thread-head.large > h3 {
