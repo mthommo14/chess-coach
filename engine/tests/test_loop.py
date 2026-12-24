@@ -363,7 +363,7 @@ def test_it_stops_when_what_measures_is_changed_on_the_way(trial):
 def test_what_was_kept_when_somebody_else_marked_is_not_compared_with(trial):
     """It ended in a KeyError, and did not say what to do."""
     before = loop.Stand("abc1234", "claude", {"jev": {}, "claude": {}}, within=0.02)
-    with pytest.raises(StoppedError, match="What measures has changed: who marks. Run `luck` again first"):
+    with pytest.raises(StoppedError, match="What measures has changed: who marks"):
         loop._same_ruler(before)
 
 

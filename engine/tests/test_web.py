@@ -36,10 +36,11 @@ def test_the_licences_are_served_as_plain_text(built, monkeypatch):
 def test_the_hosted_copy_has_them_too(built, tmp_path, monkeypatch):
     """Laid out as scripts/deploy.sh does it: these files, side by side, and nothing of the app but what it built."""
     script = (ROOT / "scripts" / "deploy.sh").read_text()
-    [line] = [ln for ln in script.splitlines() if ln.startswith("cp ") and "NOTICE.md" in ln]
+    _, _, after = script.partition("# What the site shows at /notices.txt.\n")
+    lines, _, _ = after.partition("\nfind ")
     root = tmp_path / "root"
     root.mkdir()
-    for name in re.findall(r'"\$root/([^"]+)"', line):
+    for name in re.findall(r'"\$root/([^"]+)"', lines):
         shutil.copy(ROOT / name, root)
     monkeypatch.setattr(web, "ROOT", root)
     text = notices(monkeypatch)
