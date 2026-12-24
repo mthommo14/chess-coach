@@ -4,6 +4,7 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Color } from '@/api/types';
 
 import { Icon } from '../Icon';
+import { showInArea } from '../showInArea';
 import { useStops } from '../ui';
 import { passes, plyAt, plyByKey, type Chapter, type Course, type Tally as Tallied } from './slots';
 import { buzz, playSound } from './sound';
@@ -110,7 +111,7 @@ export function Tally({ rows, now, count, onOpen }: Tallied & { readonly onOpen:
   const opened = useRef(false);
   const { list, stop } = useStops(rows.filter(({ reached }) => reached).length, now);
   useEffect(() => {
-    root.current?.querySelector('[aria-current]')?.scrollIntoView({ block: opened.current ? 'nearest' : 'center' });
+    showInArea(root.current?.querySelector('[aria-current]'), opened.current ? 'nearest' : 'center');
     opened.current = true;
   }, [now]);
   return (

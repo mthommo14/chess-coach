@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { Name } from '../Brand';
 import { Icon, type IconName } from '../Icon';
 import { Mini } from '../Mini';
+import { showInArea } from '../showInArea';
 import type { ThreadColor } from '../threads';
 import { IconBtn, Menu, useStops, type MenuHandle, type MenuItem } from '../ui';
 import { Rename } from './Rename';
@@ -112,7 +113,7 @@ function Threads<View extends string>({ threads, open, along = [], onOpen, onRen
   const stops = useStops(rows.length, at);
   useRowMotion(list, rows.map((one) => one.id).join(' '));
   useEffect(() => {
-    if (open) list.current?.querySelector(`[data-row="${CSS.escape(open)}"]`)?.scrollIntoView({ block: 'nearest' });
+    if (open) showInArea(list.current?.querySelector(`[data-row="${CSS.escape(open)}"]`), 'nearest');
   }, [open]);
   useLayoutEffect(() => {
     if (next.current === null || renaming) return;

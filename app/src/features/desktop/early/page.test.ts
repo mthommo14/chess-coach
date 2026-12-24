@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import { JSDOM } from 'jsdom';
 
-import { holdOf, planAlone, planOf, UNMOVED, type Lying, type Moved, type Plan, type Rect } from '../geometry';
+import { holdOf, planAlone, planOf, tallOf, UNMOVED, type Lying, type Moved, type Plan, type Rect } from '../geometry';
 import { CODES } from './art';
 import { seenIn, sumOf, type BoardNote, type Note, type Picture } from './note';
 
@@ -72,6 +72,7 @@ function open({ kept = {}, path = '/', size = [1440, 900], hosted = false, playe
         matchMedia: () => ({ matches: false }),
         fetch: () => (players ? Promise.resolve(answer(players)) : new Promise(() => undefined)),
       });
+      Object.defineProperty(page.Element.prototype, 'clientWidth', { get: () => size[0] });
     },
   });
   opened.push(window);
@@ -121,6 +122,9 @@ const SIZES = [280, 320, 360, 390, 430, 560, 699, 700, 768, 820, 844, 932, 960, 
   [320, 360, 390, 430, 480, 481, 600, 667, 720, 800, 844, 900, 1080, 1366, 1440].map((height) => [width, height] as const),
 );
 
+/** A very low window is laid out higher than it is. */
+const frameOf = ([width, height]: readonly [number, number]) => ({ width, height: tallOf({ width, height }) });
+
 // ---------- what is seen ----------
 
 describe('the table of a player', () => {
@@ -133,7 +137,7 @@ describe('the table of a player', () => {
 
   test('lies as geometry.ts has it in windows of every size, with what a hand has moved', () => {
     for (const [size, moved, names] of cases) {
-      const frame = { width: size[0], height: size[1] };
+      const frame = frameOf(size);
       const page = open({ size, kept: ofPlayer(note({ lying: { page: null, names, two: null } }), { 'chess-coach.table.v1': JSON.stringify(moved) }) });
       expect(page.app()!.dataset.hold).toBe(holdOf(frame));
       expectLaid(page, planOf({ ...frame, safe: { top: 0, right: 0, bottom: 0, left: 0 } }, { names }, moved));
@@ -343,7 +347,7 @@ describe('before anybody is known', () => {
       const page = open({ size, players: [] });
       await later();
       expect(page.app()!.textContent).toContain('I have never played');
-      expectLaid(page, planAlone({ width: size[0], height: size[1] }));
+      expectLaid(page, planAlone(frameOf(size)));
     }
     // The server knows them, and this browser has nothing yet by which their board could be drawn as it will be.
     const known = open({ players: [{ id: 'me' }] });

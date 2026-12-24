@@ -1,7 +1,7 @@
 // The size of the window, and how much of it a phone's keyboard leaves.
 import { useSyncExternalStore } from 'react';
 
-import type { Safe } from '../geometry';
+import { tallOf, type Safe } from '../geometry';
 
 export interface Viewport {
   readonly width: number;
@@ -16,6 +16,11 @@ const KEYBOARD_LEAST = 120;
 
 function measure(): Viewport {
   const { innerWidth: width, innerHeight: height, visualViewport: seen } = window;
+  const page = document.documentElement;
+  const tall = tallOf({ width, height });
+  page.toggleAttribute('data-scrolls', tall > height);
+  // The bar of the page takes some of its width, and the browser leaves over the keyboard what is typed in.
+  if (tall > height) return { width: page.clientWidth, height: tall, safe: safeNow(), above: null };
   // A page that is zoomed in is smaller to see too, with no keyboard.
   const open = seen !== null && seen.scale <= 1.01 && height - seen.height > KEYBOARD_LEAST;
   return { width, height, safe: safeNow(), above: open ? { height: Math.round(seen.height), top: Math.round(seen.offsetTop) } : null };

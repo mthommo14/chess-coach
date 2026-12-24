@@ -5,6 +5,7 @@ import { memo, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { sayMove } from '../format';
 import { gradeName, GRADE_SYMBOL, isColoured, type Grade } from '../reviewModel';
+import { showInArea } from '../showInArea';
 import type { Line } from '../store/model';
 import { Notation } from '../ui';
 import type { Laid } from './branch';
@@ -41,7 +42,7 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
     if (root?.contains(document.activeElement)) root.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true });
   }, [shown]);
   useEffect(() => {
-    list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: opened.current ? 'nearest' : 'center' });
+    showInArea(list.current?.querySelector('[aria-current]'), opened.current ? 'nearest' : 'center');
     opened.current = true;
   }, [shown, moves.length]);
   // A sheet that is pulled or finds another place has more or fewer rows in sight, and that move is one of them. They are
@@ -53,7 +54,7 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
     const observer = new ResizeObserver(() => {
       const row = root.querySelector<HTMLElement>('li:not(.branch)')!.offsetHeight;
       root.style.setProperty('--rest', `${Math.max(0, root.clientHeight - 2 * PADDING) % row}px`);
-      root.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+      showInArea(root.querySelector('[aria-current]'), 'nearest');
     });
     observer.observe(root, { box: 'border-box' });
     return () => observer.disconnect();

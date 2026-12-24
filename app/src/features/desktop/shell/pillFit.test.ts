@@ -36,6 +36,14 @@ test('what was just done has the room first, and the round button stays, because
   expect(gives({ ...plays, saying: says('A name that is much too long to be read here at all') }, 300)).not.toContain('middle');
 });
 
+test('beside the small board of a page the steps go when they alone are too many, and the round button and the way back stay', () => {
+  const page = { left: [step(true), step(), pause, step(), step(true)], home: 'Back to the board', keys: false };
+  const long = (room: number) => lengthOf(partsOf({ ...BAR, ...page }, room, eight), givesFor({ ...BAR, ...page }, room, eight));
+  expect(gives(page, 240)).not.toContain('middle');
+  expect(gives(page, 200)).toContain('middle');
+  for (const room of [200, 240]) expect(long(room)).toBeLessThanOrEqual(room);
+});
+
 test('the bar has one length for all that is said from move to move, and for a move and the start of a game', () => {
   const long = (saying: Bar['saying']) => lengthOf(partsOf({ ...BAR, left: [hint, back], right: [resign], saying }, 640, eight), new Set());
   const among = ['Your move', 'Stockfish is thinking'];

@@ -7,6 +7,21 @@
   inset: 0;
   overflow: clip;
 }
+/* A window that nothing has room in is laid out as high as this, and the page scrolls (`tallOf` in geometry.ts). An area that
+   is at its end lets it go on. */
+html[data-scrolls] {
+  & body {
+    overflow-y: scroll;
+  }
+  & .app {
+    position: absolute;
+    bottom: auto;
+    height: 568px;
+  }
+  & .scroll {
+    overscroll-behavior: auto;
+  }
+}
 .app > :is(.stage, .pill-place, .leaf, .sheet, .score, .side, .grip, .tongue) {
   position: absolute;
   top: 0;

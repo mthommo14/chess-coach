@@ -1,4 +1,4 @@
-import { between, EDGE, GAP, holdOf, LABEL, listOpen, planAlone, planOf, UNMOVED, type Lying, type Moved, type Place, type Plan, type Thing } from './geometry';
+import { between, EDGE, GAP, holdOf, LABEL, listOpen, planAlone, planOf, tallOf, UNMOVED, type Lying, type Moved, type Place, type Plan, type Thing } from './geometry';
 
 const at = (width: number, height: number, lying: Lying = {}, moved: Moved = UNMOVED) => planOf({ width, height }, lying, moved);
 const inSight = (plan: Plan) => (Object.entries(plan.things) as [Thing, Place | null][]).filter((entry): entry is [Thing, Place] => entry[1] !== null && !entry[1].away);
@@ -36,6 +36,14 @@ test.each([
   expect(low.things.talk?.y).toBe(talk);
   const up = at(width, height, { names: true, up: true });
   expect([up.size, up.things.talk?.y]).toEqual([small, high]);
+});
+
+test('a window that nothing has room in beside its board is laid out as a phone held upright, and a phone on its side is not', () => {
+  for (const [width, height] of [[360, 225], [320, 256], [480, 270], [512, 384]] as const) {
+    const tall = tallOf({ width, height });
+    expect([tall, holdOf({ width, height: tall })]).toEqual([568, 'phone']);
+  }
+  for (const [width, height] of [[720, 450], [640, 360], [844, 390], [667, 331], [568, 320], [568, 232], [390, 844], [390, 400], [1440, 900]] as const) expect(tallOf({ width, height })).toBe(height);
 });
 
 test('under the board of a phone there is room for the head of the sheet, two lines of the coach and a row of answers', () => {

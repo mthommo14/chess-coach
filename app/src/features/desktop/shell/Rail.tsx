@@ -101,8 +101,8 @@ export function Rail({ width, phone, color, boards, active, beside = null, edit,
   const inSight = new Set([...edge.own.map(({ id }) => id), ...edge.others.map(([first]) => first!.id)]);
   const waits = [...boards, ...threads.map((thread) => ({ id: thread.active, state: thread.state }))].some(({ id, state }) => !inSight.has(id) && CALLS.includes(state));
   return (
-    <div ref={rail} className="rail" data-ground="table">
-      <div className="along" style={{ ['--w' as string]: `${edge.w}px`, ['--end' as string]: `${edge.plus}px` }}>
+    <div ref={rail} className="rail" data-ground="table" style={{ ['--w' as string]: `${edge.w}px`, ['--end' as string]: `${edge.plus}px` }}>
+      <div className="along">
         {held?.room ? <i className={`room${beside === null ? '' : ' over'}`} style={{ left: held.room.at.x, top: held.room.at.y, width: held.room.at.w, height: held.room.at.h }} /> : null}
         {edge.own.length > 0 ? <BoardTabs edge={edge} color={color} boards={own} active={active} beside={beside} edit={edit} hover={hover} onHeld={setHeld} onOpen={onBoard} /> : null}
         {edge.others.length > 0 ? <Threads edge={edge} threads={others} of={of} hover={hover} onHeld={setHeld} /> : null}

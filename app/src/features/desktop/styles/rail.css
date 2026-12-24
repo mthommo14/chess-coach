@@ -263,6 +263,16 @@
   mask: linear-gradient(to left, #000 44px, transparent 68px) 0 0 / 100% calc(env(safe-area-inset-top, 0px) + 36px) no-repeat;
   pointer-events: none;
 }
+/* Where the page scrolls, what is fixed would lie over the rest of it. The button goes to the end of the row, which has the
+   room for it there. */
+html[data-scrolls] .app[data-hold='phone'] > .rail > .all-boards {
+  position: absolute;
+  right: auto;
+  left: calc(var(--end) + 44px);
+  &::before {
+    content: none;
+  }
+}
 .app[data-hold='phone'] .something-new {
   width: 44px;
 }

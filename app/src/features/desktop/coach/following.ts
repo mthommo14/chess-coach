@@ -3,6 +3,7 @@
 // changes many times a second while the coach writes.
 import { msOf } from '../board/glide';
 import { DRAWER, isStill, LAY_MS } from '../shell/table/pace';
+import { showInArea } from '../showInArea';
 import { afterScroll, AT_END, fromTop, goesTo, turnsBack, wentTo, type Follow } from './follow';
 
 /** So long the talk has to be away from its end before the way back shows. It goes at once. */
@@ -371,7 +372,7 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
       if (arrived && restored) return;
       stay();
       // Away from the edges, because the answers to press come up from below a moment later.
-      row.scrollIntoView({ block: !arrived ? 'nearest' : row.clientHeight > box.clientHeight / 2 ? 'start' : 'center' });
+      showInArea(row, !arrived ? 'nearest' : row.clientHeight > box.clientHeight / 2 ? 'start' : 'center');
       if (arrived && left() > AT_END) return hold(row, row.offsetTop - top());
       follow = arrived ? wentTo(top()) : afterScroll(follow, top(), left());
       note();

@@ -481,6 +481,7 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
 - How wide everything in it is, is known before it is drawn, so what has no room is left out in one order (`shell/pillFit.ts`).
   How the board stands never takes the place of a button, and a message that goes away again does.
   The light button and the round one always stay, because Enter and Space press them.
+  The steps beside the round one go only where the buttons alone are too many.
 - "Ask" is there while no text box is in sight.
   It goes when the sheet of a phone is raised, and the other buttons glide into its room in 180 ms (`useMakesRoom` in `shell/fold/grow.ts`).
 - After a lesson the light button is what the coach offers first (`followsOf` in `store/walk.ts`), and there is no "Go on".
@@ -600,6 +601,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | Higher than wide, from 700 to 1100 | As a phone | The scoresheet beside the board, the talk under both |
 | Under 700 | As a phone | Nothing; the talk under the board, with the moves in it |
 | 480 high and less, and up to 960 wide | A phone on its side | The board at the left, the talk and the pill at the right |
+| The same, with less than 240 left beside the board, as at 400 % | As a phone, 568 high, and the page scrolls | Nothing; the talk under the board |
 
 - What a hand has pulled stays between 300 and 760 for the talk, 168 and 420 for the scoresheet and 220 and 400 for the list, and the board keeps 400.
 - The scoresheet goes by the room it has itself: from 320 it has two moves of each side in a row, and a low one keeps the moves before everything else.
@@ -607,6 +609,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
   A finger has it by its head, or anywhere else in it where there is nothing to scroll that way: a pull up on a talk that is at its end raises it, and a pull down on one that is at its top lowers it (`coach/pulled.ts`).
   The words stay under the finger meanwhile, and go to their new place with the sheet when it is let go (`coach/following.ts`).
   It comes down by the handle, by a press on the small board, by Escape, by the browser's Back, and by itself when something is put on the board.
+- Where the page scrolls, "All boards" stands at the end of the row of boards, and a row that goes along with the board never moves the page (`showInArea.ts`).
 - While it is low, the answers to press are one row that is pushed sideways.
   Over 700 high the question over them may have two lines, because what is asked stands at its end.
   From 640 high the board leaves room for two lines of the coach with that row under them, or for four lines without it.

@@ -55,7 +55,7 @@ const SIGN_TIGHT = 26;
 const SAID = 20;
 /** The move between the steps. */
 const MOVE = 96;
-const MOVE_TIGHT = 72;
+const MOVE_TIGHT = 76;
 /** The padding of the menu's field, and the field when it is cut. */
 const FOUND = 18;
 const FINDS = 60;
@@ -112,16 +112,23 @@ export function partsOf({ left, right, next, saying, finds, pencil, turn, home, 
 
 export const lengthOf = (parts: readonly Part[], given: Given): number => parts.reduce((sum, part) => sum + part(given), ENDS);
 
-/** What goes first is missed least. How the board stands never takes the place of the buttons that belong to it. */
-const STANDS: readonly Give[] = ['pencil', 'far', 'turn', 'home', 'words', 'key', 'ask', 'lines'];
+/**
+ * What goes first is missed least. How the board stands never takes the place of the buttons that belong to it, and those go
+ * only where they alone are too many, as on a page beside the board of a small phone on its side.
+ */
+const STANDS: readonly Give[] = ['pencil', 'far', 'turn', 'home', 'words', 'key', 'ask', 'lines', 'middle', 'others'];
 const PASSES: readonly Give[] = ['pencil', 'far', 'middle', 'turn', 'others', 'home', 'words', 'key', 'ask', 'lines'];
 
 /** What is left out so that the rest has room: no more than it takes. */
 export function givesFor(bar: Bar, room: number, wide: Measure): Given {
   const parts = partsOf(bar, room, wide);
   const passes = bar.saying !== null && bar.saying.what !== 'state';
-  // Without a light button the way to the text box is the one, and stays.
-  const order = (passes ? PASSES : STANDS).filter((give) => give !== 'ask' || passes || bar.next !== null);
+  const stays = new Set<Give>([
+    // Without a light button the way to the text box is the one.
+    ...(bar.next === null ? (['ask'] as const) : []),
+    ...(bar.saying?.words.kind === 'words' ? (['middle', 'others'] as const) : []),
+  ]);
+  const order = passes ? PASSES : STANDS.filter((give) => !stays.has(give));
   const given = new Set<Give>();
   const fits = () => lengthOf(parts, given) <= room;
   for (const give of order) {

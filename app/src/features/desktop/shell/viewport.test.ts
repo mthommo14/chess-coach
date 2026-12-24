@@ -9,10 +9,19 @@ const seen = { ...keep, height: 844, offsetTop: 0, scale: 1 };
 const page = { ...keep, innerWidth: 390, innerHeight: 844, visualViewport: seen };
 const setProperty = jest.fn();
 const glass = { safe: '' };
+/** The bar at the side of a page that scrolls is 15 wide. */
+const root = {
+  style: { setProperty },
+  scrolls: false,
+  toggleAttribute: (_: string, on: boolean) => void (root.scrolls = on),
+  get clientWidth() {
+    return page.innerWidth - (root.scrolls ? 15 : 0);
+  },
+};
 const before = { window: globalThis.window, document: globalThis.document, getComputedStyle: globalThis.getComputedStyle };
 const tell = () => handlers.get('resize')?.forEach((handler) => handler());
 
-beforeAll(() => void Object.assign(globalThis, { window: page, document: { documentElement: { style: { setProperty } } }, getComputedStyle: () => ({ getPropertyValue: () => glass.safe }) }));
+beforeAll(() => void Object.assign(globalThis, { window: page, document: { documentElement: root }, getComputedStyle: () => ({ getPropertyValue: () => glass.safe }) }));
 afterAll(() => void Object.assign(globalThis, before));
 
 it('tells what the glass keeps for itself, and hears when the bar at its foot comes back', () => {
@@ -27,6 +36,21 @@ it('tells what the glass keeps for itself, and hears when the bar at its foot co
   glass.safe = '';
   tell();
   expect(heard).toHaveBeenCalledWith({ top: 0, right: 0, bottom: 0, left: 0 });
+  stop();
+});
+
+it('is as high as a small phone where the page is four times as large, and scrolls, until it has its own size again', () => {
+  const stop = onViewport(() => {});
+  Object.assign(page, { innerWidth: 360, innerHeight: 225 });
+  seen.height = 225;
+  tell();
+  expect(viewportNow()).toMatchObject({ width: 345, height: 568, above: null });
+  expect(root.scrolls).toBe(true);
+  Object.assign(page, { innerWidth: 390, innerHeight: 844 });
+  seen.height = 844;
+  tell();
+  expect(viewportNow()).toMatchObject({ width: 390, height: 844 });
+  expect(root.scrolls).toBe(false);
   stop();
 });
 

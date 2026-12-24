@@ -130,6 +130,12 @@ const LIST_FROM = 1700;
 /** Up to this height a phone lies on its side, and up to this width it is one. */
 const SIDEWAYS_HEIGHT = 480;
 const SIDEWAYS_WIDTH = 960;
+/** Around everything on one. */
+const SIDEWAYS_EDGE = 8;
+/** The least that the talk and the pill have beside the board there, which the smallest phones still have. */
+const LEAST_BESIDE = 240;
+/** As high as the smallest phone that is held upright. */
+const LEAST_TALL = 568;
 /** Narrower than this is a phone, and up to the second number a tablet that is held upright is used like one. */
 const PHONE_WIDTH = 700;
 const UPRIGHT_WIDTH = 1100;
@@ -180,6 +186,14 @@ export function holdOf(frame: Frame): Hold {
   const { w, h } = freeOf(frame);
   if (h <= SIDEWAYS_HEIGHT && w > h && w <= SIDEWAYS_WIDTH) return 'side';
   return w < PHONE_WIDTH || (w <= UPRIGHT_WIDTH && h > w) ? 'phone' : 'table';
+}
+
+/**
+ * How high everything is laid out. A window whose page is made four times as large is as low as a phone on its side and not
+ * much wider than high, so nothing has room beside its board. It is laid out as the smallest phone, and the page scrolls.
+ */
+export function tallOf({ width, height }: Frame): number {
+  return holdOf({ width, height }) === 'side' && width - besideSideways(height) - SIDEWAYS_EDGE < LEAST_BESIDE ? LEAST_TALL : height;
 }
 
 /** The part of the glass that is free. The margins that everything has at the sides and at the foot count for it. */
@@ -485,11 +499,15 @@ function onPhone(frame: Frame, { page = null, names = false, up = false, list = 
   };
 }
 
+/** The board there, and where what lies beside it begins. */
+const sidewaysBoard = (height: number) => squares(height - 2 * SIDEWAYS_EDGE - EDGE);
+const besideSideways = (height: number) => 12 + sidewaysBoard(height) + 12;
+
 function onItsSide(frame: Frame, { page = null, list = false, typing = null }: Lying): Plan {
   const { width: W, height: full } = frame;
   const H = typing ?? full;
-  const edge = 8;
-  const b = squares(full - 2 * edge - EDGE);
+  const edge = SIDEWAYS_EDGE;
+  const b = sidewaysBoard(full);
   const listAt: Rect = { x: 0, y: 0, w: 360, h: H };
   const common = { ...NOTHING, list: list ? listAt : off(listAt, 'l', W) };
   if (page) {
@@ -503,7 +521,7 @@ function onItsSide(frame: Frame, { page = null, list = false, typing = null }: L
       things: { ...common, leaf: { x: 0, y: 0, w: W, h: H }, board: { x: 12, y: edge, w: small, h: small + EDGE }, pill: { x: 12, y: full - edge - PILL, w: small, h: PILL } },
     };
   }
-  const x = 12 + b + 12;
+  const x = besideSideways(full);
   const w = W - x - edge;
   const pill: Rect = { x, y: full - edge - PILL, w, h: PILL };
   const talk: Rect = { x, y: edge, w, h: typing === null ? pill.y - 2 * edge : H - 2 * edge };
