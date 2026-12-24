@@ -23,6 +23,8 @@ Then read the README of the part you are changing: [engine/README.md](engine/REA
   Read the official documentation or the installed package source first.
 - Never push to `main`, and never add a co-author or an agent's name to a commit message.
   The owner reviews before anything is pushed.
+- A change goes into `main` as a pull request that the `no-mistakes` gate has checked ([.no-mistakes.yaml](.no-mistakes.yaml)).
+  [docs/REVIEW.md](docs/REVIEW.md) says what a review reports, and that it holds the change against T3 Code's source.
 - Temporary files go in a `.scratch_<name>/` folder at the top of the repository, which git ignores.
 - Leave no server running when you finish: run `scripts/stop.sh`, or `scripts\stop.ps1` on Windows.
 
