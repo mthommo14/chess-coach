@@ -53,8 +53,9 @@
 .leaf[data-left] > .last-board {
   display: block;
 }
-/* A page of a phone that has no room for the board has it nowhere, and nothing flies to the side when that page comes. */
-.app[data-hold='phone']:has(> .leaf:not([data-boarded], [data-left])) > .stage {
+/* A page of a phone that has no room for the board has it nowhere, and nothing flies to the side when that page comes. A
+   position is put together on the large board over the page. */
+.app[data-hold='phone']:not(:has(.set-board)):has(> .leaf:not([data-boarded], [data-left])) > .stage {
   visibility: hidden;
 }
 /* Nobody can do anything on it any more, and nothing in it goes on. */

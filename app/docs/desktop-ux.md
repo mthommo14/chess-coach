@@ -294,6 +294,7 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 - A position is set up on the big board itself, on the same page (`board/play/SetBoard.tsx`), and the pieces to take lie under it.
   They are dragged, or pressed and put down as often as wanted; the right button takes one away, and every key of the board works.
   A phone has the board at its full width meanwhile, and the pieces stay under it while the rest of the page is scrolled.
+  What is missing on the board and the buttons that begin from it are in sight under them, and the title is only read out there.
 
 ### The first visit and signing in
 

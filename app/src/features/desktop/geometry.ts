@@ -152,10 +152,12 @@ const PHONE = {
   beside: 132,
   /** The least that the talk has while the keyboard is up: its head, and the text box with four lines in it. */
   typed: 168,
-  /** The board on a page, and what is left of the page under one that is worked on. */
+  /** The board on a page. */
   onPage: 104,
   onPageOfTablet: 160,
+  /** Under a board that is worked on: the two trays with its pieces, which are larger on a tablet, and two lines under them. */
   underLarge: 200,
+  underLargeOfTablet: 256,
 } as const;
 
 export const clamp = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
@@ -429,7 +431,7 @@ function onPhone(frame: Frame, { page = null, names = false, up = false, list = 
 
   if (page) {
     const large = page === 'large' && typing === null;
-    const b = large ? squares(Math.min(W - (tablet ? 2 * GAP : 0), H - top - 16 - EDGE - PHONE.underLarge - PILL - 2 * margin)) : tablet ? PHONE.onPageOfTablet : PHONE.onPage;
+    const b = large ? squares(Math.min(W - (tablet ? 2 * GAP : 0), H - top - 16 - EDGE - (tablet ? PHONE.underLargeOfTablet : PHONE.underLarge) - PILL - 2 * margin)) : tablet ? PHONE.onPageOfTablet : PHONE.onPage;
     const at: Rect = large ? { x: Math.round((W - b) / 2), y: top + 8, w: b, h: b + EDGE } : { x: W - 16 - b, y: top + 16, w: b, h: b + EDGE };
     // The page begins under a board that is worked on, and never slides over it.
     const y = large ? at.y + at.h + 8 : top;

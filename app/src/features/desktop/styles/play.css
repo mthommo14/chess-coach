@@ -386,6 +386,27 @@
   padding: var(--s-3) 16px var(--s-2);
   background: var(--sheet);
 }
+/* Between them and the bar there is room for two lines: the way back with what is missing on the board, and what begins from
+   it. The title is only read out. */
+.app[data-hold='phone'] .trays {
+  & ~ .way-back {
+    float: left;
+  }
+  & ~ .page {
+    margin-top: 0;
+    padding-top: 10px;
+  }
+  & ~ .page > .lead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  & ~ .page > :is(.about, .acts) {
+    margin-top: 0;
+  }
+  & ~ .page > .about {
+    margin-bottom: var(--s-3);
+  }
+}
 /* What the keyboard goes to comes out from under them. */
 .scroll:has(.play-page > .trays) {
   scroll-padding-top: 132px;

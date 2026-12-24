@@ -213,13 +213,14 @@ test('a page has the board on it at the left, and only the list stays beside it'
   expect(at(390, 844, { page: 'none' }).things.board!.away).toBe(true);
 });
 
-test('a phone gives a board that is worked on its width, with the page under it, and a table changes nothing for it', () => {
-  for (const [width, height, least] of [[390, 844, 384], [360, 640, 280], [320, 568, 216], [820, 1180, 720]] as const) {
+test('a phone gives a board that is worked on its width, with its pieces and what begins from it under it, and a table changes nothing for it', () => {
+  // The trays are as large as the squares, up to 72, so a tablet has them higher.
+  for (const [width, height, least, under] of [[390, 844, 384, 205], [390, 664, 320, 205], [360, 640, 280, 205], [320, 568, 216, 205], [768, 1024, 576, 261], [820, 1180, 720, 261]] as const) {
     const { size, things } = at(width, height, { page: 'large' });
     expect(size).toBeGreaterThanOrEqual(least);
     expect(things.board!.away).toBeUndefined();
     expect(things.leaf!.y).toBeGreaterThanOrEqual(things.board!.y + things.board!.h);
-    expect(things.pill!.y - things.leaf!.y).toBeGreaterThanOrEqual(190);
+    expect(things.pill!.y - things.leaf!.y).toBeGreaterThanOrEqual(under);
   }
   expect(at(390, 844, { page: 'large', typing: 400 }).things.board!.away).toBe(true);
   expect(at(1440, 900, { page: 'large' })).toEqual(at(1440, 900, { page: 'board' }));
