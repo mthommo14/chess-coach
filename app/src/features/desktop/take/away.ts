@@ -4,8 +4,10 @@ import type { AiGame, PlayerDetails } from '@/api/types';
 
 import { peek } from '../resource';
 import { shownFen } from '../store/line';
+import type { Board } from '../store/model';
 import { workspace } from '../store/workspace';
 import { showToast } from '../toast';
+import type { MenuItem } from '../ui';
 import { pictureOf } from './picture';
 import { hasGame, pgnOf } from './take';
 
@@ -82,3 +84,10 @@ export async function savePicture() {
     showToast('The picture could not be made.', { tone: 'error' });
   }
 }
+
+/** What the menu of the thread on show offers, wherever that menu is. */
+export const alongOf = (board: Board): readonly MenuItem[] => [
+  ...(hasGame(board) ? [{ id: 'copy-game', label: 'Copy the game', run: copyGame }] : []),
+  { id: 'copy-position', label: 'Copy the position', run: copyPosition },
+  { id: 'picture', label: 'Save a picture of the board', run: () => void savePicture() },
+];

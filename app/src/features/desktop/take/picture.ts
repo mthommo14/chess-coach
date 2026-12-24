@@ -66,31 +66,40 @@ export async function pictureOf(board: Board): Promise<Blob> {
   };
   const ring = (square: string, paint: string) => {
     const { x, y } = at(square);
-    const width = CELL * 0.06;
-    pen.strokeStyle = paint;
-    pen.lineWidth = width;
-    pen.strokeRect(x + width / 2, y + width / 2, CELL - width, CELL - width);
+    const edge = (inset: number, width: number, ink: string) => {
+      const [from, size] = [inset + width / 2, CELL - 2 * inset - width];
+      pen.strokeStyle = ink;
+      pen.lineWidth = width;
+      pen.strokeRect(x + from, y + from, size, size);
+    };
+    edge(0, CELL * 0.05, paint);
+    edge(CELL * 0.05, CELL * 0.02, 'rgb(255 255 255 / 75%)');
   };
 
   for (const square of SQUARES) fill(square, color(isLightSquare(square) ? '--sq-light' : '--sq-dark'));
   const last = shownMove(board);
   for (const square of last ? [last.from, last.to] : []) fill(square, color(isLightSquare(square) ? '--last-light' : '--last-dark'));
   const over = overlayOf(board, { fen, review: null, label: null, engine: [] });
-  for (const square of over.squares) ring(square, color('--mark'));
+  for (const square of over.squares) ring(square, color('--look'));
   const check = checkSquare(fen);
   if (check) ring(check, color('--deep-blunder', '#b63039'));
 
+  const write = (square: string) => {
+    pen.fillStyle = color(isLightSquare(square) ? '--mark' : '--on-sq-dark');
+    // A browser that cannot mix colours on a canvas leaves it as it was.
+    if (isLightSquare(square)) pen.fillStyle = `color-mix(in oklab, ${color('--mark')} 85%, #000)`;
+  };
   pen.font = `600 ${CELL * 0.15}px ${font}`;
   for (let i = 0; i < 8; i += 1) {
     const file = orientation === 'white' ? FILES[i]! : FILES[7 - i]!;
     const rank = String(orientation === 'white' ? 8 - i : i + 1);
     const left = orientation === 'white' ? 'a' : 'h';
     const foot = orientation === 'white' ? '1' : '8';
-    pen.fillStyle = color(isLightSquare(left + rank) ? '--mark' : '--on-sq-dark');
+    write(left + rank);
     pen.textAlign = 'left';
     pen.textBaseline = 'top';
     pen.fillText(rank, CELL * 0.05, i * CELL + CELL * 0.06);
-    pen.fillStyle = color(isLightSquare(file + foot) ? '--mark' : '--on-sq-dark');
+    write(file + foot);
     pen.textAlign = 'right';
     pen.textBaseline = 'alphabetic';
     pen.fillText(file, (i + 1) * CELL - CELL * 0.05, SIDE - CELL * 0.06);
@@ -109,22 +118,22 @@ export async function pictureOf(board: Board): Promise<Blob> {
   for (const { from, to, tone } of over.arrows) {
     const shape = arrowShape(from, to, orientation);
     if (!shape) continue;
-    const paint = tone === 'bad' ? color('--deep-blunder', '#b63039') : color('--mark');
+    const paint = color(tone === 'good' ? '--better' : tone === 'bad' ? '--threat' : '--look');
     const [shaft, head] = [new Path2D(shape.shaft), new Path2D(shape.head)];
-    pen.strokeStyle = 'rgb(255 255 255 / 60%)';
-    pen.lineWidth = 0.2;
+    pen.strokeStyle = 'rgb(255 255 255 / 85%)';
+    pen.lineWidth = 0.17;
     pen.stroke(shaft);
-    pen.lineWidth = 0.05;
+    pen.lineWidth = 0.06;
     pen.stroke(head);
     pen.strokeStyle = paint;
     pen.fillStyle = paint;
-    pen.lineWidth = 0.15;
-    pen.setLineDash(tone === 'bad' ? [0.2, 0.24] : []);
+    pen.lineWidth = 0.11;
+    pen.setLineDash(tone === 'bad' ? [0.16, 0.2] : []);
     pen.stroke(shaft);
     pen.setLineDash([]);
     pen.fill(head);
   }
-  const inkOf = ({ tone }: BoardArrow) => (tone === 'good' ? color('--deep-good', '#27713d') : tone === 'bad' ? color('--deep-blunder', '#b63039') : color('--drawn', '#e88a00'));
+  const inkOf = ({ tone }: BoardArrow) => color(tone === 'good' ? '--better' : tone === 'bad' ? '--threat' : '--drawn');
   for (const stroke of drawn?.fen === fen ? drawn.strokes : []) {
     const shape = arrowShape(stroke.from, stroke.to, orientation);
     const way = new Path2D(shape ? shape.line + shape.barbs : undefined);

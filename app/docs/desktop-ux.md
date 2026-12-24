@@ -109,6 +109,10 @@ It is the same build that analyses the games on the server.
 
 At most one thing at a time, and only on the board on show: a demonstration, the moves up to a question, a step of a lesson, or a game that is played through (`store/going.ts`).
 
+- A line of the coach that has a point stops there, with a dot under that move, and the line over the board says "Here is the point. Play on?".
+  One without a point is played whole.
+- While the answer of a puzzle plays there are Pause and the way on to the next puzzle, and no button that does nothing.
+  Pause leaves the board where it is, with the rest of the answer to step through.
 - There is always a Pause, and any step along the moves, a move on the board and typing pause it as well.
 - The player chooses the pace.
 - It pauses when the page is hidden or another thread is opened.
@@ -124,11 +128,23 @@ At most one thing at a time, and only on the board on show: a demonstration, the
   Its line is there from the first word on, so nothing moves, and under older answers it shows only under the pointer or the focus.
 - A message that could not be sent stays, and is sent by itself when the server is back.
 - What the app can say without a model it says itself, worked out from the board (`coach/told.ts`, `coach/offers.ts`).
+- From the first second it says what the coach is doing, and only what is so: what it reads first, then the name of each tool that runs and what that found.
+  After five seconds it says how long it has been.
 - Against Stockfish without a clock, a piece that was just lost has one quiet line, with "Take it back", "Why?" and "Stop telling me" (`board/play/loss.ts`).
   The rules say what was taken, and Stockfish has to agree that it cost something, so a sacrifice is never called a loss.
   It goes with the next move, "Speaks up" under You turns it off, and who was warned before the piece was taken is not told again.
 - A message at the foot that is about one thread, such as "You gave up" with its Undo, is only seen in that thread, and Ctrl Z does nothing for it elsewhere (`toast.ts`).
 - How strong Stockfish plays is said by how often it blunders, as measured in `engine/README.md`, and never by the number of a step alone.
+
+The talk follows what is new, or the reader has released it (`coach/follow.ts` has the rules, `coach/following.ts` the page).
+
+- What was sent stands near the top, and its answer grows under it.
+  A long answer stops there, so that it is read from its beginning.
+- Only the reader releases it: the wheel, a finger or a key that goes back up, the scroll bar, or marking words.
+  It follows again once they come to the end, or press "To the newest words".
+- The place in each thread is kept until the page is closed.
+- In a window of another width the line that is being read stays where it is.
+- New words fade in, a move comes whole, and nothing is drawn more than once a frame.
 
 ## The search
 
@@ -148,6 +164,7 @@ Ctrl or Cmd K looks through everything: things to do, places, threads, lessons, 
 ## Taking something along
 
 The menu of a thread and the search copy the game as a PGN and the position as a FEN, and save the board as a picture (`take/`).
+On a phone, where the talk has no head, that menu is the one of the open thread in the drawer.
 
 - All three are about what is on the board now, but the game is always the whole game.
 - The picture is drawn from what the board is, not from the page: its colours and pieces, the last move, the arrows and what the player drew, with the last move and who is to move under it.

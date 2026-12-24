@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { draw, hold, press, type Drawn } from '../../../../dev/fake-page';
+import { doing, draw, hold, press, type Drawn } from '../../../../dev/fake-page';
 
 import { Side, type SideThread } from './Side';
 
@@ -32,6 +32,25 @@ test('Delete that is held down deletes one thread, and each press of its own the
   expect(document.activeElement).toBe(row('London'));
   press('Delete');
   expect(deleted).toEqual(['Vienna', 'London']);
+});
+
+test('In the drawer the open thread can be taken along, and the others cannot', () => {
+  const nothing = () => undefined;
+  const taken = jest.fn();
+  // The page of the tests has no popovers. The menu is always in it, so opening and closing have nothing to do.
+  Object.assign(HTMLElement.prototype, { showPopover: nothing, hidePopover: nothing });
+  const drawer = <Side kind="drawer" threads={THREADS} open="Vienna" along={[{ id: 'copy', label: 'Copy the game', run: taken }]} places={[]} place={null} onOpen={nothing} onRename={nothing} onDelete={nothing} onPlace={nothing} onSearch={nothing} onNew={nothing} />;
+  page = draw(drawer);
+  const items = (title: string) => {
+    doing(() => page.box.querySelector<HTMLElement>(`[data-row="${title}"] > .more-of`)!.click());
+    return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  };
+  expect(items('London').map((one) => one.textContent)).toEqual([expect.stringContaining('Rename'), expect.stringContaining('Delete')]);
+  press('Escape');
+  const own = items('Vienna');
+  expect(own.map((one) => one.textContent)).toEqual([expect.stringContaining('Rename'), 'Copy the game', expect.stringContaining('Delete')]);
+  doing(() => own[1]!.click());
+  expect(taken).toHaveBeenCalledTimes(1);
 });
 
 test('F2 that is held down names a thread once', () => {

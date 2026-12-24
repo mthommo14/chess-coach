@@ -54,6 +54,8 @@ export interface SideProps<View extends string> {
   readonly boards?: readonly SideBoard[];
   readonly board?: string;
   readonly onBoard?: (id: string) => void;
+  /** What else the menu of the thread on show offers, for the drawer: a phone has no other menu for it. */
+  readonly along?: readonly MenuItem[];
   readonly onOpen: (id: string) => void;
   readonly onRename: (id: string, name: string) => void;
   readonly onDelete: (id: string) => void;
@@ -102,7 +104,7 @@ export function Side<View extends string>(props: SideProps<View>) {
   );
 }
 
-function Threads<View extends string>({ kind, threads, open, boards, board, onBoard, onOpen, onRename, onDelete }: SideProps<View>) {
+function Threads<View extends string>({ kind, threads, open, boards, board, onBoard, along = [], onOpen, onRename, onDelete }: SideProps<View>) {
   const list = useRef<HTMLDivElement>(null);
   const menu = useRef<MenuHandle>(null);
   const [target, setTarget] = useState<string | null>(null);
@@ -150,6 +152,7 @@ function Threads<View extends string>({ kind, threads, open, boards, board, onBo
   };
   const items: readonly MenuItem[] = [
     { id: 'rename', label: 'Rename', hotkey: 'F2', run: () => setRenaming(target) },
+    ...(kind === 'drawer' && target === open ? along : []),
     { id: 'delete', label: 'Delete', hotkey: 'Del', run: () => target && remove(target) },
   ];
   return (
@@ -199,7 +202,7 @@ function Threads<View extends string>({ kind, threads, open, boards, board, onBo
                   )}
                 </button>
                 {kind === 'rail' ? null : (
-                  <button type="button" className="more-of" tabIndex={-1} aria-label={`Rename or delete ${row.title}`} aria-haspopup="menu" onClick={(event) => more(row.id, event.currentTarget)}>
+                  <button type="button" className="more-of" tabIndex={-1} aria-label={`${kind === 'drawer' && row.id === open ? 'More about' : 'Rename or delete'} ${row.title}`} aria-haspopup="menu" onClick={(event) => more(row.id, event.currentTarget)}>
                     <Icon name="ellipsis" />
                   </button>
                 )}

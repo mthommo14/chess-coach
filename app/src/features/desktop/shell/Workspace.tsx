@@ -22,6 +22,7 @@ import { wayBack } from '../store/status';
 import { isUnsolved } from '../store/subjects';
 import { activeThread, boardOf, isLooking, placeOf, tintOf } from '../store/threads';
 import { useWorkspace } from '../store/workspace';
+import { alongOf } from '../take/away';
 import type { ThreadColor } from '../threads';
 import { Tip } from '../Tip';
 import { Bar, Drawer } from './Bar';
@@ -138,6 +139,7 @@ function Rooms({ layout, worn }: { readonly layout: Layout; readonly worn: Threa
       boards={library ? undefined : boards}
       board={board.id}
       onBoard={showBoard}
+      along={alongOf(board)}
       onOpen={openThread}
       onRename={renameThread}
       onDelete={deleteThread}
