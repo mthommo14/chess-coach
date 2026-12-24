@@ -85,7 +85,7 @@ export function Start({ color }: { readonly color: ThreadColor }) {
   const row = (way: Way | undefined, index: number): ReactNode =>
     way ? (
       <button key={index} type="button" className={`row${aimed === index ? ' on' : ''}`} data-thread={wood(way)} data-ahead={way.begin.kind === 'thread' ? `thread:${way.begin.id}` : undefined} aria-busy={making === way.title || undefined} onClick={() => go(way)} {...stop(index)}>
-        {way.fen ? <SmallBoard size={56} fen={way.fen} flip={way.flip} /> : <span className="no-board"><Icon name="puzzle" size={20} /></span>}
+        {way.fen ? <SmallBoard size={56} fen={way.fen} flip={way.flip} /> : <span className="no-picture"><Icon name="puzzle" size={20} /></span>}
         <span className="grow">
           <b className="clip">{way.title}</b>
           <small className="clip">{way.detail}</small>

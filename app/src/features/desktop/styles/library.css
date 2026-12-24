@@ -237,8 +237,8 @@
   font: var(--t-small);
   font-variant-numeric: tabular-nums;
 }
-/* Words alone. */
-.item > .no-picture {
+/* A sheet with a sign, in the place of a board. A way to go on has it too (coach/Start.tsx). */
+:is(.item, .row) > .no-picture {
   display: grid;
   flex: none;
   place-items: center;
@@ -451,7 +451,7 @@
     transition: none;
   }
   /* The sheet with a sign stays seen on that ground. */
-  .item:hover > .no-picture {
+  :is(.item, .row):hover > .no-picture {
     background: var(--press);
   }
   .contents > button:not([aria-current], :active):hover {

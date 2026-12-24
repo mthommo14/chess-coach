@@ -104,16 +104,6 @@
   width: 56px;
   height: 59px;
 }
-.no-board {
-  display: grid;
-  flex: none;
-  width: 56px;
-  height: 59px;
-  place-items: center;
-  border-radius: var(--r-mini);
-  background: var(--sunk);
-  color: var(--ink-3);
-}
 
 /* ---------- the clocks ---------- */
 
