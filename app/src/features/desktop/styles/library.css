@@ -318,6 +318,12 @@
     padding: 20px 0 20px var(--s-2);
     overflow: hidden auto;
   }
+  /* A name that is too long for the column goes on in the next line. */
+  .contents > button {
+    padding-block: 6px;
+    text-align: left;
+    white-space: normal;
+  }
   .contents > button > small {
     margin-left: auto;
   }
