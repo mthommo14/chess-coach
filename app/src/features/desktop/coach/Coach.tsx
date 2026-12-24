@@ -16,9 +16,9 @@ import { shownFen } from '../store/line';
 import type { Board, Thread } from '../store/model';
 import { usePick } from '../store/pick';
 import { sessionOf } from '../store/subjects';
-import { boardOf, isUntouched } from '../store/threads';
+import { activeThread, boardOf, isUntouched } from '../store/threads';
 import { choicesNow } from '../store/walk';
-import { useThread } from '../store/workspace';
+import { useThread, workspace } from '../store/workspace';
 import { alongOf } from '../take/away';
 import { Failed, MenuBtn, Skeleton } from '../ui';
 import { Composer } from './Composer';
@@ -164,7 +164,8 @@ function isOnBoard(board: Board, about: Board, spot: Spot): boolean {
 }
 
 /** Puts what a row is about on the board, on the one of the thread that it belongs to. */
-function put(thread: Thread, about: Board, spot: Spot) {
+function put(spot: Spot) {
+  const thread = activeThread(workspace.get());
   if (spot.kind === 'event') {
     const lesson = thread.boards.find((board) => lessonStep(board) === spot.event.id);
     if (!lesson) return showEventAt(spot.event, pointIn(spot.event));
@@ -172,10 +173,23 @@ function put(thread: Thread, about: Board, spot: Spot) {
     // The step of the lesson lies under whatever is laid over it.
     return goBack();
   }
+  const about = toldBoard(thread);
   showBoard(about.id);
   if (sessionOf(about)) openPuzzleAt(spot.ply);
   else goTo(spot.ply);
 }
+
+/** The same for every step, so that the words of a long talk are not read through again with each. */
+const HANDS: Omit<Hands, 'side'> = {
+  show: put,
+  play: ({ start, moves }) => showMoves(start, moves, moves.length),
+  stand: showEventAt,
+  replay: showEvent,
+  openSet,
+  openLesson,
+  again: askAgain,
+  hear,
+};
 
 function Conversation({ thread }: { readonly thread: Thread }) {
   const { chat, words, boards } = thread;
@@ -188,17 +202,7 @@ function Conversation({ thread }: { readonly thread: Thread }) {
   if (isUntouched({ ...thread, name: null, draft: '' })) return <div className="scroll" tabIndex={-1}><Start color={color} /></div>;
   if (words === 'failed') return <div className="scroll"><div className="talk"><Failed onRetry={() => void readWords(thread.id)}>The words of this thread did not come.</Failed></div></div>;
   if (words !== 'here' && chat.items.length === 0 && chat.sessionId !== null) return <div className="scroll"><div className="talk"><Skeleton label="Reading the talk" lines={4} /></div></div>;
-  const hands: Hands = {
-    show: (spot) => put(thread, about, spot),
-    play: ({ start, moves }) => showMoves(start, moves, moves.length),
-    stand: showEventAt,
-    replay: showEvent,
-    side: about.side,
-    openSet,
-    openLesson,
-    again: askAgain,
-    hear,
-  };
+  const hands: Hands = { ...HANDS, side: about.side };
   // The board on show first: a move without a number is most likely one of its own.
   const lines = [board, ...boards.filter((one) => one !== board)].map(({ line }) => line);
   const stands = standsOf(about, known);

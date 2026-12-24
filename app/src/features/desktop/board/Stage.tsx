@@ -17,6 +17,7 @@ import { conceals, controllerOf, isLoading, isPicture, stripOf } from '../store/
 import { useBoard } from '../store/workspace';
 import { DeskBoard } from './DeskBoard';
 import { Edge, Ranks } from './Edge';
+import { useGlimpse } from './glimpse';
 import { aheadOf, courseOn, refusedOf, solvedOf } from './onShow';
 import { overlayOf } from './overlay';
 import { usePen } from './pen';
@@ -57,14 +58,14 @@ function Weighed({ orientation }: { readonly orientation: Color }) {
   const hidden = useHidden(board);
   const level = usePlayer().data?.level.name ?? null;
   const shown = evaluationFor(useAppearance(), level);
-  const { cp } = useEvaluation();
+  const cp = useEvaluation((evaluation) => evaluation.cp);
   return <Edge cp={hidden ? null : cp} orientation={orientation} hidden={hidden || shown === 'off' || isLoading(board)} numbers={shown === 'numbers'} />;
 }
 
 /** The best moves as one word: they are seldom another move, however often Stockfish speaks. */
 function useBest(board: Board, wanted: boolean): string {
-  const { lines } = useEvaluation();
-  return wanted && !board.show && !isLoading(board) ? lines.flatMap((line) => line.moves[0]?.uci ?? []).join(' ') : '';
+  const asks = wanted && !board.show && !isLoading(board);
+  return useEvaluation(({ lines }) => (asks ? lines.flatMap((line) => line.moves[0]?.uci ?? []).join(' ') : ''));
 }
 
 /** The board itself, with what is drawn on it. */
@@ -83,6 +84,9 @@ function Position({ size }: { readonly size: number }) {
   const label = ai && !board.show && !board.trial ? (ai.moves[board.line.cursor - 1]?.label ?? null) : null;
   const over = overlayOf(board, { fen, review, label, engine: best ? best.split(' ') : [] });
   const ahead = aheadOf(board, ai);
+  const glimpse = useGlimpse();
+  // The board of the store waits under it. No hand comes to this one: a press anywhere ends it first.
+  const passing = glimpse && { fen: glimpse.fen, lastMove: glimpse.last, interactive: false, ahead: null, grade: null, arrows: [], squares: [], glimpse: true };
   return (
     <DeskBoard
       // Each board has its own selection and marks, and one does not glide into another.
@@ -109,6 +113,7 @@ function Position({ size }: { readonly size: number }) {
       onTouch={() => {
         if (board.show?.playing || board.runs || (board.subject.kind === 'walk' && board.subject.going)) pause();
       }}
+      {...passing}
     />
   );
 }
