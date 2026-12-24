@@ -66,6 +66,17 @@ export function aheadDestinations(fen: string, side: Color): Destinations {
   return out;
 }
 
+let known: { readonly fen: string; readonly early: Color | null; readonly reach: Destinations } | null = null;
+
+/**
+ * Where the pieces can go: the side to move, or `early`, which lines its move up. To find every legal move takes longer
+ * than all the rest of drawing a position, so it is asked for when a piece is in the hand, and the last answer is kept.
+ */
+export function reachOf(fen: string, early: Color | null): Destinations {
+  if (known?.fen !== fen || known.early !== early) known = { fen, early, reach: early ? aheadDestinations(fen, early) : legalDestinations(fen) };
+  return known.reach;
+}
+
 /** The square a move really goes to: a king put on its own rook castles, as many players are used to. */
 export function aimedAt(fen: string, legal: Destinations, from: string, to: string): string | null {
   const squares = legal.get(from) ?? [];

@@ -1,7 +1,7 @@
 import { legalDestinations } from '@/features/board/pieces';
 
 import { START_FEN } from '../store/model';
-import { aheadDestinations, aheadNow, addStroke, aimedAt, drawnOn, isNext, lonePiece, ownSquares, toneOf, type Stroke } from './hand';
+import { aheadDestinations, aheadNow, addStroke, aimedAt, drawnOn, isNext, lonePiece, ownSquares, reachOf, toneOf, type Stroke } from './hand';
 
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
@@ -24,6 +24,13 @@ test('the keyboard begins on the only piece beside the king, and has no such squ
   expect(lonePiece('k7/8/8/8/8/8/4P3/7K w - - 0 1', 'white')).toBe('e2');
   expect(lonePiece('k7/8/8/8/8/8/4P3/7K w - - 0 1', 'black')).toBeNull();
   expect(lonePiece(START_FEN, 'white')).toBeNull();
+});
+
+test('where the pieces can go is asked for by position and by who asks', () => {
+  expect(reachOf(AFTER_E4, null)).toEqual(legalDestinations(AFTER_E4));
+  expect(reachOf(AFTER_E4, null)).toBe(reachOf(AFTER_E4, null));
+  expect(reachOf(AFTER_E4, 'white')).toEqual(aheadDestinations(AFTER_E4, 'white'));
+  expect(reachOf(AFTER_E5, null).has('g1')).toBe(true);
 });
 
 test('every move that is legal later could be lined up', () => {

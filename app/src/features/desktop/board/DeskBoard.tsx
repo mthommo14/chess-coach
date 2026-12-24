@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Keyb
 
 import type { Color } from '@/api/types';
 import { cellToSquare, isLightSquare, pointToSquare, squareToCell } from '@/features/board/geometry';
-import { checkSquare, isPromotionMove, legalDestinations } from '@/features/board/pieces';
+import { checkSquare, isPromotionMove } from '@/features/board/pieces';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { plural } from '../format';
@@ -13,7 +13,7 @@ import { colorName, turnOf } from '../store/model';
 import { Arrows, Coordinates, SquareGrid, Strokes } from './BoardParts';
 import { easingOf, isLeafing, msOf } from './glide';
 import { GradeMark, WrongMark } from './GradeMark';
-import { addStroke, aheadDestinations, aheadNow, aimedAt, isNext, lonePiece, ownSquares, toneOf, type Ahead, type Destinations, type Drawing, type Stroke } from './hand';
+import { addStroke, aheadNow, aimedAt, isNext, lonePiece, ownSquares, reachOf, toneOf, type Ahead, type Drawing, type Stroke } from './hand';
 import type { Pointed } from './overlay';
 import { PieceImage, pieceName } from './pieces';
 import { whyNot } from './play/refused';
@@ -63,7 +63,6 @@ export interface DeskBoardProps {
 }
 
 const NO_SQUARES: ReadonlySet<string> = new Set();
-const NO_MOVES: Destinations = new Map();
 
 /** What the pointer is doing, from its press to its release. */
 interface Held {
@@ -153,9 +152,8 @@ export function DeskBoard(props: DeskBoardProps) {
   const early = fen !== null && !interactive && props.ahead && props.ahead !== turn ? props.ahead : null;
   const mover = interactive ? turn : early;
   const own = fen && mover ? ownSquares(fen, mover) : NO_SQUARES;
-  const reach: Destinations = !fen || !mover ? NO_MOVES : early ? aheadDestinations(fen, early) : legalDestinations(fen);
   const inHand = picked && fen && own.has(picked.square) && (picked.fen === fen || (picked.ahead && isNext(picked.fen, fen))) ? picked.square : null;
-  const targets = inHand ? (reach.get(inHand) ?? []) : [];
+  const targets = fen && inHand ? (reachOf(fen, early).get(inHand) ?? []) : [];
   const promoting = promotion?.fen === fen ? promotion : null;
   const waiting = early && lined?.fen === fen ? lined : null;
   const strokes = props.drawing && props.drawing.fen === fen ? props.drawing.strokes : [];
@@ -179,6 +177,7 @@ export function DeskBoard(props: DeskBoardProps) {
   };
   const aim = (from: string, to: string | null): string | null => {
     if (!fen || !to || from === to) return null;
+    const reach = reachOf(fen, early);
     if (early) return reach.get(from)?.includes(to) ? to : null;
     return aimedAt(fen, reach, from, to);
   };
@@ -254,14 +253,14 @@ export function DeskBoard(props: DeskBoardProps) {
     else if (own.has(square) && (square !== inHand || offered.current === square)) {
       offered.current = undefined;
       setPicked({ fen, square, ahead: early !== null });
-      say(`${pieceName(at.get(square)!)} on ${square}, ${plural(reach.get(square)?.length ?? 0, 'move')}`);
+      say(`${pieceName(at.get(square)!)} on ${square}, ${plural(reachOf(fen, early).get(square)?.length ?? 0, 'move')}`);
     } else if (inHand) {
       setPicked(null);
       if (square === inHand) say(`${pieceName(at.get(square)!)} put down`);
       else refuse(inHand, square);
     } else {
       // The piece that has just moved is where the hand still is: whoever presses again wants to go on.
-      if (at.has(square) && square !== last?.to && reach.size > 0) say(`${colorName(mover)} to move`);
+      if (at.has(square) && square !== last?.to && reachOf(fen, early).size > 0) say(`${colorName(mover)} to move`);
       return false;
     }
     return true;
@@ -424,11 +423,13 @@ export function DeskBoard(props: DeskBoardProps) {
   const changed = useRef(-Infinity);
   const onChange = useEffectEvent((now: number) => {
     const board = wrap.current!;
-    board.toggleAttribute('data-leaf', isLeafing(shown.way, now - changed.current));
+    const leafing = isLeafing(shown.way, now - changed.current);
+    board.toggleAttribute('data-leaf', leafing);
     changed.current = now;
     if (!shown.fen || !shown.glide) return;
     const sound = won === shown.fen ? 'solved' : soundOf(shown.fen, shown.takes);
-    playSound(sound, msOf(board, '--glide'));
+    // To ask the page for a time makes it work out every style at once: not between two frames of a held key.
+    playSound(sound, leafing ? 0 : msOf(board, '--glide'));
     if (shown.put && lift.current) letDown(shown.put, lift.current, '--settle');
     if (shown.way === 'drag' || shown.way === 'press') buzz(sound === 'move' || sound === 'capture' ? 8 : 16);
   });
