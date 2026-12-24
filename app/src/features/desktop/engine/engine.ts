@@ -7,6 +7,7 @@ import type { StockfishStep } from '@/api/types';
 
 import { turnOf } from '../store/model';
 import { EngineClient, type EnginePort, type Search } from './client';
+import { keptFound } from './kept';
 import { isBeginner, pick, scoreOf, type Seen } from './steps';
 import type { EngineLine } from './uci';
 
@@ -61,7 +62,7 @@ const longest = () => (window.matchMedia('(pointer: coarse)').matches ? 6000 : 1
 const key = (look: Pick<Look, 'fen' | 'lines'>) => `${look.lines} ${look.fen}`;
 
 export class Engine {
-  private state: EngineState = { status: 'starting', found: new Map() };
+  private state: EngineState;
   private looks: readonly Look[] = [];
   /** Everybody who waits for a move, in the order they asked. */
   private replies: readonly Reply[] = [];
@@ -71,7 +72,9 @@ export class Engine {
   private readonly listeners = new Set<() => void>();
   private readonly client: EngineClient;
 
-  constructor(open: () => EnginePort, private readonly most: () => number = longest) {
+  /** `found` is what is known already. It stays on show until there is something deeper. */
+  constructor(open: () => EnginePort, private readonly most: () => number = longest, found: ReadonlyMap<string, Analysis> = new Map()) {
+    this.state = { status: 'starting', found };
     this.client = new EngineClient(open, () => {
       this.busyWith = null;
       this.publish({ ...this.state, status: 'failed' });
@@ -205,7 +208,7 @@ export class Engine {
   }
 }
 
-export const engine = new Engine(() => new Worker(ENGINE_URL) as EnginePort);
+export const engine = new Engine(() => new Worker(ENGINE_URL) as EnginePort, longest, keptFound(ENGINE_URL));
 
 export const useEngine = (): EngineState => useSyncExternalStore(engine.subscribe, engine.get, engine.get);
 

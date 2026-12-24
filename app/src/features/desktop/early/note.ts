@@ -4,8 +4,17 @@
 import { keyFor } from '@/api/player';
 import { fields, list, text } from '@/lib/check';
 
-import type { Lying } from '../geometry';
+import { KEY as LOOK } from '../appearance';
+import type { Lying, Safe } from '../geometry';
+import { KEY as TABLE } from '../shell/table/kept';
 import { isThreadColor, type ThreadColor } from '../threads';
+
+declare global {
+  interface Window {
+    /** There while the page as it was left lies over the app: what it was drawn from, and what takes it away. */
+    firstScreen?: { readonly drawn: string; readonly give: () => void };
+  }
+}
 
 export interface BoardNote {
   /** Null while it is being fetched: the board stands there without pieces. */
@@ -31,14 +40,32 @@ export interface Note {
   readonly lying: Pick<Lying, 'page' | 'names' | 'two'>;
   readonly board: BoardNote;
   readonly beside: BoardNote | null;
-  /** The pictures of the pieces by their codes, where they are not those that everybody begins with. */
-  readonly art: Readonly<Record<string, string>> | null;
+  /** The whole page as it was seen, where the app would begin with just that. */
+  readonly picture: Picture | null;
+}
+
+/** What picture.ts has written down, and what it was seen in: with anything else there it would be another one. */
+export interface Picture {
+  readonly of: string;
+  /** A page that says "Today" is wrong tomorrow. */
+  readonly day: string;
+  readonly drawn: string;
 }
 
 export const noteKey = () => keyFor('chess-coach.first-screen.v1');
 /** The names that store/workspace.ts keeps the threads under. */
 export const indexKey = () => keyFor('chess-coach.threads.v2');
 export const threadKey = (id: string) => `${keyFor('chess-coach.thread.v2')}:${id}`;
+
+/** The name of the script of the app, which is another one after every change. Null while the app is being worked on. */
+export const versionOf = (): string | null => document.querySelector('link[rel="preload"][as="script"]')?.getAttribute('href') ?? null;
+
+/** The version of the app, the window, and all that is kept of the threads and of how the table lies and looks. */
+export function seenIn(thread: string, { width, height, safe }: { readonly width: number; readonly height: number; readonly safe: Safe }): string | null {
+  const version = versionOf();
+  const all = [indexKey(), threadKey(thread), TABLE, LOOK].map((key) => localStorage.getItem(key)).join('\n');
+  return version ? [version, width, height, ...Object.values(safe), sumOf(all)].join(' ') : null;
+}
 
 /** Another number for another text, as good as always. */
 export function sumOf(what: string): string {
@@ -49,8 +76,6 @@ export function sumOf(what: string): string {
 
 const SQUARE = /^[a-h][1-8]$/;
 const PLACEMENT = /^[1-8pnbrqkPNBRQK]{1,8}(\/[1-8pnbrqkPNBRQK]{1,8}){7}( |$)/;
-/** A picture is one of ours, or drawn in the text itself. Nothing is ever fetched from somewhere else. */
-const PICTURE = /^(\/pieces\/[a-z]+\/[wb][PNBRQK]\.svg$|data:image\/svg\+xml,)/;
 
 const squareOf = (value: unknown): string | null => (typeof value === 'string' && SQUARE.test(value) ? value : null);
 
@@ -79,7 +104,7 @@ export function readNote(written: string | null): Note | null {
   const two = ([null, 'l', 'r'] as const).find((one) => one === lying.two);
   if (path === null || thread === null || sum === null || !board || !isThreadColor(stored.color)) return null;
   if (page === undefined || two === undefined || (two === null) !== (beside === null) || (page === null) !== (view === null)) return null;
-  const art = Object.entries(fields(stored.art)).filter((one): one is [string, string] => typeof one[1] === 'string' && PICTURE.test(one[1]));
+  const { of, day, drawn } = fields(stored.picture);
   return {
     path,
     thread,
@@ -90,6 +115,6 @@ export function readNote(written: string | null): Note | null {
     color: stored.color,
     table: stored.table === true,
     lying: { page, two, names: lying.names === true },
-    art: art.length === 12 ? Object.fromEntries(art) : null,
+    picture: typeof of === 'string' && typeof day === 'string' && typeof drawn === 'string' ? { of, day, drawn } : null,
   };
 }

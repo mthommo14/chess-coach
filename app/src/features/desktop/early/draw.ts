@@ -12,16 +12,22 @@ import { sessionHolds } from '@/features/signin/session';
 import { inviteSecret } from '@/features/signin/signInText';
 import { fields } from '@/lib/check';
 
-import { DEFAULT_APPEARANCE, KEY as LOOK, parseAppearance, wornColor } from '../appearance';
+import { KEY as LOOK, parseAppearance, wornColor } from '../appearance';
 import { holdOf, planAlone, planOf, type Lying, type Plan, type Thing } from '../geometry';
 import { KEY as TABLE, parseMoved } from '../shell/table/kept';
 import { makeMover } from '../shell/table/mover';
 import { sideOf } from '../shell/table/moving';
 import { onViewport, viewportNow } from '../shell/viewport';
-import { indexKey, noteKey, readNote, sumOf, threadKey, type BoardNote, type Note } from './note';
+import type { ThreadColor } from '../threads';
+import { keptArt } from './art';
+import { indexKey, noteKey, readNote, seenIn, sumOf, threadKey, type BoardNote, type Note } from './note';
+import { drawPicture, scrollBack, UNSEEN } from './picture';
 
 /** What is right for whoever is here: their own table, the first visit, or the way in. */
-type Scene = { readonly kind: 'app'; readonly note: Note } | { readonly kind: 'page'; readonly view: string } | { readonly kind: 'first' | 'signIn' };
+type Scene =
+  | { readonly kind: 'app'; readonly note: Note }
+  | { readonly kind: 'page'; readonly view: string; readonly color: ThreadColor }
+  | { readonly kind: 'first' | 'signIn' };
 
 const page = document.documentElement;
 const root = document.getElementById('root')!;
@@ -60,13 +66,9 @@ function threadHere(): string | null {
   return typeof here === 'string' ? here : null;
 }
 
-/** The note, when it is about what the app will show now. */
-function noteHere(): Note | null {
-  const note = readNote(written(noteKey()));
-  if (!note || note.thread !== threadHere() || note.sum !== sumOf(written(threadKey(note.thread)) ?? '')) return null;
-  // The bare address goes on where it was.
-  return note.path === location.pathname || (location.pathname === '/' && !fields(history.state).place) ? note : null;
-}
+/** Whether the note is about what the app will show now. The bare address goes on where it was. */
+const isHere = ({ path, thread, sum }: Note) =>
+  sum === sumOf(written(threadKey(thread)) ?? '') && (path === location.pathname || (location.pathname === '/' && !fields(history.state).place));
 
 /** Undefined while only the server can say. Null is nothing but the table. */
 function sceneNow(): Scene | null | undefined {
@@ -79,18 +81,20 @@ function sceneNow(): Scene | null | undefined {
   return appHere();
 }
 
+/** Of a thread that nothing is known of not even the wood is known, and a board that changes its color is worse than none. */
 function appHere(): Scene | null {
-  const note = noteHere();
-  if (note) return { kind: 'app', note };
+  const note = readNote(written(noteKey()));
+  if (!note || note.thread !== threadHere()) return null;
+  if (isHere(note)) return { kind: 'app', note };
   const view = /^\/([a-z]+)\/?$/.exec(location.pathname)?.[1];
-  if (view && (told('views') as string[]).includes(view)) return { kind: 'page', view };
-  // Nothing was ever kept of this player here, so the app begins as it does for everybody.
-  return written(indexKey()) === null && location.pathname === '/' ? { kind: 'app', note: told('note') as Note } : null;
+  return view && (told('views') as string[]).includes(view) ? { kind: 'page', view, color: note.color } : null;
 }
 
 // ---------- drawing ----------
 
 const SCALES = new Set<Thing>(['board', 'beside']);
+/** What the player has chosen for the look of it. */
+const looks = () => parseAppearance(parsed(LOOK));
 
 /** Lays the things of a frame where the plan has them, and takes away what is not there. */
 function lay(app: HTMLElement, { things }: Plan) {
@@ -115,7 +119,7 @@ function size(stage: Element, side: number) {
 }
 
 /** Puts a position on a drawn board, with pieces and marks like those that stand on it. */
-function put(stage: Element, { fen, turned, last, check, weighed }: BoardNote, art: Note['art']) {
+function put(stage: Element, { fen, turned, last, check, weighed }: BoardNote) {
   const side = turned ? 'black' : 'white';
   const at = (node: Element, square: string) => {
     const { col, row } = squareToCell(square, side);
@@ -126,7 +130,6 @@ function put(stage: Element, { fen, turned, last, check, weighed }: BoardNote, a
   const ground = first.parentElement!;
   const set = (code: string, square: string) => {
     const node = pieces.get(code)!.cloneNode(true) as HTMLElement;
-    if (art) node.querySelector('img')!.src = art[code]!;
     at(node, square);
     ground.append(node);
   };
@@ -157,10 +160,54 @@ function put(stage: Element, { fen, turned, last, check, weighed }: BoardNote, a
   stage.querySelector('.edge')!.classList.toggle('weighed', weighed);
 }
 
+const FILE = /^\/pieces\/([a-z]+)\/([wb][PNBRQK])\.svg$/;
+/** The files that the app will show, so that they are there as soon as it is. */
+const ahead = new Map<string, HTMLImageElement>();
+
+/**
+ * Gives every piece the picture of this set, or of the one that it is from. Those that are kept here are seen at once, and
+ * not only when the browser finds a moment for a file, for it has none while it reads the app.
+ */
+function dress(app: Element, all?: string) {
+  const art = keptArt();
+  for (const image of app.querySelectorAll('img, image')) {
+    const name = image.localName === 'img' ? 'src' : 'href';
+    const [, from, code] = FILE.exec(image.getAttribute(name) ?? '') ?? [];
+    if (code === undefined) continue;
+    const set = all ?? from!;
+    const drawn = art && art.set === set ? art.drawn[code] : undefined;
+    const file = `/pieces/${set}/${code}.svg`;
+    if (drawn === undefined && set === 'classic') image.remove();
+    else image.setAttribute(name, drawn === undefined ? file : `data:image/svg+xml,${encodeURIComponent(drawn)}`);
+    if (set === 'classic' || ahead.has(file)) continue;
+    ahead.set(file, new Image());
+    ahead.get(file)!.src = file;
+  }
+}
+
 const frame = (name: string) => (part(name)!.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
 
+/** The picture that is on show, when it is whole. */
+let seen: string | null = null;
+
+/** The whole page as it was seen last, where the app begins with just that. What speaks of a day stands empty on another one. */
+function drawSeen({ picture, thread, color }: Note): HTMLElement | null {
+  seen = null;
+  try {
+    if (!picture || picture.of !== seenIn(thread, viewportNow())) return null;
+    const app = drawPicture(picture.drawn);
+    if (picture.day === new Date().toDateString()) seen = picture.drawn;
+    else for (const one of app.querySelectorAll('.app > .sheet, .app > .leaf')) one.replaceChildren();
+    dress(app);
+    page.dataset.thread = color;
+    return app;
+  } catch {
+    return null; // not what was written there
+  }
+}
+
 /** The player's own table: every sheet where they have it, with nothing on it yet, and the board as they left it. */
-function drawApp({ lying, board, beside, table, color, art, view }: Note): HTMLElement | null {
+function drawApp({ lying, board, beside, table, color, view }: Note): HTMLElement | null {
   const { above: _, ...glass } = viewportNow();
   const hold = holdOf(glass);
   // What lies on a phone and on a table is not always the same: a second board, or that of a page.
@@ -176,12 +223,13 @@ function drawApp({ lying, board, beside, table, color, art, view }: Note): HTMLE
   if (beside) {
     const second = main.cloneNode(true) as HTMLElement;
     second.dataset.thing = 'beside';
-    put(second, beside, art);
+    put(second, beside);
     size(second, plan.size);
     main.after(second);
   }
-  put(main, board, art);
+  put(main, board);
   size(main, plan.size);
+  dress(app, looks().pieces);
   const leaf = app.querySelector<HTMLElement>('[data-thing="leaf"]')!;
   if (view) {
     leaf.dataset.page = view;
@@ -197,11 +245,10 @@ function drawApp({ lying, board, beside, table, color, art, view }: Note): HTMLE
 }
 
 /** A page of the library that the app has not been at: the sheet of it, and a board that nobody can say anything about yet. */
-function drawPage(view: string): HTMLElement | null {
+function drawPage(view: string, color: ThreadColor): HTMLElement | null {
   const table = holdOf(viewportNow()) === 'table';
-  const { color } = told('note') as Note;
   const empty: BoardNote = { fen: null, turned: false, last: null, check: null, weighed: false };
-  return drawApp({ path: '', thread: '', sum: '', color, table, view, lying: { page: table ? 'board' : 'none', names: false, two: null }, board: empty, beside: null, art: null });
+  return drawApp({ path: '', thread: '', sum: '', color, table, view, lying: { page: table ? 'board' : 'none', names: false, two: null }, board: empty, beside: null, picture: null });
 }
 
 /** The first visit and the way in are the same for everybody, but for the wood, the pieces, and the opening of the day. */
@@ -209,33 +256,52 @@ function drawAlone(kind: 'first' | 'signIn'): HTMLElement | null {
   const { above: _, ...glass } = viewportNow();
   const plan = planAlone(glass);
   const app = frame(`${kind}-${plan.hold}`);
-  const look = parseAppearance(parsed(LOOK));
   const stage = app.querySelector<HTMLElement>('.stage')!;
   if (kind === 'signIn') {
     const openings = told('openings') as readonly { readonly name: string; readonly fen: string; readonly last: readonly [string, string] }[];
     const { name, fen, last } = openings[dayOf(new Date()) % openings.length]!;
-    put(stage, { fen, last, turned: false, check: null, weighed: false }, null);
+    put(stage, { fen, last, turned: false, check: null, weighed: false });
     app.querySelector('.under-it')!.textContent = name;
   }
-  if (look.pieces !== DEFAULT_APPEARANCE.pieces) {
-    // The set that comes with the app is in the app, and the others are files.
-    for (const image of app.querySelectorAll('img')) image.src = image.getAttribute('src')!.replace(`/${DEFAULT_APPEARANCE.pieces}/`, `/${look.pieces}/`);
-    if (look.pieces === 'classic') for (const image of app.querySelectorAll('img')) image.remove();
-  }
   size(stage, plan.size);
+  dress(app, looks().pieces);
   lay(app, plan);
-  page.dataset.thread = wornColor(look, (told('note') as Note).color);
+  page.dataset.thread = wornColor(looks(), told('color') as ThreadColor);
   return app;
 }
 
 function draw(scene: Scene) {
-  const app = scene.kind === 'app' ? drawApp(scene.note) : scene.kind === 'page' ? drawPage(scene.view) : drawAlone(scene.kind);
+  const app = scene.kind === 'app' ? (drawSeen(scene.note) ?? drawApp(scene.note)) : scene.kind === 'page' ? drawPage(scene.view, scene.color) : drawAlone(scene.kind);
   screen.replaceChildren(...(app ? [app] : []));
+  scrollBack(screen);
+  together();
+}
+
+/** On a first visit the pictures of the pieces come over the network one by one. The pieces are set up all at once. */
+function together() {
+  const waits = [...screen.querySelectorAll<HTMLImageElement>('.pc img:not([src^="data:"])')].filter((image) => !image.complete);
+  const come = () => screen.toggleAttribute('data-waits', waits.some((image) => image.isConnected && !image.complete));
+  for (const image of waits) image.onload = image.onerror = come;
+  come();
 }
 
 // ---------- and gone ----------
 
 const TO_PRESS = 'button, input, textarea, .desk';
+/** So long at the most the app stands behind this for its pieces, and for its answers. */
+const LATE_MS = 500;
+const BEHIND_MS = 4000;
+
+/**
+ * What has been here all the time does not come in now, and nothing is on its way that was there. What waits before it comes,
+ * such as a sign that something loads, still does.
+ */
+function settle() {
+  for (const one of document.getAnimations?.() ?? []) {
+    const { delay, endTime } = one.effect!.getComputedTiming();
+    if (delay === 0 && endTime !== Infinity) one.finish();
+  }
+}
 
 /** What was pressed last while only this was there, and where. The app is asked for the same thing at that place when it stands. */
 interface Pressed {
@@ -251,8 +317,13 @@ const partAt = (x: number, y: number, within: Element) =>
     return x >= left && x < right && y >= top && y < bottom;
   });
 
-/** Two parts are the same when they are the same kind of thing and say the same. */
-const saysOf = (one: HTMLElement) => (one.matches('.desk') ? 'board' : `${one.tagName} ${one.textContent}`);
+/** Two parts are the same when they are the same kind of thing, and what is seen on them says the same. */
+function saysOf(one: HTMLElement): string {
+  if (one.matches('.desk')) return 'board';
+  const whole = one.cloneNode(true) as HTMLElement;
+  for (const node of whole.querySelectorAll(UNSEEN)) node.remove();
+  return `${one.tagName} ${whole.textContent}`;
+}
 
 export function begin() {
   let pressed: Pressed | null = null;
@@ -277,15 +348,35 @@ export function begin() {
   };
   addEventListener('click', onPress, true);
 
-  const over = () => {
+  /** The app is seen in place of this. It is asked for from several sides, and done once. */
+  let given = false;
+  const give = () => {
+    if (given) return;
+    given = true;
+    delete window.firstScreen;
+    if (screen.childElementCount > 0) settle();
+    // Its pieces are files, and on a busy phone they can be a moment behind it.
+    const late = [...root.querySelectorAll<HTMLImageElement>('.pc img')].filter((image) => !image.complete);
+    const over = () => screen.remove();
+    if (late.length === 0) return over();
+    void Promise.allSettled(late.map((image) => image.decode())).then(over);
+    setTimeout(over, LATE_MS);
+  };
+  /** The app has drawn itself, under this. From now on a press goes to it. */
+  const stands = () => {
     watch.disconnect();
     leave();
     removeEventListener('click', onPress, true);
-    screen.remove();
     if (pressed) requestAnimationFrame(() => pressAgain(pressed!));
+    if (seen === null || pressed) return give();
+    // It begins with what it has, and the rest comes with its answers. All that is on the page as it was left already, so
+    // that stays until the app has got as far (keep.ts says when), or until somebody wants something of it.
+    window.firstScreen = { drawn: seen, give };
+    for (const kind of ['pointerdown', 'keydown', 'wheel', 'resize', 'popstate']) addEventListener(kind, give, { capture: true, once: true, passive: true });
+    setTimeout(give, BEHIND_MS);
   };
   const watch = new MutationObserver(() => {
-    if (root.firstElementChild) over();
+    if (root.firstElementChild) stands();
   });
   watch.observe(root, { childList: true });
   // Without the app a table that nobody can touch would stand there for ever.
@@ -297,7 +388,7 @@ export function begin() {
       // The head of the page has asked who is here by now. The app reads the same answer, so this one takes a copy.
       window.early?.asked['/health']?.then((answer) => answer.clone().json()).then(
         ({ players }: { readonly players: readonly unknown[] }) => {
-          if (root.firstElementChild === null && scene === undefined) show(() => (players.length === 0 ? { kind: 'first' } : appHere()));
+          if (root.firstElementChild === null && scene === undefined) show(() => (players.length === 0 ? { kind: 'first' } : null));
         },
         () => undefined,
       );

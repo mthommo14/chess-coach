@@ -8,9 +8,12 @@ import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
 
 import { holdOf, planAlone, planOf, UNMOVED, type Lying, type Moved, type Plan, type Rect } from '../geometry';
-import { sumOf, type BoardNote, type Note } from './note';
+import { CODES } from './art';
+import { seenIn, sumOf, type BoardNote, type Note, type Picture } from './note';
 
 const app = join(__dirname, '../../../..');
+/** The script of the app, by which one version of it is known from the next. */
+const VERSION = '/_expo/index-a.js';
 let html = '';
 
 beforeAll(() => {
@@ -19,7 +22,7 @@ beforeAll(() => {
   writeFileSync(join(folder, '_expo/a.css'), '.app { color: red; }');
   writeFileSync(
     join(folder, 'index.html'),
-    readFileSync(join(app, 'public/index.html'), 'utf8').replace('</head>', '<link rel="preload" href="/_expo/a.css" as="style">\n<link rel="stylesheet" href="/_expo/a.css"></head>'),
+    readFileSync(join(app, 'public/index.html'), 'utf8').replace('</head>', `<link rel="preload" href="${VERSION}" as="script"><link rel="preload" href="/_expo/a.css" as="style">\n<link rel="stylesheet" href="/_expo/a.css"></head>`),
   );
   html = execFileSync(process.execPath, [join(app, 'dev/first-screen.js'), folder], { encoding: 'utf8', maxBuffer: 1e7 });
   rmSync(folder, { recursive: true });
@@ -32,7 +35,7 @@ const KEPT = '{"boards":[]}';
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const board = (change: Partial<BoardNote> = {}): BoardNote => ({ fen: START, turned: false, last: null, check: null, weighed: true, ...change });
-const note = (change: Partial<Note> = {}): Note => ({ path: '/', thread: THREAD, sum: sumOf(KEPT), color: 'teal', table: true, view: null, lying: { page: null, names: true, two: null }, board: board(), beside: null, art: null, ...change });
+const note = (change: Partial<Note> = {}): Note => ({ path: '/', thread: THREAD, sum: sumOf(KEPT), color: 'teal', table: true, view: null, lying: { page: null, names: true, two: null }, board: board(), beside: null, picture: null, ...change });
 
 const ofPlayer = (written: unknown, more: Record<string, string> = {}) => ({
   'chess-coach.threads.v2': JSON.stringify({ version: 2, order: [THREAD], active: THREAD }),
@@ -52,6 +55,10 @@ interface Opened {
 
 const answer = (players: readonly unknown[]): object => ({ json: async () => ({ players }), clone: () => answer(players) });
 
+/** What is closed again after each test, with everything that it still waits for. */
+const opened: JSDOM['window'][] = [];
+afterEach(() => opened.splice(0).forEach((window) => window.close()));
+
 function open({ kept = {}, path = '/', size = [1440, 900], hosted = false, players }: Opened) {
   const { window } = new JSDOM(hosted ? html.replace('<html ', '<html data-hosted="yes" ') : html, {
     url: `http://localhost${path}`,
@@ -67,6 +74,7 @@ function open({ kept = {}, path = '/', size = [1440, 900], hosted = false, playe
       });
     },
   });
+  opened.push(window);
   const { document } = window;
   const screen = document.getElementById('first-screen');
   const all = <T extends Element = HTMLElement>(what: string) => [...(screen?.querySelectorAll<T>(what) ?? [])];
@@ -161,20 +169,48 @@ describe('the table of a player', () => {
   });
 
   test('has the position, the side, the last move, the wood and the pieces that the player left it with', () => {
-    const art = Object.fromEntries(['w', 'b'].flatMap((side) => ['P', 'N', 'B', 'R', 'Q', 'K'].map((one) => [side + one, `/pieces/celtic/${side}${one}.svg`])));
     const white = open({ kept: ofPlayer(note({ board: board({ fen: AFTER_E4, last: ['e2', 'e4'] }) })) });
     expect(white.pieces()).toHaveLength(32);
     expect(white.pieces()).toEqual(expect.arrayContaining(['wP 4 4', 'wK 4 7', 'bK 4 0']));
     expect(white.all('.sq').map((one) => [one.classList[1], one.dataset.at])).toEqual([['last', '4 6'], ['last', '4 4']]);
     expect(white.all('.files > i').map((one) => one.textContent).join('')).toBe('abcdefgh');
 
-    const black = open({ kept: ofPlayer(note({ art, board: board({ fen: AFTER_E4, last: ['d8', 'h4'], check: 'e1', turned: true, weighed: false }) })) });
+    const black = open({ kept: ofPlayer(note({ board: board({ fen: AFTER_E4, last: ['d8', 'h4'], check: 'e1', turned: true, weighed: false }) }), { 'chess-coach.desktop-appearance.v1': '{"pieces":"celtic"}' }) });
     expect(black.pieces()).toEqual(expect.arrayContaining(['wP 3 3', 'wK 3 0', 'bK 3 7']));
     expect(black.all('.sq').map((one) => [one.classList[1], one.dataset.at])).toEqual([['last', '4 7'], ['last', '0 3'], ['check', '3 0']]);
     expect(black.all('.ranks > i').map((one) => one.textContent).join('')).toBe('12345678');
     expect(black.all('.edge.weighed')).toEqual([]);
     expect(new Set(black.all<HTMLImageElement>('img').map(({ src }) => src.split('/')[4]))).toEqual(new Set(['celtic']));
     expect([black.thing('board')!.dataset.thread, black.document.documentElement.dataset.thread]).toEqual(['teal', 'teal']);
+  });
+
+  test('has its pieces at once when they are kept here, and otherwise all of them together when they have come', () => {
+    const chosen = (set: string) => ({ 'chess-coach.desktop-appearance.v1': JSON.stringify({ pieces: set }) });
+    const drawn = Object.fromEntries(CODES.map((code) => [code, `<svg><title>${code}</title></svg>`]));
+    const art = (change: object = {}) => ({ 'chess-coach.pieces.v1': JSON.stringify({ set: 'celtic', version: VERSION, drawn, ...change }) });
+    const sources = (more: Record<string, string>) => {
+      const page = open({ kept: ofPlayer(note(), more) });
+      return { waits: page.screen!.hasAttribute('data-waits'), all: new Set(page.all<HTMLImageElement>('.pc img').map(({ src }) => src)) };
+    };
+    const here = sources({ ...chosen('celtic'), ...art() });
+    expect(here.waits).toBe(false);
+    expect(here.all).toEqual(new Set(CODES.map((code) => `data:image/svg+xml,${encodeURIComponent(drawn[code]!)}`)));
+    const files = new Set(CODES.map((code) => `http://localhost/pieces/celtic/${code}.svg`));
+    for (const other of [{}, art({ set: 'flat' }), art({ drawn: { ...drawn, wK: 7 } }), { 'chess-coach.pieces.v1': '{' }] as Record<string, string>[]) {
+      expect(sources({ ...chosen('celtic'), ...other })).toEqual({ waits: true, all: files });
+    }
+    // The classic ones are in no file. Without their drawings the board stands there alone.
+    expect(sources({ ...chosen('classic'), ...art({ set: 'classic' }) }).all.size).toBe(12);
+    expect(sources(chosen('classic'))).toEqual({ waits: false, all: new Set() });
+
+    const page = open({ kept: ofPlayer(note(), chosen('celtic')) });
+    const images = page.all<HTMLImageElement>('.pc img');
+    images.forEach((image, at) => {
+      expect(page.screen!.hasAttribute('data-waits')).toBe(true);
+      Object.defineProperty(image, 'complete', { value: true });
+      image.dispatchEvent(new page.window.Event(at === 3 ? 'error' : 'load'));
+    });
+    expect(page.screen!.hasAttribute('data-waits')).toBe(false);
   });
 
   test('says nothing: no word, no name and no number stands on it, and nobody can reach it', () => {
@@ -197,7 +233,7 @@ test('what was kept and is not as it should be leaves the bare table', () => {
     page.window.close();
   }
   // One thing alone that is wrong falls away alone, and nothing is fetched from anywhere else.
-  const odd = open({ kept: ofPlayer(JSON.stringify(note()).replace('"art":null', '"art":{"wK":"https://example.com/x.svg"}').replace('"last":null', '"last":["e2","z9"]'), { 'chess-coach.table.v1': '{"talk":"wide"', 'chess-coach.desktop-appearance.v1': '[' }) });
+  const odd = open({ kept: ofPlayer(JSON.stringify(note()).replace('"last":null', '"last":["e2","z9"]'), { 'chess-coach.table.v1': '{"talk":"wide"', 'chess-coach.desktop-appearance.v1': '[' }) });
   expectLaid(odd, planOf({ width: 1440, height: 900 }, { names: true }));
   expect(odd.all('.sq')).toEqual([]);
   expect(odd.all<HTMLImageElement>('img').every(({ src }) => src.startsWith('http://localhost/pieces/chessnut/'))).toBe(true);
@@ -217,10 +253,80 @@ test('what is about something else than the app will show leaves the bare table'
   expect(open({ kept: ofPlayer(note({ path: `/thread/${THREAD}` })), path: `/thread/${THREAD}` }).thing('board')).not.toBeNull();
 });
 
+describe('the page as it was seen last', () => {
+  const day = new Date().toDateString();
+  const drawn = JSON.stringify([['/pieces/celtic/wK.svg'], ['div', { class: 'app' }, ['div', { class: 'rail' }, 'Sicilian'], ['section', { class: 'sheet talk' }, 'You played well.'], ['img', { src: 0 }]]]);
+  /** What the app writes down when it is seen in such a window, with this kept in the browser. */
+  const seen = (kept: Record<string, string>, [width, height]: readonly [number, number] = [1440, 900]) => {
+    const { document, localStorage } = open({ kept }).window;
+    Object.assign(globalThis, { document, localStorage });
+    try {
+      return seenIn(THREAD, { width, height, safe: { top: 0, right: 0, bottom: 0, left: 0 } })!;
+    } finally {
+      Object.assign(globalThis, { document: undefined, localStorage: undefined });
+    }
+  };
+  const withPicture = (change: Partial<Picture> = {}, more: Record<string, string> = {}) =>
+    ofPlayer(note({ picture: { of: seen(ofPlayer(null, more)), day, drawn, ...change } }), more);
+
+  test('is there again, word for word, where the app will begin with just that', () => {
+    const page = open({ kept: withPicture() });
+    expect(page.app()!.textContent).toBe('SicilianYou played well.');
+    expect(page.document.documentElement.dataset.thread).toBe('teal');
+    const dark = { 'chess-coach.desktop-appearance.v1': '{"theme":"dark"}' };
+    expect(open({ kept: withPicture({}, dark) }).app()!.textContent).toContain('Sicilian');
+  });
+
+  test('is not there for another window, another version, or when anything was changed since: then the bare table is', () => {
+    const bare = (opened: Opened) => {
+      const page = open(opened);
+      expect(page.app()!.textContent).not.toContain('Sicilian');
+      expect(page.pieces()).toHaveLength(32);
+    };
+    bare({ kept: withPicture(), size: [1440, 899] });
+    bare({ kept: withPicture({ of: seen(ofPlayer(null)).replace('index-a', 'index-b') }) });
+    bare({ kept: { ...withPicture(), 'chess-coach.table.v1': '{"names":true}' } });
+    bare({ kept: { ...withPicture(), 'chess-coach.desktop-appearance.v1': '{"pieces":"flat"}' } });
+    bare({ kept: { ...withPicture(), 'chess-coach.threads.v2': JSON.stringify({ version: 2, order: [THREAD, 't_2'], active: THREAD }) } });
+    for (const broken of ['', '[]', '[[],["script",{},"alert(1)"]]', drawn.slice(0, -1), drawn.replace('/pieces/celtic/wK.svg', 'https://example.com/x.svg')]) bare({ kept: withPicture({ drawn: broken }) });
+    const page = open({ kept: withPicture() });
+    Object.assign(page.window, { innerWidth: 1300 });
+    page.window.dispatchEvent(new page.window.Event('resize'));
+    expect(page.app()!.textContent).not.toContain('Sicilian');
+  });
+
+  test('says nothing of a day on another one', () => {
+    expect(open({ kept: withPicture({ day: 'Mon Jan 01 2024' }) }).app()!.textContent).toBe('Sicilian');
+  });
+
+  test('stays over the app until that says it has got as far, or somebody wants something of it', async () => {
+    const stood = async (change: Partial<Picture> = {}) => {
+      const page = open({ kept: withPicture(change) });
+      page.document.getElementById('root')!.append(page.document.createElement('main'));
+      await Promise.resolve();
+      return { page, stays: () => page.document.getElementById('first-screen') !== null };
+    };
+    const waits = await stood();
+    expect([waits.stays(), waits.page.window.firstScreen!.drawn]).toEqual([true, drawn]);
+    waits.page.window.firstScreen!.give();
+    expect([waits.stays(), waits.page.window.firstScreen]).toEqual([false, undefined]);
+    for (const kind of ['pointerdown', 'keydown', 'wheel', 'resize', 'popstate']) {
+      const { page, stays } = await stood();
+      page.window.dispatchEvent(new page.window.Event(kind));
+      expect([kind, stays()]).toEqual([kind, false]);
+    }
+    // One that is not whole has nothing that the app has not.
+    expect((await stood({ day: 'Mon Jan 01 2024' })).stays()).toBe(false);
+  });
+});
+
 test('a page of the library is its sheet, and a board on it has no pieces yet', () => {
   const page = open({ kept: ofPlayer(note()), path: '/puzzles' });
   expectLaid(page, planOf({ width: 1440, height: 900 }, { page: 'board' }));
   expect(page.pieces()).toEqual([]);
+  expect(page.document.documentElement.dataset.thread).toBe('teal');
+  // With another thread on show the board would have another color, and nobody can say which.
+  expect(open({ kept: ofPlayer(note({ thread: 't_2' })), path: '/puzzles' }).screen!.children).toHaveLength(0);
   const phone = open({ kept: ofPlayer(note()), path: '/puzzles', size: [390, 844] });
   expectLaid(phone, planOf({ width: 390, height: 844 }, { page: 'none' }));
   expect(open({ kept: ofPlayer(note()), path: '/nowhere' }).screen!.children).toHaveLength(0);
@@ -239,10 +345,10 @@ describe('before anybody is known', () => {
       expect(page.app()!.textContent).toContain('I have never played');
       expectLaid(page, planAlone({ width: size[0], height: size[1] }));
     }
+    // The server knows them, and this browser has nothing yet by which their board could be drawn as it will be.
     const known = open({ players: [{ id: 'me' }] });
     await later();
-    expect(known.pieces()).toHaveLength(32);
-    expect(known.app()!.textContent).not.toContain('never played');
+    expect(known.screen!.children).toHaveLength(0);
   });
 
   test('somebody new on this computer has their own first visit at once', () => {

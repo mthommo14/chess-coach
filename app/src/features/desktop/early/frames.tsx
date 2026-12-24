@@ -6,7 +6,6 @@ import { SignIn } from '@/features/signin/SignIn';
 import { openingOf } from '@/features/signin/today';
 
 import { DeskBoard } from '../board/DeskBoard';
-import { hasSides } from '../board/sides';
 import type { Hold, Thing } from '../geometry';
 import { First } from '../shell/First';
 import { leafRef } from '../shell/fold/fold';
@@ -15,9 +14,8 @@ import { thing } from '../shell/table/things';
 import { Tongue } from '../shell/table/Tongue';
 import { Workspace } from '../shell/Workspace';
 import { LIBRARIES } from '../store/persist';
-import { boardOnShow, openLibrary } from '../store/threads';
+import { openLibrary, tintOf } from '../store/threads';
 import { workspace } from '../store/workspace';
-import { noteOf } from './keep';
 
 /** A window of each kind. What is drawn is laid out anew for the real one, so any of its kind will do. */
 export const WINDOWS: Readonly<Record<Hold, readonly [width: number, height: number]>> = { table: [1440, 900], phone: [390, 844], side: [844, 390] };
@@ -73,9 +71,5 @@ function openings() {
   }
 }
 
-/** What draw.ts is told besides the frames: how the app begins, the pages it has, and the least length of the bar. */
-export function told() {
-  const begun = noteOf(workspace.get(), 'phone', { names: hasSides(boardOnShow(workspace.get())) }, [true], { path: '/', sum: '' });
-  // Its number is another one in every build, and the page is to be the same where nothing has changed.
-  return { note: { ...begun, thread: '' }, views: LIBRARIES, openings: openings(), bar: BAR };
-}
+/** What draw.ts is told besides the frames: the color of the first thread, the pages there are, and the least length of the bar. */
+export const told = () => ({ color: tintOf(workspace.get()), views: LIBRARIES, openings: openings(), bar: BAR });

@@ -49,8 +49,11 @@ function place(node) {
     }
     // One of each piece and of each mark: draw.ts puts as many of them on the board as there are.
     for (const one of wrap.querySelectorAll('.pc')) {
+      const image = one.querySelector('img');
       one.removeAttribute('data-on');
-      one.setAttribute('data-piece', /([wb][PNBRQK])\.svg/.exec(one.querySelector('img').getAttribute('src'))[1]);
+      one.setAttribute('data-piece', /([wb][PNBRQK])\.svg/.exec(image.getAttribute('src'))[1]);
+      // They are small, and seen before the app can be, so they do not wait behind it.
+      image.setAttribute('fetchpriority', 'high');
     }
     for (const one of wrap.querySelectorAll('.under > .sq')) one.setAttribute('data-mark', one.classList[1]);
   }
@@ -171,6 +174,19 @@ function withStyles(page, read) {
   return page.replace(SHEET, '').replace('</head>', () => `<style>${css}</style></head>`);
 }
 
+/** What is otherwise on the first screen than in the app, which has a hand on what is seen, and has measured it. */
+const OWN = [
+  // Nothing moves: the app under it is where it will be from its first moment.
+  '#first-screen *{animation:none!important;transition:none!important}',
+  // The bar is as long as what is on it. Without anything on it, it is as long as its place.
+  '#first-screen [data-thing]>.pill>.ground{inset:0;width:auto;border-radius:inherit}',
+  '#first-screen[data-waits] .pc{visibility:hidden}',
+  // The app shows a sign that something loads only when that takes a while.
+  '#first-screen .skeleton{visibility:hidden}',
+  // The app puts the cursor into the field of the sign-in page. Here the edge of it is lit already.
+  '#first-screen .first .entry>.box{box-shadow:inset 0 0 0 1.5px var(--ink-3)}',
+].join('');
+
 const attribute = (value) => JSON.stringify(value).replaceAll('&', '&amp;').replaceAll("'", '&#39;').replaceAll('<', '&lt;');
 
 /** The page with its first screen. */
@@ -183,9 +199,7 @@ async function withFirstScreen(page, read) {
   });
   const root = '<div id="root"></div>';
   if (!page.includes(root)) throw new Error('The page has no place for the app.');
-  // Nothing on the first screen moves: the app under it is where it will be from its first moment.
-  const still = '<style>#first-screen *{animation:none!important;transition:none!important}#first-screen .pill>.ground{inset:0;width:auto;border-radius:inherit}</style>';
-  const all = `${root}\n    <div id="first-screen" inert aria-hidden="true"></div>\n    ${still}\n    ${parts.join('\n    ')}\n    <script>${script}</script>`;
+  const all = `${root}\n    <div id="first-screen" inert aria-hidden="true"></div>\n    <style>${OWN}</style>\n   ${parts.join('\n    ')}\n    <script>${script}</script>`;
   return withStyles(page, read).replace(root, () => all);
 }
 
