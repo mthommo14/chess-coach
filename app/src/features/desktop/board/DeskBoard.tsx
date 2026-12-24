@@ -45,7 +45,7 @@ export interface DeskBoardProps {
   readonly onMove: (uci: string) => void;
   /** The player's colour while the other side is thinking: a move of theirs can be lined up. */
   readonly ahead?: Color | null;
-  /** Who has the pieces beside the player: four corners for both, a whole frame for the coach. */
+  /** Who has the pieces beside the player: four corners for both, a whole frame for the coach while it moves them. */
   readonly frame?: 'both' | 'coach' | null;
   /** How good the last move was: a badge on its square. */
   readonly grade?: Grade | null;

@@ -6,6 +6,7 @@ import { goingOf } from '../store/going';
 import { colorName, turnOf, type Board, type Line } from '../store/model';
 import { fenAt, shownLine } from '../store/line';
 import { owesMove } from '../store/play';
+import { controllerOf } from '../store/status';
 import { aiSide, drillOf, sessionOf } from '../store/subjects';
 import { sayMove } from '../format';
 
@@ -23,6 +24,16 @@ export function lineOn(board: Board): Line {
 export function courseOn(board: Board): object | null {
   if (goingOf(board, 'normal') !== null) return null;
   return board.show ? board.show.steps : shownLine(board).moves;
+}
+
+/**
+ * What is drawn round the board. The whole frame says that the coach moves the pieces here at this moment: not while it has
+ * stopped, and never on the one of two boards that is not meant, where it would look like the sign of the one that is.
+ */
+export function frameOf(board: Board, meant: boolean): 'both' | 'coach' | null {
+  const who = controllerOf(board);
+  if (who === 'coach') return meant && goingOf(board, 'normal') !== null ? who : null;
+  return who === 'both' ? who : null;
 }
 
 /** The player's colour while the other side is about to move, so that a move can be lined up. */

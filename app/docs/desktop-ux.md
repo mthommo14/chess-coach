@@ -176,7 +176,9 @@ Where that head has no room for "White to move" it says "White" (`wholesOf` in `
 |---|---|
 | The player | Nothing |
 | Both: a move the coach asked for, a try in a lesson | Four corners |
-| The coach is showing | A whole frame |
+| The coach moves the pieces at this moment | A whole frame |
+
+The whole frame goes as soon as the coach has stopped or is done, and a board beside the one that is meant never has it.
 
 ## How a move moves
 

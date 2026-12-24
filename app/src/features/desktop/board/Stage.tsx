@@ -13,14 +13,14 @@ import { shownFen, shownMove } from '../store/line';
 import { other, type Board } from '../store/model';
 import { canMove } from '../store/moves';
 import { usePick } from '../store/pick';
-import { conceals, controllerOf, isLoading, isPicture, stripOf } from '../store/status';
+import { conceals, isLoading, isPicture, stripOf } from '../store/status';
 import { boardOnShow } from '../store/threads';
 import { isToCome } from '../store/walk';
 import { useBoard } from '../store/workspace';
 import { DeskBoard } from './DeskBoard';
 import { Edge, Ranks } from './Edge';
 import { useGlimpse } from './glimpse';
-import { aheadOf, courseOn, refusedOf, solvedOf } from './onShow';
+import { aheadOf, courseOn, frameOf, refusedOf, solvedOf } from './onShow';
 import { overlayOf } from './overlay';
 import { usePen } from './pen';
 import { isSettingUp } from './play/open';
@@ -84,7 +84,6 @@ function Position({ size, name }: { readonly size: number; readonly name: string
   const best = useBest(board, arrows && !hidden);
   const pen = usePen();
   const fen = shownFen(board);
-  const who = controllerOf(board);
   const label = ai && !board.show && !board.trial ? (ai.moves[board.line.cursor - 1]?.label ?? null) : null;
   const over = overlayOf(board, { fen, review, label, engine: best ? best.split(' ') : [] });
   const ahead = aheadOf(board, ai);
@@ -107,7 +106,7 @@ function Position({ size, name }: { readonly size: number; readonly name: string
       // A move that was lined up is made when its turn comes, and the player can be at the board beside this one by then.
       onMove={(uci) => playOnBoard(uci, board.id)}
       ahead={ahead}
-      frame={gone || who === 'you' ? null : who}
+      frame={gone ? null : frameOf(board, meant)}
       grade={over.grade}
       arrows={over.arrows}
       squares={over.squares}

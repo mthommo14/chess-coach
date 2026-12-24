@@ -1,8 +1,9 @@
-import type { AiGame } from '@/api/types';
+import type { AiGame, BoardEvent } from '@/api/types';
 
+import { endShow, pauseShow, showEvent } from '../store/layers';
 import { extend } from '../store/line';
 import { freeBoard, newBoard, START_FEN, type Board, type Line, type Subject } from '../store/model';
-import { aheadOf, courseOn, lasting, lineOn, refusedOf, saidOf } from './onShow';
+import { aheadOf, courseOn, frameOf, lasting, lineOn, refusedOf, saidOf } from './onShow';
 
 const line = (...ucis: string[]): Line => ucis.reduce((so, uci) => extend(so, uci, 'me')!, { start: START_FEN, moves: [], cursor: 0 } as Line);
 const board = (subject: object, set: Partial<Board> = {}) => newBoard('b', subject as Subject, set);
@@ -32,6 +33,22 @@ describe('when a move can be lined up', () => {
     expect(aheadOf(ai('playing'), game('fable'))).toBeNull();
     expect(aheadOf(ai('paused'), game('you'))).toBeNull();
     expect(aheadOf(ai('playing'), null)).toBeNull();
+  });
+});
+
+describe('the frame round a board', () => {
+  const event = { id: 'e', kind: 'line', place: 'over', fen: START_FEN, orientation: 'white', caption: 'The open game', arrows: [], highlights: [], moves: [{ uci: 'e2e4', san: 'e4', note: null }, { uci: 'e7e5', san: 'e5', note: null }], prompt: null, answers: [], answer_kind: null } as unknown as BoardEvent;
+  test('says that the coach moves the pieces there now: not when that has stopped, and not where it is over', () => {
+    const plays = showEvent(freeBoard('b'), event, true);
+    expect(frameOf(plays, true)).toBe('coach');
+    expect(frameOf(pauseShow(plays), true)).toBeNull();
+    expect(frameOf(showEvent(freeBoard('b'), event, false), true)).toBeNull();
+    expect(frameOf(endShow(plays), true)).toBeNull();
+  });
+  test('is never round the one of two boards that is not meant', () => expect(frameOf(showEvent(freeBoard('b'), event, true), false)).toBeNull());
+  test('has four corners where a move is asked for, on either of two boards', () => {
+    const asks = showEvent(freeBoard('b'), { ...event, kind: 'find_move', moves: [] }, true);
+    expect([frameOf(asks, true), frameOf(asks, false)]).toEqual(['both', 'both']);
   });
 });
 
