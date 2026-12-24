@@ -182,12 +182,12 @@ export function DeskBoard(props: DeskBoardProps) {
     return aimedAt(fen, reach, from, to);
   };
 
-  /** Lets a piece down on its square from where a hand held it. */
-  const letDown = (square: string, { at: from, held: how }: Lift, time: '--settle' | '--back') => {
+  /** Lets the piece of `square` down from where a hand held it: there, or on `to`. */
+  const letDown = (square: string, { at: from, held: how }: Lift, time: '--settle' | '--back', to = square) => {
     const node = root.current?.querySelector<HTMLElement>(`[data-on="${square}"]`);
     if (!node) return;
     const timing = { duration: msOf(node, time), easing: easingOf(node, '--out') };
-    node.animate([{ transform: from, zIndex: 3 }, { transform: place(square), zIndex: 3 }], timing);
+    node.animate([{ transform: from, zIndex: 3 }, { transform: place(to), zIndex: 3 }], timing);
     node.firstElementChild!.animate([{ transform: how }, { transform: 'none' }], timing);
   };
 
@@ -230,6 +230,9 @@ export function DeskBoard(props: DeskBoardProps) {
     setTried({ fen, from, to, dragged });
     if (isPromotionMove(fen, from, to)) {
       setPromotion({ fen, from, to });
+      // It is down when it is asked what it becomes, and not once more when that is said.
+      if (dragged && lift.current) letDown(from, lift.current, '--settle', to);
+      lift.current = null;
       return;
     }
     setPicked(null);

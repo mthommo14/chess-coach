@@ -96,6 +96,7 @@ The times are in `styles/tokens.css`, and `board/track.ts` says whose move it wa
   Its two squares are blue, and its piece stays where it is until the move is played.
 - The last move has the same yellow on every board.
 - The colour of an arrow says what it means on every board: green is a better move, red and dashed is a threat, blue says look here.
+- The board and its squares are whole pixels at every width, so nothing on it is soft at its edges.
 - The graph of a game stands the way the board does.
   Pulling along it runs the game under the finger, with a tick at each mistake.
 

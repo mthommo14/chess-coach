@@ -644,6 +644,10 @@
 :is(.engine, .lines) .num {
   margin: 0 4px 0 3px;
 }
+/* In the middle of an odd width the board would stand on half a pixel, and everything on it be soft at its edges. */
+.stage {
+  padding-left: mod(100%, 2px);
+}
 .play {
   display: flex;
   gap: 10px;
