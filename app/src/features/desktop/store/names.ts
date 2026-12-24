@@ -51,6 +51,9 @@ function nameOf(board: Board): string | null {
   }
 }
 
+/** What stands at the head of its scoresheet: what the list or the parts on it are of. A game has its two sides there, and needs no name. */
+export const sheetName = (board: Board): string => (['puzzles', 'walk', 'lesson'].includes(board.subject.kind) && plainName(nameOf(board) ?? '')) || 'Scoresheet';
+
 /** What its tab says: a puzzle goes by its number, because the thread has the name of the set. */
 function tabOf(board: Board): string | null {
   const { subject } = board;

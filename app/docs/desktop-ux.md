@@ -33,7 +33,9 @@ Where the code and this page disagree, one of them has a mistake.
 - For a set of puzzles the scoresheet has their list over the moves: the number, the rating, and a tick or a cross for how each went.
   A press opens one again, and those after the one where the player is now cannot be opened yet.
   Who has picked one of the set on the page of puzzles can open them all here too.
+  The moves of the puzzle stand right under the list, which does not move while one is solved.
   For a lesson it has the parts, with how far along each is.
+  At its head is the name of the set or the lesson, on two lines where it is narrow, and for a game it says "Scoresheet".
 - How everything lies is kept in the browser (`shell/table/kept.ts`), and is the same for every thread.
 - What was put away stays away: nothing brings a sheet back but the player, or a press on "Ask".
 - Where there is no room for the list and both sheets beside a board of 400, the one that was opened last has its place, and what has none is only out of sight until there is room.

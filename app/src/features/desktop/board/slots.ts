@@ -184,11 +184,11 @@ export interface Tally {
   readonly count: string;
 }
 
-/** That of a set which has yet to be made. */
-export const tallyToCome = (count: number): Tally => ({
-  rows: Array.from({ length: count }, (_, at) => ({ number: at + 1, about: '', went: null, reached: at === 0 })),
-  now: 0,
-  count: `Puzzle 1 of ${count}`,
+/** That of a set which has yet to be made or to be read again, with the puzzle that the player is at. */
+export const tallyToCome = (count: number, now = 0): Tally => ({
+  rows: Array.from({ length: count }, (_, at) => ({ number: at + 1, about: '', went: null, reached: at === now })),
+  now,
+  count: `Puzzle ${now + 1} of ${count}`,
 });
 
 export function tallyOf(session: Pick<PuzzleSession, 'set' | 'index' | 'progress' | 'puzzle'>): Tally {

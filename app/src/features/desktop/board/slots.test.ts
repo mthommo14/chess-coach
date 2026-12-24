@@ -144,6 +144,8 @@ describe('the puzzles of a set', () => {
   test('a set that is still being made has its rows already', () => {
     const tally = tallyToCome(2);
     expect(tally).toEqual({ rows: [{ number: 1, about: '', went: null, reached: true }, { number: 2, about: '', went: null, reached: false }], now: 0, count: 'Puzzle 1 of 2' });
+    // One that is read again stands at the puzzle where it was left.
+    expect(tallyToCome(4, 2)).toMatchObject({ now: 2, count: 'Puzzle 3 of 4' });
   });
   test('a practice without an end has all that there were and counts on', () => {
     const ids = Array.from({ length: 15 }, (_, index) => `p${index}`);

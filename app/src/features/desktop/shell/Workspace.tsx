@@ -80,6 +80,7 @@ export function Workspace() {
   const settingUp = usePick(isSettingUp);
   const names = usePick((space) => hasSides(boardOnShow(space)));
   const board = usePick((space) => boardOnShow(space).id);
+  const sheet = usePick((space) => sheetName(boardOnShow(space)));
   // Two boards of the thread can lie beside each other, and one of them is on show. A phone has room for that one only.
   const pair = usePickSame((space) => (space.library === null ? pairOf(activeThread(space)) : null));
   const [left, right] = (phone ? null : pair) ?? [board, null];
@@ -202,7 +203,7 @@ export function Workspace() {
         <Pill phone={phone} room={things.pill?.w ?? 0} boarded={things.board?.away !== true} away={things.pill?.away === true} heard={inSight.talk && !inPlace && !listOver} onAsk={hold === 'phone' || (hold === 'table' && !inSight.talk) ? type : null} />
         {things.score ? (
           <aside ref={thing('score')} className="score" data-sheet="score" data-ground="copy" aria-label="Scoresheet" inert={!inSight.score || listOver}>
-            {phone ? null : <SheetHead of="score" side={sides.score} title={<h2>Scoresheet</h2>} />}
+            {phone ? null : <SheetHead of="score" side={sides.score} title={<h2>{sheet}</h2>} />}
             <ErrorBoundary key={board}>
               <Scoresheet />
             </ErrorBoundary>

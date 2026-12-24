@@ -3,7 +3,7 @@ import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 
 import { freeBoard, type Board, type Thread } from './model';
 import { move } from './moves';
-import { aboutOf, boardNames, cut, NEW_THREAD, rowsOf, shortOpening, stateOf, tabNames, titleOf } from './names';
+import { aboutOf, boardNames, cut, NEW_THREAD, rowsOf, sheetName, shortOpening, stateOf, tabNames, titleOf } from './names';
 import { engineMove, gameFrom, playFen, positionBoard, resign } from './play';
 import { gameBoard, lessonBoard, setBoard } from './subjects';
 import { makeThread, newWorkspace } from './threads';
@@ -30,6 +30,14 @@ describe('names', () => {
     // A thread that was given a name says nothing of what is on the board.
     expect(tabNames(thread(game(), { name: 'Sunday' }))).toEqual(['Lost to example_friend']);
     expect(tabNames(thread({ ...game(), name: 'Round 4' }))).toEqual(['Round 4']);
+  });
+
+  test('of a scoresheet are those of the set or the lesson on it, whatever the player calls the board', () => {
+    expect(sheetName({ ...setBoard('s', 'set', 'Missed winning captures'), name: 'Sunday' })).toBe('Missed winning captures');
+    expect(sheetName(setBoard('s', 'set'))).toBe('Puzzles');
+    expect(sheetName(walkBoard('a', { id: 'w1', title: 'The pawn' }))).toBe('The pawn');
+    expect(sheetName(lessonBoard('c', { id: 'l', opening: { name: 'Ponziani Opening' } }))).toBe('Ponziani');
+    expect([game(), freeBoard('a')].map(sheetName)).toEqual(['Scoresheet', 'Scoresheet']);
   });
 
   test('of a thread with one lesson after the other are those of the lesson that goes on', () => {

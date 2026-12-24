@@ -54,9 +54,10 @@ function About({ board }: { readonly board: Board }) {
   const { subject } = board;
   if (subject.kind === 'walk') return <div className="about-it">{subject.walk ? <Chapters chapters={chaptersOf(subject.walk)} onGo={goPart} /> : null}</div>;
   if (subject.kind !== 'puzzles') return null;
-  const tally = subject.session ? tallyOf(subject.session) : subject.waits ? tallyToCome(subject.count) : null;
-  // Its place is there before a set that is read again is.
-  return tally ? <Tally {...tally} onOpen={openPuzzleAt} /> : <div className="the-set" />;
+  const { session, count, resume } = subject;
+  // A set that is read again has its rows before it is here, so that nothing under them moves. Of one that was only named,
+  // and of a practice without an end, nobody knows how many there are.
+  return session || count > 0 ? <Tally {...(session ? tallyOf(session) : tallyToCome(count, Math.min(resume?.index ?? 0, count - 1)))} onOpen={openPuzzleAt} /> : null;
 }
 
 /** Its place is there before the game is, so that nothing moves when that comes. */

@@ -13,8 +13,27 @@
   flex: none;
 }
 
+/* The name of a set or a lesson has a second line where the sheet is narrow, and the first one and the button stay level with
+   those of the coach's sheet. */
 .score > .head {
+  align-items: flex-start;
+  height: auto;
+  min-height: 44px;
   padding-left: 14px;
+}
+.score > .head > .named {
+  padding: 12px 0 4px;
+}
+.score > .head > .ib {
+  margin-top: 6px;
+}
+.score > .head h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* ---------- the two sides ---------- */
@@ -303,19 +322,19 @@
   transform-origin: left;
   transition: transform var(--slide) var(--out);
 }
-/* The list has the room that the moves of one puzzle leave: three rows, which is more than most of them need, so that it
-   stays as it is while one is solved. */
+/* The list is as high as its puzzles, with the moves right under it. A long one leaves them room for as many rows as most
+   puzzles need, so that it stays as it is while one is solved. */
 .the-set {
   display: flex;
   flex-direction: column;
 }
 .score-in > .the-set {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
 }
 .score-in > .the-set ~ .moves {
-  flex: none;
-  height: calc(3 * var(--row) + 12px);
+  --kept: 3;
+  flex: 1 0 calc(var(--kept) * var(--row) + 12px);
 }
 .the-set > .count {
   padding: 2px 14px 0;
@@ -323,7 +342,7 @@
   font: var(--t-small);
 }
 .tally {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   padding: 6px 8px 8px;
   overflow-y: auto;
@@ -442,7 +461,7 @@
     column-gap: 8px;
   }
   .score-in > .the-set ~ .moves {
-    height: calc(2 * var(--row) + 12px);
+    --kept: 2;
   }
   .chapters {
     grid-auto-flow: column;
@@ -457,7 +476,7 @@
     display: none;
   }
   .score-in > .the-set ~ .moves {
-    height: calc(var(--row) + 12px);
+    --kept: 1;
   }
 }
 @container score (max-height: 230px) {
