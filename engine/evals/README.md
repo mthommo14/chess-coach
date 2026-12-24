@@ -105,6 +105,20 @@ uv run python -m evals.threads from-traces               # the last conversation
 - `from-traces` writes to `.scratch_evals/drafts/`, which git ignores, because a draft holds a player's own words. Take out what tells who it was before you move it here.
 - Each run keeps the commit and the harness it was made with, and each file of marks what it was measured with. `evals.compare` and the report stop when two runs were measured differently, and say what differs.
 
+### The conversations kept apart, once
+
+The 24 conversations of `threads/held_out/`, asked once of two versions of the coach on the Claude login on 24 December 2026, with every switch off and marked by one and the same ruler:
+
+| | `7afa572` | `e3a5a42` | Difference | Luck alone |
+|---|---|---|---|---|
+| Marked by Claude | 0.82 | 0.82 | -0.001 | 0.065 |
+| Marked by Jev | 0.80 | 0.79 | -0.009 | 0.054 |
+| Seconds for a whole answer, median (one in ten is slower than) | 8.1 (16.1) | 8.0 (13.9) | | |
+
+So nothing between those two made the words of this coach better on questions nobody had tuned on, although 77 notes came in.
+What did change, the line on the board before the words and how soon the first words come, these marks do not see.
+With only 24 conversations, a gain below about 0.06 would not show here.
+
 ### How far to trust the markers
 
 `uv run python -m evals.threads agree` asks a marker about the 252 points of 53 answers in `threads/labels.jsonl`, which were marked by hand first.
