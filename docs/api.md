@@ -476,7 +476,8 @@ Answers the player can press instead of typing them.
 
 - `prompt` is the question, or `null` when the coach's words ask it already.
 - There are 1 to 5 options.
-  `label` is at most 40 characters and goes on the button.
+  `label` goes on the button.
+  One of the coach's is at most 40 characters; "Next step: " with the title of a step, which the server puts under a lesson, can be longer.
 - Pressing one sends its `message` with `POST /api/chat`, exactly as if the player had typed it, and it stands in the conversation as theirs.
 - `do` is `null` or what the server does for it.
   The app does not read it or send it back: the server looks the message up in its own record of the conversation, or in the lesson or puzzle on the board, and then answers at once, without the model.
