@@ -8,7 +8,7 @@ import { withoutFen } from './fen';
 import { isAsked } from './layers';
 import { shownFen } from './line';
 import { colorName, START_FEN, turnOf, type Board, type Thread, type Workspace } from './model';
-import { AGAINST, hasBegun, isAgainst, isGame, isTwo, opponentStep, playFen, resultOf, winnerOf } from './play';
+import { AGAINST, hasBegun, isAgainst, isGame, isTwo, playFen, resultOf, winnerOf } from './play';
 import { drillOf, isUnsolved, sessionOf } from './subjects';
 import { boardOf } from './threads';
 import { phaseOf } from './walk';
@@ -34,7 +34,8 @@ function nameOf(board: Board): string | null {
   switch (subject.kind) {
     case 'play':
       if (subject.label !== null && subject.label !== AGAINST) return subject.label;
-      return isAgainst(board) && (subject.label !== null || board.line.moves.length > 0) ? `${AGAINST}${opponentStep(board)}` : null;
+      // At which step it plays stands beside its name on the scoresheet. In a title it told nobody anything and did not fit on the tab.
+      return isAgainst(board) && (subject.label !== null || board.line.moves.length > 0) ? AGAINST : null;
     case 'game':
       if (subject.players !== null) return subject.players;
       return subject.opponent === null ? (subject.ready ? OUTCOMES[subject.outcome] : 'A game') : outcomeText(subject.outcome, subject.opponent);

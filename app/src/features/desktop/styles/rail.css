@@ -75,7 +75,8 @@
   align-items: center;
   gap: 6px;
   height: 27px;
-  padding: 0 10px;
+  /* "Against Stockfish" fits with the dot of "Your move" before it. */
+  padding: 0 8px 0 10px;
   box-shadow: var(--shadow-small);
 }
 /* It hangs lower than the one in front, and still only its edge is seen. */

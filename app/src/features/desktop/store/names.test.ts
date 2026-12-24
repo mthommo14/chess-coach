@@ -54,10 +54,10 @@ describe('names', () => {
     expect(titleOf(thread(positionBoard('p', '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1')))).toBe('A position');
   });
 
-  test('of a game against Stockfish name its step once a move was made at it', () => {
+  test('of a game against Stockfish stay the same once it plays at a step', () => {
     const one = move(freeBoard('a'), 'e2e4', 0);
     expect(titleOf(thread(one))).toBe('Against Stockfish');
-    expect(titleOf(thread(engineMove(one, playFen(one), 'e7e5', 4)))).toBe('Against Stockfish, step 4');
+    expect(titleOf(thread(engineMove(one, playFen(one), 'e7e5', 4)))).toBe('Against Stockfish');
   });
 
   test('that are a long question are cut at a word', () => {
