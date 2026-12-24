@@ -58,7 +58,7 @@
   .cc .btn > .dots {
     color: ButtonText;
   }
-  .cc :is(.btn, .send, .opt):not(:focus-visible) {
+  .cc :is(.btn, .send, .opt, .pick):not(:focus-visible) {
     outline: 1px solid ButtonBorder;
     outline-offset: -1px;
   }
