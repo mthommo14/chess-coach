@@ -33,7 +33,7 @@ uv run python -m evals.finding                                  # does the searc
 | `tuning` | 264 | The bank's questions to improve the coach on |
 | `held_out` | 178 | The bank's questions that nothing may be tuned on. Run them once, at the end |
 | `held-out` | 14 | The older set that was kept apart, before there was a bank |
-| `threads` | 51 | Conversations of two to five turns, [marked in shades](#conversations-marked-in-shades) |
+| `threads` | 54 | Conversations of two to five turns, [marked in shades](#conversations-marked-in-shades) |
 | `threads_held_out` | 24 | The same, kept apart. Nothing may be tuned on them |
 
 The bank has its own [README](bank/README.md), with a proof for every fact.
