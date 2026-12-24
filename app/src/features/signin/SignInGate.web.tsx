@@ -9,6 +9,7 @@ import type { Health } from '@/api/types';
 import { forgetAnswers, keepOnlyOf, keptAnswer } from '@/features/desktop/answers';
 import { KEY as APPEARANCE_KEY } from '@/features/desktop/appearance';
 import { serverText } from '@/features/desktop/coach/trouble';
+import { allGoUp } from '@/features/desktop/drive/carry';
 import { useOnline } from '@/features/desktop/online';
 import { Reading } from '@/features/desktop/shell/first/Reading';
 import { First } from '@/features/desktop/shell/First';
@@ -16,6 +17,7 @@ import { workspace } from '@/features/desktop/store/workspace';
 import { Btn } from '@/features/desktop/ui';
 import { offerThemBack } from '@/features/players/removed';
 import { choiceOf, rightChoice } from '@/features/players/usePlayers';
+import { settleAttempts } from '@/features/puzzle/attemptQueue';
 import { timeZone } from '@/lib/time';
 
 import { keepSession, sessionHolds } from './session';
@@ -152,16 +154,22 @@ const Empty = () => (
   </Door>
 );
 
-/** Ends the session and forgets what this browser kept of the player's, except how the app looks. */
+/**
+ * Ends the session and forgets what this browser kept of the player's, except how the app looks. The threads and the
+ * results of puzzles that the server does not have yet go there first, as this browser can have the only ones.
+ */
 export async function signOut(): Promise<void> {
   try {
+    await allGoUp();
+    await settleAttempts();
     await api.signOut();
   } catch (error) {
     // Already signed out is as good. Anything else, and the session would live on behind a sign-in screen.
     if (!(error instanceof ApiError && error.code === 'unauthorized')) throw error;
   }
-  // First of all, so that no answer that is still on its way is kept after this.
+  // First of all, so that nothing that is still on its way is kept after this, or written down as the page goes.
   forgetAnswers();
+  workspace.end();
   try {
     for (const key of Object.keys(window.localStorage)) if (key !== APPEARANCE_KEY) window.localStorage.removeItem(key);
   } catch {

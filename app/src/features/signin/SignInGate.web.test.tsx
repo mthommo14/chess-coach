@@ -3,7 +3,7 @@ import { draw, type Drawn } from '../../../dev/fake-page';
 
 import { act } from 'react';
 
-import { api } from '@/api/client';
+import { api, ApiError } from '@/api/client';
 import { sessionEnded, setSite } from '@/api/site';
 import type { Health, Player } from '@/api/types';
 import { keepAnswer } from '@/features/desktop/answers';
@@ -69,7 +69,23 @@ test('it waits when the session has run out, and when there never was one', asyn
   expect(isOpen()).toBe(true);
 });
 
-/** These two forget for good, as the page is loaded again after them, so they come last. */
+describe('signing out', () => {
+  /** A thread that has not gone to the server yet. */
+  const evening = () => workspace.changeThread((thread) => ({ ...thread, name: `Evening ${Date.now()}`, asked: 'Why?' }));
+
+  test('is refused while something of the player’s is only in this browser and cannot go up', async () => {
+    open(soon);
+    await say(inside);
+    evening();
+    jest.spyOn(api, 'keepThread').mockRejectedValue(new ApiError('unavailable', 'away', null));
+    const out = jest.spyOn(api, 'signOut').mockResolvedValue({ ok: true } as never);
+    await expect(signOut()).rejects.toThrow('away');
+    expect(out).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(SESSION)).toBe(soon);
+  });
+});
+
+/** These forget for good, as the page is loaded again after them, so they come last. */
 test('a session that was ended somewhere else closes it, and what was kept is forgotten', async () => {
   open(soon);
   await say(outside);
@@ -89,6 +105,15 @@ test('so does a request that is refused, and signing out leaves only how the app
   window.localStorage.setItem('chess-coach.desktop-appearance.v1', '{}');
   jest.spyOn(api, 'signOut').mockResolvedValue({ ok: true } as never);
   jest.spyOn(console, 'error').mockImplementation(() => undefined); // jsdom cannot go to another page
+  const keep = jest.spyOn(api, 'keepThread').mockResolvedValue({ rev: 1, theirs: null });
+  workspace.changeThread((thread) => ({ ...thread, name: 'Morning', asked: 'Why?' }));
   await signOut().catch(() => undefined);
+  // What was only here is on the server first.
+  expect(keep.mock.calls.map(([, { thread }]) => (thread as { name?: string }).name)).toEqual(['Morning']);
+  expect(Object.keys(window.localStorage)).toEqual(['chess-coach.desktop-appearance.v1']);
+
+  // Until the next page is there this one goes on, and as it goes it writes nothing down again.
+  workspace.changeThread((thread) => ({ ...thread, name: 'Too late' }));
+  window.dispatchEvent(new Event('pagehide'));
   expect(Object.keys(window.localStorage)).toEqual(['chess-coach.desktop-appearance.v1']);
 });

@@ -32,6 +32,8 @@ let leftovers: readonly string[] = [];
 let toldFull = false;
 /** Everything that is open here is written down, as far as it was when it was last saved. */
 let whole = true;
+/** Somebody has signed out. The page goes in a moment, and until then nothing is written down any more. */
+let over = false;
 const listeners = new Set<() => void>();
 
 export const newId = () => localId('b');
@@ -126,7 +128,7 @@ function save() {
   if (timer) clearTimeout(timer);
   timer = null;
   const space = state;
-  if (!space) return;
+  if (!space || over) return;
   const kept = space.threads.map((thread) => keepThread(space, thread));
   const index = indexOf(space);
   const order = mergeOrder(index.order, seen, readIndex(load(indexKey()))?.order ?? []);
@@ -178,7 +180,7 @@ const heard = (): Heard => readHeard(load(heardKey()));
 function hear(how: (before: Heard) => Heard) {
   const before = heard();
   const after = how(before);
-  if (after !== before) keep(heardKey(), JSON.stringify(after));
+  if (after !== before && !over) keep(heardKey(), JSON.stringify(after));
 }
 
 function set(next: Workspace) {
@@ -292,6 +294,10 @@ export const workspace = {
     // What cannot be drawn can be on the server too.
     hear((was) => ({ ...was, rev: null }));
     window.location.replace('/');
+  },
+  /** Before everything that is kept here goes, because somebody signs out: from here on nothing is written down. */
+  end() {
+    over = true;
   },
   /** Whether this browser has threads of the player the page is about. */
   isKept: (): boolean => readIndex(load(indexKey())) !== null || readRow(load(keyFor(INDEX_1))) !== null,
