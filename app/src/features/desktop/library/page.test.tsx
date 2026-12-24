@@ -3,7 +3,8 @@ import { draw, type Drawn } from '../../../../dev/fake-page';
 
 import { act } from 'react';
 
-import { Entries, Page, UnderBoard, UnderPlace, WithContents } from './Page';
+import { Back } from './Back';
+import { BandPlace, Entries, Page, UnderBoard, UnderPlace, WithContents } from './Page';
 
 let drawn: Drawn;
 beforeEach(() => jest.useFakeTimers());
@@ -51,6 +52,23 @@ test('the words about the board stand under it and not in the page, and go with 
   drawn.again(null);
   expect(place.textContent).toBe('');
   place.remove();
+});
+
+test('beside the small board of a phone stand the way back and the title, and the rest of the page under it', () => {
+  const band = document.body.appendChild(document.createElement('div'));
+  const page = (place: HTMLElement | null) => (
+    <BandPlace value={place}>
+      <Back view="lessons">Lessons</Back>
+      <Page lead="Forks" about="One piece, two targets.">words</Page>
+    </BandPlace>
+  );
+  drawn = draw(page(band));
+  expect(band.textContent).toBe('LessonsForks');
+  expect(drawn.box.textContent).toBe('One piece, two targets.words');
+  drawn.again(page(null));
+  expect(band.textContent).toBe('');
+  expect(drawn.box.textContent).toBe('LessonsForksOne piece, two targets.words');
+  band.remove();
 });
 
 test('the contents say which of them is open', () => {

@@ -31,11 +31,12 @@ export function Page({ name, lead, about, acts, begin, tools, children }: {
   readonly children?: ReactNode;
 }) {
   const title = <h1 className="lead">{name ?? lead}</h1>;
+  const band = use(BandPlace);
   // What nobody has talked about yet lies in the wood that its thread will have, as the board beside the page does.
   const wood = wornColor(useAppearance(), usePick((space) => nextColor(space.threads)));
   return (
     <div className="page" data-thread={wood}>
-      {tools ? <div className="top">{title}<div className="tools">{tools}</div></div> : title}
+      {tools ? <div className="top">{title}<div className="tools">{tools}</div></div> : band ? createPortal(title, band) : title}
       {name && lead ? <p className="today">{lead}</p> : null}
       {about ? <p className="about">{about}</p> : null}
       {begin ? <div className="acts on-phone">{begin}</div> : null}
@@ -44,6 +45,12 @@ export function Page({ name, lead, about, acts, begin, tools, children }: {
     </div>
   );
 }
+
+/**
+ * In a hand the board of a page lies in its corner and does not scroll with it, and this is the room beside it: the way back
+ * and the title stand there. Null where the page has none in its corner.
+ */
+export const BandPlace = createContext<HTMLElement | null>(null);
 
 /** Where `UnderBoard` puts its words: a place of the leaf that does not scroll with the page. */
 export const UnderPlace = createContext<HTMLElement | null>(null);

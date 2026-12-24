@@ -77,9 +77,44 @@
 .app[data-hold='phone']:not([data-typing]) .on-leaf {
   padding-bottom: calc(66px + var(--safe-foot));
 }
-/* The board lies in the corner of the page, and the page begins under it. */
+/* The board lies in the corner of the page with the title beside it, and the page scrolls under both. */
 .app[data-hold='phone'] > .leaf[data-boarded] .on-leaf {
   padding-top: calc(var(--b) + 18px + 24px);
+}
+.band {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: calc(var(--b) + 28px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  height: calc(var(--b) + 18px + 24px);
+  padding: 12px 0 0 16px;
+  & > .way-back {
+    order: -1;
+    padding: 4px 0 10px;
+  }
+  & > .lead {
+    display: -webkit-box;
+    overflow: hidden;
+    font: var(--t-title);
+    text-wrap: balance;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+}
+/* Where the page has no board none of its rows is the one on it. */
+.app[data-hold='phone'] > .leaf:not([data-boarded]) .page {
+  & :is(.item, .row).on:not(:active) {
+    background: none;
+  }
+  & :is(.item, .row).on b {
+    color: inherit;
+  }
+  & .thumb.on:not(:focus-visible) .small-board {
+    box-shadow: var(--shadow-small);
+  }
 }
 .app[data-hold='side'] > .leaf {
   border-radius: 0;

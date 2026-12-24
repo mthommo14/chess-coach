@@ -13,6 +13,7 @@ import { Coach } from '../coach/Coach';
 import { Scoresheet } from '../coach/Scoresheet';
 import { focusComposer } from '../coach/TextBox';
 import { flip, goBack, leaveLibrary, newThread, pasteBoard, stepBy, stepThread, toEnd, toStart, visit } from '../drive/actions';
+import { bringToTable } from '../drive/boards';
 import { Drivers } from '../drive/Drivers';
 import { keepFirstScreen } from '../early/keep';
 import { holdOf, planOf, type Lying } from '../geometry';
@@ -40,6 +41,7 @@ import { Leaf } from './Leaf';
 import { usePageKeys, type KeyActs } from './pageKeys';
 import { Paste } from './Paste';
 import { Pill } from './Pill';
+import { showsOne } from './places';
 import { Search } from './Search';
 import { Skips, useFocusKept } from './Skips';
 import { Grip } from './table/Grip';
@@ -74,8 +76,7 @@ export function Workspace() {
 
   const library = usePick((space) => space.library);
   const looking = usePick(isLooking);
-  // Words that were looked up open nothing yet.
-  const opened = usePick((space) => space.at !== null && !space.at.startsWith('?'));
+  const opened = usePick((space) => space.library !== null && showsOne(space.library, space.at));
   const settingUp = usePick(isSettingUp);
   const names = usePick((space) => hasSides(boardOnShow(space)));
   const board = usePick((space) => boardOnShow(space).id);
@@ -108,6 +109,9 @@ export function Workspace() {
   useForward(library !== null && things.board?.away ? null : left, right, stepped !== null);
   useTable(plan, lying, moved);
   useFold(plan, library, menuNow);
+  const banded = hold === 'phone' && lying.page === 'board' && things.board?.away !== true;
+  /** In the corner of a page it is too small for a finger to play on, and a press brings it to the table. How the board looks is only an example. */
+  const pressed = banded && library !== 'you';
   const inSight = { talk: isInSight('talk', plan), score: isInSight('score', plan), list: isInSight('list', plan) };
   const sides = { talk: sideOf('talk', plan, moved), score: sideOf('score', plan, moved) };
 
@@ -186,8 +190,9 @@ export function Workspace() {
         <span className="sr-only" role="status">{here.moved ? title : ''}</span>
         {hold === 'side' || stepped ? null : <ThreadRail width={frame.width} phone={phone} beside={beside} worn={worn} onNew={begin} onAll={stepBack} />}
         <EveryThread frame={frame} hold={hold} beside={beside} />
-        <OnTable at="board" id={left} meant={left === board} away={listOver || stepped !== null || things.board?.away === true} under={up} {...lies}>
+        <OnTable at="board" id={left} meant={left === board} away={listOver || stepped !== null || things.board?.away === true} under={up || pressed} {...lies}>
           {up ? <button type="button" className="lower" aria-label="Back to the board" onClick={() => setRaised(false)} /> : null}
+          {pressed ? <button type="button" className="lower" aria-label="Put this on the table" onClick={bringToTable} /> : null}
         </OnTable>
         {right === null ? null : <OnTable at="beside" id={right} meant={right === board} away={stepped !== null} {...lies} />}
         <Pill phone={phone} room={things.pill?.w ?? 0} boarded={things.board?.away !== true} away={things.pill?.away === true} heard={inSight.talk && !listOver} onAsk={hold === 'phone' || (hold === 'table' && !inSight.talk) ? type : null} />
@@ -204,7 +209,7 @@ export function Workspace() {
         <Coach title={thread} lies={{ hold, side: sides.talk, away: !inSight.talk || listOver, up, onUp: setRaised, typing: typing !== null, scored: phone && inSight.score }} />
         {things.gripTalk ? <Grip of="talk" size={things.talk!.w} flat={false} /> : null}
         {things.tongueTalk ? <Tongue of="talk" side={sides.talk} /> : null}
-        {library ? <Leaf key={library} view={library} title={title} size={plan.size} boarded={lying.page === 'board'} phone={phone} typing={typing !== null} under={listOver} /> : null}
+        {library ? <Leaf key={library} view={library} title={title} size={plan.size} boarded={hold === 'phone' ? banded : lying.page === 'board'} banded={banded} phone={phone} typing={typing !== null} under={listOver} /> : null}
         <Unfold plan={plan}>
           {(now) => (now.what === 'keys' ? <Keys /> : <Search places={places} typing={now.typing} touch={phone} onPaste={() => setPasting(true)} onHome={begin} onBoards={stepBack} />)}
         </Unfold>

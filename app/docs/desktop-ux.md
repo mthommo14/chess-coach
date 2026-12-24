@@ -321,14 +321,17 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - What is pointed at, or has the focus, for 60 ms lies on the board beside the page.
   Its name, one or two lines about it and what begins it stand under the board, between the board and the pill (`UnderBoard`).
   A phone has no room there and has the main button in the page.
+- On a phone a page has a board only when it is about one thing: a lesson, a note, or how the board looks (`showsOne` in `shell/places.ts`).
+  It lies in the corner at the top and stays there, with the way back and the title beside it (`BandPlace`), and the rest of the page is scrolled under them.
+  It is a picture there, too small for a finger: a press on it brings it to the table, and so does "Try it" in a note, and the browser's Back leads back to the page.
 - The bar has only the steps through the moves for that board, and the same length on every page (`onlyLooks` in `board/controlTable.ts`).
   "Hint", "Skip" and "Try it again" are for something that was begun, and a page begins it with the button under the board.
   Only a note with a move to find has "Hint" and "Show me", because its page asks for the move itself.
+- The browser's Back from a board to the page it was opened on ends where one was: as far down, with the focus on what was pressed there, and that is on the board again (`library/arrive.ts`).
+  Any other way to a page begins at its top, and only Games keeps its row and its list then too.
 - From one place of the pages to another the board stays where it lies and only shows something else.
   It comes out of its tab only when that tab was pressed (`shell/boards/forward.ts`).
 - Small boards nobody has talked about yet lie in the wood that the next thread will get, as the board beside them does.
-- The browser's Back from a board to the page it was opened on ends where one was: as far down, with the focus on what was pressed there, and that is on the board again (`library/arrive.ts`).
-  Any other way to a page begins at its top, and only Games keeps its row and its list then too.
 - What is loading has the shape of what comes, so that nothing moves when it is here.
 - How many things stand beside one another is decided by the width of the page and not by that of the window.
 
@@ -596,6 +599,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | Escape | Out of what was entered last: a menu, the search, what is laid over the board, a page of the library |
 
 What a key does to the table is there at once, and what a pointer does travels.
+A press with the mouse on a button of the bar leaves the keyboard where it was, so a move can be typed right after "Take back".
 The list of threads, the boards on the rail, the moves on the scoresheet and the talk are one stop each, with arrow keys inside.
 The edge of a sheet is a stop too: the arrow keys move it by 16, and Enter gives the best size.
 What the coach says is read out once it is whole.

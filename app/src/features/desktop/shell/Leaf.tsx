@@ -6,7 +6,7 @@ import { useState, type CSSProperties } from 'react';
 import { useAppearance, wornColor } from '../appearance';
 import { Composer } from '../coach/Composer';
 import { Library } from '../library/Library';
-import { UnderPlace } from '../library/Page';
+import { BandPlace, UnderPlace } from '../library/Page';
 import { SmallBoard } from '../Mini';
 import { shownFen, shownMove } from '../store/line';
 import type { LibraryView } from '../store/model';
@@ -33,12 +33,14 @@ function LastBoard({ size }: { readonly size: number }) {
 }
 
 /** Keyed by its view. While it folds back it is as it was, so everything that it is laid out by stands on itself. */
-export function Leaf({ view, title, size, boarded, phone, typing, under }: {
+export function Leaf({ view, title, size, boarded, banded, phone, typing, under }: {
   readonly view: LibraryView;
   readonly title: string;
   /** The side of the board, and whether that lies on it. */
   readonly size: number;
   readonly boarded: boolean;
+  /** It lies in the corner at the top, and the title of the page beside it. */
+  readonly banded: boolean;
   readonly phone: boolean;
   /** The keyboard of a phone is open, over the pill and what is said there. */
   readonly typing: boolean;
@@ -47,14 +49,19 @@ export function Leaf({ view, title, size, boarded, phone, typing, under }: {
 }) {
   /** Where the page says what is on the board. */
   const [place, setPlace] = useState<HTMLElement | null>(null);
+  /** In a hand, beside the small board. */
+  const [band, setBand] = useState<HTMLElement | null>(null);
   return (
     // It belongs to no thread, so only the boards on it have a colour.
     <section ref={leafRef} className="leaf" data-thread="plain" data-ground="paper" data-page={view} data-boarded={boarded ? '' : undefined} aria-label={title} inert={under} style={{ '--b': `${size}px` } as CSSProperties}>
+      {banded ? <div ref={setBand} className="band" /> : null}
       <div className="on-leaf">
         <ErrorBoundary>
           <div className="scroll" tabIndex={-1}>
             <UnderPlace value={place}>
-              <Library view={view} />
+              <BandPlace value={band}>
+                <Library view={view} />
+              </BandPlace>
             </UnderPlace>
           </div>
         </ErrorBoundary>

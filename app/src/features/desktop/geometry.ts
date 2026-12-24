@@ -154,6 +154,7 @@ const PHONE = {
   typed: 168,
   /** The board on a page, and what is left of the page under one that is worked on. */
   onPage: 104,
+  onPageOfTablet: 160,
   underLarge: 200,
 } as const;
 
@@ -414,7 +415,7 @@ function onPhone(frame: Frame, { page = null, names = false, up = false, list = 
 
   if (page) {
     const large = page === 'large' && typing === null;
-    const b = large ? squares(Math.min(W - (tablet ? 2 * GAP : 0), H - top - 16 - EDGE - PHONE.underLarge - PILL - 2 * margin)) : tablet ? 240 : PHONE.onPage;
+    const b = large ? squares(Math.min(W - (tablet ? 2 * GAP : 0), H - top - 16 - EDGE - PHONE.underLarge - PILL - 2 * margin)) : tablet ? PHONE.onPageOfTablet : PHONE.onPage;
     const at: Rect = large ? { x: Math.round((W - b) / 2), y: top + 8, w: b, h: b + EDGE } : { x: W - 16 - b, y: top + 16, w: b, h: b + EDGE };
     // The page begins under a board that is worked on, and never slides over it.
     const y = large ? at.y + at.h + 8 : top;

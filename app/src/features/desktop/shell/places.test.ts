@@ -3,7 +3,7 @@ import { isChatEvent } from '@/api/shapes';
 import shared from '../../../../../docs/shared.json';
 
 import { LIBRARIES } from '../store/persist';
-import { MENU_PLACES, sidePlaces } from './places';
+import { MENU_PLACES, showsOne, sidePlaces } from './places';
 
 const facts = (given: Partial<Parameters<typeof sidePlaces>[0]>) => sidePlaces({ name: null, games: null, due: null, live: false, ...given }).map((one) => [one.label, one.fact]);
 
@@ -20,6 +20,13 @@ test('the menu has every page once, with the name it has in the list, and the on
   const listed = Object.fromEntries(sidePlaces({ name: null, games: null, due: null, live: false }).map(({ view, label }) => [view, label]));
   expect(Object.fromEntries(MENU_PLACES.map(({ goes, label }) => [goes, label]))).toEqual(Object.fromEntries(Object.entries(listed).filter(([view]) => view !== 'you')));
   expect(new Set(MENU_PLACES.map(({ goes }) => goes)).size).toBe(MENU_PLACES.length);
+});
+
+test('in a hand a page has a board only when it is about one thing', () => {
+  const one = [['encyclopedia', 'tactics/fork'], ['lessons', 'step:loose-pieces'], ['lessons', 'l_1'], ['you', 'looks']] as const;
+  const many = [['encyclopedia', null], ['encyclopedia', 'tactics'], ['encyclopedia', '?king and/or rook'], ['lessons', null], ['lessons', 'any'], ['you', 'mind'], ['progress', 'hanging'], ['puzzles', 'found'], ['games', null]] as const;
+  expect(one.map(([view, at]) => showsOne(view, at))).toEqual(one.map(() => true));
+  expect(many.map(([view, at]) => showsOne(view, at))).toEqual(many.map(() => false));
 });
 
 test('somebody without a name yet is called You', () => {

@@ -26,6 +26,17 @@ export const sidePlaces = ({ name, games, due, live }: PlaceFacts): readonly { r
 /** What the field of the menu says while it is empty, and the pill itself where it has nothing else to say. A phone has no room for more. */
 export const fieldWords = (touch: boolean): string => (touch ? 'Find anything' : 'Go anywhere, or find something');
 
+/**
+ * Whether the page is about one thing that has a board: a lesson, a note, or how the board looks. In a hand that lies in the
+ * corner of the page. On a page with a list each row has a small board already, and nothing points at one of them.
+ */
+export function showsOne(view: LibraryView, at: string | null): boolean {
+  if (at === null) return false;
+  if (view === 'lessons') return at !== 'any';
+  // "tactics" is a topic, "tactics/fork" a note in it, and "?fork" words that were looked up.
+  return view === 'encyclopedia' ? at.includes('/') && !at.startsWith('?') : view === 'you' && at === 'looks';
+}
+
 /** Where the menu of the pill leads. */
 export type Goes = LibraryView;
 

@@ -1,5 +1,7 @@
-// What a hand does with the boards themselves: it lays two beside each other, hangs them in another order, and puts a thread
-// away from the edge of the table.
+// What a hand does with the boards themselves: it brings the one on a page to the table, lays two beside each other, hangs
+// them in another order, and puts a thread away from the edge of the table.
+import { localId } from '@/lib/ids';
+
 import type { SideOf } from '../geometry';
 import * as threads from '../store/threads';
 import { workspace } from '../store/workspace';
@@ -7,6 +9,9 @@ import { showToast } from '../toast';
 import { bringHere } from './actions';
 
 const { update } = workspace;
+
+/** The small board on a page in a hand comes to the table, where it is large enough to play on, and the page gives way. */
+export const bringToTable = () => update((space) => threads.takeLook(space, localId('t'), Date.now()));
 
 /** A board of the thread lies beside the one on show, and is the one that is meant from then on. */
 export const layBeside = (id: string, side: SideOf = 'r') => update((space) => threads.layBeside(space, id, side));
