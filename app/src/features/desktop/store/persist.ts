@@ -17,6 +17,11 @@ import { untried } from './walk';
 import { askedOf, keptItems, pendingOf, withItems } from './words';
 
 const VERSION = 2;
+/**
+ * Raised with every new thing that a thread can hold. A page from before that can still be open on another device for
+ * days: it leaves such a thread on the server as it is, instead of sending it again without what it does not know.
+ */
+export const FORMAT = 2;
 
 /** What there is besides the threads. */
 export interface Index {
@@ -52,7 +57,7 @@ export function keptThread(thread: Thread) {
   const { error } = chat;
   return {
     ...rest,
-    version: VERSION,
+    version: FORMAT,
     boards: boards.map((board) => ({ ...board, subject: keptSubject(board.subject) })),
     session: chat.sessionId,
     turns: words === 'here' ? askedOf(chat) : null,

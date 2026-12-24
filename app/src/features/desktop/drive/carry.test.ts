@@ -359,6 +359,28 @@ test('a thread that the server trips over does not hold up the others, and goes 
   expect(mockServer.rows.size).toBe(2);
 });
 
+test('a page of an older version leaves a thread alone that holds what it does not know, and the next page gets it', async () => {
+  const [laptop, phone] = await both();
+  phone.close();
+  // The phone has the next version, in which a board can be of another kind.
+  const { id } = named(laptop, 'Evening')!;
+  const thread = JSON.parse(mockServer.rows.get(id)!.text!) as { version: number; boards: object[] };
+  const newer = JSON.stringify({ ...thread, name: 'From tomorrow', version: thread.version + 1, boards: [...thread.boards, { id: 'b-new', subject: { kind: 'chess960' } }] });
+  mockServer.rows.set(id, { rev: 2, at: Date.now(), text: newer });
+  await comes(laptop);
+  plays(laptop, 'e7e5');
+  await wait();
+  expect(mockServer.rows.get(id)!.text).toBe(newer);
+  // The other threads come and go as ever, and what was not read here is asked for again after the update.
+  starts(laptop);
+  plays(laptop, 'd2d4');
+  names(laptop, 'Evening two');
+  await wait();
+  expect(mockServer.rows.size).toBe(2);
+  expect(sans(named(laptop, 'Evening'))).toEqual(['e4', 'e5']);
+  expect(laptop.run(({ workspace }) => workspace.heard().rev)).toBe(1);
+});
+
 describe('what both have changed', () => {
   test('is put together, board by board', async () => {
     const [laptop, phone] = await both();

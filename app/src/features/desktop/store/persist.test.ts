@@ -8,7 +8,7 @@ import { makeShow, startShow, tryMove } from './layers';
 import { lineFrom } from './line';
 import { freeBoard, newBoard, START_FEN, type Board, type Thread, type Workspace } from './model';
 import { move } from './moves';
-import { adopt, follow, indexOf, keptThread, mergeOrder, readIndex, readThread, restore } from './persist';
+import { adopt, follow, FORMAT, indexOf, keptThread, mergeOrder, readIndex, readThread, restore } from './persist';
 import { gameFrom } from './play';
 import { actOnPuzzle, gameBoard, sessionOf, setBoard, setLoaded } from './subjects';
 import { makeThread, newWorkspace, startThread } from './threads';
@@ -105,6 +105,28 @@ describe('after a reload', () => {
     const refused: ChatState = { ...ASKING, turn: INITIAL_CHAT_STATE.turn, items: ASKING.items.slice(0, 1), error: { kind: 'unreachable', message: 'No server.', retryOf: 'u' } };
     expect(again(holding(freeBoard('a'), { chat: refused })).chat.error).toEqual(refused.error);
   });
+});
+
+/**
+ * A page that is still open in the version before goes on sending the threads as it knows them. So whoever puts something
+ * new in a thread raises FORMAT in persist.ts, and then changes this list.
+ */
+test('what a thread can hold has a number', () => {
+  const all = ['play', 'game', 'puzzles', 'lesson', 'walk', 'ai', 'note'].map((kind) => ({ ...game(), id: kind, subject: { kind, id: 'x' } }));
+  const { boards, ...thread } = written(keptThread(readThread({ ...keptThread(holding(game())), boards: all })!.thread)) as Record<string, unknown> & { boards: readonly { subject: { kind: string } }[] };
+  const names = (one: object) => Object.keys(one).toSorted().join(' ');
+  expect([FORMAT, names(thread), ...new Set(boards.map(names)), ...boards.map(({ subject }) => `${subject.kind}: ${names(subject)}`)]).toEqual([
+    2,
+    'acted active asked carried changed choices color cut draft error hangs id items name pair session turns unread unshared used version watch',
+    'clue drawn id line name opponent orientation retry revealed runs show side subject trial',
+    'play: clock game goal kind label pasted people resigned takenTo warned warning',
+    'game: endedAt id kind moments opponent outcome players ready toSee',
+    'puzzles: count done id kind resume session title waits',
+    'lesson: branch count done drill id kind name',
+    'walk: from going id kind reply title trying walk',
+    'ai: id kind mine status title',
+    'note: after answer at id kind question text title tries verdict',
+  ]);
 });
 
 describe('what cannot be read', () => {

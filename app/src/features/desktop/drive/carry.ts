@@ -8,7 +8,7 @@ import type { KeptThread } from '@/api/types';
 import { localId } from '@/lib/ids';
 
 import { restoreWords } from '../coach/turns';
-import { asNew, bringIn, changedAt, isAhead, isDeletedThere, isKeptThere, isNews, isShowing, isToSend, partsSent, sentOf, withoutTwins, type Signed } from '../store/carry';
+import { asNew, bringIn, changedAt, isAhead, isDeletedThere, isFromNewer, isKeptThere, isNews, isShowing, isToSend, partsSent, sentOf, withoutTwins, type Signed } from '../store/carry';
 import { goingOf } from '../store/going';
 import { atRest } from '../store/hands';
 import type { Board, Parts, Thread, Workspace } from '../store/model';
@@ -35,6 +35,8 @@ const NEWEST = 2 ** 31 - 1;
 let player: string | null | undefined;
 /** The number of the newest change that this window has taken in. The one that is written down is for the next page. */
 let since: number | null = 0;
+/** The lowest number of a thread that a newer version of the app has written, which this page leaves to the next one. */
+let unread = Number.POSITIVE_INFINITY;
 /** Threads whose newer state waits for the hands to rest, with the time a hand elsewhere made it. */
 const held = new Map<string, number>();
 /** Threads that the server does not take, by the change it did not take: too large, or too many. */
@@ -55,6 +57,7 @@ function isSomebody(): boolean {
   if (now !== player) {
     player = now;
     since = workspace.heard().rev;
+    unread = Number.POSITIVE_INFINITY;
     held.clear();
     refused.clear();
   }
@@ -90,10 +93,14 @@ function lookAgain() {
 
 // ---------- what comes in ----------
 
-/** Everything up to this change is here. The next page goes on from it, once the threads themselves are written down. */
+/**
+ * Everything up to this change is here. The next page goes on from it, once the threads themselves are written down, but
+ * from no further than what this one could not read: it can be of a newer version of the app.
+ */
 function isHere(rev: number) {
   since = rev;
-  if (workspace.keepNow()) workspace.hear((was) => (was.rev !== null && was.rev >= rev ? was : { ...was, rev }));
+  const upTo = Math.min(rev, unread - 1);
+  if (workspace.keepNow()) workspace.hear((was) => (was.rev !== null && was.rev >= upTo ? was : { ...was, rev: upTo }));
 }
 
 /** What was going on in it when it was deleted elsewhere is brought back here, with its words. */
@@ -111,6 +118,7 @@ function take(told: readonly KeptThread[]): KeptThread | undefined {
     const mine = threadOf(before, one.id);
     return mine !== null && isNews(before, one) && isInUse(mine, handAt(one));
   });
+  unread = Math.min(unread, ...told.filter(isFromNewer).map(({ rev }) => rev));
   for (const { id } of told) held.delete(id);
   for (const one of waits) held.set(one.id, handAt(one));
   let twins: readonly string[] = [];

@@ -12,7 +12,7 @@ import { isLeading } from './layers';
 import { hold } from './line';
 import type { Board, Carried, Parts, Subject, Thread, Workspace } from './model';
 import { isLeft, isTorn, joined, partsOf, sum, whoseOf, type Place, type Thing } from './parts';
-import { keptThread, readThread } from './persist';
+import { FORMAT, keptThread, readThread } from './persist';
 import { closeThread, findSubject, isBlank, isUntouched, threadOf } from './threads';
 import { withItems } from './words';
 
@@ -157,6 +157,9 @@ function withThread(threads: readonly Thread[], more: Thread): readonly Thread[]
 /** Whether a word of the server says anything new about a thread here. */
 export const isNews = (space: Workspace, { id, rev }: KeptThread): boolean => rev > (threadOf(space, id)?.carried?.rev ?? 0);
 
+/** Whether a newer version of the app has written it, with something that this page may not know. */
+export const isFromNewer = ({ thread }: KeptThread): boolean => count(thread?.version) > FORMAT;
+
 /**
  * The workspace with what the server says of one thread. A thread that cannot be read is left out, and stays as it is
  * here. `fresh` names what stands in the place of the last thread when that goes, and `me` is how this browser signs.
@@ -170,7 +173,7 @@ export function bringIn(space: Workspace, told: KeptThread, now: number, fresh: 
     const after = isDeletedThere(space, told.id, told.rev);
     return mine.carried ? closeThread(after, told.id, fresh, now) : after;
   }
-  const read = readThread({ ...told.thread, id: told.id });
+  const read = isFromNewer(told) ? null : readThread({ ...told.thread, id: told.id });
   if (!read) return space;
   const signed = readSigned(told.thread.signed);
   const own = signed !== null && signed.by === me;
