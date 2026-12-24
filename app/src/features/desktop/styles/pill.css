@@ -79,12 +79,21 @@
 
 /* ---------- the menu ---------- */
 
-/* What the bar says makes room for the field of the menu, which stands where it stood. */
+/* The field of the menu stands where the bar's own words stand, and two of them in one place cannot be read. So those are gone
+   at once when it comes, and come back when it has gone at once (menu.css). */
 .pill :is(.mid, .ends) {
   transition: opacity var(--tap) linear;
 }
 .pill[data-open] :is(.mid, .ends) {
   opacity: 0;
+  transition: none;
+}
+/* The same words in both: these stay until the others are there, and are there again when the others go. */
+.pill .mid:has(> .find-of) {
+  transition: none;
+}
+.pill[data-open] .mid:has(> .find-of) {
+  transition: opacity 0s var(--tap);
 }
 .burger {
   position: relative;

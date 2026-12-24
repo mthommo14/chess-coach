@@ -18,9 +18,15 @@ const UNFOLD: Pace = { ms: 200, ease: 'cubic-bezier(0.2, 0.9, 0.25, 1.02)' };
 const TO_PAGE: Pace = { ms: LAY_MS, ease: DRAWER };
 const FOLD: Pace = { ms: 240, ease: DRAWER };
 const FOLD_MENU: Pace = { ms: 180, ease: DRAWER };
-/** The words of the menu come and go, and the ebony over a page that it has become. */
+/**
+ * The words of the menu come and go, and are gone before those of a page can be read under them. The ebony lifts from the
+ * page and the board, so that no part of the window changes from one frame to the next. A page that folds is ebony before it
+ * is so small that the pill would be seen in it as a second thing.
+ */
 const WORDS_MS = 110;
-const EBONY_MS = 160;
+const AWAY_MS = 50;
+const TO_PAPER_MS = 120;
+const TO_EBONY_MS = 90;
 
 interface State {
   readonly plan: Plan;
@@ -191,7 +197,7 @@ function openPage(plan: Plan, was: State | null, still: boolean) {
   see(true, parts.shadow);
   one.shape.from(from);
   one.shape.lay(to, to, TO_PAGE);
-  if (dusk !== null) return fade(duskOf(one), 0, EBONY_MS, dusk);
+  if (dusk !== null) return fade(duskOf(one), 0, TO_PAPER_MS, dusk);
   if (!open) {
     ebony.from(from);
     see(true, parts.ebony, parts.words);
@@ -199,8 +205,8 @@ function openPage(plan: Plan, was: State | null, still: boolean) {
     fade(parts.ebony, 1, 0);
   }
   ebony.lay(to, windowOf(plan), TO_PAGE);
-  fade(parts.words, 0, WORDS_MS);
-  fade(parts.ebony, 0, EBONY_MS);
+  fade(parts.words, 0, AWAY_MS);
+  fade(parts.ebony, 0, TO_PAPER_MS);
 }
 
 /** The page folds back into the pill, from wherever it is seen. */
@@ -216,7 +222,7 @@ function closePage({ plan }: State, was: State, still: boolean) {
   left.shape.from(from);
   left.shape.lay(bar, place, FOLD);
   const dusk = duskOf(left);
-  if (dusk) fade(dusk, 1, EBONY_MS, isFading(dusk) ? undefined : '0');
+  if (dusk) fade(dusk, 1, TO_EBONY_MS, isFading(dusk) ? undefined : '0');
   // It had not become the page yet, so the ebony over it turns round as well.
   if (!was.menu && isSeen(parts.ebony)) ebony?.lay(bar, windowOf(plan), FOLD);
 }

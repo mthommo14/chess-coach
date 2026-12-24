@@ -68,6 +68,10 @@
   margin: 0 -14px 0 36px;
   padding: 4px 4px 4px 0;
 }
+/* The bar has its own words again while the menu still folds. */
+.unfold[inert] .field {
+  opacity: 0;
+}
 .cc .unfold .field input {
   flex: 1;
   min-width: 0;

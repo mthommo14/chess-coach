@@ -1,9 +1,10 @@
 // The three layers of the one shape that grows out of the pill: the shadow of a page, the ebony ground of the menu, and the
 // words on it. They are always there, so that nothing has to be made when it opens, and fold.ts moves them.
-import { useEffect, useEffectEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 
 import type { Plan } from '../../geometry';
 import { isComposing } from '../keymap';
+import { isSame } from '../table/way';
 import { ebonyRef, shadowRef, wordsRef } from './fold';
 import { menuBox } from './measure';
 import { menu, useDrawnMenu, useMenu, type MenuNow } from './menu';
@@ -16,7 +17,11 @@ const field = () => document.querySelector<HTMLInputElement>('.unfold input');
 export function Unfold({ plan, children }: { readonly plan: Plan; readonly children: (now: MenuNow, width: number) => ReactNode }) {
   const now = useMenu();
   const drawn = useDrawnMenu();
-  const box = drawn && menuBox(plan, drawn);
+  const open = now && menuBox(plan, now);
+  // The pill has another place on a page, and the words of the menu do not go there with it: they fade where they are.
+  const [last, setLast] = useState(open);
+  if (open && !(last && isSame(open, last))) setLast(open);
+  const box = drawn && (open ?? last);
   return (
     <>
       <i ref={shadowRef} className="page-shadow" aria-hidden />
