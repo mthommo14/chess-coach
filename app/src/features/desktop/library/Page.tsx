@@ -17,13 +17,15 @@ import { MenuBtn, Row, useStops, type MenuItem, type RowProps } from '../ui';
  * The page. A page of the menu has its `name`, which stands there from the first moment, and under it `lead`: something
  * that is true about this player today. In a place inside a page `lead` is the title itself.
  */
-export function Page({ name, lead, about, acts, tools, children }: {
+export function Page({ name, lead, about, acts, begin, tools, children }: {
   readonly name?: string;
   readonly lead?: ReactNode;
   /** One line more. */
   readonly about?: ReactNode;
   /** Two buttons at most. */
   readonly acts?: ReactNode;
+  /** What begins the thing on the board. It is under the board where there is one, and here on a phone. */
+  readonly begin?: ReactNode;
   /** What looks for something on the page, at the right of its title. */
   readonly tools?: ReactNode;
   readonly children?: ReactNode;
@@ -36,6 +38,7 @@ export function Page({ name, lead, about, acts, tools, children }: {
       {tools ? <div className="top">{title}<div className="tools">{tools}</div></div> : title}
       {name && lead ? <p className="today">{lead}</p> : null}
       {about ? <p className="about">{about}</p> : null}
+      {begin ? <div className="acts on-phone">{begin}</div> : null}
       {acts ? <div className="acts">{acts}</div> : null}
       {children}
     </div>

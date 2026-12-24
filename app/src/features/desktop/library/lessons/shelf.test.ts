@@ -13,7 +13,7 @@ const walk = (set: Partial<WalkSummary> = {}) =>
 const step = (set: Partial<PathStep> = {}) =>
   ({ id: 'fork', title: 'Two at once', can: 'Attack two things.', minutes: 10, state: 'open', skipped: false, why: '18 of your last 60 games had a fork.', progress: null, next: 0, do: [{ kind: 'walk', label: 'The lesson: Forks', done: false, start: { note: 'tactics/fork', how: 'together' } }], notes: [], board: null, ...set }) as PathStep;
 const path = (steps: readonly PathStep[], now: string | null = steps[0]?.id ?? null) => ({ level: 'club', kind: 'path', title: 'What costs you most', says: 'There are 3 steps.', now, taught: [], steps }) as Path;
-const note = (id: string, title: string, level: NoteSummary['level'] = 'beginner', has_board = true): NoteSummary => ({ id, topic: id.split('/')[0]!, title, about: `About ${title}.`, level, has_board });
+const note = (id: string, title: string, level: NoteSummary['level'] = 'beginner', has_board = true): NoteSummary => ({ id, topic: id.split('/')[0]!, title, about: `About ${title}.`, level, has_board, board: null });
 const due = { lesson_id: 'l1', title: 'The Vienna Gambit', line_id: 'b', name: 'Main line', last_at: '', last_mistakes: 1 } as never;
 
 test('where a lesson was left is said in words', () => {

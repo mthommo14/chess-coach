@@ -1,23 +1,28 @@
-// The page of puzzles: the brilliant move of the day, brilliant moves of every kind, the player's own, what comes back,
-// and everything else by its idea. Whatever is pointed at is a puzzle on the board, ready to be solved there.
-import { useRef, useState } from 'react';
+// The page of puzzles. The set the player is in comes first, puzzle by puzzle, then what their own games are good for, the
+// motifs, brilliant moves of every kind, and the sets they have. What is pointed at lies on the board, with a word about it
+// under the board, and can be solved there at once.
+import { useRef, useState, type ReactNode } from 'react';
 
-import type { BrilliantPage, LevelName, PuzzleSetSummary, PuzzleStarts, TrainingOptions } from '@/api/types';
+import { api } from '@/api/client';
+import type { BrilliantPage, LevelName, PuzzleSet, PuzzleSetSummary, PuzzleStarts, TrainingOptions } from '@/api/types';
+import { resumeIndex, setStatus, useSetProgress, type SetProgress } from '@/features/puzzle/setProgress';
 
 import { beginPuzzle, openSet, visit } from '../drive/actions';
-import { useBrilliant, useProgress, useSets, useStarts, useTraining } from '../drive/data';
+import { useBrilliant, useEncyclopedia, useProgress, useSets, useStarts, useTraining } from '../drive/data';
 import { useGames } from '../games';
-import { reload } from '../resource';
+import { reload, useResource } from '../resource';
+import { colorName } from '../store/model';
 import { useWorkspace } from '../store/workspace';
-import { Btn, Failed, Notice, Skeleton } from '../ui';
+import { Btn, Failed, Notice } from '../ui';
 import { useArrival } from './arrive';
-import { Boards, Filter, Page, Rows, Section } from './Page';
+import { Boards, Coming, Entries, Filter, Page, Section, UnderBoard } from './Page';
 import { useSetMaker } from './practise';
+import { newestSight } from './progress/sights';
 import { Found } from './puzzles/Found';
 import { NewSet } from './puzzles/NewSet';
-import { againReady, ideaReady, kindReady, missedReady, readySight, setSight, todayReady, USUAL, type Ready } from './puzzles/sights';
-import { ideasOf, kindsOf, leadOf, levelBelow, LEVELS, levelTitle, missedWords, setsToShow, setWords } from './puzzles/words';
-import { useSight, useThreadColors, type Sight } from './sight';
+import { againReady, foundSight, ideaReady, kindReady, missedReady, openPuzzleOf, puzzleSight, readySight, setSight, todayReady, USUAL } from './puzzles/sights';
+import { againWords, cameOf, howOften, ideasOf, kindsOf, leadOf, levelBelow, LEVELS, levelTitle, missedWords, puzzleName, puzzleWords, setAct, setAtHand, setLead, setsToShow, setWords, tenAround } from './puzzles/words';
+import { pictureSight, useSight, useThreadColors, type Sight } from './sight';
 
 /** `at` is nothing, "new" for making a set, or "found" for the brilliant moves the player has played. */
 export function Puzzles() {
@@ -32,105 +37,220 @@ export function Puzzles() {
 }
 
 function Practise() {
-  const brilliant = useBrilliant();
-  const starts = useStarts(null);
-  const training = useTraining();
-  const error = brilliant.error ?? starts.error ?? training.error;
-  if (brilliant.data && starts.data && training.data) return <Choices page={brilliant.data} starts={starts.data} again={training.data.again} />;
-  const retry = () => ['brilliant', 'starts:', 'sets:training'].forEach(reload);
-  return <Page lead="Puzzles">{error ? <Failed onRetry={retry}>{error}</Failed> : <Skeleton label="Loading the puzzles" rows={6} />}</Page>;
+  const [brilliant, starts, training, sets] = [useBrilliant(), useStarts(null), useTraining(), useSets()];
+  const hand = setAtHand(sets.data ?? []);
+  const id = hand?.id ?? '';
+  const whole = useResource<PuzzleSet>(hand && `set:${id}`, () => api.puzzleSet(id));
+  const progress = useSetProgress(id);
+  const error = brilliant.error ?? starts.error ?? training.error ?? sets.error;
+  if (brilliant.data && starts.data && training.data && sets.data && (!hand || whole.error || (whole.data && progress))) {
+    const open = hand && whole.data && progress ? { set: whole.data, summary: hand, progress } : null;
+    return <Choices page={brilliant.data} starts={starts.data} again={training.data.again} sets={sets.data} open={open} />;
+  }
+  const retry = () => ['brilliant', 'starts:', 'sets:training', 'sets'].forEach(reload);
+  return <Page name="Puzzles">{error ? <Failed onRetry={retry}>{error}</Failed> : <Coming what="boards" count={10} label="Loading the puzzles" />}</Page>;
 }
 
-function Choices({ page, starts, again }: { readonly page: BrilliantPage; readonly starts: PuzzleStarts; readonly again: TrainingOptions['again'] }) {
-  const { today, mine, level } = page;
-  const rates = useProgress().data?.puzzles.themes ?? [];
+interface Open {
+  readonly set: PuzzleSet;
+  readonly summary: PuzzleSetSummary;
+  readonly progress: SetProgress;
+}
+
+/** Something of the page: what it puts on the board, what is said about it there, and what begins it. */
+interface Thing {
+  readonly id: string;
+  /** Null when it shows nothing of its own. */
+  readonly sight: Sight | null;
+  readonly under: { readonly title: string; readonly about: string };
+  readonly act: { readonly label: string; readonly run: () => void; readonly busy?: boolean };
+  /** The note of the encyclopedia about it. */
+  readonly note?: string | null;
+  readonly also?: ReactNode;
+}
+
+function Choices({ page, starts, again, sets, open }: {
+  readonly page: BrilliantPage;
+  readonly starts: PuzzleStarts;
+  readonly again: TrainingOptions['again'];
+  readonly sets: readonly PuzzleSetSummary[];
+  readonly open: Open | null;
+}) {
+  const { today, mine, level: own } = page;
   const maker = useSetMaker();
   const played = useGames().data?.total !== 0;
-  const words = leadOf(page, again);
-  const { count: toSolve, first: miss } = mine.to_solve;
-  const missed = miss && missedReady(miss, toSolve);
+  const { data: report, error: uncounted } = useProgress();
+  /** What their games are good for can take the server some seconds, and its place is kept meanwhile. */
+  const counting = !report && !uncounted && played;
+  const notes = useEncyclopedia().data?.topics.flatMap((topic) => topic.notes) ?? null;
+  const colorOf = useThreadColors();
+  const [level, setLevel] = useState(lastLevel ?? own);
+  const levelStarts = useStarts(level === own ? null : level);
+
+  // ---------- the set at hand ----------
+  const at = open ? Math.min(resumeIndex(open.set, open.progress), open.set.puzzles.length - 1) : 0;
+  const puzzles = (open?.set.puzzles ?? []).map((puzzle, index) => {
+    const result = open!.progress.results[puzzle.id];
+    return {
+      id: puzzle.id,
+      sight: puzzleSight(open!.set, open!.progress, index),
+      under: { title: `${colorName(puzzle.orientation)} to move`, about: puzzleWords(puzzle, index, open!.set.puzzles.length, result) },
+      act: { label: cameOf(result) ? 'Look at it again' : 'Solve it', run: () => openPuzzleOf(open!.set, open!.progress, index) },
+      fen: puzzle.fen,
+      flip: puzzle.orientation === 'black',
+      title: puzzleName(puzzle, index),
+      came: cameOf(result),
+    };
+  });
+
+  // ---------- from the player's own games ----------
+  const [miss, found] = [mine.to_solve.first, mine.found.moves[0]];
+  const missed = miss ? { ...missedWords(mine), fen: miss.fen, flip: miss.orientation === 'black', ready: missedReady(miss, mine.to_solve.count) } : null;
+  const fromGames = [
+    ...(missed
+      ? [{ ...missed, id: 'missed', sight: readySight(missed.ready), under: { title: `${colorName(miss!.orientation)} to move`, about: `You could have played something brilliant here. ${missed.detail}.` }, act: { label: 'Solve it', run: () => beginPuzzle(missed.ready.board()) } }]
+      : []),
+    ...(found
+      ? [{
+          id: 'found', sight: { ...foundSight(found), id: 'found' }, fen: found.fen, flip: found.game.my_color === 'black',
+          title: `${mine.found.count.toLocaleString('en')} brilliant ${mine.found.count === 1 ? 'move' : 'moves'} you played`, detail: 'Look at them again',
+          under: { title: found.brilliant.title, about: `You played it against ${found.game.opponent}.` },
+          act: { label: 'See them all', run: () => visit('puzzles', 'found') },
+        }]
+      : []),
+    ...(report?.mistakes ?? []).flatMap((mistake) => {
+      const { pattern, title, meaning, board } = mistake;
+      const run = () => void maker.make(pattern, { count: USUAL, pattern, source: 'mine' });
+      return board ? [{ id: pattern, sight: newestSight(mistake), fen: board.fen, flip: board.orientation === 'black', title, detail: howOften(mistake), under: { title, about: `${meaning} ${howOften(mistake)}.` }, act: { label: 'Practise it', run, busy: maker.making === pattern } }] : [];
+    }),
+  ].slice(0, FROM_GAMES);
+
+  // ---------- what comes back ----------
   const due = again.first ? againReady(again.first, again.due) : null;
-  const ideas = ideasOf(starts, rates).map((idea) => ({ ...idea, ready: ideaReady(idea, idea.theme) }));
-  const missing = today === null && ideas.length === 0;
+  const back = due && again.first
+    ? [{ id: 'again', sight: readySight(due), fen: again.first.fen, flip: again.first.orientation === 'black', title: again.due === 1 ? 'One that went wrong' : `${again.due} that went wrong`, detail: again.due === 1 ? 'It comes back until you know it' : 'They come back until you know them', under: { title: `${colorName(again.first.orientation)} to move`, about: againWords(again.due) }, act: { label: again.due === 1 ? 'Try it again' : 'Try them again', run: () => beginPuzzle(due.board()) } }]
+    : [];
 
-  const first = today ? (today.set_id === null ? readySight(todayReady(today)) : setSight({ id: today.set_id }, 'today')) : due ? readySight(due) : ideas[0] ? readySight(ideas[0].ready) : null;
-  const { shown, point } = useSight('puzzles', first);
-  const see = (ready: Ready) => void point(readySight(ready));
-  const begin = (ready: Ready) => beginPuzzle(ready.board());
+  // ---------- motifs ----------
+  const motifs = ideasOf(starts, report?.puzzles.themes ?? []).map((idea) => {
+    const ready = ideaReady(idea, idea.theme);
+    const about = notes?.find(({ id }) => id === idea.note);
+    const picture = about?.board;
+    return {
+      id: idea.id,
+      // The motif itself where there is a picture of it, and otherwise the puzzle that would begin.
+      sight: picture ? pictureSight(idea.id, idea.title, picture) : readySight(ready),
+      fen: picture?.fen ?? idea.start.fen,
+      flip: (picture ?? idea.start).orientation === 'black',
+      title: idea.title,
+      detail: idea.end,
+      note: about?.id ?? null,
+      under: { title: idea.title, about: `${idea.about}.${idea.end ? ` You had ${idea.end} the first time.` : ''}` },
+      act: { label: 'Practise it', run: () => beginPuzzle(ready.board()) },
+    };
+  });
+  const { tried = 0, first_try: first = 0, enough = 1 } = report?.puzzles ?? {};
 
-  const one = (at: LevelName) => maker.make('one', { count: 1, brilliant: 'any', level: at });
-  const easier = levelBelow(level);
-  const acts = {
-    solve: today ? (
+  // ---------- brilliant moves ----------
+  const easier = levelBelow(own);
+  const one = (which: LevelName) => void maker.make('one', { count: 1, brilliant: 'any', level: which });
+  const ofToday = today
+    ? [{
+        id: 'today', sight: today.set_id === null ? readySight(todayReady(today)) : setSight({ id: today.set_id }, 'today'), fen: today.fen, flip: today.orientation === 'black', title: 'Today’s',
+        came: today.result === 'solved' ? ('right' as const) : today.result === 'failed' ? ('wrong' as const) : undefined,
+        under: { title: leadOf(page, again).lead, about: leadOf(page, again).about },
+        act: today.set_id === null ? { label: 'Solve it', run: () => beginPuzzle(todayReady(today).board()) } : today.result === null ? { label: 'Go on with it', run: () => openSet({ id: today.set_id! }) } : { label: 'Another one', run: () => one(own), busy: maker.making === 'one' },
+        also: today.set_id === null && easier ? <Btn busy={maker.making === 'one'} onClick={() => one(easier)}>An easier one</Btn> : null,
+      }]
+    : [];
+  const atLevel = level === own ? starts : levelStarts.data;
+  const kinds = (atLevel ? kindsOf(page, atLevel) : []).map((kind) => {
+    const ready = kindReady(kind, kind.kind, level);
+    return { id: kind.id, sight: readySight(ready), fen: kind.start.fen, flip: kind.start.orientation === 'black', title: kind.title, under: { title: kind.title, about: kind.meaning }, act: { label: 'Solve it', run: () => beginPuzzle(ready.board()) } };
+  });
+
+  // ---------- the sets ----------
+  const rows = setsToShow(sets).filter(({ id }) => id !== open?.set.id).map((set) => {
+    const act = { label: setAct(set), run: () => openSet(set) };
+    return { id: set.id, sight: setSight(set), fen: set.first_fen, flip: set.orientation === 'black', color: colorOf('puzzles', set.id), title: set.title, detail: setWords(set), ahead: `set:${set.id}`, under: { title: set.title, about: set.rationale || setWords(set) }, act };
+  });
+
+  const things: readonly Thing[] = [...puzzles, ...ofToday, ...back, ...fromGames, ...motifs, ...kinds, ...rows];
+  /** What the page begins with. */
+  const next = puzzles[at] ?? things[0];
+  const { shown, point } = useSight('puzzles', next?.sight ?? null);
+  const on = things.find(({ id }) => id === (shown ?? next?.id));
+  const choices = <T extends Thing>(some: readonly T[]) => some.map((thing) => ({ ...thing, current: shown === thing.id, onClick: thing.act.run }));
+  const see = (id: string) => {
+    const sight = things.find((thing) => thing.id === id)?.sight;
+    if (sight) void point(sight);
+  };
+
+  const beginOf = (thing: Thing | undefined, note = true) =>
+    thing ? (
       <>
-        <Btn look="ink" onClick={() => begin(todayReady(today))}>Solve it</Btn>
-        {easier ? <Btn busy={maker.making === 'one'} onClick={() => void one(easier)}>An easier one</Btn> : null}
+        <Btn look="ink" busy={thing.act.busy} onClick={thing.act.run}>{thing.act.label}</Btn>
+        {note && thing.note ? <Btn onClick={() => visit('encyclopedia', thing.note!)}>Read about it</Btn> : null}
+        {thing.also}
       </>
-    ) : null,
-    goOn: today?.set_id ? <Btn look="ink" onClick={() => openSet({ id: today.set_id! })}>Go on with it</Btn> : null,
-    another: <Btn look="ink" busy={maker.making === 'one'} onClick={() => void one(level)}>Another one</Btn>,
-    again: due ? <Btn look="ink" onClick={() => begin(due)}>{again.due === 1 ? 'Try it again' : 'Try them again'}</Btn> : null,
-    pick: null,
-  }[words.does];
-
+    ) : null;
+  const status = open && setStatus(open.summary, open.progress);
+  const lead = status ? setLead(open.summary, status.total, status.kind === 'new' ? 0 : status.done, status.kind === 'new' ? 0 : status.firstTry) : leadOf(page, again);
+  const missing = today === null && motifs.length === 0;
   return (
-    <Page lead={words.lead} about={words.about} acts={acts}>
-      {maker.error ? <Notice tone="error">{maker.error}</Notice> : null}
+    <Page
+      name="Puzzles"
+      {...lead}
+      begin={beginOf(next, false)}
+      tools={
+        <>
+          <Btn look="quiet" icon="plus" onClick={() => visit('puzzles', 'new')}>Make a set</Btn>
+          {missing ? null : <Btn look="quiet" busy={maker.making === 'endless'} onClick={() => void maker.make('endless', { count: 1, endless: true })}>One after another</Btn>}
+        </>
+      }
+    >
+      {on ? <UnderBoard title={on.under.title} acts={beginOf(on)}>{on.under.about}</UnderBoard> : null}
+      {maker.error ? <div ref={(node) => node?.scrollIntoView({ block: 'nearest' })}><Notice tone="error">{maker.error}</Notice></div> : null}
       {missing ? (
-        <Notice
-          action={
-            played ? (
-              <Btn look="quiet" busy={maker.making === 'mine'} onClick={() => void maker.make('mine', { count: USUAL, source: 'mine' })}>Puzzles from my games</Btn>
-            ) : (
-              <Btn look="quiet" onClick={() => visit('games')}>Add a game</Btn>
-            )
-          }
-        >
+        <Notice action={played ? undefined : <Btn look="quiet" onClick={() => visit('games')}>Add a game</Btn>}>
           The puzzle library is not on this computer. {played ? 'Your own games still give you puzzles.' : 'Your own games can give you puzzles too, once there are some.'}
         </Notice>
       ) : null}
-      <Brilliant page={page} own={starts} shown={shown} onPoint={see} onOpen={begin} />
-      {missed || mine.found.count > 0 ? (
-        <Section title="In your own games">
-          <Rows
-            label="In your own games"
-            rows={[
-              ...(missed
-                ? [{ id: 'missed', fen: miss.fen, flip: miss.orientation === 'black', ...missedWords(mine), current: shown === 'missed', onClick: () => begin(missed) }]
-                : []),
-              ...(mine.found.moves[0]
-                ? [{ id: 'found', fen: mine.found.moves[0].fen, flip: mine.found.moves[0].game.my_color === 'black', title: `${mine.found.count.toLocaleString('en')} you did play`, detail: 'Look at them again', onClick: () => visit('puzzles', 'found') }]
-                : []),
-            ]}
-            onPoint={(id) => {
-              if (id === 'missed' && missed) see(missed);
-            }}
-          />
-        </Section>
-      ) : null}
-      {due && again.first ? (
+      {puzzles.length > 0 ? <SetOf puzzles={choices(puzzles)} at={at} label={open!.set.title} onPoint={see} /> : null}
+      {back.length > 0 ? (
         <Section title="To repeat">
-          <Rows
-            label="To repeat"
-            rows={[{ id: 'again', fen: again.first.fen, flip: again.first.orientation === 'black', title: again.due === 1 ? 'One that went wrong last time' : `${again.due} that went wrong last time`, detail: again.due === 1 ? 'It comes back until you know it' : 'They come back until you know them', current: shown === 'again', onClick: () => begin(due) }]}
-            onPoint={() => see(due)}
-          />
+          <Entries label="To repeat" entries={choices(back)} onPoint={see} />
         </Section>
       ) : null}
-      {ideas.length > 0 ? (
-        <Section title="By idea">
-          <Rows
-            label="By idea"
-            rows={ideas.map(({ id, title, about, start, end, ready }) => ({ id, fen: start.fen, flip: start.orientation === 'black', title, detail: about, end, label: end ? `${title}, ${about}, ${end} the first time` : undefined, current: shown === id, onClick: () => begin(ready) }))}
-            onPoint={(id) => {
-              const idea = ideas.find((one) => one.id === id);
-              if (idea) see(idea.ready);
-            }}
-          />
+      {fromGames.length > 0 || counting ? (
+        <Section title="From your own games">
+          {counting ? <Coming what="entries" count={FROM_GAMES} label="Loading what your games are good for" /> : <Entries label="From your own games" entries={choices(fromGames)} onPoint={see} />}
         </Section>
       ) : null}
-      <Sets shown={shown} onPoint={(sight) => void point(sight)} endless={{ busy: maker.making === 'endless', begin: () => void maker.make('endless', { count: 1, endless: true }) }} />
+      {motifs.length > 0 ? (
+        <Section title="Motifs" detail={tried >= enough ? `${first} of ${tried} right the first time` : undefined}>
+          <Boards label="Motifs" boards={choices(motifs)} onPoint={see} />
+        </Section>
+      ) : null}
+      <Brilliant page={page} level={level} onLevel={(next) => { keepLevel(next); setLevel(next); }} error={levelStarts.error}>
+        {atLevel ? <Boards label="Brilliant moves" boards={choices([...ofToday, ...kinds])} onPoint={see} /> : null}
+      </Brilliant>
+      <Sets sets={choices(rows)} onPoint={see} />
     </Page>
+  );
+}
+
+const FROM_GAMES = 6;
+
+/** The puzzles of the set at hand as boards one can go to. Of a long set the ten around the one that is next. */
+function SetOf({ puzzles, at, label, onPoint }: { readonly puzzles: Parameters<typeof Boards>[0]['boards']; readonly at: number; readonly label: string; readonly onPoint: (id: string) => void }) {
+  const [all, setAll] = useState(false);
+  const [from, to] = all ? [0, puzzles.length] : tenAround(puzzles.length, at);
+  return (
+    <div className="at-hand">
+      <Boards label={label} boards={puzzles.slice(from, to)} onPoint={onPoint} />
+      {to - from < puzzles.length ? <Btn className="all" onClick={() => setAll(true)}>{`Show all ${puzzles.length}`}</Btn> : null}
+    </div>
   );
 }
 
@@ -140,27 +260,19 @@ const keepLevel = (level: LevelName) => {
   lastLevel = level;
 };
 
-function Brilliant({ page, own, shown, onPoint, onOpen }: {
+function Brilliant({ page, level, onLevel, error, children }: {
   readonly page: BrilliantPage;
-  /** Those at the player's own level. */
-  readonly own: PuzzleStarts;
-  readonly shown: string | null;
-  readonly onPoint: (ready: Ready) => void;
-  readonly onOpen: (ready: Ready) => void;
+  readonly level: LevelName;
+  readonly onLevel: (level: LevelName) => void;
+  readonly error: string | null;
+  /** Nothing while the puzzles of another level are on their way. */
+  readonly children: ReactNode;
 }) {
-  const [level, setLevel] = useState(lastLevel ?? page.level);
   const [asking, setAsking] = useState(false);
-  const { data, error } = useStarts(level === page.level ? null : level);
-  const starts = level === page.level ? own : data;
   const there = LEVELS.filter((one) => page.levels.some(({ level: name, count }) => name === one.level && count > 0));
   if (there.length === 0) return null;
-  const kinds = starts ? kindsOf(page, starts).map((kind) => ({ ...kind, ready: kindReady(kind, kind.kind, level) })) : [];
-  const pick = (next: LevelName) => {
-    keepLevel(next);
-    setLevel(next);
-  };
   const items = [
-    ...there.map((one) => ({ id: one.level, label: one.title, on: one.level === level, run: () => pick(one.level) })),
+    ...there.map((one) => ({ id: one.level, label: one.title, on: one.level === level, run: () => onLevel(one.level) })),
     { id: 'rule', head: 'About them', label: 'What counts?', run: () => setAsking(!asking) },
   ];
   return (
@@ -170,64 +282,19 @@ function Brilliant({ page, own, shown, onPoint, onOpen }: {
           {page.rule.join(' ')} That is the rule of this app.
         </p>
       ) : null}
-      {starts ? (
-        <Boards
-          label="Brilliant moves"
-          boards={kinds.map(({ id, title, start, ready }) => ({ id, fen: start.fen, flip: start.orientation === 'black', title, current: shown === id, onClick: () => onOpen(ready) }))}
-          onPoint={(id) => {
-            const kind = kinds.find((one) => one.id === id);
-            if (kind) onPoint(kind.ready);
-          }}
-        />
-      ) : error ? (
-        <Failed onRetry={() => reload(`starts:${level}`)}>{error}</Failed>
-      ) : (
-        <Skeleton label="Loading brilliant moves" lines={5} />
-      )}
+      {children ?? (error ? <Failed onRetry={() => reload(`starts:${level}`)}>{error}</Failed> : <Coming what="boards" count={8} label="Loading brilliant moves" />)}
     </Section>
   );
 }
 
 const FEW = 6;
 
-function Sets({ shown, onPoint, endless }: {
-  readonly shown: string | null;
-  readonly onPoint: (sight: Sight) => void;
-  readonly endless: { readonly busy: boolean; readonly begin: () => void };
-}) {
-  const { data, error } = useSets();
+function Sets({ sets, onPoint }: { readonly sets: Parameters<typeof Entries>[0]['entries']; readonly onPoint: (id: string) => void }) {
   const [all, setAll] = useState(false);
-  const colorOf = useThreadColors();
-  const sets = setsToShow(data ?? []);
-  const rowOf = (set: PuzzleSetSummary) => ({
-    id: set.id,
-    fen: set.first_fen,
-    flip: set.orientation === 'black',
-    color: colorOf('puzzles', set.id),
-    title: set.title,
-    detail: setWords(set),
-    current: shown === set.id,
-    ahead: `set:${set.id}`,
-    onClick: () => openSet(set),
-  });
+  if (sets.length === 0) return null;
   return (
     <Section title="Your sets">
-      <div className="acts first">
-        <Btn look="quiet" icon="plus" onClick={() => visit('puzzles', 'new')}>Make a set</Btn>
-        <Btn look="quiet" busy={endless.busy} onClick={endless.begin}>One after another</Btn>
-      </div>
-      {error && !data ? <Failed onRetry={() => reload('sets')}>{error}</Failed> : null}
-      {!data && !error ? <Skeleton label="Loading your sets" rows={3} /> : null}
-      {sets.length > 0 ? (
-        <Rows
-          label="Your sets"
-          rows={sets.slice(0, all ? undefined : FEW).map(rowOf)}
-          onPoint={(id) => {
-            const set = sets.find((one) => one.id === id);
-            if (set) onPoint(setSight(set));
-          }}
-        />
-      ) : null}
+      <Entries label="Your sets" entries={sets.slice(0, all ? undefined : FEW)} onPoint={onPoint} />
       {sets.length > FEW && !all ? <Btn className="all" onClick={() => setAll(true)}>{`Show all ${sets.length}`}</Btn> : null}
     </Section>
   );

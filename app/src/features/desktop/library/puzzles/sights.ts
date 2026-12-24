@@ -2,13 +2,14 @@
 // brilliant move in its game.
 import { api } from '@/api/client';
 import type { BrilliantMove, BrilliantPage, GameReview, LevelName, PuzzleSet, PuzzleSetSummary, TrainingSetRequest } from '@/api/types';
-import { loadProgress } from '@/features/puzzle/setProgress';
+import { loadProgress, type SetProgress } from '@/features/puzzle/setProgress';
 
+import { openSet } from '../../drive/actions';
 import { readOnce } from '../../resource';
 import type { Board } from '../../store/model';
-import { gameBoard, gameLoaded, setBoard, setLoaded } from '../../store/subjects';
+import { gameBoard, gameLoaded, pickPuzzle, setBoard, setLoaded } from '../../store/subjects';
 import { waitingBoard, type Start } from '../../store/waiting';
-import { newId } from '../../store/workspace';
+import { newId, workspace } from '../../store/workspace';
 import type { Sight } from '../sight';
 import type { Idea } from './words';
 
@@ -46,6 +47,18 @@ export const setSight = (set: Pick<PuzzleSetSummary, 'id'> & Partial<Pick<Puzzle
     return [setLoaded(setBoard(newId(), set.id, set.title ?? null), whole, progress, Date.now())];
   },
 });
+
+/** One puzzle of a set, as it stands: to be solved, or as it ended. */
+export const puzzleSight = (set: PuzzleSet, progress: SetProgress, index: number): Sight => ({
+  id: set.puzzles[index]!.id,
+  boards: () => [pickPuzzle(setLoaded(setBoard(newId(), set.id, set.title), set, progress, Date.now()), index, Date.now())],
+});
+
+/** Opens the set at that puzzle, whichever it stands at. */
+export function openPuzzleOf(set: PuzzleSet, progress: SetProgress, index: number) {
+  openSet(set);
+  workspace.change((board) => pickPuzzle(setLoaded(board, set, progress, Date.now()), index, Date.now()));
+}
 
 /** A brilliant move that was played, in its game. */
 export const foundSight = ({ game, ply }: BrilliantMove): Sight => ({

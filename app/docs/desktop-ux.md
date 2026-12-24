@@ -224,6 +224,29 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
   They are dragged, or pressed and put down as often as wanted; the right button takes one away, and every key of the board works.
   A phone has the board at its full width meanwhile, and the pieces stay under it while the rest of the page is scrolled.
 
+## The pages of learning
+
+Every page of the library is made of the parts in `library/Page.tsx`, with its styles in `styles/library.css`.
+
+- A page has its name, which is there in the frame of the press, and under it one sentence that is true about this player today.
+  In a place inside a page that sentence is the title itself.
+- What is pointed at, or has the focus, for 60 ms lies on the board beside the page.
+  Its name, one or two lines about it and what begins it stand under the board, between the board and the pill (`UnderBoard`).
+  A phone has no room there and has the main button in the page.
+- Small boards nobody has talked about yet lie in the wood that the next thread will get, as the board beside them does.
+- What is loading has the shape of what comes, so that nothing moves when it is here.
+- How many things stand beside one another is decided by the width of the page and not by that of the window.
+
+### Puzzles
+
+- The page begins with the set at hand, puzzle by puzzle, each with a mark for how it went.
+  That is the set that was begun, or else one with positions from the player's own games, or else the newest.
+  Without one it begins with the brilliant move of the day.
+- Any puzzle of the set can be opened from there.
+  Those that were passed over stay open, and the set comes back to them after the last one.
+- After that come what the player's own games are good for, the motifs, the brilliant moves and the other sets.
+- A motif is shown by the position that explains it in the encyclopedia, and says how many of its puzzles were right the first time.
+- Nothing on the page tells the answer of a puzzle that is not solved: a missed move is named by its game, never by the move.
 
 ## The search
 
