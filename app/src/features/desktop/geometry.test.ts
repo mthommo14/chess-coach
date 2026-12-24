@@ -227,6 +227,24 @@ test('a phone gives a board that is worked on its width, with its pieces and wha
   expect(at(844, 390, { page: 'large' })).toEqual(at(844, 390, { page: 'board' }));
 });
 
+test('what lies beside each other on a table begins on one line, in every window and before there is an app', () => {
+  const wrong: string[] = [];
+  const both: Moved = { ...UNMOVED, score: { ...UNMOVED.score, side: 'r' } };
+  for (let width = 700; width <= 2600; width += 31) {
+    for (let height = 500; height <= 1500; height += 47) {
+      const frame = { width, height };
+      if (holdOf(frame) !== 'table') continue;
+      const plans = [planAlone(frame), at(width, height), at(width, height, {}, WITH_LIST), at(width, height, {}, both), at(width, height, { two: 'l' })];
+      for (const { things, stacked } of plans) {
+        // Of two sheets that lie over each other the upper one is beside the board.
+        const row = [things.board, things.beside, things.score, stacked ? null : things.talk, things.list].filter((one) => one && !one.away);
+        if (new Set(row.map((one) => one!.y)).size > 1) wrong.push(`${width} by ${height}`);
+      }
+    }
+  }
+  expect(wrong).toEqual([]);
+});
+
 test('two boards lie beside each other and are the same size, whichever is meant, and the pill stands under that one', () => {
   const [left, right] = [at(1440, 900, { two: 'l' }), at(1440, 900, { two: 'r' })];
   expect([left.things.board, left.things.beside]).toEqual([right.things.board, right.things.beside]);

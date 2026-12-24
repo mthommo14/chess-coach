@@ -306,7 +306,8 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const x0 = GAP + outer;
   const xl = x0 + listed;
   const bx = Math.max(GAP + lip, xl + (col.l ? col.l + GAP : 0) + Math.floor((spare - 2 * outer) / 2));
-  const by = TOP + head + Math.max(0, Math.round((tallest - b) / 2));
+  // What stands beside each other begins on one line, also where the board is not as high as there would be room for.
+  const by = TOP + head;
   const x = { l: xl, r: Math.max(bx + boards + GAP, W - x0 - col.r) };
   const h = H - UNDER - TOP;
   const sh = clamp(moved.score.h ?? Math.round(h * SCORE.share), SCORE.low, Math.max(SCORE.low, h - SCORE.talk));
@@ -546,8 +547,7 @@ function alonePlan(frame: Frame, typing: number | null): Plan {
     const tallest = squares(full - TOP - GAP - EDGE - FIRST_UNDER);
     const b = Math.min(tallest, squares(W - 3 * GAP - tw));
     const x = Math.round((W - b - GAP - tw) / 2);
-    const y = TOP + Math.round((tallest - b) / 2);
-    return alone(b, x, y, { x: x + b + GAP, y: TOP, w: tw, h: full - TOP - GAP });
+    return alone(b, x, TOP, { x: x + b + GAP, y: TOP, w: tw, h: full - TOP - GAP });
   }
   if (hold === 'side') {
     const b = squares(full - 16 - EDGE);
