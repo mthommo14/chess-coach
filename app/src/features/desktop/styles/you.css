@@ -4,30 +4,6 @@
   outline: 0;
 }
 
-/* ---------- how it looks ---------- */
-
-/* All eight colours in one row where there is room for it. */
-@media (min-width: 1280px) {
-  .you .swatches {
-    grid-template-columns: repeat(8, 1fr);
-    gap: 8px;
-  }
-}
-
-/* Each on a square it can be seen on, by night too. */
-.you .pieces span {
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-  background: linear-gradient(90deg, var(--sq-dark) 50%, var(--sq-light) 50%);
-}
-.you .pieces img {
-  width: 50%;
-  height: 56px;
-  padding: 8px 0;
-  object-fit: contain;
-}
-
 /* ---------- what is known about them ---------- */
 
 .picks {

@@ -8,7 +8,7 @@ import { fields, oneOf } from '@/lib/check';
 import type { Scheme } from './scheme';
 import { THREAD_COLORS, type ThreadColor } from './threads';
 
-export const PIECE_SETS = ['classic', 'flat', 'chessnut', 'celtic', 'fantasy', 'spatial'] as const;
+export const PIECE_SETS = ['chessnut', 'classic', 'flat', 'celtic', 'fantasy', 'spatial'] as const;
 export type PieceSet = (typeof PIECE_SETS)[number];
 
 /** What everything lies on. styles/tokens.css has the colours, under the same names. */

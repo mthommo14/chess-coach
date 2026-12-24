@@ -716,6 +716,23 @@ kbd {
 :is(.swatches, .pieces) button > :first-child {
   margin: 0 auto 7px;
 }
+/* A table with a board and a sheet on it. */
+.little-table {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 68px;
+  border-radius: var(--r-control);
+  background: radial-gradient(120% 95% at 44% 38%, var(--table-hi), var(--table) 46%, var(--table-lo));
+}
+.little-table > i {
+  width: 24px;
+  height: 43px;
+  border-radius: var(--r-mark);
+  background: var(--sheet);
+  box-shadow: var(--shadow-small);
+}
 .pieces span {
   display: flex;
   justify-content: center;
