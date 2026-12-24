@@ -8,37 +8,12 @@ import type { Board } from '../store/model';
 import { workspace } from '../store/workspace';
 import { showToast } from '../toast';
 import type { MenuItem } from '../ui';
+import { toClipboard } from './clipboard';
 import { pictureOf } from './picture';
 import { hasGame, pgnOf } from './take';
 
-/** Without https a browser has no clipboard for a page, as on a phone that opens the laptop's own address. The old way still works there. */
-function copyOldWay(text: string): boolean {
-  const field = document.createElement('textarea');
-  const focused = document.activeElement as HTMLElement | null;
-  field.value = text;
-  field.readOnly = true;
-  field.style.cssText = 'position:fixed;inset:0 auto auto 0;opacity:0';
-  document.body.append(field);
-  field.select();
-  try {
-    return document.execCommand('copy');
-  } catch {
-    return false;
-  } finally {
-    field.remove();
-    focused?.focus({ preventScroll: true });
-  }
-}
-
 async function copy(text: string, said: string) {
-  let done = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    done = true;
-  } catch {
-    done = copyOldWay(text);
-  }
-  if (done) showToast(said);
+  if (await toClipboard(text)) showToast(said);
   else showToast('The browser did not let me copy it.', { tone: 'error' });
 }
 
