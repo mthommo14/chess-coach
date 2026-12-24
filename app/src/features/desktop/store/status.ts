@@ -1,7 +1,7 @@
 // What is said beside the board: who has the pieces, whose turn it is, and what the coach is asked about. Pure.
 import type { AiGame, Color, GameReview } from '@/api/types';
 import { checkSquare } from '@/features/board/pieces';
-import type { PuzzleState } from '@/features/puzzle/puzzleMachine';
+import { isFinished, type PuzzleState } from '@/features/puzzle/puzzleMachine';
 
 import { endingWords, pauseWords, wonBy } from '../aiModel';
 import { riskTitle } from '../board/play/risk';
@@ -85,6 +85,22 @@ const NO_ENGINE = fact('Evaluation hidden until you solve it');
 /** A set that says in its title what there is to find. */
 const MATE_IN_ONE = /\b(?:check)?mate in (?:one|1)\b/i;
 
+const MISSED = 'Not that one. Your move';
+
+/** What there is to find in a puzzle. */
+function asksFor({ kind, acceptable, themes, orientation }: PuzzleState['puzzle'], set: string): string {
+  const side = colorName(orientation);
+  if (kind === 'safe_move' && acceptable.length > 1) return `${side} to play. ${acceptable.length} moves are good here.`;
+  if (MATE_IN_ONE.test(set) && themes.includes('mateIn1')) return `${side} to play. Checkmate in one move`;
+  return themes.some((theme) => WINS.test(theme)) ? `${side} to play and win` : `${side} to play`;
+}
+
+/** What is said beside the board from try to try, until the puzzle is over. */
+export function saidInPuzzle({ subject }: Board): readonly string[] {
+  const { puzzle = null, set } = (subject.kind === 'puzzles' && subject.session) || {};
+  return puzzle && set && !isFinished(puzzle) ? [asksFor(puzzle.puzzle, set.title), MISSED] : [];
+}
+
 function aboutPuzzle({ puzzle, phase, revealed }: PuzzleState, missed: boolean, set: string): Pick<Strip, 'left' | 'right'> {
   if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
     const { game, rating } = puzzle;
@@ -93,11 +109,7 @@ function aboutPuzzle({ puzzle, phase, revealed }: PuzzleState, missed: boolean, 
   }
   const right = revealed ? 'engine' : NO_ENGINE;
   if (phase === 'revealing') return { left: 'The answer', right };
-  const side = colorName(puzzle.orientation);
-  if (missed) return { left: 'Not that one. Your move', right };
-  if (puzzle.kind === 'safe_move' && puzzle.acceptable.length > 1) return { left: `${side} to play. ${puzzle.acceptable.length} moves are good here.`, right };
-  if (MATE_IN_ONE.test(set) && puzzle.themes.includes('mateIn1')) return { left: `${side} to play. Checkmate in one move`, right };
-  return { left: puzzle.themes.some((theme) => WINS.test(theme)) ? `${side} to play and win` : `${side} to play`, right };
+  return { left: missed ? MISSED : asksFor(puzzle, set), right };
 }
 
 const HIDDEN = fact('Evaluation hidden while you play');
@@ -221,7 +233,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
     case 'ai':
       return { who, ...aboutAiGame(board, subject, ai?.id === subject.id ? ai : null) };
     case 'note': {
-      if (subject.answer) return strip(subject.tries > 0 ? 'Not that one. Your move' : 'Your move', null, turnOf(fen));
+      if (subject.answer) return strip(subject.tries > 0 ? MISSED : 'Your move', null, turnOf(fen));
       const ending = endingOf(line);
       const right = subject.verdict ? fact(subject.verdict) : 'engine';
       if (ending) return strip(ENDINGS[ending], subject.verdict === ENDINGS[ending] ? null : right);

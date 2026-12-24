@@ -1,10 +1,13 @@
-import type { GameReview } from '@/api/types';
+import type { GameReview, PuzzleSet } from '@/api/types';
+import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import { controlsOf } from '../board/controlTable';
 import { lineFrom } from '../store/line';
 import { freeBoard, START_FEN, type Board, type GameSubject } from '../store/model';
+import { move } from '../store/moves';
 import { AGAINST } from '../store/play';
 import { NO_STOCKFISH, stripOf } from '../store/status';
+import { actOnPuzzle, setBoard, setLoaded } from '../store/subjects';
 import { factsOf } from '../drive/acts';
 import { pillWords } from './pillWords';
 
@@ -51,6 +54,16 @@ test('in a game against Stockfish it says whose turn it is, and not what the oth
   expect(pillWords(waits, stripOf(waits, { down: true }), [])).toEqual({ kind: 'words', text: NO_STOCKFISH.says });
   // Scholar's mate.
   expect(read(against('e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6', 'h5f7'))).toBe('Checkmate. You won');
+});
+
+test('after a wrong try in a puzzle the words are others, and the buttons beside them stay where they are', () => {
+  const puzzle = { id: 'a', kind: 'tactic', fen: START_FEN, orientation: 'white', lead_in: null, fen_before_lead_in: null, themes: [], acceptable: [], solution: [{ uci: 'e2e4', san: 'e4' }] };
+  const set = { id: 's', title: 'My games', count: 1, attempted: 0, puzzles: [puzzle] } as unknown as PuzzleSet;
+  const asked = actOnPuzzle(setLoaded(setBoard('p', 's'), set, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
+  const missed = move(asked, 'd2d4', 0);
+  expect([asked, missed].map((of) => read(of))).toEqual(['White to play', 'Not that one. Your move']);
+  for (const of of [asked, missed]) expect(words(of)).toMatchObject({ among: ['White to play', 'Not that one. Your move'] });
+  expect(words(move(missed, 'e2e4', 0))).toEqual({ kind: 'words', text: 'Solved' });
 });
 
 test('what the coach shows and what is only tried are said, also where there are steps', () => {

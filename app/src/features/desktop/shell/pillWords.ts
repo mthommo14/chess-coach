@@ -8,7 +8,7 @@ import { gradeOf, isRed, worthMarking, type Grade } from '../reviewModel';
 import { nameAt } from '../store/line';
 import type { Board } from '../store/model';
 import { isAgainst, isGame, owesMove } from '../store/play';
-import { NO_STOCKFISH, type Strip } from '../store/status';
+import { NO_STOCKFISH, saidInPuzzle, type Strip } from '../store/status';
 
 export type PillWords =
   /** "20.Ne2??", in red where it is `bad`. */
@@ -40,7 +40,7 @@ export function pillWords(board: Board, strip: Strip, controls: readonly Control
   }
   const live = last && subject.kind === 'ai' && subject.status !== 'done';
   const move = line.moves[line.cursor - 1];
-  if (live || !goesAlong(board, controls)) return says(strip.left);
+  if (live || !goesAlong(board, controls)) return says(strip.left, show || trial ? [] : saidInPuzzle(board));
   if (!move) return line.moves.length > 0 && (subject.kind === 'game' || subject.kind === 'ai') ? { kind: 'start' } : says(strip.left);
   const labels = (ai?.moves ?? []).map(({ label }): Grade | null => (label ? gradeOf({ label, mark: null }) : null));
   const grade = gradesFor(board, review, labels)(line.cursor - 1);
