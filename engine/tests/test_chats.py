@@ -269,7 +269,8 @@ def test_claudes_own_file_of_it_goes_when_its_words_do(client, monkeypatch, capl
 def test_the_file_is_deleted_where_claude_code_keeps_it(data_dir, tmp_path, monkeypatch):
     from claude_agent_sdk._internal import sessions
 
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    # Short, as the path below has the temporary folder in it twice, and Windows takes no more than 259 characters.
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "c"))
     known, never = str(uuid.uuid4()), str(uuid.uuid4())
     folder = sessions._get_project_dir(sessions._canonicalize_path(str(chat.workdir())))
     folder.mkdir(parents=True)
