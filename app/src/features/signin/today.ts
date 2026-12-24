@@ -1,6 +1,8 @@
 // The opening on the board of the sign-in page: another one each day. Pure.
 import { Chess } from 'chess.js';
 
+import { dayOf } from './day';
+
 /** As everybody plays them. The moves are played, so what is shown can only be a position that comes from them. */
 const OPENINGS: readonly { readonly name: string; readonly moves: string }[] = [
   { name: 'The Italian Game', moves: 'e4 e5 Nf3 Nc6 Bc4 Bc5' },
@@ -12,8 +14,6 @@ const OPENINGS: readonly { readonly name: string; readonly moves: string }[] = [
   { name: 'The King\'s Indian Defense', moves: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6' },
 ];
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 export interface Opening {
   readonly name: string;
   readonly fen: string;
@@ -21,8 +21,7 @@ export interface Opening {
 }
 
 export function openingOf(now: Date): Opening {
-  const day = Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / DAY_MS);
-  const { name, moves } = OPENINGS[day % OPENINGS.length]!;
+  const { name, moves } = OPENINGS[dayOf(now) % OPENINGS.length]!;
   const chess = new Chess();
   for (const san of moves.split(' ')) chess.move(san);
   const { from, to } = chess.history({ verbose: true }).at(-1)!;

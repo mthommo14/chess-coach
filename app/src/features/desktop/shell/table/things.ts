@@ -71,6 +71,8 @@ export function useTable(next: Plan, lying: Lying, moved: Moved) {
 export const table = {
   /** Where everything is, or is on its way to. */
   plan: (): Plan | null => plan,
+  /** What React says lies there. */
+  lying: (): Lying | null => last?.lying ?? null,
   /** The plan as it would be with something else moved, or with something else lying there. For who has a plan already. */
   draft(moved: Moved | null, lying: Partial<Lying> = {}): Plan {
     if (!last) throw new Error('Nothing lies on the table yet');

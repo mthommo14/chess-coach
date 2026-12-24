@@ -1,0 +1,313 @@
+/** The first screen as the build makes it, opened in a browser of its own with no app in it: what is seen before that is there. */
+/// <reference types="node" />
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { JSDOM } from 'jsdom';
+
+import { holdOf, planAlone, planOf, UNMOVED, type Lying, type Moved, type Plan, type Rect } from '../geometry';
+import { sumOf, type BoardNote, type Note } from './note';
+
+const app = join(__dirname, '../../../..');
+let html = '';
+
+beforeAll(() => {
+  const folder = mkdtempSync(join(tmpdir(), 'first-screen-'));
+  mkdirSync(join(folder, '_expo'));
+  writeFileSync(join(folder, '_expo/a.css'), '.app { color: red; }');
+  writeFileSync(
+    join(folder, 'index.html'),
+    readFileSync(join(app, 'public/index.html'), 'utf8').replace('</head>', '<link rel="preload" href="/_expo/a.css" as="style">\n<link rel="stylesheet" href="/_expo/a.css"></head>'),
+  );
+  html = execFileSync(process.execPath, [join(app, 'dev/first-screen.js'), folder], { encoding: 'utf8', maxBuffer: 1e7 });
+  rmSync(folder, { recursive: true });
+}, 60_000);
+
+// ---------- a browser ----------
+
+const THREAD = 't_1';
+const KEPT = '{"boards":[]}';
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+const board = (change: Partial<BoardNote> = {}): BoardNote => ({ fen: START, turned: false, last: null, check: null, weighed: true, ...change });
+const note = (change: Partial<Note> = {}): Note => ({ path: '/', thread: THREAD, sum: sumOf(KEPT), color: 'teal', table: true, view: null, lying: { page: null, names: true, two: null }, board: board(), beside: null, art: null, ...change });
+
+const ofPlayer = (written: unknown, more: Record<string, string> = {}) => ({
+  'chess-coach.threads.v2': JSON.stringify({ version: 2, order: [THREAD], active: THREAD }),
+  [`chess-coach.thread.v2:${THREAD}`]: KEPT,
+  'chess-coach.first-screen.v1': typeof written === 'string' ? written : JSON.stringify(written),
+  ...more,
+});
+
+interface Opened {
+  readonly kept?: Record<string, string>;
+  readonly path?: string;
+  readonly size?: readonly [number, number];
+  readonly hosted?: boolean;
+  /** Who is here, when the server is asked. */
+  readonly players?: readonly unknown[];
+}
+
+const answer = (players: readonly unknown[]): object => ({ json: async () => ({ players }), clone: () => answer(players) });
+
+function open({ kept = {}, path = '/', size = [1440, 900], hosted = false, players }: Opened) {
+  const { window } = new JSDOM(hosted ? html.replace('<html ', '<html data-hosted="yes" ') : html, {
+    url: `http://localhost${path}`,
+    runScripts: 'dangerously',
+    beforeParse(page) {
+      for (const [key, value] of Object.entries(kept)) page.localStorage.setItem(key, value);
+      Object.assign(page, {
+        innerWidth: size[0],
+        innerHeight: size[1],
+        visualViewport: null,
+        matchMedia: () => ({ matches: false }),
+        fetch: () => (players ? Promise.resolve(answer(players)) : new Promise(() => undefined)),
+      });
+    },
+  });
+  const { document } = window;
+  const screen = document.getElementById('first-screen');
+  const all = <T extends Element = HTMLElement>(what: string) => [...(screen?.querySelectorAll<T>(what) ?? [])];
+  return {
+    window,
+    document,
+    screen,
+    all,
+    /** The frame there is, by its first words: the app says how it is held, and the others say something. */
+    app: () => screen?.querySelector<HTMLElement>('.app') ?? null,
+    thing: (name: string) => screen?.querySelector<HTMLElement>(`[data-thing="${name}"]`) ?? null,
+    /** The pieces on a board, as "wK e1". */
+    pieces: (on = '[data-thing="board"]') => all(`${on} .pc`).map((one) => `${/([wb].)\.svg/.exec(one.querySelector('img')!.src)?.[1]} ${one.dataset.at}`).sort(),
+  };
+}
+
+const placeOf = (node: HTMLElement | null): Rect | null => {
+  if (!node) return null;
+  const [x, y] = /^translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(1\)$/.exec(node.style.transform)!.slice(1).map(Number) as [number, number];
+  return { x, y, w: parseFloat(node.style.width), h: parseFloat(node.style.height) };
+};
+
+/** Everything lies where geometry.ts has it for this window, and what that has not is not there. */
+function expectLaid(page: ReturnType<typeof open>, { things, size }: Plan) {
+  for (const name of ['board', 'beside'] as const) {
+    const [node, place] = [page.thing(name), things[name]];
+    expect([name, node !== null]).toEqual([name, place !== null && !place.away]);
+    if (!node || !place) continue;
+    expect(node.style.transform).toBe(`translate(${place.x}px, ${place.y}px) scale(1)`);
+    expect(node.querySelector<HTMLElement>('.board-wrap')!.style.width).toBe(`${size}px`);
+    for (const piece of node.querySelectorAll<HTMLElement>('.pc')) {
+      const [col, row] = piece.dataset.at!.split(' ').map(Number) as [number, number];
+      expect(piece.style.transform).toBe(`translate(${(col * size) / 8}px, ${(row * size) / 8}px)`);
+    }
+  }
+  for (const name of ['talk', 'score', 'list', 'leaf', 'tongueTalk', 'tongueScore'] as const) {
+    const place = things[name];
+    // In a window lower than any phone nothing is left for the talk, and less than nothing is no height.
+    expect([name, placeOf(page.thing(name))]).toEqual([name, place && !place.away ? { x: place.x, y: place.y, w: place.w, h: place.h < 0 ? NaN : place.h } : null]);
+  }
+}
+
+const SIZES = [280, 320, 360, 390, 430, 560, 699, 700, 768, 820, 844, 932, 960, 1024, 1100, 1101, 1280, 1366, 1440, 1536, 1699, 1700, 1920, 2560, 3440].flatMap((width) =>
+  [320, 360, 390, 430, 480, 481, 600, 667, 720, 800, 844, 900, 1080, 1366, 1440].map((height) => [width, height] as const),
+);
+
+// ---------- what is seen ----------
+
+describe('the table of a player', () => {
+  const MOVED: readonly Moved[] = [
+    UNMOVED,
+    { talk: { open: true, side: 'l', w: 420 }, score: { open: false, side: 'r', w: null, h: null }, list: { open: true, w: 300 }, first: 'score', newest: 'list' },
+    { talk: { open: false, side: 'r', w: null }, score: { open: true, side: 'r', w: 260, h: 300 }, list: { open: false, w: null }, first: 'talk', newest: 'score' },
+  ];
+  const cases = SIZES.map((size, at) => [size, MOVED[at % MOVED.length]!, at % 2 === 0] as const);
+
+  test('lies as geometry.ts has it in windows of every size, with what a hand has moved', () => {
+    for (const [size, moved, names] of cases) {
+      const frame = { width: size[0], height: size[1] };
+      const page = open({ size, kept: ofPlayer(note({ lying: { page: null, names, two: null } }), { 'chess-coach.table.v1': JSON.stringify(moved) }) });
+      expect(page.app()!.dataset.hold).toBe(holdOf(frame));
+      expectLaid(page, planOf({ ...frame, safe: { top: 0, right: 0, bottom: 0, left: 0 } }, { names }, moved));
+      page.window.close();
+    }
+  }, 120_000);
+
+  test('has a second board, or a page with its board, only where the window is of the kind that they lay in', () => {
+    const [two, large, leaf]: readonly Lying[] = [{ page: null, names: true, two: 'r' }, { page: 'large', names: false, two: null }, { page: 'board', names: false, two: null }];
+    const seen = (change: Partial<Note>, lying: Lying, size: readonly [number, number]) => {
+      const page = open({ size, path: change.path, kept: ofPlayer(note(change)) });
+      const table = holdOf({ width: size[0], height: size[1] }) === 'table';
+      if (table === (change.table ?? true)) expectLaid(page, planOf({ width: size[0], height: size[1] }, lying));
+      else expect(page.app()).toBeNull();
+      return page;
+    };
+    for (const size of [[1440, 900], [1100, 800], [390, 844], [844, 390]] as const) {
+      const pair = seen({ lying: two as Note['lying'], beside: board({ fen: AFTER_E4, last: ['e2', 'e4'], turned: true }) }, two!, size);
+      if (size[0] > 1000) expect(pair.pieces('[data-thing="beside"]')).toContain('wP 3 3');
+      seen({ path: '/play', view: 'play', lying: large as Note['lying'], table: false }, large!, size);
+      const games = seen({ path: '/games/g1', view: 'games', lying: leaf as Note['lying'] }, leaf!, size);
+      if (size[0] > 1000) expect(games.app()!.dataset.page).toBe('games');
+    }
+  });
+
+  test('is laid anew when the phone is turned before the app is there', () => {
+    const page = open({ size: [390, 844], kept: ofPlayer(note({ table: false })) });
+    expectLaid(page, planOf({ width: 390, height: 844 }, { names: true }));
+    Object.assign(page.window, { innerWidth: 844, innerHeight: 390 });
+    page.window.dispatchEvent(new page.window.Event('resize'));
+    expect(page.app()!.dataset.hold).toBe('side');
+    expectLaid(page, planOf({ width: 844, height: 390 }, { names: true }));
+  });
+
+  test('has the position, the side, the last move, the wood and the pieces that the player left it with', () => {
+    const art = Object.fromEntries(['w', 'b'].flatMap((side) => ['P', 'N', 'B', 'R', 'Q', 'K'].map((one) => [side + one, `/pieces/celtic/${side}${one}.svg`])));
+    const white = open({ kept: ofPlayer(note({ board: board({ fen: AFTER_E4, last: ['e2', 'e4'] }) })) });
+    expect(white.pieces()).toHaveLength(32);
+    expect(white.pieces()).toEqual(expect.arrayContaining(['wP 4 4', 'wK 4 7', 'bK 4 0']));
+    expect(white.all('.sq').map((one) => [one.classList[1], one.dataset.at])).toEqual([['last', '4 6'], ['last', '4 4']]);
+    expect(white.all('.files > i').map((one) => one.textContent).join('')).toBe('abcdefgh');
+
+    const black = open({ kept: ofPlayer(note({ art, board: board({ fen: AFTER_E4, last: ['d8', 'h4'], check: 'e1', turned: true, weighed: false }) })) });
+    expect(black.pieces()).toEqual(expect.arrayContaining(['wP 3 3', 'wK 3 0', 'bK 3 7']));
+    expect(black.all('.sq').map((one) => [one.classList[1], one.dataset.at])).toEqual([['last', '4 7'], ['last', '0 3'], ['check', '3 0']]);
+    expect(black.all('.ranks > i').map((one) => one.textContent).join('')).toBe('12345678');
+    expect(black.all('.edge.weighed')).toEqual([]);
+    expect(new Set(black.all<HTMLImageElement>('img').map(({ src }) => src.split('/')[4]))).toEqual(new Set(['celtic']));
+    expect([black.thing('board')!.dataset.thread, black.document.documentElement.dataset.thread]).toEqual(['teal', 'teal']);
+  });
+
+  test('says nothing: no word, no name and no number stands on it, and nobody can reach it', () => {
+    const page = open({ kept: ofPlayer(note()) });
+    page.all('.ranks, .files').forEach((one) => one.remove());
+    expect(page.screen!.textContent!.trim()).toBe('');
+    expect([page.screen!.hasAttribute('inert'), page.screen!.getAttribute('aria-hidden')]).toEqual([true, 'true']);
+  });
+});
+
+test('what was kept and is not as it should be leaves the bare table', () => {
+  const good = JSON.stringify(note());
+  const broken = [
+    '', 'null', '7', '[]', '{}', '{"path":"/"', good.slice(0, -9), good.replace('"teal"', '"red"'), good.replace(START, 'not a position'), good.replace(START, '<img src=x>'),
+    good.replace('"two":null', '"two":"r"'), good.replace('"page":null', '"page":"board"'), good.replace('"turned":false', '"turned":"no"'), good.replace('"board":{', '"board":[{').replace('"beside"', '],"beside"'),
+  ];
+  for (const text of broken) {
+    const page = open({ kept: ofPlayer(text) });
+    expect([text, page.screen!.children.length]).toEqual([text, 0]);
+    page.window.close();
+  }
+  // One thing alone that is wrong falls away alone, and nothing is fetched from anywhere else.
+  const odd = open({ kept: ofPlayer(JSON.stringify(note()).replace('"art":null', '"art":{"wK":"https://example.com/x.svg"}').replace('"last":null', '"last":["e2","z9"]'), { 'chess-coach.table.v1': '{"talk":"wide"', 'chess-coach.desktop-appearance.v1': '[' }) });
+  expectLaid(odd, planOf({ width: 1440, height: 900 }, { names: true }));
+  expect(odd.all('.sq')).toEqual([]);
+  expect(odd.all<HTMLImageElement>('img').every(({ src }) => src.startsWith('http://localhost/pieces/chessnut/'))).toBe(true);
+});
+
+test('what is about something else than the app will show leaves the bare table', () => {
+  const empty = (opened: Opened) => expect(open(opened).screen!.children).toHaveLength(0);
+  empty({ kept: ofPlayer(note(), { [`chess-coach.thread.v2:${THREAD}`]: '{"boards":[1]}' }) });
+  empty({ kept: ofPlayer(note({ thread: 't_2' })) });
+  empty({ kept: ofPlayer(note()), path: '/thread/t_2' });
+  empty({ kept: ofPlayer(note({ path: '/thread/t_1' })), path: '/thread/t_2' });
+  empty({ kept: ofPlayer(note()), path: '/join#secret' });
+  // Another player is here, of whom something is kept too.
+  empty({ kept: ofPlayer(note(), { 'chess-coach.player.v1': 'p2', 'chess-coach.threads.v2@p2': '{}' }) });
+  // The bare address goes on where it was.
+  expect(open({ kept: ofPlayer(note({ path: `/thread/${THREAD}` })) }).thing('board')).not.toBeNull();
+  expect(open({ kept: ofPlayer(note({ path: `/thread/${THREAD}` })), path: `/thread/${THREAD}` }).thing('board')).not.toBeNull();
+});
+
+test('a page of the library is its sheet, and a board on it has no pieces yet', () => {
+  const page = open({ kept: ofPlayer(note()), path: '/puzzles' });
+  expectLaid(page, planOf({ width: 1440, height: 900 }, { page: 'board' }));
+  expect(page.pieces()).toEqual([]);
+  const phone = open({ kept: ofPlayer(note()), path: '/puzzles', size: [390, 844] });
+  expectLaid(phone, planOf({ width: 390, height: 844 }, { page: 'none' }));
+  expect(open({ kept: ofPlayer(note()), path: '/nowhere' }).screen!.children).toHaveLength(0);
+});
+
+describe('before anybody is known', () => {
+  const later = () => new Promise((done) => setTimeout(done, 10));
+
+  test('the server says whether it is a first visit, and until then there is only the table', async () => {
+    const waits = open({});
+    await later();
+    expect(waits.screen!.children).toHaveLength(0);
+    for (const size of SIZES.filter((_, at) => at % 29 === 0)) {
+      const page = open({ size, players: [] });
+      await later();
+      expect(page.app()!.textContent).toContain('I have never played');
+      expectLaid(page, planAlone({ width: size[0], height: size[1] }));
+    }
+    const known = open({ players: [{ id: 'me' }] });
+    await later();
+    expect(known.pieces()).toHaveLength(32);
+    expect(known.app()!.textContent).not.toContain('never played');
+  });
+
+  test('somebody new on this computer has their own first visit at once', () => {
+    expect(open({ path: '/?player=new', kept: ofPlayer(note()) }).app()!.textContent).toContain('I have never played');
+  });
+
+  test('who is signed out sees the way in, and nothing of whoever was here', () => {
+    const soon = new Date(Date.now() + 60_000).toISOString();
+    const gone = open({ hosted: true, kept: ofPlayer(note(), { 'chess-coach.session.v1': new Date(Date.now() - 60_000).toISOString() }) });
+    expect(gone.app()!.textContent).toContain('Welcome back.');
+    expect(gone.document.documentElement.dataset.thread).toBe('blue');
+    expectLaid(gone, planAlone({ width: 1440, height: 900 }));
+    expect(gone.pieces().length).toBeGreaterThan(20);
+    expect(open({ hosted: true }).app()!.textContent).toContain('Welcome back.');
+    expect(open({ hosted: true, kept: ofPlayer(note(), { 'chess-coach.session.v1': soon }) }).thing('score')).not.toBeNull();
+  });
+});
+
+describe('when the app stands', () => {
+  const stand = async (page: ReturnType<typeof open>, inside: string) => {
+    page.document.getElementById('root')!.innerHTML = inside;
+    await new Promise((done) => page.window.setTimeout(done, 40));
+  };
+  /** Nothing has a size where nothing is laid out, so everything is everywhere. */
+  const everywhere = ({ window }: ReturnType<typeof open>) => {
+    window.Element.prototype.getBoundingClientRect = () => ({ left: 0, right: 100, top: 0, bottom: 100 }) as DOMRect;
+    window.requestAnimationFrame = (run) => window.setTimeout(run, 0) as unknown as number;
+  };
+
+  test('the first screen is gone in the same moment, and nothing of it listens any more', async () => {
+    const page = open({ kept: ofPlayer(note()) });
+    page.document.getElementById('root')!.append(page.document.createElement('main'));
+    await Promise.resolve();
+    expect(page.document.getElementById('first-screen')).toBeNull();
+    page.window.dispatchEvent(new page.window.Event('resize'));
+  });
+
+  test('what was pressed before is pressed in the app, when that has the same thing there', async () => {
+    const pressed = async (what: string, inside: string) => {
+      const page = open({ path: '/?player=new' });
+      everywhere(page);
+      const heard: string[] = [];
+      for (const kind of ['click', 'keydown']) page.document.getElementById('root')!.addEventListener(kind, ({ type, target }) => heard.push(`${type} ${(target as HTMLElement).dataset.square ?? (target as HTMLElement).textContent}`));
+      for (const one of page.all('button, textarea, .desk')) if (!one.matches(what)) one.remove();
+      page.document.body.dispatchEvent(new page.window.MouseEvent('click', { clientX: 5, clientY: 5, bubbles: true }));
+      await stand(page, inside);
+      return heard;
+    };
+    const opt = '<button>I know the rulesAnd I want to get better2</button>';
+    expect(await pressed('.opt:nth-child(2)', opt)).toEqual(['click I know the rulesAnd I want to get better2']);
+    expect(await pressed('.opt:nth-child(2)', '<button>Something else</button>')).toEqual([]);
+    expect(await pressed('.desk', '<div class="desk"><i data-square="e2" tabindex="-1"></i></div>')).toEqual(['keydown e2']);
+  });
+
+  test('a script that does not come leaves no table that nobody can touch', () => {
+    const page = open({ kept: ofPlayer(note()) });
+    const script = page.document.body.appendChild(page.document.createElement('script'));
+    script.dispatchEvent(new page.window.Event('error'));
+    expect(page.screen!.children).toHaveLength(0);
+  });
+});
+
+test('every style is inside the page, and nothing on the first screen has a name that the app looks for', () => {
+  const { document } = new JSDOM(html).window;
+  expect(document.querySelectorAll('link[rel="stylesheet"], link[as="style"]')).toHaveLength(0);
+  expect([...document.querySelectorAll('style')].some(({ textContent }) => textContent!.includes('.app { color: red; }'))).toBe(true);
+  for (const { content } of document.querySelectorAll('template')) expect(content.querySelectorAll('[id], [role], .sr-only, .grid, [popover]')).toHaveLength(0);
+});

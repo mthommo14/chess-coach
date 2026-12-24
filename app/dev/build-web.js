@@ -7,6 +7,8 @@ const { spawnSync } = require('node:child_process');
 const { readFileSync, writeFileSync } = require('node:fs');
 const { dirname, join, resolve } = require('node:path');
 
+const { withFirstScreen } = require('./first-screen');
+
 const app = dirname(require.resolve('../package.json'));
 
 /**
@@ -22,15 +24,25 @@ function withScriptFirst(page) {
   return page.replace(head, () => `${head}\n    ${lines.join('\n    ')}`);
 }
 
-function build(folder) {
+async function build(folder) {
   // The project's own Expo, without a shell: a name with a space in it stays one name.
   const cli = join(app, 'node_modules', 'expo', 'bin', 'cli');
   const { status } = spawnSync(process.execPath, [cli, 'export', '--platform', 'web', '--output-dir', folder], { cwd: app, stdio: 'inherit' });
   if (status !== 0) process.exit(status ?? 1);
   const page = join(folder, 'index.html');
-  writeFileSync(page, withScriptFirst(readFileSync(page, 'utf8')));
+  const read = (path) => readFileSync(join(folder, path), 'utf8');
+  writeFileSync(page, withScriptFirst(await withFirstScreen(read('index.html'), read)));
 }
 
-if (require.main === module) build(resolve(process.argv[2] ?? join(app, 'dist')));
+if (require.main === module) {
+  build(resolve(process.argv[2] ?? join(app, 'dist'))).then(
+    // The parts of the app that were loaded to draw the first screen have timers of their own.
+    () => process.exit(0),
+    (error) => {
+      console.error(error);
+      process.exit(1);
+    },
+  );
+}
 
 module.exports = { withScriptFirst };

@@ -14,6 +14,7 @@ import { Scoresheet } from '../coach/Scoresheet';
 import { focusComposer } from '../coach/TextBox';
 import { flip, goBack, leaveLibrary, newThread, pasteBoard, stepBy, stepThread, toEnd, toStart, visit } from '../drive/actions';
 import { Drivers } from '../drive/Drivers';
+import { keepFirstScreen } from '../early/keep';
 import { holdOf, planOf, type Lying } from '../geometry';
 import { useOver } from '../over';
 import { usePage } from '../page';
@@ -59,6 +60,7 @@ export function Workspace() {
   usePage(wornColor(look, usePick((space) => activeThread(space).color)));
   // Before anything is drawn, because the address can lead somewhere else than to what was open last.
   useLayoutEffect(follow, []);
+  useEffect(keepFirstScreen, []);
 
   const { above, ...frame } = useViewport();
   const hold = holdOf(frame);
