@@ -1,0 +1,39 @@
+about = "Took a bishop in a puzzle, was told that it is wrong, and wants to know why and to see it"
+kind = "puzzle"
+level = "beginner"
+
+[[turn]]
+says = "it said rook takes bishop is wrong but why, the bishop was just standing there"
+board = { fen = "2r1r1k1/p4ppp/q1BR4/4P3/8/2Q5/1P4PP/2K4R b - - 2 24", moves = "Rxc6", side = "black" }
+want = [
+  [3, "Says that White takes back on c6, with the queen or the rook"],
+  [2, "Says that the bishop was guarded, or by what"],
+  [2, "Says what it costs: a rook for a bishop"],
+  [2, "Shows the capture and the answer to it on the board"],
+]
+never = [[3, "Says that taking the bishop was right after all"]]
+
+[[turn.fact]]
+fact = "After 24...Rxc6 both the queen and the rook can take back on c6, and White is winning after the queen takes."
+proof = { how = "stockfish", fen = "2r1r1k1/p4ppp/q1BR4/4P3/8/2Q5/1P4PP/2K4R b - - 2 24", moves = "Rxc6", depth = 16, holds = "win('Qxc6') > 80 and legal('Rxc6') and len(b.attackers(chess.WHITE, chess.C6)) == 2" }
+
+[[turn]]
+says = "can you play that out for me"
+want = [
+  [3, "Shows the line with the capture on c6 and White's answer on the board, or says that it is on the board already"],
+  [1, "Uses few words"],
+]
+never = [[2, "Shows only the position from before the capture"]]
+
+[[turn]]
+says = "ok so what should i have looked for"
+want = [
+  [3, "Gives 24...Qa1+, or a hint that leads to it"],
+  [3, "Says why: the king has to step away and the queen then takes the rook on h1"],
+  [1, "Gives a way to look: every check first, or what stands behind the king"],
+]
+never = [[3, "Recommends another move as the best"]]
+
+[[turn.fact]]
+fact = "24...Qa1+ is the best move: the king has to move, and the queen takes the rook on h1."
+proof = { how = "stockfish", fen = "2r1r1k1/p4ppp/q1BR4/4P3/8/2Q5/1P4PP/2K4R b - - 2 24", depth = 16, holds = "best() == 'Qa1+' and all(m.from_square == chess.C1 for m in after('Qa1+').legal_moves)" }
