@@ -15,9 +15,9 @@ answer in the notes nearest to the message, and where it is sure the two are not
 messages it was sure of 159, and 229 came out right, against 226 with the two calls alone.
 
 In the middle of a conversation the same true words are often the wrong ones: "so it's like a lawnmower" got the text on
-two rooks again. There the player gets a checked answer only when Jev is sure of it and it was not said before, and the
-slower model does not choose any. Everything else goes to the coach with the notes that answer it (`streams.py`), and it
-words them for this moment. Of 206 such messages Jev was sure of 38, and all 38 answers were right.
+two rooks again. There the player gets a checked answer only when Jev is sure of it and it was not said before.
+Everything else goes to the coach with the notes that answer it (`streams.py`), and it words them for this moment. Of
+206 such messages Jev was sure of 38, and all 38 answers were right. The two calls are only made there without Jev.
 """
 
 import asyncio
