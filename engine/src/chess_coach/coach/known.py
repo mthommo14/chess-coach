@@ -9,13 +9,33 @@ A true answer to a question close by is no answer: on questions these were not w
 was asked ("is that cheating?"). So the model is asked once more, whether this answer says it. When it does not, the
 coach words its own, with the note before it. On 139 answers that were judged it kept 121 of the 130 that answered,
 and caught 5 of the 9 that did not.
+
+Those are two calls, of 1.1 seconds together. So Jev (`jev.py`) is asked first, about every question with a checked
+answer in the notes nearest to the message, and where it is sure the two are not made (`sure_of`). Of 362 made-up
+messages it was sure of 207, and 329 came out right, against 321 with the two calls alone.
 """
 
+import asyncio
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 
-from chess_coach import knowledge
+import httpx
+
+from chess_coach import harness, knowledge, notesearch
+from chess_coach.coach import jev
+
+CHOOSE = harness.step("choose")
+SURE = CHOOSE.share("sure of the checked answer")
+NONE = CHOOSE.share("no checked answer")
+YES = CHOOSE.share("a plain yes")
+NOTES = CHOOSE.count("notes with checked answers")
+FITS = CHOOSE.words("does the checked answer fit")
+SAME = CHOOSE.words("is it the known question")
+ENGLISH = CHOOSE.words("is it English")
+CLEAR = CHOOSE.words("is it clear by itself")
+ON_THE_BOARD = "A position is on the board beside the chat."
 
 MOST = 2  # answers to one message: "what's an elo. is 400 bad" asks two things
 LONGEST = 60  # words of a message that may be a plain question; a longer one tells of something the coach has to read
@@ -84,6 +104,41 @@ def questions() -> tuple[Known, ...]:
     return tuple(out)
 
 
+async def sure_of(
+    question: str, before: tuple[str, str] | None = None, *, on_the_board: bool = False,
+    http: httpx.AsyncClient | None = None,
+) -> list[Known] | None:  # fmt: skip
+    """The question they ask, as far as Jev is sure: that one, whose answer then says what they want to know, or an
+    empty list when it is none of them. None when Jev is not sure or not there, and the slower model has to say."""
+    if not jev.enabled():
+        return None
+    near = await asyncio.to_thread(_near, question)
+    about = {"player_wrote_before": before[0], "coach_said": before[1]} if before else {}
+    about |= {"player_wrote": question} | ({"on_the_board": ON_THE_BOARD} if on_the_board else {})
+    asks = {"english": jev.question(ENGLISH)} | ({"clear": jev.question(CLEAR)} if before else {})
+    for n, k in enumerate(near):
+        asks[f"fits:{n}"] = jev.question(FITS, answers_the_question=k.question, answer=k.answer)
+        asks[f"same:{n}"] = jev.question(SAME, known_question=k.question)
+    told = await jev.decide(about, asks, what="which known question it is", http=http)
+    return None if told.failed else _settled(near, told.yes)
+
+
+def _near(question: str) -> list[Known]:
+    """The questions with a checked answer in the notes that the search by words finds for a message."""
+    ids = {note.id for note in notesearch.search(question, limit=NOTES)}
+    return [k for k in questions() if k.note in ids]
+
+
+def _settled(near: list[Known], yes: Mapping[str, float]) -> list[Known] | None:
+    if yes["english"] < YES or yes.get("clear", 1) < YES:
+        return None
+    likely = [(yes[f"fits:{n}"] + yes[f"same:{n}"]) / 2 for n in range(len(near))]
+    best = max(likely, default=0)
+    if best < NONE:
+        return []
+    return [near[likely.index(best)]] if best >= SURE else None
+
+
 @lru_cache(maxsize=1)
 def instructions() -> str:
     """The same for everybody, so that the provider keeps it."""
@@ -92,7 +147,7 @@ def instructions() -> str:
 
 def asked(question: str, before: tuple[str, str] | None = None, *, on_the_board: bool = False) -> str:
     """What the model gets to sort: the message, with the question and the answer before it, if there were any."""
-    lines = ["(A position is on the board beside the chat.)"] if on_the_board else []
+    lines = [f"({ON_THE_BOARD})"] if on_the_board else []
     if before:
         lines += [f"They asked before: {before[0]}", f"The coach said: {before[1]}", "Now they write:"]
     return "\n".join([*lines, question])
