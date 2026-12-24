@@ -410,6 +410,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
   A diagram flies to the board when it is pressed, and a move lies there for as long as one points at it.
   The diagram of an opening or of a whole game shows where its moves lead, and any other where they begin.
 - A diagram with a move to find says neither the move nor what comes of it until it is found on the board.
+  Whoever plays there stays on the page (`asksOnPage` in `drive/actions.ts`), because that is where it says what the move does; any other move on the board of a page goes on in a thread.
 - "Seen in your games" stands there only when there is a number for it: an opening by its name, and all else by the reason the path gives for it (`library/encyclopedia/mine.ts`).
 - At the end come how to practise it, what goes with it, and the notes before and after it in its topic.
   Where the moves of a game are from is said last and quietly.

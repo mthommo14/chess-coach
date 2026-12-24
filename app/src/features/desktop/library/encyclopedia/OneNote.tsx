@@ -129,7 +129,7 @@ function OnTheBoard({ note, at, asks, children }: { readonly note: Note; readonl
   const { head, says } = captionOf(note.boards[at]!, note, asks);
   return (
     <UnderBoard title={head ?? note.title} acts={children}>
-      {says ?? (asks ? 'Play it on the board.' : null)}
+      {asks && tried ? 'Not that one. Try another move.' : (says ?? (asks ? 'Play it on the board.' : null))}
     </UnderBoard>
   );
 }
@@ -140,6 +140,8 @@ function Seen({ note }: { readonly note: Note }) {
   const path = usePath().data;
   const seen = seenIn<GameRow>(note, games, path);
   if (!seen) return null;
+  const { subject } = useBoard();
+  const tried = subject.kind === 'note' && subject.tries > 0;
   const { step } = seen;
   return (
     <Section title="Seen in your games">

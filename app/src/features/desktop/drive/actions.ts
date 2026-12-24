@@ -273,8 +273,12 @@ export const lookAt = (boards: readonly Board[], active?: string) => update((spa
 
 // ---------- on the board ----------
 
+/** A note asks for a move on its page and says there what it does, so whoever plays it goes on reading. */
+const asksOnPage = ({ subject }: Board) => subject.kind === 'note' && subject.answer !== null;
+
 /** A move by the player, whatever it means there. `on` is a board that lies on the table, and otherwise it is the one on show. */
 export function playOnBoard(uci: string, on: string = workspace.onShow().id) {
+  if (threads.isLooking(workspace.get()) && asksOnPage(workspace.onShow())) return change((board) => move(board, uci, now()));
   if (workspace.onShow().subject.kind === 'walk') lessonGoesOn();
   else settle();
   // A page that gave way to the thread can have led to a board that was there already.
