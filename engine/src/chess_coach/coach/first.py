@@ -288,18 +288,20 @@ def _about_the_position(message: str, parsed: practice.BoardState, seen: Collect
     comes_next, stands, good = (rule.search(message) for rule in (_COMES_NEXT, _STANDS, _IS_GOOD))
     if not (comes_next or stands or good or _TO_PLAY.search(message)) or len(message.split()) > BRIEF:
         return []
-    if practice.asks_for_a_move(parsed) or practice.on_a_step(parsed) or parsed.screen.is_game_over():
+    at_the_start = parsed.screen.board_fen() == chess.STARTING_BOARD_FEN
+    here = parsed.path()[-1] if at_the_start else parsed.screen  # a pasted game stands at its beginning, unasked
+    if practice.asks_for_a_move(parsed) or practice.on_a_step(parsed) or here.is_game_over():
         return []
-    if parsed.screen.board_fen() == chess.STARTING_BOARD_FEN:
+    if here.board_fen() == chess.STARTING_BOARD_FEN:
         return []
     if parsed.mode == "puzzle" and re.search(r"\b(?:next|now)\b", message, re.I):
         return []  # they are done with it, and mean the next one
     if good and parsed.mode == "free" and (last := _last_own(parsed)):
         return [last]
-    at = practice.key(parsed.screen)
+    at = practice.key(here)
     if (stands or good) and at in seen:
         return []
-    names = next((p.names for p in _places(parsed) if practice.key(p.board) == at), {"fen": parsed.screen.fen()})
+    names = next((p.names for p in _places(parsed) if practice.key(p.board) == at), {"fen": here.fen()})
     return [First("explain_move", {**names, "move": explain.BEST} | ({"ahead": GOES_ON_FOR} if comes_next else {}))]
 
 

@@ -123,6 +123,12 @@ def test_a_question_about_the_position_is_looked_up_there(built, message, asks):
     assert [f for f in first.calls(message, parsed) if f.tool != "search_knowledge"] == wanted
 
 
+def test_a_pasted_opening_stands_at_its_beginning_and_is_asked_about_at_its_end():
+    end = after(CARO)
+    parsed = board.parse_state(end | {"fen": chess.STARTING_FEN})
+    assert first.calls("where does it go from here", parsed)[0].args["fen"] == end["fen"]
+
+
 @pytest.mark.parametrize("message", ["what now", "who is better", "whats the best move", "is this good"])
 def test_nothing_is_looked_up_where_they_are_to_find_the_move(built, message):
     assert first.calls(message, board.parse_state(board_json())) == []  # the start of a game says nothing
