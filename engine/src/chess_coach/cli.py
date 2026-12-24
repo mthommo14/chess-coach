@@ -174,6 +174,10 @@ def _shelf(args: argparse.Namespace) -> None:
         from chess_coach.shelf import build
 
         build.run()
+    elif args.what == "push":
+        from chess_coach.shelf import build
+
+        build.push()
     elif args.what == "fetch":
         from chess_coach.shelf import fetch
 
@@ -350,7 +354,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_traces)
 
     p = sub.add_parser("shelf", help="the free chess books the coach reads: fetch them, cut them, build the search")
-    p.add_argument("what", choices=["fetch", "cut", "build"])
+    p.add_argument("what", choices=["fetch", "cut", "build", "push"], help="push: send it to the hosted copy")
     p.add_argument("only", nargs="?", default="", help="fetch or cut: only the sources whose id starts with this")
     p.set_defaults(func=_shelf)
 
