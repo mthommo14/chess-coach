@@ -10,7 +10,7 @@ import { gameForTwo, playEnding } from '../store/play';
 import { gameBoard } from '../store/subjects';
 import { newId, workspace } from '../store/workspace';
 import { toastNow } from '../toast';
-import { leaveLibrary, lookAt, openGame, playAgain, playOnBoard, resign, startGame, visit } from './actions';
+import { leaveLibrary, lookAt, openGame, playAgain, playOnBoard, resign, startGame, takeBack, visit } from './actions';
 import { Drivers } from './Drivers';
 
 const REVIEW = {
@@ -32,7 +32,7 @@ afterEach(() => {
 
 const moves = () => workspace.onShow().line.moves.length;
 
-describe('the clock of a game that was given up or begun again', () => {
+describe('the clock, when something in the game is taken back,', () => {
   const clock = () => (workspace.onShow().subject as PlaySubject).clock!;
   const pass = (seconds: number) => doing(() => void jest.advanceTimersByTime(seconds * 1000));
   const undo = () => doing(() => toastNow()!.action!.run());
@@ -52,6 +52,15 @@ describe('the clock of a game that was given up or begun again', () => {
     pass(2);
     doing(() => playOnBoard('e7e5'));
     expect(clock()).toMatchObject({ white: 300_000, black: 295_000 });
+  });
+
+  test('takes from each side what that side has used, when a move is taken back', () => {
+    doing(() => playOnBoard('e7e5'));
+    pass(4);
+    doing(takeBack);
+    pass(2);
+    doing(() => playOnBoard('d7d5'));
+    expect(clock()).toMatchObject({ white: 296_000, black: 295_000 });
   });
 
   test('goes on as well when moves were made in the new game before that was taken back', () => {

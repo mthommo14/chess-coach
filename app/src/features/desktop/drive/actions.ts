@@ -510,7 +510,8 @@ export function drillLesson(lesson: Lesson, line: LessonLine) {
 
 // ---------- against Stockfish ----------
 
-export const takeBack = () => change(takenBack);
+/** Whoever was to move has used their time all the same. */
+export const takeBack = () => change((board) => takenBack(clockOff(board, now())));
 /** The move stays, though it loses a piece. */
 export const leaveIt = () => change(letStand);
 
