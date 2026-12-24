@@ -2,20 +2,22 @@
 import { useState } from 'react';
 
 import { api } from '@/api/client';
-import type { Path, PathStep } from '@/api/types';
+import type { NoteSummary, Path, PathStep } from '@/api/types';
 
 import { visit } from '../../drive/actions';
 import { useEncyclopedia, usePath } from '../../drive/data';
 import { begin, lessonName } from '../../drive/path';
+import type { IconName } from '../../Icon';
 import { provide, reload } from '../../resource';
 import { showToast } from '../../toast';
 import { messageOf } from '../../drive/walks';
 import { Btn, Failed, Skeleton } from '../../ui';
 import { Back } from '../Back';
-import { Page, Rows, Section } from '../Page';
+import { Entries, Page, Section } from '../Page';
 import { useSetMaker } from '../practise';
-import { noteSight, pictureSight, useSight, type Sight } from '../sight';
-import { beginWords, nextOf, stepNow, stepWord, todoKind } from './shelf';
+import { noteSight, pictureSight, type Sight } from '../sight';
+import { noteThing, useThings } from '../things';
+import { beginWords, nextOf, stepNow, stepWords, todoKind } from './shelf';
 
 export const placeOf = (id: string) => `step:${id}`;
 
@@ -25,18 +27,29 @@ export function sightOfStep({ id, title, board, notes }: PathStep): Sight | null
   return notes[0] ? noteSight(notes[0].id, placeOf(id)) : null;
 }
 
-export function StepRows({ path, steps, shown, onPoint }: { readonly path: Path; readonly steps: readonly PathStep[]; readonly shown: string | null; readonly onPoint: (sight: Sight) => void }) {
-  return (
-    <Rows
-      label={path.title}
-      rows={steps.map((step) => ({ id: placeOf(step.id), title: step.title, detail: step.can, end: stepWord(step, path.now), current: placeOf(step.id) === shown, onClick: () => visit('lessons', placeOf(step.id)) }))}
-      onPoint={(id) => {
-        const step = steps.find((one) => placeOf(one.id) === id);
-        const sight = step && sightOfStep(step);
-        if (sight) onPoint(sight);
-      }}
-    />
-  );
+const SIGNS = { walk: 'graduation-cap', puzzles: 'puzzle', play: 'swords', ask: 'message-square' } as const satisfies Record<PathStep['do'][number]['kind'], IconName>;
+
+/** A step as a board of the path: a press opens its place, and what comes next in it can be begun from under the board. */
+export function stepThing(step: PathStep, now: string | null, notes: readonly NoteSummary[], start: (todo: PathStep['do'][number]) => void, busy: boolean) {
+  const todo = nextOf(step) ?? step.do[0];
+  const place = placeOf(step.id);
+  const picture = step.board ?? notes.find(({ id }) => id === step.notes[0]?.id)?.board;
+  const game = step.id === now && todo?.kind === 'play' ? todo : null;
+  const open = () => visit('lessons', place);
+  return {
+    id: place,
+    // A game that comes next is shown before its first move.
+    sight: game ? pictureSight(place, game.label, { fen: game.start.fen, orientation: game.start.color, last_move: null }) : sightOfStep(step),
+    fen: picture?.fen,
+    flip: picture?.orientation === 'black',
+    icon: todo && SIGNS[todo.kind],
+    title: step.title,
+    detail: stepWords(step, now),
+    came: step.state === 'known' ? ('right' as const) : undefined,
+    under: { title: step.title, about: `${step.can} ${step.state === 'known' ? 'You know this.' : `About ${step.minutes} minutes.`}` },
+    act: todo ? { label: beginWords(todo), run: () => start(todo), busy } : { label: 'Look at it', run: open },
+    open,
+  };
 }
 
 export function OneStep({ id }: { readonly id: string }) {
@@ -56,10 +69,7 @@ export function OneStep({ id }: { readonly id: string }) {
 function Step({ path, step }: { readonly path: Path; readonly step: PathStep }) {
   const { making, error, make } = useSetMaker();
   const [changing, setChanging] = useState(false);
-  const { shown, point } = useSight('lessons', sightOfStep(step));
-  const topics = useEncyclopedia().data?.topics ?? [];
-  const aboutNote = (id: string) => topics.flatMap((topic) => topic.notes).find((note) => note.id === id)?.about;
-  const first = nextOf(step) ?? step.do[0] ?? null;
+  const notes = useEncyclopedia().data?.topics.flatMap((topic) => topic.notes) ?? [];
   const start = (todo: PathStep['do'][number]) => begin(todo, (request) => void make(todo.label, request));
   const skip = async () => {
     setChanging(true);
@@ -72,45 +82,43 @@ function Step({ path, step }: { readonly path: Path; readonly step: PathStep }) 
     }
   };
   const word = { known: 'You know this.', going: null, shaky: 'You knew this once. Go over it again.', open: null }[step.state];
+  const whole = {
+    ...stepThing(step, path.now, notes, start, making !== null),
+    open: undefined,
+    also: path.kind === 'desk' ? null : (
+      <Btn busy={changing} onClick={() => void skip()}>
+        {step.skipped ? 'Take it up again' : 'Skip this'}
+      </Btn>
+    ),
+  };
+  const parts = step.do.map((todo, index) => {
+    const id = `part:${index}`;
+    const title = lessonName(todo.label);
+    const about = todo.kind === 'walk' ? notes.find((note) => note.id === todo.start.note)?.board : todo.kind === 'play' ? { fen: todo.start.fen, orientation: todo.start.color, last_move: null } : null;
+    const act = { label: beginWords(todo), run: () => start(todo), busy: making === todo.label };
+    return { id, sight: about ? pictureSight(id, title, about) : null, fen: about?.fen, flip: about?.orientation === 'black', icon: SIGNS[todo.kind], title, detail: todoKind(todo), end: todo.done ? 'Done' : index === step.next && stepNow(path) === step ? 'Next' : undefined, under: { title, about: `${todoKind(todo)}.` }, act };
+  });
+  const reads = step.notes.map(({ id, title }) => {
+    const note = notes.find((one) => one.id === id);
+    return note ? noteThing(note, 'read') : { id, sight: noteSight(id), title, under: { title, about: null }, act: { label: 'Read it', run: () => visit('encyclopedia', id) } };
+  });
+  const { choices, see, begin: starts, under } = useThings('lessons', [whole, ...parts, ...reads], whole);
   return (
     <>
       <Back view="lessons">Lessons</Back>
-      <Page
-        lead={step.title}
-        about={step.can}
-        acts={
-          <>
-            {first ? (
-              <Btn look="ink" busy={making !== null} onClick={() => start(first)}>
-                {beginWords(first)}
-              </Btn>
-            ) : null}
-            {path.kind === 'desk' ? null : (
-              <Btn busy={changing} onClick={() => void skip()}>
-                {step.skipped ? 'Take it up again' : 'Skip this'}
-              </Btn>
-            )}
-          </>
-        }
-      >
+      <Page lead={step.title} about={step.can} begin={starts}>
+        {under}
         {error ? <p className="problem" role="alert">{error}</p> : null}
         <Section title="Why this">
           <p>{[step.why, word, step.progress].filter(Boolean).join(' ')}</p>
           {step.next === null && path.kind === 'path' ? <p className="about">That is enough of it for today. It counts once you can still do it on another day.</p> : null}
         </Section>
         <Section title="What there is to do" detail={step.skipped ? 'Skipped' : `About ${step.minutes} minutes`}>
-          <Rows
-            label="What there is to do"
-            rows={step.do.map((todo, index) => ({ id: String(index), title: lessonName(todo.label), detail: todoKind(todo), end: todo.done ? 'Done' : index === step.next && stepNow(path) === step ? 'Next' : undefined, onClick: () => start(todo) }))}
-          />
+          <Entries label="What there is to do" entries={choices(parts)} onPoint={see} />
         </Section>
-        {step.notes.length > 0 ? (
+        {reads.length > 0 ? (
           <Section title="Read about it">
-            <Rows
-              label="Read about it"
-              rows={step.notes.map((note) => ({ id: note.id, title: note.title, detail: aboutNote(note.id), current: note.id === shown, onClick: () => visit('encyclopedia', note.id) }))}
-              onPoint={(note) => void point(noteSight(note))}
-            />
+            <Entries label="Read about it" entries={choices(reads)} onPoint={see} />
           </Section>
         ) : null}
       </Page>

@@ -1,0 +1,80 @@
+// What a page of the library has to open, whatever it is: each of its things can lie on the board beside the page, has a
+// word said about it there, and is begun from there or by a press on its row.
+import type { ReactNode } from 'react';
+
+import type { NoteSummary } from '@/api/types';
+
+import { teach, visit } from '../drive/actions';
+import type { LibraryView } from '../store/model';
+import { Btn } from '../ui';
+import { UnderBoard } from './Page';
+import { pictureSight, useSight, type Sight } from './sight';
+
+export interface Thing {
+  readonly id: string;
+  /** What it puts on the board. Null when it has nothing to show. */
+  readonly sight: Sight | null;
+  /** What is said under the board while it lies there. */
+  readonly under: { readonly title: ReactNode; readonly about: ReactNode };
+  /** What a press begins. */
+  readonly act: { readonly label: string; readonly run: () => void; readonly busy?: boolean };
+  /** Where a press on its row goes when that is not what begins it: a place with more about it. */
+  readonly open?: () => void;
+  /** The note of the encyclopedia about it. */
+  readonly note?: string | null;
+  /** One more button. */
+  readonly also?: ReactNode;
+}
+
+/** A note of the encyclopedia: to be taught on the board, or to be read. */
+export function noteThing(note: NoteSummary, does: 'teach' | 'read', detail: string = note.about) {
+  const { id, title, about, has_board: teaches, board } = note;
+  const learn = { label: 'Teach me this', run: () => teach({ note: id }, title) };
+  const read = { label: 'Read it', run: () => visit('encyclopedia', id) };
+  return {
+    id,
+    sight: board ? pictureSight(id, title, board) : null,
+    fen: board?.fen,
+    flip: board?.orientation === 'black',
+    title,
+    detail,
+    ahead: `note:${id}`,
+    under: { title, about },
+    act: does === 'teach' && teaches ? learn : read,
+    note: does === 'teach' && teaches ? id : null,
+    also: does === 'read' && teaches ? <Btn onClick={learn.run}>{learn.label}</Btn> : null,
+  };
+}
+
+/** `next` is what the page begins with, and lies on the board first. */
+export function useThings(view: LibraryView, things: readonly Thing[], next: Thing | undefined) {
+  const { shown, point } = useSight(view, next?.sight ?? null);
+  const on = things.find(({ id }) => id === (shown ?? next?.id));
+  return {
+    shown,
+    /** Rows, entries or boards for some of them: each knows whether it is on the board, and what a press does. */
+    choices: <T extends Thing>(some: readonly T[]) => some.map((thing) => ({ ...thing, current: shown === thing.id, onClick: thing.open ?? thing.act.run })),
+    see: (id: string) => {
+      const sight = things.find((thing) => thing.id === id)?.sight;
+      if (sight) void point(sight);
+    },
+    /** For `begin` of the page, which a phone shows. */
+    begin: next ? <Begin thing={next} /> : undefined,
+    under: on ? (
+      <UnderBoard title={on.under.title} acts={<Begin thing={on} more />}>
+        {on.under.about}
+      </UnderBoard>
+    ) : null,
+  };
+}
+
+function Begin({ thing: { act, open, note, also }, more = false }: { readonly thing: Thing; readonly more?: boolean }) {
+  return (
+    <>
+      <Btn look="ink" busy={act.busy} onClick={act.run}>{act.label}</Btn>
+      {more && note ? <Btn onClick={() => visit('encyclopedia', note)}>Read about it</Btn> : null}
+      {more && open && open !== act.run ? <Btn onClick={open}>More about it</Btn> : null}
+      {also}
+    </>
+  );
+}

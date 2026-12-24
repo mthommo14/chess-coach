@@ -4,7 +4,7 @@ import { createContext, use, useEffect, useLayoutEffect, useRef, type FocusEvent
 import { createPortal } from 'react-dom';
 
 import { useAppearance, wornColor } from '../appearance';
-import { Icon } from '../Icon';
+import { Icon, type IconName } from '../Icon';
 import { SmallBoard } from '../Mini';
 import { signUp } from '../signs';
 import { usePick } from '../store/pick';
@@ -196,8 +196,8 @@ export function Rows({ label, rows, onPoint }: {
 /** What there is to read or to learn, two or three beside one another: a board one can recognise, a name, and two lines about it. */
 export function Entries({ label, entries, onPoint }: {
   readonly label: string;
-  /** One without a position has a sheet of words in its place. */
-  readonly entries: readonly (RowProps & { readonly id: string })[];
+  /** One without a position has a sheet with a sign in its place, and that of a page of words when it says none. */
+  readonly entries: readonly (RowProps & { readonly id: string; readonly icon?: IconName })[];
   readonly onPoint?: (id: string) => void;
 }) {
   const { list, stop } = useList(entries, onPoint);
@@ -205,7 +205,7 @@ export function Entries({ label, entries, onPoint }: {
     <div className="entries" role="group" aria-label={label} {...list}>
       {entries.map((one, index) => (
         <button key={one.id} type="button" className={`item${one.current ? ' on' : ''}`} data-thread={one.color ?? undefined} data-ahead={one.ahead} aria-label={one.label} aria-current={one.current || undefined} onClick={one.onClick} {...stop(index)}>
-          {one.fen ? <SmallBoard size={56} fen={one.fen} flip={one.flip} /> : <span className="no-board"><Icon name="book-open" /></span>}
+          {one.fen ? <SmallBoard size={56} fen={one.fen} flip={one.flip} /> : <span className="no-picture"><Icon name={one.icon ?? 'book-open'} /></span>}
           <span className="grow">
             <b>{one.title}</b>
             {one.detail ? <small>{one.detail}</small> : null}
@@ -219,7 +219,9 @@ export function Entries({ label, entries, onPoint }: {
 
 export interface BoardChoice {
   readonly id: string;
-  readonly fen: string;
+  /** Without a position there is a sheet with a sign in its place. */
+  readonly fen?: string | null;
+  readonly icon?: IconName;
   readonly flip?: boolean;
   /** The wood of the thread that is about it, when there is one. */
   readonly color?: ThreadColor | null;
@@ -231,16 +233,16 @@ export interface BoardChoice {
   readonly onClick: () => void;
 }
 
-/** Small boards with real pieces, where the choice is made by eye. */
-export function Boards({ label, boards, onPoint }: { readonly label: string; readonly boards: readonly BoardChoice[]; readonly onPoint?: (id: string) => void }) {
+/** Small boards with real pieces, where the choice is made by eye. `inOrder` joins them, one after another. */
+export function Boards({ label, boards, inOrder = false, onPoint }: { readonly label: string; readonly boards: readonly BoardChoice[]; readonly inOrder?: boolean; readonly onPoint?: (id: string) => void }) {
   const { list, stop } = useList(boards, onPoint);
   return (
-    <div className="thumbs" role="group" aria-label={label} {...list}>
+    <div className={`thumbs${inOrder ? ' in-order' : ''}`} role="group" aria-label={label} {...list}>
       {boards.map((board, index) => (
         <button key={board.id} type="button" className={`thumb${board.current ? ' on' : ''}`} data-thread={board.color ?? undefined} aria-current={board.current || undefined} onClick={board.onClick} {...stop(index)}>
-          <SmallBoard fen={board.fen} flip={board.flip} />
+          {board.fen ? <SmallBoard fen={board.fen} flip={board.flip} /> : <span className="small-board no-picture"><Icon name={board.icon ?? 'book-open'} size={20} /></span>}
           {board.came ? <Came how={board.came} /> : null}
-          <b className="clip">{board.title}</b>
+          <b className={inOrder ? undefined : 'clip'}>{board.title}</b>
           {board.detail ? <small className="clip">{board.detail}</small> : null}
         </button>
       ))}

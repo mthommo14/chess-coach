@@ -65,7 +65,19 @@ test('for somebody new the pieces are the beginning of the path, and stand there
   expect(html.match(/aria-label="The six pieces"/g)).toHaveLength(1);
   expect(html).toContain('aria-label="The rook, next"');
   expect(html.match(/Move a rook|move a rook/g)).toHaveLength(1);
-  expect(html).toContain('All 2 steps');
+  // What follows them is there as well.
+  expect(html).toContain('<b>Forks, yours and theirs</b>');
+});
+
+test('the whole path is there at one look, with what is known, what is next and how long each takes', () => {
+  const more = (id: string, title: string, set = {}) => ({ ...step, id, title, ...set });
+  provide('path', { ...path, now: 'forks', steps: [more('loose', 'Nothing left loose', { state: 'known' }), step, ...['a', 'b', 'c', 'd', 'e', 'f'].map((id) => more(id, `Step ${id}`, { minutes: 15 }))] });
+  const html = page('lessons');
+  expect(html).toContain('1 of 8 known');
+  expect(html).toMatch(/<b>Nothing left loose<\/b><small[^>]*>Known<\/small>/);
+  expect(html).toMatch(/<b>Forks, yours and theirs<\/b><small[^>]*>Next, 10 min<\/small>/);
+  expect(html.match(/>15 min</g)).toHaveLength(6);
+  expect(html).toContain('class="came right"');
 });
 
 test('a step of the path says why, what there is to do and what to read', () => {

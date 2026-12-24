@@ -6,12 +6,13 @@ import { useLessonOf, useProgress } from '../../drive/data';
 import { firstSentences, plural } from '../../format';
 import { branchName, startHere } from '../../lessonModel';
 import { reload } from '../../resource';
-import { colorName } from '../../store/model';
-import { moveName } from '../../store/line';
+import { fenAt, lineFrom, moveName } from '../../store/line';
+import { colorName, START_FEN } from '../../store/model';
 import { Btn, Failed, Skeleton } from '../../ui';
 import { Back } from '../Back';
-import { Page, Rows, Section } from '../Page';
-import { lineSight, useSight } from '../sight';
+import { Entries, Page, Rows, Section } from '../Page';
+import { lineSight } from '../sight';
+import { useThings } from '../things';
 import { lineToDrill, lineWord } from './shelf';
 
 export function OneLesson({ id }: { readonly id: string }) {
@@ -43,31 +44,31 @@ function Open({ lesson }: { readonly lesson: Lesson }) {
   const due = useProgress().data?.lessons.due.filter((line) => line.lesson_id === lesson.id) ?? [];
   const next = lineToDrill(lesson.lines, due);
   const first = next ?? lesson.lines[0] ?? null;
-  const { shown, point } = useSight('lessons', first && lineSight(lesson, first));
+  const lines = lesson.lines.map((line) => {
+    const played = lineFrom(START_FEN, line.moves, 'lesson');
+    return {
+      id: line.id,
+      sight: lineSight(lesson, line),
+      // Where it leads, since they all begin alike.
+      fen: fenAt({ ...played, cursor: played.moves.length }),
+      flip: lesson.side === 'black',
+      title: line.name,
+      detail: branchName(lesson, line),
+      end: lineWord(line, due),
+      under: { title: line.name, about: `You have ${colorName(lesson.side)}. ${line.drills === 0 ? 'You have not played it from memory yet.' : 'Play it from memory once more.'}` },
+      act: { label: line !== first ? 'Play this line' : next === null ? 'Play a line once more' : due.length > 0 ? 'Play the line that is due' : 'Play the next line', run: () => drillLesson(lesson, line) },
+      also: line === first ? <Btn onClick={() => openLesson(lesson)}>Read it through</Btn> : null,
+    };
+  });
+  const { choices, see, begin, under } = useThings('lessons', lines, lines.find(({ id }) => id === first?.id));
   const record = recordOf(lesson);
   return (
     <>
       <Back view="lessons">Lessons</Back>
-      <Page
-        lead={lesson.title}
-        about={firstSentences(lesson.intro, 3)}
-        acts={
-          <>
-            {first ? (
-              <Btn look="ink" onClick={() => drillLesson(lesson, first)}>
-                {next === null ? 'Play a line once more' : due.length > 0 ? 'Play the line that is due' : 'Play the next line'}
-              </Btn>
-            ) : null}
-            <Btn onClick={() => openLesson(lesson)}>Read it through</Btn>
-          </>
-        }
-      >
-        <Section title="Its lines" detail="Play one from memory" about={`You have ${colorName(lesson.side)}. A line you know comes back after some days, to see whether it stayed.`}>
-          <Rows
-            label="Its lines"
-            rows={lesson.lines.map((line) => ({ id: line.id, title: line.name, detail: branchName(lesson, line), end: lineWord(line, due), current: line.id === shown, onClick: () => drillLesson(lesson, line) }))}
-            onPoint={(id) => void point(lineSight(lesson, lesson.lines.find((line) => line.id === id)!))}
-          />
+      <Page lead={lesson.title} about={firstSentences(lesson.intro, 3)} begin={begin}>
+        {under}
+        <Section title="Its lines" detail="Play one from memory" about="A line you know comes back after some days, to see whether it stayed.">
+          <Entries label="Its lines" entries={choices(lines)} onPoint={see} />
         </Section>
         {record ? (
           <Section title="Your games">

@@ -1,7 +1,7 @@
-// The page of lessons. It begins with the one thing to do next, and has everything that was begun or can be. A step of
-// the path, a lesson with its lines and the choice of something new are places of their own in it. The board beside it
-// shows what is pointed at.
-import { useRef, useState, type ReactNode } from 'react';
+// The page of lessons. The player's path is there at one look, every step of it a board, with where one stands and what
+// comes next. After it come the openings, endings and ideas that were begun or can be. A step, a lesson with its lines and
+// the choice of something new are places of their own in the page.
+import { useRef, type ReactNode } from 'react';
 
 import type { Encyclopedia, GameSummary, LessonSummary, LevelName, Path, ProgressReport, WalkSummary } from '@/api/types';
 
@@ -11,16 +11,17 @@ import { begin } from '../drive/path';
 import { useNewestGames } from '../games';
 import { reload } from '../resource';
 import { useWorkspace } from '../store/workspace';
-import { Btn, Failed, Figurine, Skeleton, useStops } from '../ui';
+import { Btn, Failed, Figurine, useStops } from '../ui';
 import { useArrival } from './arrive';
 import { rankOf } from './encyclopedia/shelf';
 import { AnyLesson } from './lessons/AnyLesson';
 import { OneLesson } from './lessons/OneLesson';
-import { OneStep, placeOf, sightOfStep, StepRows } from './lessons/Steps';
-import { beginsWithPieces, beginWords, firstLessons, howFar, inPairs, leadOf, leftHalfWay, lessonWords, offersFrom, stepsShown, walksOn, walkWords, type FirstLesson, type Lead, type Shelf } from './lessons/shelf';
-import { Page, Rows, Section } from './Page';
+import { OneStep, placeOf, stepThing } from './lessons/Steps';
+import { beginsWithPieces, firstLessons, howFar, inPairs, leadOf, leftHalfWay, lessonWords, offersFrom, stepsAfter, walksOn, walkWords, whereStopped, type FirstLesson, type Shelf } from './lessons/shelf';
+import { Boards, Coming, Entries, Page, Section } from './Page';
 import { useSetMaker } from './practise';
-import { lessonSight, noteSight, pictureSight, useSight, useThreadColors, walkSight, type Sight } from './sight';
+import { lessonSight, useThreadColors, walkSight } from './sight';
+import { noteThing, useThings, type Thing } from './things';
 
 /** Where somebody chooses what to learn. */
 const ANY = 'any';
@@ -39,23 +40,22 @@ export function Lessons() {
 
 const TITLES = { openings: 'Openings', endgames: 'Endings', ideas: 'Ideas' } as const satisfies Record<Shelf, string>;
 
-/** Shown while the way on is not known yet. The title keeps its place. */
-const Waiting = () => (
-  <Page lead="Lessons">
-    <Skeleton label="Loading your lessons" rows={6} />
-  </Page>
-);
-
 function Shelves() {
   const walks = useWalks();
   const lessons = useLessons();
   const book = useEncyclopedia();
   const path = usePath();
-  // What stands where depends on all of them, so nothing is drawn that would move when the last one comes.
   const progress = useProgress();
   const player = usePlayer();
   const newest = useNewestGames();
-  if (![walks, lessons, book, path, progress, player, newest].every((one) => one.data || one.error)) return <Waiting />;
+  // What stands where depends on all of them, so nothing is drawn that would move when the last one comes.
+  if (![walks, lessons, book, path, progress, player, newest].every((one) => one.data || one.error)) {
+    return (
+      <Page name="Lessons">
+        <Coming what="boards" count={13} label="Loading your lessons" />
+      </Page>
+    );
+  }
   const wrong = [walks, lessons, book, path].find((one) => !one.data);
   return (
     <Ready
@@ -71,14 +71,6 @@ function Shelves() {
   );
 }
 
-/** What the button begins is on the board: the lesson where it was left, the game before its first move, or the step's own position. */
-function sightOfLead(lead: Lead): Sight | null {
-  if (lead.kind === 'walk') return walkSight(lead.walk);
-  if (lead.kind !== 'step') return null;
-  const { step, todo } = lead;
-  return todo.kind === 'play' ? pictureSight(placeOf(step.id), todo.label, { fen: todo.start.fen, orientation: todo.start.color, last_move: null }) : sightOfStep(step);
-}
-
 function Ready({ walks, lessons, topics, path, due, level, games, problem }: {
   readonly walks: readonly WalkSummary[];
   readonly lessons: readonly LessonSummary[];
@@ -90,92 +82,100 @@ function Ready({ walks, lessons, topics, path, due, level, games, problem }: {
   /** What could not be read. The rest is there all the same. */
   readonly problem: ReactNode;
 }) {
-  const [all, setAll] = useState(false);
   const colorOf = useThreadColors();
   const { making, error, make } = useSetMaker();
-  const lead = leadOf({ walks, path, due });
-  const { shown, point } = useSight('lessons', sightOfLead(lead));
+  const notes = topics.flatMap((topic) => topic.notes);
   const notesOf = (topic: string) => topics.find((one) => one.id === topic)?.notes ?? [];
-  const first = firstLessons(notesOf('first-steps'), path, walks);
-  const row = beginsWithPieces(path) ? first.filter((one) => one.piece !== null) : [];
-  const early = level === 'new' || (level === 'beginner' && games.length === 0);
 
-  const openLead = () => {
-    if (lead.kind === 'walk') openWalk(lead.walk.id, lead.walk.title);
-    else if (lead.kind === 'step') begin(lead.todo, (request) => void make(lead.todo.label, request));
-    else if (lead.kind === 'due') visit('lessons', lead.due.lesson_id);
-  };
-  const pointAtNote = (id: string) => void point(noteSight(id));
+  // ---------- the path ----------
+  const first = firstLessons(notesOf('first-steps'), path, walks);
+  const [pieces, whole] = [first.filter((one) => one.piece !== null), first.filter((one) => one.piece === null)];
+  const row = beginsWithPieces(path) ? pieces : [];
+  const early = level === 'new' || (level === 'beginner' && games.length === 0);
+  const stepOf = (step: Path['steps'][number]) => stepThing(step, path!.now, notes, (todo) => begin(todo, (request) => void make(todo.label, request)), making !== null);
+  const every = (path?.steps ?? []).map(stepOf);
+  const after = path ? stepsAfter(path, row).map((step) => every.find(({ id }) => id === placeOf(step.id))!) : [];
+  const firsts = first.map((one) => ({
+    ...noteThing(one.note, 'teach', one.about),
+    title: one.name,
+    end: one.done ? 'Done' : one.next ? 'Next' : undefined,
+    act: { label: one.done ? 'Look at it again' : 'Start the lesson', run: () => openFirst(one, walks) },
+  }));
+
+  // ---------- openings, endings and ideas ----------
+  const walkThing = (walk: WalkSummary) => ({
+    id: walk.id,
+    sight: walkSight(walk),
+    fen: walk.board?.fen,
+    flip: walk.board?.orientation === 'black',
+    color: colorOf('walk', walk.id),
+    title: walk.title,
+    ...walkWords(walk),
+    ahead: `walk:${walk.id}`,
+    under: { title: walk.title, about: walk.status === 'done' ? 'You went through it to its end.' : whereStopped(walk) },
+    act: { label: walk.status === 'done' ? 'Look at it again' : 'Carry on', run: () => openWalk(walk.id, walk.title) },
+    note: walk.note,
+  });
+  const lessonThing = (lesson: LessonSummary) => ({
+    id: lesson.id,
+    sight: lessonSight(lesson),
+    fen: lesson.board?.fen,
+    flip: lesson.board?.orientation === 'black',
+    color: colorOf('lesson', lesson.id),
+    title: lesson.title.replace(/ for (White|Black)$/, ''),
+    ...lessonWords(lesson, due),
+    ahead: `lesson:${lesson.id}`,
+    under: { title: lesson.title, about: `${lessonWords(lesson, due).detail}.` },
+    act: { label: 'See its lines', run: () => visit('lessons', lesson.id) },
+  });
+  const shelves = (['openings', 'endgames', 'ideas'] as const).map((name) => ({
+    name,
+    things: [
+      ...inPairs(walksOn(name, walks), name === 'openings' ? lessons : []).map((one) => ('line_count' in one ? lessonThing(one) : walkThing(one))),
+      ...(name === 'ideas' ? [] : offersFrom(notesOf(name), { rank: rankOf(level), walks, path, lessons, games })).map(({ note, detail }) => noteThing(note, 'teach', detail)),
+    ],
+  }));
+
+  // ---------- what comes next ----------
+  const lead = leadOf({ walks, path, due });
+  const things: readonly Thing[] = [...every, ...firsts, ...shelves.flatMap((shelf) => shelf.things)];
+  const wanted = lead.kind === 'walk' ? lead.walk.id : lead.kind === 'step' ? placeOf(lead.step.id) : lead.kind === 'due' ? lead.due.lesson_id : null;
+  const next = things.find(({ id }) => id === wanted) ?? (lead.kind === 'walk' ? walkThing(lead.walk) : undefined);
+  const { shown, choices, see, begin: starts, under } = useThings('lessons', next && !things.includes(next) ? [...things, next] : things, next);
+
   const beginning =
     first.length > 0 && row.length === 0 ? (
-      <Section key="first" title="From the very beginning">
-        <Pieces lessons={first.filter((one) => one.piece !== null)} walks={walks} onPoint={pointAtNote} />
-        <Rows
-          label="The game"
-          rows={first.filter((one) => one.piece === null).map((one) => ({ id: one.note.id, title: one.name, detail: one.about, end: one.done ? 'Done' : one.next ? 'Next' : undefined, current: one.note.id === shown, onClick: () => openFirst(one, walks) }))}
-          onPoint={pointAtNote}
-        />
+      <Section title="From the very beginning">
+        <Pieces lessons={pieces} walks={walks} shown={shown} onPoint={see} />
+        <Entries label="The game" entries={choices(firsts.filter(({ id }) => whole.some((one) => one.note.id === id)))} onPoint={see} />
       </Section>
     ) : null;
-
-  const shelf = (name: Shelf) => {
-    const begun = walksOn(name, walks);
-    const mine = name === 'openings' ? lessons : [];
-    const offers = name === 'ideas' ? [] : offersFrom(notesOf(name), { rank: rankOf(level), walks, path, lessons, games });
-    const sights = new Map<string, Sight>([...mine.map(lessonSight), ...begun.map(walkSight), ...offers.map((one) => noteSight(one.note.id))].map((sight) => [sight.id, sight]));
-    const rows = [
-      ...inPairs(begun, mine).map((one) => ({
-        id: one.id,
-        fen: one.board?.fen,
-        flip: one.board?.orientation === 'black',
-        ...('line_count' in one
-          ? { color: colorOf('lesson', one.id), title: one.title.replace(/ for (White|Black)$/, ''), ...lessonWords(one, due), ahead: `lesson:${one.id}`, onClick: () => visit('lessons', one.id) }
-          : { color: colorOf('walk', one.id), title: one.title, ...walkWords(one), ahead: `walk:${one.id}`, onClick: () => openWalk(one.id, one.title) }),
-      })),
-      ...offers.map(({ note, detail }) => ({ id: note.id, title: note.title, detail, onClick: () => teach({ note: note.id }, note.title) })),
-    ];
-    if (rows.length === 0) return null;
-    return (
-      <Section key={name} title={TITLES[name]}>
-        <Rows label={TITLES[name]} rows={rows.map((row) => ({ ...row, current: row.id === shown }))} onPoint={(id) => void point(sights.get(id)!)} />
-      </Section>
-    );
-  };
-
   return (
     <Page
+      name="Lessons"
       lead={lead.title}
       about={lead.about}
-      acts={
-        <>
-          {lead.kind === 'none' ? null : (
-            <Btn look="ink" busy={making !== null} onClick={openLead}>
-              {lead.kind === 'walk' ? 'Carry on' : lead.kind === 'step' ? beginWords(lead.todo) : 'See the line'}
-            </Btn>
-          )}
-          <Btn look={lead.kind === 'none' ? 'ink' : 'bare'} onClick={() => visit('lessons', ANY)}>
-            {lead.kind === 'none' ? 'Teach me something' : 'Teach me something else'}
-          </Btn>
-        </>
-      }
+      begin={starts}
+      acts={next ? null : <Btn look="ink" onClick={() => visit('lessons', ANY)}>Teach me something</Btn>}
+      tools={next ? <Btn look="quiet" icon="plus" onClick={() => visit('lessons', ANY)}>Learn something else</Btn> : null}
     >
+      {under}
       {error ? <p className="problem" role="alert">{error}</p> : null}
       {problem}
       {early ? beginning : null}
       {path ? (
         <Section title={path.title} detail={howFar(path)}>
-          {row.length > 0 ? <Pieces lessons={row} walks={walks} onPoint={pointAtNote} /> : null}
-          <StepRows path={path} steps={stepsShown(path, all, row)} shown={shown} onPoint={(sight) => void point(sight)} />
-          {stepsShown(path, false, row).length < path.steps.length ? (
-            <Btn look="quiet" className="all-steps" aria-expanded={all} onClick={() => setAll(!all)}>
-              {all ? 'Only the next few' : `All ${path.steps.length} steps`}
-            </Btn>
-          ) : null}
+          {row.length > 0 ? <Pieces lessons={row} walks={walks} shown={shown} onPoint={see} /> : null}
+          <Boards label={path.title} boards={choices(after)} inOrder={path.kind === 'path'} onPoint={see} />
         </Section>
       ) : null}
-      {shelf('openings')}
-      {shelf('endgames')}
-      {shelf('ideas')}
+      {shelves.map(({ name, things: some }) =>
+        some.length > 0 ? (
+          <Section key={name} title={TITLES[name]}>
+            <Entries label={TITLES[name]} entries={choices(some)} onPoint={see} />
+          </Section>
+        ) : null,
+      )}
       {early ? null : beginning}
     </Page>
   );
@@ -190,7 +190,7 @@ function openFirst({ note, step, done }: FirstLesson, walks: readonly WalkSummar
 }
 
 /** The six pieces in a row. All of them can be opened. */
-function Pieces({ lessons, walks, onPoint }: { readonly lessons: readonly FirstLesson[]; readonly walks: readonly WalkSummary[]; readonly onPoint: (id: string) => void }) {
+function Pieces({ lessons, walks, shown, onPoint }: { readonly lessons: readonly FirstLesson[]; readonly walks: readonly WalkSummary[]; readonly shown: string | null; readonly onPoint: (id: string) => void }) {
   const { list, stop } = useStops(lessons.length, lessons.findIndex((one) => one.next));
   return (
     <div className="pieces-path" role="group" aria-label="The six pieces" {...list}>
@@ -198,10 +198,10 @@ function Pieces({ lessons, walks, onPoint }: { readonly lessons: readonly FirstL
         <button
           key={one.note.id}
           type="button"
-          className={[one.done && 'done', one.next && 'next'].filter(Boolean).join(' ')}
+          className={[one.done && 'done', one.next && 'next', one.note.id === shown && 'on'].filter(Boolean).join(' ')}
           aria-label={[one.note.title, one.done && 'done', one.next && 'next'].filter(Boolean).join(', ')}
           onClick={() => openFirst(one, walks)}
-          onPointerEnter={(event) => event.pointerType !== 'touch' && onPoint(one.note.id)}
+          onPointerMove={(event) => event.pointerType !== 'touch' && one.note.id !== shown && onPoint(one.note.id)}
           onFocus={() => onPoint(one.note.id)}
           {...stop(index)}
         >

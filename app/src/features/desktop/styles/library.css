@@ -112,9 +112,10 @@
 /* ---------- small boards, to choose by eye ---------- */
 
 .thumbs {
+  --between: var(--s-4);
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: var(--s-5) var(--s-4);
+  gap: var(--s-5) var(--between);
 }
 .thumb {
   position: relative;
@@ -137,6 +138,34 @@
   box-shadow:
     0 0 0 2px var(--sheet),
     0 0 0 4.5px var(--focus);
+}
+/* As large as a board, for something that has no position. */
+.thumb > .no-picture {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  width: round(down, 100%, 8px);
+  aspect-ratio: 24 / 25;
+  background: var(--sunk);
+  box-shadow: none;
+  color: var(--ink-3);
+}
+/* One after another: a line goes from each to the next, and on to the next row. */
+.thumbs.in-order {
+  clip-path: inset(-10px -10px -10px -8px);
+}
+.in-order > .thumb + .thumb::before {
+  content: '';
+  position: absolute;
+  /* Half way down the board: a padding in percent is one of the width, and a board is as high as it is wide. */
+  top: 0;
+  right: 100%;
+  width: var(--between);
+  padding-top: 50%;
+  border-bottom: 2px solid var(--line);
+}
+.in-order > .thumb b {
+  text-wrap: balance;
 }
 /* What came of it, on the corner of the board. */
 .thumb > .came {
@@ -199,7 +228,7 @@
   font-variant-numeric: tabular-nums;
 }
 /* Words alone. */
-.item > .no-board {
+.item > .no-picture {
   display: grid;
   flex: none;
   place-items: center;
@@ -373,8 +402,9 @@
   /* Three beside one another on the narrowest phone that is about. */
   .thumbs,
   .skeleton.of-boards {
+    --between: 14px;
     grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-    gap: var(--s-4) 14px;
+    gap: var(--s-4) var(--between);
   }
   .filter {
     margin-block: -12px;

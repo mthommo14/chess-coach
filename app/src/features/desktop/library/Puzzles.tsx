@@ -15,14 +15,15 @@ import { colorName } from '../store/model';
 import { useWorkspace } from '../store/workspace';
 import { Btn, Failed, Notice } from '../ui';
 import { useArrival } from './arrive';
-import { Boards, Coming, Entries, Filter, Page, Section, UnderBoard } from './Page';
+import { Boards, Coming, Entries, Filter, Page, Section } from './Page';
 import { useSetMaker } from './practise';
 import { newestSight } from './progress/sights';
 import { Found } from './puzzles/Found';
 import { NewSet } from './puzzles/NewSet';
 import { againReady, foundSight, ideaReady, kindReady, missedReady, openPuzzleOf, puzzleSight, readySight, setSight, todayReady, USUAL } from './puzzles/sights';
 import { againWords, cameOf, howOften, ideasOf, kindsOf, leadOf, levelBelow, LEVELS, levelTitle, missedWords, puzzleName, puzzleWords, setAct, setAtHand, setLead, setsToShow, setWords, tenAround } from './puzzles/words';
-import { pictureSight, useSight, useThreadColors, type Sight } from './sight';
+import { pictureSight, useThreadColors } from './sight';
+import { useThings, type Thing } from './things';
 
 /** `at` is nothing, "new" for making a set, or "found" for the brilliant moves the player has played. */
 export function Puzzles() {
@@ -55,18 +56,6 @@ interface Open {
   readonly set: PuzzleSet;
   readonly summary: PuzzleSetSummary;
   readonly progress: SetProgress;
-}
-
-/** Something of the page: what it puts on the board, what is said about it there, and what begins it. */
-interface Thing {
-  readonly id: string;
-  /** Null when it shows nothing of its own. */
-  readonly sight: Sight | null;
-  readonly under: { readonly title: string; readonly about: string };
-  readonly act: { readonly label: string; readonly run: () => void; readonly busy?: boolean };
-  /** The note of the encyclopedia about it. */
-  readonly note?: string | null;
-  readonly also?: ReactNode;
 }
 
 function Choices({ page, starts, again, sets, open }: {
@@ -176,24 +165,7 @@ function Choices({ page, starts, again, sets, open }: {
   });
 
   const things: readonly Thing[] = [...puzzles, ...ofToday, ...back, ...fromGames, ...motifs, ...kinds, ...rows];
-  /** What the page begins with. */
-  const next = puzzles[at] ?? things[0];
-  const { shown, point } = useSight('puzzles', next?.sight ?? null);
-  const on = things.find(({ id }) => id === (shown ?? next?.id));
-  const choices = <T extends Thing>(some: readonly T[]) => some.map((thing) => ({ ...thing, current: shown === thing.id, onClick: thing.act.run }));
-  const see = (id: string) => {
-    const sight = things.find((thing) => thing.id === id)?.sight;
-    if (sight) void point(sight);
-  };
-
-  const beginOf = (thing: Thing | undefined, note = true) =>
-    thing ? (
-      <>
-        <Btn look="ink" busy={thing.act.busy} onClick={thing.act.run}>{thing.act.label}</Btn>
-        {note && thing.note ? <Btn onClick={() => visit('encyclopedia', thing.note!)}>Read about it</Btn> : null}
-        {thing.also}
-      </>
-    ) : null;
+  const { choices, see, begin, under } = useThings('puzzles', things, puzzles[at] ?? things[0]);
   const status = open && setStatus(open.summary, open.progress);
   const lead = status ? setLead(open.summary, status.total, status.kind === 'new' ? 0 : status.done, status.kind === 'new' ? 0 : status.firstTry) : leadOf(page, again);
   const missing = today === null && motifs.length === 0;
@@ -201,7 +173,7 @@ function Choices({ page, starts, again, sets, open }: {
     <Page
       name="Puzzles"
       {...lead}
-      begin={beginOf(next, false)}
+      begin={begin}
       tools={
         <>
           <Btn look="quiet" icon="plus" onClick={() => visit('puzzles', 'new')}>Make a set</Btn>
@@ -209,7 +181,7 @@ function Choices({ page, starts, again, sets, open }: {
         </>
       }
     >
-      {on ? <UnderBoard title={on.under.title} acts={beginOf(on)}>{on.under.about}</UnderBoard> : null}
+      {under}
       {maker.error ? <div ref={(node) => node?.scrollIntoView({ block: 'nearest' })}><Notice tone="error">{maker.error}</Notice></div> : null}
       {missing ? (
         <Notice action={played ? undefined : <Btn look="quiet" onClick={() => visit('games')}>Add a game</Btn>}>

@@ -77,27 +77,21 @@ export function beginWords(todo: PathDo): string {
 const KINDS = { walk: 'A lesson on the board', puzzles: 'A set of puzzles', play: 'A game against Stockfish', ask: 'With the coach' } as const;
 export const todoKind = (todo: PathDo): string => (todo.kind === 'walk' && todo.start.step ? 'You play, and nobody tells you' : KINDS[todo.kind]);
 
-/** The word at the right of a step. */
-export function stepWord(step: Pick<PathStep, 'id' | 'state' | 'skipped'>, now: string | null): string | undefined {
-  if (step.skipped) return 'Skipped';
-  if (step.id === now) return 'Next';
-  return { known: 'Known', going: 'Started', shaky: 'Once more', open: undefined }[step.state];
+/** Under a step of the path: where one stands with it, and how long it takes while that still matters. */
+export function stepWords({ id, state, skipped, minutes: takes }: Pick<PathStep, 'id' | 'state' | 'skipped' | 'minutes'>, now: string | null): string {
+  if (skipped) return 'Skipped';
+  if (state === 'known') return 'Known';
+  const word = id === now ? 'Next' : { going: 'Started', shaky: 'Once more', open: null }[state];
+  return word ? `${word}, ${takes} min` : `${takes} min`;
 }
-
-const SHORT = 4;
 
 /** Whether the path begins with the six pieces, one lesson after another. They stand in a row, and what follows as steps. */
 export const beginsWithPieces = (path: Pick<Path, 'level'> | null): boolean => path?.level === 'new';
 
 const teaches = (step: PathStep, note: string) => step.do.some((todo) => todo.kind === 'walk' && todo.start.note === note);
 
-/** A few steps from the one to do next, or all of them. Those in `row` stand above them already. */
-export function stepsShown({ steps: every, now }: Pick<Path, 'steps' | 'now'>, all: boolean, row: readonly FirstLesson[] = []): readonly PathStep[] {
-  const steps = all ? every : every.filter((step) => !row.some((one) => one.step === step.id));
-  if (all || steps.length <= SHORT + 1) return steps;
-  const from = Math.max(0, steps.findIndex((step) => step.id === now));
-  return steps.slice(Math.min(from, steps.length - SHORT), Math.min(from, steps.length - SHORT) + SHORT);
-}
+/** The steps, without those that stand in `row` above them already. */
+export const stepsAfter = ({ steps }: Pick<Path, 'steps'>, row: readonly FirstLesson[]): readonly PathStep[] => steps.filter((step) => !row.some((one) => one.step === step.id));
 
 export function howFar({ steps }: Pick<Path, 'steps'>): string | null {
   const known = steps.filter((step) => step.state === 'known').length;

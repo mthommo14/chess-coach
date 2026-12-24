@@ -22,9 +22,6 @@
 :is(.lessons, .encyclopedia) .page > :is(.skeleton, .notice) {
   margin-top: 24px;
 }
-.all-steps {
-  margin-top: 8px;
-}
 
 /* ---------- from the very beginning ---------- */
 
@@ -57,6 +54,11 @@
 .pieces-path .next {
   background: var(--sunk);
   color: var(--ink);
+}
+/* The one that lies on the board. */
+.pieces-path .on {
+  background: var(--pen-2);
+  color: var(--pen);
 }
 
 /* ---------- one lesson ---------- */
