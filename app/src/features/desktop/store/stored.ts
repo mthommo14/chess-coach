@@ -1,7 +1,9 @@
 // The parts of a board and of a conversation as they come out of storage, whichever version wrote them. Pure. Everything
 // is checked and lines are rebuilt from their moves, so what cannot be read is its fallback and never a crash later on.
+import { SQUARES, type Square } from 'chess.js';
+
 import { isBoardEvent, isFen } from '@/api/shapes';
-import type { AttemptRequest, BoardArrow, BoardEvent, Color, GameOutcome, MoveBy, PuzzleSet, TriedMove } from '@/api/types';
+import type { ArrowTone, AttemptRequest, BoardArrow, BoardEvent, Color, GameOutcome, MoveBy, PuzzleSet, TriedMove } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { readItem as readSaid } from '@/features/chat/readItem';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
@@ -16,6 +18,7 @@ export const COLORS: readonly Color[] = ['white', 'black'];
 export const OUTCOMES: readonly GameOutcome[] = ['won', 'lost', 'drew'];
 const PLAYERS: readonly MoveBy[] = ['me', 'coach', 'puzzle', 'engine', 'lesson'];
 const SHOWS: readonly Show['kind'][] = ['why', 'best', 'line', 'lesson'];
+const TONES: readonly ArrowTone[] = ['good', 'bad', 'neutral'];
 
 const legalFen = (value: unknown): string | null => (isFen(value) ? value : null);
 
@@ -50,8 +53,15 @@ export function readTrial(value: unknown): Trial | null {
   };
 }
 
-const readArrows = (value: unknown) => list(value).filter((arrow) => text(fields(arrow).from) && text(fields(arrow).to)) as BoardArrow[];
-const readSquares = (value: unknown) => known(list(value).map(text));
+const readSquare = (value: unknown): Square | null => SQUARES.find((square) => square === value) ?? null;
+const readSquares = (value: unknown) => known(list(value).map(readSquare));
+
+const readArrows = (value: unknown): BoardArrow[] =>
+  list(value).flatMap((one) => {
+    const { from, to, tone } = fields(one);
+    const [tail, head] = [readSquare(from), readSquare(to)];
+    return tail && head ? [{ from: tail, to: head, tone: oneOf(tone, TONES, 'neutral') }] : [];
+  });
 
 /** A demonstration waits at its step. */
 export function readShow(value: unknown): Show | null {
@@ -98,9 +108,17 @@ export function readDrawn(value: unknown): Drawn | null {
 }
 
 export function readDrill(value: unknown): Drill | null {
-  const drill = fields(value);
-  const whole = Array.isArray(fields(drill.line).moves) && typeof drill.at === 'number' && typeof drill.slips === 'object';
-  return whole ? (value as Drill) : null;
+  const stored = fields(value);
+  const { moves } = fields(stored.line);
+  if (!Array.isArray(moves) || !moves.every((move) => text(fields(move).uci))) return null;
+  return {
+    line: stored.line as Drill['line'],
+    at: Math.max(0, Math.min(moves.length, count(stored.at))),
+    mistakes: count(stored.mistakes),
+    tries: count(stored.tries),
+    wrong: text(stored.wrong),
+    slips: fields(stored.slips) as Drill['slips'],
+  };
 }
 
 /** Where the player was in a set, whose puzzles are fetched again. */

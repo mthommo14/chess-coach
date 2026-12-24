@@ -1,0 +1,37 @@
+/** The small parts of a board as they come out of storage: what is not as it should be is left out, and never drawn. */
+import type { LessonLine } from '@/api/types';
+
+import { startDrill } from '../drill';
+import { boardForCoach } from './forCoach';
+import { lineFrom } from './line';
+import { newBoard, START_FEN } from './model';
+import { readDrawn, readDrill, readMarks, readShow } from './stored';
+import { makeThread } from './threads';
+
+const moves = lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'e7e5' }], 'lesson').moves.map((move, index) => ({ ...move, by: index % 2 ? 'opponent' : 'you' }));
+const DRILL = { ...startDrill({ id: 'l1', name: 'The main line', moves, drills: 0, last_mistakes: null } as unknown as LessonLine), at: 1, mistakes: 1, slips: { 0: 'd2d4' } };
+
+test('arrows and squares are on the board, and of a kind that is drawn', () => {
+  const [good, off, odd, none] = [{ from: 'e2', to: 'e4', tone: 'good' }, { from: 'e2', to: 'e9', tone: 'good' }, { from: 'g1', to: 'f3', tone: 'x" onload="' }, { from: 'e2' }];
+  const drawn = [good, { ...odd, tone: 'neutral' }];
+  expect(readMarks({ fen: START_FEN, arrows: [good, off, odd, none], squares: ['e4', 'zz', 4, ''] })).toEqual({ fen: START_FEN, arrows: drawn, squares: ['e4'] });
+  expect(readDrawn({ fen: START_FEN, strokes: [off, odd] })).toEqual({ fen: START_FEN, strokes: [drawn[1]] });
+  expect(readDrawn({ fen: START_FEN, strokes: [off] })).toBeNull();
+  expect(readShow({ start: START_FEN, kind: 'line', arrows: [off], highlights: ['e9'], steps: [{ uci: 'e2e4', attacks: ['d5', '99'] }] })).toMatchObject({ arrows: [], highlights: [], steps: [{ attacks: ['d5'] }] });
+});
+
+test('a drill goes on where it was', () => {
+  expect(readDrill(JSON.parse(JSON.stringify(DRILL)))).toEqual(DRILL);
+});
+
+test('a drill without its slips goes on without them, and the coach can still be asked about it', () => {
+  const drill = readDrill({ ...DRILL, slips: null })!;
+  expect(drill).toEqual({ ...DRILL, slips: {} });
+  const board = newBoard('b', { kind: 'lesson', id: 'lesson-1', name: 'Open Game', count: 1, done: 0, branch: 'l1', drill });
+  expect(boardForCoach(board, makeThread('t', 'teal', [board])).lesson).toMatchObject({ wrong_moves: [] });
+});
+
+test('a drill stays inside its line, and is none when that cannot be read', () => {
+  expect(readDrill({ ...DRILL, at: 40, tries: 'x' })).toMatchObject({ at: 2, tries: 0 });
+  for (const bad of [null, {}, { ...DRILL, line: { moves: 'e4' } }, { ...DRILL, line: { ...DRILL.line, moves: [...moves, null] } }]) expect(readDrill(bad)).toBeNull();
+});
