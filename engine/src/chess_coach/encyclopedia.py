@@ -28,8 +28,8 @@ def summary(note: Note) -> dict:
 
 
 def _picture(note: Note) -> dict | None:
-    """The position that stands for a note in a list. What begins as every game does is shown where its moves lead, and so
-    is every opening. Of anything else it is the first position, which gives no answer away."""
+    """The position that stands for a note in a list. What begins as every game does is shown where its moves lead,
+    and so is every opening. Of anything else it is the first position, which gives no answer away."""
     if not note.boards:
         return None
     board = note.boards[0]
