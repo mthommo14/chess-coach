@@ -388,12 +388,37 @@ function wanted(board: Board): string | null {
   return ply === null ? null : (reviewOf(board)?.moves[ply - 1]?.best_line[0]?.uci ?? null);
 }
 
-/** The last hint in a game. Asked again, Stockfish can like another move as much, and the second hint has to go with the first. */
-let hinting: { readonly fen: string; readonly uci: string } | null = null;
-const hintOf = (id: string, uci: string, fen: string) => {
-  hinting = { fen, uci };
-  change((board) => hinted(board, fen, uci), id);
-};
+/**
+ * The last hint in a game, and until it is there what ends the search for it. Asked again, Stockfish can like another move
+ * as much, and the second hint has to go with the first.
+ */
+let hinting: { readonly id: string; readonly fen: string; readonly uci: string } | { readonly id: string; readonly fen: string; readonly stop: () => void } | null = null;
+
+/** What Stockfish would play in the game on a board, once it is asked for and once more for where the piece goes. */
+function hintInGame(id: string, fen: string) {
+  const tell = (uci: string) => change((board) => hinted(board, fen, uci), id);
+  if (hinting?.fen === fen) {
+    if ('uci' in hinting) return tell(hinting.uci);
+    if (hinting.id === id) return;
+  }
+  if (hinting && 'stop' in hinting) hinting.stop();
+  const cancel = engine.play({ fen, last: null, step: null }, (uci) => {
+    leave();
+    hinting = { id, fen, uci };
+    tell(uci);
+  });
+  const stop = () => {
+    cancel();
+    leave();
+    hinting = null;
+  };
+  // Stockfish does one thing after another, so once the player has moved the hint would only keep its answer waiting.
+  const leave = workspace.subscribe(() => {
+    const board = workspace.board(id);
+    if (!board || playFen(board) !== fen) stop();
+  });
+  hinting = { id, fen, stop };
+}
 
 /** Marks the piece to move, on the position it is for. */
 const mark = (id: string, fen: string, uci: string) =>
@@ -414,10 +439,7 @@ export function hint() {
   const fen = shownFen(board);
   const move = wanted(board);
   if (move) mark(id, fen, move);
-  else if (isPlaying(board) && fen === playFen(board)) {
-    if (hinting?.fen === fen) hintOf(id, hinting.uci, fen);
-    else engine.play({ fen, last: null, step: null }, (uci) => hintOf(id, uci, fen));
-  }
+  else if (isPlaying(board) && fen === playFen(board)) hintInGame(id, fen);
 }
 
 /** The answer itself. */
