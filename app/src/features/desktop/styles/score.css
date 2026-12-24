@@ -1,0 +1,416 @@
+/* The scoresheet (coach/Scoresheet.tsx): what the board is about, the two sides with the moves between them, Stockfish, and
+   how the game went. It lies beside the board, over the talk, beside the small board of a phone or in its one sheet, so it
+   goes by the room that it has itself. */
+
+.score-in {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  container: score / size;
+}
+.score-in > * {
+  flex: none;
+}
+
+.score > .head {
+  padding-left: 14px;
+}
+
+/* ---------- the two sides ---------- */
+
+.score-in > .side-line {
+  padding: 0 14px;
+}
+
+/* ---------- the moves ---------- */
+
+.moves {
+  --num: 30px;
+}
+.score-in > .moves {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* The move on the board has one more row in sight before it and after it. */
+  scroll-padding: 34px 0;
+  mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 8px), transparent);
+}
+.moves > li {
+  display: grid;
+  grid-template-columns: var(--num) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  min-height: 28px;
+}
+.moves .num {
+  padding-right: 6px;
+  color: var(--ink-3);
+  font: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.ply {
+  position: relative;
+  justify-self: start;
+  padding: 4px 6px;
+  border-radius: var(--r-mark);
+  color: var(--pen);
+  font: var(--t-move);
+  white-space: nowrap;
+}
+.ply em {
+  margin-left: 1px;
+  color: var(--g);
+  font-weight: 700;
+}
+.ply.bad {
+  color: var(--red);
+}
+.ply.on {
+  background: var(--pen);
+  color: var(--sheet);
+}
+.ply.on.bad {
+  background: var(--red);
+}
+.ply.on em {
+  color: inherit;
+}
+/* Where a line of the coach makes its point: a dot under the move. */
+.ply.point::after {
+  content: '';
+  position: absolute;
+  bottom: 1px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ply:focus-visible {
+  outline-offset: -2px;
+}
+.ply.on:focus-visible {
+  outline-color: var(--sheet);
+  outline-offset: -4px;
+}
+/* What was tried from here, under the move it left from. */
+.moves > .branch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 0;
+  margin: 2px 0 4px var(--num);
+  padding: 2px 4px;
+  border-radius: var(--r-row);
+  background: var(--sunk);
+}
+.branch .num {
+  padding: 0 0 0 4px;
+}
+.branch .ply {
+  padding: 3px 4px;
+  font: var(--t-small);
+  font-weight: 560;
+}
+.moves.empty {
+  padding: 10px 14px;
+  color: var(--ink-2);
+  font: var(--t-small);
+}
+
+/* ---------- Stockfish ---------- */
+
+/* It has its place before it says anything, so that the moves over it stay where they are. */
+.stockfish {
+  min-height: 40px;
+  padding: 8px 14px 10px;
+  color: var(--ink-2);
+  font: var(--t-small);
+}
+.stockfish > header {
+  display: flex;
+  justify-content: space-between;
+  height: 20px;
+}
+.stockfish b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+/* As many whole moves as fit: the rest goes to a second line that nobody sees. */
+.best {
+  display: flex;
+  flex-wrap: wrap;
+  height: 20px;
+  overflow: hidden;
+  line-height: 20px;
+}
+.best > b {
+  min-width: 40px;
+}
+.best > .next {
+  margin-right: 7px;
+}
+.best .num {
+  margin-right: 3px;
+  color: var(--ink-3);
+}
+.stockfish > .btn {
+  margin-top: 8px;
+}
+
+/* ---------- how the game went ---------- */
+
+.course {
+  height: 88px;
+  padding: 0 14px 14px;
+}
+.graph {
+  position: relative;
+  height: 74px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.graph svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-mark);
+}
+.graph-w {
+  fill: var(--white-side);
+}
+.graph-b {
+  fill: var(--black-side);
+}
+/* As wide as the graph, so that its own percent is the graph's. The line is at its left edge. */
+.graph .here {
+  position: absolute;
+  inset: -3px 0;
+  pointer-events: none;
+}
+.graph .here::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--look);
+}
+.graph .moment {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: var(--g);
+}
+.graph .moment.on {
+  z-index: 1;
+  transform: scale(1.4);
+}
+
+/* ---------- a set of puzzles, and the parts of a lesson ---------- */
+
+.about-it {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 2px 14px 10px;
+}
+.about-it > .count {
+  color: var(--ink-2);
+  font: var(--t-small);
+}
+.chapters {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+}
+.chapters button {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 5px 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font: var(--t-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chapters button.on {
+  color: var(--ink);
+  font-weight: 600;
+}
+.chapters button:focus-visible {
+  border-radius: 4px;
+  outline-offset: -2px;
+}
+.chapters i {
+  display: block;
+  order: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+.chapters u {
+  display: block;
+  height: 100%;
+  background: var(--pen);
+  transform-origin: left;
+  transition: transform var(--slide) var(--out);
+}
+.pips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 4px;
+}
+.pip {
+  position: relative;
+  width: 22px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.pips.many .pip {
+  width: 10px;
+}
+/* It fills when the puzzle is solved. */
+.pip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ok);
+  transform: scaleX(0);
+}
+.pip.yes::before {
+  transform: none;
+  transition: transform var(--pop-time) var(--pop) var(--mark-wait);
+}
+.pip.no {
+  background: linear-gradient(var(--mistake), var(--mistake)) center / 100% 2px no-repeat;
+}
+.pip.on {
+  margin: 0 4px;
+  box-shadow:
+    0 0 0 2px var(--sheet),
+    0 0 0 4px var(--pen);
+}
+
+/* ---------- pointed at ---------- */
+
+@media (hover: hover) {
+  .ply:not(.on):hover {
+    background: var(--press);
+  }
+  .chapters button:hover {
+    color: var(--ink);
+  }
+}
+
+/* ---------- by the room it has ---------- */
+
+/* What a side has taken goes under its name where they do not fit beside each other. Its place is always there. */
+@container score (max-width: 299px) {
+  .score-in > .side-line {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 2px 8px;
+    height: 50px;
+  }
+  .score-in > .side-line > b {
+    flex: 1 1 0;
+  }
+  .score-in > .side-line > .ahead {
+    order: 1;
+  }
+  .score-in > .side-line > .taken {
+    flex-basis: 100%;
+    order: 2;
+    padding-left: 19px;
+  }
+}
+@container score (max-width: 189px) {
+  .moves > li:not(.branch) .ply {
+    padding: 4px;
+    font: var(--t-small);
+    font-weight: 560;
+  }
+}
+@container score (max-width: 149px) {
+  .score-in > .moves {
+    --num: 20px;
+    padding-inline: 4px;
+  }
+  .moves .num {
+    padding-right: 3px;
+  }
+}
+/* Two moves of each side in a row, read from the left. */
+@container score (min-width: 320px) {
+  .score-in > ol.moves {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    column-gap: 16px;
+  }
+  .moves > .branch {
+    grid-column: 1 / -1;
+  }
+  .chapters {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+/* A low one keeps the moves before everything else. */
+@container score (max-height: 330px) {
+  .score-in > .course {
+    display: none;
+  }
+}
+@container score (max-height: 230px) {
+  .score-in > .stockfish,
+  .score-in > .side-line > .taken {
+    display: none;
+  }
+  .score-in > .side-line {
+    height: 32px;
+  }
+}
+@container score (max-height: 170px) {
+  .score-in > .side-line {
+    display: none;
+  }
+}
+
+/* ---------- in a hand ---------- */
+
+.app:not([data-hold='table']) .moves > li:not(.branch) {
+  min-height: 40px;
+}
+.app:not([data-hold='table']) .moves > li:not(.branch) .ply {
+  padding-block: 9px;
+}
+/* Beside the small board the rows are nearer to each other, so that more of them are in sight. */
+.app[data-hold='phone'] > .score .moves > li:not(.branch) {
+  min-height: 34px;
+}
+.app[data-hold='phone'] > .score .moves > li:not(.branch) .ply {
+  padding-block: 6px;
+}
+/* The names stand at the board while it is large. */
+.app[data-hold='phone'] > .sheet .score-in > .side-line {
+  display: none;
+}

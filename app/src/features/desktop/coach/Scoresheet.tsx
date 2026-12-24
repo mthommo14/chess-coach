@@ -1,68 +1,68 @@
-// The whole game in two columns: in place of the talk, or beside it when the sheet is wide. It opens at the move on the
-// board and stays with it.
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+// What the board is about, on the yellow copy: the two sides with what they took and their clocks, the moves between them,
+// what Stockfish thinks, and how the game went. For a set of puzzles it has how they went, and for a lesson its parts.
+import type { AiGame, GameReview } from '@/api/types';
 
-import { GRADE_SYMBOL, type Grade } from '../reviewModel';
-import type { Line } from '../store/model';
-import { San, useStops } from '../ui';
-import { rowsOf, type Branch, type Cell } from './sheetRows';
+import { hasSides } from '../board/sides';
+import { SideLine } from '../board/SideLine';
+import { gradesFor, sentenceFor } from '../board/plies';
+import { Chapters, Graph, Pips } from '../board/Slot';
+import { chaptersOf, courseOfAiGame, courseOfGame, pipsOf, pipsToCome, slotOf } from '../board/slots';
+import { useAppearance } from '../appearance';
+import { goPart, goTo, stepTo } from '../drive/actions';
+import { useAiGame, useReview } from '../drive/data';
+import { analysisOf, useEngine } from '../engine/engine';
+import { gradeOf, type Grade } from '../reviewModel';
+import { other, type Board } from '../store/model';
+import { conceals } from '../store/status';
+import { useBoard } from '../store/workspace';
+import { branchOf } from './branch';
+import { MoveRows } from './MoveRows';
+import { Stockfish } from './Stockfish';
 
-export function Scoresheet({ line, at, branch, grades, onGo, onTried }: {
-  readonly line: Pick<Line, 'start' | 'moves'>;
-  /** How many moves of the line are on the board, or of the branch when there is one. */
-  readonly at: number;
-  readonly branch: Branch | null;
-  /** What the review called the moves worth a sign, by their place. */
-  readonly grades: Readonly<Record<number, Grade>>;
-  readonly onGo: (ply: number) => void;
-  readonly onTried: (ply: number) => void;
-}) {
-  const list = useRef<HTMLOListElement>(null);
-  const opened = useRef(false);
-  const rows = rowsOf(line, branch);
-  const buttons = rows.flatMap((row) => (row.kind === 'pair' ? [row.white, row.black].flatMap((cell) => (cell ? [`${cell.ply}`] : [])) : row.moves.map((move) => `tried ${move.ply}`)));
-  // At the start of a branch the board shows the move it left from.
-  const shown = !branch ? `${at}` : at === 0 ? `${branch.from}` : `tried ${at}`;
-  const { list: keys, stop } = useStops(buttons.length, buttons.indexOf(shown));
-  useLayoutEffect(() => {
-    list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: opened.current ? 'nearest' : 'center' });
-    opened.current = true;
-  }, [shown]);
-  const move = (cell: Cell | null, tried = false, number = ''): ReactNode => {
-    if (!cell) return <span />;
-    const grade = tried ? undefined : grades[cell.ply];
-    const symbol = grade && GRADE_SYMBOL[grade];
-    const name = tried ? `tried ${cell.ply}` : `${cell.ply}`;
-    return (
-      <San
-        key={name}
-        san={cell.san}
-        number={number}
-        className={`ply${name === shown ? ' on' : ''}`}
-        current={name === shown}
-        stop={stop(buttons.indexOf(name))}
-        onPress={() => (tried ? onTried : onGo)(cell.ply)}
-      >
-        {symbol ? <em className={grade}>{symbol}</em> : null}
-      </San>
-    );
-  };
-  if (rows.length === 0) return <p className="moves aside">No moves yet.</p>;
+export function Scoresheet() {
+  const board = useBoard();
+  const { data: review } = useReview(board);
+  const { data: ai } = useAiGame(board);
+  const slot = slotOf(board);
+  const sides = hasSides(board);
   return (
-    <ol ref={list} className="moves" aria-label="Moves" {...keys}>
-      {rows.map((row) =>
-        row.kind === 'pair' ? (
-          <li key={row.number}>
-            <span className="num">{row.number}</span>
-            {move(row.white)}
-            {move(row.black)}
-          </li>
-        ) : (
-          <li key="tried" className="branch">
-            {row.moves.map((one) => move(one, true, one.number))}
-          </li>
-        ),
-      )}
-    </ol>
+    <div className="score-in">
+      {slot === 'pips' || slot === 'chapters' ? <About board={board} /> : null}
+      {sides ? <SideLine side={other(board.orientation)} /> : null}
+      <Moves board={board} review={review} ai={ai} />
+      {sides ? <SideLine side={board.orientation} /> : null}
+      <Stockfish />
+      {slot === 'graph' ? <Course board={board} review={review} ai={ai} /> : null}
+    </div>
   );
+}
+
+function Moves({ board, review, ai }: { readonly board: Board; readonly review: GameReview | null; readonly ai: AiGame | null }) {
+  const labels = (ai?.moves ?? []).map((move): Grade | null => (move.label ? gradeOf({ label: move.label, mark: null }) : null));
+  return <MoveRows line={board.line} branch={branchOf(board)} gradeAt={gradesFor({ ...board, trial: null, show: null }, review, labels)} tried={gradesFor(board, review, labels)} sentence={sentenceFor(board)} onGo={goTo} onTried={stepTo} />;
+}
+
+/** The puzzles of a set, or the parts of a lesson. */
+function About({ board }: { readonly board: Board }) {
+  const { subject } = board;
+  if (subject.kind === 'walk') return <div className="about-it">{subject.walk ? <Chapters chapters={chaptersOf(subject.walk)} onGo={goPart} /> : null}</div>;
+  if (subject.kind !== 'puzzles') return null;
+  return <div className="about-it">{subject.session ? <Pips {...pipsOf(subject.session)} /> : subject.waits ? <Pips {...pipsToCome(subject.count)} /> : null}</div>;
+}
+
+/** Its place is there before the game is, so that nothing moves when that comes. */
+function Course({ board, review, ai }: { readonly board: Board; readonly review: GameReview | null; readonly ai: AiGame | null }) {
+  const { cursor } = board.line;
+  if (board.subject.kind === 'ai') return <div className="course">{ai ? <AiCourse board={board} ai={ai} /> : null}</div>;
+  return <div className="course">{review && review.moves.length > 0 ? <Graph course={courseOfGame(review)} orientation={board.orientation} ply={cursor} onSeek={goTo} /> : null}</div>;
+}
+
+/** A game that is still going on has only what Stockfish has found here. */
+function AiCourse({ board, ai }: { readonly board: Board; readonly ai: AiGame }) {
+  const engine = useEngine();
+  const { lines } = useAppearance();
+  const { moves, cursor } = board.line;
+  // Who plays in it is not told how they stand.
+  const found = conceals(board) ? [] : moves.map(({ fen }) => (analysisOf(engine, fen, lines) ?? analysisOf(engine, fen))?.lines[0]?.cp ?? null);
+  return <Graph course={courseOfAiGame(ai, found)} orientation={board.orientation} ply={cursor} onSeek={goTo} />;
 }

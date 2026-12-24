@@ -27,9 +27,8 @@ import { questionIn } from './spoken';
 import { backToText, TextBox } from './TextBox';
 import { offerTyped, playTyped, whyNotTyped } from './typed';
 
-/** On a phone narrower than this there is no room for the button under the board. `stage.css` has the same. */
-const PENCIL_WIDTH = 375;
-const TURN_WIDTH = 360;
+/** On a phone narrower than this the pill has no room for the two beside everything else. `pill.css` has the same, less its margins. */
+const PILL_WIDTH = 460;
 
 const STATES = { idle: 'ready', running: 'answering', stopping: 'stopping' } as const;
 
@@ -91,8 +90,12 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
     { id: 'game', label: 'A new game', icon: 'swords', run: () => newGame() },
     { id: 'setup', label: 'Set up a position', icon: 'board', run: setUp },
     { id: 'paste', label: 'Paste a game or a position', icon: 'clipboard-paste', run: () => setPasting(true) },
-    ...(width < PENCIL_WIDTH ? [{ id: 'draw', label: 'Draw on the board', icon: 'pencil', run: () => setPen(true) } as const] : []),
-    ...(width < TURN_WIDTH ? [{ id: 'turn', label: 'Turn the board', icon: 'arrow-down-up', run: flip } as const] : []),
+    ...(width < PILL_WIDTH
+      ? [
+          { id: 'draw', label: 'Draw on the board', icon: 'pencil', run: () => setPen(true) } as const,
+          { id: 'turn', label: 'Turn the board', icon: 'arrow-down-up', run: flip } as const,
+        ]
+      : []),
   ];
   return (
     <>

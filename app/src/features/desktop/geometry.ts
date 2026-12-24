@@ -1,93 +1,430 @@
-// The sizes of the three places, from docs/desktop-ux.md. Pure, so the numbers are tested. The board is worked out
-// first, always as eight whole squares, and the sheet takes what is left.
+// Where everything lies on the table. Pure: from the window, what there is to lie on it and what a hand has moved, to a
+// rectangle for each thing. The board comes first, always as eight whole squares, and the sheets take the room beside it.
+// shell/table/ takes the things there, and docs/desktop-ux.md has the table of sizes.
 
-/** Up to this width the sheet is under the board. */
-export const PHONE_MAX_WIDTH = 900;
-/** Up to this width the threads are a rail of small boards. */
-const RAIL_MAX_WIDTH = 1279;
-/** From this width the sheet grows beyond its best width. */
-const ROOMY_WIDTH = 1600;
-/** Up to this height the rows around the board are lower. */
-const LOW_MAX_HEIGHT = 779;
-/** Up to this height a phone lies on its side. */
-const SIDEWAYS_MAX_HEIGHT = 480;
-/** Up to this height a phone leaves out the strip and the line of moves. */
-const SMALL_MAX_HEIGHT = 640;
-
-/** The least a board has on a phone, and what it has from a height on where the talk keeps its three lines beside that. */
-const LEAST_BOARD = 264;
-const EASY_BOARD = 280;
-const EASY_HEIGHT = 660;
-
-/** Up to this height the first visit has a smaller board, so that all four answers are seen. `first.css` has the same. */
-const FIRST_MAX_HEIGHT = 720;
-
-/** One of Stockfish's lines over the strip. */
-const LINE = 20;
-
-/** The sheet's column at its best, and at its least beside the rail. */
-const TALK = 440;
-const TALK_LEAST = 360;
-/** The sheet's own margin at the right. */
-const MARGIN = 8;
-/** A sheet this wide has the moves in a column of their own. */
-const TWO_COLUMNS = 688;
-
-export interface Layout {
-  /** `side` is a phone on its side: the board at the left, the sheet at the right. */
-  readonly kind: 'wide' | 'rail' | 'phone' | 'side';
-  /** The width of the threads; 0 where they are in a drawer. */
-  readonly side: number;
-  /** The side of the board, always a multiple of 8. */
-  readonly board: number;
-  /** The width of the sheet itself. */
-  readonly sheet: number;
-  /** The sheet has room for the moves beside the talk. */
-  readonly two: boolean;
-  /** The rows around the board are lower. */
-  readonly low: boolean;
-  /** The height kept free for Stockfish's lines, so that the board does not move when they come. */
-  readonly lines: number;
+export interface Rect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+/** `away` is pushed off the table: the place is where it has gone, past the edge of the window. */
+export interface Place extends Rect {
+  readonly away?: true;
 }
 
-export interface Moment {
-  /** What a phone's keyboard leaves to see; null while there is none. */
+export type SheetName = 'talk' | 'score' | 'list';
+export type SideOf = 'l' | 'r';
+
+/** What a hand has moved. Null is the best width or height for this window. */
+export interface Moved {
+  readonly talk: { readonly open: boolean; readonly side: SideOf; readonly w: number | null };
+  readonly score: { readonly open: boolean; readonly side: SideOf; readonly w: number | null; readonly h: number | null };
+  /** Null lies there on a wide window, and nowhere else. */
+  readonly list: { readonly open: boolean | null; readonly w: number | null };
+  /** Which of the two is on top where they lie on one side. */
+  readonly first: 'talk' | 'score';
+  /** The one that was opened last, which has its place where there is none for all. */
+  readonly newest: SheetName;
+}
+
+export const UNMOVED: Moved = {
+  talk: { open: true, side: 'r', w: null },
+  score: { open: true, side: 'l', w: null, h: null },
+  list: { open: null, w: null },
+  first: 'score',
+  newest: 'talk',
+};
+
+export interface Frame {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** What there is to lie on the table. */
+export interface Lying {
+  /** A page of the library is open, with a board of its own or without. */
+  readonly page?: 'board' | 'none' | null;
+  /** Two sides play on the board, and have names. */
+  readonly names?: boolean;
+  /** A second board lies beside it. */
+  readonly two?: boolean;
+  /** The sheet of a phone is pulled up. */
+  readonly up?: boolean;
+  /** The list of a phone is open. It is only there while something is looked for in it. */
+  readonly list?: boolean;
+  /** The height that the keyboard of a phone leaves; null while there is none. */
   readonly typing?: number | null;
-  /** The first visit, which has no threads. */
-  readonly first?: boolean;
-  /** How many of Stockfish's lines stand over the strip. */
-  readonly over?: number;
 }
 
-const squares = (room: number) => 8 * Math.floor(Math.max(160, room) / 8);
+/** `side` is a phone that lies on its side: the board at the left, and the sheet and the pill beside it. */
+export type Hold = 'table' | 'phone' | 'side';
 
-export function layoutOf(width: number, height: number, { typing = null, first = false, over = 0 }: Moment = {}): Layout {
-  const lines = over * LINE;
-  if (width <= PHONE_MAX_WIDTH) {
-    const phone = { side: 0, sheet: width, two: false, lines } as const;
-    if (typing !== null) return { ...phone, kind: 'phone', board: squares(Math.min(width - 6, typing - 176)), low: true, lines: 0 };
-    if (height <= SIDEWAYS_MAX_HEIGHT && width > height) {
-      const board = squares(height - 12);
-      return { ...phone, kind: 'side', board, sheet: width - board - 20 - MARGIN, low: true };
-    }
-    const low = height <= SMALL_MAX_HEIGHT;
-    // The talk gives up some of its room for that, because it can be pulled up over the board.
-    const least = height >= EASY_HEIGHT && lines === 0 ? EASY_BOARD : LEAST_BOARD;
-    return { ...phone, kind: 'phone', board: first && height <= FIRST_MAX_HEIGHT ? 224 : squares(Math.min(width - 6, Math.max(height - 416 - lines, least))), low };
+/** A grip lies between two things and is pulled; a tongue looks out from under the edge where a sheet was put away. */
+export type Thing =
+  | 'board' | 'beside' | 'pill' | 'leaf' | SheetName
+  | 'gripTalk' | 'gripScore' | 'gripList'
+  | 'tongueTalk' | 'tongueScore';
+
+export interface Plan {
+  /** The window it is for. */
+  readonly frame: Frame;
+  readonly hold: Hold;
+  /** The side of the board: a multiple of 8. */
+  readonly size: number;
+  /** The names of the two sides stand over and under the board. */
+  readonly names: boolean;
+  /** The scoresheet and the talk lie on one side, one over the other. */
+  readonly stacked: boolean;
+  /** Null is not there at all. */
+  readonly things: Readonly<Record<Thing, Place | null>>;
+}
+
+// ---------- the numbers ----------
+
+/** Room at the far edge for the boards that hang there, and at the foot for the pill. */
+export const TOP = 44;
+const FOOT = 78;
+/** The front edge of the board, with its letters. */
+export const EDGE = 18;
+/** Between two things, and to the edge of the window. The numbers of the ranks stand in it. */
+export const GAP = 20;
+export const PILL = 52;
+/** A sheet on the table ends this far over the foot of the window. */
+const UNDER = 20;
+/** The names over and under the board. */
+export const NAMES = 34;
+/** Between two sheets on one side. */
+const BETWEEN = 14;
+
+/** The least a board has on a window that is wide enough for a sheet beside it. */
+const LEAST_BOARD = 400;
+/** From this width the list lies there from the beginning. */
+const LIST_FROM = 1700;
+/** Up to this height a phone lies on its side, and up to this width it is one. */
+const SIDEWAYS_HEIGHT = 480;
+const SIDEWAYS_WIDTH = 960;
+/** Narrower than this is a phone, and up to the second number a tablet that is held upright is used like one. */
+const PHONE_WIDTH = 700;
+const UPRIGHT_WIDTH = 1100;
+
+/** How wide a hand can make each sheet, how wide it is by itself, and how high the scoresheet over the talk. */
+export const TALK = { least: 300, most: 760, share: 0.278, from: 340, to: 520, easy: 400 } as const;
+export const SCORE = { least: 168, most: 420, from: 176, to: 280, share: 0.42, low: 150, talk: 220 } as const;
+export const LIST = { least: 220, most: 400, w: 272 } as const;
+
+const PHONE = {
+  /** The boards that hang there, and the room of a name. */
+  top: 36,
+  name: 36,
+  margin: 10,
+  /** The talk under the board, so that three lines of it are in sight over the pill. */
+  talk: 112,
+  /** A tablet has this share of its height for it. */
+  share: 0.3,
+  /** The board while the sheet is pulled up. */
+  small: 200,
+  smallOnTablet: 320,
+  /** The least that the scoresheet has beside that. */
+  beside: 132,
+  /** The least that the talk has while the keyboard is up. */
+  typed: 150,
+  /** The board on a page. */
+  onPage: 104,
+} as const;
+
+export const clamp = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
+/** Eight whole squares. */
+export const squares = (room: number) => 8 * Math.floor(Math.max(0, room) / 8);
+
+const NOTHING: Plan['things'] = {
+  board: null, beside: null, pill: null, leaf: null, talk: null, score: null, list: null,
+  gripTalk: null, gripScore: null, gripList: null, tongueTalk: null, tongueScore: null,
+};
+
+/** The same thing pushed over the edge of the window on its side. */
+const off = ({ y, w, h }: Rect, side: SideOf, width: number): Place => ({ x: side === 'l' ? -w - 40 : width + 40, y, w, h, away: true });
+
+export function holdOf({ width, height }: Frame): Hold {
+  if (height <= SIDEWAYS_HEIGHT && width > height && width <= SIDEWAYS_WIDTH) return 'side';
+  return width < PHONE_WIDTH || (width <= UPRIGHT_WIDTH && height > width) ? 'phone' : 'table';
+}
+
+export function planOf(frame: Frame, lying: Lying = {}, moved: Moved = UNMOVED): Plan {
+  switch (holdOf(frame)) {
+    case 'phone':
+      return onPhone(frame, lying, moved);
+    case 'side':
+      return onItsSide(frame, lying);
+    case 'table':
+      return onTable(frame, lying, moved);
   }
-  const low = height <= LOW_MAX_HEIGHT;
-  const around = (low ? 184 : 228) + lines;
-  if (width <= RAIL_MAX_WIDTH) {
-    const side = 64;
-    const air = 48;
-    const board = squares(Math.min(height - around, width - side - TALK_LEAST - air));
-    const talk = Math.min(TALK, Math.max(TALK_LEAST, width - side - air - board));
-    return { kind: 'rail', side, board, sheet: talk - MARGIN, two: false, low, lines };
+}
+
+// ---------- the table ----------
+
+export const listOpen = ({ list }: Moved, { width }: Frame): boolean => list.open ?? width >= LIST_FROM;
+
+function onTable(frame: Frame, lying: Lying, moved: Moved): Plan {
+  const open = { talk: moved.talk.open, score: moved.score.open, list: listOpen(moved, frame) };
+  const names = (['talk', 'score', 'list'] as const).filter((name) => open[name]);
+  // The newest has its place first, and each of the others as long as the board keeps its own.
+  const wanted = [...names].sort((a, b) => Number(b === moved.newest) - Number(a === moved.newest));
+  let lie: readonly SheetName[] = [];
+  let plan = sit(frame, lying, moved, lie);
+  const least = Math.min(LEAST_BOARD, plan.size);
+  for (const name of wanted) {
+    const next = sit(frame, lying, moved, [...lie, name]);
+    if (next.size < least && lie.length > 0) continue;
+    lie = [...lie, name];
+    plan = next;
   }
-  const roomy = width >= ROOMY_WIDTH;
-  const side = low ? 240 : roomy ? 272 : 256;
-  const air = 64;
-  const board = squares(Math.min(height - around, width - side - TALK - air));
-  const sheet = (roomy ? width - side - board - air : TALK) - MARGIN;
-  return { kind: 'wide', side, board, sheet, two: sheet >= TWO_COLUMNS, low, lines };
+  return lying.page ? withLeaf(frame, plan, moved) : plan;
+}
+
+function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]): Plan {
+  const { width: W, height: H } = frame;
+  const [talk, score, list] = (['talk', 'score', 'list'] as const).map((name) => lie.includes(name)) as [boolean, boolean, boolean];
+  // The names stand on the scoresheet, and without it at the board.
+  const names = Boolean(lying.names) && !score;
+  const head = names ? NAMES : 0;
+  const tallest = squares(H - TOP - FOOT - EDGE - 2 * head);
+  const two = Boolean(lying.two);
+  const between = two ? GAP + 8 : 0;
+  const count = two ? 2 : 1;
+
+  const lw = clamp(moved.list.w ?? LIST.w, LIST.least, LIST.most);
+  const listed = list ? lw + GAP : 0;
+  const room = W - 2 * GAP - listed;
+  const sizeWith = (cols: number) => Math.min(tallest, squares((room - cols - between) / count));
+
+  const own = moved.talk.w === null ? clamp(Math.round(W * TALK.share), TALK.from, TALK.to) : moved.talk.w;
+  let tw = clamp(own, TALK.least, Math.max(TALK.least, Math.min(TALK.most, room - GAP - LEAST_BOARD)));
+  // What is left for the scoresheet beside the largest board. A talk that nobody has pulled gives some of its own.
+  let left = room - tallest * count - between - (talk ? tw + GAP : 0) - GAP;
+  if (talk && moved.talk.w === null && left < SCORE.from && left + tw - TALK.easy >= SCORE.from) {
+    tw -= SCORE.from - left;
+    left = SCORE.from;
+  }
+  const beside = moved.score.w === null ? clamp(left, SCORE.from, SCORE.to) : clamp(moved.score.w, SCORE.least, SCORE.most);
+  const both = talk && score;
+  const stacked = both && (moved.score.side === moved.talk.side || (moved.score.w === null && left < SCORE.from) || sizeWith(tw + GAP + beside + GAP) < Math.min(LEAST_BOARD, tallest));
+
+  const col = { l: 0, r: 0 };
+  if (talk) col[moved.talk.side] = tw;
+  const sideOfScore = stacked ? moved.talk.side : moved.score.side;
+  if (score && !stacked) col[sideOfScore] = beside;
+  const cols = (col.l ? col.l + GAP : 0) + (col.r ? col.r + GAP : 0);
+  const b = Math.max(160, sizeWith(cols));
+
+  const boards = b * count + between;
+  const x0 = Math.max(GAP, Math.round((W - listed - cols - boards) / 2));
+  const xl = x0 + listed;
+  const bx = xl + (col.l ? col.l + GAP : 0);
+  const by = TOP + head + Math.max(0, Math.round((tallest - b) / 2));
+  const xr = bx + boards + GAP;
+  const x = { l: xl, r: xr };
+  const h = H - UNDER - TOP;
+  const sh = clamp(moved.score.h ?? Math.round(h * SCORE.share), SCORE.low, Math.max(SCORE.low, h - SCORE.talk));
+  const over = moved.first === 'score';
+
+  const talkAt: Rect = { x: x[moved.talk.side], y: stacked && over ? TOP + sh + BETWEEN : TOP, w: tw, h: stacked ? h - sh - BETWEEN : h };
+  const scoreAt: Rect = stacked ? { x: x[sideOfScore], y: over ? TOP : TOP + h - sh, w: tw, h: sh } : { x: x[sideOfScore], y: by, w: beside, h: b + EDGE };
+  const listAt: Rect = { x: x0, y: TOP, w: lw, h };
+  const talkPlace = talk ? talkAt : off(talkAt, moved.talk.side, W);
+  const scorePlace = score ? scoreAt : off(scoreAt, moved.score.side, W);
+
+  // The pill stands under the middle of the board, or of the two, and can be as wide as they are.
+  const span = clamp(boards, LEAST_BOARD, 640);
+  const along = (at: Rect, side: SideOf): Rect => ({ x: side === 'l' ? at.x + at.w : at.x - GAP, y: by, w: GAP, h: b });
+  const tongue = (side: SideOf, y: number): Rect => ({ x: side === 'l' ? 0 : W - 14, y, w: 14, h: 132 });
+  return {
+    frame,
+    hold: 'table',
+    size: b,
+    names,
+    stacked,
+    things: {
+      ...NOTHING,
+      board: { x: bx, y: by, w: b, h: b + EDGE },
+      beside: two ? { x: bx + b + between, y: by, w: b, h: b + EDGE } : null,
+      talk: talkPlace,
+      score: scorePlace,
+      list: list ? listAt : off(listAt, 'l', W),
+      pill: { x: Math.round(bx + boards / 2 - span / 2), y: H - 12 - PILL, w: span, h: PILL },
+      gripTalk: talk ? along(talkAt, moved.talk.side) : null,
+      gripScore: !score ? null : stacked ? { x: scoreAt.x, y: over ? scoreAt.y + sh : scoreAt.y - BETWEEN, w: tw, h: BETWEEN } : along(scoreAt, sideOfScore),
+      gripList: list ? { ...along(listAt, 'l'), y: TOP, h } : null,
+      tongueTalk: talk ? null : tongue(moved.talk.side, TOP + 60),
+      tongueScore: score ? null : tongue(moved.score.side, TOP + 220),
+    },
+  };
+}
+
+/** A page lies over everything but the list, with the board on it at the left. */
+function withLeaf({ width: W, height: H }: Frame, plan: Plan, moved: Moved): Plan {
+  const { list, talk, score } = plan.things;
+  const from = list && !list.away ? list.x + list.w + GAP : GAP;
+  const w = Math.min(W - GAP - from, 1640);
+  const leaf: Rect = { x: from === GAP ? Math.round((W - w) / 2) : from, y: TOP, w, h: H - TOP - 12 };
+  const b = Math.max(160, squares(Math.min(leaf.h - 68 - 26 - EDGE - 172, w * 0.385)));
+  const span = clamp(b, 300, 560);
+  const board: Rect = { x: leaf.x + 26, y: TOP + 26, w: b, h: b + EDGE };
+  return {
+    ...plan,
+    size: b,
+    names: false,
+    things: {
+      ...NOTHING,
+      board,
+      leaf,
+      list,
+      gripList: plan.things.gripList,
+      talk: talk && off(talk, moved.talk.side, W),
+      score: score && off(score, plan.stacked ? moved.talk.side : moved.score.side, W),
+      pill: { x: Math.round(board.x + (b - span) / 2), y: H - 12 - PILL - 6, w: span, h: PILL },
+    },
+  };
+}
+
+// ---------- in a hand ----------
+
+function onPhone(frame: Frame, { page = null, names = false, up = false, list = false, typing = null }: Lying, moved: Moved): Plan {
+  const { width: W, height: full } = frame;
+  const H = typing ?? full;
+  const tablet = W >= PHONE_WIDTH;
+  const { top, name, margin } = PHONE;
+  const raised = up || typing !== null;
+  const wide = Math.min(W - 2 * margin, 640);
+  const pill: Place = { x: Math.round((W - wide) / 2), y: H - margin - PILL, w: wide, h: PILL };
+  const listAt: Rect = { x: 0, y: top, w: Math.min(W, 420), h: H - top };
+  const common = {
+    ...NOTHING,
+    list: list ? listAt : off(listAt, 'l', W),
+    // The keyboard takes the foot of the window, and the text box is over it.
+    pill: typing === null ? pill : { ...pill, y: full + 40, away: true as const },
+  };
+
+  if (page) {
+    const b = tablet ? 240 : PHONE.onPage;
+    const at: Rect = { x: W - 16 - b, y: top + 16, w: b, h: b + EDGE };
+    return {
+      frame,
+      hold: 'phone',
+      size: b,
+      names: false,
+      stacked: false,
+      things: { ...common, board: page === 'board' && typing === null ? at : off(at, 'r', W), leaf: { x: 0, y: top, w: W, h: H - top }, talk: { x: 0, y: full + 30, w: W, h: H - top, away: true }, score: null },
+    };
+  }
+
+  // A tablet has room for the scoresheet beside the board. A phone has it there only while the board is small.
+  const scored = tablet ? moved.score.open : raised;
+  const beside = tablet && scored ? SCORE.least + GAP : 0;
+  const named = names && !raised && !scored;
+  const head = named ? name : 8;
+  const least = tablet ? Math.round(H * PHONE.share) : PHONE.talk;
+  const low = squares(Math.min(W - (tablet ? 2 * GAP : 0) - beside, Math.max(240, H - top - head - EDGE - (named ? 40 : 12) - least - PILL - 2 * margin)));
+  // On the narrowest phone the scoresheet beside it still has room for a move of each side.
+  const most = tablet ? PHONE.smallOnTablet : Math.min(PHONE.small, H * 0.36, W - 36 - PHONE.beside);
+  const small = squares(typing === null ? most : Math.min(most, H - top - EDGE - 14 - PHONE.typed));
+  // Too little is left under a keyboard for a board and words, and the words are what is written about.
+  const gone = raised && small < 96;
+  const b = raised ? Math.max(96, small) : low;
+  const y = gone ? 8 : raised ? top + 2 : top + head;
+  const x = raised ? (tablet ? GAP : 12) : tablet ? (scored ? GAP : Math.round((W - b) / 2)) : Math.round((W - b) / 2);
+  const board: Rect = { x, y, w: b, h: b + EDGE };
+  const under = gone ? 8 : y + b + EDGE + (raised ? 12 : named ? 40 : 12);
+  const right = x + b + (tablet ? GAP : 12);
+  const score: Rect = { x: right, y, w: Math.max(PHONE.beside, W - right - (tablet ? GAP : 12)), h: b + EDGE };
+  return {
+    frame,
+    hold: 'phone',
+    size: b,
+    names: named,
+    stacked: false,
+    things: {
+      ...common,
+      board: gone ? off(board, 'l', W) : board,
+      talk: { x: 0, y: under, w: W, h: H - under },
+      score: scored && !gone ? score : off(score, 'r', W),
+    },
+  };
+}
+
+function onItsSide(frame: Frame, { page = null, list = false, typing = null }: Lying): Plan {
+  const { width: W, height: full } = frame;
+  const H = typing ?? full;
+  const edge = 8;
+  const b = squares(full - 2 * edge - EDGE);
+  const listAt: Rect = { x: 0, y: 0, w: 360, h: H };
+  const common = { ...NOTHING, list: list ? listAt : off(listAt, 'l', W) };
+  if (page) {
+    const small = squares(Math.min(full - 2 * edge - EDGE - PILL - 12, W * 0.36));
+    return {
+      frame,
+      hold: 'side',
+      size: small,
+      names: false,
+      stacked: false,
+      things: { ...common, leaf: { x: 0, y: 0, w: W, h: H }, board: { x: 12, y: edge, w: small, h: small + EDGE }, pill: { x: 12, y: full - edge - PILL, w: small, h: PILL } },
+    };
+  }
+  const x = 12 + b + 12;
+  const w = W - x - edge;
+  const pill: Rect = { x, y: full - edge - PILL, w, h: PILL };
+  const talk: Rect = { x, y: edge, w, h: typing === null ? pill.y - 2 * edge : H - 2 * edge };
+  return {
+    frame,
+    hold: 'side',
+    size: b,
+    names: false,
+    stacked: false,
+    things: { ...common, board: { x: 12, y: edge, w: b, h: b + EDGE }, talk, pill: typing === null ? pill : { ...pill, y: full + 40, away: true } },
+  };
+}
+
+// ---------- between two plans ----------
+
+/** On the way from one plan to another, as while a finger pulls: 0 is the first and 1 the second. */
+export function between(a: Rect, b: Rect, share: number): Rect {
+  const at = (from: number, to: number) => from + (to - from) * share;
+  return { x: at(a.x, b.x), y: at(a.y, b.y), w: at(a.w, b.w), h: at(a.h, b.h) };
+}
+
+// ---------- before there is an app ----------
+
+/** Up to this height the first visit has a smaller board on a phone, so that all four answers are seen. `first.css` has the same. */
+const FIRST_LOW = 720;
+/** The name over the board, and the line under it. */
+const FIRST_NAME = 48;
+const FIRST_UNDER = 34;
+/** What a question with its field needs over the keyboard of a phone, and the edge of the board with it. */
+const FIRST_TYPED = 368;
+
+/** The page of a first visit and of signing in: a board, a line under it, and one sheet with a question. */
+export function planAlone(frame: Frame, typing: number | null = null): Plan {
+  const { width: W, height: full } = frame;
+  const hold = holdOf(frame);
+  const alone = (size: number, x: number, y: number, talk: Rect): Plan => ({ frame, hold, size, names: false, stacked: false, things: { ...NOTHING, board: { x, y, w: size, h: size + EDGE }, talk } });
+  if (hold === 'table') {
+    const tw = clamp(Math.round(W * 0.34), TALK.from, 560);
+    const tallest = squares(full - TOP - GAP - EDGE - FIRST_UNDER);
+    const b = Math.min(tallest, squares(W - 3 * GAP - tw));
+    const x = Math.round((W - b - GAP - tw) / 2);
+    const y = TOP + Math.round((tallest - b) / 2);
+    return alone(b, x, y, { x: x + b + GAP, y: TOP, w: tw, h: full - TOP - GAP });
+  }
+  if (hold === 'side') {
+    const b = squares(full - 16 - EDGE);
+    const x = 12 + b + 12;
+    return alone(b, 12, 8, { x, y: 8, w: W - x - 8, h: (typing ?? full) - 16 });
+  }
+  const H = typing ?? full;
+  const line = typing !== null || full <= FIRST_LOW ? 8 : FIRST_UNDER;
+  const low = typing !== null ? H - FIRST_TYPED : full <= FIRST_LOW ? 224 : Math.max(280, full - 416);
+  const b = Math.max(96, squares(Math.min(W, low)));
+  const y = typing !== null ? 8 : FIRST_NAME;
+  const under = y + b + EDGE + line;
+  return alone(b, Math.round((W - b) / 2), y, { x: 0, y: under, w: W, h: H - under });
 }

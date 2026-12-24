@@ -1,0 +1,48 @@
+// One side of the game on the board: its colour and name, its clock, what it has taken and by how much it is ahead. It
+// stands on the scoresheet, and over and under the board where that is put away.
+import type { Color } from '@/api/types';
+
+import { useAppearance } from '../appearance';
+import { useAiGame, useReview } from '../drive/data';
+import { shownFen } from '../store/line';
+import { isGame, playFen } from '../store/play';
+import { useBoard } from '../store/workspace';
+import { SideSquare } from '../ui';
+import { pieceUrl } from './pieces';
+import { Time } from './play/Clocks';
+import { aheadBy, namesOf, takenBy, takenWords } from './sides';
+
+export function SideLine({ side }: { readonly side: Color }) {
+  const board = useBoard();
+  const { data: review } = useReview(board);
+  const { data: ai } = useAiGame(board);
+  const { subject, line } = board;
+  const name = namesOf(board, { review, ai })[side];
+  const clock = subject.kind === 'play' && isGame(board) ? subject.clock : null;
+  return (
+    <div className="side-line">
+      <SideSquare color={side} />
+      <b className="clip">{name}</b>
+      {clock ? <Time clock={clock} side={side} fen={playFen(board)} /> : null}
+      <Taken side={side} start={line.start} now={shownFen(board)} />
+    </div>
+  );
+}
+
+function Taken({ side, start, now }: { readonly side: Color; readonly start: string; readonly now: string }) {
+  const { pieces } = useAppearance();
+  const taken = takenBy(side, start, now);
+  const ahead = aheadBy(side, now);
+  const words = takenWords(taken, ahead);
+  return (
+    <>
+      <span className="taken" aria-hidden>
+        {taken.map((code, index) => (
+          <img key={index} className={index > 0 && taken[index - 1] !== code ? 'apart' : undefined} src={pieceUrl(pieces, code)} alt="" draggable={false} />
+        ))}
+      </span>
+      <span className="ahead" aria-hidden>{ahead > 0 ? `+${ahead}` : ''}</span>
+      {words ? <span className="sr-only">{words}</span> : null}
+    </>
+  );
+}

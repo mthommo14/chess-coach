@@ -1,0 +1,157 @@
+/* The pill at the foot of the table (shell/Pill.tsx). Its place is as wide as the board, and it stands in the middle of it. */
+
+.pill-place {
+  display: flex;
+  justify-content: center;
+  container-type: inline-size;
+  pointer-events: none;
+}
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: min(100%, 400px);
+  max-width: 100%;
+  height: 52px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-pill);
+  font: var(--t-ui);
+  pointer-events: auto;
+}
+.pill > * {
+  flex: none;
+}
+/* The menu at one end, the last thing at the other, and the board's own buttons in the middle. */
+.pill > .menu-of {
+  margin-right: auto;
+}
+.pill > :last-child {
+  margin-left: auto;
+}
+.pill > .ib {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+}
+.pill > .ib:not(.main) {
+  color: var(--ink);
+}
+.pill > .ib.main {
+  margin: 0 2px;
+}
+.pill > .btn {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+}
+.pill > .btn[aria-disabled='true'] {
+  opacity: 0.4;
+}
+.pill > .btn:is(.quiet, .bare) {
+  background: none;
+  color: var(--ink);
+}
+
+/* ---------- what goes on, between the steps ---------- */
+
+.pill > .told {
+  display: flex;
+  flex: 0 1 auto;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 10px;
+}
+/* As wide as nearly any move, so that the steps beside it stay where they are. */
+.pill > .told.move {
+  flex: none;
+  min-width: 96px;
+  padding: 0;
+  font-weight: 600;
+}
+.told.bad {
+  color: var(--red);
+}
+
+/* A finger has no right button, so there is a pencil where there is room for it. In use it can always be put away. */
+.pill > .pencil:not([aria-pressed='true']) {
+  display: none;
+}
+@media (pointer: coarse) {
+  @container (min-width: 440px) {
+    .pill > .pencil:not([aria-pressed='true']) {
+      display: grid;
+    }
+  }
+}
+
+/* Too narrow for words on every button: those with a sign show only that, and what goes on next keeps its words. */
+@container (max-width: 560px) {
+  .pill > .far,
+  .pill.has-steps:has(> .to-board) > .turn {
+    display: none;
+  }
+  .pill:has(> .to-board) > .btn:not(.ink):has(> .icon:first-child) {
+    width: 44px;
+    padding: 0;
+  }
+  .pill:has(> .to-board) > .btn:not(.ink):has(> .icon:first-child) > span {
+    display: none;
+  }
+}
+@container (max-width: 440px) {
+  .pill {
+    width: 100%;
+    min-width: 0;
+  }
+  .pill > .btn {
+    padding: 0 14px;
+  }
+  .pill > .btn:not(.ink):has(> .icon:first-child) {
+    width: 44px;
+    padding: 0;
+  }
+  .pill > .btn:not(.ink):has(> .icon:first-child) > span,
+  .pill > .btn.ink > .icon,
+  .pill kbd {
+    display: none;
+  }
+  .pill > .told.move {
+    min-width: 80px;
+  }
+  /* The menu of the text box can turn the board too. */
+  .pill.has-steps > .turn,
+  .pill.has-next.has-steps > .to-ask {
+    display: none;
+  }
+}
+@container (max-width: 330px) {
+  .pill {
+    gap: 0;
+  }
+  .pill > .ib {
+    width: 38px;
+    border-radius: 19px;
+  }
+  .pill > .ib.main {
+    height: 38px;
+  }
+  .pill > .told.move {
+    min-width: 72px;
+    margin-left: 4px;
+  }
+}
+
+/* ---------- the word over it ---------- */
+
+.pill-place > .toaster {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: 0;
+  display: flex;
+  justify-content: center;
+}
+.pill-place .toast {
+  pointer-events: auto;
+}

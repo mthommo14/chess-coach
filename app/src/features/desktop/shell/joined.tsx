@@ -1,0 +1,94 @@
+// The rail and the list, joined to the threads. Each is a part of its own, so that what changes in one of them, or on the
+// board, does not draw the whole table again.
+import { useAppearance, wornColor } from '../appearance';
+import { newGame, setUp } from '../board/play/open';
+import { addBoard, closeBoard, deleteThread, openThread, pasteBoard, renameBoard, renameThread, showBoard, visit } from '../drive/actions';
+import { useAiGames, usePlayer, useRows, useTraining } from '../drive/data';
+import type { LibraryView } from '../store/model';
+import { boardNames, rowsOf, tabNames } from '../store/names';
+import { usePick, usePickSame } from '../store/pick';
+import { isUnsolved } from '../store/subjects';
+import { activeThread, boardOnShow, isLooking, placeOf } from '../store/threads';
+import { useBoard } from '../store/workspace';
+import { alongOf } from '../take/away';
+import type { ThreadColor } from '../threads';
+import { sidePlaces } from './places';
+import { Rail } from './Rail';
+import { Side } from './Side';
+import { thing } from './table/things';
+
+/** The places of the library with what is known of each. */
+export function usePlaces() {
+  const { data: player } = usePlayer();
+  const { data: aiGames } = useAiGames();
+  const { data: training } = useTraining();
+  return sidePlaces({ name: player ? player.name || player.username : null, games: player?.games ?? null, due: training?.again.due ?? null, live: Boolean(aiGames?.running) });
+}
+
+export function ThreadRail({ width, phone, worn, onNew, onAll }: { readonly width: number; readonly phone: boolean; readonly worn: ThreadColor; readonly onNew: () => void; readonly onAll: () => void }) {
+  const look = useAppearance();
+  const looking = usePick(isLooking);
+  const active = usePick((space) => boardOnShow(space).id);
+  const canCopy = usePick((space) => !isUnsolved(boardOnShow(space)));
+  const boards = usePickSame((space) => {
+    const place = placeOf(space);
+    // A page shows one board, and only where it has more of them is there something to choose.
+    if (space.library && place.boards.length < 2) return [];
+    const names = space.library ? boardNames(place.boards) : tabNames(activeThread(space));
+    return place.boards.map(({ id }, index) => ({ id, name: names[index]! }));
+  });
+  const threads = usePickSame((space) =>
+    rowsOf(space)
+      // Over a page the open thread hangs there too, as the way back to it.
+      .filter(({ id }) => space.library !== null || id !== space.active)
+      .slice(0, 12)
+      .map(({ id, title, about, state, color }) => ({ id, title, about, state, color })),
+  );
+  return (
+    <Rail
+      width={width}
+      phone={phone}
+      color={worn}
+      boards={boards}
+      active={active}
+      edit={looking ? undefined : { onRename: renameBoard, onClose: closeBoard, onAdd: addBoard, canCopy, onPaste: pasteBoard, onGame: () => newGame(), onSetUp: setUp }}
+      threads={threads.map((one) => ({ ...one, color: wornColor(look, one.color) }))}
+      onBoard={showBoard}
+      onThread={openThread}
+      onNew={onNew}
+      onAll={onAll}
+    />
+  );
+}
+
+/** `onGone` is said when something in it leads away, for a phone, where it lies over everything. */
+export function ThreadList({ away, onSearch, onNew, onAway, onGone }: { readonly away: boolean; readonly onSearch: () => void; readonly onNew: () => void; readonly onAway: () => void; readonly onGone: () => void }) {
+  const look = useAppearance();
+  const rows = useRows();
+  const places = usePlaces();
+  const library = usePick((space) => space.library);
+  const open = usePick((space) => space.active);
+  const along = alongOf(useBoard());
+  const andGo = <T extends readonly unknown[]>(what: (...of: T) => void) => (...of: T) => {
+    onGone();
+    what(...of);
+  };
+  return (
+    <Side<LibraryView>
+      ref={thing('list')}
+      away={away}
+      threads={rows.map(({ mini, ...row }) => ({ ...row, color: wornColor(look, row.color), fen: mini.fen, flip: mini.orientation === 'black' }))}
+      open={library ? null : open}
+      places={places}
+      place={library}
+      along={along}
+      onOpen={andGo(openThread)}
+      onRename={renameThread}
+      onDelete={deleteThread}
+      onPlace={andGo((view: LibraryView) => visit(view))}
+      onSearch={andGo(onSearch)}
+      onNew={andGo(onNew)}
+      onAway={onAway}
+    />
+  );
+}

@@ -1,0 +1,115 @@
+/* The boards that hang from the far edge of the table (shell/Rail.tsx). Only their lips are seen, each in its wood. */
+
+.rail {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  height: 30px;
+  padding: 0 20px;
+}
+.cards {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.cards[role='tablist'] {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.card {
+  position: relative;
+  display: flex;
+  flex: 0 1 136px;
+  align-items: center;
+  gap: 6px;
+  width: 136px;
+  min-width: 72px;
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 0 0 7px 7px;
+  background: var(--lip);
+  color: var(--on-lip);
+  font: var(--t-small);
+  font-weight: 560;
+}
+/* Its own board lies on the table, so it hangs there turned over, in the light wood. */
+.card.on {
+  background: var(--sq-light);
+  color: var(--black-side);
+}
+.card:focus-visible {
+  outline-offset: -3px;
+}
+.card.on:focus-visible {
+  outline-color: var(--black-side);
+}
+.card > .calls {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lamp);
+}
+.card > .rename {
+  height: 21px;
+  margin: 0 -6px;
+  font: inherit;
+}
+.rail > .ib {
+  width: 30px;
+  height: 28px;
+  border-radius: 0 0 8px 8px;
+}
+.all-boards {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 10px;
+  margin-right: -10px;
+  border-radius: 0 0 8px 8px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+@media (hover: hover) {
+  .card:not(.on):hover {
+    background: color-mix(in oklab, var(--lip) 86%, #fff);
+  }
+  .all-boards:hover {
+    background: var(--press);
+    color: var(--ink);
+  }
+}
+
+/* ---------- a phone ---------- */
+
+.app[data-hold='phone'] > .rail {
+  height: 36px;
+  padding: 0 8px;
+}
+.app[data-hold='phone'] .card {
+  flex-basis: 148px;
+  width: 148px;
+  min-width: 88px;
+}
+.app[data-hold='phone'] > .rail > :is(.ib, .all-boards) {
+  position: relative;
+  width: 40px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  justify-content: center;
+}
+/* More of it for a finger than can be seen. */
+.app[data-hold='phone'] > .rail > :is(.ib, .all-boards)::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 -8px;
+}
+.app[data-hold='phone'] .all-boards > span {
+  display: none;
+}

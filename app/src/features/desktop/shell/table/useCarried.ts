@@ -1,0 +1,47 @@
+// A sheet that is taken by its head and carried: to the other side of the board, over or under the other sheet, or over the
+// edge of the window. It is in the hand, and everything else makes room for where it would lie.
+import type { Moved } from '../../geometry';
+import { kept, withSheet } from './kept';
+import { carried, isOverTheEdge } from './moving';
+import { DOWN_MS, QUICK } from './pace';
+import { table } from './things';
+import { usePulled } from './usePulled';
+
+/** A press is never quite still, and a head is pressed twice to name a thread. */
+const STILL = 6;
+
+const isSameLie = (a: Moved, b: Moved) => a.first === b.first && a.talk.side === b.talk.side && a.score.side === b.score.side && a.talk.open === b.talk.open && a.score.open === b.score.open;
+
+export function useCarried(name: 'talk' | 'score') {
+  return usePulled(
+    () => {
+      const plan = table.plan();
+      const from = plan?.things[name];
+      const mover = table.mover(name);
+      if (!plan || !from || !mover || plan.hold !== 'table') return null;
+      const { board, beside } = plan.things;
+      const left = board?.x ?? 0;
+      const last = beside ?? board;
+      const middle = (left + (last ? last.x + last.w : plan.frame.width)) / 2;
+      const before = kept.get();
+      let now = before;
+      return {
+        cursor: 'grabbing',
+        to: (by, at) => {
+          mover.hold(from.x + by.x, from.y + by.y);
+          const next = isOverTheEdge(at.x, plan.frame) ? withSheet(before, name, false) : carried(name, at, middle, plan, before);
+          if (isSameLie(next, now)) return true;
+          now = next;
+          const draft = table.draft(now);
+          if (draft) table.lay(draft, false);
+          return true;
+        },
+        end: (done) => {
+          table.release(() => done && !isSameLie(now, before) && kept.set(now));
+          mover.drop(DOWN_MS, QUICK);
+        },
+      };
+    },
+    { after: STILL, on: (target) => target.closest('button, input, .menu') === null },
+  );
+}

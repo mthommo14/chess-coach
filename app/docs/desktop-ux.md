@@ -6,11 +6,36 @@ Where the code and this page disagree, one of them has a mistake.
 
 ## Five decisions
 
-1. **Three places that never move**: the threads on the left, the board in the middle, the sheet on the right.
+1. **One table, with the board on it.** The scoresheet and the coach's sheet lie beside the board, where the player wants them, and the board makes the best of the room that is left.
 2. **The board is the coloured thing.** Each thread has a wood, and its boards are made of it. Nothing around the board has a colour like it.
 3. **The coach is a conversation with one text box**, and that box is on every screen, the library included.
 4. **A move is a thing you can press**, wherever it is written, and it is written with little pieces as in a chess book.
 5. **No lines round things**: a thing is told from what it lies on by its colour and its shadow.
+
+## What lies on the table
+
+| Thing | What it is | Code |
+|---|---|---|
+| The board | With its front edge, which has the letters and, laid into it, who is better | `board/Stage.tsx`, `board/Edge.tsx` |
+| The scoresheet | The yellow copy: the two sides, the moves between them, Stockfish, and how the game went | `coach/Scoresheet.tsx` |
+| The coach's sheet | White paper: the talk and the text box | `coach/Coach.tsx` |
+| The rail | The boards of the thread and the threads used last, hanging from the far edge | `shell/Rail.tsx` |
+| The pill | The one bar, under the board: the menu, the board's buttons with the move between them, and at its end the one thing to do next | `shell/Pill.tsx` |
+| The list | Every thread and the places of the library | `shell/Side.tsx` |
+| The leaf | A page of the library, over the two sheets | `shell/Leaf.tsx` |
+
+- The scoresheet and the coach's sheet are carried by their heads, to the other side of the board or over and under each other.
+  Everything else makes room while the sheet is still in the hand.
+- Their edges are pulled, with the pointer or with the arrow keys, and a double press gives the best size for the window again.
+- One that is pushed over the edge of the window, pulled very narrow, or put away with its button leaves a tongue there, and a press on that brings it back.
+- How everything lies is kept in the browser (`shell/table/kept.ts`), and is the same for every thread.
+- What was put away stays away: nothing brings a sheet back but the player, or a press on "Ask".
+- Where there is no room for the list and both sheets beside a board of 400, the one that was opened last has its place, and what has none is only out of sight until there is room.
+
+`geometry.ts` works out one plan for everything, from the size of the window and what a hand has moved.
+Every thing registers itself with `ref={thing('talk')}` and is brought to its place by `shell/table/`, which alone writes a `transform`.
+Nothing else gives a thing on the table a place: another part asks for a change of the plan.
+While a hand pulls, the same plan is worked out for each frame without React, which hears of it when the hand lets go.
 
 ## Threads and boards
 
@@ -25,8 +50,8 @@ A board is a base line and at most one layer over it.
 - An untouched thread leaves nothing behind, and deleting one offers Undo.
   A delete or an Undo that the server could not do is taken back, with the server's words about it.
   A conversation that the server no longer had is deleted with nothing to undo, and an Undo ends when the same thread is deleted again.
-- A page of the library opens in the sheet, and its own board stands in the middle.
-  A move made on it starts a thread with that board.
+- A page of the library is a leaf that lies over the two sheets, with its own board on it.
+  A move made on that board starts a thread with it.
 
 `store/model.ts` has the shapes, and every change is a pure function in `store/`, with tests.
 
@@ -68,7 +93,7 @@ A colour never says anything by itself: a thread always shows its title or a sma
 
 ## Whose move it is
 
-Shape says it, and the line over the board says it in words.
+Shape says it, and the pill says it in words, or at the head of its sheet a phone does (`shell/useSays.ts`).
 
 | Who has the pieces | Around the board |
 |---|---|
@@ -111,11 +136,12 @@ It is the same build that analyses the games on the server.
 - One place owns it, with a row of askers: the opponent's move goes before the look at the position on the board.
 - A new position stops the search for the old one, and a result is only shown for the position it belongs to.
 - It rests while the page is hidden.
-- When it did not start, the line over the board says "Stockfish did not start" with "Try again" beside it, in a game against it too.
+- When it did not start, its place on the scoresheet says "Stockfish did not start" with "Try again" under it, and in a game against it the words of the pill say it too.
   It is started again by itself when the tab is looked at again, the browser is online again or the server is back.
-- A game that was analysed on the server shows those numbers, so the review and the line over the board agree.
+- A game that was analysed on the server shows those numbers, so the review, the scoresheet and the edge of the board agree.
 - Scores are in pawns from White's side.
-  The bar and the graph both use `100 / (1 + exp(-pawns / 3.7))`, kept between 2 and 98, with a mate at the very end.
+  The edge of the board has White's share from the left, whichever way the board stands, and says the score in words to who points at it or comes to it with the keyboard.
+  The edge and the graph both use `100 / (1 + exp(-pawns / 3.7))`, kept between 2 and 98, with a mate at the very end.
 - In a puzzle that is not solved, while the coach waits for a move, and in a game against Stockfish, the score and the best line are hidden and their place is kept.
 - As the opponent it plays at one of the server's ten steps, or at the one nearest the player.
   The steps are read when the page opens, so a game goes on without the server.
@@ -124,7 +150,7 @@ It is the same build that analyses the games on the server.
 
 At most one thing at a time, and only on the board on show: a demonstration, the moves up to a question, a step of a lesson, or a game that is played through (`store/going.ts`).
 
-- A line of the coach that has a point stops there, with a dot under that move, and the line over the board says "Here is the point. Play on?".
+- A line of the coach that has a point stops there, with a dot under that move on the scoresheet, and the words are "Here is the point. Play on?".
   One without a point is played whole.
 - While the answer of a puzzle plays there are Pause and the way on to the next puzzle, and no button that does nothing.
   Pause leaves the board where it is, with the rest of the answer to step through.
@@ -179,7 +205,7 @@ Ctrl or Cmd K looks through everything: things to do, places, threads, lessons, 
 ## Taking something along
 
 The menu of a thread and the search copy the game as a PGN and the position as a FEN, and save the board as a picture (`take/`).
-On a phone, where the talk has no head, that menu is the one of the open thread in the drawer.
+That menu is at the head of the coach's sheet, on a phone too.
 
 - All three are about what is on the board now, but the game is always the whole game.
 - The picture is drawn from what the board is, not from the page: its colours and pieces, the last move, the arrows and what the player drew, with the last move and who is to move under it.
@@ -210,7 +236,7 @@ On a phone, where the talk has no head, that menu is the one of the open thread 
 
 - A request that takes too long is given up.
   While the server is away one place asks for it every five seconds, one line over the text box says so, and what had failed is read again when it is back.
-- A board whose game, puzzles or lesson could not be read says the server's words in the line over it and has "Try again" under it.
+- A board whose game, puzzles or lesson could not be read says the server's words in the pill, with "Try again" beside them, and a phone says them at the head of its sheet.
   It is read again by itself when the tab is looked at again, the browser is online again or the server is back.
 - An answer whose connection brings nothing for 30 seconds is given up and read back from the server.
 - The board, Stockfish and a game that has begun go on without it.
@@ -220,22 +246,23 @@ On a phone, where the talk has no head, that menu is the one of the open thread 
 
 ## Measures
 
-The board is worked out first, and its side is always a multiple of 8.
-The sheet takes what is left.
-`geometry.ts` works these out, with tests, and the stylesheets do the rest.
+The board is worked out first, and its side is always a multiple of 8, with 18 for its front edge.
+On a table it is as high as the window less 44 for the rail, 78 for the pill and its edge.
+`geometry.ts` works all of this out, with tests, and no stylesheet has a width or a height for a thing on the table.
 
-| Window | Threads | Sheet's column | Around the board |
-|---|---|---|---|
-| 1600 wide and over | 272 | 440, then all that is left | 228 high, 64 wide |
-| 1280 to 1599 | 256 | 440 | 228 high, 64 wide |
-| 1280 and over, 779 high or less | 240 | As in the two rows above | 184 high, 64 wide |
-| 901 to 1279 | 64, small boards only | 360, then up to 440 | 228 high, or 184 when 779 high or less, 48 wide |
-| 900 and less | In a drawer | Under the board, as wide as the window | 416 high, 6 wide; the board has 264 at least, and 280 from a height of 660 |
+| Window | How it is laid | Beside the board |
+|---|---|---|
+| 1700 wide and over | A table, with the list lying there from the beginning | The talk 27.8% of the width, from 340 to 520, the scoresheet from 176 to 280, the list 272 |
+| Under that | A table | The same without the list, which comes when it is asked for |
+| The same, where the board and both sheets do not fit beside each other | A table | The scoresheet over the talk, with 42% of the height |
+| Higher than wide, from 700 to 1100 | As a phone | The scoresheet beside the board, the talk under both |
+| Under 700 | As a phone | Nothing; the talk under the board, with the moves in it |
+| 480 high and less, and up to 960 wide | A phone on its side | The board at the left, the talk and the pill at the right |
 
-- A sheet of 688 or wider has the moves of a game in a column of their own.
-- A phone on its side has the board at the left and the sheet at the right.
-- The sheet under a phone's board is pulled up by its handle, or by a press on it, and then covers the board.
-  It comes down by the handle, by Escape, by the browser's Back, and by itself when something is put on the board.
+- What a hand has pulled stays between 300 and 760 for the talk, 168 and 420 for the scoresheet and 220 and 400 for the list, and the board keeps 400.
+- The scoresheet goes by the room it has itself: from 320 it has two moves of each side in a row, and a low one keeps the moves before everything else.
+- The sheet under a phone's board follows the finger that pulls it up, and the board becomes smaller by the same measure, with the scoresheet beside it at the top.
+  It comes down by the handle, by a press on the small board, by Escape, by the browser's Back, and by itself when something is put on the board.
 - While it is low, the answers to press are one row that is pushed sideways, so that the coach's words always have three lines.
 - While a phone's keyboard is up, only the board, the last words and the text box are there.
 - Everything to press is 44 high on a phone.
@@ -263,17 +290,23 @@ The sheet takes what is left.
 |---|---|
 | Left, Right, Home, End | Along the moves, also from an empty text box |
 | Space | Pauses what plays, and goes on |
-| Enter | The ink button beside the board, when the focus is on nothing |
+| Enter | The light button at the end of the pill, when the focus is on nothing |
 | 1 to 5 | Chooses an answer; with Alt while typing |
 | `/` | To the text box |
 | Ctrl or Cmd K | Search |
 | Alt Up, Alt Down | The thread before, the thread after, but not from a field with something in it |
 | Alt N | A new thread, but not from a field with something in it |
 | F | Turns the board round |
+| Ctrl or Cmd B | The list, and away with it |
+| T | The coach's sheet, and away with it |
+| M | The scoresheet, and away with it |
+| Ctrl or Cmd J | The board alone, and everything as it was |
 | F2, Delete | On a thread or a tab of a board: a new name, and delete or close, once for each press |
 | Escape | Out of what was entered last: a menu, the search, what is laid over the board, a page of the library |
 
-The list of threads, the tabs, the line of moves and the talk are one stop each, with arrow keys inside.
+What a key does to the table is there at once, and what a pointer does travels.
+The list of threads, the boards on the rail, the moves on the scoresheet and the talk are one stop each, with arrow keys inside.
+The edge of a sheet is a stop too: the arrow keys move it by 16, and Enter gives the best size.
 What the coach says is read out once it is whole.
 
 ## Where things are
@@ -283,10 +316,10 @@ What the coach says is read out once it is whole.
 | `store/` | The threads, their boards and every rule about them. Pure, but for `workspace.ts`, which holds and keeps them. |
 | `drive/` | What connects the store with the server and Stockfish: `actions.ts` is all that a view can do, `data.ts` all that it reads, `Drivers.tsx` what goes on by itself. |
 | `engine/` | Stockfish in the browser. |
-| `board/` | The board, the line over it, what stands under it, and the windows for a new game and a position. |
+| `board/` | The board with its front edge, the table of the buttons that belong to it, and the windows for a new game and a position. |
 | `coach/` | The talk, the text box, the answers to press and the scoresheet. |
 | `library/` | Games, Puzzles, Lessons, AI games, Encyclopedia, Progress and You. |
-| `shell/` | The three places, the search, the keys and the first visit. |
+| `shell/` | The table with the rail, the pill, the list and the leaf, the search, the keys and the first visit. `shell/table/` moves what lies on the table. |
 | `take/` | Copying the game and the position, and the picture of the board. |
 | `styles/` | The stylesheets. `index.ts` imports them all, in the order that counts, and no other file imports one. |
 

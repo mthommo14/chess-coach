@@ -2,12 +2,6 @@
 
 /* ---------- the clocks ---------- */
 
-.clocks {
-  display: flex;
-  flex: none;
-  gap: 4px;
-  margin-left: auto;
-}
 .clock {
   display: flex;
   align-items: center;

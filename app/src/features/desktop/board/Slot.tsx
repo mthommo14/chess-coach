@@ -1,13 +1,11 @@
-// The row that says what the board is about: Chapters, Graph or Pips.
-import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+// What the scoresheet has besides the moves, by what the board is about: Chapters, Graph or Pips.
+import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
 
 import type { Color } from '@/api/types';
 
 import { useStops } from '../ui';
 import { passes, plyAt, plyByKey, type Chapter, type Course, type Pips as Pipped } from './slots';
 import { buzz, playSound } from './sound';
-
-export const Slot = ({ children }: { readonly children?: ReactNode }) => <div className="slot">{children}</div>;
 
 /** The parts of a lesson and how far along each is. Pressing one goes there. */
 export function Chapters({ chapters, onGo }: { readonly chapters: readonly Chapter[]; readonly onGo: (id: string) => void }) {

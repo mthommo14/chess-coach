@@ -1,25 +1,31 @@
-/* The sheet under the board of a phone (coach/Pull.tsx): its handle, and what is there while it is low and pulled up. */
+/* The coach's sheet in a hand (coach/Pull.tsx, coach/Coach.tsx): its handle and its tabs, and what is there while it is low
+   and pulled up. */
 
-/* Pulled up it covers the board, down to the bar at the top. */
-.sheet:has(> .pull) {
-  z-index: 1;
+.app[data-hold='phone'] > .sheet {
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  /* A finger can pull it further up than it goes, and there is no gap under it then. */
+  box-shadow:
+    0 400px 0 var(--sheet),
+    var(--shadow-sheet);
 }
-.sheet[data-up] {
-  position: absolute;
-  inset: 48px 0 0;
+/* The pill lies over its foot. */
+.app[data-hold='phone']:not([data-typing], .first) > .sheet > .foot {
+  padding-bottom: 72px;
 }
-.app[data-typing] > .sheet[data-up] {
-  top: 0;
-}
-.sheet:has(> .pull)::before {
-  display: none;
-}
-.pull {
+
+/* ---------- its head ---------- */
+
+.pull-head {
   position: relative;
   flex: none;
-  height: 14px;
-  cursor: grab;
   touch-action: none;
+  user-select: none;
+}
+.pull {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  cursor: grab;
 }
 .pull::before {
   content: '';
@@ -30,44 +36,142 @@
   height: 4px;
   border-radius: 2px;
   background: var(--ink-3);
+  opacity: 0.55;
 }
-/* A finger needs more of it than can be seen, but only in the middle, so that the words beside it stay their own. */
-.pull::after {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  inset: -4px calc(50% - 72px) -26px;
+.pull:focus-visible {
+  outline-offset: -4px;
+  border-radius: var(--r-sheet);
+}
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 14px 6px 0 16px;
+}
+.app[data-hold='side'] .tabs {
+  height: 44px;
+  padding-top: 4px;
+}
+/* The handle lies under them all, and what is pressed is over it. */
+.tabs > :is(.two-tabs, .rename, .ib) {
+  position: relative;
+}
+.tabs > h1 {
+  color: var(--ink-2);
+  font: var(--t-ui);
+  pointer-events: none;
+}
+.tabs > .says {
+  flex: 1;
+  color: var(--ink-3);
+  font: var(--t-small);
+  text-align: right;
+  pointer-events: none;
+}
+.tabs > .says.refused {
+  color: var(--ink);
+}
+.tabs > .rename {
+  margin: 0;
+}
+.two-tabs {
+  display: flex;
+  gap: 2px;
+}
+.tab {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-control);
+  color: var(--ink-3);
+  font: var(--t-ui);
+}
+.tab.on {
+  background: var(--sunk);
+  color: var(--ink);
+}
+.tabs .ib {
+  width: 44px;
+  height: 36px;
 }
 
 /* The button of a page comes before the words about it, because under the board there is room for one of the two. */
-.pull ~ .middle .page {
+.app[data-hold='phone'] > .sheet .page {
   display: flex;
   flex-direction: column;
+  padding-top: 4px;
 }
-.pull ~ .middle .page > :is(.lead, .acts) {
+.app[data-hold='phone'] > .sheet .page > :is(.lead, .acts) {
   order: -1;
 }
-.pull ~ .middle .page > .about {
+.app[data-hold='phone'] > .sheet .page > .about {
   margin-top: 14px;
 }
 
-/* ---------- the answers ---------- */
+/* ---------- while it is low ---------- */
 
-/* Under the board the answers are one row that is pushed sideways, so that the coach's words always have three lines. */
-.pull ~ .foot .opts {
-  display: flex;
-  flex: 1 1 220px;
-  gap: 6px;
-  min-width: 0;
-  margin-right: -8px;
-  padding-right: 8px;
-  overflow: auto hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  /* The end fades while there is more behind it. Two answers can fill the row to the pixel, and nothing told of a third. */
-  mask-image: linear-gradient(to left, transparent, #000 var(--more, 0px));
-  animation: more-behind linear both;
-  animation-timeline: scroll(self inline);
+.app[data-hold='phone']:not(.first) > .sheet:not([data-up]) {
+  /* What is written is written up there, and the pill has a button that leads to it. */
+  & > .foot .type {
+    display: none;
+  }
+  & > .foot > .box {
+    background: none;
+    box-shadow: none;
+  }
+  /* There are few lines to be seen, and the last of them is one to be read. */
+  & > .middle > .scroll {
+    mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 10px), transparent);
+  }
+  /* The answers are one row that is pushed sideways, so that the coach's words have the most of the room. */
+  & > .foot .opts {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+    margin-right: -8px;
+    padding-right: 8px;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    /* The end fades while there is more behind it. Two answers can fill the row to the pixel, and nothing told of a third. */
+    mask-image: linear-gradient(to left, transparent, #000 var(--more, 0px));
+    animation: more-behind linear both;
+    animation-timeline: scroll(self inline);
+  }
+  & > .foot .ask {
+    padding: 4px 0;
+    border: 0;
+  }
+  & > .foot .ask > h3 {
+    overflow: hidden;
+    padding: 2px 8px 4px;
+    color: var(--ink-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & > .foot .opt {
+    flex: none;
+    width: auto;
+    max-width: 280px;
+    padding: 4px 14px;
+    background: var(--press);
+    white-space: nowrap;
+  }
+  & > .foot .opt.pressed {
+    background: var(--pen-2);
+  }
+  & > .foot .opt:only-child {
+    flex: 1;
+    max-width: none;
+  }
+  & > .foot .opt > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  & > .foot .opt small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 @keyframes more-behind {
   0%,
@@ -78,52 +182,17 @@
     --more: 0px;
   }
 }
-.pull ~ .foot .ask {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 8px;
-  padding: 4px 8px 4px;
-}
-.pull ~ .foot .ask > h3 {
-  overflow: hidden;
-  max-width: 100%;
-  padding: 2px 4px;
-  color: var(--ink-2);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.pull ~ .foot .opt {
-  flex: none;
-  width: auto;
-  max-width: 280px;
-  padding: 4px 14px;
-  background: var(--press);
-  white-space: nowrap;
-}
-.pull ~ .foot .opt.pressed {
-  background: var(--pen-2);
-}
-.pull ~ .foot .opt:only-child {
-  flex: 1;
-  max-width: none;
-}
-.pull ~ .foot .opt > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pull ~ .foot .opt small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* Half on the box, where the words fade out, it covers next to nothing of them. */
-.app > .sheet:has(> .pull) > .middle > .newest {
+
+/* ---------- back to the newest words ---------- */
+
+/* Half on what is under it, where the words fade out, it covers next to nothing of them. */
+.app[data-hold='phone'] > .sheet > .middle > .newest {
   bottom: -20px;
   z-index: 1;
   background: none;
   box-shadow: none;
 }
-.app > .sheet:has(> .pull) > .middle > .newest::before {
+.app[data-hold='phone'] > .sheet > .middle > .newest::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -131,27 +200,4 @@
   border-radius: 50%;
   background: var(--sheet);
   box-shadow: var(--shadow-sheet);
-}
-.pull ~ .foot .answers {
-  border-radius: var(--r-box) var(--r-box) 0 0;
-  overflow: clip;
-}
-/* Pulled up there is room for all of them at once. */
-.sheet[data-up] > .foot .opts {
-  display: grid;
-  margin-right: 0;
-  padding-right: 0;
-  mask-image: none;
-}
-.sheet[data-up] > .foot :is(.opt, .opt:only-child) {
-  width: 100%;
-  max-width: none;
-  padding: 6px 8px;
-  background: none;
-  white-space: normal;
-}
-
-/* While it is low there are three lines to be seen, and the last of them is one to be read. */
-.sheet:not([data-up]) > .pull ~ .middle > .scroll {
-  mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 10px), transparent);
 }

@@ -1,0 +1,34 @@
+// What the board on show has to say right now, for the pill and for the head of a phone's sheet.
+import type { ControlRow } from '../board/controlTable';
+import { controlsOf } from '../board/controlTable';
+import { useRefused } from '../board/refusal';
+import { factsOf } from '../drive/acts';
+import { useAiGame, useFailed, useGone, useReview } from '../drive/data';
+import { useIsDown } from '../engine/engine';
+import { shownFen } from '../store/line';
+import { usePick } from '../store/pick';
+import { stripOf } from '../store/status';
+import { useBoard } from '../store/workspace';
+import { pillWords, type PillWords } from './pillWords';
+
+export interface Says {
+  readonly words: PillWords;
+  /** Why the last piece did not go where it was put. For a moment it stands in place of everything else. */
+  readonly refused: string | null;
+  /** The buttons that belong to it. Null for a board that only shows what a page says, and has nothing to go through. */
+  readonly row: ControlRow | null;
+}
+
+export function useSays(): Says {
+  const board = useBoard();
+  const left = usePick((space) => space.library === 'lessons');
+  const review = useReview(board).data;
+  const ai = useAiGame(board).data;
+  const gone = useGone(board);
+  const failed = useFailed(board);
+  const refused = useRefused(shownFen(board));
+  const row = controlsOf(board, factsOf(board, review, gone, failed !== null));
+  const strip = stripOf(board, { review, ai, gone, failed, down: useIsDown(), left });
+  const still = board.caption && board.retry === null && !board.trial && !board.show && failed === null;
+  return { words: pillWords(board, strip, [...row.left, ...row.right], { review, ai }), refused, row: still ? null : row };
+}

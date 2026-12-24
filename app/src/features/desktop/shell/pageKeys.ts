@@ -7,9 +7,9 @@ import { actOf, isComposing, type KeyAct } from './keymap';
 /** Everything but what only the page itself can do. */
 export type KeyActs = Readonly<Record<Exclude<KeyAct, 'press' | 'pause' | 'blur' | 'undo'>, () => void>>;
 
-const usable = (button: string) => document.querySelector<HTMLButtonElement>(`#board ${button}:not(:disabled, [aria-disabled="true"])`);
-/** The button that goes on: "Next puzzle", "Back to the game", "Play again". There is one at most beside the board. */
-const theInkButton = () => usable('.btn.ink');
+const usable = (button: string) => document.querySelector<HTMLButtonElement>(`.pill ${button}:not(:disabled, [aria-disabled="true"])`);
+/** The button that goes on: "Next puzzle", "Back to the game", "Play again". There is one at most in the pill. */
+const theInkButton = () => usable('.btn.ink:not(.to-ask, .to-board)');
 /** The round one that plays and pauses, so that the key does what the button says. */
 const theRoundButton = () => usable('.ib.main');
 

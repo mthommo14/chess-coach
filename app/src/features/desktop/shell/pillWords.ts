@@ -1,0 +1,40 @@
+// What the pill says between its buttons: the move that is on the board, where a game is gone through, and else what goes on
+// there. The words are those of store/status.ts, and nothing is worked out a second time. Pure.
+import type { AiGame, GameReview } from '@/api/types';
+
+import type { Control } from '../board/controlTable';
+import { gradesFor } from '../board/plies';
+import { gradeOf, isRed, worthMarking, type Grade } from '../reviewModel';
+import { nameAt } from '../store/line';
+import type { Board } from '../store/model';
+import { isAgainst, isGame, owesMove } from '../store/play';
+import { NO_STOCKFISH, type Strip } from '../store/status';
+
+export type PillWords =
+  /** "20.Ne2??", in red where it is `bad`. */
+  | { readonly kind: 'move'; readonly number: string; readonly san: string; readonly grade: Grade | null; readonly bad: boolean }
+  | { readonly kind: 'words'; readonly text: string };
+
+const says = (text: string): PillWords => ({ kind: 'words', text });
+const isThinking = ({ right }: Strip) => right !== null && right !== 'engine' && right.says === 'thinking';
+
+/** Boards whose moves are gone along by hand, with nothing asked and nothing shown on them. */
+const goesAlong = ({ subject, show, trial, retry, caption }: Board, controls: readonly Control[]) =>
+  !show && !trial && !caption && retry === null && subject.kind !== 'walk' && subject.kind !== 'puzzles' && controls.some(({ act }) => act === 'back');
+
+export function pillWords(board: Board, strip: Strip, controls: readonly Control[], { review = null, ai = null }: { readonly review?: GameReview | null; readonly ai?: AiGame | null } = {}): PillWords {
+  const { subject, line, show, trial } = board;
+  const last = line.cursor === line.moves.length;
+  // In a game that is being played the strip has the name of the other side, which says nothing of what goes on.
+  if (!show && !trial && last && strip.side !== null) {
+    if (strip.right === NO_STOCKFISH) return says(NO_STOCKFISH.says);
+    if (isThinking(strip)) return says(`${subject.kind === 'play' ? 'Stockfish' : strip.left} is thinking`);
+    if (isAgainst(board) && isGame(board) && !owesMove(board)) return says('Your move');
+  }
+  const live = last && subject.kind === 'ai' && subject.status !== 'done';
+  const move = line.moves[line.cursor - 1];
+  if (!move || live || !goesAlong(board, controls)) return says(strip.left);
+  const labels = (ai?.moves ?? []).map(({ label }): Grade | null => (label ? gradeOf({ label, mark: null }) : null));
+  const grade = gradesFor(board, review, labels)(line.cursor - 1);
+  return { kind: 'move', number: nameAt(line, line.cursor)!.slice(0, -move.san.length), san: move.san, grade: grade && worthMarking(grade) ? grade : null, bad: grade !== null && isRed(grade) };
+}

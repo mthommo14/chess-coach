@@ -1,7 +1,6 @@
 // The first two stops of the Tab key: past the threads, to where something is done. They show when they are reached.
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 
-const toText = () => document.querySelector<HTMLElement>('.type textarea');
 /** The board is one stop: the square that was used last. */
 const toSquare = () => document.querySelector<HTMLElement>('#board [data-square][tabindex="0"]');
 
@@ -22,15 +21,16 @@ export function useFocusKept(board: string) {
   return { onFocus: () => void (inside.current = true), onBlur: () => void (inside.current = false) };
 }
 
-export function Skips() {
-  const go = (to: () => HTMLElement | null) => (event: MouseEvent) => {
+/** `onText` goes to the text box, and brings it first where its sheet was put away. */
+export function Skips({ onText }: { readonly onText: () => void }) {
+  const go = (there: () => void) => (event: MouseEvent) => {
     event.preventDefault();
-    to()?.focus();
+    there();
   };
   return (
     <nav className="skips" aria-label="Skip">
-      <a href="#text" onClick={go(toText)}>To the text box</a>
-      <a href="#board" onClick={go(toSquare)}>To the board</a>
+      <a href="#text" onClick={go(onText)}>To the text box</a>
+      <a href="#board" onClick={go(() => toSquare()?.focus())}>To the board</a>
     </nav>
   );
 }

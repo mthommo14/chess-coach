@@ -1,34 +1,61 @@
-/* The threads and the library, the phone's bar and drawer, the board tabs, and what opens over the page (shell/). */
+/* The list of the threads and the library (shell/Side.tsx), and what opens over the page: the search and the box to paste
+   into. */
 
-/* ---------- threads ---------- */
-
-.side {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  padding: 0 8px 8px;
+.side > .head {
+  padding-left: 18px;
 }
-.side > header {
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: 52px;
-  padding-left: 8px;
-}
-.side > header .name {
+.side > .head > .name {
   flex: 1;
   min-width: 0;
 }
-/* The rows go up to the edges of the sidebar, so that the shadow of the open one is not cut. */
+.all-of-it {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 8px;
+}
+
+/* ---------- the library ---------- */
+
+.places {
+  flex: none;
+}
+.go {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--r-control);
+  color: var(--ink-2);
+  font: var(--t-ui);
+}
+.go small {
+  color: var(--ink-3);
+}
+.go.on {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+/* ---------- the threads ---------- */
+
+/* The rows go up to the edges of the sheet, so that the ring of the open one is not cut. */
 .threads {
   flex: 1;
   min-height: 0;
-  margin: -4px -8px 0;
+  margin: 8px -8px 0;
   padding: 4px 8px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
   mask-image: linear-gradient(transparent, #000 4px, #000 calc(100% - 16px), transparent);
+}
+.threads > h2 {
+  padding: 6px 10px;
+  color: var(--ink-3);
+  font: var(--t-small);
 }
 .threads > div {
   position: relative;
@@ -43,10 +70,10 @@
 .thread {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   min-height: 54px;
-  padding: 8px;
+  padding: 8px 10px;
   border-radius: var(--r-row);
 }
 .thread b {
@@ -99,31 +126,7 @@
 .thread .rename {
   margin-left: -4px;
 }
-
-/* ---------- the library ---------- */
-
-.side > footer {
-  flex: none;
-}
-.go {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  height: 34px;
-  padding: 0 8px;
-  border-radius: var(--r-control);
-  color: var(--ink-2);
-  font: var(--t-ui);
-}
-.go small {
-  color: var(--ink-3);
-}
-.go.on {
-  background: var(--sunk);
-  color: var(--ink);
-}
-/* The ground of the open row is hardly lighter than the room, so its picture has the ring that a board on show has
+/* The ground of the open row is hardly darker than the sheet, so its picture has the ring that a board on show has
    everywhere. */
 .slot-of-thread.on > .thread > .mini,
 .go.on > .icon {
@@ -150,10 +153,10 @@
   .slot-of-thread:hover .more-of {
     opacity: 1;
   }
-  .side:not(.rail, .drawer) .slot-of-thread:hover > .thread > .grow {
+  .app[data-hold='table'] .slot-of-thread:hover > .thread > .grow {
     padding-right: 26px;
   }
-  .side:not(.rail, .drawer) .slot-of-thread:hover .state {
+  .app[data-hold='table'] .slot-of-thread:hover .state {
     display: none;
   }
   .more-of:hover {
@@ -165,242 +168,41 @@
   outline-offset: 0;
 }
 
-/* ---------- the rail ---------- */
-
-.side.rail > header {
-  flex-direction: column;
-  height: auto;
-  padding: 14px 0 6px;
-}
-.side.rail > header .sign {
-  margin-bottom: -2px;
-}
-.rail .thread {
-  position: relative;
-  justify-content: center;
-  min-height: 48px;
-}
-.rail .calls {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--pen);
-  box-shadow: 0 0 0 2px var(--sheet);
-}
-.rail .slot-of-thread.on .calls {
-  box-shadow: 0 0 0 2px var(--sunk);
-}
-.rail .go {
-  justify-content: center;
-  padding: 0;
-}
-.rail .go > :is(span, small) {
-  display: none;
-}
-
-/* ---------- the drawer ---------- */
-
-dialog.drawer:focus {
-  outline: 0;
-}
-.drawer:where(dialog) {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  max-width: none;
-  height: 100%;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  overflow: hidden;
-}
-/* Along it the finger scrolls, and across it the finger pulls the drawer. */
-.drawer,
-.drawer * {
-  touch-action: pan-y;
-}
-dialog.drawer::backdrop {
-  background: var(--veil);
-  transition: opacity var(--slide) var(--drawer);
-}
-.drawer > .side {
-  width: min(312px, 86vw);
-  height: 100%;
-  border-radius: 0 var(--r-sheet) var(--r-sheet) 0;
-  background: var(--sheet);
-  box-shadow: var(--shadow-held);
-  transform: translateX(var(--pull, 0));
-  transition: transform var(--slide) var(--drawer);
-}
-dialog.drawer[data-pulled] > .side {
-  transition: none;
-}
-dialog.drawer[data-leaving] > .side {
-  transform: translateX(-105%);
-}
-dialog.drawer[data-leaving]::backdrop {
-  opacity: 0;
-}
-@starting-style {
-  dialog.drawer[open] > .side {
-    transform: translateX(-105%);
-  }
-  dialog.drawer[open]::backdrop {
-    opacity: 0;
-  }
-}
-.side.drawer .more-of {
-  top: 5px;
-  right: 0;
-  width: 44px;
-  height: 44px;
-  opacity: 1;
-}
-.side.drawer .thread > .grow {
-  padding-right: 36px;
-}
-.side.drawer .go {
-  height: 44px;
-}
-.side.drawer > .toaster {
-  padding: 0;
-}
-.boards-of {
-  padding: 0 4px 4px;
-}
-.boards-of button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  height: 44px;
-  padding: 0 12px;
-  border-radius: var(--r-control);
-  color: var(--ink-2);
-  font: var(--t-ui);
-}
-.boards-of button.on {
-  background: var(--press);
-  color: var(--ink);
-}
-
-/* On a phone that lies on its side the threads and the library go past together, or no thread would be left to see. */
-@media (max-height: 560px) {
-  .side.drawer {
+/* Where it is low the threads and the library go past together, or no thread would be left to see. */
+@media (max-height: 640px) {
+  .all-of-it {
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  .side.drawer > .threads {
+  .all-of-it > .threads {
     flex: none;
     overflow: visible;
     mask-image: none;
   }
-  .side.drawer > .toaster {
-    position: sticky;
-    z-index: 1;
-    bottom: 0;
+}
+
+/* ---------- in a hand ---------- */
+
+.app:not([data-hold='table']) > .side {
+  border-radius: 0 var(--r-sheet) 0 0;
+  box-shadow: var(--shadow-held);
+
+  & .go {
+    height: 44px;
   }
-}
-
-/* ---------- the phone's bar ---------- */
-
-.phonebar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: 48px;
-  padding: 0 4px;
-}
-.which {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  height: 44px;
-  padding: 0 8px;
-  border-radius: var(--r-control);
-}
-.which b {
-  font: 560 15px/20px var(--font);
-}
-.which > .icon {
-  color: var(--ink-3);
-}
-.which > .icon:first-child {
-  color: var(--ink);
-}
-
-/* ---------- the boards of a thread ---------- */
-
-.boards {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 52px;
-}
-.boards > .only {
-  min-width: 0;
-  /* Level with the edge of the board. */
-  padding-left: 18px;
-}
-.boards > .only h2 {
-  padding-right: 8px;
-  color: var(--ink-2);
-  font: var(--t-ui);
-}
-.tablist {
-  display: flex;
-  gap: 2px;
-  min-width: 0;
-  /* Room for the ring of the focus, which the scrolling would cut. */
-  margin: -4px;
-  padding: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.boardtab {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 8px;
-  min-width: 96px;
-  height: 32px;
-  padding: 0 10px 0 7px;
-  border-radius: var(--r-control);
-  color: var(--ink-3);
-  font: var(--t-ui);
-  white-space: nowrap;
-}
-.boardtab.on {
-  background: var(--press);
-  color: var(--ink);
-}
-.boardtab:focus-visible {
-  outline-offset: 0;
-}
-.boards .ib {
-  width: 32px;
-  height: 32px;
-}
-.boards .rename {
-  width: 160px;
-  height: 26px;
-  margin: 0;
-}
-@media (hover: hover) {
-  .boardtab:not(.on):hover {
-    background: var(--press);
-    color: var(--ink-2);
+  /* The pill lies over its foot. */
+  & .threads {
+    padding-bottom: 80px;
   }
-  .which:hover {
-    background: var(--press);
+  & .more-of {
+    top: 5px;
+    right: 0;
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+  }
+  & .thread > .grow {
+    padding-right: 36px;
   }
 }
 

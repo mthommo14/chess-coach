@@ -1,0 +1,36 @@
+/* A page of the library: one large sheet with the board on it at the left (shell/Leaf.tsx). `--b` is the side of the board. */
+
+.leaf {
+  display: flex;
+  border-radius: var(--r-leaf);
+  box-shadow: var(--shadow-sheet);
+}
+.on-leaf {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  /* The board, the room around it, and what there is between it and the words. */
+  margin-left: calc(var(--b) + 26px + 14px);
+}
+
+/* ---------- a phone ---------- */
+
+.app:not([data-hold='table']) > .leaf {
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+}
+.app[data-hold='phone'] .on-leaf {
+  margin-left: 0;
+}
+/* The pill lies over its foot. */
+.app[data-hold='phone']:not([data-typing]) .on-leaf {
+  padding-bottom: 66px;
+}
+/* The board lies in the corner of the page, and the page begins under it. */
+.app[data-hold='phone']:has(> .stage:not([data-away])) .on-leaf {
+  padding-top: calc(var(--b) + 18px + 24px);
+}
+.app[data-hold='side'] > .leaf {
+  border-radius: 0;
+}

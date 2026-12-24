@@ -1,0 +1,57 @@
+import type { GameReview } from '@/api/types';
+
+import { controlsOf } from '../board/controlTable';
+import { lineFrom } from '../store/line';
+import { freeBoard, START_FEN, type Board, type GameSubject } from '../store/model';
+import { AGAINST } from '../store/play';
+import { NO_STOCKFISH, stripOf } from '../store/status';
+import { factsOf } from '../drive/acts';
+import { pillWords } from './pillWords';
+
+const GAME: GameSubject = { kind: 'game', id: 'g_1', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: null };
+const moves = (...uci: string[]) => lineFrom(START_FEN, uci.map((one) => ({ uci: one })), 'me');
+const board = (set: Partial<Board>): Board => freeBoard('b_1', { opponent: null, ...set });
+
+const words = (of: Board, review: GameReview | null = null) => pillWords(of, stripOf(of, { review }), controlsOf(of, factsOf(of, review, false, false)).left, { review });
+/** As it is read. */
+const read = (of: Board, review: GameReview | null = null) => {
+  const said = words(of, review);
+  return said.kind === 'move' ? `${said.number}${said.san}${said.bad ? ', bad' : ''}` : said.text;
+};
+
+test('in a game that is gone through it is the move on the board, and before the first one whose game it is', () => {
+  const line = moves('e2e4', 'e7e5', 'g1f3');
+  const at = (cursor: number) => board({ subject: GAME, line: { ...line, cursor } });
+  expect([0, 1, 2, 3].map((cursor) => read(at(cursor)))).toEqual(['example_friend', '1.e4', '1...e5', '2.Nf3']);
+});
+
+test('a move that gave something away has its sign, and a mistake is red', () => {
+  const graded = (label: string) => ({ id: 'g_1', moves: [{ label: 'Best', mark: null }, { label, mark: null }] }) as unknown as GameReview;
+  const review = graded('Blunder');
+  const of = board({ subject: GAME, line: { ...moves('e2e4', 'f7f6'), cursor: 2 } });
+  expect(words(of, review)).toEqual({ kind: 'move', number: '1...', san: 'f6', grade: 'blunder', bad: true });
+  expect(words(of, graded('Inaccuracy'))).toMatchObject({ grade: 'inaccuracy', bad: false });
+  expect(words({ ...of, line: { ...of.line, cursor: 1 } }, review)).toMatchObject({ san: 'e4', grade: null, bad: false });
+});
+
+test('in a game against Stockfish it says whose turn it is, and not what the other side is called', () => {
+  const against = (...uci: string[]) => {
+    const line = moves(...uci);
+    return freeBoard('b_1', { opponent: 4, line: { ...line, cursor: line.moves.length }, subject: { ...freeBoard('x').subject, label: AGAINST } as Board['subject'] });
+  };
+  expect(read(against())).toBe('Your move');
+  expect(read(against('e2e4'))).toBe('Stockfish is thinking');
+  expect(read(against('e2e4', 'e7e5'))).toBe('Your move');
+  // Without Stockfish nobody is thinking.
+  const waits = against('e2e4');
+  expect(pillWords(waits, stripOf(waits, { down: true }), [])).toEqual({ kind: 'words', text: NO_STOCKFISH.says });
+  // Scholar's mate.
+  expect(read(against('e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6', 'h5f7'))).toBe('Checkmate. You won');
+});
+
+test('what the coach shows and what is only tried are said, also where there are steps', () => {
+  const line = moves('e2e4', 'e7e5');
+  const of = board({ subject: GAME, line: { ...line, cursor: 2 } });
+  expect(read({ ...of, trial: { line: { ...moves('d2d4'), cursor: 1 }, before: null, retryOf: null, judged: null, find: null, lead: 0 } })).toBe('Just trying. Nothing here counts.');
+  expect(read({ ...of, retry: 1 })).toMatch(/^Your move again, in place of 1\.e4/);
+});

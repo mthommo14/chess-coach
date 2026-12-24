@@ -15,6 +15,16 @@ test('search opens from everywhere, with Ctrl or Cmd', () => {
   expect(press('ArrowLeft', { ctrlKey: true })).toBeNull();
 });
 
+test('the sheets on the table have keys of their own, and two of them are letters', () => {
+  expect(['t', 'T', 'm', 'M'].map((key) => press(key))).toEqual(['talk', 'talk', 'score', 'score']);
+  expect(['t', 'm'].map((key) => press(key, {}, { typing: true, empty: true, onNothing: false }))).toEqual([null, null]);
+  // With Ctrl nothing is written, so these work from a text as well.
+  expect(['b', 'j'].map((key) => press(key, { ctrlKey: true }, { typing: true, onNothing: false }))).toEqual(['list', 'alone']);
+  expect(press('B', { metaKey: true })).toBe('list');
+  expect(press('b', { ctrlKey: true }, { over: true })).toBeNull();
+  expect(press('b', { ctrlKey: true, repeat: true })).toBeNull();
+});
+
 test('Ctrl Z takes back what the page has done, and in a text what was written', () => {
   expect(press('z', { ctrlKey: true })).toBe('undo');
   expect(press('z', { ctrlKey: true }, { typing: true, empty: true, onNothing: false })).toBe('undo');

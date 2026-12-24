@@ -10,7 +10,7 @@ import type { PieceCode } from '@/features/board/pieceSvgs';
 import { plural } from '../format';
 import type { Grade } from '../reviewModel';
 import { colorName, turnOf } from '../store/model';
-import { Arrows, Coordinates, SquareGrid, Strokes } from './BoardParts';
+import { Arrows, SquareGrid, Strokes } from './BoardParts';
 import { easingOf, isLeafing, msOf } from './glide';
 import { GradeMark, WrongMark } from './GradeMark';
 import { addStroke, aheadNow, aimedAt, isNext, lonePiece, ownSquares, reachOf, toneOf, type Ahead, type Drawing, type Stroke } from './hand';
@@ -470,7 +470,6 @@ export function DeskBoard(props: DeskBoardProps) {
           {check ? tile(check, 'check') : null}
           {won !== null && won === fen && last ? tile(last.to, 'won') : null}
           {(props.squares ?? []).map((square) => tile(square, 'point'))}
-          <Coordinates orientation={orientation} held={inHand} />
         </div>
 
         <div aria-hidden>

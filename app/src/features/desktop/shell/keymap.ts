@@ -16,7 +16,12 @@ export type KeyAct =
   | 'turn'
   | 'leave'
   | 'undo'
-  | 'blur';
+  | 'blur'
+  /** The sheets on the table: the list, the talk, the scoresheet, and the board alone. */
+  | 'list'
+  | 'talk'
+  | 'score'
+  | 'alone';
 
 export interface Key {
   readonly key: string;
@@ -56,7 +61,13 @@ const PLAIN: Readonly<Record<string, KeyAct>> = {
   '/': 'type',
   f: 'turn',
   F: 'turn',
+  t: 'talk',
+  T: 'talk',
+  m: 'score',
+  M: 'score',
 };
+/** With Ctrl or Cmd, and from a text too: none of them writes anything there. */
+const WITH_CTRL: Readonly<Record<string, KeyAct>> = { b: 'list', j: 'alone' };
 /** These go on while the key is held down. */
 const HELD: readonly KeyAct[] = ['back', 'on', 'threadBefore', 'threadAfter'];
 
@@ -71,7 +82,11 @@ const STEPS = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
 function meaning({ key, code, ctrlKey, metaKey, altKey }: Key, { over, typing, empty, onButton, onNothing, plays }: Where): KeyAct | null {
   // The Alt Gr key is Ctrl and Alt together, and writes a letter.
   if ((ctrlKey || metaKey) && altKey) return null;
-  if (ctrlKey || metaKey) return key.toLowerCase() === 'k' ? 'search' : key === 'z' && !over && (!typing || empty) ? 'undo' : null;
+  if (ctrlKey || metaKey) {
+    if (key.toLowerCase() === 'k') return 'search';
+    if (over) return null;
+    return key === 'z' ? (!typing || empty ? 'undo' : null) : (WITH_CTRL[key.toLowerCase()] ?? null);
+  }
   if (over) return null;
   if (altKey) {
     // In a field they are its own: a Mac writes "ñ" and goes along a text with them, and Alt Down opens a list.

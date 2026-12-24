@@ -209,5 +209,9 @@ export const engine = new Engine(() => new Worker(ENGINE_URL) as EnginePort);
 
 export const useEngine = (): EngineState => useSyncExternalStore(engine.subscribe, engine.get, engine.get);
 
+const isDown = () => engine.get().status === 'failed';
+/** Whether it did not start, for who has no use for what it finds. */
+export const useIsDown = (): boolean => useSyncExternalStore(engine.subscribe, isDown, isDown);
+
 /** What Stockfish has found for a position. Asked by position, so it is never another one's. */
 export const analysisOf = (state: EngineState, fen: string, lines = 1): Analysis | null => state.found.get(`${lines} ${fen}`) ?? null;

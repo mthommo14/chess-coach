@@ -1,79 +1,59 @@
-// The handle of a phone's sheet: pulled up or pressed, the sheet covers the board, and pulled down or pressed it goes back.
-import { useLayoutEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
+// The head of a phone's sheet, and its handle. The sheet follows the finger, and the board shrinks by the same measure: up
+// there the board is small, with the scoresheet beside it. A press on the handle takes it to its other place.
+import type { ReactNode } from 'react';
 
-import { reducedMotion } from '../motion';
+import { between } from '../geometry';
+import { table } from '../shell/table/things';
+import { usePulled } from '../shell/table/usePulled';
 import { goesAlong } from './raised';
 
-const MOVE_MS = 180;
-const OUT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 /** A finger that presses is never quite still. */
 const STILL = 6;
+/** Past its two places the sheet follows the finger with this share of the way. */
+const PAST = 0.25;
 
-interface Held {
-  readonly id: number;
-  readonly from: number;
-  at: number;
-  time: number;
-  speed: number;
-}
+const held = (share: number) => (share < 0 ? share * PAST : share > 1 ? 1 + (share - 1) * PAST : share);
 
-/** `label` says what there is more of. */
-export function Pull({ up, label, onUp }: { readonly up: boolean; readonly label: string; readonly onUp: (up: boolean) => void }) {
-  const handle = useRef<HTMLButtonElement>(null);
-  const held = useRef<Held | null>(null);
-  /** The last press became a pull. */
-  const pulled = useRef(false);
-  /** How far from its place the sheet is drawn, in pixels, and what that place was. */
-  const place = useRef({ up, off: 0 });
-  const sheet = () => handle.current!.parentElement!;
-  /** The way between its two places is the height of the board and the rows around it. */
-  const way = () => (sheet().previousElementSibling as HTMLElement).offsetHeight;
-  const draw = (off: number) => {
-    place.current.off = off;
-    sheet().style.setProperty('--off', `${off}px`);
-  };
-  /** Slides from where it is drawn into its place. */
-  const settle = () => {
-    const { off } = place.current;
-    draw(0);
-    if (off !== 0 && !reducedMotion()) sheet().animate([{ marginTop: `${off + 4}px` }, { marginTop: '4px' }], { duration: MOVE_MS, easing: OUT });
-  };
-  useLayoutEffect(() => {
-    if (place.current.up === up) return;
-    place.current = { up, off: place.current.off + (up ? way() : -way()) };
-    settle();
-  });
-  const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
-    held.current = { id: event.pointerId, from: event.clientY, at: event.clientY, time: event.timeStamp, speed: 0 };
-    pulled.current = false;
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
-    const now = held.current;
-    if (!now || now.id !== event.pointerId) return;
-    const off = event.clientY - now.from;
-    if (!pulled.current && Math.abs(off) < STILL) return;
-    pulled.current = true;
-    now.speed = (event.clientY - now.at) / Math.max(1, event.timeStamp - now.time);
-    now.at = event.clientY;
-    now.time = event.timeStamp;
-    draw(up ? Math.min(way(), Math.max(0, off)) : Math.max(-way(), Math.min(0, off)));
-  };
-  const onPointerEnd = (event: PointerEvent<HTMLButtonElement>) => {
-    const now = held.current;
-    if (now?.id !== event.pointerId) return;
-    held.current = null;
-    if (!pulled.current) return;
-    const down = up ? 1 : -1;
-    if (event.type === 'pointerup' && goesAlong(place.current.off * down, now.speed * down)) onUp(!up);
-    else settle();
-  };
-  const onClick = (event: MouseEvent) => {
-    // The end of a pull is a click as well. One from the keyboard has no count.
-    if (event.detail > 0 && pulled.current) return;
-    onUp(!up);
-  };
+export function Pull({ up, label, onUp, children }: {
+  readonly up: boolean;
+  /** What there is more of. */
+  readonly label: string;
+  readonly onUp: (up: boolean) => void;
+  readonly children: ReactNode;
+}) {
+  const hands = usePulled(
+    () => {
+      const [low, high] = [table.draft(null, { up: false })?.things, table.draft(null, { up: true })?.things];
+      if (!low?.talk || !high?.talk || !low.board || !high.board) return null;
+      const way = low.talk.y - high.talk.y;
+      if (way <= 0) return null;
+      const [talk, board] = [{ low: low.talk, high: high.talk }, { low: low.board, high: high.board }];
+      const score = low.score && high.score && !high.score.away ? { low: low.score, high: high.score } : null;
+      let far = 0;
+      return {
+        to: ({ y }) => {
+          far = up ? y : -y;
+          const share = held((up ? 1 : 0) - y / way);
+          table.put({
+            board: between(board.low, board.high, share),
+            // As high as it will be up there, so that its words are laid out once and not with every step.
+            talk: { ...talk.high, y: talk.low.y - way * share },
+            ...(score ? { score: between(score.low, score.high, share) } : {}),
+          });
+          return true;
+        },
+        end: (done, _at, speed) => {
+          const goes = done && goesAlong(far, up ? speed.y : -speed.y);
+          table.release(() => goes && onUp(!up));
+        },
+      };
+    },
+    { after: STILL },
+  );
   return (
-    <button ref={handle} type="button" className="pull" aria-label={label} aria-expanded={up} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onClick={onClick} />
+    <header className="pull-head" {...hands}>
+      <button type="button" className="pull" aria-label={label} aria-expanded={up} onClick={() => onUp(!up)} />
+      {children}
+    </header>
   );
 }

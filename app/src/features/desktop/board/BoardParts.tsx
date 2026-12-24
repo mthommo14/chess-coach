@@ -11,17 +11,17 @@ import { pieceName } from './pieces';
 const INDEXES = [0, 1, 2, 3, 4, 5, 6, 7];
 const shade = (square: string) => (isLightSquare(square) ? 'on-l' : 'on-d');
 
-export function Coordinates({ orientation, held }: { readonly orientation: Color; /** The square of a piece that is picked up: it is dark, whatever it was. */ readonly held?: string | null }) {
-  const on = (square: string) => (square === held ? 'on-d' : shade(square));
+/** In the squares, for a board without an edge. The one of the table has them on that (Edge.tsx). */
+export function Coordinates({ orientation }: { readonly orientation: Color }) {
   return INDEXES.map((index) => {
     const rank = cellToSquare(0, index, orientation)!;
     const file = cellToSquare(index, 7, orientation)!;
     return (
       <span key={index}>
-        <b className={`rank ${on(rank)}`} style={{ top: `${index * 12.5}%` }}>
+        <b className={`rank ${shade(rank)}`} style={{ top: `${index * 12.5}%` }}>
           {rank[1]}
         </b>
-        <b className={`file ${on(file)}`} style={{ left: `${index * 12.5}%` }}>
+        <b className={`file ${shade(file)}`} style={{ left: `${index * 12.5}%` }}>
           {file[0]}
         </b>
       </span>

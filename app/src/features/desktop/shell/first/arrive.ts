@@ -1,7 +1,5 @@
 // The end of a first visit: the player is added, what is open becomes theirs, their first thread begins, and the page
 // turns into the app without being loaded again.
-import { flushSync } from 'react-dom';
-
 import { api } from '@/api/client';
 import { setPlayer } from '@/api/site';
 import type { Account, LevelName, NewPlayer, PlayerDetails } from '@/api/types';
@@ -15,7 +13,6 @@ import { askIn } from '../../coach/turns';
 import { isVacant } from '../../drive/begins';
 import { startWalk, tell, tellWords } from '../../drive/walks';
 import { followJob } from '../../jobs';
-import { reducedMotion } from '../../motion';
 import { invalidate, provide } from '../../resource';
 import { AGAINST } from '../../store/play';
 import { setBoard } from '../../store/subjects';
@@ -121,20 +118,14 @@ async function meanwhile(id: string) {
 }
 
 /**
- * The app takes the page's place. The board goes to where it stands there, so it is seen to be the same one. What was
- * pressed is gone with the page, so the keyboard goes to what comes next: a move, or an answer.
+ * The app takes the page's place, on the same table: the board and the coach's sheet go from where they lie to where they
+ * belong there (shell/table/). What was pressed is gone with the page, so the keyboard goes to what comes next: a move, or
+ * an answer.
  */
 function show(player: PlayerDetails, goOn: () => void) {
-  const open = () => {
-    setTimeZone(player.time_zone);
-    setPlayer(player);
-    requestAnimationFrame(goOn);
-    sayFirstWords(workspace.active());
-  };
   window.history.replaceState(null, '', '/');
-  if (typeof document.startViewTransition !== 'function' || reducedMotion()) return open();
-  const page = document.documentElement;
-  page.dataset.arriving = '';
-  const over = () => delete page.dataset.arriving;
-  document.startViewTransition(() => flushSync(open)).finished.then(over, over);
+  setTimeZone(player.time_zone);
+  setPlayer(player);
+  requestAnimationFrame(goOn);
+  sayFirstWords(workspace.active());
 }
