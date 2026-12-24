@@ -1,4 +1,6 @@
-/* The parts every screen is made of (ui.tsx, San.tsx, Mini.tsx, Brand.tsx, Tip.tsx, shell/Toaster.tsx). */
+/* The parts every screen is made of (ui.tsx, San.tsx, Mini.tsx, Brand.tsx, Tip.tsx, shell/Toaster.tsx).
+   Each looks right on paper, on the yellow copy, on the table and on ebony, because it names the ground it stands on and
+   never a colour of its own. Nothing has a line round it: what can be pressed is a step darker than its ground. */
 
 /* ---------- pictures ---------- */
 
@@ -16,7 +18,7 @@
   display: inline-block;
   width: 1.1em;
   height: 1.1em;
-  margin-right: 0.02em;
+  margin-inline: 0.05em 0.04em;
   overflow: hidden;
   vertical-align: -0.17em;
   background: currentColor;
@@ -31,54 +33,94 @@
 .name {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font: 640 16px/24px var(--font);
-  letter-spacing: -0.01em;
+  gap: var(--s-2);
+  font: var(--t-head);
 }
 
-/* The board in miniature: one flat tile of the thread's colour, with the pieces as marks. */
+/* A board with real squares and pieces. Its light squares are deeper than those of the big one, so that a white piece can
+   be told from them when it is six pixels wide. */
+.small-board,
 .mini {
   display: block;
   flex: none;
+  border-radius: var(--r-mini);
+  background: var(--lip);
+  box-shadow: var(--shadow-small);
+}
+.small-light {
+  fill: color-mix(in oklab, var(--sq-light) 65%, var(--sq-dark));
+  shape-rendering: crispEdges;
+}
+.small-dark {
+  fill: var(--sq-dark);
+  shape-rendering: crispEdges;
+}
+.small-white {
+  fill: var(--white-side);
+  stroke: var(--mark);
+  stroke-width: 0.7;
+  paint-order: stroke;
+}
+.small-black {
+  fill: var(--black-side);
+}
+/* As wide as its place, in whole pixels to a square, with the pieces of the player's own set on the squares they have. */
+.small-board.wide {
+  width: 100%;
+  width: round(down, 100%, 8px);
+  height: auto;
+}
+.wide > .small-light {
+  fill: var(--sq-light);
+}
+/* Smaller than that a piece is a mark: only where they stand can be seen. */
+.mini {
   border-radius: var(--r-mark);
+  box-shadow: none;
   shape-rendering: crispEdges;
 }
 .mini-light {
-  fill: color-mix(in oklab, var(--sq-dark) 86%, #fff);
+  fill: color-mix(in oklab, var(--sq-light) 24%, var(--sq-dark));
 }
 .mini-dark {
   fill: var(--sq-dark);
 }
 .mini-white {
-  fill: #fff;
+  fill: var(--white-side);
 }
 .mini-black {
-  fill: #2b2930;
+  fill: var(--black-side);
 }
 .square-of {
   display: block;
   flex: none;
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
   border-radius: 3px;
-  background: #fcfbf8;
+  background: var(--white-side);
   box-shadow: 0 0 0 1px var(--ink-3);
 }
 .square-of.black {
-  background: #3b3941;
+  background: var(--black-side);
 }
 
 /* ---------- a move ---------- */
 
+/* In a sentence it is ink, and where it can be pressed ballpoint on a light mark of the same. */
 .move {
-  margin: 0 -2px;
-  padding: 0 3px;
-  border-radius: 5px;
-  font-weight: 640;
+  font-weight: 620;
   white-space: nowrap;
 }
-button.move:active {
-  background: var(--line);
+button.move {
+  margin: 0 -2px;
+  padding: 0 5px;
+  border-radius: var(--r-mark);
+  background: var(--pen-2);
+  color: var(--pen);
+}
+button.move[aria-current] {
+  background: var(--pen);
+  color: var(--sheet);
 }
 
 /* The colours of the grades, for whatever has the grade's name as its class. */
@@ -103,38 +145,58 @@ button.move:active {
 
 /* ---------- buttons ---------- */
 
+/* A colour is there with the pointer and goes slowly. A press is felt at once and by everything that can be pressed. */
+:is(.btn, .ib, .filter, .seg button, .row, .toggle, .thumb) {
+  transition:
+    background-color var(--quick),
+    color var(--quick),
+    scale var(--tap) var(--out);
+}
+:is(.btn, .ib, .filter, .thumb):not(:disabled, [aria-disabled='true']):active {
+  scale: 0.97;
+}
+
 .btn {
   position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 14px;
-  border: 0;
+  gap: var(--s-2);
+  height: var(--tall);
+  padding: 0 var(--s-4);
   border-radius: var(--r-control);
+  color: var(--ink);
   font: var(--t-ui);
   white-space: nowrap;
-  transition:
-    background-color var(--quick),
-    color var(--quick),
-    transform var(--quick) var(--out);
 }
+.btn:has(> .icon:first-child, > .in-place) {
+  padding-left: var(--s-3);
+}
+/* The one thing to do on a sheet. */
 .btn.ink {
-  background: var(--ink);
-  color: var(--sheet);
+  background: var(--key);
+  color: var(--on-key);
+  font: var(--t-key);
 }
 .btn.quiet {
   background: var(--press);
-  color: var(--ink);
 }
 .btn.bare {
-  padding: 0 10px;
+  padding-inline: var(--s-3);
   color: var(--ink-2);
 }
+/* Something to say or to open, in the words of a text. */
+.btn.pen {
+  padding-inline: var(--s-3);
+  color: var(--pen);
+}
+.btn.low {
+  height: var(--low);
+  padding-inline: var(--s-3);
+}
 .btn:disabled {
-  opacity: 0.4;
+  opacity: 0.45;
 }
 .btn[aria-busy='true'] {
   opacity: 1;
@@ -149,27 +211,20 @@ button.move:active {
 .btn > .dots ~ span {
   visibility: hidden;
 }
-.btn .icon + .dots {
-  display: none;
-}
 .btn .in-place {
   display: grid;
   place-items: center;
-  width: 16px;
+  width: 18px;
 }
 .ib {
   position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--low);
+  height: var(--low);
   border-radius: var(--r-control);
   color: var(--ink-2);
-  transition:
-    background-color var(--quick),
-    color var(--quick),
-    transform var(--quick) var(--out);
 }
 .ib.on {
   background: var(--press);
@@ -178,24 +233,26 @@ button.move:active {
 .ib.main {
   margin: 0 6px;
   border-radius: 50%;
-  background: var(--ink);
-  color: var(--sheet);
+  background: var(--key);
+  color: var(--on-key);
 }
 .ib[aria-disabled='true'] {
   opacity: 0.4;
 }
-:is(.btn:not(:disabled), .ib:not([aria-disabled='true'])):active {
-  transform: scale(0.97);
-}
 /* What a tip or a menu says about a key. */
 kbd {
+  display: inline-grid;
   flex: none;
-  min-width: 18px;
-  padding: 1px 5px;
-  border-radius: 5px;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--r-mark);
   background: color-mix(in oklab, currentColor 14%, transparent);
-  font: 560 11px/16px var(--font);
-  text-align: center;
+  font: var(--t-tiny);
+}
+.btn > kbd {
+  margin-right: -4px;
 }
 
 /* Three dots that take turns, in steps and not in a fade. */
@@ -209,7 +266,7 @@ kbd {
   height: 4px;
   border-radius: 50%;
   background: currentColor;
-  opacity: 0.3;
+  opacity: 0.35;
   animation: dots 1.2s steps(1) infinite;
 }
 .dots i:nth-child(2) {
@@ -223,7 +280,7 @@ kbd {
     opacity: 1;
   }
   33.33% {
-    opacity: 0.3;
+    opacity: 0.35;
   }
 }
 
@@ -232,36 +289,79 @@ kbd {
 .seg {
   display: inline-flex;
   gap: 2px;
+  max-width: 100%;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: var(--r-control);
   background: var(--sunk);
 }
 .seg button {
   display: flex;
+  flex: 1 0 auto;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 30px;
-  padding: 0 12px;
+  min-width: 40px;
+  height: calc(var(--low) - 4px);
+  padding: 0 var(--s-3);
   border-radius: 7px;
   color: var(--ink-2);
   font: var(--t-ui);
   white-space: nowrap;
 }
 .seg [aria-checked='true'] {
-  background: var(--sheet);
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
-}
-/* What is raised is darker than the groove it lies in here, and could not be told from it. */
-[data-theme='dark'] .seg [aria-checked='true'] {
-  background: color-mix(in oklab, var(--ink) 18%, var(--sunk));
+  background: var(--chosen);
+  color: var(--on-chosen);
+  box-shadow: 0 1px 2px rgb(var(--cast) / 22%);
 }
 .seg button:disabled {
-  opacity: 0.4;
+  opacity: 0.45;
 }
 .seg button:focus-visible {
   outline-offset: 0;
+}
+
+/* ---------- on or off ---------- */
+
+/* Off it is hollow, on it is filled: the place of the knob is not the only sign. */
+.toggle {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--press);
+}
+.toggle::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  scale: 0.8;
+  transition:
+    translate var(--move) var(--out),
+    scale var(--move) var(--out),
+    background-color var(--quick);
+}
+/* Room for a finger. */
+.toggle::after {
+  content: '';
+  position: absolute;
+  inset: -9px -6px;
+}
+.toggle[aria-checked='true'] {
+  background: var(--pen);
+}
+.toggle[aria-checked='true']::before {
+  background: var(--sheet);
+  translate: 16px 0;
+  scale: 1;
+}
+.toggle:disabled {
+  opacity: 0.45;
 }
 
 /* ---------- a field ---------- */
@@ -277,32 +377,36 @@ kbd {
 }
 .box {
   border-radius: var(--r-box);
-  background: var(--sheet);
-  box-shadow:
-    0 0 0 1px var(--line),
-    var(--shadow-sheet);
+  background: var(--sunk);
 }
+/* The cursor says where the typing goes, and the edge that the box is awake. */
 .box:focus-within {
-  box-shadow:
-    0 0 0 1.5px var(--ink-3),
-    var(--shadow-sheet);
+  box-shadow: inset 0 0 0 1.5px var(--ink-3);
+}
+.box:has([aria-invalid='true']) {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
 }
 .entry > .box {
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 48px;
-  padding: 6px;
+  gap: var(--s-1);
+  min-height: calc(var(--low) + 10px);
+  padding: 5px;
 }
 .entry input {
   flex: 1;
   min-width: 0;
-  height: 36px;
-  padding: 0 8px;
+  height: var(--low);
+  padding: 0 var(--s-2);
 }
-/* The box around it shows where the typing goes. */
 .entry input:focus-visible {
   outline: 0;
+}
+.entry .box .btn {
+  height: var(--low);
+}
+.box .btn.quiet {
+  background: var(--raised);
 }
 .entry > small {
   color: var(--ink-3);
@@ -312,84 +416,153 @@ kbd {
   font: var(--t-small);
 }
 
+/* The browser's own list of choices, and where it lets us in the menu that all others are. */
+.select {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.select select {
+  width: 100%;
+  height: var(--tall);
+  padding: 0 36px 0 14px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--press);
+  color: var(--ink);
+  font: var(--t-ui);
+  appearance: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.select > .icon {
+  position: absolute;
+  top: calc(50% - 9px);
+  right: 11px;
+  pointer-events: none;
+}
+@supports (appearance: base-select) {
+  .select select,
+  .select ::picker(select) {
+    appearance: base-select;
+  }
+  .select select {
+    align-items: center;
+  }
+  .select select::picker-icon {
+    display: none;
+  }
+  .select option::checkmark {
+    order: 1;
+    margin-left: auto;
+  }
+  .select ::picker(select) {
+    max-width: min(360px, calc(100vw - 16px));
+    margin: 6px 0;
+    padding: 5px;
+    border: 0;
+    border-radius: var(--r-box);
+    background: var(--ebony);
+    box-shadow: var(--shadow-held);
+    color: var(--on-ebony);
+  }
+  .select option {
+    min-height: var(--low);
+    padding: 0 var(--s-3);
+    border-radius: var(--r-row);
+    outline: 0;
+  }
+  .select option:is(:hover, :focus) {
+    background: var(--ebony-3);
+  }
+}
+
 /* ---------- a menu ---------- */
 
+/* What is there for a moment is ebony, like the pill: a menu, a tip, a word that comes and goes. */
 .menu {
   position: fixed;
   inset: auto;
-  min-width: 192px;
-  max-width: min(320px, calc(100vw - 16px));
+  min-width: 208px;
+  max-width: min(340px, calc(100vw - 16px));
   margin: 0;
-  padding: 4px;
+  padding: 5px;
   overflow-y: auto;
   border: 0;
   border-radius: var(--r-box);
-  background: var(--sheet);
-  color: var(--ink);
   box-shadow: var(--shadow-held);
   opacity: 0;
-  transform: translateY(var(--from, -4px)) scale(0.98);
+  scale: 0.96;
+  transform-origin: var(--from, top left);
   transition:
     opacity var(--quick) var(--out),
-    transform var(--quick) var(--out),
+    scale var(--quick) var(--out),
     overlay var(--quick) allow-discrete,
     display var(--quick) allow-discrete;
 }
 .menu:popover-open {
   opacity: 1;
-  transform: none;
+  scale: 1;
 }
 @starting-style {
   .menu:popover-open {
     opacity: 0;
-    transform: translateY(var(--from, -4px)) scale(0.98);
+    scale: 0.96;
   }
 }
 .menu > small {
   display: block;
-  padding: 8px 10px 4px;
+  padding: var(--s-2) 11px var(--s-1);
   color: var(--ink-3);
+}
+.menu > button ~ small {
+  padding-top: var(--s-3);
 }
 .menu button {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   width: 100%;
-  min-height: 34px;
-  padding: 5px 10px;
+  min-height: var(--low);
+  padding: var(--s-1) 11px;
   border-radius: var(--r-row);
   font: var(--t-ui);
 }
 .menu button > .icon:first-child {
-  color: var(--ink-2);
-}
-.menu button small {
   color: var(--ink-3);
 }
-.menu button:is(:hover, :focus) {
-  outline: 0;
-  background: var(--sunk);
+.menu button :is(small, kbd) {
+  color: var(--ink-3);
 }
-.menu button:is(:hover, :focus) small {
-  color: var(--ink-2);
+/* The pointer takes the focus with it, so one line is lit and never two. */
+.menu button:focus {
+  outline: 0;
+  background: var(--press);
+}
+.menu button:focus > :is(small, kbd, .icon) {
+  color: var(--ink);
 }
 .menu button:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--pen);
+  box-shadow: inset 0 0 0 2px var(--focus);
 }
 
 /* ---------- a row ---------- */
 
+/* Its words stand in line with those around it, and the light behind it reaches past them. */
 .rows {
-  margin: 0 -10px;
+  margin: 0 calc(-1 * var(--s-3));
 }
 .row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
-  min-height: 54px;
-  padding: 8px 10px;
+  min-height: 56px;
+  padding: var(--s-2) var(--s-3);
   border-radius: var(--r-row);
+}
+.row > .icon {
+  color: var(--ink-3);
 }
 .row b {
   display: block;
@@ -403,13 +576,24 @@ kbd {
   flex: none;
   color: var(--ink-3);
   font: var(--t-small);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.row.on {
-  background: var(--sunk);
+/* A chain of rows has no gap between two of them, so there is none in which a press goes nowhere. */
+.row:active {
+  background: var(--press);
 }
-.row.on :is(small, .end) {
+.row.on {
+  background: var(--pen-2);
+}
+.row.on b {
+  color: var(--pen);
+}
+.row:is(.on, :active) :is(small, .end) {
   color: var(--ink-2);
+}
+.row:focus-visible {
+  outline-offset: -2px;
 }
 
 /* ---------- a page of the library ---------- */
@@ -420,26 +604,26 @@ kbd {
 }
 .page > .lead {
   max-width: 640px;
-  font: var(--t-title);
-  letter-spacing: -0.012em;
+  font: var(--t-page);
   text-wrap: balance;
 }
 .page > .about {
   max-width: 640px;
   margin-top: 6px;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .acts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
 }
 .section > header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 32px 0 10px;
+  gap: var(--s-2);
+  margin: 36px 0 var(--s-3);
 }
 .section > header small {
   color: var(--ink-3);
@@ -454,45 +638,35 @@ kbd {
 .filter {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin: -5px -8px -5px auto;
-  padding: 5px 8px;
+  gap: var(--s-1);
+  margin: -7px -10px -7px auto;
+  padding: 7px 10px;
   border-radius: var(--r-control);
   color: var(--ink-2);
-  font: var(--t-small);
+  font: var(--t-ui);
   white-space: nowrap;
 }
 .thumbs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: 16px 14px;
-}
-.thumb svg {
-  width: 100%;
-  border-radius: var(--r-control);
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: var(--s-5) var(--s-4);
 }
 .thumb b {
   display: block;
-  padding-top: 8px;
+  padding-top: 10px;
   font: var(--t-ui);
 }
 .thumb small {
   display: block;
   color: var(--ink-3);
 }
-.thumb-light {
-  fill: var(--sq-light);
-}
-.thumb-dark {
-  fill: var(--sq-dark);
-}
 .thumb:focus-visible {
   outline: 0;
 }
-.thumb:is(.on, :focus-visible) svg {
+.thumb:is(.on, :focus-visible) .small-board {
   box-shadow:
     0 0 0 2px var(--sheet),
-    0 0 0 4px var(--pen);
+    0 0 0 4.5px var(--focus);
 }
 
 /* ---------- settings ---------- */
@@ -500,9 +674,9 @@ kbd {
 .set {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 8px 0;
+  gap: var(--s-4);
+  min-height: 56px;
+  padding: var(--s-2) 0;
 }
 .set > span {
   flex: 1;
@@ -516,73 +690,44 @@ kbd {
   display: block;
   color: var(--ink-3);
 }
-.set > :is(.seg, .toggle) {
+.set > .seg {
   flex: none;
 }
-.toggle {
-  position: relative;
-  width: 36px;
-  height: 22px;
-  border-radius: 11px;
-  background: var(--ink-3);
-  transition: background-color var(--quick);
-}
-.toggle::before {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--sheet);
-  transition: transform var(--quick) var(--out);
-}
-/* Room for a finger. */
-.toggle::after {
-  content: '';
-  position: absolute;
-  inset: -11px -6px;
-}
-.toggle[aria-checked='true'] {
-  background: var(--ink);
-}
-.toggle[aria-checked='true']::before {
-  transform: translateX(14px);
-}
+/* Things chosen by eye: a board, a set of pieces, a table. */
 .swatches,
 .pieces {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 12px 8px;
-  margin: 4px 0 8px;
-}
-.swatches button,
-.pieces button {
-  color: var(--ink-3);
-  font: var(--t-small);
-  text-align: center;
-}
-.swatches .mini {
-  width: 100%;
-  height: auto;
-  margin-bottom: 4px;
-  border-radius: 6px;
+  gap: var(--s-4) var(--s-3);
+  margin: var(--s-1) 0 var(--s-2);
 }
 .pieces {
   grid-template-columns: repeat(3, 1fr);
 }
+:is(.swatches, .pieces) button {
+  color: var(--ink-3);
+  font: var(--t-small);
+  text-align: center;
+  transition: scale var(--tap) var(--out);
+}
+:is(.swatches, .pieces) button:active {
+  scale: 0.97;
+}
+:is(.swatches, .pieces) button > :first-child {
+  margin: 0 auto 7px;
+}
 .pieces span {
   display: flex;
   justify-content: center;
-  margin-bottom: 4px;
-  padding: 8px 4px;
+  overflow: hidden;
   border-radius: var(--r-control);
-  background: var(--sunk);
+  background: linear-gradient(90deg, var(--sq-dark) 50%, var(--sq-light) 50%);
 }
 .pieces img {
-  width: 40px;
-  height: 40px;
+  width: 50%;
+  height: 60px;
+  padding: var(--s-2) 0;
+  object-fit: contain;
 }
 :is(.swatches, .pieces) [aria-checked='true'] {
   color: var(--ink);
@@ -590,42 +735,51 @@ kbd {
 :is(.swatches, .pieces) button:focus-visible {
   outline: 0;
 }
-.swatches :is([aria-checked='true'], button:focus-visible) .mini,
-.pieces :is([aria-checked='true'], button:focus-visible) span {
+:is(.swatches, .pieces) [aria-checked='true'] > :first-child {
   box-shadow:
     0 0 0 2px var(--sheet),
-    0 0 0 4px var(--pen);
+    0 0 0 4.5px var(--pen);
+}
+:is(.swatches, .pieces) button:focus-visible > :first-child {
+  box-shadow:
+    0 0 0 2px var(--sheet),
+    0 0 0 4.5px var(--focus),
+    0 0 0 7px var(--pen-2);
 }
 
 /* ---------- nothing there, loading, or gone wrong ---------- */
 
 .blank {
   display: grid;
-  gap: 4px;
+  gap: var(--s-1);
   justify-items: start;
-  padding: 8px 0;
+  padding: var(--s-2) 0;
 }
 .blank > b {
-  font: var(--t-ui);
+  font: var(--t-head);
 }
 .blank > p {
   max-width: 480px;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .blank > .acts {
-  margin-top: 10px;
+  margin-top: var(--s-3);
 }
 .notice {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 10px 10px 14px;
+  gap: var(--s-3);
+  min-height: 52px;
+  padding: 6px 6px 6px var(--s-4);
   border-radius: var(--r-box);
   background: var(--sunk);
   font: var(--t-ui);
 }
-.notice .btn {
-  background: var(--sheet);
+.notice > .grow {
+  padding: 6px 0;
+}
+.notice .btn.quiet {
+  background: var(--raised);
 }
 /* Under the head of a page, unless the page says how far. */
 :where(.page) > :where(.notice, .skeleton) {
@@ -634,12 +788,12 @@ kbd {
 /* The shape of what is coming, and only when it takes a while. */
 .skeleton {
   display: grid;
-  gap: 12px;
+  gap: 13px;
   animation: late 1ms 200ms steps(1) backwards;
 }
 .skeleton > i {
-  height: 14px;
-  border-radius: 4px;
+  height: 12px;
+  border-radius: var(--r-mark);
   background: var(--press);
 }
 .skeleton > i:nth-child(3n + 2) {
@@ -648,30 +802,36 @@ kbd {
 .skeleton > i:nth-child(3n) {
   width: 62%;
 }
+/* As a row is: a small board, a name and a line about it. */
 .skeleton.of-rows {
   gap: 0;
 }
 .skeleton.of-rows > i {
   display: grid;
-  grid-template: 14px 12px / 32px 1fr;
-  gap: 6px 12px;
+  grid-template: 12px 10px / 40px 1fr;
+  gap: 9px 14px;
+  align-content: center;
   width: auto;
-  height: 54px;
-  padding: 11px 0;
+  height: 59px;
   background: none;
 }
 .skeleton.of-rows > i > u {
   width: 44%;
-  border-radius: 4px;
+  border-radius: var(--r-mark);
   background: var(--press);
 }
 .skeleton.of-rows > i > u:first-child {
   grid-row: 1 / 3;
-  width: auto;
-  border-radius: var(--r-mark);
+  align-self: center;
+  width: 40px;
+  height: 43px;
+  border-radius: var(--r-mini);
 }
 .skeleton.of-rows > i > u:last-child {
   width: 68%;
+}
+.skeleton.of-rows > i:nth-child(even) > u:last-child {
+  width: 54%;
 }
 @keyframes late {
   from {
@@ -686,16 +846,22 @@ kbd {
   z-index: 60;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s-2);
   max-width: calc(100vw - 16px);
+  min-height: 30px;
   padding: 5px 10px;
-  border-radius: var(--r-control);
-  background: var(--ink);
-  color: var(--sheet);
+  border-radius: var(--r-row);
+  background: var(--ebony);
+  box-shadow: var(--shadow-small);
+  color: var(--on-ebony);
   font: var(--t-small);
   white-space: nowrap;
   pointer-events: none;
   animation: arrive var(--quick) var(--out);
+}
+.tip > kbd {
+  margin-right: -5px;
+  color: var(--on-ebony-2);
 }
 /* It has a place of its own over the text box, and the talk gives it the room: anywhere else it lay on something to press. */
 .toaster {
@@ -706,12 +872,12 @@ kbd {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 40px;
+  min-height: 48px;
   margin-bottom: 8px;
-  padding: 4px 8px 4px 16px;
+  padding: 6px 6px 6px var(--s-4);
   border-radius: var(--r-box);
-  background: var(--ink);
-  color: var(--sheet);
+  background: var(--ebony);
+  color: var(--on-ebony);
   font: var(--t-ui);
   animation: arrive var(--move) var(--out);
 }
@@ -720,15 +886,15 @@ kbd {
   padding: 6px 8px 6px 0;
 }
 .toast button {
-  height: 32px;
-  padding: 0 12px;
+  height: var(--low);
+  padding: 0 var(--s-3);
   border-radius: var(--r-control);
-  background: color-mix(in oklab, currentColor 14%, transparent);
+  background: var(--ebony-3);
   font: var(--t-ui);
   white-space: nowrap;
 }
 .toast button:focus-visible {
-  outline-color: currentColor;
+  outline-color: var(--lamp);
 }
 @keyframes arrive {
   from {
@@ -750,7 +916,7 @@ kbd {
   padding: 24px 20px;
 }
 .broken p {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .broken .acts {
   margin-top: 10px;
@@ -759,14 +925,23 @@ kbd {
 /* ---------- pointed at ---------- */
 
 @media (hover: hover) {
-  button.move:hover {
-    background: var(--pen-2);
+  :is(.btn, .ib, .filter, .seg button, .row):hover {
+    transition: scale var(--tap) var(--out);
   }
-  .btn.ink:not(:disabled):hover {
-    background: color-mix(in oklab, var(--ink) 88%, var(--sheet));
+  button.move:not([aria-current]):hover {
+    background: color-mix(in oklab, var(--pen) 22%, var(--sheet));
+  }
+  :is(.btn.ink, .ib.main):not(:disabled, [aria-disabled='true']):hover {
+    background: color-mix(in oklab, var(--key) 86%, var(--on-key));
   }
   .btn.quiet:not(:disabled):hover {
-    background: var(--line);
+    background: color-mix(in oklab, var(--ink) 9%, var(--press));
+  }
+  :is(.box, .notice) .btn.quiet:not(:disabled):hover {
+    background: color-mix(in oklab, var(--ink) 7%, var(--raised));
+  }
+  .btn.pen:not(:disabled):hover {
+    background: var(--pen-2);
   }
   .btn.bare:not(:disabled):hover,
   .ib:not(.main, [aria-disabled='true']):hover,
@@ -774,61 +949,59 @@ kbd {
     background: var(--press);
     color: var(--ink);
   }
-  .ib.main:not([aria-disabled='true']):hover {
-    background: color-mix(in oklab, var(--ink) 88%, var(--sheet));
+  .select select:hover {
+    background: color-mix(in oklab, var(--ink) 9%, var(--press));
   }
   .seg button:not(:disabled, [aria-checked='true']):hover {
+    background: var(--press);
     color: var(--ink);
   }
-  .row:hover {
+  .toast button:hover {
+    background: color-mix(in oklab, var(--on-ebony) 12%, var(--ebony-3));
+  }
+  .row:not(.on, :active):hover {
     background: var(--sunk);
   }
   /* Small text gets one step darker on a darker ground, so it keeps its contrast. */
   .row:hover :is(small, .end) {
     color: var(--ink-2);
   }
-  .thumb:hover svg {
+  .thumb:not(.on, :focus-visible):hover .small-board {
     box-shadow:
       0 0 0 2px var(--sheet),
-      0 0 0 4px var(--pen);
+      0 0 0 4px var(--line);
+  }
+  .toggle:not(:disabled, [aria-checked='true']):hover {
+    background: var(--line);
   }
 }
 
 /* ---------- on a phone ---------- */
 
 @media (max-width: 900px) {
+  /* There is no keyboard to press them on. */
   kbd {
     display: none;
-  }
-  .btn {
-    height: 40px;
-  }
-  .ib {
-    width: 44px;
-    height: 44px;
-  }
-  .ib.main {
-    width: 40px;
-    height: 40px;
-  }
-  .seg button {
-    min-width: 40px;
-    height: 40px;
-  }
-  .menu button {
-    min-height: 44px;
   }
   .page {
     padding: 12px 16px 24px;
   }
   .filter {
-    margin-block: -11px;
-    padding: 11px 8px;
+    margin-block: -12px;
+    padding-block: 12px;
   }
   .toaster {
     padding: 0 8px;
   }
-  .toast button {
-    height: 40px;
+  /* Long words of a choice go under what it is about, over the whole width. */
+  .set:has(> .seg button:nth-child(3)) {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .set:has(> .seg button:nth-child(3)) > span {
+    flex-basis: 100%;
+  }
+  .set:has(> .seg button:nth-child(3)) > .seg {
+    flex: 1;
   }
 }

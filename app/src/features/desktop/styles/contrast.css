@@ -4,7 +4,7 @@
 
 @media (forced-colors: active) {
   /* Pictures. */
-  .cc :is(.desk, .eval, .mini, .thumb svg, .graph, .pips, .chapters i, .swatches, .pieces, .toggle, .dots, .square-of) {
+  .cc :is(.desk, .eval, .mini, .small-board, .graph, .pips, .chapters i, .swatches, .pieces, .toggle, .dots, .square-of) {
     forced-color-adjust: none;
   }
   /* Where the thing ends. */

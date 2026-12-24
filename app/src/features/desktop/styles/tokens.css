@@ -58,6 +58,7 @@
   --t-read: 430 17px/27px var(--font);
   --t-body: 430 16px/25px var(--font);
   --t-ui: 540 15px/20px var(--font);
+  --t-key: 580 15px/20px var(--font);
   --t-move: 560 14.5px/20px var(--font);
   --t-small: 450 13px/18px var(--font);
   /* For the letters on the front edge of a board and the names of keys, and for nothing else. */
@@ -71,6 +72,10 @@
   --s-5: 20px;
   --s-6: 24px;
   --s-8: 32px;
+
+  /* How high what can be pressed is: a button with words and a field, and what is smaller or lies in one of them. */
+  --tall: 40px;
+  --low: 36px;
 
   /* Corners: the bigger the thing, the rounder. */
   --r-mark: 5px;
@@ -128,6 +133,7 @@
   --pop-time: 510ms;
 
   /* One lamp hangs over the table and never moves. Every thing throws the shadow of how high it lies. */
+  --shadow-small: 0 1px 2px rgb(var(--cast) / 28%), 0 5px 9px -5px rgb(var(--cast) / 45%);
   --shadow-sheet: 0 1px 1px rgb(var(--cast) / 22%), 0 10px 24px -10px rgb(var(--cast) / 50%);
   --shadow-board: 0 2px 3px rgb(var(--cast) / 35%), 0 24px 40px -14px rgb(var(--cast) / 75%);
   --shadow-pill: 0 2px 3px rgb(var(--cast) / 40%), 0 14px 24px -8px rgb(var(--cast) / 70%);
@@ -147,6 +153,21 @@
   --on-lip: #ffffff;
   --lamp: #f6e27a;
   --on-ebony: #f6f4e8;
+}
+
+/* Titles take less of a phone. */
+@media (max-width: 900px) {
+  :root {
+    --t-page: 640 26px/31px var(--font-title);
+    --t-title: 640 23px/28px var(--font-title);
+  }
+}
+/* A finger needs more room than a pointer. */
+@media (max-width: 900px), (pointer: coarse) {
+  :root {
+    --tall: 44px;
+    --low: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -185,6 +206,7 @@
   --copy: #f9f0b9;
   --copy-2: #efe4a0;
   --copy-3: #e4d78c;
+  --copy-on: #fdf7d0;
   /* Ballpoint: what can be pressed in a text, and what is chosen. */
   --pen: #1d43ad;
   --pen-2: #e6ebfa;
@@ -199,6 +221,10 @@
   /* The one main button of a sheet. */
   --key: var(--ebony);
   --on-key: #f6f4e8;
+  /* What lies in a sunk place, such as the button of a field, and the one of a few that is chosen. */
+  --raised: var(--sheet);
+  --chosen: var(--sheet);
+  --on-chosen: var(--ink);
   --focus: var(--pen);
   /* The last move, on every wood. */
   --last-light: #f8e37c;
@@ -216,6 +242,8 @@
   --table-3: #4e7565;
   --on-table: #f1f6f2;
   --on-table-2: #ccddd4;
+  --table-red: #ffd0c7;
+  --table-ok: #a9efc1;
   --table-focus: #f6e27a;
   --sheet: #fdfdfb;
   --sunk: #f1f3ef;
@@ -241,6 +269,8 @@
   --table-3: #596e82;
   --on-table: #f1f5f8;
   --on-table-2: #d0dae4;
+  --table-red: #ffd0c7;
+  --table-ok: #a9efc1;
   --table-focus: #f6e27a;
   --sheet: #fcfdfe;
   --sunk: #f0f3f5;
@@ -266,6 +296,8 @@
   --table-3: #786858;
   --on-table: #f7f4f1;
   --on-table-2: #e0d6cd;
+  --table-red: #ffd0c7;
+  --table-ok: #a9efc1;
   --table-focus: #f6e27a;
   --sheet: #fefdfb;
   --sunk: #f4f2ef;
@@ -291,6 +323,8 @@
   --table-3: #cbd1d3;
   --on-table: #1b2022;
   --on-table-2: #4b5356;
+  --table-red: #a5201a;
+  --table-ok: #165c36;
   --table-focus: #1d43ad;
   --sheet: #fcfdfd;
   --sunk: #f1f2f3;
@@ -313,6 +347,7 @@
   --copy: #38371f;
   --copy-2: #434126;
   --copy-3: #4f4c2d;
+  --copy-on: #605c39;
   --pen: #afc1ff;
   --pen-2: #323f5c;
   --red: #ff9f91;
@@ -324,6 +359,9 @@
   --mistake: #f5ab6c;
   --key: #f0ecd8;
   --on-key: #17211c;
+  --raised: var(--line);
+  --chosen: var(--ebony-3);
+  --on-chosen: var(--ink);
   --focus: var(--pen);
   --last-light: #d7c56c;
   --last-dark: #cdb64d;
@@ -340,6 +378,8 @@
   --table-3: #364840;
   --on-table: #e6ece7;
   --on-table-2: #a3b1a9;
+  --table-red: #ff9f91;
+  --table-ok: #8ad8a6;
   --table-focus: #f6e27a;
   --sheet: #243029;
   --sunk: #2e3b34;
@@ -365,6 +405,8 @@
   --table-3: #3b444e;
   --on-table: #e6ebef;
   --on-table-2: #a6aeb7;
+  --table-red: #ff9f91;
+  --table-ok: #8ad8a6;
   --table-focus: #f6e27a;
   --sheet: #262e35;
   --sunk: #313840;
@@ -390,6 +432,8 @@
   --table-3: #4a423a;
   --on-table: #ede9e5;
   --on-table-2: #b4aba4;
+  --table-red: #ff9f91;
+  --table-ok: #8ad8a6;
   --table-focus: #f6e27a;
   --sheet: #322b25;
   --sunk: #3d362f;
@@ -415,6 +459,8 @@
   --table-3: #424444;
   --on-table: #e8eaec;
   --on-table-2: #a9aeb0;
+  --table-red: #ff9f91;
+  --table-ok: #8ad8a6;
   --table-focus: #f6e27a;
   --sheet: #2a2d2f;
   --sunk: #34383a;
@@ -437,6 +483,8 @@
   --press: var(--copy-3);
   --line: var(--copy-3);
   --pen-2: var(--copy-2);
+  --raised: var(--copy-on);
+  --chosen: var(--copy-on);
 }
 [data-ground='table'] {
   --sheet: var(--table);
@@ -448,6 +496,11 @@
   --ink-3: var(--on-table-2);
   --pen: var(--on-table);
   --pen-2: var(--table-2);
+  --red: var(--table-red);
+  --ok: var(--table-ok);
+  --raised: var(--table-3);
+  --chosen: var(--on-table);
+  --on-chosen: var(--table);
   --focus: var(--table-focus);
 }
 [data-ground='ebony'] {
@@ -464,6 +517,9 @@
   --ok: #8ad8a6;
   --key: var(--on-ebony);
   --on-key: #16201b;
+  --raised: var(--ebony-3);
+  --chosen: var(--on-ebony);
+  --on-chosen: #16201b;
   --focus: var(--lamp);
 }
 

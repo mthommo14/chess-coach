@@ -45,13 +45,14 @@ const low = (tokens: Tokens, pairs: readonly (readonly [string, readonly string[
 const STEPS = ['sheet', 'sunk', 'press'];
 /** What is written on what, on whatever the words stand on. */
 const TEXT: readonly (readonly [string, readonly string[]])[] = [
-  ['ink', [...STEPS, 'line', 'pen-2']],
+  ['ink', [...STEPS, 'raised', 'line', 'pen-2']],
   ['ink-2', [...STEPS, 'line', 'pen-2']],
   // On a table or on ebony the quiet words get stronger under the pointer, like everywhere: see .row:hover in parts.css.
   ['ink-3', ['sheet']],
   ['pen', ['sheet', 'sunk', 'pen-2']],
-  // The move that is on the board.
+  // The move that is on the board, and the one of a few that is chosen.
   ['sheet', ['pen']],
+  ['on-chosen', ['chosen']],
 ];
 /** And besides that on paper and on the copy. */
 const WRITTEN: readonly (readonly [string, readonly string[]])[] = [
@@ -77,7 +78,7 @@ describe.each(['light', 'dark'])('%s', (theme) => {
     expect(low(ebony, [...TEXT, ['ink-3', ['sunk']], ['red', ['sheet']], ['ok', ['sheet']], ['on-key', ['key']]], 4.5)).toEqual([]);
 
     const top = { ...page, ...rule("[data-ground='table']") };
-    expect(low(top, [...TEXT, ['ink', ['table-hi', 'table-lo']], ['ink-3', ['table-hi', 'table-lo']]], 4.5)).toEqual([]);
+    expect(low(top, [...TEXT, ['ink', ['table-hi', 'table-lo']], ['red', ['sheet', 'table-hi']], ['ok', ['sheet', 'table-hi']], ['ink-3', ['table-hi', 'table-lo']]], 4.5)).toEqual([]);
     // Lines that say something: the ring of the focus, and what is switched off.
     expect(low(top, [['focus', ['table', 'table-hi', 'table-lo']]], 3)).toEqual([]);
     for (const on of [page, copy, ebony]) expect(low(on, [['focus', STEPS], ['ink-3', STEPS]], 3)).toEqual([]);

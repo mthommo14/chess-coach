@@ -4,20 +4,22 @@ import { Fragment, useEffect, useId, useImperativeHandle, useRef, useState, type
 import { useServer } from '@/api/server';
 
 import { Icon, type IconName } from './Icon';
-import { Mini } from './Mini';
+import { SmallBoard } from './Mini';
 import { layOver } from './over';
 import { signUp } from './signs';
 import type { ThreadColor } from './threads';
 
 export { Sign } from './Brand';
-export { Mini } from './Mini';
+export { Mini, SmallBoard } from './Mini';
 export { Figurine, Notation, San } from './San';
 
 // ---------- buttons ----------
 
 type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & {
-  /** `ink` is the one thing to do here, one on a screen. `quiet` is beside the board. `bare` is the second choice. */
-  readonly look?: 'ink' | 'quiet' | 'bare';
+  /** `ink` is the one thing to do here, one on a sheet. `quiet` stands beside it, `bare` is the way out, and `pen` is something to say or to open. */
+  readonly look?: 'ink' | 'quiet' | 'bare' | 'pen';
+  /** As high as an icon's button, where it stands beside one or in a line. */
+  readonly low?: boolean;
   readonly icon?: IconName;
   /** It keeps its width and shows three dots. */
   readonly busy?: boolean;
@@ -26,9 +28,9 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & {
   readonly ref?: Ref<HTMLButtonElement>;
 };
 
-export function Btn({ look = 'bare', icon, busy = false, hotkey, className = '', children, disabled, ...rest }: ButtonProps) {
+export function Btn({ look = 'bare', low = false, icon, busy = false, hotkey, className = '', children, disabled, ...rest }: ButtonProps) {
   return (
-    <button type="button" className={`btn ${look} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+    <button type="button" className={`btn ${look}${low ? ' low' : ''} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
       {busy && !icon ? <Dots /> : null}
       {icon ? busy ? <span className="in-place"><Dots /></span> : <Icon name={icon} /> : null}
       <span>{children}</span>
@@ -165,6 +167,11 @@ export function Segment<T extends string | number>(props: {
   );
 }
 
+/** On or off. What it switches stands beside it, and `label` says it to a screen reader. */
+export const Toggle = ({ label, on, onChange, disabled }: { readonly label: string; readonly on: boolean; readonly onChange: (on: boolean) => void; readonly disabled?: boolean }) => (
+  <button type="button" className="toggle" role="switch" aria-label={label} aria-checked={on} disabled={disabled} onClick={() => onChange(!on)} />
+);
+
 /** A line to type in, in a box of its own, with its button inside at the right. */
 export function Field({ label, bare = false, hint, problem, action, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
   readonly label: string;
@@ -261,6 +268,7 @@ function MenuList({ title, items, bare = false, start = false, id, spot, listRef
       id={id}
       popover="auto"
       className="menu"
+      data-ground="ebony"
       role="menu"
       aria-label={title}
       style={place}
@@ -270,11 +278,12 @@ function MenuList({ title, items, bare = false, start = false, id, spot, listRef
         lift.current = layOver(() => listRef.current?.hidePopover());
         const box = spot();
         const { innerWidth: width, innerHeight: height } = window;
-        const across = !start && (box.left + box.right) / 2 > width / 2 ? { right: Math.max(8, width - box.right) } : { left: Math.max(8, box.left) };
+        const fromRight = !start && (box.left + box.right) / 2 > width / 2;
+        const across = fromRight ? { right: Math.max(8, width - box.right) } : { left: Math.max(8, box.left) };
         // It opens towards the longer side of the window.
         const down = height - box.bottom >= box.top;
         const room = (down ? height - box.bottom : box.top) - 14;
-        setPlace({ ...across, ...(down ? { top: box.bottom + 6 } : { bottom: height - box.top + 6 }), maxHeight: room, '--from': down ? '-4px' : '4px' });
+        setPlace({ ...across, ...(down ? { top: box.bottom + 6 } : { bottom: height - box.top + 6 }), maxHeight: room, '--from': `${down ? 'top' : 'bottom'} ${fromRight ? 'right' : 'left'}` });
       }}
       onToggle={(event) => {
         const open = event.newState === 'open';
@@ -291,6 +300,9 @@ function MenuList({ title, items, bare = false, start = false, id, spot, listRef
             role={item.on === undefined ? 'menuitem' : 'menuitemradio'}
             aria-checked={item.on}
             tabIndex={-1}
+            onPointerMove={(event) => {
+              if (document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true });
+            }}
             onClick={() => {
               listRef.current!.hidePopover();
               item.run();
@@ -346,7 +358,7 @@ export function Menu({ handle, ...rest }: MenuProps & { readonly handle: Ref<Men
 // ---------- rows ----------
 
 export interface RowProps {
-  /** The position it is about, as a mini at the left; grey until there is a thread about it. */
+  /** The position it is about, as a small board at the left; grey until there is a thread about it. */
   readonly fen?: string | null;
   readonly flip?: boolean;
   readonly color?: ThreadColor | null;
@@ -367,7 +379,7 @@ export interface RowProps {
 export function Row({ stop, ...props }: RowProps & { readonly stop?: { readonly 'data-stop': number; readonly tabIndex: number } }) {
   return (
     <button type="button" className={`row${props.current ? ' on' : ''}`} data-thread={props.color ?? undefined} data-ahead={props.ahead} aria-label={props.label} aria-current={props.current || undefined} onClick={props.onClick} {...stop}>
-      {props.fen ? <Mini fen={props.fen} flip={props.flip} grey={!props.color} /> : null}
+      {props.fen ? <SmallBoard size={40} fen={props.fen} flip={props.flip} grey={!props.color} /> : null}
       <span className="grow">
         <b className="clip">{props.title}</b>
         {props.detail ? <small className="clip">{props.detail}</small> : null}
