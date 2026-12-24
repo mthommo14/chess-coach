@@ -422,6 +422,10 @@
     background: var(--sunk);
     transition: none;
   }
+  /* The sheet with a sign stays seen on that ground. */
+  .item:hover > .no-picture {
+    background: var(--press);
+  }
   .contents > button:not([aria-current], :active):hover {
     background: var(--sunk);
     color: var(--ink);
