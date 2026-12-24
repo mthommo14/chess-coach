@@ -166,6 +166,11 @@
     & > li:last-child > .under {
       margin-bottom: 0;
     }
+    /* What was said of the puzzle before is out of sight as soon as there is a word on this one. An answer has its question
+       over it, and news what it comes after. The room over it (follow.ts) and under it is not its own. */
+    & > li[data-starts]:not(.aside):last-child {
+      min-height: calc(100cqh - 20px);
+    }
   }
   /* On a low phone the small diagram would take their place. The board right over them has that position with a press. */
   @media (max-height: 700px) {
