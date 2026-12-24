@@ -52,7 +52,7 @@
 }
 /* With the contents beside the page nothing has to say them again. */
 @container contents (min-width: 580px) {
-  .everything {
+  .all-topics {
     display: none;
   }
 }

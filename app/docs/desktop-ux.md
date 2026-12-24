@@ -292,6 +292,8 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - What is pointed at, or has the focus, for 60 ms lies on the board beside the page.
   Its name, one or two lines about it and what begins it stand under the board, between the board and the pill (`UnderBoard`).
   A phone has no room there and has the main button in the page.
+- From one place of the pages to another the board stays where it lies and only shows something else.
+  It comes out of its tab only when that tab was pressed (`shell/boards/forward.ts`).
 - Small boards nobody has talked about yet lie in the wood that the next thread will get, as the board beside them does.
 - What is loading has the shape of what comes, so that nothing moves when it is here.
 - How many things stand beside one another is decided by the width of the page and not by that of the window.

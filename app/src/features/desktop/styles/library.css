@@ -206,6 +206,11 @@
   border-radius: var(--r-row);
   transition: background-color var(--quick);
 }
+/* One alone has no neighbour to leave room for. */
+.item:only-child {
+  grid-column: 1 / -1;
+  max-width: 480px;
+}
 .item > .grow {
   padding-top: 1px;
 }

@@ -165,7 +165,7 @@ function Browse({ book, error, topic: id, finding, onNote }: {
 
 /** What the contents at the left say, in full. A page with room for those does not need it. */
 const Everything = ({ topics }: Pick<Book, 'topics'>) => (
-  <div className="everything">
+  <div className="all-topics">
     <Section title="Everything">
       <Rows label="Everything" rows={topics.map(({ id, title, about, notes }) => ({ id, title, detail: about, end: notes.length, onClick: () => visit('encyclopedia', id) }))} />
     </Section>
