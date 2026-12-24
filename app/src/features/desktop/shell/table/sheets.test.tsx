@@ -1,0 +1,161 @@
+import { doing, draw, press, type Drawn } from '../../../../../dev/fake-page';
+import { frame, hand, newHand, pull } from '../../../../../dev/fake-hand';
+
+import { planOf, UNMOVED, type Frame, type Lying } from '../../geometry';
+import { Grip } from './Grip';
+import { kept, useKept } from './kept';
+import { SheetHead } from './SheetHead';
+import { toggleBoth, toggleSheet } from './sheets';
+import { thing, useTable } from './things';
+import { Tongue } from './Tongue';
+
+const WINDOW: Frame = { width: 1440, height: 900 };
+const NOTHING: Lying = {};
+let page: Drawn;
+
+/** The table with its two sheets, as the page lays it (shell/Workspace.tsx). */
+function Table({ window: size = WINDOW, lying = NOTHING }: { readonly window?: Frame; readonly lying?: Lying }) {
+  const moved = useKept();
+  const plan = planOf(size, lying, moved);
+  useTable(plan, lying, moved);
+  const { talk, tongueTalk, tongueScore } = plan.things;
+  return (
+    <>
+      <main ref={thing('board')} tabIndex={-1} />
+      <section ref={thing('talk')} data-sheet="talk"><SheetHead of="talk" side={moved.talk.side} title={<h1>Talk</h1>} /></section>
+      <section ref={thing('score')} data-sheet="score"><SheetHead of="score" side={moved.score.side} title={<h2>Scoresheet</h2>} /></section>
+      <Grip of="talk" size={talk?.w ?? 0} flat={false} />
+      {tongueTalk ? <Tongue of="talk" side={moved.talk.side} /> : null}
+      {tongueScore ? <Tongue of="score" side={moved.score.side} /> : null}
+    </>
+  );
+}
+
+beforeEach(() => {
+  newHand();
+  doing(() => kept.set(UNMOVED));
+  page = draw(<Table />);
+});
+afterEach(() => {
+  page.end();
+  jest.useRealTimers();
+});
+
+const find = <T extends HTMLElement>(what: string) => page.box.querySelector<T>(what)!;
+const sheet = (name: 'talk' | 'score') => find(`[data-sheet="${name}"]`);
+/** Where a thing is drawn. */
+const place = (node: HTMLElement) => /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(node.style.transform)!.slice(1).map(Number);
+const lies = (name: 'talk' | 'score') => planOf(WINDOW, NOTHING, kept.get()).things[name]!;
+
+test('a sheet goes over the edge and comes back, and whoever was in it with the keyboard goes along', () => {
+  const button = sheet('score').querySelector<HTMLElement>('.put-away')!;
+  button.focus();
+  doing(() => button.click());
+  expect(sheet('score').hasAttribute('data-away')).toBe(true);
+  expect(document.activeElement).toBe(find('[data-tongue="score"]'));
+  doing(() => find('[data-tongue="score"]').click());
+  expect(sheet('score').hasAttribute('data-away')).toBe(false);
+  expect(find('[data-tongue]')).toBeNull();
+  expect(document.activeElement).toBe(button);
+  // Whoever is somewhere else stays there.
+  find('main').focus();
+  doing(() => toggleSheet('talk'));
+  expect(kept.get().talk.open).toBe(false);
+  expect(document.activeElement).toBe(find('main'));
+});
+
+test('the board alone, and then everything as it lay before', () => {
+  doing(() => toggleSheet('score'));
+  doing(toggleBoth);
+  expect([kept.get().talk.open, kept.get().score.open]).toEqual([false, false]);
+  doing(toggleBoth);
+  expect([kept.get().talk.open, kept.get().score.open]).toEqual([true, false]);
+});
+
+test('in a hand no key moves a sheet, and on a page only the list', () => {
+  page.again(<Table window={{ width: 390, height: 844 }} />);
+  for (const name of ['talk', 'score', 'list'] as const) doing(() => toggleSheet(name));
+  doing(toggleBoth);
+  expect(kept.get()).toEqual(UNMOVED);
+  page.again(<Table lying={{ page: 'board' }} />);
+  doing(() => toggleSheet('talk'));
+  doing(toggleBoth);
+  expect(kept.get()).toEqual(UNMOVED);
+  doing(() => toggleSheet('list'));
+  expect(kept.get().list.open).toBe(true);
+});
+
+test('a sheet is carried by its head: it stays under the hand, the board makes room, and it is kept when it is let go', () => {
+  const [from, board] = [lies('score'), place(find('main'))];
+  pull(sheet('score').querySelector('h2')!, [from.x + 40, from.y + 20], [1200, 200]);
+  // It has the width that it would have there, and the hand keeps the same part of its head.
+  expect(place(sheet('score'))[1]).toBe(180);
+  expect(place(sheet('score'))[0]).toBeGreaterThan(1200 - Number.parseInt(sheet('score').style.width, 10));
+  expect(place(sheet('score'))[0]).toBeLessThan(1200);
+  expect(place(find('main'))[0]).toBeLessThan(board[0]!);
+  expect(kept.get()).toEqual(UNMOVED);
+  hand('pointerup', 1200, 200);
+  expect(kept.get()).toMatchObject({ score: { side: 'r', open: true }, first: 'score' });
+  expect(place(sheet('score'))).toEqual([lies('score').x, lies('score').y]);
+});
+
+test('Escape puts it back, and so does a hand that brings it back', () => {
+  const [from, board] = [lies('score'), place(find('main'))];
+  const head = sheet('score').querySelector('h2')!;
+  pull(head, [from.x + 40, from.y + 20], [1200, 200]);
+  expect(press('Escape')).toBe(false);
+  expect([place(sheet('score')), place(find('main'))]).toEqual([[from.x, from.y], board]);
+  hand('pointerup', 1200, 200);
+  pull(head, [from.x + 40, from.y + 20], [1200, 200]);
+  hand('pointermove', from.x + 60, from.y + 60, 100);
+  frame();
+  hand('pointerup', from.x + 60, from.y + 60);
+  expect(kept.get()).toEqual(UNMOVED);
+  expect(place(sheet('score'))).toEqual([from.x, from.y]);
+});
+
+test('let go at the edge of the window it goes over it, and comes back to the side where it was', () => {
+  const from = lies('talk');
+  pull(sheet('talk').querySelector('h1')!, [from.x + 40, from.y + 20], [1436, 300]);
+  hand('pointerup', 1436, 300);
+  expect(kept.get().talk).toMatchObject({ open: false, side: 'r' });
+  doing(() => find('[data-tongue="talk"]').click());
+  expect(kept.get().talk).toMatchObject({ open: true, side: 'r' });
+});
+
+test('a press on the head is a press, and a button in it is no handle', () => {
+  const from = lies('talk');
+  pull(sheet('talk').querySelector('.put-away')!, [from.x + 380, from.y + 20], [200, 300]);
+  hand('pointerup', 200, 300);
+  hand('pointerdown', from.x + 40, from.y + 20, 10, {}, sheet('talk').querySelector('h1')!);
+  hand('pointermove', from.x + 44, from.y + 22);
+  frame();
+  hand('pointerup', from.x + 44, from.y + 22);
+  expect(kept.get()).toEqual(UNMOVED);
+  expect(place(sheet('talk'))).toEqual([from.x, from.y]);
+});
+
+test('an edge is under the hand that pulls it, and is only kept when it is let go', () => {
+  const from = lies('talk');
+  const grip = find('.grip');
+  pull(grip, [from.x - 10, 400], [from.x - 110, 400]);
+  expect(Math.abs(place(sheet('talk'))[0]! - (from.x - 100))).toBeLessThanOrEqual(1);
+  expect(kept.get()).toEqual(UNMOVED);
+  hand('pointerup', from.x - 110, 400);
+  expect(kept.get().talk.w).toBe(Number.parseInt(sheet('talk').style.width, 10));
+  expect(kept.get().talk.w).toBeGreaterThan(from.w);
+  doing(() => grip.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+  expect(kept.get().talk.w).toBeNull();
+});
+
+test('the arrow keys pull it as well, and Enter gives the best size', () => {
+  const from = lies('talk');
+  const grip = find('.grip');
+  expect(press('ArrowLeft', {}, grip)).toBe(false);
+  press('ArrowLeft', {}, grip);
+  expect(place(sheet('talk'))[0]).toBe(from.x - 32);
+  // Up and down are not its own, and stay with the page.
+  expect(press('ArrowUp', {}, grip)).toBe(true);
+  press('Enter', {}, grip);
+  expect(kept.get().talk.w).toBeNull();
+});

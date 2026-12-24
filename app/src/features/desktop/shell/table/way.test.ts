@@ -1,0 +1,30 @@
+import { HOME, isHome, left, seenAt, wayFrom } from './way';
+
+const at = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
+
+test('a board is seen at first exactly where it was, and as large', () => {
+  const [was, now] = [at(200, 44, 760, 778), at(40, 100, 380, 398)];
+  const way = wayFrom(was, now, true);
+  expect(way).toEqual({ x: 160, y: -56, s: 2 });
+  expect(seenAt(now, way, true)).toMatchObject({ x: 200, y: 44, w: 760 });
+});
+
+test('a sheet has its new size at once, and an edge that stays where it is does not move', () => {
+  // Its left edge is pulled and its right one stays.
+  expect(wayFrom(at(1020, 44, 400, 836), at(900, 44, 520, 836), false)).toEqual(HOME);
+  // The scoresheet over it becomes higher, and its lower edge stays.
+  expect(wayFrom(at(1020, 380, 400, 500), at(1020, 480, 400, 400), false)).toEqual(HOME);
+  // Both edges find another place: it goes by the one that is nearer.
+  expect(wayFrom(at(100, 44, 200, 700), at(160, 44, 180, 700), false)).toEqual({ x: -40, y: 0, s: 1 });
+  expect(seenAt(at(160, 44, 180, 700), { x: -40, y: 0, s: 1 }, false)).toEqual(at(120, 44, 180, 700));
+});
+
+test('what is left of a way becomes less until it is home', () => {
+  const way = { x: 100, y: -40, s: 1.5 };
+  expect(left(way, 0)).toEqual(way);
+  expect(left(way, 0.5)).toEqual({ x: 50, y: -20, s: 1.25 });
+  expect(isHome(left(way, 0.5))).toBe(false);
+  expect(isHome(left(way, 1))).toBe(true);
+  // Nobody sees a third of a pixel, and nothing has to move for it.
+  expect(isHome({ x: 0.3, y: 0, s: 1 })).toBe(true);
+});

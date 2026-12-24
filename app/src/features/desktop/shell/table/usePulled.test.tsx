@@ -1,32 +1,15 @@
 import { doing, draw, press, type Drawn } from '../../../../../dev/fake-page';
+import { frame, hand, newHand } from '../../../../../dev/fake-hand';
 
 import { usePulled, type Pull } from './usePulled';
 
-const frame = () => doing(() => jest.advanceTimersByTime(20));
 let page: Drawn;
-let time = 0;
 
-beforeEach(() => {
-  jest.useFakeTimers();
-  // The page of the tests has a clock of its own for frames, and no way to hold on to a pointer.
-  window.requestAnimationFrame = ((step: FrameRequestCallback) => setTimeout(() => step(0), 16)) as unknown as typeof requestAnimationFrame;
-  window.cancelAnimationFrame = ((id: number) => clearTimeout(id)) as typeof cancelAnimationFrame;
-  Object.assign(globalThis, { requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame });
-  HTMLElement.prototype.setPointerCapture = () => undefined;
-  time = 0;
-});
+beforeEach(newHand);
 afterEach(() => {
   page.end();
   jest.useRealTimers();
 });
-
-/** What a pointer does, so many milliseconds after the last thing that it did. The page of the tests knows only a mouse. */
-function hand(type: string, x: number, y = 0, after = 10, { pointerId = 1 }: { readonly pointerId?: number } = {}, on: Element = document.body) {
-  time += after;
-  const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y });
-  Object.defineProperties(event, { timeStamp: { value: time }, pointerId: { value: pointerId } });
-  doing(() => on.dispatchEvent(event));
-}
 
 function set(options?: Parameters<typeof usePulled>[1]) {
   const went: (string | [number, number])[] = [];
