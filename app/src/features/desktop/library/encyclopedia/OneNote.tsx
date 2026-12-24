@@ -14,10 +14,10 @@ import { Icon } from '../../Icon';
 import { reload } from '../../resource';
 import type { Board, NoteSubject } from '../../store/model';
 import { useBoard, useWorkspace } from '../../store/workspace';
-import { Btn, Failed } from '../../ui';
+import { Btn, Failed, Skeleton } from '../../ui';
 import { Back } from '../Back';
 import { lessonWords } from '../lessons/shelf';
-import { Coming, Entries, Page, Section, UnderBoard } from '../Page';
+import { Entries, Page, Section, UnderBoard } from '../Page';
 import { useSetMaker } from '../practise';
 import { noteSight, useSight } from '../sight';
 import { Figure } from './Figure';
@@ -42,7 +42,7 @@ export function OneNote({ id, back }: { readonly id: string; readonly back?: str
           {missing ? <p>There is no such note.</p> : error ? <Failed onRetry={() => reload(`note:${id}`)}>{error}</Failed> : (
             <div className="note">
               {known ? <p className="opens">{known.about}</p> : null}
-              <Coming what="entries" count={2} label="Loading the note" />
+              <Skeleton label="Loading the note" lines={6} />
             </div>
           )}
         </Page>

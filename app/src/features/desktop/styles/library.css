@@ -369,11 +369,33 @@
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   gap: var(--s-5) var(--s-4);
 }
+/* Right under the name of the page they come after its sentence, and in the lessons after the name of the path too. */
+.page > .skeleton.of-boards::before {
+  content: '';
+  grid-column: 1 / -1;
+  height: 42px;
+  background:
+    linear-gradient(var(--press), var(--press)) 0 0 / min(260px, 60%) 13px no-repeat,
+    linear-gradient(var(--press), var(--press)) 0 24px / min(520px, 90%) 11px no-repeat;
+}
+.lessons .page > .skeleton.of-boards::before {
+  height: 116px;
+  background:
+    linear-gradient(var(--press), var(--press)) 0 0 / min(220px, 54%) 13px no-repeat,
+    linear-gradient(var(--press), var(--press)) 0 24px / min(600px, 94%) 11px no-repeat,
+    linear-gradient(var(--press), var(--press)) 0 49px / min(240px, 46%) 11px no-repeat,
+    linear-gradient(var(--press), var(--press)) 0 106px / min(230px, 56%) 13px no-repeat;
+}
 .skeleton.of-boards > i {
   width: auto;
   height: auto;
   aspect-ratio: 5 / 6;
   background: linear-gradient(var(--press), var(--press)) top / 100% calc(100% - 34px) no-repeat, linear-gradient(var(--press), var(--press)) 0 calc(100% - 4px) / 62% 12px no-repeat;
+}
+/* Most lessons have a name of two lines, and how long they take under it. */
+.lessons .skeleton.of-boards > i {
+  aspect-ratio: 144 / 218;
+  background: linear-gradient(var(--press), var(--press)) top / 100% calc(100% - 68px) no-repeat, linear-gradient(var(--press), var(--press)) 0 calc(100% - 41px) / 78% 12px no-repeat;
 }
 .skeleton.of-entries {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));

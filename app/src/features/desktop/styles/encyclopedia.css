@@ -97,6 +97,10 @@
   background: var(--pen);
 }
 
+.note > .skeleton {
+  max-width: 560px;
+  margin-top: 20px;
+}
 /* A figure: the diagram, and beside it what it shows and its moves. */
 .figure {
   display: grid;
