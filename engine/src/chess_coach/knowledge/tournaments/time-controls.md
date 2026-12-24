@@ -1,7 +1,7 @@
 ---
 title: Time controls
 level: beginner
-keywords: what does 15+10 mean, 10 minute game, increment, delay, bullet blitz rapid classical, 3+2, 90+30, 5+0, how long is a chess game, what does 10+5 mean
+keywords: what does 15+10 mean, 10 minute game, increment, delay, bullet blitz rapid classical, 3+2, 90+30, 5+0, how long is a chess game, what does 10+5 mean, how long does a tournament game take, how long does a round last
 related: time/clock-budget, rules/flag-fall, training/blitz-or-rapid
 ---
 
@@ -22,3 +22,7 @@ With an increment you can always finish a won game; without one the clock is a w
   It is the time each player gets for the whole game.
   Bullet is under three minutes, blitz about three to ten, rapid about ten to sixty, and classical an hour or more.
   To learn, choose rapid or longer.
+- How long does a tournament game take?
+  Take the minutes for each player, add one minute for every second of increment, and double it.
+  So 90+30 can last about four hours, and 15+10 about fifty minutes.
+  Many games end sooner, so bring something to do between rounds.

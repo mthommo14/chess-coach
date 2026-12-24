@@ -1,7 +1,7 @@
 ---
 title: Why ratings differ between sites
 level: everyone
-keywords: lichess rating higher than chess.com, compare ratings, online rating vs FIDE, convert rating, real rating, online rating against real rating, chess.com and lichess rating
+keywords: lichess rating higher than chess.com, compare ratings, online rating vs FIDE, convert rating, real rating, online rating against real rating, chess.com and lichess rating, question mark behind my rating, provisional rating, rapid higher than blitz, blitz lower than rapid
 related: tournaments/elo
 ---
 
@@ -23,3 +23,11 @@ Use each number only to follow yourself over time.
   Your family is a small group.
   Cheating exists but is not the usual reason.
   After twenty or so games you will be paired with your own strength.
+- What does the question mark behind my rating mean?
+  The site is not sure of your number yet.
+  On Lichess it shows that you have played too few rated games, or none for a long time.
+  Play some more and it goes away.
+- Why is my rapid rating higher than my blitz rating?
+  They are two separate lists with different players in them, so the numbers cannot be compared directly.
+  It can also mean that you think well and slowly.
+  Then keep playing rapid, and speed will come with the patterns you learn.
