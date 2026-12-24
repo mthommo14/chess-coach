@@ -34,7 +34,11 @@ beforeEach(() => {
   mockLoads = false;
   drawn = draw(<App open={false} />);
 });
-afterEach(() => drawn.end());
+afterEach(async () => {
+  drawn.end();
+  // A page that closes looks one frame later where the keyboard went.
+  await new Promise(requestAnimationFrame);
+});
 
 const from = (place?: string) => doing(() => (place ? drawn.box.querySelector<HTMLElement>(place)?.focus() : (document.activeElement as HTMLElement).blur()));
 const opened = (how: () => void) => {
