@@ -169,6 +169,21 @@ def _traces(args: argparse.Namespace) -> None:
         raise SystemExit(f"There is no turn {args.turn}. `chess-coach traces` lists the last ones.")
 
 
+def _shelf(args: argparse.Namespace) -> None:
+    if args.what == "build":
+        from chess_coach.shelf import build
+
+        build.run()
+    elif args.what == "fetch":
+        from chess_coach.shelf import fetch
+
+        fetch.run(args.only)
+    else:
+        from chess_coach.shelf import cut
+
+        cut.run(args.only)
+
+
 def _mcp(args: argparse.Namespace) -> None:
     from chess_coach import mcp_server
 
@@ -333,6 +348,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("turn", nargs="?", type=int, help="the number of one turn, as the list gives it")
     p.add_argument("--last", type=int, default=20, help="how many turns to list (default 20)")
     p.set_defaults(func=_traces)
+
+    p = sub.add_parser("shelf", help="the free chess books the coach reads: fetch them, cut them, build the search")
+    p.add_argument("what", choices=["fetch", "cut", "build"])
+    p.add_argument("only", nargs="?", default="", help="fetch or cut: only the sources whose id starts with this")
+    p.set_defaults(func=_shelf)
 
     p = sub.add_parser("job", help="run one background job (started by the app and the MCP server)")
     p.add_argument("id")

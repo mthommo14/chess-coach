@@ -1,0 +1,46 @@
+{
+ "sources": [
+  {
+   "id": "capablanca-fundamentals",
+   "kind": "book",
+   "reader": "gutenberg",
+   "title": "Chess Fundamentals",
+   "author": "José Raúl Capablanca (1888-1942)",
+   "year": 1921,
+   "licence": "public domain",
+   "free": "Australia: he wrote it in English himself and died in 1942, so it has been free since 1993. The United States: published in 1921. Sure. The preface of 1934 is newer and is not used.",
+   "page": "https://www.gutenberg.org/ebooks/33870",
+   "good_for": "First endings, the principles of the opening, the initiative, plans and rook endings, explained by a world champion.",
+   "beware": "His verdicts on openings are of 1921. A bishop is worth a little more than a knight, less than he says.",
+   "credit": "José Raúl Capablanca, Chess Fundamentals (1921), public domain, from Project Gutenberg",
+   "files": [
+    {
+     "name": "33870-h.htm",
+     "url": "https://gutenberg.pglaf.org/3/3/8/7/33870/33870-h/33870-h.htm",
+     "sha256": "bb7675344d48cdcb2cba196401be173b700f08569c455e12a940f4fb0f8411ce"
+    }
+   ]
+  },
+  {
+   "id": "edge-morphy",
+   "kind": "book",
+   "reader": "gutenberg",
+   "title": "The Exploits and Triumphs, in Europe, of Paul Morphy",
+   "author": "Frederick Milnes Edge (1830-1882)",
+   "year": 1859,
+   "licence": "public domain",
+   "free": "Australia: he died in 1882. The United States: published in 1859. Sure.",
+   "page": "https://www.gutenberg.org/ebooks/34180",
+   "good_for": "Stories: Paul Morphy's journey to London and Paris in 1858, his matches, and the players and cafés of the time.",
+   "beware": "Edge was Morphy's secretary and takes his side, above all against Staunton. Tell it as his account.",
+   "credit": "Frederick Milnes Edge, The Exploits and Triumphs, in Europe, of Paul Morphy (1859), public domain, from Project Gutenberg",
+   "files": [
+    {
+     "name": "34180-h.htm",
+     "url": "https://gutenberg.pglaf.org/3/4/1/8/34180/34180-h/34180-h.htm",
+     "sha256": "9ef012bbb24a579e6c0679387ac375998ad50475cd42da1cc0ea12910b0a004c"
+    }
+   ]
+  }
+ ]
+}

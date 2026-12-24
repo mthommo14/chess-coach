@@ -1,0 +1,692 @@
+{
+ "capablanca-fundamentals": [
+  {
+   "begins": "In this position the power of the Rook",
+   "ends": "6...K - Kt 1; 7 R - Q B 7, K - R 1; 8 K - B 6, K - Kt 1; 9 K - Kt 6, K - R 1; 10 R - B 8 mate.",
+   "title": "Checkmate with a rook and the king",
+   "level": "beginner",
+   "board": "Fig1 w",
+   "say": [
+    [
+     "by the first move, R - R 7,",
+     "by the first move of the rook,"
+    ],
+    [
+     "Not K - B 6, because then the Black King will go back to Q 1 and it will take much longer to mate. If now the King moves back to Q 1, R - R 8 mates at once.",
+     "Not K - B 6, because then it will take much longer to mate."
+    ]
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "A good way to begin is to make the first move with the Queen",
+   "ends": "at least two Rooks are required.",
+   "title": "Checkmate with a queen and the king",
+   "level": "beginner",
+   "board": "Fig4 w",
+   "say": [
+    [
+     "2...K - K 4;",
+     "2...K - K 4;"
+    ],
+    [
+     "7 K - B 3, K moves; 8 Q mates.",
+     "7 K - B 3 and the Queen mates on the next move."
+    ]
+   ]
+  },
+  {
+   "begins": "The gain of a Pawn is the smallest material advantage",
+   "ends": "then the game cannot be won.",
+   "title": "When king and pawn win against a king: the king goes in front",
+   "level": "beginner"
+  },
+  {
+   "begins": "The position is drawn, and the way to proceed",
+   "ends": "and a stale mate results.",
+   "title": "How to draw with a king against a king and a pawn",
+   "level": "beginner",
+   "board": "Fig5 w",
+   "say": [
+    [
+     "White must either give up the Pawn or play K - K 6, and a stale mate results",
+     "White must either give up the Pawn or protect it with the King, and a stalemate results"
+    ],
+    [
+     "as will be shown later",
+     "as the next example in the book shows"
+    ]
+   ],
+   "verdict": "draw"
+  },
+  {
+   "begins": "The method to follow is to",
+   "ends": "King moves and the White Pawn advances to K 8, becomes a Queen, and it is all over.",
+   "title": "How to win with a king and a pawn when the king is in front",
+   "level": "improver",
+   "board": "Fig6 w",
+   "say": [
+    [
+     "the Pawn to K 4, since",
+     "the Pawn a square, since"
+    ],
+    [
+     "the opportunity to play K - K 5, winning the Pawn",
+     "the opportunity to go for the Pawn and win it"
+    ],
+    [
+     "Now it would not do to play K - B 7, because Black would play K - Q 3, and White would have to bring back his King to protect the Pawn. Therefore he must continue.",
+     ""
+    ],
+    [
+     "Had he moved anywhere else, White could have played K - B 7, followed by the advance of the Pawn to K 6, K 7, K 8; all these squares being protected by the King. As Black tries to prevent that, White must now force him to move away, at the same time always keeping the King in front of the Pawn. Thus:",
+     ""
+    ],
+    [
+     "P - K 6 would make it a draw, as Black would then play K - B, and we would have a position similar to the one explained in connection with Example 5.",
+     "P - K 6 would make it a draw."
+    ],
+    [
+     "the White Pawn advances to K 8, becomes",
+     "the White Pawn goes to the last rank, becomes"
+    ]
+   ],
+   "bad": [
+    "e6"
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "It is Black's move, and thinking that White merely",
+   "ends": "4 R - R 8 mate.",
+   "title": "A queen sacrifice on h7 with a rook coming to the h-file",
+   "level": "improver",
+   "board": "Fig11 b",
+   "say": [
+    [
+     "viz.:\n1 ... R - K 1; ",
+     ""
+    ],
+    [
+     "White merely threatens to play Q - R 6 and to mate at K Kt 7",
+     "White merely threatens to come in with his Queen and mate"
+    ],
+    [
+     " by way of R - K 8",
+     ""
+    ]
+   ],
+   "bad": [
+    "Re8"
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "For all general theoretical purposes the Bishop",
+   "ends": "increases.",
+   "title": "What the pieces are worth against each other",
+   "level": "everyone"
+  },
+  {
+   "begins": "The King, a purely defensive piece",
+   "ends": "once the end-game stage is reached.",
+   "title": "When the king becomes an attacking piece",
+   "level": "everyone"
+  },
+  {
+   "begins": "The main thing is to develop the pieces quickly.",
+   "ends": "as no other first move accomplishes so much.",
+   "title": "Why e4 and d4 are good first moves",
+   "level": "beginner",
+   "board": "start",
+   "since": "The main thing is to develop",
+   "say": [
+    [
+     "From the outset two moves, 1 P - K 4 or 1 P - Q 4, open",
+     "From the outset two moves, 1 P - K 4 or 1 P - Q 4, open"
+    ]
+   ]
+  },
+  {
+   "begins": "Before development has been completed no piece",
+   "ends": "before bringing out the Bishops.",
+   "title": "Do not move the same piece twice in the opening",
+   "level": "beginner",
+   "say": [
+    [
+     "The beginner would do well to remember this, as well as what has already been stated: viz., bring",
+     "The beginner would do well to remember this, and also: bring"
+    ]
+   ]
+  },
+  {
+   "begins": "The four squares, K 4 and Q 4 on each side",
+   "ends": "which could not otherwise be properly understood.",
+   "title": "Why the centre matters",
+   "level": "beginner",
+   "say": [
+    [
+     "The four squares, K 4 and Q 4 on each side respectively,",
+     "The four squares e4, d4, e5 and d5"
+    ]
+   ]
+  },
+  {
+   "begins": "Example 23.—In this position White's best line",
+   "ends": "This ends the second part.",
+   "title": "A win with two pawns against one, how to begin",
+   "level": "club",
+   "board": "Fig22 w",
+   "say": [
+    [
+     "Example 23.—In this position",
+     ""
+    ],
+    [
+     "where it stands at R 2",
+     "where it stands"
+    ],
+    [
+     "to get his King to K R 6,",
+     "to get his King in front of that Pawn,"
+    ]
+   ],
+   "verdict": "black"
+  },
+  {
+   "begins": "Example 24.—In the above position the way of obtaining",
+   "ends": "White will win.",
+   "title": "Breaking through with three pawns against three",
+   "level": "improver",
+   "board": "Fig25 w",
+   "say": [
+    [
+     "Example 24.—In the above position the",
+     "The"
+    ]
+   ]
+  },
+  {
+   "begins": "When two Pawns are free, or will be free",
+   "ends": "6. P - R 8 (Q), and wins.",
+   "title": "Counting which pawn queens first",
+   "level": "improver",
+   "board": "Fig26 w",
+   "say": [
+    [
+     "Example 25.—",
+     ""
+    ]
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "Example 27.—The above position shows to advantage",
+   "ends": "White wins by capturing Black's Knight Pawn.",
+   "title": "What the opposition is worth in a king ending",
+   "level": "club",
+   "board": "Fig30 w",
+   "say": [
+    [
+     "Example 27.—The above position",
+     "This position"
+    ]
+   ],
+   "bad": [
+    "Kd5"
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "White is a Pawn behind and apparently lost",
+   "ends": "always keep the opposition.",
+   "title": "Drawing a lost-looking king ending with the distant opposition",
+   "level": "club",
+   "board": "Fig31 w",
+   "say": [
+    [
+     "his own Pawn at B 3",
+     "his own Pawn"
+    ],
+    [
+     "when he can go back to Kt 3 as already shown",
+     "when he can go back again"
+    ]
+   ],
+   "bad": [
+    "Kf1"
+   ]
+  },
+  {
+   "begins": "It is the greatest weakness of the Bishop",
+   "ends": "moving his King close to the corner square.",
+   "title": "The wrong bishop: a rook's pawn that cannot win",
+   "level": "improver"
+  },
+  {
+   "begins": "It is generally thought by amateurs that the Knight",
+   "ends": "which the Knight is unable to return.",
+   "title": "Knight or bishop: what beginners get wrong",
+   "level": "everyone"
+  },
+  {
+   "begins": "The proper way, generally, in an ending, is to have your Pawns",
+   "ends": "modified to suit the exigencies of the position.",
+   "title": "Which colour squares your pawns belong on with a bishop",
+   "level": "club"
+  },
+  {
+   "begins": "The student should carefully consider these positions. I hope",
+   "ends": "Calculation by visualising the future positions is what will count.",
+   "title": "What to do in an ending of bishop against knight",
+   "level": "club"
+  },
+  {
+   "begins": "With a Knight and a Bishop the mate can only be given",
+   "ends": "The first part is now over; the Black King is in the white-squared corner.",
+   "title": "Checkmate with a bishop and a knight, part one: drive the king to the edge",
+   "level": "expert",
+   "board": "Fig43 w",
+   "say": [
+    [
+     "either at Q R 1 or K R 8",
+     "either at a1 or h8"
+    ],
+    [
+     "Example 39.—In this example",
+     "Here"
+    ]
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "The second and last part will consist in driving",
+   "ends": "by the combined action of the Knight and King.",
+   "title": "Checkmate with a bishop and a knight, part two: from the wrong corner to the right one",
+   "level": "expert",
+   "board": "Fig43 w",
+   "say": [
+    [
+     "from Q R 8 to Q R 1 or K R 8 in order to mate him. Q R 1 will be the quickest in this position",
+     "from a8 to a1 or h8 in order to mate him. a1 will be the quickest in this position"
+    ],
+    [
+     "to make for K R 1 with",
+     "to make for h1 with"
+    ]
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "Example 47.—The student should carefully",
+   "ends": "with an irresistible attack.",
+   "title": "The bishop sacrifice on h7",
+   "level": "club",
+   "board": "Fig52 w",
+   "say": [
+    [
+     "Example 47.—The student",
+     "The student"
+    ]
+   ],
+   "bad": [
+    "Kh6",
+    "Kg8"
+   ]
+  },
+  {
+   "begins": "We have so far given positions where the attacks were",
+   "ends": "the study of such positions is of great importance.",
+   "title": "Why winning one pawn can win the game",
+   "level": "improver"
+  },
+  {
+   "begins": "As the pieces are set on the board both sides have the same",
+   "ends": "which alone can give him the victory.",
+   "title": "What the initiative is and when to give it up",
+   "level": "club"
+  },
+  {
+   "begins": "In the first case the attack must be carried on with sufficient",
+   "ends": "since failure in such cases means disaster.",
+   "title": "When to attack the king",
+   "level": "improver"
+  },
+  {
+   "begins": "The student should note that in the examples given the attack",
+   "ends": "since in all such cases that means defeat.",
+   "title": "Attack the king with every piece",
+   "level": "improver"
+  },
+  {
+   "begins": "Failing an opportunity, in the second case, for direct attack",
+   "ends": "bring over the necessary forces for the defence.",
+   "title": "A threat is often stronger than carrying it out",
+   "level": "club"
+  },
+  {
+   "begins": "Very often in a game a master only plays to cut off",
+   "ends": "there will be one more piece on one side than on the other.",
+   "title": "Shutting a piece out of the game",
+   "level": "club"
+  },
+  {
+   "begins": "It is true that these are the most difficult positions",
+   "ends": "with the means at his disposal.",
+   "title": "Making a plan when nothing is happening",
+   "level": "club"
+  },
+  {
+   "begins": "Had I been a weak end-game player",
+   "ends": "while they held their titles.",
+   "title": "Why endings decide so many games",
+   "level": "everyone"
+  },
+  {
+   "begins": "I have previously stated, when speaking about general theory",
+   "ends": "sufficient forces to withstand the attack.",
+   "title": "Attack on one side, then switch to the other",
+   "level": "club"
+  },
+  {
+   "begins": "The proper course, as in the previous ending, is to bring the Rooks",
+   "ends": "create another weakness somewhere else.",
+   "title": "Rook endings: keep the enemy busy and make a second weakness",
+   "level": "club"
+  },
+  {
+   "begins": "This ending shows how easy it is to make weak moves",
+   "ends": "cannot afford to relax his attention even for one move.",
+   "title": "Even strong players relax too early",
+   "level": "everyone"
+  },
+  {
+   "begins": "The reader has probably realised by this time that endings of two Rooks",
+   "ends": "they are in reality extremely intricate.",
+   "title": "Rook endings are the most common endings",
+   "level": "improver"
+  },
+  {
+   "begins": "It is Black's move, and no doubt thinking that drawing",
+   "ends": "keep the opponent on the defensive.",
+   "title": "Do not just wait in an ending you want to draw",
+   "level": "club"
+  },
+  {
+   "begins": "It is in this analytical way that the student",
+   "ends": "explain the main point of each part.",
+   "title": "How to study an ending: cut it into steps",
+   "level": "improver"
+  },
+  {
+   "begins": "Furthermore, nobody can learn how to play well merely",
+   "ends": "the many things explained in the book.",
+   "title": "Books or practice: how to learn chess",
+   "level": "everyone"
+  }
+ ],
+ "edge-morphy": [
+  {
+   "begins": "The report in chess circles is, that the young Paul",
+   "ends": "a humbug and an impossibility.",
+   "title": "How Paul Morphy learned chess, and the story he denied himself",
+   "level": "everyone",
+   "say": [
+    [
+     "the young Paul learned",
+     "the young Paul Morphy learned"
+    ]
+   ]
+  },
+  {
+   "begins": "Paul's genius for Chess was, very properly",
+   "ends": "he lost two and drew one.",
+   "title": "Paul Morphy as a boy: school first, and Löwenthal beaten at twelve",
+   "level": "everyone",
+   "say": [
+    [
+     "Paul's genius",
+     "Paul Morphy's genius"
+    ],
+    [
+     "the Crescent City",
+     "New Orleans"
+    ]
+   ]
+  },
+  {
+   "begins": "I would say, by way of parenthesis, that such a being",
+   "ends": "they do not grow in the United States.",
+   "title": "What the American players of 1858 did for a living",
+   "level": "everyone",
+   "say": [
+    [
+     "I would say, by way of parenthesis, that such",
+     "Such"
+    ]
+   ]
+  },
+  {
+   "begins": "Everybody knows that the Café de la Régence and the Café Procope",
+   "ends": "for the purpose of playing at chess.",
+   "title": "Who played chess at the Café de la Régence in Paris",
+   "level": "everyone"
+  },
+  {
+   "begins": "The Café de la Régence opens at eight o'clock",
+   "ends": "continues until midnight.",
+   "title": "A day at the Café de la Régence, the chess café of Paris",
+   "level": "everyone"
+  },
+  {
+   "begins": "Some of my readers will remember the rebuke he gave Mr. Staunton",
+   "ends": "Mr. Staunton has lost one.\"",
+   "title": "Harrwitz, Staunton and the lost move",
+   "level": "everyone",
+   "say": [
+    [
+     "Some of my readers will remember the rebuke he gave Mr. Staunton, when playing his celebrated match with that gentleman.",
+     "Daniel Harrwitz once played a celebrated match with Howard Staunton."
+    ]
+   ]
+  },
+  {
+   "begins": "There is probably no man living who plays so much chess as Herr Harrwitz",
+   "ends": "the knight instead of the rook.",
+   "title": "Daniel Harrwitz, who lived for chess at the café",
+   "level": "everyone"
+  },
+  {
+   "begins": "The night before the commencement of the match, Morphy had been",
+   "ends": "interfered with his own play.",
+   "title": "Morphy stayed up late before his match with Harrwitz",
+   "level": "everyone",
+   "say": [
+    [
+     "commencement of the match,",
+     "commencement of his match with Harrwitz in Paris,"
+    ],
+    [
+     "impassibility",
+     "calm"
+    ]
+   ]
+  },
+  {
+   "begins": "Our hero passed that evening with some friends.",
+   "ends": "before the end of next week.\"",
+   "title": "Two late nights and two lost games: Morphy against Harrwitz",
+   "level": "everyone",
+   "say": [
+    [
+     "Our hero passed that evening",
+     "Paul Morphy, who had lost the first game of his match with Harrwitz, passed that evening"
+    ]
+   ]
+  },
+  {
+   "begins": "The result of the play with Harrwitz had shaken",
+   "ends": "out of bed after midnight, during the match.",
+   "title": "Rest for the brain: what Morphy's friend made him promise",
+   "level": "everyone",
+   "say": [
+    [
+     "But as we left",
+     "He had lost the first two games. But as we left"
+    ]
+   ]
+  },
+  {
+   "begins": "The third and fourth games Morphy scored in beautiful style.",
+   "ends": "what would be the result.",
+   "title": "Morphy at the board: a block of living marble",
+   "level": "everyone",
+   "say": [
+    [
+     "The third and fourth games Morphy",
+     "The third and fourth games of his match with Harrwitz Morphy"
+    ]
+   ]
+  },
+  {
+   "begins": "Awaiting the return of his antagonist, Paul Morphy announced",
+   "ends": "any one who chose to walk in.",
+   "title": "Morphy plays eight games blindfold and wants no money for it",
+   "level": "everyone"
+  },
+  {
+   "begins": "Next morning, Morphy actually awakened me at seven",
+   "ends": "follow the thread of his combinations.",
+   "title": "The morning after eight blindfold games, Morphy knew every move",
+   "level": "everyone",
+   "say": [
+    [
+     "Next morning, Morphy",
+     "The morning after he had played eight blindfold games at once, Morphy"
+    ]
+   ]
+  },
+  {
+   "begins": "H. R. H. the Duke of Brunswick is a thorough devotee",
+   "ends": "disputing with each other as to their next move.",
+   "title": "Chess at the opera: Morphy in the box of the Duke of Brunswick",
+   "level": "everyone",
+   "say": [
+    [
+     "devotee to Caïssa; we",
+     "devotee to chess; we"
+    ],
+    [
+     "wished chess at Pluto",
+     "wished chess at the devil"
+    ]
+   ]
+  },
+  {
+   "begins": "What wonderment he has caused with his omnipotent memory!",
+   "ends": "as fast as I could write them down.",
+   "title": "Morphy's memory for games",
+   "level": "everyone",
+   "say": [
+    [
+     "What wonderment he has caused with his",
+     "What wonderment Paul Morphy has caused with his"
+    ],
+    [
+     "to have the partie complete",
+     "to have the game complete"
+    ]
+   ]
+  },
+  {
+   "begins": "When I brought him the news that Anderssen had left Breslau",
+   "ends": "that shows the master.\"",
+   "title": "Morphy shows Anderssen's queen sacrifice against Dufresne",
+   "level": "everyone",
+   "say": [
+    [
+     "When I brought him the news",
+     "When I brought Morphy the news"
+    ]
+   ]
+  },
+  {
+   "begins": "On returning to the Régence, we found Harrwitz, who",
+   "ends": "there is but one Morphy in the world.\"",
+   "title": "Anderssen beats Harrwitz, and praises Morphy",
+   "level": "everyone",
+   "say": [
+    [
+     "On returning to the Régence, we found Harrwitz, who, by-the-bye, is a fellow-townsman of Anderssen, and they were at the same school together. The latter knew",
+     "In Paris Adolf Anderssen met Harrwitz, who is a fellow-townsman of his, and they were at the same school together. Anderssen knew"
+    ]
+   ]
+  },
+  {
+   "begins": "On Monday morning, I got Morphy out of bed",
+   "ends": "without nourishment.",
+   "title": "Morphy rises from his sickbed to play Anderssen",
+   "level": "everyone",
+   "say": [
+    [
+     "On Monday morning, I got",
+     "On the Monday when the match with Anderssen began, I got"
+    ],
+    [
+     "Our hero had",
+     "Morphy had"
+    ]
+   ]
+  },
+  {
+   "begins": "Morphy now scored the fifth, sixth, and seventh games",
+   "ends": "only lost two games and drawn two.",
+   "title": "Seventeen moves and seventy: how Morphy beat Anderssen in 1858",
+   "level": "everyone",
+   "say": [
+    [
+     "Morphy now scored",
+     "In his match with Anderssen, Morphy now scored"
+    ],
+    [
+     "The eleventh partie Morphy",
+     "The eleventh game Morphy"
+    ]
+   ]
+  },
+  {
+   "begins": "Immediately after each day's play, Herr Anderssen",
+   "ends": "from him.\"",
+   "title": "What Anderssen said about Morphy after losing to him",
+   "level": "everyone",
+   "say": [
+    [
+     "(Tell that to Mr. Morphy,) ",
+     "(Tell that to Mr. Morphy) "
+    ],
+    [
+     "Immediately after each day's play,",
+     "Immediately after each day's play in their match,"
+    ]
+   ]
+  },
+  {
+   "begins": "I have never seen a nobler-hearted gentleman than Herr Anderssen.",
+   "ends": "admiration of the young American.",
+   "title": "Adolf Anderssen, a good loser",
+   "level": "everyone"
+  },
+  {
+   "begins": "One night, after the day's battle was over, Morphy and I",
+   "ends": "receive him with enthusiasm.",
+   "title": "A Russian prince comes to see Morphy",
+   "level": "everyone",
+   "say": [
+    [
+     "our hero",
+     "Morphy"
+    ]
+   ]
+  }
+ ]
+}
