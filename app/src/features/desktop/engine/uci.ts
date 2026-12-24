@@ -3,6 +3,8 @@ import type { Color } from '@/api/types';
 
 /** Mates are kept the way the server keeps them: 10000 less the moves to go. */
 export const MATE = 10000;
+/** Below every mate (`mateIn` in format.ts). An ending that is surely won can be worth 91 pawns to Stockfish, which read as "Mate in 835". */
+const WON = 8990;
 
 export interface EngineLine {
   /** White's evaluation in centipawns; a mate in three for White is 9997. */
@@ -35,7 +37,7 @@ export function parseInfo(message: string, turn: Color): EngineInfo | null {
   const kind = words[score + 1];
   const value = Number(words[score + 2]);
   if (!Number.isFinite(value) || (kind !== 'cp' && kind !== 'mate')) return null;
-  const own = kind === 'cp' ? value : value > 0 ? MATE - value : -MATE - value;
+  const own = kind === 'cp' ? Math.max(-WON, Math.min(WON, value)) : value > 0 ? MATE - value : -MATE - value;
   const moves = words.slice(pv + 1).filter(Boolean);
   return moves.length === 0 ? null : { depth, rank: (field(words, 'multipv') ?? 1) - 1, cp: turn === 'white' ? own : -own, moves };
 }
