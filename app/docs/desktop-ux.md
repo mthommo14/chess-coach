@@ -430,8 +430,8 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 ### You
 
 - The page has four parts beside its contents: the player, what the coach keeps in mind, looks and settings, and who plays here.
-- What is known about the player can be put right in the place where it is said.
   On a narrow page the contents are a strip with shorter names, so that all four are in sight from 320 on.
+- What is known about the player can be put right in the place where it is said.
 - What the coach keeps in mind is there in full, with a plan as a list of days in which today stands out.
   It is changed by telling the coach in the box at the foot of the page.
   It is deleted for good after a question, and the button that has the focus then is the one that keeps it.
@@ -535,6 +535,35 @@ That menu is at the head of the coach's sheet, on a phone too.
 - What still takes time shows nothing for 200 ms, and then a sign that stands for 400 ms at least (`signs.ts`).
   `Skeleton` and `useResource` do both by themselves.
 
+### The first screen
+
+The page itself draws what the app will show, so a visit does not begin with an empty table while 1.3 MB of script are read.
+The app then stands up under it and takes its place, and nothing moves, blinks or changes its colour.
+
+- Nothing of it is drawn by hand.
+  After every export `dev/first-screen.js` draws our own components once, as `early/frames.tsx` names them, and puts them into `index.html` with all the styles and one script (`early/draw.ts`).
+  That script lays them with `geometry.ts` for the window that is there.
+- Whoever was here before sees their page as they left it.
+  When the page goes, `early/keep.ts` writes down what is seen, element by element (`early/picture.ts`), and the next one draws it again.
+  It does so only for the same version of the app, the same window, the same thread and the same settings, and on another day the talk and the page of the library stay empty.
+- Where that picture does not fit, there is the table with its sheets, still without words, and the board as it was left.
+  Where not even that is known, there is the bare table: a frame that jumps is worse than none.
+- A first visit and somebody who is signed out have their own first screen, with nothing of anybody in it.
+- The picture lies over the app until the app shows the same, because a page begins with less than it had.
+  Any press, key, turn of the wheel or of the phone takes it away at once, and so does something that is otherwise than it was.
+- What is pressed before the app stands is pressed in the app when that has the same thing at the same place.
+- What the browser kept is read as text that anybody may have written.
+  Only the elements and attributes that `early/picture.ts` lists are made of it, one by one, and one thing else in it means no picture.
+
+What this asks of somebody who changes a component:
+
+- Nothing, as a rule: the next build draws the new one.
+- A new element or attribute that the look depends on has to be in the lists at the head of `early/picture.ts`.
+  Without that, the attribute is missing in the picture, and with a new element there is no picture at all.
+- What begins otherwise than it was left, such as something that is open only for a moment, belongs into `PASSES` in `early/keep.ts`.
+- `early/draw.ts` is on its way to everybody before anything else, so it imports nothing that is large, and the build stops when it imports a package.
+- Whatever has no words of its own yet shows a `.skeleton`: that is how the first screen knows that more is coming.
+
 ## When something is missing
 
 - A request that takes too long is given up.
@@ -551,6 +580,7 @@ That menu is at the head of the coach's sheet, on a phone too.
 
 The board is worked out first, and its side is always a multiple of 8, with 18 for its front edge.
 On a table it is as high as the window less 44 for the rail, 78 for the pill and its edge.
+Where the width allows less than that, it still begins at 44: what lies beside each other begins on one line, on the first visit as well.
 In a low window the pill is wider than the board, and goes aside for the talk and the list, which reach down to it.
 `geometry.ts` works all of this out, with tests, and no stylesheet has a width or a height for a thing on the table.
 
@@ -640,6 +670,7 @@ What the coach says is read out once it is whole.
 | `coach/` | The talk, the text box, the answers to press and the scoresheet. |
 | `library/` | Play, Games, Puzzles, Lessons, AI games, Encyclopedia, Progress and You. |
 | `shell/` | The table with the rail, the pill, the list and the leaf, the search, the keys and the first visit. `shell/table/` moves what lies on the table, and `shell/fold/` the one shape of the pill. |
+| `early/` | The first screen: what is seen before the app stands. |
 | `take/` | Copying the game and the position, and the picture of the board. |
 | `styles/` | The stylesheets. `index.ts` imports them all, in the order that counts, and no other file imports one. |
 
