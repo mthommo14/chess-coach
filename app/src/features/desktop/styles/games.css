@@ -12,7 +12,7 @@
 }
 /* While there is nothing to narrow yet, the name of the page stands where it will be. */
 .leaf[data-page='games'] .page > .lead {
-  padding: var(--s-4) 0 var(--s-2);
+  padding: 20px 0 var(--s-2);
 }
 .leaf[data-page='games'] .top {
   position: sticky;
@@ -294,7 +294,7 @@
 }
 @container games (max-width: 639px) {
   .leaf[data-page='games'] .page > .lead {
-    padding-top: var(--s-3);
+    padding-top: var(--s-4);
   }
   .leaf[data-page='games'] .top {
     position: relative;
@@ -302,7 +302,7 @@
   /* What adds a game stands beside the name of the page, and leaves the line to what looks for one. */
   .tools > .add {
     position: absolute;
-    top: 26px;
+    top: 34px;
     right: -8px;
     translate: 0 -50%;
   }
@@ -324,7 +324,7 @@
 @container games (min-width: 480px) and (max-width: 639px) {
   .tools > .find {
     position: absolute;
-    top: 26px;
+    top: 34px;
     right: 44px;
     width: 230px;
     translate: 0 -50%;
