@@ -29,6 +29,8 @@ class MockServer {
   largest = Number.POSITIVE_INFINITY;
   restored: string[] = [];
   chats: object[] = [];
+  /** How long it takes until a question is at the server. A hosted one that was asleep needs seconds. */
+  slow = 10;
 
   private newest = () => Math.max(0, ...[...this.rows.values()].map((row) => row.rev));
   private told = (id: string): KeptThread => {
@@ -54,7 +56,7 @@ class MockServer {
           } catch (error) {
             page(() => reject(error as Error), 10);
           }
-        }, 10);
+        }, this.slow);
       });
     return {
       threads: (since: number) =>
@@ -253,6 +255,20 @@ describe('a thread from the laptop', () => {
     laptop.close();
     await wait(50);
     expect(mockServer.rows.size).toBe(1);
+  });
+
+  test('goes on after a reload, also when the server is slow and what the page before had sent comes back meanwhile', async () => {
+    mockServer.slow = 3000;
+    const laptop = await opens(atHome);
+    plays(laptop, 'e2e4');
+    names(laptop, 'Evening');
+    laptop.close();
+    const again = await opens(atHome);
+    plays(again, 'e7e5');
+    names(again, 'Evening game');
+    await wait(20_000);
+    expect(sans(named(again, 'Evening game'))).toEqual(['e4', 'e5']);
+    expect(sent('Evening game').boards[0]!.line.moves).toHaveLength(2);
   });
 
   test('goes up between the moves of a long game, and not with each of them', async () => {

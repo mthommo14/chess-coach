@@ -8,7 +8,7 @@ import type { KeptThread } from '@/api/types';
 import { localId } from '@/lib/ids';
 
 import { restoreWords } from '../coach/turns';
-import { asNew, bringIn, changedAt, isAhead, isDeletedThere, isKeptThere, isNews, isShowing, isToSend, partsSent, sentOf, withoutTwins } from '../store/carry';
+import { asNew, bringIn, changedAt, isAhead, isDeletedThere, isKeptThere, isNews, isShowing, isToSend, partsSent, sentOf, withoutTwins, type Signed } from '../store/carry';
 import { goingOf } from '../store/going';
 import { atRest } from '../store/hands';
 import type { Board, Parts, Thread, Workspace } from '../store/model';
@@ -105,7 +105,7 @@ function bringBack({ id, chat }: Thread) {
 /** Takes in what the server says. Gives the first thread that has to wait for the hands. */
 function take(told: readonly KeptThread[]): KeptThread | undefined {
   const before = workspace.get();
-  const { gone } = workspace.heard();
+  const { gone, me } = workspace.heard();
   const handAt = ({ age }: KeptThread) => Date.now() - age;
   const waits = told.filter((one) => {
     const mine = threadOf(before, one.id);
@@ -116,7 +116,7 @@ function take(told: readonly KeptThread[]): KeptThread | undefined {
   let twins: readonly string[] = [];
   workspace.bring((space) => {
     const now = told.filter((one) => !waits.includes(one) && !gone.includes(one.id));
-    const next = now.reduce<Workspace>((so, one) => bringIn(so, one, Date.now(), { thread: localId('t'), board: newId() }), space);
+    const next = now.reduce<Workspace>((so, one) => bringIn(so, one, Date.now(), { thread: localId('t'), board: newId() }, me), space);
     if (next === space) return space;
     const one = withoutTwins(next, (thread) => isInUse(thread));
     twins = one.gone;
@@ -176,6 +176,15 @@ const isSame = (one: Parts, other: Parts): boolean => JSON.stringify(one) === JS
 /** Whether it has to go up now. While the coach plays out a line it waits for the end of that, except when the page is left. */
 const isDue = (thread: Thread, last: boolean): boolean => isToSend(thread) && (last || !isShowing(thread)) && refused.get(thread.id) !== thread.changed && !isHeld(thread.id);
 
+/** How this browser signs what it sends. It is a name for nobody but the browser itself. */
+function myName(): string {
+  const { me } = workspace.heard();
+  if (me) return me;
+  const by = localId('w');
+  workspace.hear((was) => ({ ...was, me: by }));
+  return by;
+}
+
 /** Sends a thread as it is now, put together with what another device has made of it when there is such a thing. */
 async function send(id: string, last = false) {
   const who = player;
@@ -189,7 +198,8 @@ async function send(id: string, last = false) {
     if (carried && isSame(carried.parts, parts)) return workspace.bring((space) => isKeptThere(space, id, carried.rev, changed, parts));
     going.set(id, changed);
     try {
-      const { rev, theirs } = await api.keepThread(id, { rev: carried?.rev ?? 0, age: Math.max(0, Date.now() - changedAt(thread)), thread: sent }, last);
+      const signed: Signed = { by: myName(), changed: changedAt(thread) };
+      const { rev, theirs } = await api.keepThread(id, { rev: carried?.rev ?? 0, age: Math.max(0, Date.now() - signed.changed), thread: { ...sent, signed } }, last);
       if (chosenPlayer() !== who) return;
       if (theirs === null) {
         workspace.bring((space) => isKeptThere(space, id, rev, changed, parts));

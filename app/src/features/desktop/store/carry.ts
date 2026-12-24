@@ -5,6 +5,7 @@
 // What is typed and not sent, and an answer that is on its way, are this browser's alone. Pure.
 import type { KeptThread } from '@/api/types';
 import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
+import { count, fields, text } from '@/lib/check';
 
 import { nextColor } from '../threads';
 import { isLeading } from './layers';
@@ -19,6 +20,8 @@ const THINGS: readonly Thing[] = ['name', 'color', 'active', 'pair', 'acted', 'u
 const SENT: readonly string[] = [...THINGS, 'session', 'items'];
 /** Before the server has a thread there is nothing that both have gone on from. */
 const NOTHING: Parts = {};
+/** The number of a thread that the server has with words that are gone here (`withoutItems`). It gives this one to none. */
+const WITHOUT_WORDS = 0;
 
 // ---------- what goes to the server ----------
 
@@ -108,10 +111,25 @@ function talkOf(mine: Thread, theirs: Thread, turns: number | null, was: Parts, 
   return { chat: { ...INITIAL_CHAT_STATE, sessionId: session, items, error: own.error }, words: session === null && own.cut === null ? 'here' : 'kept', cut: own.cut };
 }
 
-/** A thread of this browser with what another device has made of it. `at` is when a hand there last changed it, by the clock here. */
-function bothOf(mine: Thread, theirs: Thread, turns: number | null, rev: number, at: number): Thread {
+/** What a browser puts under a thread that it sends, by its own clock: its answer can be lost, and what it sent comes back as if it were another's. */
+export interface Signed {
+  readonly by: string;
+  readonly changed: number;
+}
+
+function readSigned(value: unknown): Signed | null {
+  const { by, changed } = fields(value);
+  return text(by) && count(changed) > 0 ? { by: by as string, changed: count(changed) } : null;
+}
+
+/**
+ * A thread of this browser with what another device has made of it. `at` is when a hand there last changed it, by the
+ * clock here. When it is `own`, this browser sent it and has gone on from there, unless words had to go from it since.
+ */
+function bothOf(mine: Thread, theirs: Thread, turns: number | null, rev: number, at: number, own: boolean): Thread {
   const [here, there] = [partsSent(sentOf(mine)), partsSent(sentOf(theirs))];
-  const was = isAhead(mine) ? (mine.carried?.parts ?? NOTHING) : here;
+  const goesOn = own && changedAt(mine) >= at && mine.carried?.rev !== WITHOUT_WORDS;
+  const was = goesOn ? there : isAhead(mine) ? (mine.carried?.parts ?? NOTHING) : here;
   const whose = whoseOf(was, here, there, changedAt(mine) > at ? 'mine' : 'theirs');
   const both = joined(mine, theirs, THINGS, whose);
   // Two devices that both began with an empty board in the same conversation have one of them too many.
@@ -141,9 +159,9 @@ export const isNews = (space: Workspace, { id, rev }: KeptThread): boolean => re
 
 /**
  * The workspace with what the server says of one thread. A thread that cannot be read is left out, and stays as it is
- * here. `fresh` names what stands in the place of the last thread when that goes.
+ * here. `fresh` names what stands in the place of the last thread when that goes, and `me` is how this browser signs.
  */
-export function bringIn(space: Workspace, told: KeptThread, now: number, fresh: { readonly thread: string; readonly board: string }): Workspace {
+export function bringIn(space: Workspace, told: KeptThread, now: number, fresh: { readonly thread: string; readonly board: string }, me: string | null = null): Workspace {
   if (!isNews(space, told)) return space;
   const mine = threadOf(space, told.id);
   if (told.thread === null) {
@@ -154,9 +172,11 @@ export function bringIn(space: Workspace, told: KeptThread, now: number, fresh: 
   }
   const read = readThread({ ...told.thread, id: told.id });
   if (!read) return space;
-  const at = Math.max(1, now - told.age);
+  const signed = readSigned(told.thread.signed);
+  const own = signed !== null && signed.by === me;
+  const at = own ? signed.changed : Math.max(1, now - told.age);
   const theirs: Thread = { ...read.thread, boards: read.thread.boards.map(still) };
-  const next = mine ? bothOf(mine, theirs, read.turns, told.rev, at) : { ...theirs, changed: at, carried: { rev: told.rev, changed: at, parts: partsSent(sentOf(theirs)) } };
+  const next = mine ? bothOf(mine, theirs, read.turns, told.rev, at, own) :{ ...theirs, changed: at, carried: { rev: told.rev, changed: at, parts: partsSent(sentOf(theirs)) } };
   return {
     ...space,
     threads: mine ? space.threads.map((thread) => (thread === mine ? next : thread)) : withThread(space.threads, next),
@@ -169,7 +189,7 @@ export function bringIn(space: Workspace, told: KeptThread, now: number, fresh: 
 export const asNew = (space: Workspace): Workspace => ({ ...space, threads: space.threads.map((thread) => (thread.carried ? { ...thread, carried: null } : thread)) });
 
 /** A thread whose words had to go from this browser. The server has them, and says so before it takes the thread again. */
-export const withoutItems = (carried: Carried | null): Carried | null => carried && { ...carried, rev: 0, parts: { ...carried.parts, items: sum([]) } };
+export const withoutItems = (carried: Carried | null): Carried | null => carried && { ...carried, rev: WITHOUT_WORDS, parts: { ...carried.parts, items: sum([]) } };
 
 // ---------- one conversation, two threads ----------
 

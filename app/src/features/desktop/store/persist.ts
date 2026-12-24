@@ -222,11 +222,13 @@ export interface Heard {
   readonly rev: number | null;
   /** Threads that were deleted here, until the server knows. */
   readonly gone: readonly string[];
+  /** The name this browser signs with, once it has sent something. */
+  readonly me: string | null;
 }
 
 export function readHeard(value: unknown): Heard {
-  const { rev, gone } = fields(value);
-  return { rev: rev === null ? null : count(rev), gone: known(list(gone).map(text)) };
+  const { rev, gone, me } = fields(value);
+  return { rev: rev === null ? null : count(rev), gone: known(list(gone).map(text)), me: text(me) };
 }
 
 /** A thread as it was, with how many questions the server had of it, or null when it cannot be read. */
