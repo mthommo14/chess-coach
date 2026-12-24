@@ -212,7 +212,7 @@
 .pill[data-gives~='others'] .ends > :not(.main, .ink, .pencil, .flips, .to-board, .to-ask),
 .pill[data-gives~='lines'] .told.move,
 .pill[data-gives~='key'] :is(.btn.ink > .icon, .btn > kbd),
-.pill[data-gives~='words'] .btn:not(.ink):has(> .icon:first-child) > :not(.icon) {
+.pill[data-gives~='words'] .btn:not(.ink) > .icon:first-child ~ :not(.icon) {
   display: none;
 }
 .pill[data-gives~='words'] .btn:not(.ink):has(> .icon:first-child) {
