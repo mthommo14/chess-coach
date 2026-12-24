@@ -21,7 +21,7 @@ import { engine } from '../engine/engine';
 import { followJob } from '../jobs';
 import { reducedMotion } from '../motion';
 import { sidesIn } from '../library/ai/sides';
-import { invalidate, peek, reload } from '../resource';
+import { invalidate, peek, readOnce, reload } from '../resource';
 import { judge, makeShow, outOf, pauseShow, playShow, retryMove, showEvent as laidOver, startShow, startTrial, tellBetter, triedFirst } from '../store/layers';
 import { fenIn, withoutFen } from '../store/fen';
 import { fenAt, go, hold, lineFrom, run, shownFen, step } from '../store/line';
@@ -216,10 +216,12 @@ const open = (...boards: readonly Board[]) => update((space) => threads.openSubj
 export function openGame(game: Parameters<typeof gameBoard>[1] & Pick<GameSummary, 'id'>, ply?: number) {
   const known = peek<GameReview>(`game:${game.id}`);
   const board = gameBoard(newId(), game);
-  open(known ? gameLoaded(board, known) : board);
-  // A game that is already open goes to the move that was asked for; one that is loading goes there when it has.
-  const { id } = workspace.onShow();
-  if (ply !== undefined) void api.game(game.id).then((review) => change((board) => gameLoaded(board, review, ply), id), () => undefined);
+  open(known ? gameLoaded(board, known, ply) : board);
+  if (ply === undefined) return;
+  // One that was open already goes there now, and one whose moves are still on their way as soon as it has them.
+  const { id, subject } = workspace.onShow();
+  if (subject.kind === 'game' && subject.ready) goTo(ply);
+  else void readOnce(`game:${game.id}`, () => api.game(game.id)).then((review) => change((now) => gameLoaded(now, review, ply), id), () => undefined);
 }
 
 /** One that was pasted, with its moves, while Stockfish has yet to look at it. */

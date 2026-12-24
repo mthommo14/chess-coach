@@ -1,6 +1,9 @@
 /** What a board is given without a press: the moves of its game, in a thread and beside a page. */
+import { act } from 'react';
+
 import { doing, draw, type Drawn } from '../../../../dev/fake-page';
 
+import { api } from '@/api/client';
 import type { GameReview } from '@/api/types';
 
 import { clockFor } from '../board/play/clock';
@@ -73,6 +76,23 @@ describe('the clock, when something in the game is taken back,', () => {
     doing(() => playOnBoard('e7e5'));
     expect(clock()).toMatchObject({ white: 300_000, black: 295_000 });
   });
+});
+
+test('a game that is asked for at one of its moves opens there: at once when it is known, and with its moves when it is not', async () => {
+  const at = () => [moves(), workspace.onShow().line.cursor];
+  const two = { ...REVIEW, id: 'g2' };
+  const asked = jest.spyOn(api, 'game').mockResolvedValueOnce(two).mockReturnValue(new Promise(() => undefined));
+  doing(() => openGame(two, 2));
+  expect(at()).toEqual([0, 0]);
+  await act(async () => undefined);
+  expect(at()).toEqual([3, 2]);
+  // The server says nothing more, and need not.
+  doing(() => openGame(two, 1));
+  expect(at()).toEqual([3, 1]);
+  provide('game:g3', { ...REVIEW, id: 'g3' });
+  doing(() => openGame({ ...REVIEW, id: 'g3' }, 2));
+  expect(at()).toEqual([3, 2]);
+  expect(asked).toHaveBeenCalledTimes(1);
 });
 
 test('a game in a thread is given its moves, and one beside a page is left to the page, which says at which move it stands', () => {
