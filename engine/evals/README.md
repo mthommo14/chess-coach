@@ -126,6 +126,20 @@ Nineteen of the answers are made up, so that things that must not happen do happ
 - `--replay` asks the turn again with the right passage and as often without. Only what comes with the passage and not without it was lost by the search or the choice.
 - Compare the two ways of asking again with each other, and never with the first answer: the turns were chosen because they went badly, so they get better by themselves.
 
+### The loop
+
+`evals.loop` goes on improving the coach by itself: Claude proposes one change to a word or a number in [the harness](../src/chess_coach/harness/MAP.md), and the change stays only when the marks get better by more than they move by nothing.
+
+```
+uv run python -m evals.loop luck --times 3 --cents 6     # how much the marks move when nothing is changed
+uv run python -m evals.loop run --trials 5 --cents 5     # five changes, for five cents at the most
+```
+
+- It works on a copy of the coach as it was committed last. After the coach has changed, run `luck` again.
+- A change has to hold on a second part of the conversations, may not make an answer false, and may not touch the rules for truth or anything that marks.
+- What it keeps is a local commit with the numbers in its message. Kept or not, each change is a row in [TRIED.md](TRIED.md), which it reads before the next proposal.
+- `.scratch_evals/loop/page.html` shows every trial. Stop it whenever you like: the same command goes on where it was.
+
 ### The first line, 24 December 2026
 
 The coach at `7afa572` with DeepSeek V4.1 Flash, before anything was chosen for it by Jev: 51 conversations, asked once each.
