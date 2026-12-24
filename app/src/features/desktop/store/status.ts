@@ -197,7 +197,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
     case 'play':
       return { who, ...aboutPlay(board, down) };
     case 'game':
-      if (board.retry !== null) return strip(`Your move again, in place of ${nameAt(line, board.retry)}`, null);
+      if (board.retry !== null) return strip(`Your move again. The game went ${nameAt(line, board.retry)}`, null);
       return strip(subject.players ?? review?.opponent ?? subject.opponent ?? 'Your game');
     case 'puzzles': {
       const { session, waits } = subject;

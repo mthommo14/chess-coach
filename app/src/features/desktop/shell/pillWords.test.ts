@@ -81,12 +81,12 @@ test('where there is little room a sentence is left out whole, and "White" stays
   expect(wholesOf('White to move')).toEqual(['White', 'to move']);
   expect(wholesOf('Black to play')).toEqual(['Black', 'to play']);
   expect(wholesOf('Not that one. Your move')).toEqual(['Not that one.', 'Your move']);
-  expect(wholesOf('Your move again, in place of 1.e4.')).toEqual(['Your move again, in place of 1.e4.']);
+  expect(wholesOf('Your move again. The game went 1.e4')).toEqual(['Your move again.', 'The game went 1.e4']);
 });
 
 test('what the coach shows and what is only tried are said, also where there are steps', () => {
   const line = moves('e2e4', 'e7e5');
   const of = board({ subject: GAME, line: { ...line, cursor: 2 } });
   expect(read({ ...of, trial: { line: { ...moves('d2d4'), cursor: 1 }, before: null, retryOf: null, judged: null, find: null, lead: 0 } })).toBe('Just trying. Nothing here counts.');
-  expect(read({ ...of, retry: 1 })).toMatch(/^Your move again, in place of 1\.e4/);
+  expect(read({ ...of, retry: 1 })).toBe('Your move again. The game went 1.e4');
 });
