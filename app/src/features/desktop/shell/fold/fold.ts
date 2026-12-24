@@ -23,13 +23,15 @@ const FOLD_MENU: Pace = { ms: 180, ease: DRAWER };
 const WITH_PILL: Pace = { ms: LAY_MS, ease: DRAWER };
 /**
  * The words of the menu come and go, and are gone before those of a page can be read under them. The ebony lifts from the
- * page and the board, so that no part of the window changes from one frame to the next. A page that folds is ebony before it
- * is so small that the pill would be seen in it as a second thing.
+ * page and the board, so that no part of the window changes from one frame to the next. A page that folds stays paper while
+ * it is large, or the whole window would be dark for a moment, and is ebony before it is so small that the pill would be seen
+ * in it as a second thing.
  */
 const WORDS_MS = 110;
 const AWAY_MS = 50;
 const TO_PAPER_MS = 120;
-const TO_EBONY_MS = 90;
+const STAYS_PAPER_MS = 50;
+const TO_EBONY_MS = 80;
 
 interface State {
   readonly plan: Plan;
@@ -61,13 +63,13 @@ let ebony: Shape | null = null;
 const fading = new WeakMap<HTMLElement, Animation>();
 const isFading = (node: HTMLElement) => fading.get(node)?.playState === 'running';
 
-/** From how it is seen now, or from what is said. Nothing else on the page writes these. */
-function fade(node: HTMLElement | null, to: 0 | 1, ms: number, from?: string) {
+/** From how it is seen now, or from what is said, and after so long. Nothing else on the page writes these. */
+function fade(node: HTMLElement | null, to: 0 | 1, ms: number, from?: string, delay = 0) {
   if (!node) return;
   const seen = from ?? (isFading(node) ? getComputedStyle(node).opacity : node.style.opacity || '1');
   fading.get(node)?.cancel();
   node.style.opacity = String(to);
-  if (ms > 0 && node.animate && Number(seen) !== to) fading.set(node, node.animate([{ opacity: seen }, { opacity: to }], { duration: ms, easing: 'linear' }));
+  if (ms > 0 && node.animate && Number(seen) !== to) fading.set(node, node.animate([{ opacity: seen }, { opacity: to }], { delay, duration: ms, easing: 'linear', fill: 'backwards' }));
 }
 
 const isSeen = (node: HTMLElement | null) => node?.hasAttribute('data-seen') ?? false;
@@ -235,7 +237,7 @@ function closePage({ plan }: State, was: State, still: boolean) {
   left.shape.from(from);
   left.shape.lay(bar, place, WITH_PILL);
   const dusk = duskOf(left);
-  if (dusk) fade(dusk, 1, TO_EBONY_MS, isFading(dusk) ? undefined : '0');
+  if (dusk) fade(dusk, 1, TO_EBONY_MS, isFading(dusk) ? undefined : '0', STAYS_PAPER_MS);
   // It had not become the page yet, so the ebony over it turns round as well.
   if (!was.menu && isSeen(parts.ebony)) ebony?.lay(bar, windowOf(plan), WITH_PILL);
 }
