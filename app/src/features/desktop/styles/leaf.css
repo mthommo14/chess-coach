@@ -39,6 +39,20 @@
   opacity: 0;
   pointer-events: none;
 }
+/* fold.ts says where the board lay. */
+.last-board {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+}
+.leaf[data-left] > .last-board {
+  display: block;
+}
+/* A page of a phone that has no room for the board has it nowhere, and nothing flies to the side when that page comes. */
+.app[data-hold='phone']:has(> .leaf:not([data-boarded], [data-left])) > .stage {
+  visibility: hidden;
+}
 /* Nobody can do anything on it any more, and nothing in it goes on. */
 .leaf[data-left],
 .leaf[data-left] * {

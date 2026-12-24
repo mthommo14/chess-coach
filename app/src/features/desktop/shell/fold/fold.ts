@@ -222,6 +222,8 @@ function closePage({ plan }: State, was: State, still: boolean) {
   left = gone;
   left.keep();
   see(true, parts.shadow);
+  const [board, picture] = [was.plan.things.board, left.node.querySelector<HTMLElement>(':scope > .last-board')];
+  if (picture && board) Object.assign(picture.style, board.away ? { display: 'none' } : { left: `${board.x - place.x}px`, top: `${board.y - place.y}px` });
   left.shape.from(from);
   left.shape.lay(bar, place, FOLD);
   const dusk = duskOf(left);

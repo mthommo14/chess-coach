@@ -3,13 +3,34 @@
 // grows out of the pill and folds back into it (shell/fold/fold.ts), and each page is a sheet of its own.
 import { useState, type CSSProperties } from 'react';
 
+import { useAppearance, wornColor } from '../appearance';
 import { Composer } from '../coach/Composer';
 import { Library } from '../library/Library';
 import { UnderPlace } from '../library/Page';
+import { SmallBoard } from '../Mini';
+import { shownFen, shownMove } from '../store/line';
 import type { LibraryView } from '../store/model';
+import { usePick } from '../store/pick';
+import { tintOf } from '../store/threads';
+import { useBoard } from '../store/workspace';
 import { ErrorBoundary } from './ErrorBoundary';
 import { leafRef } from './fold/fold';
 import { Toaster } from './Toaster';
+
+/**
+ * The board of the page as it was last seen on it. The board on the table is that of the thread again as soon as the page
+ * begins to fold, and without this there would be a hole in the sheet. Nothing of it is drawn before that.
+ */
+function LastBoard({ size }: { readonly size: number }) {
+  const board = useBoard();
+  const wood = wornColor(useAppearance(), usePick(tintOf));
+  const last = shownMove(board);
+  return (
+    <div className="last-board" data-thread={wood} aria-hidden>
+      <SmallBoard fen={shownFen(board)} flip={board.orientation === 'black'} last={last && `${last.from}${last.to}`} size={size} />
+    </div>
+  );
+}
 
 /** Keyed by its view. While it folds back it is as it was, so everything that it is laid out by stands on itself. */
 export function Leaf({ view, title, size, boarded, phone, typing, under }: {
@@ -40,6 +61,7 @@ export function Leaf({ view, title, size, boarded, phone, typing, under }: {
         <Composer talk phone={phone} />
       </div>
       <div ref={setPlace} className="under-board" />
+      <LastBoard size={size} />
       <i className="dusk" aria-hidden />
     </section>
   );
