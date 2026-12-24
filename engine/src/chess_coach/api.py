@@ -35,6 +35,7 @@ from chess_coach import (
     queries,
     state,
     stockfish,
+    threads_api,
 )
 
 log = logging.getLogger("chess_coach.api")
@@ -255,6 +256,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
     api.include_router(notes_api.router())
     api.include_router(heard_api.router())
     api.include_router(path_api.router())
+    api.include_router(threads_api.router())
     if chat_router is not None:
         api.include_router(chat_router)
     app.include_router(api)

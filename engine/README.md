@@ -82,6 +82,8 @@ The steps run when the file is first opened, so a new version needs no command, 
 - `coach_memory`: goals, sessions and things to check next time.
 - `jobs`: background work and how far it has got.
 - `simulations`: practice games against Stockfish.
+- `threads` (`id`, `rev`, `thread_json`, `changed_at`): the threads of the web app with their boards, as the app wrote them, so that every device has them.
+  `rev` counts the changes of all threads together, and a deleted thread keeps its row without a text (`threads_api.py`).
 - `board_events` (`id`, `session_id`, `kind`, `event_json`, `created_at`): every `BoardEvent` the coach put on the board, including a find-the-move's answers, so the backend grades his answer itself.
 
 ## Commands
@@ -115,7 +117,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `signed-in list`, `signed-in end <id>` or `end all` | Lists the browsers in which the owner is signed in to the hosted copy, or signs them out, such as when a phone is lost. |
 | `invite make https://<site>`, `invite list`, `invite end <id>` | Makes the link that lets a guest in to the hosted copy and prints it once, lists the links, or ends one with the sessions it made. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
-| `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs, practice games, settings and what the paid models have cost, so the ceiling of the day starts again), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
+| `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs, practice games, settings, the web app's threads and what the paid models have cost, so the ceiling of the day starts again), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
 
 ## What Stockfish has already found
 

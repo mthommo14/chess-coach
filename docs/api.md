@@ -1359,7 +1359,7 @@ Query: `limit` (1 to 100, default 50) and `before`, the `next` of the answer bef
 - `used_at` is when the last question was asked.
   A new name or colour does not change it.
 - A conversation is in the list from the moment its first `POST /api/chat` answers `200`.
-  A board that nobody has asked about is known only to the browser it is open in.
+  A thread of the web app that nothing was asked in is only in `GET /api/threads`.
 
 ### PATCH /api/chat/{session_id}
 

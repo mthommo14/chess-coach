@@ -331,4 +331,16 @@ ALTER TABLE chat_history ADD COLUMN remark TEXT;       -- one line of the player
 ALTER TABLE chat_history ADD COLUMN heard_at TEXT;
 """,
     ),
+    Migration(
+        13,
+        "the threads of the web app, for every device of the player",
+        """
+CREATE TABLE threads (
+    id           TEXT PRIMARY KEY,        -- the app's own name for it
+    rev          INTEGER NOT NULL UNIQUE, -- the number of its last change: every change of any thread has the next one
+    thread_json  TEXT,                    -- as the app wrote it, or null once it is deleted
+    changed_at   REAL NOT NULL            -- when the player changed it, in seconds since 1970
+);
+""",
+    ),
 )

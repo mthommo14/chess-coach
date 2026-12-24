@@ -1,5 +1,5 @@
 """App state: puzzle sets, attempts, chat sessions, board events, opening lessons and their drills, the coach's
-memory, background jobs and practice games against Stockfish, in SQLite at <data>/state.sqlite.
+memory, background jobs, practice games against Stockfish and the web app's threads, in SQLite at <data>/state.sqlite.
 A hosted copy keeps the same tables in Postgres (CHESS_COACH_STATE=postgres, see `postgres.py`).
 
 It is kept apart from the analytics database so a pipeline rebuild never loses it.
@@ -908,16 +908,78 @@ def save_walk_place(walk_id: str, place: dict) -> str:
     return ts
 
 
+# ---------- the threads of the web app (threads_api.py) ----------
+
+
+def changed_threads(since: int, room: int) -> tuple[list[dict], int]:
+    """The threads whose last change has a number after `since`, the lowest first, and the number of the newest change
+    of all. No more of them than have `room` characters together, but one at least. From 0 on, which is for a device
+    that knows none, the deleted ones are left out."""
+    with connect() as con:
+        newest = _last_change(con)
+        there = "" if since else " AND thread_json IS NOT NULL"
+        sql = f"SELECT rev, coalesce(length(thread_json), 0) FROM threads WHERE rev > ?{there} ORDER BY rev"
+        last, used = since, 0
+        for rev, size in con.execute(sql, (since,)).fetchall():
+            if last > since and used + size > room:
+                break
+            last, used = rev, used + size
+        rows = con.execute(f"SELECT * FROM threads WHERE rev > ? AND rev <= ?{there} ORDER BY rev", (since, last))
+        return [dict(r) for r in rows], newest
+
+
+def keep_thread(thread_id: str, knew: int, text: str, changed_at: float, most: int) -> tuple[int | None, dict | None]:
+    """Keep a thread as the app wrote it, when what is here is still the change that the device `knew`, or nothing.
+    Returns the number it has now, or None when there are `most` threads already; and what somebody else has made of it
+    since, when that is why nothing was kept."""
+    with connect() as con:
+        con.begin_exclusive()
+        there = con.execute("SELECT * FROM threads WHERE id = ?", (thread_id,)).fetchone()
+        if there and there["rev"] != knew:
+            return there["rev"], dict(there)
+        if there is None or there["thread_json"] is None:
+            count = con.execute("SELECT count(*) FROM threads WHERE thread_json IS NOT NULL").fetchone()[0]
+            if count >= most:
+                return None, None
+        return _write_thread(con, thread_id, text, changed_at), None
+
+
+def delete_thread(thread_id: str) -> int | None:
+    """Every word of it goes, and that it is deleted stays, for the devices that have it. Returns the number of that
+    change, or None when there never was such a thread."""
+    with connect() as con:
+        con.begin_exclusive()
+        there = con.execute("SELECT * FROM threads WHERE id = ?", (thread_id,)).fetchone()
+        if there is None:
+            return None
+        return there["rev"] if there["thread_json"] is None else _write_thread(con, thread_id, None, time.time())
+
+
+def _last_change(con) -> int:
+    return con.execute("SELECT coalesce(max(rev), 0) FROM threads").fetchone()[0]
+
+
+def _write_thread(con, thread_id: str, text: str | None, changed_at: float) -> int:
+    rev = _last_change(con) + 1
+    con.execute(
+        "INSERT INTO threads (id, rev, thread_json, changed_at) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET "
+        "rev = excluded.rev, thread_json = excluded.thread_json, changed_at = excluded.changed_at",
+        (thread_id, rev, text, changed_at),
+    )
+    return rev
+
+
 # ---------- reset ----------
 
 # Every table a player has, and the order `reset` empties them in: one that points at another comes before it.
 STATE_TABLES = ("puzzle_set_items", "puzzle_sets", "attempts", "chat_sessions", "chat_messages", "chat_history",
                 "model_spend_by", "model_spend", "board_events", "lesson_drills", "lessons", "coach_memory", "jobs",
-                "simulations", "puzzle_mistakes", "player_settings", "walks", "plans", "turn_traces")  # fmt: skip
+                "simulations", "puzzle_mistakes", "player_settings", "walks", "plans", "turn_traces",
+                "threads")  # fmt: skip
 
 
-# What was said, what it cost, and moves that `coach/walks.py` tells better.
-NOT_SHOWN = ("chat_messages", "chat_history", "turn_traces", "model_spend", "model_spend_by", "walks")
+# What was said, what it cost, moves that `coach/walks.py` tells better, and what only the app can read.
+NOT_SHOWN = ("chat_messages", "chat_history", "turn_traces", "model_spend", "model_spend_by", "walks", "threads")
 Shown = dict[str, tuple[list[tuple[str, str]], str]]
 _TYPES = {"TEXT": "VARCHAR", "INTEGER": "BIGINT", "REAL": "DOUBLE"}
 
