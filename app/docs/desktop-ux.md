@@ -397,6 +397,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
   Those that were passed over stay open, and the set comes back to them after the last one.
 - After that come what the player's own games are good for, the motifs, the brilliant moves and the other sets.
 - A motif is shown by the position that explains it in the encyclopedia, and says how many of its puzzles were right the first time.
+- "Make a set" has the puzzle on the board that the set begins with, or the pieces at rest where only the server can say which it is.
 - Nothing on the page tells the answer of a puzzle that is not solved: a missed move is named by its game, never by the move.
 - Without the puzzle library and without a game there is nothing to choose, so the page says that and leads to the games.
 

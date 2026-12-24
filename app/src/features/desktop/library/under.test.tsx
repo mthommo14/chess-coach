@@ -13,6 +13,7 @@ import { workspace } from '../store/workspace';
 import { OneStep } from './lessons/Steps';
 import { UnderPlace } from './Page';
 import { OneMistake } from './progress/OneMistake';
+import { NewSet } from './puzzles/NewSet';
 import { You } from './You';
 
 let drawn: Drawn;
@@ -56,6 +57,22 @@ test('the board beside the page about the player leads to its looks, and there i
   expect(workspace.get().at).toBe('looks');
   expect(under.textContent).toBe('Your boardEvery change shows here at once.');
   expect(workspace.get().look?.boards[0]?.drawn?.strokes).toHaveLength(1);
+});
+
+test('a set that is not made yet has its first puzzle on the board, and the pieces at rest where only the server knows it', async () => {
+  const start = { puzzle_id: 'lichess:f', fen: '4k3/8/8/8/8/8/4P3/4K3 b - - 0 1', orientation: 'black', rating: 1200, last_move: null };
+  provide('starts:', { kinds: {}, themes: { fork: start } });
+  provide('sets:training', { patterns: [], again: { due: 0, first: null, next_at: null, after_days: 1 } });
+  provide('brilliant', { kinds: [] });
+  provide('progress', { mistakes: [] });
+  doing(() => visit('puzzles', 'new'));
+  await show(<NewSet />);
+  const onBoard = () => workspace.get().look?.boards[0]?.line.start;
+  expect(under.textContent).toBe('Black to moveThe set begins with this one.');
+  expect(onBoard()).toBe(start.fen);
+  await act(async () => [...drawn.box.querySelectorAll('button')].find((one) => one.textContent === 'My games')!.click());
+  expect(under.textContent).toBe('The puzzles come hereThe first one, as soon as the set is made.');
+  expect(onBoard()).toBe(START_FEN);
 });
 
 test('a step says under the board what its button begins, and its own name only over the page', async () => {
