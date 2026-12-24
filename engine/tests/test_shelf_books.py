@@ -155,6 +155,12 @@ def test_a_move_called_bad_must_be_bad(book):
         cut.cut(book, choice, "0", lambda board, depth: 100.0)
 
 
+@pytest.mark.parametrize("bad", [(), ("Kg2",)])
+def test_a_doubtful_move_passes_whatever_the_book_calls_it(book, bad):
+    choice = Choice("White keeps", "3 K - B 3.", "x", "beginner", "Fig1 w", bad=bad)
+    assert cut.cut(book, choice, "0", lambda board, depth: 59.0 if board.turn else 50.0).checked == "lines"
+
+
 def test_moves_without_a_board_are_never_passed_on(book):
     with pytest.raises(WrongError, match="moves and no board"):
         cut.cut(book, Choice("White keeps", "3 K - B 3.", "x", "beginner"), "0", None)
@@ -185,6 +191,11 @@ def test_a_scan_is_put_together_again():
     assert "learn is patience; and he will learn it only by being beaten often.\n" in text.text
     assert "1. P-K4 Kt-KB3" in text.text
     assert not text.heads
+
+
+def test_a_scan_loses_the_marks_of_the_printer():
+    page = 'The \N{LEFT DOUBLE QUOTATION MARK} ex\N{NOT SIGN}\nchange" is a Eook for a Knight.'
+    assert 'The "exchange" is a Rook for a Knight.' in cut.READERS["scan"]([page.encode()]).text
 
 
 def test_a_typed_text_has_its_headings_in_capitals():

@@ -106,6 +106,90 @@
    ]
   },
   {
+   "id": "mason-principles",
+   "kind": "book",
+   "reader": "scan",
+   "title": "The Principles of Chess",
+   "author": "James Mason (1849-1905)",
+   "year": 1894,
+   "licence": "public domain",
+   "free": "Australia: he died in 1905. The United States: published in 1894. Sure.",
+   "page": "https://archive.org/details/principlesofches00masoiala",
+   "good_for": "How to study, having a plan, using the clock, attack, defence and what each piece wants, in words.",
+   "beware": "He calls a bishop generally weaker than a knight, and his tables of what pieces are worth are old. His remarks on openings are of 1894.",
+   "credit": "James Mason, The Principles of Chess (1894), public domain, from the Internet Archive",
+   "files": [
+    {
+     "name": "principlesofches00masoiala_djvu.txt",
+     "url": "https://archive.org/download/principlesofches00masoiala/principlesofches00masoiala_djvu.txt",
+     "sha256": "61228f8fbdc7195dd0761a3538e2a6e518735f33a0efa9404a46b42586bb3aa5"
+    }
+   ]
+  },
+  {
+   "id": "mason-art",
+   "kind": "book",
+   "reader": "scan",
+   "title": "The Art of Chess",
+   "author": "James Mason (1849-1905)",
+   "year": 1913,
+   "licence": "public domain",
+   "free": "Australia: he died in 1905, and Leopold Hoffer, who revised this edition, in 1913. The United States: the book is of 1895, and the newest games in this fourth edition are of about 1911; the copy bears no year, so 1913 is a guess. Nearly sure.",
+   "page": "https://archive.org/details/artofchess00maso",
+   "good_for": "Short rules for the opening and the middle game, and why to study the ending first.",
+   "beware": "What he says of single openings is more than a hundred years old. He likes to wait with castling more than a player should today.",
+   "credit": "James Mason, The Art of Chess (fourth edition, about 1913), public domain, from the Internet Archive",
+   "files": [
+    {
+     "name": "artofchess00maso_djvu.txt",
+     "url": "https://archive.org/download/artofchess00maso/artofchess00maso_djvu.txt",
+     "sha256": "06835c0e263afec5f1389085bd3371fd3aac7637f68720e103df1b490309a510"
+    }
+   ]
+  },
+  {
+   "id": "steinitz-instructor",
+   "kind": "book",
+   "reader": "scan",
+   "title": "The Modern Chess Instructor",
+   "author": "Wilhelm Steinitz (1836-1900)",
+   "year": 1889,
+   "licence": "public domain",
+   "free": "Australia: he wrote it in English and died in 1900. The United States: published in 1889. Sure.",
+   "page": "https://archive.org/details/modernchessinstr00steirich",
+   "good_for": "What the first world champion thought about training, problems and winning by small advantages.",
+   "beware": "His openings are of 1889, he trusts a king in the open far too much, and he thinks pawns are best left at home.",
+   "credit": "Wilhelm Steinitz, The Modern Chess Instructor (1889), public domain, from the Internet Archive",
+   "files": [
+    {
+     "name": "modernchessinstr00steirich_djvu.txt",
+     "url": "https://archive.org/download/modernchessinstr00steirich/modernchessinstr00steirich_djvu.txt",
+     "sha256": "f961e578874c8ce44c86979c1dac7e0c5fe0395bab42e2a543f070b4cfe6241f"
+    }
+   ]
+  },
+  {
+   "id": "franklin-morals",
+   "kind": "book",
+   "reader": "wiki",
+   "title": "The Morals of Chess",
+   "author": "Benjamin Franklin (1706-1790)",
+   "year": 1786,
+   "licence": "public domain",
+   "free": "Australia: he died in 1790. The United States: published in 1786. Sure.",
+   "page": "https://en.wikisource.org/wiki/The_Morals_of_Chess_(1841)",
+   "good_for": "What chess teaches for life, and how to behave at the board.",
+   "beware": "Nothing in it is about how to play well. His word that chess is never played for money was not true even then.",
+   "credit": "Benjamin Franklin, The Morals of Chess (1786), public domain, from Wikisource",
+   "files": [
+    {
+     "name": "11245532.txt",
+     "url": "https://en.wikisource.org/w/index.php?title=The_Morals_of_Chess_(1841)&action=raw&oldid=11245532",
+     "sha256": "e47fd859740e4e2bc71f694d53fcf690ca8bf56219a42f5b9bc8576740d60802"
+    }
+   ]
+  },
+  {
    "id": "wiki-philidor",
    "kind": "wiki",
    "reader": "wiki",

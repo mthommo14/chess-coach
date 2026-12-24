@@ -32,7 +32,8 @@ from chess_coach.shelf.passages import Passage
 CHOSEN = Path(__file__).with_name("chosen.json")
 DIAGRAMS = Path(__file__).with_name("diagrams.json")
 DEPTH, DEEPER = 16, 24  # the second is for a move that the first finds wrong
-MOST_LOST = 12.0  # of the mover's 100 of win chance
+MOST_LOST = 12.0  # of the mover's 100 of win chance, by a move that the book does not call bad
+LEAST_LOST = 6.0  # by a move that it does. Between the two either word will do: a search is never twice the same
 WON, LOST = 80.0, 20.0  # of White's 100: what a book may call won, and between them a draw or a game
 FEWEST_WORDS = 40
 
@@ -157,11 +158,14 @@ def _typed(files: list[bytes], headings: bool = True) -> Text:
 
 
 def _scan(files: list[bytes]) -> Text:
-    """What a machine read off the pages of a book. Its capitals are as often stains as headings, and its moves have
-    a long dash."""
+    """What a machine read off the pages of a book. Its capitals are as often stains as headings, its moves have a
+    long dash, and an R in small capitals looks like an E."""
     text = b"\n\n".join(files).decode("utf-8")
     text = re.sub(r"(?<=\b[KQRBP])\s*\N{EM DASH}\s*(?=[KQRB])|(?<=\bKt)\s*\N{EM DASH}\s*(?=[KQRB])", "-", text)
     text = re.sub(r"(?<=[a-z)]) +([;:!?])", r"\1", text)
+    text = re.sub(r"\N{NOT SIGN}\s*", "", text)  # a word that was broken at the end of a line
+    text = re.sub(r"[\N{LEFT DOUBLE QUOTATION MARK}]\s*|\s*[\N{RIGHT DOUBLE QUOTATION MARK}]", '"', text)
+    text = text.replace("Eook", "Rook")
     return _typed([text.encode()], headings=False)
 
 
@@ -346,10 +350,11 @@ def _agree(choice: Choice, told: moves.Told, look: Look) -> None:
     for played in told.played:
         after = played.before.copy()
         after.push(played.move)
+        allowed = LEAST_LOST if played.san in choice.bad else MOST_LOST
         for depth in (DEPTH, DEEPER):
             was, now = look(played.before, depth), look(after, depth)
             lost = was - now if played.before.turn else now - was
-            if lost <= MOST_LOST or min(was, now) >= WON or max(was, now) <= LOST:
+            if lost <= allowed or min(was, now) >= WON or max(was, now) <= LOST:
                 break
         else:
             seen.add(played.san)

@@ -2099,5 +2099,779 @@
     ]
    ]
   }
+ ],
+ "mason-principles": [
+  {
+   "begins": "Great skill in Chess cannot",
+   "ends": "worth a vast deal of the indifferent.",
+   "title": "Think for yourself, and practise well rather than much",
+   "level": "improver"
+  },
+  {
+   "begins": "Emulation and imitation are not",
+   "ends": "as much as possible.",
+   "title": "Know three openings well, not thirty by heart",
+   "level": "improver"
+  },
+  {
+   "begins": "A comparatively short game (as to moves)",
+   "ends": "and often prevailed.",
+   "title": "Before chess clocks, as James Mason tells it: Morphy, Paulsen and a game of fifteen hours",
+   "level": "everyone",
+   "say": [
+    [
+     "A comparatively short game (as to moves)",
+     "Formerly there was no time limit. A comparatively short game (as to moves)"
+    ],
+    [
+     "Bevelling",
+     "Revelling"
+    ],
+    [
+     "In short, Sitzfieisch was the ultima ratio, and often prevailed.",
+     "In short, the power to stay seated was the last argument, and often prevailed."
+    ],
+    [
+     " on that particular occasion",
+     ""
+    ],
+    [
+     "\" sit out \"",
+     "\"sit out\""
+    ]
+   ]
+  },
+  {
+   "begins": "Because a player has plenty of time",
+   "ends": "caught exhausted by the unexpected.",
+   "title": "You need not use all your time, but keep some in hand",
+   "level": "improver",
+   "say": []
+  },
+  {
+   "begins": "The power of desultory thought",
+   "ends": "time itself is pressing.",
+   "title": "Rest your attention during a game",
+   "level": "improver"
+  },
+  {
+   "begins": "The player .should always have a plan",
+   "ends": "overruled by emergency.",
+   "title": "Always have a plan: almost any plan is better than none",
+   "level": "improver",
+   "say": [
+    [
+     "player .should",
+     "player should"
+    ],
+    [
+     "contingences",
+     "contingencies"
+    ]
+   ]
+  },
+  {
+   "begins": "In Chess many things fall out unforeseen",
+   "ends": "pi-esently be false.",
+   "title": "Test your plan again after every move",
+   "level": "improver",
+   "say": [
+    [
+     "pi-esently",
+     "presently"
+    ]
+   ]
+  },
+  {
+   "begins": "When winning is possible it is best",
+   "ends": "blunders to come.",
+   "title": "Win in the simplest way, and draw when you cannot win",
+   "level": "improver",
+   "say": [
+    [
+     "This is not \" chivalry,\" it may be; but",
+     "This is not chivalry, it may be; but"
+    ],
+    [
+     "It you cannot",
+     "If you cannot"
+    ],
+    [
+     "draw as\nAttack — Defence. 123 soon",
+     "draw as soon"
+    ]
+   ]
+  },
+  {
+   "begins": "Always make your move deliberately",
+   "ends": "goes to the wall.",
+   "title": "Do not waver: decide, then move",
+   "level": "improver",
+   "say": [
+    [
+     "bad though it be:",
+     "bad though it be,"
+    ]
+   ]
+  },
+  {
+   "begins": "The attack is easier than the defence",
+   "ends": "Your attack must fail.",
+   "title": "An attack needs an advantage first",
+   "level": "improver"
+  },
+  {
+   "begins": "Concentration of superior force upon",
+   "ends": "fortifying your defence.",
+   "title": "Bring more force to the decisive point, and look at your own king first",
+   "level": "club",
+   "say": [
+    [
+     "on your part\n((Attack — (Defence. 125 for his defence. This sort",
+     "on your part. This sort"
+    ]
+   ]
+  },
+  {
+   "begins": "Reaction is a constant consequence",
+   "ends": "\" a won game.\"",
+   "title": "After you win a pawn, expect the enemy to strike back",
+   "level": "improver",
+   "say": [
+    [
+     "\" a won game.\"",
+     "\"a won game.\""
+    ],
+    [
+     "generally: or",
+     "generally; or"
+    ]
+   ]
+  },
+  {
+   "begins": "There is generally what may be called a vital force",
+   "ends": "and your game is gone.",
+   "title": "Defending: remove the piece the attack lives on, and bring your queen home",
+   "level": "improver"
+  },
+  {
+   "begins": "The meaning of all this is that the player",
+   "ends": "and proceed accordingly.",
+   "title": "Play both sides of the board in your head",
+   "level": "improver",
+   "say": [
+    [
+     "The meaning of all this is that the player should",
+     "The player should"
+    ]
+   ]
+  },
+  {
+   "begins": "First of all the safety of the King",
+   "ends": "otherwise attainable.",
+   "title": "The king: hidden while the big pieces are on, bold in the ending",
+   "level": "improver",
+   "say": [
+    [
+     "Towai'ds",
+     "Towards"
+    ],
+    [
+     "it is then\n(Maxims. 127 the power",
+     "it is then the power"
+    ],
+    [
+     "'.'ueen",
+     "Queen"
+    ],
+    [
+     "say. three",
+     "say, three"
+    ]
+   ]
+  },
+  {
+   "begins": "The safety of the Queen is only less",
+   "ends": "remain in the field.",
+   "title": "What the queen should do, and what she should not",
+   "level": "improver",
+   "say": [
+    [
+     "not even , in",
+     "not even in"
+    ],
+    [
+     "(i.e. the King)",
+     "(the King)"
+    ]
+   ]
+  },
+  {
+   "begins": "The Rook is easy to handle",
+   "ends": "the provocation is great.",
+   "title": "Rooks: hard to bring out, strong behind the enemy pawns",
+   "level": "improver",
+   "say": [
+    [
+     "doubled\n1 28 (General principles.\nare",
+     "doubled are"
+    ],
+    [
+     "two Books",
+     "two Rooks"
+    ]
+   ]
+  },
+  {
+   "begins": "The Knights are easily moved about",
+   "ends": "they command more ground.",
+   "title": "What knights like, and what they fear",
+   "level": "improver",
+   "say": [
+    [
+     "Book Pawn",
+     "Rook Pawn"
+    ],
+    [
+     " for other Pieces, because in mere exchange there can be no loss.",
+     " for other Pieces."
+    ]
+   ]
+  },
+  {
+   "begins": "The Bishop acts strongly",
+   "ends": "if bearing on the King's position. Two Bishops are stronger than two Knights in open positions",
+   "title": "What bishops do well, alone and together",
+   "level": "improver",
+   "say": [
+    [
+     "open positions",
+     "open positions."
+    ]
+   ]
+  },
+  {
+   "begins": "When a Pawn cannot be advanced",
+   "ends": "fairly avoided.",
+   "title": "Leave a pawn alone unless it has something to do",
+   "level": "improver",
+   "say": [
+    [
+     "its own\nK\nI3° (General principles.\nground",
+     "its own ground"
+    ]
+   ]
+  },
+  {
+   "begins": "A Pawn penetrating the enemy's lines",
+   "ends": "Do not forget this.",
+   "title": "A pawn deep in enemy country needs a friend",
+   "level": "improver"
+  },
+  {
+   "begins": "Nor is it always well to take a Pawn",
+   "ends": "against you.",
+   "title": "When taking a pawn opens the door to your own king",
+   "level": "improver",
+   "say": [
+    [
+     "Nor is it always well",
+     "It is not always well"
+    ]
+   ]
+  },
+  {
+   "begins": "It is a common failing of the inexperienced",
+   "ends": "upon the adversary.",
+   "title": "Do not start a combination just because something must be done",
+   "level": "improver",
+   "say": [
+    [
+     "and. as likely as not. finds",
+     "and, as likely as not, finds"
+    ]
+   ]
+  },
+  {
+   "begins": "Though first in point of time, logically the opening",
+   "ends": "fully known to the student.",
+   "title": "Study the opening last, not first",
+   "level": "improver"
+  },
+  {
+   "begins": "Aside from actual play with a really strong player",
+   "ends": "player to decide.",
+   "title": "The best way to learn an opening: play through good games with notes",
+   "level": "improver",
+   "say": [
+    [
+     "be expended\n(Opening. 185 on",
+     "be expended on"
+    ],
+    [
+     "an \" analysis \" of",
+     "an \"analysis\" of"
+    ],
+    [
+     "defective \" Gambit,\" as",
+     "defective \"Gambit,\" as"
+    ],
+    [
+     "its \" inventor \" in",
+     "its \"inventor\" in"
+    ]
+   ]
+  }
+ ],
+ "mason-art": [
+  {
+   "begins": "When capturing with the Pawn",
+   "ends": "a close finish.",
+   "title": "Which pawn should take? Usually towards the centre",
+   "level": "improver",
+   "say": [
+    [
+     "&c.",
+     "and so on"
+    ]
+   ]
+  },
+  {
+   "begins": "Unless it is evident that your adversary must Castle",
+   "ends": "Castle not at all.",
+   "title": "Do not throw pawns at a king that has not castled yet",
+   "level": "improver",
+   "say": [
+    [
+     "do not\nI advance",
+     "do not advance"
+    ]
+   ]
+  },
+  {
+   "begins": "A threat or menace of exchange",
+   "ends": "interests of your position.",
+   "title": "The threat is stronger than its execution",
+   "level": "club",
+   "say": [
+    [
+     "occupation\n$he (Qpening.\nof some",
+     "occupation of some"
+    ],
+    [
+     " For example, in the Ruy Lopez (p. 343) impending B X Kt causes the defender much uneasiness. He is,",
+     " The defender is,"
+    ]
+   ]
+  },
+  {
+   "begins": "With superior force in hand",
+   "ends": "mating force in the end.",
+   "title": "Ahead in pieces or pawns: give a little back, and make it simple",
+   "level": "improver",
+   "say": [
+    [
+     "simplicity Let",
+     "simplicity. Let"
+    ],
+    [
+     "&c., below",
+     "and so on, below"
+    ]
+   ]
+  },
+  {
+   "begins": "A well supported passed Pawn",
+   "ends": "certain victory.",
+   "title": "Do not rush a strong passed pawn",
+   "level": "improver"
+  },
+  {
+   "begins": "Chiefly in avoidance of oversights",
+   "ends": "your play will depend.",
+   "title": "Three questions to ask before every move",
+   "level": "improver",
+   "say": [
+    [
+     "Chiefly in avoidance of oversights, question yourself",
+     "To avoid oversights, question yourself"
+    ],
+    [
+     "1. Object, what? or what",
+     "First, object, what? or what"
+    ],
+    [
+     "2. Can I",
+     "Second, can I"
+    ],
+    [
+     "3. What will",
+     "Third, what will"
+    ],
+    [
+     "take -anything",
+     "take anything"
+    ]
+   ]
+  },
+  {
+   "begins": "Remember the Opening is not everything.",
+   "ends": "drifting into a losing game.",
+   "title": "A good position that cannot get better is in danger",
+   "level": "club"
+  },
+  {
+   "begins": "If you emerge from the Opening",
+   "ends": "of the Chess-player.",
+   "title": "A bad opening: aim for the draw, and keep your courage",
+   "level": "improver",
+   "say": [
+    [
+     "lesistance;",
+     "resistance;"
+    ],
+    [
+     "twro o’clock",
+     "two o'clock"
+    ]
+   ]
+  },
+  {
+   "begins": "Hence, involved and obscured",
+   "ends": "in the bag or the box?",
+   "title": "Playing with two pieces while the others sleep",
+   "level": "improver",
+   "say": [
+    [
+     "Hence, involved and obscured as it commonly is, by other, and, for the time, more important issues, the business",
+     "The business"
+    ],
+    [
+     "pai tial",
+     "partial"
+    ],
+    [
+     "which, for\n(£he (Qpening.\nall",
+     "which, for all"
+    ]
+   ]
+  },
+  {
+   "begins": "What is wanted, not only in chess study",
+   "ends": "what about thirty-two?",
+   "title": "If you cannot play with three pieces, what about thirty-two?",
+   "level": "improver",
+   "say": []
+  },
+  {
+   "begins": "The business in the opening is to prepare",
+   "ends": "averting, the catastrophe.",
+   "title": "The opening serves the middlegame, and the middlegame serves the ending",
+   "level": "club",
+   "say": [
+    [
+     "jmacticable",
+     "practicable"
+    ]
+   ]
+  },
+  {
+   "begins": "But you may hear someone say",
+   "ends": "steady or consistent course.",
+   "title": "\"I am always lost in the opening\": why more opening study may not help",
+   "level": "improver",
+   "say": [
+    [
+     "But you may",
+     "You may"
+    ]
+   ]
+  },
+  {
+   "begins": "The ending Queen v. Rook is best understood",
+   "ends": "of course soon following.",
+   "title": "Queen against rook: learn the few winning positions",
+   "level": "club",
+   "say": [
+    [
+     "The very great number of variations to which the play is liable, from almost any given position, is in itself no small difficulty, to writer as well as to reader, and anything like a complete account of them would make no small nor easy volume. And then, after all, most probably, it would be a work of supererogation. ",
+     ""
+    ],
+    [
+     "Queen v. Rook",
+     "Queen against Rook"
+    ]
+   ]
+  },
+  {
+   "begins": "Then, having marked out his lines",
+   "ends": "over the others.",
+   "title": "Pick your openings and play them against everybody",
+   "level": "improver",
+   "say": [
+    [
+     "Then, having marked out his lines , selected",
+     "Having marked out his lines, selected"
+    ],
+    [
+     "defence , let him",
+     "defence, let the student"
+    ],
+    [
+     "study f playing",
+     "study, playing"
+    ],
+    [
+     "opponent , upon every occasion , as",
+     "opponent, upon every occasion, as"
+    ],
+    [
+     "great root. Openings",
+     "great root Openings"
+    ]
+   ]
+  }
+ ],
+ "steinitz-instructor": [
+  {
+   "begins": "One thing that we would especially urge",
+   "ends": "reference to the publication.",
+   "title": "Steinitz on training: an hour every day, and games from memory",
+   "level": "improver"
+  },
+  {
+   "begins": "the study of this beautiful branch",
+   "ends": "similar ideas in actual play.",
+   "title": "Steinitz: chess problems train exact calculation",
+   "level": "improver",
+   "say": [
+    [
+     "the study of this beautiful branch of our science is",
+     "The study of problems is"
+    ],
+    [
+     "like. Morphy",
+     "like Morphy"
+    ],
+    [
+     "Blackburne, etc. , have",
+     "Blackburne, have"
+    ]
+   ]
+  },
+  {
+   "begins": "The advice which we offer on the subject",
+   "ends": "to play correctly.",
+   "title": "Steinitz: play stronger opponents on even terms",
+   "level": "improver",
+   "say": [
+    [
+     "The advice which we offer on the subject is, in the first place, that a learner .ahould hould seek",
+     "A learner should seek"
+    ],
+    [
+     "ex- >erience",
+     "experience"
+    ],
+    [
+     "than y taking",
+     "than by taking"
+    ],
+    [
+     "•dds-receiver",
+     "odds-receiver"
+    ],
+    [
+     " le may",
+     " He may"
+    ],
+    [
+     "anyone of which would urely",
+     "any one of which would surely"
+    ],
+    [
+     "student ught",
+     "student ought"
+    ]
+   ]
+  },
+  {
+   "begins": "a steady development without any sacrifice",
+   "ends": "legitimate result.",
+   "title": "Steinitz and the modern school: collect small advantages first, the king comes last",
+   "level": "club",
+   "say": [
+    [
+     "a steady development",
+     "The modern school teaches a steady development"
+    ],
+    [
+     "sacrifice oj",
+     "sacrifice of"
+    ],
+    [
+     "parts oj",
+     "parts of"
+    ],
+    [
+     "thesis «of",
+     "thesis of"
+    ],
+    [
+     "_Among",
+     "Among"
+    ],
+    [
+     "masters ithe",
+     "masters the"
+    ],
+    [
+     "game .•and",
+     "game, and"
+    ]
+   ]
+  },
+  {
+   "begins": "Correctness of judg",
+   "ends": "first-class masters.",
+   "title": "Steinitz: soundness before brilliancy",
+   "level": "club",
+   "say": [
+    [
+     "judg| ment",
+     "judgment"
+    ],
+    [
+     "and w merely",
+     "and it merely"
+    ],
+    [
+     "style wheil",
+     "style when"
+    ],
+    [
+     "never bjj lost",
+     "never be lost"
+    ],
+    [
+     "the 'brilliant",
+     "the brilliant"
+    ],
+    [
+     "side hatjl\n• committed",
+     "side has committed"
+    ],
+    [
+     "therefore,)) only",
+     "therefore, only"
+    ]
+   ]
+  }
+ ],
+ "franklin-morals": [
+  {
+   "begins": "By playing at chess, then, we may learn:",
+   "ends": "its consequences against him.",
+   "title": "Benjamin Franklin: chess teaches foresight and circumspection",
+   "level": "everyone",
+   "say": [
+    [
+     "1. Foresight",
+     "Foresight"
+    ],
+    [
+     "2. Circumspection",
+     "Circumspection"
+    ],
+    [
+     "By playing at chess, then, we",
+     "By playing at chess we"
+    ]
+   ]
+  },
+  {
+   "begins": "not to make our moves too hastily.",
+   "ends": "all the consequences of your rashness.",
+   "title": "Benjamin Franklin: touch a piece, move it",
+   "level": "everyone",
+   "say": [
+    [
+     "not to make our",
+     "Chess teaches caution, not to make our"
+    ]
+   ]
+  },
+  {
+   "begins": "we learn by chess the habit of not being discouraged",
+   "ends": "in the pursuit of it.",
+   "title": "Benjamin Franklin: do not give up, and do not grow careless",
+   "level": "everyone",
+   "say": [
+    [
+     "we learn",
+     "We learn"
+    ],
+    [
+     " by our own skill, or, at least, of giving a stalemate, by the negligence of our adversary",
+     " by our own skill"
+    ]
+   ]
+  },
+  {
+   "begins": "If your adversary is long in playing",
+   "ends": "not skill in the game.",
+   "title": "Benjamin Franklin on manners: no whistling, no pretending",
+   "level": "everyone",
+   "say": [
+    [
+     "\n5. You",
+     "\nYou"
+    ]
+   ]
+  },
+  {
+   "begins": "You must not, when you have gained a victory",
+   "ends": "in my favour.\"",
+   "title": "Benjamin Franklin on winning: be kind to the one who lost",
+   "level": "everyone",
+   "say": [
+    [
+     "such as, You",
+     "such as, \"You"
+    ],
+    [
+     "inattentive; or, You play too fast; or, You",
+     "inattentive\"; or, \"You play too fast\"; or, \"You"
+    ]
+   ]
+  },
+  {
+   "begins": "If you are a spectator",
+   "ends": "the play of others.",
+   "title": "Benjamin Franklin on watching: keep silent",
+   "level": "everyone",
+   "say": [
+    [
+     ".—If you do, you are unworthy to be a spectator.—If",
+     ". If you do, you are unworthy to be a spectator. If"
+    ]
+   ]
+  },
+  {
+   "begins": "moderate your desire of victory",
+   "ends": "impartial spectators.",
+   "title": "Benjamin Franklin on friendly games: win a friend rather than the game",
+   "level": "everyone",
+   "say": [
+    [
+     "moderate your",
+     "If the game is not to be played rigorously, moderate your"
+    ],
+    [
+     "&c. By",
+     "and so on. By"
+    ]
+   ]
+  }
  ]
 }
