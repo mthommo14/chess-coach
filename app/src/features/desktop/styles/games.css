@@ -10,6 +10,10 @@
 .leaf[data-page='games'] .page {
   padding-top: 0;
 }
+/* While there is nothing to narrow yet, the name of the page stands where it will be. */
+.leaf[data-page='games'] .page > .lead {
+  padding: var(--s-4) 0 var(--s-2);
+}
 .leaf[data-page='games'] .top {
   position: sticky;
   top: 0;
@@ -191,7 +195,7 @@
 }
 /* A narrow page has no room for the numbers of the other side. */
 @container games (max-width: 900px) {
-  .game .who small {
+  .game .against small {
     display: none;
   }
 }
@@ -226,19 +230,19 @@
 }
 
 /* On its way, in the places that it will have. */
-.ghost > :is(.result, .opening),
-.ghost > .who > button {
+.to-come > :is(.result, .opening),
+.to-come > .against > button {
   color: transparent;
 }
-.ghost > .who > button::before,
-.ghost > .opening::before {
+.to-come > .against > button::before,
+.to-come > .opening::before {
   content: '';
   width: 62%;
   height: 12px;
   border-radius: var(--r-mark);
   background: var(--press);
 }
-.ghost > .opening::before {
+.to-come > .opening::before {
   display: block;
   width: 46%;
 }
@@ -263,7 +267,7 @@
 .two .game > .result {
   grid-row: 1 / 3;
 }
-.two .game > .who {
+.two .game > .against {
   grid-area: 1 / 2;
 }
 .two .game > .opening {
@@ -289,6 +293,9 @@
   }
 }
 @container games (max-width: 639px) {
+  .leaf[data-page='games'] .page > .lead {
+    padding-top: var(--s-3);
+  }
   .leaf[data-page='games'] .top {
     position: relative;
   }

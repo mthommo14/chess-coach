@@ -59,7 +59,7 @@ export function Start({ players: { can_start: can, why_not: why, players, effort
         .filter(({ kind }) => kind === which)
         .map(({ id, name }, index): MenuItem => ({ id, label: name, more: ENDS[id], head: index === 0 ? HEADS[which] : undefined, on: id === chosen.id, run: () => setSides(choose(sides, color, id)) }));
     return (
-      <MenuBtn title={`Who has ${colorName(color)}`} bare className="pick" items={GROUPS.flatMap(group)}>
+      <MenuBtn title={`Who has ${colorName(color)}`} bare start className="pick" items={GROUPS.flatMap(group)}>
         <small>
           <SideSquare color={color} />
           {colorName(color)}
