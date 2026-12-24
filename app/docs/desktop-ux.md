@@ -116,6 +116,7 @@ A board is a base line and at most one layer over it.
   A delete or an Undo that the server could not do is taken back, with the server's words about it.
   A conversation that the server no longer had is deleted with nothing to undo, and an Undo ends when the same thread is deleted again.
 - A page of the library is a leaf that lies over the two sheets, with its own board on it.
+  In a wide window its words get no wider than they read well, and its board has the rest.
   A move made on that board starts a thread with it.
   Each page is a leaf of its own, and one that is left stays on the table, without doing anything, for as long as it folds.
 

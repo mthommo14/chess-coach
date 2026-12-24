@@ -204,6 +204,10 @@ test('a page has the board on it at the left, and only the list stays beside it'
   expect([talk!.away, score!.away]).toEqual([true, true]);
   const wide = at(1920, 1080, { page: 'board' }).things;
   expect(wide.leaf!.x).toBe(wide.list!.x + wide.list!.w + GAP);
+  // In a large window the page and the list stand in the middle together, and the board uses the room.
+  const large = at(2560, 1440, { page: 'board' });
+  expect(2560 - (large.things.leaf!.x + large.things.leaf!.w)).toBe(large.things.list!.x);
+  expect(large.size).toBeGreaterThan(900);
   // On a phone the board is only there when the page shows something on it.
   expect(at(390, 844, { page: 'board' }).things.board).toMatchObject({ w: 104, h: 104 + EDGE });
   expect(at(390, 844, { page: 'none' }).things.board!.away).toBe(true);

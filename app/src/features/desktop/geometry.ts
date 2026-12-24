@@ -341,13 +341,23 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   };
 }
 
-/** A page lies over everything but the list, with the board on it at the left. */
+/** What a page is wide without its board: its words get no wider than this in styles/library.css, and the margins. */
+const WORDS = 1160;
+
+/**
+ * A page lies over everything but the list, with the board on it at the left. In a wide window its words are as wide as
+ * they get, and the board has the rest, up to its height.
+ */
 function withLeaf({ width: W, height: H }: Frame, plan: Plan, moved: Moved): Plan {
   const { list, talk, score } = plan.things;
-  const from = list && !list.away ? list.x + list.w + GAP : GAP;
-  const w = Math.min(W - GAP - from, 1640);
-  const leaf: Rect = { x: from === GAP ? Math.round((W - w) / 2) : from, y: TOP, w, h: H - TOP - 12 };
-  const b = Math.max(160, squares(Math.min(leaf.h - 68 - 26 - EDGE - 172, w * 0.385)));
+  const listed = Boolean(list && !list.away);
+  const from = listed ? list!.x + list!.w + GAP : GAP;
+  const h = H - TOP - 12;
+  const tallest = h - 68 - 26 - EDGE - 172;
+  // As much of the table is seen at the right of the page as at the left of the list.
+  const w = Math.min(W - (listed ? list!.x : GAP) - from, Math.max(1640, tallest + WORDS));
+  const leaf: Rect = { x: listed ? from : Math.round((W - w) / 2), y: TOP, w, h };
+  const b = Math.max(160, squares(Math.min(tallest, Math.max(w * 0.385, w - WORDS))));
   const span = clamp(b, 300, 560);
   const board: Rect = { x: leaf.x + 26, y: TOP + 26, w: b, h: b + EDGE };
   return {
