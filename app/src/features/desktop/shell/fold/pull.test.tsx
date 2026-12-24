@@ -1,4 +1,5 @@
 import { doing, draw, type Drawn } from '../../../../../dev/fake-page';
+import { frame, hand, newHand } from '../../../../../dev/fake-hand';
 
 import { planOf } from '../../geometry';
 import { table } from '../table/things';
@@ -6,15 +7,10 @@ import { menu } from './menu';
 import { heldAt, usePulledMenu } from './pull';
 
 let page: Drawn;
-let time = 0;
 
-/** One finger, some milliseconds after the last thing that it did. */
-function finger(type: 'down' | 'move' | 'up', x: number, y: number, after = 100) {
-  time += after;
-  const event = new MouseEvent(`pointer${type}`, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y });
-  Object.defineProperties(event, { timeStamp: { value: time }, pointerId: { value: 1 } });
-  doing(() => (type === 'down' ? page.box.querySelector('i')! : document.body).dispatchEvent(event));
-  doing(() => jest.advanceTimersByTime(20));
+function finger(type: 'down' | 'move' | 'up', x: number, y: number) {
+  hand(`pointer${type}`, x, y, 100, {}, type === 'down' ? page.box.querySelector('i')! : undefined);
+  frame();
 }
 
 function pull(...points: readonly (readonly [number, number])[]) {
@@ -23,12 +19,7 @@ function pull(...points: readonly (readonly [number, number])[]) {
 }
 
 beforeEach(() => {
-  jest.useFakeTimers();
-  window.requestAnimationFrame = ((step: FrameRequestCallback) => setTimeout(() => step(0), 16)) as unknown as typeof requestAnimationFrame;
-  window.cancelAnimationFrame = ((id: number) => clearTimeout(id)) as typeof cancelAnimationFrame;
-  Object.assign(globalThis, { requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame });
-  HTMLElement.prototype.setPointerCapture = () => undefined;
-  time = 0;
+  newHand();
   menu.close();
   menu.folded();
   table.lay(planOf({ width: 390, height: 844 }), 'along');
