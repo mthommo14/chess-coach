@@ -60,6 +60,12 @@ test('something that was left out is there again when there is room for it after
   expect(gives(game, 330)).toEqual(['words']);
 });
 
+test('beside the small board of a low window the field and the way back say less, and neither is cut', () => {
+  const page = { finds: 'Go anywhere, or find something', home: 'Back to the board' };
+  expect(gives(page, 440).sort()).toEqual(['home', 'turn']);
+  expect(gives(page, 300).sort()).toEqual(['finds', 'home']);
+});
+
 test.each([300, 370, 440, 516, 560, 640])('at %i nothing is longer than its place, whatever is said', (room) => {
   const bars: readonly Partial<Bar>[] = [
     { left: [step(true), step(), pause, step(), step(true)], saying: { what: 'state', words: { kind: 'move', number: '12.', san: 'Be2', grade: null, bad: false }, button: null }, home: 'Back to the board' },

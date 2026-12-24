@@ -1,6 +1,7 @@
 // What the pill has room for. Everything in it has a width that is known before it is drawn, so what does not fit is left out
 // in one order, and nothing is cut off or pressed together. Pure: how wide a text is comes from outside.
 import type { Control } from '../board/controlTable';
+import { fieldWords } from './places';
 import type { Saying } from './sayings';
 
 /** What can be left out, by what makes room: `pill.css` does each of them. */
@@ -9,8 +10,8 @@ export type Give =
   | 'pencil' | 'far' | 'turn'
   /** The words of the buttons that have a sign, and the sign and the key on the light one. */
   | 'words' | 'key'
-  /** The way to the text box, and the long name of the way back. */
-  | 'ask' | 'home'
+  /** The way to the text box, the long name of the way back, and the long words of the menu's field. */
+  | 'ask' | 'home' | 'finds'
   /** The buttons of the board, for something that goes away again. The round one stays, because Space presses it. */
   | 'middle' | 'others'
   /** The words stand in two small lines. */
@@ -36,8 +37,9 @@ export interface Bar {
   readonly keys: boolean;
 }
 
-/** What `home` is called where it is short. */
+/** What `home` is called where it is short, and what `finds` says there. */
 export const SHORT_HOME = 'Board';
+export const SHORT_FINDS = fieldWords(true);
 
 /** `pill.css` has the same: the button of an icon, the room between two things, and at both ends. */
 const ICON = 44;
@@ -81,7 +83,7 @@ export function partsOf({ left, right, next, saying, finds, pencil, turn, home, 
     return unless(goes, one.look === 'step' ? step : quiet(one.label, one.icon !== undefined));
   };
   const said = (): readonly Part[] => {
-    if (!saying) return finds === null ? [] : [(given) => (given.has('lines') ? FINDS : wide(finds) + FOUND)];
+    if (!saying) return finds === null ? [] : [(given) => (given.has('lines') ? FINDS : wide(given.has('finds') ? SHORT_FINDS : finds) + FOUND)];
     const { words, button } = saying;
     if (words.kind !== 'words') return [unless('lines', () => Math.max(tight ? MOVE_TIGHT : MOVE, words.kind === 'move' ? wide(`${words.number}${words.san}??`) + 8 : 0))];
     const long = wide(words.text);
@@ -116,7 +118,7 @@ export const lengthOf = (parts: readonly Part[], given: Given): number => parts.
  * What goes first is missed least. How the board stands never takes the place of the buttons that belong to it, and those go
  * only where they alone are too many, as on a page beside the board of a small phone on its side.
  */
-const STANDS: readonly Give[] = ['pencil', 'far', 'turn', 'home', 'words', 'key', 'ask', 'lines', 'middle', 'others'];
+const STANDS: readonly Give[] = ['pencil', 'far', 'turn', 'home', 'finds', 'words', 'key', 'ask', 'lines', 'middle', 'others'];
 const PASSES: readonly Give[] = ['pencil', 'far', 'middle', 'turn', 'others', 'home', 'words', 'key', 'ask', 'lines'];
 
 /** What is left out so that the rest has room: no more than it takes. */

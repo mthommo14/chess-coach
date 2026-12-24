@@ -19,7 +19,7 @@ import { FindBoard } from './boards/FindBoard';
 import { useGrowing, useMakesRoom } from './fold/grow';
 import { menu, useDrawnMenu, useMenu } from './fold/menu';
 import { usePulledMenu } from './fold/pull';
-import { givesFor, SHORT_HOME, type Bar } from './pillFit';
+import { givesFor, SHORT_FINDS, SHORT_HOME, type Bar } from './pillFit';
 import { fieldWords } from './places';
 import { sayingOf, type Saying } from './sayings';
 import { toBoard } from './Skips';
@@ -136,7 +136,7 @@ export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
             {before.map((control) => <One key={keyOf(control)} control={control} />)}
             {saying ? <Told key={saying.what === 'toast' ? id : saying.what} saying={saying} /> : null}
             {after.map((control) => <One key={keyOf(control)} control={control} />)}
-            {finds === null ? null : stepped ? <FindBoard phone={phone} /> : <Finds words={finds} />}
+            {finds === null ? null : stepped ? <FindBoard phone={phone} /> : <Finds words={gives.has('finds') ? SHORT_FINDS : finds} />}
           </div>
           <div className="ends" inert={open}>
             {right.map((control) => <One key={keyOf(control)} control={control} names={names} />)}
