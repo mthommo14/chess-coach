@@ -36,7 +36,7 @@ const ASKING: ChatState = {
 
 describe('after a reload', () => {
   test('a game, the moves tried in it, a name, a draft and the choices are where they were', () => {
-    const choices = { prompt: 'Which?', options: [{ label: 'This', message: 'This one', detail: null, start: null }] };
+    const choices = { prompt: 'Which?', options: [{ label: 'This', message: 'This one', detail: null, start: null }], at: 'g' };
     const thread = holding({ ...tryMove(game(), 'g8f6'), name: 'Mine' }, { name: 'Lost it', draft: 'why?', choices, used: 5, asked: 'Why?' });
     expect(again(thread)).toEqual(thread);
   });

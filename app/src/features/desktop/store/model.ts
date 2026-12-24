@@ -318,6 +318,8 @@ export interface Choice {
 export interface Choices {
   readonly prompt: string | null;
   readonly options: readonly Choice[];
+  /** The board of the puzzle or the lesson that they are about. At another board of the thread they wait. */
+  readonly at?: string;
 }
 
 /** What the coach says by itself while the player solves or plays. */

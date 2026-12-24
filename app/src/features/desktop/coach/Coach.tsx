@@ -17,7 +17,7 @@ import type { Board, Thread } from '../store/model';
 import { usePick } from '../store/pick';
 import { sessionOf } from '../store/subjects';
 import { activeThread, boardOf, isUntouched } from '../store/threads';
-import { choicesNow } from '../store/walk';
+import { chatHere, choicesNow } from '../store/walk';
 import { useThread, workspace } from '../store/workspace';
 import { alongOf } from '../take/away';
 import { Failed, MenuBtn, Skeleton } from '../ui';
@@ -199,7 +199,8 @@ const HANDS: Omit<Hands, 'side'> = {
 };
 
 function Conversation({ thread, phone }: { readonly thread: Thread; readonly phone: boolean }) {
-  const { chat, words, boards, active } = thread;
+  const { words, boards, active } = thread;
+  const chat = chatHere(thread);
   const color = wornColor(useAppearance(), thread.color);
   const board = boardOf(thread);
   const about = toldBoard(thread);

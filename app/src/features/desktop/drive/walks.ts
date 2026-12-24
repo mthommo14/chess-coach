@@ -42,6 +42,7 @@ export const tell = (thread: string, items: readonly TranscriptItem[], set: Part
 export const tellWords = (thread: string, text: string, set: Partial<Thread> = {}, about: BoardState | null = null) =>
   tell(thread, text.trim() ? [{ ...words(text), board: about }] : [], set);
 
+const choicesOf = ({ choices }: Pick<Walk | WalkReply, 'choices'>, board: string) => choices && asChoices(choices, board);
 const lessonOf = (board: Board | null) => (board?.subject.kind === 'walk' ? (board.subject as WalkSubject) : null);
 
 /** Puts a step on its board and into the talk. */
@@ -52,7 +53,7 @@ export function showWalk(board: string, walk: Walk, again = false) {
   for (const kind of ['walks', 'path']) invalidate(kind);
   workspace.change((now) => walkStep(now, walk, { plays: plays(board), again }), board);
   const step = sayStep(home.chat.items, walk, localId('s'), new Date().toISOString());
-  tell(home.id, step ? [step] : [], { choices: walk.choices && asChoices(walk.choices) });
+  tell(home.id, step ? [step] : [], { choices: choicesOf(walk, board) });
 }
 
 /** Begins a lesson in a thread, on the board that waits for it when there is one. */
@@ -132,15 +133,13 @@ export async function tryInWalk(id: string) {
     workspace.change((now) => walkTried(now, trying, reply), id);
     const now = new Date().toISOString();
     const mine: TranscriptItem = { kind: 'user', id: localId('u'), text: '', createdAt: now, answer: { move, correct: reply.result === 'right' } };
-    tell(home.id, [mine, ...(reply.says.trim() ? [words(reply.says)] : [])], { choices: choicesOf(reply) });
+    tell(home.id, [mine, ...(reply.says.trim() ? [words(reply.says)] : [])], { choices: choicesOf(reply, id) });
   } catch (error) {
     if (isLate()) return;
     workspace.change(untried, id);
     failed(error, lesson.id);
   }
 }
-
-const choicesOf = (reply: WalkReply) => reply.choices && asChoices(reply.choices);
 
 /** A clue for the move that is asked for, or the move itself. */
 export async function helpInWalk(id: string, show: boolean) {
@@ -157,7 +156,7 @@ export async function helpInWalk(id: string, show: boolean) {
     const reply = await api.helpInWalk(lesson.id, show);
     if (isLate()) return;
     workspace.change((now) => walkHelped(now, reply), id);
-    tellWords(home.id, reply.says, { choices: choicesOf(reply) });
+    tellWords(home.id, reply.says, { choices: choicesOf(reply, id) });
   } catch (error) {
     if (!isLate()) failed(error, lesson.id);
   }

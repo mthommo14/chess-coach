@@ -166,13 +166,18 @@ export function together(whole: ChatState, kept: readonly TranscriptItem[], cut:
 export const waitingFor = (chat: ChatState, user: UserItem, { assistantId, startedAt }: { readonly assistantId: string; readonly startedAt: string }): ChatState =>
   chatReducer({ ...chat, items: chat.items.filter((item) => item.id !== user.id) }, { type: 'turn_started', user, assistantId, now: startedAt });
 
-/** The answers to press that belong to the newest words, or null once something was said after them. */
-export function choicesFrom(turns: readonly ChatTurn[]): Choices | null {
+/**
+ * The answers to press that belong to the newest words, or null once something was said after them. The server does not
+ * know the board of this browser that they are about, so that stays as it was `before`.
+ */
+export function choicesFrom(turns: readonly ChatTurn[], before: Choices | null = null): Choices | null {
   const event = turns.at(-1)?.events.findLast((one) => one.event === 'choices');
-  return event?.event === 'choices' ? asChoices(event.data) : null;
+  return event?.event === 'choices' ? asChoices(event.data, before?.at) : null;
 }
 
-export const asChoices = (choices: ApiChoices): Choices => ({
+/** `at` is the board of the puzzle or the lesson that they are about. */
+export const asChoices = (choices: ApiChoices, at?: string): Choices => ({
   prompt: choices.prompt,
   options: choices.options.map(({ label, message, open }) => ({ label, message, detail: null, start: null, ...(open ? { open } : {}) })),
+  ...(at === undefined ? {} : { at }),
 });

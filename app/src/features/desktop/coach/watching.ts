@@ -34,10 +34,10 @@ export function watchedAt(board: Board): string | null {
 export const foundSince = (before: string, now: string): boolean => before.slice(0, before.lastIndexOf(' ')) !== now.slice(0, now.lastIndexOf(' '));
 
 /** Puts a remark into the talk, and notes that it was made: nothing is said twice. */
-function remark(thread: string, set: string, about: BoardState, { reason, text, choices }: NonNullable<WatchAnswer['say']>) {
+function remark(thread: string, board: string, set: string, about: BoardState, { reason, text, choices }: NonNullable<WatchAnswer['say']>) {
   const said = { set, puzzle: about.puzzle?.puzzle_id ?? null, reason, text };
   const watch = workspace.thread(thread)?.watch;
-  if (watch) tellWords(thread, text, { choices: choices && asChoices(choices), watch: { ...watch, said: [...watch.said, said] } }, about);
+  if (watch) tellWords(thread, text, { choices: choices && asChoices(choices, board), watch: { ...watch, said: [...watch.said, said] } }, about);
 }
 
 /** What the coach has said in this set so far. */
@@ -76,7 +76,7 @@ export function useWatching() {
       const about = boardForCoach(now, home);
       const answer = await api.watch({ board: about, seconds: Math.round((Date.now() - since) / 1000), said: saidIn(home, session.set.id) }).catch(() => null);
       if (over || !answer) return;
-      if (answer.say) remark(id, session.set.id, about, answer.say);
+      if (answer.say) remark(id, boardId, session.set.id, about, answer.say);
       else if (answer.again_s !== null) again(answer.again_s);
     };
     void ask();

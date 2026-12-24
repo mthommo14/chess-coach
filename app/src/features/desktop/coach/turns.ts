@@ -213,7 +213,7 @@ async function read(id: string) {
     workspace.changeThread((thread) => {
       const chat = thread.chat === before.chat ? said : chatOf(thread);
       // What was said here after the newest answer has its own.
-      const choices = found && chat.items.at(-1)?.local === undefined ? choicesFrom(found) : thread.choices;
+      const choices = found && chat.items.at(-1)?.local === undefined ? choicesFrom(found, thread.choices) : thread.choices;
       if (later) return { ...thread, chat: waitingFor(chat, later, { assistantId: `${later.id}:a`, startedAt: later.createdAt }), words: 'here', cut: asked, choices };
       return { ...thread, chat, words: 'here', cut: mine ? asked : null, choices };
     }, id);
@@ -348,8 +348,11 @@ function act(turn: Turn, thread: Thread, event: ChatEvent) {
       return event.data.walk ? onStep(turn, event.data) : onBoard(turn, event.data);
     case 'play':
       return onPlay(turn, event.data);
-    case 'choices':
-      return workspace.changeThread((now) => ({ ...now, choices: asChoices(event.data) }), turn.thread);
+    case 'choices': {
+      const kind = workspace.board(turn.board)?.subject.kind;
+      const choices = asChoices(event.data, kind === 'puzzles' || kind === 'walk' ? turn.board : undefined);
+      return workspace.changeThread((now) => ({ ...now, choices }), turn.thread);
+    }
     case 'watch':
       // What was said yes or no to in words is the setting under You as well.
       setAppearance({ speaksUp: event.data.on });

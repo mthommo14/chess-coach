@@ -14,7 +14,7 @@ import { useViewport } from '../shell/viewport';
 import { shownFen } from '../store/line';
 import { START_FEN } from '../store/model';
 import { activeThread, boardOf } from '../store/threads';
-import { choicesNow } from '../store/walk';
+import { choicesHere, choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
 import { showToast } from '../toast';
 import type { MenuItem } from '../ui';
@@ -51,7 +51,7 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   const asked = choices && withLesson(choices, thread.chat.items);
   // The game stands still until it runs, so this waits for nothing.
   const starts = startOffers(board, useIsDown() && phone && talk);
-  const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? starts ?? asked ?? (talk && status === 'idle' && thread.choices === null ? byItself : null));
+  const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? starts ?? asked ?? (talk && status === 'idle' && choicesHere(thread) === null ? byItself : null));
   const choose = (offer: Offer, typed: boolean) => {
     if (typed) write('');
     press(offer);

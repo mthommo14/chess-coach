@@ -1,5 +1,6 @@
 /** A lesson on the board, from its first step to its last, and what a hand on the board does to it. */
-import type { BoardEvent, Walk, WalkHow, WalkReply } from '@/api/types';
+import type { BoardEvent, BoardState, Walk, WalkHow, WalkReply } from '@/api/types';
+import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 
 import { boardForCoach } from './forCoach';
 import { goingOf, goOnOne } from './going';
@@ -9,7 +10,8 @@ import { freeBoard, START_FEN, type Board } from './model';
 import { move } from './moves';
 import { stripOf } from './status';
 import { makeThread } from './threads';
-import { choicesNow, followsOf, phaseOf, walkBoard, walkGoing, walkHelped, walkOf, walkOfEvent, walkQuestion, walkStep, walkTried } from './walk';
+import { chatHere, choicesHere, choicesNow, followsOf, phaseOf, walkBoard, walkGoing, walkHelped, walkOf, walkOfEvent, walkQuestion, walkStep, walkTried } from './walk';
+import { sayWords } from './words';
 
 const PLAYING = { plays: true };
 const fenAfter = (...ucis: string[]) => lineFrom(START_FEN, ucis.map((uci) => ({ uci })), 'coach').moves.at(-1)!.fen;
@@ -218,6 +220,31 @@ test.each([
   ['Play on from here', 'Play on from here'],
 ])('after a lesson the bar offers "%s" as "%s"', (label, button) =>
   expect(followsOf({ prompt: null, options: [{ label, message: label, detail: null, start: null }] })).toBe(button));
+
+describe('beside another board of the thread', () => {
+  const clue = { prompt: null, options: [{ label: 'Give me a clue', message: 'Give me a clue', detail: null, start: null }], at: 'puzzle' };
+  const mine = { kind: 'user', id: 'u', text: 'Hello', createdAt: '' } as const;
+  const remark = { ...sayWords('s', 'Shall I give you a clue?', ''), board: {} as BoardState };
+  const thread = makeThread('t', 'teal', [freeBoard('puzzle'), freeBoard('pasted')], { choices: clue, chat: { ...INITIAL_CHAT_STATE, items: [mine, remark] } });
+
+  test('what the coach has offered for a puzzle waits, with the question, and is there again with the puzzle', () => {
+    const away = { ...thread, active: 'pasted' };
+    expect([choicesNow(thread), chatHere(thread)]).toEqual([clue, thread.chat]);
+    expect(choicesHere(away)).toBeNull();
+    expect(chatHere(away).items).toEqual([mine]);
+  });
+
+  test('it stays while the puzzle lies beside the other one', () => {
+    expect(choicesHere({ ...thread, active: 'pasted', pair: ['puzzle', 'pasted'] })).toBe(clue);
+  });
+
+  test('an answer to a question of the player stays whatever is on the board', () => {
+    const { at: _, ...choices } = clue;
+    expect(choicesHere({ ...thread, active: 'pasted', choices })).toBe(choices);
+    const answer = sayWords('a', 'It is a fork.', '');
+    expect(chatHere({ ...thread, active: 'pasted', chat: { ...thread.chat, items: [mine, answer] } }).items).toEqual([mine, answer]);
+  });
+});
 
 test('nothing can be pressed while the step is still being played', () => {
   const choices = { prompt: null, options: [{ label: 'Go on', message: 'Go on', detail: null, start: null }] };

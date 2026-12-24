@@ -241,6 +241,7 @@ At most one thing at a time, and only on the board on show, or on the one of two
 - What is sent while the coach still answers stays in the text box, says that it waits, and goes out by itself after the answer.
 - What can be pressed to answer the coach sits on top of the text box, one to five answers with number keys.
   What the app offers by itself is three at most, in one quiet row with the same keys (`coach/offers.ts`).
+  What the coach offers for a puzzle or a step of a lesson waits while another board of the thread is on show, and that one has its own (`choicesHere` in `store/walk.ts`).
 - Beside the send button a small board shows the position that the question goes with (`coach/TextBox.tsx`).
 - A move that is typed goes on the board and not to the coach.
   Before it is sent the button says "Play Nf3" and the small board shows where it leads.
