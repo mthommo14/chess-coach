@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
 
+import { forgetAnswers } from '../answers';
 import { workspace } from '../store/workspace';
 import { Btn } from '../ui';
 
@@ -7,6 +8,12 @@ interface Props {
   readonly children: ReactNode;
   /** Around everything: then what was kept can be the cause, so there is a way to start without it. */
   readonly root?: boolean;
+}
+
+/** Without anything that this browser kept: the boards, and the answers of the last visit. */
+function startFresh() {
+  forgetAnswers();
+  workspace.startFresh();
 }
 
 /** Keeps a part that cannot be drawn from taking the rest with it. */
@@ -28,7 +35,7 @@ export class ErrorBoundary extends Component<Props, { readonly failed: boolean }
           <Btn look="ink" onClick={() => this.setState({ failed: false })}>
             Load it again
           </Btn>
-          {root ? <Btn onClick={() => workspace.startFresh()}>Start fresh</Btn> : null}
+          {root ? <Btn onClick={startFresh}>Start fresh</Btn> : null}
         </div>
       </div>
     );

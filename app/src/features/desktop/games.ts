@@ -3,7 +3,8 @@ import { api } from '@/api/client';
 import type { GameOutcome, GamesPage, GameSummary, TimeClass } from '@/api/types';
 
 import { startJob } from './jobs';
-import { peek, provide, useResource } from './resource';
+import { peek, prefetch, provide, useResource } from './resource';
+import type { LibraryView } from './store/model';
 
 const PAGE = 25;
 /** Every game of the player's, those that ended one way, those of one speed, or the ones they kept that others played. */
@@ -28,14 +29,18 @@ const ask = ({ filter, words }: Asked, limit: number, offset: number) =>
     ...(words ? { q: words } : {}),
   });
 
+const EVERY: Asked = { filter: 'all', words: '' };
+
+const readFirst = () => ask(EVERY, PAGE, 0);
 /** The newest games of every speed. */
-export const useGames = () => useResource<GamesPage>('games:first', () => ask({ filter: 'all', words: '' }, PAGE, 0));
+export const useGames = () => useResource<GamesPage>('games:first', readFirst);
 
 /** The newest game of others that was kept, for a page that has none of the player's own to show. */
 export const useOthers = (wanted: boolean) => useResource<GamesPage>(wanted ? 'games:others' : null, () => ask({ filter: 'others', words: '' }, 1, 0));
 
+const readNewest = () => api.games({ limit: 100 });
 /** The newest rapid games, as many as the server gives at once: enough to see how far back the analysis has got. */
-export const useNewestGames = () => useResource<GamesPage>('games:newest', () => api.games({ limit: 100 }));
+export const useNewestGames = () => useResource<GamesPage>('games:newest', readNewest);
 
 // ---------- a list that grows ----------
 
@@ -60,7 +65,17 @@ export function joined(pages: readonly GameList[]): GameList {
 /** The games that fit, the newest first, as far as they were asked for. */
 export function useGameList(asked: Asked) {
   const key = listKey(asked);
-  return useResource<GameList>(key, async () => joined(await Promise.all(Array.from({ length: shown.get(key) ?? 1 }, (_, page) => ask(asked, AT_ONCE, page * AT_ONCE)))));
+  return useResource<GameList>(key, () => readList(asked));
+}
+
+const readList = async (asked: Asked): Promise<GameList> =>
+  joined(await Promise.all(Array.from({ length: shown.get(listKey(asked)) ?? 1 }, (_, page) => ask(asked, AT_ONCE, page * AT_ONCE))));
+
+/** Reads the lists that a page of the library opens with, before it does. */
+export function aheadOfGames(view: LibraryView) {
+  if (view === 'games' || view === 'puzzles') prefetch('games:first', readFirst);
+  if (view === 'games') prefetch(listKey(EVERY), () => readList(EVERY));
+  if (view === 'lessons' || view === 'progress') prefetch('games:newest', readNewest);
 }
 
 /** The next page, after those that are here. */

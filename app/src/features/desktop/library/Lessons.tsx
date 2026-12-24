@@ -129,8 +129,8 @@ function Ready({ walks, lessons, topics, path, due, level, games, problem }: {
         fen: one.board?.fen,
         flip: one.board?.orientation === 'black',
         ...('line_count' in one
-          ? { color: colorOf('lesson', one.id), title: one.title.replace(/ for (White|Black)$/, ''), ...lessonWords(one, due), onClick: () => visit('lessons', one.id) }
-          : { color: colorOf('walk', one.id), title: one.title, ...walkWords(one), onClick: () => openWalk(one.id, one.title) }),
+          ? { color: colorOf('lesson', one.id), title: one.title.replace(/ for (White|Black)$/, ''), ...lessonWords(one, due), ahead: `lesson:${one.id}`, onClick: () => visit('lessons', one.id) }
+          : { color: colorOf('walk', one.id), title: one.title, ...walkWords(one), ahead: `walk:${one.id}`, onClick: () => openWalk(one.id, one.title) }),
       })),
       ...offers.map(({ note, detail }) => ({ id: note.id, title: note.title, detail, onClick: () => teach({ note: note.id }, note.title) })),
     ];

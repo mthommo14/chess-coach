@@ -3,12 +3,13 @@ import { api } from '@/api/client';
 import type { GameReview, GameSummary, ProgressMistake } from '@/api/types';
 
 import { openGame } from '../../drive/actions';
+import { readOnce } from '../../resource';
 import { retryMove } from '../../store/layers';
 import { shownFen } from '../../store/line';
 import { colorName, type Board } from '../../store/model';
 import { gameBoard, gameLoaded } from '../../store/subjects';
 import { newId } from '../../store/workspace';
-import { readOne, type Sight } from '../sight';
+import type { Sight } from '../sight';
 
 /** The move of a game that was this kind of mistake. Null when it is none of its moments. */
 export const plyOf = ({ moments }: Pick<GameReview, 'moments'>, pattern: string): number | null => moments.find((one) => one.pattern === pattern && one.by === 'you')?.ply ?? null;
@@ -24,7 +25,7 @@ export function mistakeBoard(id: string, review: GameReview, ply: number): Board
   };
 }
 
-const read = (id: string) => readOne(`game:${id}`, () => api.game(id));
+const read = (id: string) => readOnce(`game:${id}`, () => api.game(id));
 
 /** Where it last happened. */
 export const newestSight = ({ pattern, newest }: ProgressMistake): Sight | null =>

@@ -6,6 +6,7 @@ import { useServer } from '@/api/server';
 import { Icon, type IconName } from './Icon';
 import { Mini } from './Mini';
 import { layOver } from './over';
+import { signUp } from './signs';
 import type { ThreadColor } from './threads';
 
 export { Sign } from './Brand';
@@ -357,13 +358,15 @@ export interface RowProps {
   readonly label?: string;
   /** The one that is on the board, or open. */
   readonly current?: boolean;
+  /** What it opens, under the name that `readAhead` in drive/data.ts knows: it is read a moment before the press. */
+  readonly ahead?: string;
   readonly onClick: () => void;
 }
 
 /** Something in a list that opens. */
 export function Row({ stop, ...props }: RowProps & { readonly stop?: { readonly 'data-stop': number; readonly tabIndex: number } }) {
   return (
-    <button type="button" className={`row${props.current ? ' on' : ''}`} data-thread={props.color ?? undefined} aria-label={props.label} aria-current={props.current || undefined} onClick={props.onClick} {...stop}>
+    <button type="button" className={`row${props.current ? ' on' : ''}`} data-thread={props.color ?? undefined} data-ahead={props.ahead} aria-label={props.label} aria-current={props.current || undefined} onClick={props.onClick} {...stop}>
       {props.fen ? <Mini fen={props.fen} flip={props.flip} grey={!props.color} /> : null}
       <span className="grow">
         <b className="clip">{props.title}</b>
@@ -411,8 +414,9 @@ export function Failed({ children, onRetry }: { readonly children: ReactNode; re
   );
 }
 
-/** The shape of what is still loading: `rows` of a list, or `lines` of words. It shows itself only after a moment. */
+/** The shape of what is still loading: `rows` of a list, or `lines` of words. When it shows itself is in signs.ts. */
 export function Skeleton({ rows, lines = 3, label }: { readonly rows?: number; readonly lines?: number; readonly label: string }) {
+  useEffect(signUp, []);
   return (
     <div className={`skeleton${rows ? ' of-rows' : ''}`} role="status" aria-label={label}>
       {Array.from({ length: rows ?? lines }, (_, index) => (

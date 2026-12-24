@@ -7,7 +7,7 @@ import type { Lesson, LessonLine, LessonSummary, Picture, WalkSummary } from '@/
 import { useAppearance, wornColor } from '../appearance';
 import { lookAt } from '../drive/actions';
 import { openingLine } from '../lessonModel';
-import { peek, provide } from '../resource';
+import { readOnce } from '../resource';
 import type { Board, LibraryView, Subject } from '../store/model';
 import { positionBoard } from '../store/play';
 import { chooseBranch, lessonBoard, lessonLoaded, noteBoards } from '../store/subjects';
@@ -62,22 +62,13 @@ export function useSight(view: LibraryView, first: Sight | null) {
   return { shown, point };
 }
 
-/** Reads one thing once. It is under the same name as when a board loads it itself. */
-export async function readOne<T>(key: string, load: () => Promise<T>): Promise<T> {
-  const known = peek<T>(key);
-  if (known) return known;
-  const one = await load();
-  provide(key, one);
-  return one;
-}
-
-export const noteSight = (id: string, row = id): Sight => ({ id: row, boards: async () => noteBoards(newId, await readOne(`note:${id}`, () => api.note(id))) });
+export const noteSight = (id: string, row = id): Sight => ({ id: row, boards: async () => noteBoards(newId, await readOnce(`note:${id}`, () => api.note(id))) });
 
 /** A lesson on the board, where it was left. */
 export const walkSight = ({ id }: Pick<WalkSummary, 'id'>): Sight => ({
   id,
   boards: async () => {
-    const walk = await readOne(`walk:${id}`, () => api.walk(id));
+    const walk = await readOnce(`walk:${id}`, () => api.walk(id));
     return [walkStep(walkBoard(newId(), walk), walk, { plays: false })];
   },
 });
@@ -85,7 +76,7 @@ export const walkSight = ({ id }: Pick<WalkSummary, 'id'>): Sight => ({
 export const lessonSight = ({ id }: Pick<LessonSummary, 'id'>): Sight => ({
   id,
   boards: async () => {
-    const lesson = await readOne(`lesson:${id}`, () => api.lesson(id));
+    const lesson = await readOnce(`lesson:${id}`, () => api.lesson(id));
     return [lessonLoaded(lessonBoard(newId(), lesson), lesson, openingLine(lesson))];
   },
 });

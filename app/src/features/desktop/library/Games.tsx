@@ -315,6 +315,7 @@ function Dated({ part, filter, current, colorOf, jobs, whole, onPoint }: {
       detail: job && !job.ready ? jobWords(job) : detail,
       end,
       current: game.id === current,
+      ahead: `game:${game.id}`,
       onClick: () => openGame(game),
     };
   });

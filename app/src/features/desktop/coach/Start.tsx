@@ -22,7 +22,8 @@ import { seenGames, waysOf, type Maybe, type Way } from './ways';
 /** What is not known by then is left out: nobody waits for a list of things to do. */
 const LATE_MS = 6000;
 
-const known = <T, Part>({ data, loading }: Resource<T>, part: (data: T) => Part): Maybe<Part> => (loading ? undefined : data === null ? null : part(data));
+/** What the last visit left counts as known, so the ways stand at once. What changed since comes with the next new thread. */
+const known = <T, Part>({ data, loading, kept }: Resource<T>, part: (data: T) => Part): Maybe<Part> => (loading && !kept ? undefined : data === null ? null : part(data));
 
 /**
  * The ways to begin. Once all of them are known they stay as they are for as long as the page is on show. What could not be

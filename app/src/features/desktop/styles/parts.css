@@ -635,7 +635,7 @@ kbd {
 .skeleton {
   display: grid;
   gap: 12px;
-  animation: late 200ms steps(1);
+  animation: late 1ms 200ms steps(1) backwards;
 }
 .skeleton > i {
   height: 14px;

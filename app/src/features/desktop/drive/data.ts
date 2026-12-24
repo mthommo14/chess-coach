@@ -3,14 +3,15 @@ import { api } from '@/api/client';
 import type { Kept, LevelName, PlayerDetails, StockfishStep, Strength, WrongMove } from '@/api/types';
 import { settleAttempts } from '@/features/puzzle/attemptQueue';
 
-import { reload, useResource } from '../resource';
-import type { Board, Subject } from '../store/model';
+import { aheadOfGames } from '../games';
+import { peek, prefetch, reload, useResource } from '../resource';
+import type { Board, LibraryView, Subject } from '../store/model';
 import { rowsOf } from '../store/names';
 import { failedOf, isGone } from '../store/status';
 import { missOf, wantsMore } from '../store/subjects';
-import { activeThread } from '../store/threads';
+import { activeThread, boardOf } from '../store/threads';
 import { waitingOf } from '../store/waiting';
-import { useWorkspace } from '../store/workspace';
+import { useWorkspace, workspace } from '../store/workspace';
 
 const idOf = ({ subject }: Board, kind: Exclude<Subject['kind'], 'play'>): string | null => (subject.kind === kind ? subject.id : null);
 
@@ -42,7 +43,7 @@ export function useFailed(board: Board): string | null {
 }
 
 /** Under which name each kind of board keeps what it is about. */
-const ABOUT = { game: 'game', lesson: 'lesson', puzzles: 'set', walk: 'walk', ai: 'ai-game' } as const;
+const ABOUT = { game: 'game', lesson: 'lesson', puzzles: 'set', walk: 'walk', ai: 'ai-game', note: 'note' } as const;
 
 /** Asks once more for what a board is about. */
 export function readAgain({ subject }: Board) {
@@ -80,28 +81,47 @@ export function useDraft(): string {
 
 // ---------- the pages ----------
 
-export const useSets = () => useResource('sets', () => api.puzzleSets());
-export const useLessons = () => useResource('lessons', () => api.lessons());
-export const useWalks = () => useResource('walks', () => api.walks());
-export const useAiGames = () => useResource('ai-games', () => api.aiGames());
-export const useAiPlayers = () => useResource('ai-players', () => api.aiPlayers());
-export const useBrilliant = () => useResource('brilliant', () => api.brilliant());
+/** What the pages read, by the name it is kept under. */
+const LISTS = {
+  sets: () => api.puzzleSets(),
+  lessons: () => api.lessons(),
+  walks: () => api.walks(),
+  'ai-games': () => api.aiGames(),
+  'ai-players': () => api.aiPlayers(),
+  brilliant: () => api.brilliant(),
+  encyclopedia: () => api.encyclopedia(),
+  progress: () => api.progress(),
+  'sets:training': () => api.trainingOptions(),
+  path: () => api.path(),
+  player: (): Promise<PlayerDetails> => api.player(),
+  kept: (): Promise<Kept> => api.kept(),
+};
+type List = keyof typeof LISTS;
+
+const startsKey = (level: LevelName | null) => `starts:${level ?? ''}`;
+
+export const useSets = () => useResource('sets', LISTS.sets);
+export const useLessons = () => useResource('lessons', LISTS.lessons);
+export const useWalks = () => useResource('walks', LISTS.walks);
+export const useAiGames = () => useResource('ai-games', LISTS['ai-games']);
+export const useAiPlayers = () => useResource('ai-players', LISTS['ai-players']);
+export const useBrilliant = () => useResource('brilliant', LISTS.brilliant);
 /** A puzzle to begin with for each idea and each kind of brilliant move, at a level or at the player's own. */
-export const useStarts = (level: LevelName | null) => useResource(`starts:${level ?? ''}`, () => api.trainingStarts(level));
-export const useEncyclopedia = () => useResource('encyclopedia', () => api.encyclopedia());
-export const useProgress = () => useResource('progress', () => api.progress());
+export const useStarts = (level: LevelName | null) => useResource(startsKey(level), () => api.trainingStarts(level));
+export const useEncyclopedia = () => useResource('encyclopedia', LISTS.encyclopedia);
+export const useProgress = () => useResource('progress', LISTS.progress);
 
 /** What a set can be made of, and how many puzzles are due to come back. A puzzle that was solved asks for it again, like the sets. */
-export const useTraining = () => useResource('sets:training', () => api.trainingOptions());
+export const useTraining = () => useResource('sets:training', LISTS['sets:training']);
 
 /** What the player could learn next. What was solved, learnt or played counts, so it is asked for again after those. */
-export const usePath = () => useResource('path', () => api.path());
+export const usePath = () => useResource('path', LISTS.path);
 
 /** Who the page is about, with their level. */
-export const usePlayer = () => useResource<PlayerDetails>('player', () => api.player());
+export const usePlayer = () => useResource('player', LISTS.player);
 
 /** What the coach keeps in mind about them. */
-export const useKept = () => useResource<Kept>('kept', () => api.kept());
+export const useKept = () => useResource('kept', LISTS.kept);
 
 // ---------- Stockfish as an opponent ----------
 
@@ -109,3 +129,48 @@ export const useKept = () => useResource<Kept>('kept', () => api.kept());
 export const useSteps = () => useResource<readonly StockfishStep[]>('steps', () => api.steps());
 /** Which of them is nearest the player's own level. */
 export const useStrength = () => useResource<Strength>('strength', () => api.strength());
+
+// ---------- ahead of a press ----------
+
+/** What each page of the library reads when it opens. The games have lists of their own as well. */
+const PAGES: Record<LibraryView, readonly List[]> = {
+  games: ['player'],
+  puzzles: ['brilliant', 'sets:training', 'progress', 'sets'],
+  lessons: ['walks', 'lessons', 'encyclopedia', 'path', 'progress', 'player'],
+  ai: ['ai-games', 'ai-players'],
+  encyclopedia: ['encyclopedia', 'player'],
+  progress: ['progress', 'player'],
+  you: ['player', 'kept'],
+};
+
+function aheadOfPage(view: LibraryView) {
+  for (const key of PAGES[view]) prefetch<unknown>(key, LISTS[key]);
+  aheadOfGames(view);
+  // The ideas on the page of puzzles are for the player's own level, and on the page of progress for the level by name.
+  const level = view === 'puzzles' ? null : view === 'progress' ? peek<PlayerDetails>('player')?.level.name : undefined;
+  if (level !== undefined) prefetch(startsKey(level), () => api.trainingStarts(level));
+}
+
+/** Everything that is read one by one, by its kind. */
+const ONES: Record<string, (id: string) => Promise<unknown>> = {
+  game: (id) => api.game(id),
+  lesson: (id) => api.lesson(id),
+  set: (id) => api.puzzleSet(id),
+  walk: (id) => api.walk(id),
+  'ai-game': (id) => api.aiGame(id),
+  note: (id) => api.note(id),
+};
+
+/**
+ * Reads what a thing on the page leads to, before it is pressed. `name` is what it has in `data-ahead`: a page
+ * ("page:games"), a thread ("thread:t_1"), or one thing by the name it is kept under ("game:g_1").
+ */
+export function readAhead(name: string) {
+  const kind = name.slice(0, name.indexOf(':'));
+  const id = name.slice(kind.length + 1);
+  if (kind === 'page') return aheadOfPage(id as LibraryView);
+  if (kind !== 'thread') return ONES[kind] && prefetch(name, () => ONES[kind]!(id));
+  const thread = workspace.thread(id);
+  const board = thread && boardOf(thread);
+  if (board && board.subject.kind !== 'play' && !waitingOf(board)) readAhead(`${ABOUT[board.subject.kind]}:${board.subject.id}`);
+}

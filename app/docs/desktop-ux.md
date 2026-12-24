@@ -153,6 +153,27 @@ The menu of a thread and the search copy the game as a PGN and the position as a
 - The picture is drawn from what the board is, not from the page: its colours and pieces, the last move, the arrows and what the player drew, with the last move and who is to move under it.
 - A computer puts it with the downloads, and a phone opens its share sheet.
 
+## Nobody waits for the server
+
+- A browser begins at `index.web.tsx`, with the workspace and nothing of the phone app: no router, no React Native.
+  `web.test.ts` holds it to that.
+- `public/index.html` asks for the first four answers itself while the app is still on its way, and never for more, because everything waits for the script.
+  `api/early.web.ts` hands each of them over once.
+- The last good answers to the light questions are kept in the browser, for each player apart (`answers.ts`).
+  The next visit begins with them and asks again behind them.
+  Another version of the app does not read them, and what goes on by itself, such as a game between two AIs, is not among them.
+  What changed them during the last visit marks them as old: a page still shows them until the new ones are here, but the ways to begin wait for the new ones.
+- The ways to begin that stand on a new thread stay as they are, so that nothing changes under a finger.
+  What is new comes with the next new thread.
+- The hosted copy opens at once for somebody who was here before, as long as their session holds by its own date (`signin/session.ts`).
+  If it was ended somewhere else, the sign-in takes the place of the app as soon as the server says so.
+- Signing out clears all of this, and the answers about a player who was removed go at the next start.
+- What somebody is about to open is read before they do: after 60 ms under the pointer or with the focus, and at once when the pointer goes down.
+  A row or a button gets this with `data-ahead` and the name of what it opens (`ahead.ts`, and `readAhead` in `drive/data.ts`).
+  Only for what is plainly read, never for what makes something.
+- What still takes time shows nothing for 200 ms, and then a sign that stands for 400 ms at least (`signs.ts`).
+  `Skeleton` and `useResource` do both by themselves.
+
 ## When something is missing
 
 - A request that takes too long is given up.

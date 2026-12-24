@@ -4,7 +4,7 @@ import { api } from '@/api/client';
 import type { BrilliantMove, BrilliantPage, GameReview, LevelName, PuzzleSet, PuzzleSetSummary, TrainingSetRequest } from '@/api/types';
 import { loadProgress } from '@/features/puzzle/setProgress';
 
-import { peek, provide } from '../../resource';
+import { readOnce } from '../../resource';
 import type { Board } from '../../store/model';
 import { gameBoard, gameLoaded, setBoard, setLoaded } from '../../store/subjects';
 import { waitingBoard, type Start } from '../../store/waiting';
@@ -38,19 +38,11 @@ export const ideaReady = ({ id, title, start }: Idea, theme: string): Ready => r
 /** The brilliant moves the player missed, `count` of them. */
 export const missedReady = (first: Start, count: number): Ready => ready('missed', 'From your own games', first, { count, brilliant: 'any', source: 'mine', first: first.puzzle_id });
 
-async function read<T>(key: string, load: () => Promise<T>): Promise<T> {
-  const known = peek<T>(key);
-  if (known) return known;
-  const data = await load();
-  provide(key, data);
-  return data;
-}
-
 /** A set where the player left it. */
 export const setSight = (set: Pick<PuzzleSetSummary, 'id'> & Partial<Pick<PuzzleSetSummary, 'title'>>, row = set.id): Sight => ({
   id: row,
   boards: async () => {
-    const [whole, progress] = [await read<PuzzleSet>(`set:${set.id}`, () => api.puzzleSet(set.id)), await loadProgress(set.id)];
+    const [whole, progress] = [await readOnce<PuzzleSet>(`set:${set.id}`, () => api.puzzleSet(set.id)), await loadProgress(set.id)];
     return [setLoaded(setBoard(newId(), set.id, set.title ?? null), whole, progress, Date.now())];
   },
 });
@@ -59,7 +51,7 @@ export const setSight = (set: Pick<PuzzleSetSummary, 'id'> & Partial<Pick<Puzzle
 export const foundSight = ({ game, ply }: BrilliantMove): Sight => ({
   id: `${game.id} ${ply}`,
   boards: async () => {
-    const review = await read<GameReview>(`game:${game.id}`, () => api.game(game.id));
+    const review = await readOnce<GameReview>(`game:${game.id}`, () => api.game(game.id));
     return [gameLoaded(gameBoard(newId(), { id: game.id, time_class: review.time_class, outcome: review.outcome, color: game.my_color }), review, ply)];
   },
 });

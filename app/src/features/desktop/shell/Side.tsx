@@ -87,6 +87,7 @@ export function Side<View extends string>(props: SideProps<View>) {
             data-tip={rail ? [one.label, one.fact].filter(Boolean).join(', ') : undefined}
             data-tip-side="right"
             onClick={() => onPlace(one.view)}
+            data-ahead={`page:${one.view}`}
             {...stops.stop(index)}
             // Seven different places: the Tab key stops at each, and the arrows go through them as well.
             tabIndex={0}
@@ -181,6 +182,7 @@ function Threads<View extends string>({ kind, threads, open, boards, board, onBo
                   onClick={() => onOpen(row.id)}
                   onKeyDown={(event) => onKeyDown(event, row.id)}
                   onContextMenu={(event) => onContextMenu(event, row.id)}
+                  data-ahead={`thread:${row.id}`}
                   {...stops.stop(index)}
                 >
                   <Mini fen={row.fen} flip={row.flip} />

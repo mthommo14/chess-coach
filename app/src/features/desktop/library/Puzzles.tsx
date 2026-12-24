@@ -207,6 +207,7 @@ function Sets({ shown, onPoint, endless }: {
     title: set.title,
     detail: setWords(set),
     current: shown === set.id,
+    ahead: `set:${set.id}`,
     onClick: () => openSet(set),
   });
   return (

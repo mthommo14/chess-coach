@@ -9,6 +9,7 @@ import { flushAttempts, submitAttempt } from '@/features/puzzle/attemptQueue';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 import { loadProgress, saveProgress } from '@/features/puzzle/setProgress';
 
+import { followAhead } from '../ahead';
 import { useAppearance } from '../appearance';
 import { firstWarn, useWarned, usePlaying } from '../board/play/playing';
 import { readAll, readKnown, readWords, sendUnsent } from '../coach/turns';
@@ -32,7 +33,7 @@ import { useBoard, useThread, useWorkspace, workspace } from '../store/workspace
 import { showToast } from '../toast';
 import { changeDrill } from './actions';
 import { useAiFollowing } from './aiGames';
-import { moreKey, useLesson, useMorePuzzles, useReview, useSet, useSteps, useStrength, useWalk } from './data';
+import { moreKey, readAhead, useLesson, useMorePuzzles, useReview, useSet, useSteps, useStrength, useWalk } from './data';
 import { looksFor } from './evaluation';
 import { useServerWatch } from './serverWatch';
 import { beginWaiting } from './waiting';
@@ -57,6 +58,7 @@ export function Drivers() {
   useServerWatch();
   useWords();
   useComingBack();
+  useEffect(() => followAhead(readAhead), []);
   return null;
 }
 
