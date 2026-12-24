@@ -86,6 +86,26 @@ test('in what is tried a press and the keys go along that, and the game has no m
   expect(went).not.toHaveBeenCalled();
 });
 
+test('a sheet with only a line that is shown, and no move of its own, can find another size', () => {
+  let finds = () => {};
+  const before = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class {
+    constructor(callback: () => void) {
+      finds = callback;
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  try {
+    page = draw(rows(0, { ...TRIED, from: 0 }, []));
+    expect(finds).not.toThrow();
+    expect(current()).toContain('pawn d6');
+  } finally {
+    globalThis.ResizeObserver = before;
+  }
+});
+
 test('a grade is said and marked', () => {
   page = draw(rows(4));
   const bad = page.box.querySelector('.ply.bad')!;

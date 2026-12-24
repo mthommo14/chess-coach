@@ -52,8 +52,9 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
     if (none || typeof ResizeObserver === 'undefined') return undefined;
     const root = list.current!;
     const observer = new ResizeObserver(() => {
-      const row = root.querySelector<HTMLElement>('li:not(.branch)')!.offsetHeight;
-      root.style.setProperty('--rest', `${Math.max(0, root.clientHeight - 2 * PADDING) % row}px`);
+      // There is no row while only a line that the coach shows is on the sheet.
+      const row = root.querySelector<HTMLElement>('li:not(.branch)')?.offsetHeight;
+      root.style.setProperty('--rest', `${row ? Math.max(0, root.clientHeight - 2 * PADDING) % row : 0}px`);
       showInArea(root.querySelector('[aria-current]'), 'nearest');
     });
     observer.observe(root, { box: 'border-box' });
