@@ -517,7 +517,7 @@
   width: 40px;
   margin-inline: auto;
   border-radius: 50%;
-  background: var(--sheet);
+  background: var(--raised);
   box-shadow: var(--shadow-sheet);
   animation: arrive var(--quick) var(--out);
 }
