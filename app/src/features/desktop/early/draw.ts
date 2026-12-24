@@ -10,7 +10,7 @@ import { isLightSquare, squareToCell } from '@/features/board/geometry';
 import { dayOf } from '@/features/signin/day';
 import { sessionHolds } from '@/features/signin/session';
 import { inviteSecret } from '@/features/signin/signInText';
-import { fields } from '@/lib/check';
+import { fields, list } from '@/lib/check';
 
 import { KEY as LOOK, parseAppearance, wornColor } from '../appearance';
 import { holdOf, planAlone, planOf, type Lying, type Plan, type Thing } from '../geometry';
@@ -75,10 +75,22 @@ function sceneNow(): Scene | null | undefined {
   const hosted = page.dataset.hosted === 'yes';
   const who = chosenPlayer();
   if (inviteSecret(location.pathname, location.hash) !== null) return null;
-  if (who === NOBODY) return hosted ? null : { kind: 'first' };
+  if (who === NOBODY) return hosted ? null : firstVisit();
   if (hosted && !sessionHolds()) return { kind: 'signIn' };
   if (!hosted && written(indexKey()) === null) return undefined;
   return appHere();
+}
+
+/** Who has made a move without an answer to anything, or begun to write, finds that again, and is asked something else. */
+function firstVisit(): Scene | null {
+  const id = parsed(indexKey(NOBODY), sessionStorage) ?? fields(parsed(indexKey(NOBODY))).active;
+  const { boards, draft } = fields(typeof id === 'string' ? parsed(threadKey(id, NOBODY)) : null);
+  const isNew = list(boards).every((board) => {
+    const { line, orientation } = fields(board);
+    const { start, moves } = fields(line);
+    return start === told('start') && list(moves).length === 0 && orientation === 'white';
+  });
+  return isNew && !draft ? { kind: 'first' } : null;
 }
 
 /** Of a thread that nothing is known of not even the wood is known, and a board that changes its color is worse than none. */
@@ -393,7 +405,7 @@ export function begin() {
       // The head of the page has asked who is here by now. The app reads the same answer, so this one takes a copy.
       window.early?.asked['/health']?.then((answer) => answer.clone().json()).then(
         ({ players }: { readonly players: readonly unknown[] }) => {
-          if (root.firstElementChild === null && scene === undefined) show(() => (players.length === 0 ? { kind: 'first' } : null));
+          if (root.firstElementChild === null && scene === undefined) show(() => (players.length === 0 ? firstVisit() : null));
         },
         () => undefined,
       );

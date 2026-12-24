@@ -14,6 +14,7 @@ import { BAR } from '../shell/fold/measure';
 import { thing } from '../shell/table/things';
 import { Tongue } from '../shell/table/Tongue';
 import { Workspace } from '../shell/Workspace';
+import { START_FEN } from '../store/model';
 import { LIBRARIES } from '../store/persist';
 import { openLibrary, tintOf } from '../store/threads';
 import { workspace } from '../store/workspace';
@@ -73,5 +74,5 @@ function openings() {
   }
 }
 
-/** What draw.ts is told besides the frames: the color of the first thread, the pages there are, and the least length of the bar. */
-export const told = () => ({ color: tintOf(workspace.get()), views: LIBRARIES, openings: openings(), bar: BAR });
+/** What draw.ts is told besides the frames: the color and the position of the first thread, the pages there are, and the least length of the bar. */
+export const told = () => ({ color: tintOf(workspace.get()), start: START_FEN, views: LIBRARIES, openings: openings(), bar: BAR });

@@ -53,9 +53,9 @@ export interface Picture {
 }
 
 export const noteKey = () => keyFor('chess-coach.first-screen.v1');
-/** The names that store/workspace.ts keeps the threads under. */
-export const indexKey = () => keyFor('chess-coach.threads.v2');
-export const threadKey = (id: string) => `${keyFor('chess-coach.thread.v2')}:${id}`;
+/** The names that store/workspace.ts keeps the threads under, those of the player who is chosen or of this one. */
+export const indexKey = (player?: string) => keyFor('chess-coach.threads.v2', player);
+export const threadKey = (id: string, player?: string) => `${keyFor('chess-coach.thread.v2', player)}:${id}`;
 
 /** The name of the script of the app, which is another one after every change. Null while the app is being worked on. */
 export const versionOf = (): string | null => document.querySelector('link[rel="preload"][as="script"]')?.getAttribute('href') ?? null;

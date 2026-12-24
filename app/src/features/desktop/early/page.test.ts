@@ -359,6 +359,25 @@ describe('before anybody is known', () => {
     expect(open({ path: '/?player=new', kept: ofPlayer(note()) }).app()!.textContent).toContain('I have never played');
   });
 
+  test('who was here without a word is greeted again, and who has made a move or begun to write is not', async () => {
+    const line = { start: START, moves: [], cursor: 0 };
+    const begun = (board: object, draft = '') => ({
+      'chess-coach.threads.v2@new': JSON.stringify({ version: 2, order: [THREAD], active: THREAD }),
+      [`chess-coach.thread.v2@new:${THREAD}`]: JSON.stringify({ id: THREAD, draft, boards: [{ line, orientation: 'white', ...board }] }),
+    });
+    const seen = async (kept: Record<string, string>) => {
+      const page = open({ kept, players: [] });
+      await later();
+      return page.app()?.textContent?.includes('I have never played') ?? false;
+    };
+    expect(await seen(begun({}))).toBe(true);
+    expect(await seen({ ...begun({}), 'chess-coach.threads.v2@new': '{"active":' })).toBe(true);
+    expect(await seen(begun({ line: { ...line, moves: [{ uci: 'e2e4' }], cursor: 1 } }))).toBe(false);
+    expect(await seen(begun({ line: { ...line, start: '8/8/8/8/8/8/4P3/8 w - - 0 1' } }))).toBe(false);
+    expect(await seen(begun({ orientation: 'black' }))).toBe(false);
+    expect(await seen(begun({}, 'Who are you?'))).toBe(false);
+  });
+
   test('who is signed out sees the way in, and nothing of whoever was here', () => {
     const soon = new Date(Date.now() + 60_000).toISOString();
     const gone = open({ hosted: true, kept: ofPlayer(note(), { 'chess-coach.session.v1': new Date(Date.now() - 60_000).toISOString() }) });
