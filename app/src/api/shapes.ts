@@ -56,6 +56,7 @@ const isSet = isWith<PuzzleSetSummary>({
   rationale: isText,
   created_at: isText,
   count: isNumber,
+  mine: isMaybe(isNumber),
   attempted: isNumber,
   solved_first_try: isNumber,
   first_fen: isMaybe(isFen),

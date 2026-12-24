@@ -113,6 +113,8 @@ export interface PuzzleSetSummary {
   readonly rationale: string;
   readonly created_at: IsoTimestamp;
   readonly count: number;
+  /** How many of them come from the player's own games. An older backend leaves it out. */
+  readonly mine?: number | null;
   readonly attempted: number;
   readonly solved_first_try: number;
   /** The set's first position, for a small board beside it. An older backend leaves both out. */

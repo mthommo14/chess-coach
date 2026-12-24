@@ -151,6 +151,7 @@ def add_to_set(set_id: str, position: int, puzzle: dict) -> None:
 _SUMMARY_SQL = """
 SELECT s.id, s.title, s.rationale, s.created_at, s.goes_on IS NOT NULL AS endless,
        (SELECT count(*) FROM puzzle_set_items i WHERE i.set_id = s.id) AS count,
+       (SELECT count(*) FROM puzzle_set_items i WHERE i.set_id = s.id AND i.puzzle_id LIKE 'mine:%') AS mine,
        (SELECT count(DISTINCT a.puzzle_id) FROM attempts a WHERE a.set_id = s.id) AS attempted,
        (SELECT count(DISTINCT a.puzzle_id) FROM attempts a
          WHERE a.set_id = s.id AND a.first_try = 1 AND a.result = 'solved'
@@ -164,7 +165,7 @@ FROM puzzle_sets s
 def _summary(row: sqlite3.Row) -> dict:
     """A set as the list shows it, with the position it opens on."""
     first = json.loads(row["first_json"]) if row["first_json"] else {}
-    keys = ("id", "title", "rationale", "created_at", "count", "attempted", "solved_first_try")
+    keys = ("id", "title", "rationale", "created_at", "count", "mine", "attempted", "solved_first_try")
     opens = {"first_fen": first.get("fen"), "orientation": first.get("orientation")}
     return {k: row[k] for k in keys} | opens | {"endless": bool(row["endless"])}
 
