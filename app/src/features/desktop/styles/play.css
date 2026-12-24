@@ -218,7 +218,7 @@
 .whom button:focus-visible {
   outline-offset: -2px;
 }
-.starts {
+.begins-from {
   max-width: calc(var(--wide) + 2 * var(--s-2));
 }
 

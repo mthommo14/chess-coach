@@ -133,7 +133,7 @@ export function AccuracyChart({ games, each, shown, onPoint, onOpen }: {
           ) : null}
         </div>
         {last ? <b className="now" style={{ top: `${last.top}%` }} aria-hidden>{last.value.toFixed(0)}</b> : null}
-        {ticksOf(games).map(({ left, label }) => <small key={left} className="day" style={{ left: `${left}%` }} aria-hidden>{label}</small>)}
+        {ticksOf(games).map(({ left, label }) => <small key={left} className="tick-day" style={{ left: `${left}%` }} aria-hidden>{label}</small>)}
       </div>
       <div className="of-phone">
         {spot ? (

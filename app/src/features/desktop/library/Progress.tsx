@@ -172,7 +172,7 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
           <Rows label="Puzzles by idea" rows={choices(ideas)} onPoint={see} />
         </Section>
       ) : null}
-      {days ? <p className="days">{days}</p> : null}
+      {days ? <p className="days-kept">{days}</p> : null}
     </Page>
   );
 }

@@ -142,7 +142,7 @@ function Starts({ fens, from, fen }: ReturnType<typeof useStarts>) {
   const at = shown.indexOf(from);
   return (
     <div
-      className="entries starts"
+      className="entries begins-from"
       role="radiogroup"
       aria-label="From"
       // The arrows only go through what is there already.

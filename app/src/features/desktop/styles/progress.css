@@ -68,7 +68,7 @@
   text-align: right;
   translate: 0 -50%;
 }
-.chart > .day {
+.chart > .tick-day {
   top: calc(100% + 8px);
   translate: -50% 0;
 }
@@ -250,7 +250,7 @@
 .progress .more {
   margin-top: 8px;
 }
-.progress .days {
+.progress .days-kept {
   margin-top: 28px;
   color: var(--ink-3);
   font: var(--t-small);
