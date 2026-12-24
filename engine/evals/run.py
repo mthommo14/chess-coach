@@ -163,6 +163,7 @@ def _arguments() -> argparse.Namespace:
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--workers", type=int, default=1, help="conversations at the same time")
     ap.add_argument("--name", default=time.strftime("%m%d-%H%M"))
+    ap.add_argument("--world", type=Path, default=OUT / "world", help="the data every conversation starts from")
     ap.add_argument("--budget", type=float, help="needed for a paid model: the most all paid runs ever may have cost")
     return ap.parse_args()
 
@@ -188,7 +189,7 @@ def main() -> None:
     args = _arguments()
     if args.route:
         os.environ["CHESS_COACH_ROUTE"] = args.route  # every conversation runs in a process that inherits it
-    template = OUT / "world"
+    template = args.world
     if not (template / "coach.duckdb").exists():
         world.build(template)
     chosen = [c for c in load(args.part) if c.door in ("both", args.door)

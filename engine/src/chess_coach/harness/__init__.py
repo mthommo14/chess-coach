@@ -9,18 +9,22 @@ between two fences, stands exactly what a model is sent. The code takes both fro
 
 That belongs at the top of a module. So a file with a fault stops the app at start, with the file and the line, and
 never in the middle of an answer. The files are read once, and a change counts after a restart.
+
+CHESS_COACH_HARNESS names another folder with these files, to try a change without touching the app (`evals/loop.py`).
 """
 
 import hashlib
 import math
+import os
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-ROOT = Path(__file__).parent
-PLAYBOOK = ROOT.parent / "coach" / "playbook"  # what the coach itself is told; `coach/prompts.py` reads it
+HERE = Path(__file__).parent
+ROOT = Path(os.environ.get("CHESS_COACH_HARNESS") or HERE)
+PLAYBOOK = HERE.parent / "coach" / "playbook"  # what the coach itself is told; `coach/prompts.py` reads it
 
 _IN_HEAD = re.compile(r"([a-z][a-z ]*): +(.+?)(?:\s+#.*)?")  # "enough: 0.5  # how sure Jev must be"
 _WORDS = re.compile(r"## Words: (.+)")
