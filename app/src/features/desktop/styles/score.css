@@ -140,6 +140,10 @@
   border-radius: var(--r-row);
   background: var(--sunk);
 }
+.branch > span {
+  display: flex;
+  align-items: center;
+}
 .branch .num {
   padding: 0 2px 0 4px;
 }

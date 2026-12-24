@@ -96,7 +96,10 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
         ) : (
           <li key="tried" className="branch">
             {row.moves.map((one) => (
-              <Move key={one.ply} cell={one} number={one.number} grade={tried(one.ply - 1)} on={inBranch && one.ply === branch!.at} stop={inBranch && one.ply === branch!.at} point={one.ply === branch!.point} onPress={onTried} />
+              // A move and its number go to the next line together.
+              <span key={one.ply}>
+                <Move cell={one} number={one.number} grade={tried(one.ply - 1)} on={inBranch && one.ply === branch!.at} stop={inBranch && one.ply === branch!.at} point={one.ply === branch!.point} onPress={onTried} />
+              </span>
             ))}
           </li>
         ),
