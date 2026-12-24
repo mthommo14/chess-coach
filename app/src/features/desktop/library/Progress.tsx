@@ -152,7 +152,7 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
         </Section>
       ) : null}
       {begun.length > 0 ? (
-        <Section title="Your first moves" filter={<Legend outcomes={ALL} />} about="At the end stands how many of a hundred you won, of all your games of this kind, looked at or not.">
+        <Section title="Your first moves" filter={<Legend outcomes={ALL} />} about="How often you won, in all your games of this kind, also those I have not looked at.">
           <div className="sides">
             {(['white', 'black'] as const).map((side) => {
               const some = begun.filter((one) => one.side === side);
