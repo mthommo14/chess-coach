@@ -1,6 +1,7 @@
 // What the pill has unfolded into: the places with the search, or the sheet of all keys. There is one, and it belongs to no
 // thread, so it is not in the store.
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 
 export type MenuWhat = 'places' | 'keys';
 
@@ -44,7 +45,9 @@ export const menu = {
   /** Closes it because nothing was chosen, so whoever was somewhere with the keyboard is there again. */
   leave() {
     const back = from;
-    set(null);
+    // The bar cannot be reached before it is drawn without the menu over it.
+    if (back?.closest('[inert]')) flushSync(menu.close);
+    else set(null);
     if (back?.isConnected && !back.closest('[inert]')) back.focus({ preventScroll: true });
     else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   },

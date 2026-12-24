@@ -668,6 +668,8 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 
 What a key does to the table is there at once, and what a pointer does travels.
 A press with the mouse on a button of the bar leaves the keyboard where it was, so a move can be typed right after "Take back".
+Back from a page, the menu or all the boards the keyboard is where it was before, and whoever was nowhere is at the whole board without a ring, where the arrow keys go along the moves (`backTo` in `shell/Skips.tsx`).
+Only for somebody who goes with Tab does it go on at a square, when what had it is gone.
 The list of threads, the boards on the rail, the moves on the scoresheet, the talk and each tray of pieces are one stop each, with arrow keys inside.
 A small menu that was opened with a key has its first line lit, and one that was opened with a press has none until something points at it.
 The edge of a sheet is a stop too: the arrow keys move it by 16, and Enter gives the best size.

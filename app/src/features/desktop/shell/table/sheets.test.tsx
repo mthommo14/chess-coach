@@ -67,6 +67,7 @@ test('a sheet goes over the edge and comes back, and whoever was in it with the 
 
 test('whoever was in the list goes on at the board when it goes away, because it leaves nothing behind to bring it back', () => {
   doing(() => toggleSheet('list'));
+  press('Tab');
   find('nav button').focus();
   press('b', { ctrlKey: true });
   doing(() => toggleSheet('list'));

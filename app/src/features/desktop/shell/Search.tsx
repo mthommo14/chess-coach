@@ -29,6 +29,7 @@ import type { Found, Goal } from './find';
 import { menu } from './fold/menu';
 import { aheadOf, lead, type Ways } from './lead';
 import { SearchBox, type Searches } from './SearchBox';
+import { lastWasKey } from './Skips';
 import { atOnce } from './table/pace';
 
 /** Two are listed at first, and these are there when more are asked for. */
@@ -85,14 +86,17 @@ const WAYS: Omit<Ways, 'paste'> = {
 /** These leave whoever looks at all the boards there. The rest leads to the table, also to the thread that is open already. */
 const STAYS: readonly Goal['do'][] = ['turn', 'paste', 'refresh', 'copyGame', 'copyPosition', 'picture', 'keys', 'theme', 'sounds'];
 
-/** Closes the menu, and then does what was chosen in it. Whoever has opened a page goes on in that with the keyboard. */
+/**
+ * Closes the menu, and then does what was chosen in it. Whoever has opened a page goes on in that: with a key at its title
+ * (library/Library.tsx), and after a press the keys scroll it.
+ */
 function go(what: () => void) {
   glimpse.end();
   menu.leave();
   const from = workspace.get().library;
   what();
   const to = workspace.get().library;
-  if (to !== null && to !== from) requestAnimationFrame(() => document.querySelector<HTMLElement>('.leaf:not([data-left]) .scroll')?.focus({ preventScroll: true }));
+  if (to !== null && to !== from && !lastWasKey()) requestAnimationFrame(() => document.querySelector<HTMLElement>('.leaf:not([data-left]) .scroll')?.focus({ preventScroll: true }));
 }
 
 /** Reads what a row leads to, and has the board show it for as long as it is meant. */

@@ -1,6 +1,7 @@
 /** Where the keyboard goes when a page of the library opens. */
 import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 
+import { leaveLibrary, pasteBoard, visit } from '../drive/actions';
 import { Library } from './Library';
 
 let mockLoads = false;
@@ -23,7 +24,10 @@ function App({ open }: { readonly open: boolean }) {
   return (
     <>
       <nav className="side"><button type="button">Games</button></nav>
+      <main id="board"><i data-square="a1" tabIndex={0} /></main>
       <textarea />
+      {/* Made anew each time, as the moves on the scoresheet are. */}
+      {open ? null : <button type="button" className="ply">d6</button>}
       {open ? <section className="leaf"><div className="scroll" tabIndex={-1}><Library view="games" /></div></section> : null}
     </>
   );
@@ -64,6 +68,38 @@ test('one that is still loading has it on what scrolls, and on its title once it
   drawn.box.querySelector('.skeleton')!.remove();
   await Promise.resolve();
   expect(document.activeElement!.tagName).toBe('H1');
+});
+
+describe('back at the board', () => {
+  /** Opens a page and closes it, and says what has the focus then. */
+  const andBack = async (how: () => void = leaveLibrary) => {
+    byKey();
+    doing(() => visit('games'));
+    drawn.again(<App open />);
+    byKey();
+    doing(how);
+    drawn.again(<App open={false} />);
+    await new Promise(requestAnimationFrame);
+    return document.activeElement as HTMLElement;
+  };
+
+  test('it is where it was before the page was opened', async () => {
+    byMouse();
+    from('.ply');
+    expect((await andBack()).className).toBe('ply');
+  });
+
+  test('from nowhere it is at the whole board, and no square is marked', async () => {
+    byMouse();
+    from();
+    expect((await andBack()).id).toBe('board');
+  });
+
+  test('at another board than before it is at that one', async () => {
+    byMouse();
+    from('.ply');
+    expect((await andBack(() => void pasteBoard('4k3/8/8/8/8/8/8/4K3 w - - 0 1'))).id).toBe('board');
+  });
 });
 
 test('it stays in the list, and where it was for somebody with a mouse', () => {

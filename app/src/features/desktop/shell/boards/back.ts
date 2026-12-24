@@ -9,7 +9,7 @@ import { hangingOf } from '../../store/hanging';
 import type { Thread } from '../../store/model';
 import { activeThread, boardOf, boardOnShow, isBlank, isUntouched, pairOf } from '../../store/threads';
 import { workspace } from '../../store/workspace';
-import { toBoard } from '../Skips';
+import { backTo } from '../Skips';
 import { table } from '../table/things';
 import { spreadOf, type Spot } from './all';
 import { cards } from './forward';
@@ -102,8 +102,7 @@ export const back = {
   /** Nothing was chosen, so whoever was somewhere with the keyboard is there again. */
   leave() {
     flushSync(back.close);
-    const there = from instanceof HTMLElement && from !== document.body && from.isConnected && !from.closest('[inert]') ? from : toBoard();
-    there?.focus({ preventScroll: true });
+    backTo(from);
   },
   type(text: string) {
     if (text === typed) return;

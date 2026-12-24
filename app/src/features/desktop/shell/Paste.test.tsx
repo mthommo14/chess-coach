@@ -29,6 +29,6 @@ function pastes(reads: boolean): HTMLElement {
   return document.activeElement as HTMLElement;
 }
 
-test('after a position is pasted the focus is on the board that has it', () => expect(pastes(true).dataset['square']).toBe('e1'));
+test('after a position is pasted the focus is on the board that has it', () => expect(pastes(true).id).toBe('board'));
 
 test('what cannot be read stays to be put right', () => expect(pastes(false).id).toBe('pasted'));
