@@ -111,10 +111,11 @@
 
 /* ---------- small boards, to choose by eye ---------- */
 
+/* Five beside one another at most: a set of ten has two whole rows, and the name of an opponent has room under its board. */
 .thumbs {
   --between: var(--s-4);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(132px, 17%), 1fr));
   gap: var(--s-5) var(--between);
 }
 .thumb {
@@ -366,7 +367,7 @@
   margin-top: 0;
 }
 .skeleton.of-boards {
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(132px, 17%), 1fr));
   gap: var(--s-5) var(--s-4);
 }
 /* Right under the name of the page they come after its sentence, and in the lessons after the name of the path too. */
