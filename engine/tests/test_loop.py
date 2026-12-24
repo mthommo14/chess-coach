@@ -214,13 +214,14 @@ def test_a_question_counts_when_its_answer_goes_in_and_useless_passages_cost_a_p
 def test_marks_of_another_ruler_are_made_again_and_those_of_this_one_stay(tmp_path, monkeypatch):
     monkeypatch.setattr(loop.money, "OUT", tmp_path)
     (tmp_path / "a").mkdir()
-    was = loop.ruler.of("jev", "Jev", {"the words": "one"}, {"pin": "says why"})
-    loop.ruler.keep("a", "marks-jev", was)
-    marks = threads.marks_file("a", "jev")
+    was = loop.ruler.of("claude", "Claude Code", {"the words": "one"}, {"pin": "says why"})
+    loop.ruler.keep("a", threads.MARKS, was)
+    marks = threads.marks_file("a")
     marks.write_text("{}", encoding="utf-8")
-    loop._forget("a", "marks-jev", was)
+    loop._forget("a", threads.MARKS, was)
     assert marks.exists()
-    loop._forget("a", "marks-jev", loop.ruler.of("jev", "Jev", {"the words": "one"}, {"pin": "names the pin"}))
+    now = loop.ruler.of("claude", "Claude Code", {"the words": "one"}, {"pin": "names the pin"})
+    loop._forget("a", threads.MARKS, now)
     assert not marks.exists()
 
 
@@ -244,19 +245,20 @@ def trial(base, tmp_path, monkeypatch):
     """A trial whose conversations have the marks the test gives them: `marks[part]` is the coach before and after."""
     monkeypatch.setattr(loop, "LOOP", tmp_path / "loop")
     monkeypatch.setattr(loop, "TRIED", tmp_path / "TRIED.md")
-    monkeypatch.setattr(loop, "what_measures", lambda: {"jev": given["ruler"]})
-    stand = loop.Stand("abc1234", "claude", {"jev": loop.ruler.of("jev", "Jev", {"the words": "a"}, {})}, within=0.02)
+    monkeypatch.setattr(loop, "what_measures", lambda: {"marks": given["ruler"]})
+    ruler = loop.ruler.of("claude", "Claude Code", {"the words": "a"}, {})
+    stand = loop.Stand("abc1234", "claude", {"marks": ruler}, within=0.02)
     shutil.copytree(base, stand.harness)
     given = {
-        "try": (0.70, 0.80), "confirm": (0.70, 0.80), "true": (0.9, 0.9), "claude": (0.7, 0.7), "asked": [],
-        "first": (0.5, 0.6), "change": SURER, "ruler": loop.ruler.of("jev", "Jev", {"the words": "a"}, {}),
+        "try": (0.70, 0.80), "confirm": (0.70, 0.80), "true": (0.9, 0.9), "asked": [],
+        "first": (0.5, 0.6), "change": SURER, "ruler": ruler,
     }  # fmt: skip
     names = [f"c{n}" for n in range(20)]
 
-    def of(run, marker="jev"):
+    def of(run):
         changed, _, rest = run.partition("/")
-        part = "claude" if marker == "claude" else rest.rpartition("-")[0]
-        return {f"{rest.rpartition('-')[0]}-{n}": given[part][changed == "after"] for n in names}
+        part = rest.rpartition("-")[0]
+        return {f"{part}-{n}": given[part][changed == "after"] for n in names}
 
     def rounds(stand, folder, part, times, purse, **_):
         purse.need(0.001)
@@ -281,7 +283,6 @@ def trial(base, tmp_path, monkeypatch):
     monkeypatch.setattr(loop, "_missing", lambda run, names: ["c"])
     monkeypatch.setattr(loop, "_seconds", lambda run: dict.fromkeys(names, 5.0))
     monkeypatch.setattr(loop, "_true", lambda run: dict.fromkeys(names, given["true"][run.startswith("after")]))
-    monkeypatch.setattr(loop, "_marks", lambda *_: None)
     monkeypatch.setattr(loop, "_commit", lambda row: given["asked"].append("committed") or "c0ffee1")
 
     def go(cents=5.0):
@@ -308,7 +309,6 @@ def test_a_change_that_is_better_and_holds_is_kept_and_becomes_the_coach(trial):
         ({"try": (0.70, 0.705)}, "may be luck", [("try", 1), ("try", 2)]),
         ({"confirm": (0.70, 0.69)}, "does not hold", [("try", 1), ("try", 2), ("confirm", 2)]),
         ({"true": (0.9, 0.89)}, "fewer conversations without anything false", None),
-        ({"claude": (0.7, 0.6)}, "Claude's marks speak against it", None),
     ],
 )
 def test_a_change_is_thrown_away_at_the_first_thing_that_speaks_against_it(trial, marks, said, asked):

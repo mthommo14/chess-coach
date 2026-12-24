@@ -2,10 +2,10 @@
 
     uv run python -m evals.threads check                   every conversation can be read, and its facts hold
     uv run python -m evals.run --door app --part threads   asks the coach all of them
-    uv run python -m evals.threads mark <run>              Jev marks the answers; `--by claude` does it on the login
+    uv run python -m evals.threads mark <run>              Claude marks the answers, on the login and for nothing
     uv run python -m evals.blame <run>                     which step lost each point that was missed
     uv run python -m evals.threads report <run> [<before>] one page to read, alone or beside an earlier run
-    uv run python -m evals.threads agree                   how well a marker agrees with the marks made by hand
+    uv run python -m evals.threads agree                   how well Claude agrees with the marks made by hand
     uv run python -m evals.threads from-traces             the last kept conversation as the draft of a file
 
 A conversation is one TOML file in `evals/threads/tuning/` or `evals/threads/held_out/`; `evals/README.md` says how to
@@ -51,6 +51,7 @@ KINDS = {
     "impatient": "short of patience",
     "language": "another language, or little English",
 }
+MARKS = "marks-claude"  # the file of marks in the folder of a run
 TURNS, WANTED = (2, 5), (2, 6)  # how many turns a conversation has, and how many points a turn
 
 
@@ -228,13 +229,13 @@ def threads_by_name() -> dict[str, Thread]:
     return {t.name: t for folder in PARTS.values() for t in load(folder)}
 
 
-def marks_file(run: str, marker: str) -> Path:
-    return money.OUT / run / f"marks-{marker}.json"
+def marks_file(run: str) -> Path:
+    return money.OUT / run / f"{MARKS}.json"
 
 
-def kept_marks(run: str, marker: str) -> dict[str, list[dict[str, float | str]]]:
-    """By conversation and by turn: how sure Jev was of each point, or the words that Claude gave for its yes."""
-    path = marks_file(run, marker)
+def kept_marks(run: str) -> dict[str, list[dict[str, str | bool]]]:
+    """By conversation and by turn: for each point the words that Claude gave for its yes, or False."""
+    path = marks_file(run)
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
@@ -248,16 +249,16 @@ def _own_data() -> None:
     state.init()
 
 
-async def _mark_all(run: str, marker: str, model: str, workers: int, again: bool) -> None:
+async def _mark_all(run: str, model: str, workers: int, again: bool) -> None:
     from evals import marking, ruler
 
-    done, found, asked = {} if again else kept_marks(run, marker), threads_by_name(), talks(run)
-    now, was = marking.ruler_of(marker, model, {name for name, _ in asked}), ruler.kept(run, f"marks-{marker}")
+    done, found, asked = {} if again else kept_marks(run), threads_by_name(), talks(run)
+    now, was = marking.ruler_of(model, {name for name, _ in asked}), ruler.kept(run, MARKS)
     if done and was and (other := ruler.differences(was, now)):
         told = "\n".join(f"- {what}" for what in other)
         sys.exit(f"{run} was marked with another ruler. Not the same:\n{told}\nMark all of it again with --again.")
     if was or not done:  # marks from before there were rulers stay without one
-        ruler.keep(run, f"marks-{marker}", now)
+        ruler.keep(run, MARKS, now)
     gate = asyncio.Semaphore(workers)
 
     async def one(name: str, n: int, talk: dict) -> None:
@@ -265,13 +266,13 @@ async def _mark_all(run: str, marker: str, model: str, workers: int, again: bool
             if (key := f"{name}.{n}") in done:
                 return
             try:
-                done[key] = await marking.of_talk(found[name], talk, marker, model)
+                done[key] = await marking.of_talk(found[name], talk, model)
             except client.Billed:
                 raise
             except Exception as err:
                 print(f"NO  {key} could not be marked: {err!r}"[:200], flush=True)
                 return
-            marks_file(run, marker).write_text(json.dumps(done, indent=1), encoding="utf-8")
+            marks_file(run).write_text(json.dumps(done, indent=1), encoding="utf-8")
             turns = [marking.marks(found[name], i, yes) for i, yes in enumerate(done[key])]
             print(f"{marking.of_thread(turns):.2f}  {key}", flush=True)
 
@@ -282,15 +283,15 @@ def _mark(args: argparse.Namespace) -> None:
     from evals import marking
 
     _own_data()
-    asyncio.run(_mark_all(args.name, args.by, args.model, args.workers, args.again))
-    print(marking.in_a_line(args.name, args.by))
+    asyncio.run(_mark_all(args.name, args.model, args.workers, args.again))
+    print(marking.in_a_line(args.name))
 
 
 def _agree(args: argparse.Namespace) -> None:
     from evals import marking
 
     _own_data()
-    print(asyncio.run(marking.agree(args.by, args.model, args.times)))
+    print(asyncio.run(marking.agree(args.model, args.times)))
 
 
 def _report(args: argparse.Namespace) -> None:
@@ -317,15 +318,14 @@ def main() -> None:
     one.set_defaults(run=_check)
 
     marker = argparse.ArgumentParser(add_help=False)
-    marker.add_argument("--by", choices=["jev", "claude"], default="jev", help="jev costs money, claude is the login")
-    marker.add_argument("--model", default="claude-opus-5-6", help="for claude")
+    marker.add_argument("--model", default="claude-opus-5-6", help="which Claude marks, on this machine's login")
     one = do.add_parser("mark", parents=[marker], help="mark the answers of a run")
     one.add_argument("name")
     one.add_argument("--workers", type=int, default=3)
     one.add_argument("--again", action="store_true", help="also what is marked already")
     one.set_defaults(run=_mark)
 
-    one = do.add_parser("agree", parents=[marker], help="a marker against the marks made by hand")
+    one = do.add_parser("agree", parents=[marker], help="Claude's marks against those made by hand")
     one.add_argument("--times", type=int, default=1, help="mark so often, to see how much the marks move")
     one.set_defaults(run=_agree)
 

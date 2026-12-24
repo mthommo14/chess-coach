@@ -93,7 +93,7 @@ To add one:
 
 ```
 uv run python -m evals.run --door app --part threads --name <run> --model deepseek/deepseek-v4.1-flash-1214 --budget 1
-uv run python -m evals.threads mark <run>                # Jev, for about half a cent; --by claude on the login
+uv run python -m evals.threads mark <run>                # Claude, on the login, so it costs nothing
 uv run python -m evals.blame <run>                       # which step lost each point
 uv run python -m evals.blame <run> --replay 3 --budget 1 # and the proof: asked again with the right passage put in
 uv run python -m evals.threads report <run> [<before>]   # one page, alone or beside an earlier run
@@ -119,9 +119,13 @@ So nothing between those two made the words of this coach better on questions no
 What did change, the line on the board before the words and how soon the first words come, these marks do not see.
 With only 24 conversations, a gain below about 0.06 would not show here.
 
-### How far to trust the markers
+### How far to trust the marks
 
-`uv run python -m evals.threads agree` asks a marker about the 252 points of 53 answers in `threads/labels.jsonl`, which were marked by hand first.
+Claude marks everything, and nobody else does.
+Until 24 December 2026 Jev marked as well, so older results on this page name both.
+Jev chooses what the coach is given, and must not be the judge of that.
+
+`uv run python -m evals.threads agree` asks Claude about the 252 points of 53 answers in `threads/labels.jsonl`, which were marked by hand first.
 Nineteen of the answers are made up, so that things that must not happen do happen.
 
 | Marker | Done, seen as done | Not done, seen as not done | Must not happen and did, seen | Did not, seen | Together | Kappa |
@@ -130,13 +134,13 @@ Nineteen of the answers are made up, so that things that must not happen do happ
 | Claude, quoting the words behind each yes | 96 of 104 | 63 of 65 | 19 of 21 | 62 of 62 | 95% | 0.90 |
 
 - **The hand was that of the agent that wrote the points, and not of a person.** Mark 30 answers yourself before this decides something that matters.
-- Jev marks the same answer nearly the same way each time: a mark moves by 0.02, and 5 of 252 points change between yes and no.
-- Jev is the milder one. On the first run it called 69 of the 194 points done that Claude called missing. So let Claude mark as well what Jev itself had a part in, such as a change in what it lets in.
+- Jev was the milder one. On the first run it called 69 of the 194 points done that Claude called missing.
+- A mark that Claude made cannot be held against one of Jev's.
 
 ### Which step lost it
 
-- `evals.blame` counts a point as lost when every marker of the run says so, and looks for the first step that should have brought it, in what the turn kept of itself.
-- That is a guess. About four of five were right when 81 of them were read by hand, before the order of the steps was mended once. What it says of the search and of the checks is the weakest.
+- `evals.blame` takes every point that Claude marked as missed, and looks for the first step that should have brought it, in what the turn kept of itself. Claude names the texts that hold it, with the words that say so.
+- That is a guess, and nobody has checked by hand how often it is right since Claude makes it. When Jev did, about four of five were.
 - `--replay` asks the turn again with the right passage and as often without. Only what comes with the passage and not without it was lost by the search or the choice.
 - Compare the two ways of asking again with each other, and never with the first answer: the turns were chosen because they went badly, so they get better by themselves.
 

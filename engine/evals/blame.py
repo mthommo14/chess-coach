@@ -3,11 +3,11 @@
     uv run python -m evals.blame <run>              each lost point put down to a step, by what the turn kept of itself
     uv run python -m evals.blame <run> --replay 3   and those turns asked again, with the right passage put in by hand
 
-A point counts as lost when every marker that has marked the run says so. What the turn kept (`coach/trace.py`) shows
-what the coach had before it, and Jev says of each text whether it holds what the point needs. That is a guess at the
-cause. `--replay` is the proof: the turn is asked again so many times with the passage that holds it, and as often
-without. Comes the point only with the passage, then the search or the choice lost it. Is it missing even then, it is
-the model or the prompt. Does it come without, it was luck.
+What the turn kept (`coach/trace.py`) shows what the coach had before it, and Claude says which of those texts hold what
+the point needs, with the words that say it. That is a guess at the cause. `--replay` is the proof: the turn is asked
+again so many times with the passage that holds it, and as often without. Comes the point only with the passage, then
+the search or the choice lost it. Is it missing even then, it is the model or the prompt. Does it come without, it was
+luck.
 
 Everything goes to `.scratch_evals/<run>/blame.json`, and `python -m evals.threads report <run>` shows it.
 """
@@ -23,37 +23,23 @@ import shutil
 import sys
 import tempfile
 import uuid
-from collections.abc import Container, Iterable, Iterator, Sequence
+from collections.abc import Container, Iterator, Mapping, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from chess_coach import harness, shelf, state
-from chess_coach.coach import chat, engine, jev, openrouter, tools
+from chess_coach.coach import chat, engine, openrouter, tools
 from chess_coach.coach.first import First
 from chess_coach.shelf import build
 from chess_coach.shelf.passages import Passage
 from evals import client, marking, money, threads, world
 from evals.bank_cases import set_level
-from evals.marking import MET
-from evals.threads import Point, Thread
+from evals.threads import Thread
 
 MARK = harness.step("mark")
 LOOKED_AT = MARK.count("passages looked at")
-SURE = MARK.share("it holds it")
-CLEARLY = MARK.share("a draft was better by")
-HOLDS = {
-    "asks": MARK.words("does it hold it"),
-    "yes": MARK.words("yes, it holds it"),
-    "no": MARK.words("no, it does not hold it"),
-}
-LEADS = MARK.words("would it lead there")
-MANNER = {
-    "asks": MARK.words("is it only the manner"),
-    "yes": MARK.words("yes, only the manner"),
-    "no": MARK.words("no, not only the manner"),
-}
-NEEDS_A_TOOL = MARK.words("does it need a tool")
+FOR_CLAUDE = MARK.words("for the one who looks for the step")
 
 STEPS = {
     "shelf": "the shelf does not have it",
@@ -67,6 +53,7 @@ STEPS = {
     "check": "a check took it out",
     "note": "a note was said word for word",
     "manner": "the way the model answers",
+    "unknown": "nobody could say where",
 }
 SEARCH, READ = "search_knowledge", "read_knowledge"
 PUT_IN = 2  # passages by hand, as many as the app lets in
@@ -86,27 +73,24 @@ class Lost:
     cost: float  # of the mark of its conversation
     step: str = ""  # one of STEPS
     where: str = ""  # the text that decided it, by its name
-    right: dict[str, float] = field(default_factory=dict)  # the passages of the shelf that hold it, the surest first
+    right: list[str] = field(default_factory=list)  # the passages of the shelf that hold it, the best first
     proof: str = ""  # after a replay: "passage", "model" or "luck"
 
 
 # ---------- what was lost ----------
 
 
-def lost(run: str, markers: Sequence[str]) -> list[Lost]:
-    known, kept = threads.threads_by_name(), [threads.kept_marks(run, m) for m in markers]
-    out = []
-    for key in sorted(set.intersection(*map(set, kept))):
+def lost(run: str) -> list[Lost]:
+    known, out = threads.threads_by_name(), []
+    for key, turns in sorted(threads.kept_marks(run).items()):
         thread = known[key.rpartition(".")[0]]
-        turns = len(thread.turns)
-        for i in range(turns):
-            found = [marking.marks(thread, i, marks[key][i]) for marks in kept]
-            whole = sum(m.point.weight for m in found[0] if not m.never)
-            for at, same in zip(kept[0][key][i], zip(*found, strict=True), strict=True):
-                one = same[0]
-                if not any(m.good for m in same):
+        for i, yes in enumerate(turns):
+            found = marking.marks(thread, i, yes)
+            whole = sum(m.point.weight for m in found if not m.never)
+            for at, one in zip(yes, found, strict=True):
+                if not one.good:
                     part = marking.NEVER_COSTS if one.never else 1 / whole
-                    cost = one.point.weight * part / turns
+                    cost = one.point.weight * part / len(turns)
                     out.append(Lost(key, i, at, one.point.text, one.never, one.own, cost))
     return out
 
@@ -131,71 +115,85 @@ def by_the_model(steps: list[dict]) -> bool:
     return any(s["step"] == "model" and s["what"] == "the answer" for s in steps)
 
 
-def left_out(steps: list[dict], right: Iterable[str]) -> tuple[str, str]:
+def left_out(steps: list[dict], right: Sequence[str]) -> tuple[str, str]:
     """What became of the passages that hold it, on the way to the model."""
     items = {i["id"]: i for s in steps if s["step"] == "items" for i in s["items"]}
     for i in right:
         if i in items and not items[i]["taken"]:
             return "jev" if items[i]["why"] == "does not answer" else "budget", i
-    return "search", next(iter(right))
+    return "search", right[0]
 
 
 # ---------- which step ----------
 
 
-def _questions(asks: str | dict, texts: Sequence[str]) -> dict[str, dict]:
-    how = asks if isinstance(asks, dict) else {"asks": asks}
-    return {str(i): jev.question(**how, passage=text) for i, text in enumerate(texts)}
+def paper(thread: Thread, talk: dict, turn: int, asked: Mapping[str, Lost], texts: Mapping[str, str]) -> str:
+    """One answer for Claude, what it missed, and every text that may hold it. Both have the names that Claude uses."""
+    now = marking.given(thread, talk, turn)
+    out = [f"The player is {now['player_is']}.", f"The player wrote: {now['player_wrote']}",
+           f"\nThe coach answered:\n{now['answer'] or '(nothing)'}"]  # fmt: skip
+    out += [f"\nThe app showed beside it: {x}" for x in now["shown_beside_it"]]
+    out += ["\nWhat went wrong with it:"]
+    out += [f"{i}: {'it did what it must not: ' if one.never else 'it missed: '}{one.text}" for i, one in asked.items()]
+    return "\n".join([*out, *(f"\n===== {i}\n{text}" for i, text in texts.items())])
 
 
-async def _surest(asks: str | dict, about: dict, texts: Sequence[str]) -> dict[int, float]:
-    """The texts that Jev says yes to by their place, the surest first, and how sure it is."""
-    yes = await marking.ask_jev(about, _questions(asks, texts), "which text holds it") if texts else {}
-    return {int(i): sure for i, sure in sorted(yes.items(), key=lambda kv: -kv[1]) if sure >= SURE}
+async def _steps_of(lost_here: list[Lost], thread: Thread, talk: dict, near: list[Passage]) -> None:
+    """Fills in `step`, `where` and `right` of everything that one answer lost."""
+    turn = lost_here[0].turn
+    steps = talk["traces"][turn]["steps"]
+    had = {f"H{n}": both for n, both in enumerate(before_it(talk["traces"], turn), 1)}
+    shelf_has = {f"S{n}": passage for n, passage in enumerate(near, 1)}
+    sent_back = {f"D{n}": s["said"] for n, s in enumerate((s for s in steps if s["step"] == "sent_back"), 1)}
+    texts = {i: f"{name}\n{text}" for i, (name, text) in had.items()}
+    texts |= {i: f"{p.title}\n{p.text}" for i, p in shelf_has.items()} | sent_back
+    # What every answer is held to is about the manner, so only an answer that was sent back can have had it.
+    asked = {f"p{n}": one for n, one in enumerate(lost_here, 1) if one.own or (sent_back and not one.never)}
 
+    def read(said: dict) -> dict[str, dict]:
+        def held(quotes: dict[str, str], letter: str) -> list[str]:
+            """The texts whose own words were given for it, in the order Claude gave them."""
+            return [i for i, quote in (quotes or {}).items()
+                    if i[0] == letter and i in texts and marking.stands_in(str(quote), texts[i])]  # fmt: skip
 
-async def _step(one: Lost, thread: Thread, talk: dict, near: list[Passage]) -> None:
-    """Fills in `step`, `where` and `right`."""
-    steps = talk["traces"][one.turn]["steps"]
-    about = {"player_wrote": talk["turns"][one.turn]["asked"], "player_is": thread.level, "point": one.text}
-    had = list(before_it(talk["traces"], one.turn))
-    if one.never:
-        led = await _surest(LEADS, about, [text for _, text in had]) if one.own else {}
-        one.step, one.where = ("wrong", had[next(iter(led))][0]) if led else ("own", "")
-        if not by_the_model(steps):
-            one.step = "note"
+        return {i: {"needs": said[i].get("needs", ""), **{k: held(said[i].get("texts"), k) for k in "HSD"}}
+                for i in asked}  # fmt: skip
+
+    what = f"{lost_here[0].talk} {turn + 1}"
+    try:
+        about = paper(thread, talk, turn, asked, texts)
+        found = await marking.ask(what, FOR_CLAUDE, about, marking.MODEL, read) if asked else {}
+    except client.Billed:
+        raise
+    except Exception as err:
+        print(f"Nobody could say what lost the points of {what}: {err!r}"[:200], flush=True)
+        for one in lost_here:
+            one.step = "unknown"
         return
-    needs = {"manner": jev.question(**MANNER), "tool": jev.question(NEEDS_A_TOOL)}
-    needs = await marking.ask_jev(about, needs, "what a point needs") if one.own else {"manner": 1.0, "tool": 0.0}
-    manner, tool = needs["manner"] >= MET, needs["tool"] >= MET
-    if not manner:
-        found = await _surest(HOLDS, about, [f"{p.title}\n{p.text}" for p in near])
-        one.right = {near[i].id: round(sure, 2) for i, sure in found.items()}
-    if draft := await _better_before(one, thread, talk, steps):
-        one.step, one.where = "check", draft
-    elif not by_the_model(steps):
-        one.step = "note"
-        one.where = ", ".join(name for name, _ in had)
-    elif manner:
-        one.step = "manner"
-    elif held := await _surest(HOLDS, about, [text for _, text in had]):
-        one.step, one.where = "unused", had[next(iter(held))][0]
-    elif one.right:
-        one.step, one.where = left_out(steps, one.right)
-    elif tool:
-        one.step = "tool"
-    else:
-        one.step = "shelf"
 
-
-async def _better_before(one: Lost, thread: Thread, talk: dict, steps: list[dict]) -> str:
-    """An answer that was sent back and had the point, where the one the player got does not come near it."""
-    state, point = marking.given(thread, talk, one.turn), [Point(one.text, 1)]
-    for draft in (s["said"] for s in steps if s["step"] == "sent_back"):
-        was, now = [(await marking.by_jev(state | {"answer": a}, point, []))["want0"] for a in (draft, state["answer"])]
-        if was >= MET and was - now >= CLEARLY:
-            return draft
-    return ""
+    names, worded = {id(one): i for i, one in asked.items()}, by_the_model(steps)
+    for one in lost_here:
+        said = found.get(names.get(id(one), ""), {"needs": "manner", "H": [], "S": [], "D": []})
+        manner = not one.own or said["needs"] == "manner"
+        if one.never:
+            led = said["H"]
+            one.step, one.where = ("wrong", had[led[0]][0]) if led else ("own", "")
+            if not worded:
+                one.step = "note"
+            continue
+        one.right = [] if manner else [shelf_has[i].id for i in said["S"]]
+        if said["D"]:
+            one.step, one.where = "check", sent_back[said["D"][0]]
+        elif not worded:
+            one.step, one.where = "note", ", ".join(name for name, _ in had.values())
+        elif manner:
+            one.step = "manner"
+        elif said["H"]:
+            one.step, one.where = "unused", had[said["H"][0]][0]
+        elif one.right:
+            one.step, one.where = left_out(steps, one.right)
+        else:
+            one.step = "tool" if said["needs"] == "tool" else "shelf"
 
 
 def _near(one: Lost, talk: dict) -> list[Passage]:
@@ -217,13 +215,19 @@ def _shelf(books: Path | None) -> None:
 
 async def _steps(found: list[Lost], talks: dict[str, dict], near: list[list[Passage]]) -> None:
     known, gate = threads.threads_by_name(), asyncio.Semaphore(4)
+    turns: dict[tuple[str, int], list[tuple[Lost, list[Passage]]]] = collections.defaultdict(list)
+    for point, texts in zip(found, near, strict=True):
+        turns[point.talk, point.turn].append((point, texts))
 
-    async def one(point: Lost, texts: list[Passage]) -> None:
+    async def one(talk: str, both: list[tuple[Lost, list[Passage]]]) -> None:
+        points = [point for point, _ in both]
+        every = {p.id: p for _, texts in both for p in texts}
         async with gate:
-            await _step(point, known[point.talk.rpartition(".")[0]], talks[point.talk], texts)
+            await _steps_of(points, known[talk.rpartition(".")[0]], talks[talk], list(every.values()))
+        for point in points:
             print(f"{point.talk} {point.turn + 1}: {STEPS[point.step]}: {point.text}"[:200], flush=True)
 
-    await asyncio.gather(*(one(*both) for both in zip(found, near, strict=True)))
+    await asyncio.gather(*(one(talk, both) for (talk, _), both in turns.items()))
 
 
 def find_steps(found: list[Lost], talks: dict[str, dict], books: Path | None) -> None:
@@ -375,9 +379,8 @@ async def _mark_again(again: dict[str, dict], talks: dict[str, dict]) -> None:
         thread, talk = known[name.rpartition(".")[0]], talks[name]
         turns = [*talk["turns"][:turn], talk["turns"][turn] | new]
         async with gate:
-            new["yes"] = await marking.by_jev(
-                marking.given(thread, talk | {"turns": turns}, turn), *threads.points(thread, turn)
-            )
+            now = marking.given(thread, talk | {"turns": turns}, turn)
+            new["yes"] = (await marking.by_claude([now], [threads.points(thread, turn)], what=key))[0]
 
     await asyncio.gather(*(one(k, new) for k, found in again.items() for w in ("with", "without") for new in found[w]))
 
@@ -388,7 +391,7 @@ def prove(found: list[Lost], again: dict[str, dict]) -> None:
         ways = again.get(f"{one.talk} {one.turn}")
         if not (ways and one.right and ways["with"] and ways["without"]):
             continue
-        met = {w: 2 * sum(a["yes"][one.at] >= MET for a in ways[w]) > len(ways[w]) for w in ("with", "without")}
+        met = {w: 2 * sum(bool(a["yes"][one.at]) for a in ways[w]) > len(ways[w]) for w in ("with", "without")}
         one.proof = "luck" if met["without"] else "passage" if met["with"] else "model"
 
 
@@ -441,7 +444,6 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run")
-    ap.add_argument("--by", nargs="+", choices=["jev", "claude"], help="whose marks count; without it all there are")
     ap.add_argument("--books", type=Path, help="a folder with the passages of books, to look into as well")
     ap.add_argument("--replay", type=int, default=0, help="so many times with the right passage, and as many without")
     ap.add_argument("--first", type=int, help="only so many turns, those that lost the most")
@@ -455,10 +457,9 @@ def main() -> None:
     talks = {f"{name}.{n}": talk for (name, n), talk in threads.talks(args.run).items()}
     found, again = kept(args.run)
     if not (found and args.replay):
-        markers = args.by or [m for m in ("jev", "claude") if threads.kept_marks(args.run, m)]
-        if not markers:
+        if not threads.kept_marks(args.run):
             sys.exit(f"Nobody has marked {args.run} yet: python -m evals.threads mark {args.run}")
-        found, again = lost(args.run, markers), {}
+        found, again = lost(args.run), {}
         find_steps(found, talks, args.books)
         _keep(args.run, found, again)
     if args.replay:

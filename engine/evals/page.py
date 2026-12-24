@@ -16,7 +16,6 @@ from evals.blame import STEPS, Lost
 from evals.marking import Mark
 from evals.threads import Thread
 
-MARKERS = {"jev": "Jev", "claude": "Claude"}
 PROOFS = {
     "passage": "Asked again, it comes with the right passage and not without: the search or the choice lost it.",
     "model": "Asked again, it is missing even with the right passage: the model or the prompt lost it.",
@@ -35,29 +34,26 @@ addEventListener('hashchange', open); open();
 
 
 class Run:
-    """A run with every mark that there is of it."""
+    """A run with its marks."""
 
     def __init__(self, name: str):
         self.name = name
         self.talks = {f"{n}.{i}": talk for (n, i), talk in threads.talks(name).items()}
-        self.marks = {m: kept for m in MARKERS if (kept := threads.kept_marks(name, m))}
-        self.scores = {m: marking.of_run(name, m) for m in self.marks}
+        self.marks, self.scores = threads.kept_marks(name), marking.of_run(name)
         lost, self.again = blame.kept(name)
         self.lost = {(one.talk, one.turn, one.at): one for one in lost}
         self.about = _about(name)
 
     def of(self, thread: Thread) -> float | None:
-        """The mark of a conversation, as the mean of the markers."""
-        found = [scores[thread.name] for scores in self.scores.values() if thread.name in scores]
-        return statistics.mean(found) if found else None
+        """The mark of a conversation."""
+        return self.scores.get(thread.name)
 
-    def at(self, thread: Thread, key: str, turn: int) -> dict[str, list[Mark]]:
-        return {m: marking.marks(thread, turn, kept[key][turn]) for m, kept in self.marks.items() if key in kept}
-
-    def quote(self, key: str, turn: int, at: str) -> str:
-        """The words of the answer that Claude gave for its yes."""
-        found = self.marks.get("claude", {}).get(key)
-        return found[turn][at] if found and isinstance(found[turn][at], str) else ""
+    def at(self, thread: Thread, key: str, turn: int) -> dict[str, tuple[Mark, str]]:
+        """Every point of an answer, and the words of the answer that Claude gave for its yes."""
+        if key not in self.marks:
+            return {}
+        yes = self.marks[key][turn]
+        return {at: (mark, yes[at] or "") for at, mark in zip(yes, marking.marks(thread, turn, yes), strict=True)}
 
 
 def _about(run: str) -> str:
@@ -88,19 +84,13 @@ def _bars(rows: Sequence[tuple[str, float, str]], most: float, kind: str = "") -
     return f'<div class="bars">{"".join(cells)}</div>'
 
 
-def _verdict(marks: Sequence[Mark], quote: str) -> str:
-    """What the markers say of one point: a word, so that nobody has to tell colours apart. `quote` is what Claude gave
-    for its yes, to see when the mouse rests on it."""
-    good = [m.good for m in marks]
-    if not good:
-        return ""
-    never, title = marks[0].never, escape(f'"{quote}"' if quote else "")
-    if all(good):
-        return f'<span class="met" title="{title}">{"kept clear" if never else "done"}</span>'
-    if not any(good):
-        return f'<span class="missed" title="{title}">{"happened" if never else "missing"}</span>'
-    who = ", ".join(f"{who} {m.yes:.2f}" for who, m in zip(MARKERS.values(), marks, strict=False))
-    return f'<span class="split" title="{escape(who)} {title}">they differ</span>'
+def _verdict(mark: Mark, quote: str) -> str:
+    """What Claude says of one point: a word, so that nobody has to tell colours apart. `quote` is what it gave for its
+    yes, to see when the mouse rests on it."""
+    title = escape(f'"{quote}"' if quote else "")
+    if mark.good:
+        return f'<span class="met" title="{title}">{"kept clear" if mark.never else "done"}</span>'
+    return f'<span class="missed" title="{title}">{"happened" if mark.never else "missing"}</span>'
 
 
 def _coach(turn: dict, title: str = "") -> str:
@@ -122,15 +112,12 @@ def _why(one: Lost | None) -> str:
 
 def _points(thread: Thread, key: str, turn: int, runs: Sequence[Run]) -> str:
     """The points of one turn, a column of verdicts for each run."""
-    found = [list(zip(*run.at(thread, key, turn).values(), strict=True)) for run in runs]
+    found = [run.at(thread, key, turn) for run in runs]
     want, never = threads.points(thread, turn)
     names = [*(f"want{i}" for i in range(len(want))), *(f"never{i}" for i in range(len(never)))]
     rows = []
-    for i, (at, point) in enumerate(zip(names, [*want, *never], strict=True)):
-        quotes = [run.quote(key, turn, at) for run in runs]
-        cells = "".join(
-            f'<td class="at">{_verdict(f[i], q) if f else ""}</td>' for f, q in zip(found, quotes, strict=True)
-        )
+    for at, point in zip(names, [*want, *never], strict=True):
+        cells = "".join(f'<td class="at">{_verdict(*marks[at]) if marks else ""}</td>' for marks in found)
         text = f"{'Must not happen: ' if at.startswith('never') else ''}{point.text}"
         why = _why(runs[-1].lost.get((key, turn, at)))
         rows.append(f'<tr>{cells}<td class="at weight quiet">weight {point.weight}</td>'
@@ -231,15 +218,13 @@ def _head(runs: Sequence[Run]) -> Iterator[str]:
     yield "by their weights, less a tenth for each weight of a thing that must not happen. 1.00 is everything.</p>"
     yield '<div class="runs">'
     for run in runs:
-        for marker, scores in run.scores.items():
-            values = list(scores.values())
-            title = f"{run.name}, marked by {MARKERS[marker]}"
+        if values := list(run.scores.values()):
+            title = f"{run.name}, marked by Claude"
             yield _number(f"{statistics.mean(values):.2f}", title, f"give or take {marking.spread(values):.2f}")
-    if len(runs) > 1:
-        for marker in [m for m in now.scores if m in runs[0].scores]:
-            by, off, n = marking.difference(runs[0].scores[marker], now.scores[marker])
-            told = f"give or take {off:.2f} over {n} conversations: {'more than' if abs(by) > off else 'may be'} luck"
-            yield _number(f"{by:+.2f}", f"from {runs[0].name}, by {MARKERS[marker]}", told)
+    if len(runs) > 1 and all(run.scores for run in runs):
+        by, off, n = marking.difference(runs[0].scores, now.scores)
+        told = f"give or take {off:.2f} over {n} conversations: {'more than' if abs(by) > off else 'may be'} luck"
+        yield _number(f"{by:+.2f}", f"from {runs[0].name}", told)
     yield "</div>"
 
 
@@ -260,8 +245,8 @@ def html(runs: Sequence[Run]) -> str:
     out.append(f'<div class="squares">{"".join(squares)}</div>')
     if now.lost:
         out.append("<h2>Where the marks are lost</h2>")
-        out.append('<p class="quiet small">Only points that every marker calls lost, and how much of the mark of the '
-                   "whole run each step cost. The step is a guess from what the turn kept of itself. Asking again with "
+        out.append('<p class="quiet small">How much of the mark of the whole run each step cost. '
+                   "The step is a guess from what the turn kept of itself. Asking again with "
                    "the right passage put in by hand shows whether that mends it, whether the point is missing even "
                    "then, or whether it comes by luck without the passage.</p>")  # fmt: skip
         out.append(_steps(now))
@@ -286,9 +271,9 @@ def html(runs: Sequence[Run]) -> str:
 
 def write(run: str, before: str | None = None) -> Path:
     """Two runs only when they were marked in the same way. Otherwise the program ends and says what differs."""
-    for marker in [m for m in MARKERS if before and all(threads.kept_marks(r, m) for r in (before, run))]:
-        if warning := ruler.hold(before, run, f"marks-{marker}"):
-            print(warning)
+    both_marked = before and all(threads.kept_marks(name) for name in (before, run))
+    if both_marked and (warning := ruler.hold(before, run, threads.MARKS)):
+        print(warning)
     path = money.OUT / run / (f"report-against-{before}.html" if before else "report.html")
     path.write_text(html([Run(name) for name in (before, run) if name]), encoding="utf-8")
     return path

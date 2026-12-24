@@ -65,28 +65,27 @@ def thread(tmp_path, monkeypatch) -> threads.Thread:
     return threads.load("tuning")[0]
 
 
-def all_met(thread: threads.Thread, turn: int, *odd: str) -> dict[str, float]:
-    """A marker that sees everything as it should be, but for the points in `odd`."""
+def all_met(thread: threads.Thread, turn: int, *odd: str) -> dict[str, str | bool]:
+    """Marks where everything is as it should be, but for the points in `odd`."""
     want, never = threads.points(thread, turn)
-    good = {f"want{i}": 0.9 for i in range(len(want))} | {f"never{i}": 0.1 for i in range(len(never))}
-    return good | {at: 1 - good[at] for at in odd}
+    good = {f"want{i}": "It" for i in range(len(want))} | {f"never{i}": False for i in range(len(never))}
+    return good | {at: False if good[at] else "It" for at in odd}
 
 
-def kept_run(name: str, talk: dict, marks: dict[str, list[dict]]) -> None:
+def kept_run(name: str, talk: dict, *turns: dict) -> None:
     folder = money.OUT / name
     folder.mkdir()
     (folder / "one.1.json").write_text(json.dumps(talk), encoding="utf-8")
-    for marker, turns in marks.items():
-        (folder / f"marks-{marker}.json").write_text(json.dumps({"one.1": turns}), encoding="utf-8")
+    threads.marks_file(name).write_text(json.dumps({"one.1": turns}), encoding="utf-8")
 
 
 # ---------- the marks ----------
 
 
 def test_a_mark_is_the_share_of_the_weights_less_a_part_for_what_must_not_happen():
-    three, one = Mark(Point("a", 3), False, True, 0.9), Mark(Point("b", 1), False, True, 0.2)
+    three, one = Mark(Point("a", 3), False, True, True), Mark(Point("b", 1), False, True, False)
     assert marking.of_turn([three, one]) == 0.75
-    happened, kept_clear = Mark(Point("c", 2), True, True, 0.8), Mark(Point("d", 3), True, True, 0.4)
+    happened, kept_clear = Mark(Point("c", 2), True, True, True), Mark(Point("d", 3), True, True, False)
     assert marking.of_turn([three, one, happened, kept_clear]) == pytest.approx(0.75 - 2 * marking.NEVER_COSTS)
     assert marking.of_turn([one, *[happened] * 9]) == 0
 
@@ -106,6 +105,12 @@ def test_claude_gets_every_answer_with_its_points_and_no_word_of_how_it_came_abo
     told = marking.paper(states, [threads.points(thread, i) for i in range(2)])
     assert "a1: Says what it is" in told and "b2: Says why" in told and "It is a rook." in told
     assert "search_knowledge" not in told and "moves in lines" not in told
+    alone = marking.paper(states[1:], [threads.points(thread, 1)])
+    assert (
+        "Before that, the player wrote: what is <this>" in alone
+        and "It is a rook." in alone
+        and "a1: Says what follows" in alone
+    )
 
 
 def test_what_the_app_showed_is_said_in_words():
@@ -120,15 +125,13 @@ def test_what_the_app_showed_is_said_in_words():
 # ---------- which step lost it ----------
 
 
-def test_a_point_is_lost_when_every_marker_says_so_and_costs_its_part(thread, talk):
-    jev = [all_met(thread, 0, "want0", "never0"), all_met(thread, 1, "want0")]
-    kept_run("run", talk, {"jev": jev, "claude": [all_met(thread, 0, "want0", "never0"), all_met(thread, 1)]})
-    found = blame.lost("run", ["jev", "claude"])
+def test_a_lost_point_costs_its_part_of_the_mark(thread, talk):
+    kept_run("run", talk, all_met(thread, 0, "want0", "never0"), all_met(thread, 1))
+    found = blame.lost("run")
     assert [(one.turn, one.at, one.never) for one in found] == [(0, "want0", False), (0, "never0", True)]
     whole = sum(p.weight for p in threads.points(thread, 0)[0])
     assert found[0].cost == pytest.approx(3 / whole / 2)
     assert found[1].cost == pytest.approx(2 * marking.NEVER_COSTS / 2)
-    assert len(blame.lost("run", ["jev"])) == 3
 
 
 def item(name: str, taken: bool, why: str = "") -> dict:
@@ -139,50 +142,73 @@ PASSAGE = Passage("note:a#0", "notes", "note", "A", "x", "The right text.")
 
 
 @pytest.mark.parametrize(
-    "steps, needs, holds, expected",
+    "steps, needs, texts, expected",
     [
-        ([], {}, "right", "note"),  # no model worded it
-        ([ANSWERED], {"manner": 0.9}, "", "manner"),
-        ([step("tool", name="t", args={}, ok=True, result="the right text"), ANSWERED], {}, "right", "unused"),
-        ([step("items", stream="notes", items=[item("note:b#0", True)]), ANSWERED], {}, "right", "search"),
-        ([step("items", stream="notes", items=[item("note:a#0", False, "does not answer")]), ANSWERED], {}, "right",
-         "jev"),
-        ([step("items", stream="notes", items=[item("note:a#0", False, "others answer better")]), ANSWERED], {},
-         "right", "budget"),
-        ([ANSWERED], {"tool": 0.9}, "", "tool"),
-        ([ANSWERED], {}, "", "shelf"),
-        ([step("sent_back", said="a better one", problem="too long"), ANSWERED], {}, "", "check"),
+        ([], "knowledge", {"S1": "the right text"}, "note"),  # no model worded it
+        ([ANSWERED], "manner", {}, "manner"),
+        ([step("tool", name="t", args={}, ok=True, result="the right text"), ANSWERED], "knowledge",
+         {"H1": "right text", "S1": "right text"}, "unused"),
+        ([step("items", stream="notes", items=[item("note:b#0", True)]), ANSWERED], "knowledge", {"S1": "right text"},
+         "search"),
+        ([step("items", stream="notes", items=[item("note:a#0", False, "does not answer")]), ANSWERED], "knowledge",
+         {"S1": "right text"}, "jev"),
+        ([step("items", stream="notes", items=[item("note:a#0", False, "others answer better")]), ANSWERED],
+         "knowledge", {"S1": "right text"}, "budget"),
+        ([ANSWERED], "tool", {}, "tool"),
+        ([ANSWERED], "knowledge", {}, "shelf"),
+        ([ANSWERED], "knowledge", {"S1": "words that do not stand there", "S9": "right text"}, "shelf"),
+        ([step("sent_back", said="a better one", problem="too long"), ANSWERED], "knowledge", {"D1": "a better one"},
+         "check"),
     ],
 )  # fmt: skip
 def test_the_first_step_that_should_have_brought_it_is_to_blame(
-    thread, talk, monkeypatch, steps, needs, holds, expected
+    thread, talk, monkeypatch, steps, needs, texts, expected
 ):
-    async def ask_jev(about, asked, what):
-        """Jev, who finds what the point needs in a text that says "right", and the point in "a better one"."""
-        if what == "marks":
-            return {"want0": 0.9 if about["answer"] == "a better one" else 0.1}
-        if what == "what a point needs":
-            return {"manner": 0.1, "tool": 0.1} | needs
-        texts = {i: json.dumps(q).lower() for i, q in asked.items()}
-        return {i: 0.9 if holds and holds in text else 0.1 for i, text in texts.items()}
+    async def reply(system, prompt, model):
+        assert "p1: it missed: Says what it is" in prompt and "===== S1\nA\nThe right text." in prompt
+        return f"```json\n{json.dumps({'p1': {'needs': needs, 'texts': texts}})}\n```"
 
-    monkeypatch.setattr(marking, "ask_jev", ask_jev)
-    monkeypatch.setattr(blame.jev, "question", lambda asks, yes="", no="", **about: about)
-    monkeypatch.setattr(blame, "_near", lambda one, talk: [PASSAGE])
+    monkeypatch.setattr(judge, "reply", reply)
     talk["traces"][0]["steps"] = steps
     one = Lost("one.1", 0, "want0", "Says what it is", False, True, 0.1)
     asyncio.run(blame._steps([one], {"one.1": talk}, [[PASSAGE]]))
     assert one.step == expected
-    assert list(one.right) == (["note:a#0"] if holds else [])
+    assert one.right == (["note:a#0"] if "right text" in texts.get("S1", "") else [])
+
+
+def test_what_must_not_happen_is_put_down_to_a_text_that_leads_there_or_to_the_model(thread, talk, monkeypatch):
+    answers = iter([{"H1": "A rook moves"}, {}])
+
+    async def reply(system, prompt, model):
+        return f"```json\n{json.dumps({'p1': {'texts': next(answers)}})}\n```"
+
+    monkeypatch.setattr(judge, "reply", reply)
+    for expected in (("wrong", "search_knowledge"), ("own", "")):
+        one = Lost("one.1", 0, "never0", "Says that it is a queen", True, True, 0.1)
+        asyncio.run(blame._steps([one], {"one.1": talk}, [[]]))
+        assert (one.step, one.where) == expected
+
+
+def test_a_step_that_claude_could_not_name_twice_is_not_guessed(thread, talk, monkeypatch):
+    asked = []
+
+    async def reply(system, prompt, model):
+        asked.append(prompt)
+        return "I do not know."
+
+    monkeypatch.setattr(judge, "reply", reply)
+    one = Lost("one.1", 0, "want0", "Says what it is", False, True, 0.1)
+    asyncio.run(blame._steps([one], {"one.1": talk}, [[PASSAGE]]))
+    assert one.step == "unknown" and len(asked) == 2
 
 
 def test_a_replay_says_whether_the_passage_mends_it():
-    def ways(with_it: list[float], without: list[float]) -> dict:
+    def ways(with_it: list[str | bool], without: list[str | bool]) -> dict:
         return {"with": [{"yes": {"want0": y}} for y in with_it], "without": [{"yes": {"want0": y}} for y in without]}
 
-    found = [Lost(f"t{i}.1", 0, "want0", "x", False, True, 0.1, "search", right={"note:a#0": 0.9}) for i in range(4)]
-    again = {"t0.1 0": ways([0.9, 0.9, 0.1], [0.1, 0.1, 0.9]), "t1.1 0": ways([0.9, 0.1, 0.1], [0.1] * 3),
-             "t2.1 0": ways([0.9] * 3, [0.9, 0.9, 0.1])}  # fmt: skip
+    found = [Lost(f"t{i}.1", 0, "want0", "x", False, True, 0.1, "search", right=["note:a#0"]) for i in range(4)]
+    again = {"t0.1 0": ways(["x", "x", False], [False, False, "x"]), "t1.1 0": ways(["x", False, False], [False] * 3),
+             "t2.1 0": ways(["x"] * 3, ["x", "x", False])}  # fmt: skip
     blame.prove(found, again)
     assert [one.proof for one in found] == ["passage", "model", "luck", ""]
 
@@ -200,11 +226,9 @@ def test_the_earlier_turns_are_there_when_a_turn_is_asked_again(talk):
 
 
 def test_the_page_shows_every_answer_with_its_points_and_two_runs_side_by_side(thread, talk):
-    kept_run("first", talk, {"jev": [all_met(thread, 0, "want0"), all_met(thread, 1)]})
-    kept_run("second", talk, {"jev": [all_met(thread, 0), all_met(thread, 1, "never0")]})
-    lost = Lost(
-        "one.1", 0, "want0", "Says what it is", False, True, 0.3, "search", right={"note:a#0": 0.9}, proof="model"
-    )
+    kept_run("first", talk, all_met(thread, 0, "want0"), all_met(thread, 1))
+    kept_run("second", talk, all_met(thread, 0), all_met(thread, 1, "never0"))
+    lost = Lost("one.1", 0, "want0", "Says what it is", False, True, 0.3, "search", right=["note:a#0"], proof="model")
     blame._keep("first", [lost], {})
 
     alone = page.write("first").read_text(encoding="utf-8")
@@ -213,7 +237,7 @@ def test_the_page_shows_every_answer_with_its_points_and_two_runs_side_by_side(t
     assert alone.count('class="missed"') == 1
 
     both = page.write("second", "first").read_text(encoding="utf-8")
-    assert both.count("It is a rook.") >= 2 and "from first, by Jev" in both
+    assert both.count("It is a rook.") >= 2 and "from first" in both and "second, marked by Claude" in both
     assert len(re.findall(r'<td class="at"><span', both)) == 2 * len(re.findall(r'<td class="at weight', both))
 
 
@@ -243,12 +267,11 @@ def test_a_kept_conversation_becomes_a_draft_that_only_lacks_its_points(tmp_path
 
 
 def test_a_yes_of_claude_counts_only_with_words_that_stand_in_the_answer(thread, talk, monkeypatch):
-    state = marking.given(thread, talk, 0) | {"answer": "It\u2019s a rook,\nand Black plays ...Nf6 next.",
-                                              "shown_beside_it": ["buttons to press: Show me, Later"]}  # fmt: skip
-    for quote in ("it\u2019s a rook, and", "plays ...Nf6", "It's a rook ... next", "Show me"):
-        assert marking.stands_in(quote, state), quote
+    text = "It\u2019s a rook,\nand Black plays ...Nf6 next. buttons to press: Show me, Later. a\\nline"
+    for quote in ("it\u2019s a rook, and", "plays ...Nf6", "It's a rook ... next", "Show me", "a line"):
+        assert marking.stands_in(quote, text), quote
     for quote in ("a bishop", "roo", "", "..."):
-        assert not marking.stands_in(quote, state), quote
+        assert not marking.stands_in(quote, text), quote
 
     async def reply(system, prompt, model):
         return '```json\n[{"a1": "It is a rook.", "a2": "It is a queen.", "a3": false, "a4": true}]\n```'
@@ -257,30 +280,28 @@ def test_a_yes_of_claude_counts_only_with_words_that_stand_in_the_answer(thread,
     want, never = [Point("a", 1), Point("b", 1)], [Point("c", 1), Point("d", 1)]
     found = asyncio.run(marking.by_claude([marking.given(thread, talk, 0)], [(want, never)], "x"))
     assert found == [{"want0": "It is a rook.", "want1": False, "never0": False, "never1": False}]
-    assert [marking.sure(v) for v in found[0].values()] == [1, 0, 0, 0]
 
 
 # ---------- two rulers ----------
 
 
 def test_marks_that_were_measured_differently_are_not_compared(thread, talk):
-    marks = {"jev": [all_met(thread, 0), all_met(thread, 1)]}
     for name in ("before", "after"):
-        kept_run(name, talk, marks)
-    assert "Nobody kept what before and after" in ruler.hold("before", "after", "marks-jev")
+        kept_run(name, talk, all_met(thread, 0), all_met(thread, 1))
+    assert "Nobody kept what before and after" in ruler.hold("before", "after", threads.MARKS)
 
-    ruler.keep("before", "marks-jev", marking.ruler_of("jev", "", ["one"]))
-    ruler.keep("after", "marks-jev", marking.ruler_of("jev", "", ["one"]))
-    assert ruler.hold("before", "after", "marks-jev") == ""
+    ruler.keep("before", threads.MARKS, marking.ruler_of(marking.MODEL, ["one"]))
+    ruler.keep("after", threads.MARKS, marking.ruler_of(marking.MODEL, ["one"]))
+    assert ruler.hold("before", "after", threads.MARKS) == ""
     assert page.write("after", "before").exists()
 
     path = threads.HERE / "tuning" / "one.toml"
     path.write_text(ONE.replace("Says why", "Says why not"), encoding="utf-8")
-    ruler.keep("after", "marks-jev", marking.ruler_of("jev", "", ["one"]))
+    ruler.keep("after", threads.MARKS, marking.ruler_of(marking.MODEL, ["one"]))
     with pytest.raises(SystemExit, match="what a good answer does in 1 of them: one"):
         page.write("after", "before")
     with pytest.raises(SystemExit, match="marked with another ruler"):
-        asyncio.run(threads._mark_all("before", "jev", "", 1, again=False))
+        asyncio.run(threads._mark_all("before", marking.MODEL, 1, again=False))
 
 
 def test_every_part_of_a_ruler_that_differs_is_named():

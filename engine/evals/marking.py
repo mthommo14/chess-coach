@@ -1,45 +1,33 @@
 """Marks what the coach answered in a conversation of `evals/threads/` against its points, one yes or no for each.
 
-Jev marks a run for a tenth of a cent, and Claude on this machine's login marks it as well, because Jev must not be the
-only judge of what Jev chose. Both get the same: what was said before, the answer, what the app showed beside it, and
-the proven facts. The shade comes from the weights: a turn has the share of its weights that was met, less a part for
-each thing that must not happen, and a conversation the mean of its turns.
+Claude marks, on this machine's login, and nobody else: Jev chooses what the coach is given, so it has no say in how
+good the answer is. Claude gets what was said before, the answer, what the app showed beside it, and the proven facts.
+The shade comes from the weights: a turn has the share of its weights that was met, less a part for each thing that must
+not happen, and a conversation the mean of its turns.
 
 Whether a chess statement is true is not asked here. That is for `judge.py`, which can look at the board.
 
 The wording and the numbers are in `harness/7-mark.md`. `labels.jsonl` and `python -m evals.threads agree` say how well
-the markers do with them; run it again after every change.
+Claude does with them; run it again after every change.
 """
 
 import asyncio
 import json
 import re
 import statistics
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from chess_coach import harness
-from evals import client, judge, money, ruler, threads
+from evals import client, judge, ruler, threads
 from evals.threads import Point, Thread, points
 
-MARK = harness.step("mark")  # how Jev and Claude are asked, and what their answers count
-MET = MARK.share("met")
+MARK = harness.step("mark")  # how Claude is asked, and what its answers count
 NEVER_COSTS = MARK.share("a wrong thing costs")
-PATIENCE = MARK.number("patience")
-TO_DO = {
-    "asks": MARK.words("a thing to do"),
-    "yes": MARK.words("yes, it is done"),
-    "no": MARK.words("no, it is not done"),
-}
-NOT_TO_DO = {
-    "asks": MARK.words("a thing not to do"),
-    "yes": MARK.words("yes, it happens"),
-    "no": MARK.words("no, it does not happen"),
-}
-FOR_CLAUDE = MARK.words("for Claude")
+FOR_CLAUDE = MARK.words("for the one who marks")
 
+MODEL = "claude-opus-5-6"
 LABELS = threads.HERE / "labels.jsonl"
-TRIES = 3
 
 
 @dataclass(frozen=True)
@@ -47,19 +35,14 @@ class Mark:
     point: Point
     never: bool
     own: bool  # of this turn, and not from `always.toml`
-    yes: float  # how sure the marker is that the answer does it, 0 to 1
+    done: bool  # whether the answer does it
 
     @property
     def good(self) -> bool:
-        return (self.yes >= MET) != self.never
+        return self.done != self.never
 
 
-# ---------- what the marker gets ----------
-
-
-def sure(mark: float | str | bool) -> float:
-    """How sure a marker is of a yes. Claude gives the words that show it, and nothing for a no."""
-    return float(mark) if isinstance(mark, (int, float)) else float(bool(mark))
+# ---------- what Claude gets ----------
 
 
 def _line(moves: list[dict]) -> str:
@@ -108,44 +91,19 @@ def given(thread: Thread, talk: dict, turn: int) -> dict:
     }  # fmt: skip
 
 
-# ---------- Jev ----------
-
-
-def questions(want: Sequence[Point], never: Sequence[Point]) -> dict[str, dict]:
-    from chess_coach.coach import jev
-
-    out = {f"want{i}": jev.question(**TO_DO, point=p.text) for i, p in enumerate(want)}
-    return out | {f"never{i}": jev.question(**NOT_TO_DO, point=p.text) for i, p in enumerate(never)}
-
-
-async def ask_jev(about: dict, asked: dict[str, dict], what: str) -> dict[str, float]:
-    """How likely a yes is to each question. It is asked again when it is silent, and everything it costs is counted."""
-    from chess_coach.coach import jev
-
-    for wait in range(TRIES):
-        await asyncio.sleep(5 * wait)
-        got = await jev.decide(about, asked, what=what, patience=PATIENCE)
-        money.pay(got.usd)
-        if not got.failed:
-            return got.yes
-    raise RuntimeError(f"Jev did not answer: {got.failed}")
-
-
-async def by_jev(state: dict, want: Sequence[Point], never: Sequence[Point]) -> dict[str, float]:
-    """How likely it is that the answer does each of the points."""
-    return await ask_jev(state, questions(want, never), "marks")
-
-
-# ---------- Claude ----------
-
-
 def _ids(want: Sequence[Point], never: Sequence[Point], letter: str) -> list[tuple[str, str]]:
     return [(f"{letter}{i}", p.text) for i, p in enumerate([*want, *never], 1)]
 
 
 def paper(states: list[dict], asked: list[tuple[Sequence[Point], Sequence[Point]]]) -> str:
-    """A whole conversation for Claude, with the points of each answer."""
+    """The answers of a conversation for Claude, each with its points, and what was said before the first of them."""
     out = [f"The player is {states[0]['player_is']}."]
+    for t in states[0]["said_before"]:
+        out += [
+            f"\nBefore that, the player wrote: {t['player']}",
+            f"\nThe coach answered:\n{t['coach'] or '(nothing)'}",
+        ]
+        out += [f"\nThe app showed beside it: {x}" for x in t["shown_beside_it"]]
     for i, (state, (want, never)) in enumerate(zip(states, asked, strict=True)):
         ids = _ids(want, never, chr(ord("a") + i))
         out += [f"\n===== ANSWER {i + 1}", f"The player wrote: {state['player_wrote']}",
@@ -158,43 +116,63 @@ def paper(states: list[dict], asked: list[tuple[Sequence[Point], Sequence[Point]
 
 
 def _plain(text: str) -> str:
-    """Only the letters and figures, so that a quote is not refused for a comma, a curly mark or a line end."""
-    return " ".join(re.findall(r"\w+", text.lower()))
+    """Only the letters and figures, so that a quote is not refused for a comma, a curly mark or a line end, also one
+    that is written as \\n in what a tool returned."""
+    return " ".join(re.findall(r"\w+", text.replace("\\n", " ").lower()))
 
 
-def stands_in(quote: str, state: dict) -> bool:
-    """Whether the words a marker gives for its yes are in the answer or in what the app showed beside it."""
-    there = _plain(" ".join([state["answer"], *state["shown_beside_it"]]))
+def stands_in(quote: str, text: str) -> bool:
+    """Whether the words that Claude gives for its yes are in a text."""
+    there = _plain(text)
     parts = [_plain(part) for part in re.split(r"\.\.\.(?=\s|$)|\u2026", quote)]  # but "...Nf6" is a move of Black's
     return any(parts) and all(f" {part} " in f" {there} " for part in parts if part)
 
 
+async def ask[T](what: str, system: str, prompt: str, model: str, read: Callable[[list | dict], T]) -> T:
+    """What Claude answers in its block of JSON, as `read` takes it. Asked once more when it cannot be read."""
+
+    async def once() -> T:
+        text = await judge.reply(system, prompt, model)
+        return read(json.loads(re.split(r"```(?:json)?", text)[-2] if "```" in text else text))
+
+    try:
+        return await once()
+    except client.Billed:
+        raise
+    except Exception as err:
+        print(f"What Claude said about {what} could not be read, asking again: {err!r}"[:200], flush=True)
+        return await once()
+
+
 async def by_claude(
-    states: list[dict], asked: list[tuple[Sequence[Point], Sequence[Point]]], model: str
+    states: list[dict], asked: list[tuple[Sequence[Point], Sequence[Point]]], model: str = MODEL, what: str = "answers"
 ) -> list[dict[str, str | bool]]:
     """For every answer of a conversation in one go: the words of the answer behind each yes, and False for a no. A yes
-    whose words are not in the answer is a no."""
-    text = await judge.reply(FOR_CLAUDE, paper(states, asked), model)
-    said = json.loads(re.split(r"```(?:json)?", text)[-2] if "```" in text else text)
-    out = []
-    for i, (state, found, (want, never)) in enumerate(zip(states, said, asked, strict=True)):
-        quotes = [found[n] for n, _ in _ids(want, never, chr(ord("a") + i))]
-        yes = [q if isinstance(q, str) and stands_in(q, state) else False for q in quotes]
-        if made_up := [q for q, y in zip(quotes, yes, strict=True) if q and not y]:
-            print(f"Not in the answer, so it does not count: {made_up}"[:300], flush=True)
-        keys = [f"want{k}" for k in range(len(want))] + [f"never{k}" for k in range(len(never))]
-        out.append(dict(zip(keys, yes, strict=True)))
-    return out
+    whose words are neither in the answer nor in what the app showed beside it is a no."""
+
+    def read(said: list[dict]) -> list[dict[str, str | bool]]:
+        out = []
+        for i, (state, found, (want, never)) in enumerate(zip(states, said, asked, strict=True)):
+            there = " ".join([state["answer"], *state["shown_beside_it"]])
+            quotes = [found[n] for n, _ in _ids(want, never, chr(ord("a") + i))]
+            yes = [q if isinstance(q, str) and stands_in(q, there) else False for q in quotes]
+            if made_up := [q for q, y in zip(quotes, yes, strict=True) if q and not y]:
+                print(f"Not in the answer, so it does not count: {made_up}"[:300], flush=True)
+            keys = [f"want{k}" for k in range(len(want))] + [f"never{k}" for k in range(len(never))]
+            out.append(dict(zip(keys, yes, strict=True)))
+        return out
+
+    return await ask(what, FOR_CLAUDE, paper(states, asked), model, read)
 
 
 # ---------- the score ----------
 
 
-def marks(thread: Thread, turn: int, yes: dict[str, float | str]) -> list[Mark]:
+def marks(thread: Thread, turn: int, yes: dict[str, str | bool]) -> list[Mark]:
     want, never = points(thread, turn)
     own = thread.turns[turn]
-    out = [Mark(p, False, i < len(own.want), sure(yes[f"want{i}"])) for i, p in enumerate(want)]
-    return out + [Mark(p, True, i < len(own.never), sure(yes[f"never{i}"])) for i, p in enumerate(never)]
+    out = [Mark(p, False, i < len(own.want), bool(yes[f"want{i}"])) for i, p in enumerate(want)]
+    return out + [Mark(p, True, i < len(own.never), bool(yes[f"never{i}"])) for i, p in enumerate(never)]
 
 
 def of_turn(found: Sequence[Mark]) -> float:
@@ -207,44 +185,28 @@ def of_thread(turns: Sequence[Sequence[Mark]]) -> float:
     return sum(map(of_turn, turns)) / len(turns)
 
 
-def ruler_of(marker: str, model: str, names: Iterable[str]) -> dict:
+def ruler_of(model: str, names: Iterable[str]) -> dict:
     """What decides the marks of these conversations (`ruler.py`)."""
-    from chess_coach.coach import jev
-
     known = threads.threads_by_name()
     asked = {n: [[t.says, points(known[n], i), [f["fact"] for f in t.facts]] for i, t in enumerate(known[n].turns)]
              for n in names}  # fmt: skip
     plain = json.loads(json.dumps(asked, default=lambda point: [point.text, point.weight]))
-    words = {"the words that ask the marker": [FOR_CLAUDE] if marker == "claude" else [TO_DO, NOT_TO_DO],
-             "the numbers that make a mark": [MET, NEVER_COSTS]}  # fmt: skip
-    if marker == "claude":
-        return ruler.of(model, ruler.claude_code(), words, plain)
-    return ruler.of(jev.MODEL, "Jev", words, plain)
+    words = {"the words that ask the marker": FOR_CLAUDE, "what a wrong thing costs": NEVER_COSTS}
+    return ruler.of(model, ruler.claude_code(), words, plain)
 
 
-async def of_talk(thread: Thread, talk: dict, marker: str, model: str) -> list[dict[str, float | str]]:
-    """The marks of `marker`, `jev` or `claude`, for every answer of a conversation that was kept."""
+async def of_talk(thread: Thread, talk: dict, model: str = MODEL) -> list[dict[str, str | bool]]:
+    """The marks for every answer of a conversation that was kept."""
     states = [given(thread, talk, i) for i in range(len(talk["turns"]))]
     asked = [points(thread, i) for i in range(len(talk["turns"]))]
-    if marker == "jev":
-        return list(await asyncio.gather(*(by_jev(s, *a) for s, a in zip(states, asked, strict=True))))
-    for last in (False, True):
-        try:
-            return await by_claude(states, asked, model)
-        except client.Billed:
-            raise
-        except Exception as err:
-            if last:
-                raise
-            print(f"Claude's marks for {thread.name} could not be read, asking again: {err!r}"[:200], flush=True)
-    raise AssertionError
+    return await by_claude(states, asked, model, thread.name)
 
 
-def of_run(run: str, marker: str) -> dict[str, float]:
+def of_run(run: str) -> dict[str, float]:
     """The score of each conversation of a run, as the mean of every time it was asked."""
     found: dict[str, list[float]] = {}
     known = threads.threads_by_name()
-    for key, turns in threads.kept_marks(run, marker).items():
+    for key, turns in threads.kept_marks(run).items():
         name = key.rpartition(".")[0]
         found.setdefault(name, []).append(of_thread([marks(known[name], i, yes) for i, yes in enumerate(turns)]))
     return {name: statistics.mean(scores) for name, scores in sorted(found.items())}
@@ -262,17 +224,17 @@ def difference(before: dict[str, float], after: dict[str, float]) -> tuple[float
     return (statistics.mean(both), spread(both), len(both)) if both else (0.0, 0.0, 0)
 
 
-def in_a_line(run: str, marker: str) -> str:
-    scores = list(of_run(run, marker).values())
+def in_a_line(run: str) -> str:
+    scores = list(of_run(run).values())
     if not scores:
-        return f"{run}: nothing is marked by {marker} yet."
+        return f"{run}: nothing is marked yet."
     return (
-        f"{run}, marked by {marker}: {statistics.mean(scores):.2f} (give or take {spread(scores):.2f}) "
-        f"over {len(scores)} conversations"
+        f"{run}: {statistics.mean(scores):.2f} (give or take {spread(scores):.2f}) over {len(scores)} conversations, "
+        "marked by Claude"
     )
 
 
-# ---------- how far to trust a marker ----------
+# ---------- how far to trust the marks ----------
 
 
 def labels() -> list[dict]:
@@ -282,7 +244,7 @@ def labels() -> list[dict]:
 
 
 def agreement(pairs: Sequence[tuple[bool, bool]]) -> str:
-    """Of what was marked by hand as done, and of what was marked as not done, how much the marker sees the same way.
+    """Of what was marked by hand as done, and of what was marked as not done, how much Claude sees the same way.
     Apart, because most points are met, and a marker that always says yes would look good."""
     yes, no = [b for a, b in pairs if a], [not b for a, b in pairs if not a]
     same = sum(yes) + sum(no)
@@ -292,16 +254,15 @@ def agreement(pairs: Sequence[tuple[bool, bool]]) -> str:
     return f"{sum(yes)} of {len(yes)} | {sum(no)} of {len(no)} | {100 * same / n:.0f}% | {kappa}"
 
 
-async def agree(marker: str, model: str, times: int) -> str:
+async def agree(model: str, times: int) -> str:
     rows = labels()
     gate = asyncio.Semaphore(3)
 
-    async def one(row: dict) -> dict[str, float]:
+    async def one(row: dict) -> dict[str, bool]:
         want, never = ([Point(p["text"], 1) for p in row["points"] if p["never"] == kind] for kind in (False, True))
         async with gate:
-            if marker == "jev":
-                return await by_jev(row["state"], want, never)
-            return {at: sure(yes) for at, yes in (await by_claude([row["state"]], [(want, never)], model))[0].items()}
+            found = await by_claude([row["state"]], [(want, never)], model, row["thread"])
+        return {at: bool(yes) for at, yes in found[0].items()}
 
     rounds = [await asyncio.gather(*(one(row) for row in rows)) for _ in range(times)]
     out = ["| Points | Seen as done | Seen as not done | Together | Kappa |", "|---|---|---|---|---|"]
@@ -312,16 +273,14 @@ async def agree(marker: str, model: str, times: int) -> str:
             found += [(row, p, [r[i][f"{kind}{k}"] for r in rounds]) for k, p in enumerate(own)]
     for title, chosen in (("Things to do", [f for f in found if not f[1]["never"]]),
                           ("Things not to do", [f for f in found if f[1]["never"]]), ("All", found)):  # fmt: skip
-        out.append(f"| {title} | {agreement([(p['yes'], got[0] >= MET) for _, p, got in chosen])} |")
+        out.append(f"| {title} | {agreement([(p['yes'], got[0]) for _, p, got in chosen])} |")
     if times > 1:
-        moved = [max(got) - min(got) for *_, got in found]
-        turned = sum(len({g >= MET for g in got}) > 1 for *_, got in found)
-        out += ["", f"Marked {times} times: a mark moves by {statistics.mean(moved):.3f} on average and by "
-                f"{max(moved):.2f} at the most, and {turned} of {len(found)} change between yes and no."]  # fmt: skip
+        turned = sum(len(set(got)) > 1 for *_, got in found)
+        out += ["", f"Marked {times} times: {turned} of {len(found)} change between yes and no."]
     out += ["", "Where they differ:"]
     for row, p, got in found:
-        if (got[0] >= MET) != p["yes"]:
+        if got[0] != p["yes"]:
             hand = f"by hand {'yes' if p['yes'] else 'no'}{', ' + p['why'] if p.get('why') else ''}"
             what = f"{'NOT TO DO: ' if p['never'] else ''}{p['text']}"
-            out.append(f"- {row['thread']} {row['turn'] + 1}: {what} ({marker} {got[0]:.2f}, {hand})")
+            out.append(f"- {row['thread']} {row['turn'] + 1}: {what} (Claude {'yes' if got[0] else 'no'}, {hand})")
     return "\n".join(out)

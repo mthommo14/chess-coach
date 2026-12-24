@@ -18,13 +18,14 @@ comparison, and asks it all the conversations of `threads/tuning/` a few times. 
 4. The conversations to try on are asked with the change, once, and again if it was better. It has to be better by more
    than luck, or as good and shorter, cheaper or faster.
 5. Then it has to hold on the conversations to confirm on, which are about other subjects. No answer more may be false,
-   Claude's marks must not speak against it, and with `--budget` the paid coach is asked as well.
+   and with `--budget` the paid coach is asked as well.
 6. What is kept becomes the coach that the next change is held against, and a commit with the numbers in its message.
    Kept or not, it is a row in `TRIED.md`, which is in git.
 
-The coach is the one on the Claude login. It costs nothing but what Jev and the vectors cost, a cent or so for all the
-conversations, and that needs the OPENROUTER_API_KEY. `.scratch_evals/loop/page.html` shows every trial, and what was
-said is beside it. Stop it whenever you like: the same command goes on where it was.
+Claude does all the marking (`marking.py`, `judge.py`), and the coach is on the Claude login as well. It costs nothing
+but what Jev and the vectors cost when they choose the notes, a cent or so for all the conversations, and that needs the
+OPENROUTER_API_KEY. `.scratch_evals/loop/page.html` shows every trial, and what was said is beside it. Stop it whenever
+you like: the same command goes on where it was.
 """
 
 import argparse
@@ -92,7 +93,7 @@ FIXED = "7-mark.md"
 VOICE = "voice.md"  # the one file of the playbook that may be changed; rules for truth are never up for trial
 VOICE_IS_IN = ENGINE / "src" / "chess_coach" / "coach" / "playbook" / "rules"
 UNSEEN = "not seen by the cheap measure"  # a wording for the coach, and not for Jev
-OPUS = "claude-opus-5-6"  # who proposes, and who marks beside Jev
+OPUS = "claude-opus-5-6"  # who proposes, and who marks
 
 ASK_CLAUDE = """You improve a chess coach by changing one thing at a time in the files that say how it works.
 
@@ -214,8 +215,7 @@ def what_measures() -> dict[str, dict]:
     names = [thread.name for thread in threads.load("tuning")]
     cheap = {path.name: path.read_text(encoding="utf-8") for path in (notes.HERE, finding.HERE)}
     return {
-        "jev": marking.ruler_of("jev", jev.MODEL, names),
-        "claude": marking.ruler_of("claude", OPUS, names),
+        "marks": marking.ruler_of(OPUS, names),
         "judge": ruler.of(OPUS, ruler.claude_code(), {"the words that ask the judge": judge.SYSTEM}, {}),
         "cheap": ruler.of("", "", cheap, {}),
     }
@@ -304,8 +304,8 @@ def _missing(run: str, names: Sequence[str]) -> list[str]:
 def _rounds(
     stand: Stand, folder: Path, part: str, times: int, purse: Purse, *, model: str = "", budget: float | None = None
 ) -> list[str]:
-    """The runs in which the coach with this harness was asked the conversations of a part so often, marked by Jev.
-    What is not there yet is asked now."""
+    """The runs in which the coach with this harness was asked the conversations of a part so often, with their
+    marks. What is not there yet is asked now."""
     model, names, out = model or stand.model, parts()[part], []
     for n in range(1, times + 1):
         run = _run(stand, folder, part, n, model)
@@ -325,7 +325,7 @@ def _rounds(
             purse.spent += json.loads(scores.read_text(encoding="utf-8"))["summary"]["usd"] if scores.exists() else 0
             if missing := _missing(run, names):
                 raise StoppedError(f"{len(missing)} conversations were not answered. {run}/log.txt says why.")
-        _marks(run, "jev", purse)
+        _marks(run)
         out.append(run)
     return out
 
@@ -337,14 +337,12 @@ def _forget(run: str, marks: str, now: dict) -> None:
         blame.file(run).unlink(missing_ok=True)
 
 
-def _marks(run: str, marker: str, purse: Purse) -> None:
-    _forget(run, f"marks-{marker}", what_measures()[marker])
-    before = _paid_here()
-    if len(threads.kept_marks(run, marker)) < len(threads.talks(run)):
-        asyncio.run(threads._mark_all(run, marker, OPUS, 3, False))
-    purse.spent += _paid_here() - before
-    if left := len(threads.talks(run)) - len(threads.kept_marks(run, marker)):
-        raise StoppedError(f"{left} conversations of {run} could not be marked by {marker}.")
+def _marks(run: str) -> None:
+    _forget(run, threads.MARKS, what_measures()["marks"])
+    if len(threads.kept_marks(run)) < len(threads.talks(run)):
+        asyncio.run(threads._mark_all(run, OPUS, WORKERS, False))
+    if left := len(threads.talks(run)) - len(threads.kept_marks(run)):
+        raise StoppedError(f"{left} conversations of {run} could not be marked.")
 
 
 def _seconds(run: str) -> dict[str, float]:
@@ -417,8 +415,8 @@ def faster(before: Sequence[Mapping[str, float]], after: Sequence[Mapping[str, f
     return -seconds.more > seconds.luck
 
 
-def _of(runs: Sequence[str], marker: str = "jev") -> list[dict[str, float]]:
-    return [marking.of_run(run, marker) for run in runs]
+def _of(runs: Sequence[str]) -> list[dict[str, float]]:
+    return [marking.of_run(run) for run in runs]
 
 
 def _whole(first: Sequence[Mapping[str, float]], second: Sequence[Mapping[str, float]]) -> list[dict[str, float]]:
@@ -619,7 +617,7 @@ def _lost(stand: Stand, purse: Purse) -> str:
         purse.need(0.02)
         before = _paid_here()
         os.environ["CHESS_COACH_MEANING"] = "1"
-        found = blame.lost(run, ["jev"])
+        found = blame.lost(run)
         blame.find_steps(found, talks, None)
         blame._keep(run, found, {})
         purse.spent += _paid_here() - before
@@ -795,16 +793,6 @@ def _judge(trial: dict, folder: Path, stand: Stand, purse: Purse, budget: float 
     out.row["true"] = [round(before, 4), round(after, 4)]
     if after < before:
         out.why = f"fewer conversations without anything false: {before:.0%} to {after:.0%}"
-        return out
-    for run in [run for pair in pairs for runs in pair for run in runs]:
-        _marks(run, "claude", purse)
-    claude = held(
-        _whole(_of(pairs[0][0], "claude"), _of(pairs[1][0], "claude")),
-        _whole(_of(now, "claude"), _of(now2, "claude")), 0,
-    )  # fmt: skip
-    out.row["claude"] = [round(claude.before, 4), round(claude.after, 4)]
-    if claude.more < 0:
-        out.why = f"Claude's marks speak against it: {claude.more:+.3f}"
         return out
     if budget and purse.may(2 * len(parts()[CONFIRM]) * EXPECTED_PAID):
         model = openrouter.DEFAULT_MODEL

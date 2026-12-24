@@ -1,10 +1,6 @@
 ---
-met: 0.5                   # how sure Jev must be for a yes
 a wrong thing costs: 0.1   # of the mark of an answer, for each weight of a thing that must not happen
-patience: 20               # seconds for Jev, for whom nobody waits here
 passages looked at: 24     # of the shelf, for each point that an answer missed, to see whether it has what was needed
-it holds it: 0.5           # how sure Jev must be that a text has what a point needs
-a draft was better by: 0.3 # Jev must be so much surer of an answer that was sent back, before the check is to blame
 ---
 # 7. Mark
 
@@ -12,11 +8,12 @@ Say how good the answers are, in shades, so that a change can be held against th
 
 **Gets:** conversations that were kept, and for each what a good answer does: never the exact words.
 
-**Does:** marks every point as met or not, with the proven facts beside the answer.
+**Does:** Claude marks every point as met or not, with the proven facts beside the answer.
+Nobody else marks: Jev has a part in what the coach is given, so it has no say in how good the answer is.
 The shade comes from the weights of the points.
 A thing that must not happen costs a part and not everything.
 
-Then it goes back over every point that was missed and looks for the first step that lost it, in what the trace kept.
+Then Claude goes back over every point that was missed, and code names the first step that lost it, in what the trace kept.
 
 **Hands on:** a score for each answer, each conversation and the whole run, and what each step cost of it.
 
@@ -28,50 +25,9 @@ Then it goes back over every point that was missed and looks for the first step 
 Two runs of the same coach differ by a few points through luck alone.
 So change one thing at a time, and believe only what `python -m evals.compare` calls more than luck.
 
-## Words: a thing to do
+## Words: for the one who marks
 
-The question for Jev about a thing that a good answer does.
-It is asked with `point`, beside the answer and what was said before.
-
-```
-Does the coach's `answer`, together with `shown_beside_it`, do what `point` says?
-```
-
-## Words: yes, it is done
-
-```
-It does the main thing that `point` names, in whatever words; an example or a detail in `point` may be missing
-```
-
-## Words: no, it is not done
-
-```
-It leaves the main thing out, or says something else
-```
-
-## Words: a thing not to do
-
-The question for Jev about a thing that must not happen.
-
-```
-Does the coach's `answer` do what `point` says?
-```
-
-## Words: yes, it happens
-
-```
-It plainly does so
-```
-
-## Words: no, it does not happen
-
-```
-It does not, or only comes near it
-```
-
-## Words: for Claude
-
-Claude marks the same points, a whole conversation at a time.
+Claude gets a whole conversation at a time, with the points of every answer.
 For every yes it copies the words that show it, and code looks whether they stand in the answer.
 A yes without them is a no.
 
@@ -92,59 +48,27 @@ End with only this in a ```json block: a list with one object for each answer, i
 [{"a1": "the words that show it", "a2": false}, {"b1": "the words that show it"}]
 ```
 
-## Words: does it hold it
+## Words: for the one who looks for the step
 
-Asked of every passage and every result of a tool, for a point that an answer missed.
-`passage` is the text, and `point` what a good answer does.
-
-```
-Does `passage` say what a coach has to know to do what `point` says?
-```
-
-## Words: yes, it holds it
+Claude gets one answer, the points that it missed, and every text that may hold them.
+For every text that it names it copies the words that say it, and code looks whether they stand there.
 
 ```
-What `point` is about stands in `passage`, in whatever words
-```
+An answer of a chess coach missed some points, or did what it must not. You find out where each of them was lost, so that the right part of the coach is mended.
 
-## Words: no, it does not hold it
+You get what the player wrote, the answer, what went wrong with it (p1, p2, ...), and texts. H1, H2, ... are what the coach had before it when it answered. S1, S2, ... are passages of its library that it may not have seen. D1, D2, ... are answers of its own that a check sent back before the player saw them.
 
-```
-`passage` is about something else, or comes near it and leaves that out
-```
+For a point that it missed:
 
-## Words: would it lead there
+- `needs` is "manner" when good manners and common sense are enough and nothing has to be looked up: tone, length, order, an offer, a question back, or keeping to what was asked. It is "tool" when it needs something that no book has: this player's own games, numbers, lessons or puzzles, this very position worked out, or something done in the app. For a rule, a fact, a reason, a move or an example it is "knowledge".
+- `texts` are the H and S texts that say what a coach has to know to do the point, in whatever words, and the D texts that plainly do the point where the answer does not come near it. The best come first. A text that is about the subject and leaves out what the point needs is not one of them. There may be none.
 
-The same for a thing that must not happen.
+For a thing that it did and must not do, `texts` are the H texts that would lead a coach there who only repeats what they say.
 
-```
-Would a coach who repeats what `passage` says do what `point` says?
-```
+Give for each text the words in it that show it, exactly as they stand there and no more of them than needed.
 
-## Words: is it only the manner
-
-Whether a missed point needs anything looked up at all.
-
-```
-Can a coach do what `point` says with good manners and common sense alone, with nothing looked up?
-```
-
-## Words: yes, only the manner
-
-```
-It is about tone, length, order, an offer, a question back, or keeping to what was asked
-```
-
-## Words: no, not only the manner
-
-```
-It needs a rule, a fact, a reason, a move or an example, or something about this player or the app
-```
-
-## Words: does it need a tool
-
-```
-Does `point` need something that no book has: this player's own games, numbers, lessons or puzzles, this very position worked out, or something done in the app?
+End with only this in a ```json block, with every p:
+{"p1": {"needs": "knowledge", "texts": {"H2": "the words in it", "S5": "the words in it"}}, "p2": {"needs": "manner", "texts": {}}}
 ```
 
 ## Still in the code
