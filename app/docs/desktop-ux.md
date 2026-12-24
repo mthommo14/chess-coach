@@ -42,9 +42,12 @@ A board is a base line and at most one layer over it.
 - Two devices that have both gone on with a thread are put together: each board and each other thing is as on the device that changed it.
   What both changed is as on the one that a hand changed last, so a page that nobody is at never wins.
 - Nothing changes under a hand: the thread on show takes the newer state when nobody has pressed anything for two seconds and nothing on it plays, runs down or is being written.
+  Something that plays by itself gives way when a hand on another device came after the one that began it.
+- A line that the coach is playing out is over in a moment, so the thread goes up after it, or in the middle of it when the page is left.
+  Another device shows it at its step and does not play it on.
 - What is being typed, a question that has not arrived and an answer that is on its way stay in the browser.
 - A deleted thread goes from every device, and Undo brings it back everywhere, with its conversation.
-  A device that has it on show says "Deleted on another device." and offers Undo too.
+  A device that has it on show says that it was deleted on another device, and offers Undo too.
 - A thread in which nothing has happened is not sent, and neither is anything from a first visit before it has a player.
 - The list of threads has every conversation that the server keeps, up to 1,000.
 - All windows share the threads, and a board that another window changed never plays by itself.

@@ -5,7 +5,10 @@ import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
 
 import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 
+import { goOnOne } from '../store/going';
 import type * as HandsModule from '../store/hands';
+import { makeShow, startShow } from '../store/layers';
+import { lineFrom } from '../store/line';
 import type { Thread } from '../store/model';
 import type * as MovesModule from '../store/moves';
 import type * as SubjectsModule from '../store/subjects';
@@ -160,6 +163,13 @@ const sans = (thread: Thread | null, board = 0) => thread?.boards[board]?.line.m
 const list = (page: Page) => all(page).flatMap((one) => one.name ?? []);
 const kept = () => mockServer.asked.filter((what) => what.startsWith('keep'));
 
+const sent = (name: string) => [...mockServer.rows.values()].map(({ text }) => JSON.parse(text!) as Thread).find((one) => one.name === name)!;
+/** Two moves that the coach plays out over the board. */
+const answer = (start: string) => {
+  const step = { says: null, attacks: [], cp: 0 };
+  return makeShow({ kind: 'line', title: 'The open game', start, steps: [{ uci: 'e7e5', san: 'e5', ...step }, { uci: 'g1f3', san: 'Nf3', ...step }] }, true);
+};
+
 /** A game with a name on the laptop, and the phone that has it on show. */
 async function both(): Promise<[Page, Page]> {
   const laptop = await opens(atHome);
@@ -177,6 +187,13 @@ describe('a thread from the laptop', () => {
     const [laptop, phone] = await both();
     expect(sans(named(phone, 'Evening'))).toEqual(['e4']);
     expect(named(phone, 'Evening')).toMatchObject({ id: named(laptop, 'Evening')!.id, color: named(laptop, 'Evening')!.color });
+  });
+
+  test('is not mistaken for the empty thread that the phone began with', async () => {
+    const [, phone] = await both();
+    const colors = all(phone).map((one) => one.color);
+    expect(colors).toHaveLength(2);
+    expect(new Set(colors).size).toBe(2);
   });
 
   test('goes on at the phone, and the laptop has that when somebody looks at it again', async () => {
@@ -241,6 +258,49 @@ describe('a thread from the laptop', () => {
     }
     await wait();
     expect(kept().length).toBe(1);
+  });
+
+  test('goes up when the coach has played out a line on it, and not in the middle of that', async () => {
+    const [laptop] = await both();
+    const before = kept().length;
+    names(laptop, 'Night');
+    laptop.run(({ workspace }) => workspace.change((board) => startShow(board, answer(board.line.moves[0]!.fen))));
+    for (const at of [1, 2]) {
+      await wait();
+      laptop.run(({ workspace }) => workspace.change(goOnOne));
+      expect(named(laptop, 'Night')!.boards[0]!.show).toMatchObject({ at, playing: true });
+    }
+    await wait();
+    expect(kept().length).toBe(before);
+    laptop.run(({ workspace }) => workspace.change(goOnOne));
+    await wait();
+    expect(kept().length).toBe(before + 1);
+    expect(sent('Night').boards[0]).toMatchObject({ show: null });
+  });
+
+  test('shows the line that the coach was playing out, when the page is left in the middle of it', async () => {
+    const [laptop, phone] = await both();
+    hand(laptop);
+    laptop.run(({ workspace }) => workspace.change((board) => goOnOne(startShow(board, answer(board.line.moves[0]!.fen)))));
+    laptop.show('hidden');
+    await wait(100);
+    await comes(phone);
+    expect(named(phone, 'Evening')!.boards[0]!.show).toMatchObject({ at: 1, playing: false });
+  });
+
+  test('has the question of the coach on its board, and not the moves that lead up to it', async () => {
+    const [laptop, phone] = await both();
+    hand(laptop);
+    laptop.run(({ workspace }) =>
+      workspace.change((board) => {
+        const line = lineFrom(board.line.moves[0]!.fen, [{ uci: 'e7e5' }, { uci: 'g1f3' }], 'coach');
+        return { ...board, trial: { line: { ...line, cursor: 0 }, before: null, retryOf: null, judged: null, find: null, lead: 2 } };
+      }),
+    );
+    await wait();
+    await comes(phone);
+    expect(named(phone, 'Evening')!.boards[0]!.trial).toMatchObject({ lead: 2, line: { cursor: 2 } });
+    expect(named(laptop, 'Evening')!.boards[0]!.trial).toMatchObject({ lead: 2, line: { cursor: 0 } });
   });
 
   test('that is too large stays here, and is not sent again until it changes', async () => {
@@ -391,6 +451,35 @@ describe('nothing changes under a hand', () => {
     expect(list(laptop)).toEqual(['Evening']);
   });
 
+  const playThrough = (page: Page) => {
+    hand(page);
+    page.run(({ workspace }) => workspace.change((board) => ({ ...board, line: { ...board.line, cursor: 0 }, runs: true })));
+  };
+
+  test('what plays is played to its end for who began that here last', async () => {
+    const [laptop, phone] = await both();
+    names(phone, 'Night');
+    await wait();
+    playThrough(laptop);
+    await comes(laptop);
+    await wait(30_000);
+    expect(list(laptop)).toEqual(['Evening']);
+    laptop.run(({ workspace }) => workspace.change(goOnOne));
+    laptop.run(({ workspace }) => workspace.change((board) => ({ ...board, runs: false })));
+    await wait();
+    expect(list(laptop)).toEqual(['Night']);
+  });
+
+  test('what plays with nobody there gives way to a hand on another device', async () => {
+    const [laptop, phone] = await both();
+    playThrough(laptop);
+    await wait();
+    names(phone, 'Night');
+    await wait();
+    await comes(laptop);
+    expect(list(laptop)).toEqual(['Night']);
+  });
+
   test('a board that another device has changed does not play by itself', async () => {
     const [laptop, phone] = await both();
     phone.run(({ workspace }) => workspace.change((board) => ({ ...board, line: { ...board.line, cursor: 0 }, runs: true })));
@@ -418,7 +507,7 @@ describe('a thread that is deleted', () => {
     await wait();
     await comes(laptop);
     expect(list(laptop)).toEqual([]);
-    expect(told(laptop)).toBe('Deleted on another device.');
+    expect(told(laptop)).toBe('You deleted "Evening" on another device.');
     await wait();
     expect([...mockServer.rows.values()].map((row) => row.text)).toEqual([null]);
   });
@@ -479,7 +568,7 @@ describe('a thread that is deleted', () => {
     await comes(laptop);
     await wait();
     expect(list(laptop)).toEqual([]);
-    expect(told(laptop)).toBe('Deleted on another device.');
+    expect(told(laptop)).toBe('You deleted "Evening" on another device.');
     await comes(phone);
     expect(list(phone)).toEqual([]);
   });

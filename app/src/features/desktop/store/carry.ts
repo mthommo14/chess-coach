@@ -6,6 +6,8 @@
 import type { KeptThread } from '@/api/types';
 import { INITIAL_CHAT_STATE, type TranscriptItem } from '@/features/chat/chatReducer';
 
+import { nextColor } from '../threads';
+import { isLeading } from './layers';
 import { hold } from './line';
 import type { Board, Carried, Parts, Subject, Thread, Workspace } from './model';
 import { isLeft, isTorn, joined, partsOf, sum, whoseOf, type Place, type Thing } from './parts';
@@ -28,11 +30,17 @@ function toSend(thread: Thread) {
   return { ...kept, boards: kept.boards.map((board) => ({ ...board, subject: withoutPending(board.subject) })), items: kept.items.filter((item) => item.id !== cut) };
 }
 
+/** A board that plays nothing by itself. The moves that lead up to a question of the coach have been played, so the question is on it. */
+function still(board: Board): Board {
+  const { trial } = board;
+  return hold(trial && isLeading(trial) ? { ...board, trial: { ...trial, line: { ...trial.line, cursor: trial.lead } } } : board);
+}
+
 /** A thread as every device reads it, so that two that are the same are written the same. Nothing in it plays by itself. */
 export function sentOf(thread: Thread): ReturnType<typeof toSend> {
   const sent = toSend(thread);
   const read = readThread(JSON.parse(JSON.stringify(sent)))?.thread;
-  return read ? { ...toSend({ ...read, boards: read.boards.map(hold) }), turns: sent.turns } : sent;
+  return read ? { ...toSend({ ...read, boards: read.boards.map(still) }), turns: sent.turns } : sent;
 }
 
 export const partsSent = (sent: ReturnType<typeof sentOf>): Parts => partsOf(sent, SENT);
@@ -46,6 +54,9 @@ export const isAhead = (thread: Thread): boolean => thread.carried?.changed !== 
 /** Whether there is something in it for another device. An answer that is being written goes when it is whole. */
 export const isToSend = (thread: Thread): boolean =>
   isAhead(thread) && thread.chat.turn.status === 'idle' && (thread.carried !== null || !isUntouched({ ...thread, draft: '' }));
+
+/** Whether the coach is playing out a line in it. That is over in a moment, and then the board is as it was. */
+export const isShowing = (thread: Thread): boolean => thread.boards.some((board) => board.show?.playing === true);
 
 /** What the server has of a thread is this now, also for one that was deleted here in the meantime and can come back. */
 function nowThere(space: Workspace, id: string, carried: Carried): Workspace {
@@ -117,6 +128,12 @@ function bothOf(mine: Thread, theirs: Thread, turns: number | null, rev: number,
   };
 }
 
+/** With one more thread. An empty one that has its colour takes another, so that the two can be told apart. */
+function withThread(threads: readonly Thread[], more: Thread): readonly Thread[] {
+  const free = threads.find((thread) => thread.color === more.color && !thread.carried && isUntouched(thread));
+  return [...threads.map((thread) => (thread === free ? { ...thread, color: nextColor([...threads.filter((one) => one !== free), more]) } : thread)), more];
+}
+
 /** Whether a word of the server says anything new about a thread here. */
 export const isNews = (space: Workspace, { id, rev }: KeptThread): boolean => rev > (threadOf(space, id)?.carried?.rev ?? 0);
 
@@ -136,11 +153,11 @@ export function bringIn(space: Workspace, told: KeptThread, now: number, fresh: 
   const read = readThread({ ...told.thread, id: told.id });
   if (!read) return space;
   const at = Math.max(1, now - told.age);
-  const theirs: Thread = { ...read.thread, boards: read.thread.boards.map(hold) };
+  const theirs: Thread = { ...read.thread, boards: read.thread.boards.map(still) };
   const next = mine ? bothOf(mine, theirs, read.turns, told.rev, at) : { ...theirs, changed: at, carried: { rev: told.rev, changed: at, parts: partsSent(sentOf(theirs)) } };
   return {
     ...space,
-    threads: mine ? space.threads.map((thread) => (thread === mine ? next : thread)) : [...space.threads, next],
+    threads: mine ? space.threads.map((thread) => (thread === mine ? next : thread)) : withThread(space.threads, next),
     closed: space.closed.filter((thread) => thread.id !== told.id),
     visits: Math.max(space.visits, next.used),
   };

@@ -8,10 +8,11 @@ import type { KeptThread } from '@/api/types';
 import { localId } from '@/lib/ids';
 
 import { restoreWords } from '../coach/turns';
-import { asNew, bringIn, changedAt, isAhead, isDeletedThere, isKeptThere, isNews, isToSend, partsSent, sentOf, withoutTwins } from '../store/carry';
+import { asNew, bringIn, changedAt, isAhead, isDeletedThere, isKeptThere, isNews, isShowing, isToSend, partsSent, sentOf, withoutTwins } from '../store/carry';
 import { goingOf } from '../store/going';
 import { atRest } from '../store/hands';
 import type { Board, Parts, Thread, Workspace } from '../store/model';
+import { cut, titleOf } from '../store/names';
 import { reopenThread, threadOf } from '../store/threads';
 import { newId, workspace } from '../store/workspace';
 import { showToast } from '../toast';
@@ -34,8 +35,8 @@ const NEWEST = 2 ** 31 - 1;
 let player: string | null | undefined;
 /** The number of the newest change that this window has taken in. The one that is written down is for the next page. */
 let since: number | null = 0;
-/** Threads whose newer state waits for the hands to rest. */
-const held = new Set<string>();
+/** Threads whose newer state waits for the hands to rest, with the time a hand elsewhere made it. */
+const held = new Map<string, number>();
 /** Threads that the server does not take, by the change it did not take: too large, or too many. */
 const refused = new Map<string, number>();
 /** Threads that are on their way, by the change that is. */
@@ -62,25 +63,29 @@ function isSomebody(): boolean {
 
 // ---------- hands off ----------
 
-const goesOn = (board: Board): boolean => goingOf(board, 'normal') !== null || (board.subject.kind === 'play' && (board.subject.clock?.since ?? null) !== null);
+const isTimed = ({ subject }: Board): boolean => subject.kind === 'play' && (subject.clock?.since ?? null) !== null;
 
-/** Whether somebody is in the middle of it: a hand on the board, something that plays, an answer that is being written or read. */
-function isInUse(thread: Thread): boolean {
+/**
+ * Whether somebody is in the middle of it: a hand on the board, a clock that runs, an answer that is being written or
+ * read, or something that plays. Who has had a hand on it elsewhere since, at `elsewhere`, is not here to watch that play.
+ */
+function isInUse(thread: Thread, elsewhere = 0): boolean {
   if (thread.chat.turn.status !== 'idle' || thread.words === 'reading') return true;
   const { active, library } = workspace.get();
   if (thread.id !== active || library !== null || document.visibilityState === 'hidden') return false;
-  return !atRest() || goesOn(workspace.onShow());
+  const board = workspace.onShow();
+  return !atRest() || isTimed(board) || (goingOf(board, 'normal') !== null && changedAt(thread) >= elsewhere);
 }
 
 const isHeld = (id: string): boolean => {
   const thread = held.has(id) ? workspace.thread(id) : null;
-  return thread !== null && isInUse(thread);
+  return thread !== null && isInUse(thread, held.get(id));
 };
 
 /** Takes in what waited, as soon as nobody is in the middle of it any more. */
 function lookAgain() {
   clearTimeout(looking);
-  looking = setTimeout(() => ([...held].some(isHeld) ? lookAgain() : void comeIn()), LOOK_MS);
+  looking = setTimeout(() => ([...held.keys()].some(isHeld) ? lookAgain() : void comeIn()), LOOK_MS);
 }
 
 // ---------- what comes in ----------
@@ -101,18 +106,19 @@ function bringBack({ id, chat }: Thread) {
 function take(told: readonly KeptThread[]): KeptThread | undefined {
   const before = workspace.get();
   const { gone } = workspace.heard();
+  const handAt = ({ age }: KeptThread) => Date.now() - age;
   const waits = told.filter((one) => {
     const mine = threadOf(before, one.id);
-    return mine !== null && isNews(before, one) && isInUse(mine);
+    return mine !== null && isNews(before, one) && isInUse(mine, handAt(one));
   });
   for (const { id } of told) held.delete(id);
-  for (const { id } of waits) held.add(id);
+  for (const one of waits) held.set(one.id, handAt(one));
   let twins: readonly string[] = [];
   workspace.bring((space) => {
     const now = told.filter((one) => !waits.includes(one) && !gone.includes(one.id));
     const next = now.reduce<Workspace>((so, one) => bringIn(so, one, Date.now(), { thread: localId('t'), board: newId() }), space);
     if (next === space) return space;
-    const one = withoutTwins(next, isInUse);
+    const one = withoutTwins(next, (thread) => isInUse(thread));
     twins = one.gone;
     return one.space;
   });
@@ -120,7 +126,7 @@ function take(told: readonly KeptThread[]): KeptThread | undefined {
   const { closed } = workspace.get();
   // One that is only in the list goes without a word, as it would in another window.
   const missed = before.threads.find((thread) => (thread.id === before.active || isAhead(thread)) && workspace.thread(thread.id) === null && closed.some((one) => one.id === thread.id));
-  if (missed) showToast('Deleted on another device.', { action: { label: 'Undo', run: () => bringBack(missed) } });
+  if (missed) showToast(`You deleted "${cut(titleOf(missed))}" on another device.`, { action: { label: 'Undo', run: () => bringBack(missed) } });
   if (waits.length > 0) lookAgain();
   return waits[0];
 }
@@ -167,14 +173,15 @@ function tryAgain(error: unknown) {
 // ---------- what goes up ----------
 
 const isSame = (one: Parts, other: Parts): boolean => JSON.stringify(one) === JSON.stringify(other);
-const isDue = (thread: Thread): boolean => isToSend(thread) && refused.get(thread.id) !== thread.changed && !isHeld(thread.id);
+/** Whether it has to go up now. While the coach plays out a line it waits for the end of that, except when the page is left. */
+const isDue = (thread: Thread, last: boolean): boolean => isToSend(thread) && (last || !isShowing(thread)) && refused.get(thread.id) !== thread.changed && !isHeld(thread.id);
 
 /** Sends a thread as it is now, put together with what another device has made of it when there is such a thing. */
 async function send(id: string, last = false) {
   const who = player;
   for (let tries = 0; tries < TRIES; tries += 1) {
     const thread = workspace.thread(id);
-    if (!thread || !isDue(thread) || going.get(id) === thread.changed) return;
+    if (!thread || !isDue(thread, last) || going.get(id) === thread.changed) return;
     const { changed, carried } = thread;
     const sent = sentOf(thread);
     const parts = partsSent(sent);
@@ -250,7 +257,7 @@ function goUpNow() {
   if (!isSomebody()) return;
   let room = LAST_WORDS;
   for (const id of workspace.heard().gone) drop(id, true).catch(() => undefined);
-  for (const thread of workspace.get().threads.filter(isDue)) {
+  for (const thread of workspace.get().threads.filter((one) => isDue(one, true))) {
     room -= new TextEncoder().encode(JSON.stringify(sentOf(thread))).length;
     send(thread.id, room > 0).catch(() => undefined);
   }
@@ -262,7 +269,7 @@ export function carryOn(): () => void {
   const leave = workspace.subscribe(() => {
     if (chosenPlayer() !== player) return void comeIn();
     const { threads } = workspace.get();
-    if (threads !== before && (threads.length !== before.length || threads.some(isDue))) goUpSoon();
+    if (threads !== before && (threads.length !== before.length || threads.some((thread) => isDue(thread, false)))) goUpSoon();
     before = threads;
   });
   const hidden = () => {
