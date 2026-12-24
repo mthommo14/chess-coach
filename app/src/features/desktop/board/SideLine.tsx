@@ -38,7 +38,7 @@ function Taken({ side, start, now }: { readonly side: Color; readonly start: str
     <>
       <span className="taken" aria-hidden>
         {taken.map((code, index) => (
-          <img key={index} className={index > 0 && taken[index - 1] !== code ? 'apart' : undefined} src={pieceUrl(pieces, code)} alt="" draggable={false} />
+          <img key={index} className={index > 0 && taken[index - 1] !== code ? 'next-kind' : undefined} src={pieceUrl(pieces, code)} alt="" draggable={false} />
         ))}
       </span>
       <span className="ahead" aria-hidden>{ahead > 0 ? `+${ahead}` : ''}</span>

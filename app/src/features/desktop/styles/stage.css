@@ -686,7 +686,7 @@
   height: 18px;
   margin-left: -7px;
 }
-.taken > img:is(:first-child, .apart) {
+.taken > img:is(:first-child, .next-kind) {
   margin-left: 0;
 }
 .ahead {
