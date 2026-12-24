@@ -115,6 +115,19 @@ test('what led to a set stands before it, and not after the puzzles that are ove
   expect(order([{ ...why, begins: 'another' }])).toEqual(['why', 'ten minutes', 'opens', 'clue', 'thanks']);
 });
 
+test('what is said of a board that was pasted stands under what was said before it came', () => {
+  const said = (id: string, start_fen: string | null, ...moves: readonly string[]) => ({ kind: 'user', id, text: id, createdAt: '', board: start_fen && { fen: start_fen, start_fen, moves: moves.map((uci) => ({ uci })) } }) as unknown as TranscriptItem;
+  const order = (items: readonly TranscriptItem[], board: Told['board']) => entriesOf(items, [{ id: 'here', spot: null, parts: [], board }]).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id));
+  const position = { start: 'pasted', first: null };
+  const answer = { ...item([text('So.')]), id: 'answer' };
+  expect(order([said('teach me', null)], position)).toEqual(['teach me', 'here']);
+  expect(order([said('before', 'start'), answer, said('about it', 'pasted'), said('and then', 'pasted', 'a7a8q')], position)).toEqual(['before', 'answer', 'here', 'about it', 'and then']);
+  // It was there before anything was asked, and what nobody asked for changes nothing about that.
+  expect(order([answer, said('about it', 'pasted')], position)).toEqual(['here', 'answer', 'about it']);
+  // Two games begin with the same position.
+  expect(order([said('before', 'start'), said('about it', 'start', 'd2d4')], { start: 'start', first: 'd2d4' })).toEqual(['before', 'here', 'about it']);
+});
+
 test('a word on a puzzle stands under what was said of it, and the news under both', () => {
   const over: Told = { id: 'p0', spot: { kind: 'ply', ply: 0, fen: 'fen0', flip: false }, parts: [] };
   const news = { kind: 'notice', id: 'news' } as unknown as TranscriptItem;

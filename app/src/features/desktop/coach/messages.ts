@@ -41,6 +41,8 @@ export interface Told extends Row {
   readonly ended?: string;
   /** The set it begins. What led to the set, up to the answer that made it, stands before it. */
   readonly begins?: string;
+  /** The board it begins: its first position, and its first move where it came with moves. What was asked before that board came stands before it. */
+  readonly board?: { readonly start: string; readonly first: string | null };
 }
 
 export type Entry =
@@ -152,13 +154,14 @@ function placeOf({ board }: UserItem | AssistantItem, told: readonly Told[]): nu
 /**
  * The whole talk in order. What the app says about the moves of a game stands in the order of the game, and a question
  * with its answer after the move it was about, so it reads the same after a reload. How it stands now comes last, and what
- * a wrong try runs into, or how a game ended, comes before whatever was said after it.
+ * a wrong try runs into, or how a game ended, comes before whatever was said after it. What was said before the board came
+ * stays over what is said of it.
  */
 export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[], stands: Told | null = null): readonly Entry[] {
   const after: Entry[][] = told.map(() => []);
   const rest: Entry[] = [];
-  const set = told[0]?.begins;
-  const led = set === undefined ? 0 : items.findLastIndex((item) => made(item, set)) + 1;
+  const { begins: set, board } = told[0] ?? {};
+  const led = set !== undefined ? items.findLastIndex((item) => made(item, set)) + 1 : board ? cameAt(items, board) : 0;
   let place = told.length - 1;
   let asked = false;
   const news = new Set<TranscriptItem>();
@@ -195,6 +198,13 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
 
 /** Whether the set was made or opened in this answer. */
 const made = (item: TranscriptItem, set: string): boolean => item.kind === 'assistant' && item.parts.some((part) => part.kind === 'puzzle_set' && part.set.id === set);
+
+/** Before which of them a board came: the first question about it, or none yet. Without a question about something else it was there from the start. */
+function cameAt(items: readonly TranscriptItem[], { start, first }: NonNullable<Told['board']>): number {
+  const about = items.findIndex((item) => item.kind === 'user' && item.board?.start_fen === start && (first === null || item.board.moves[0]?.uci === first));
+  const at = about === -1 ? items.length : about;
+  return items.slice(0, at).some((item) => item.kind === 'user') ? at : 0;
+}
 
 /** Whether it was said once that wrong try had been made, or that game was over. */
 function isAfter(item: TranscriptItem, { tried, ended }: Told): boolean {

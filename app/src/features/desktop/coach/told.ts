@@ -189,7 +189,13 @@ export function toldOf(board: Board, known: Known, items: readonly TranscriptIte
     case 'ai': return aboutAiGame(board, ai);
     case 'note': return row(note && note.about);
     // Nobody is asked where to start once something has been said.
-    case 'play': return wasSetUp(items) || (items.length > 0 && !hasBegun(board) && subject.label === null) ? [] : row(aboutPlay(board, subject, strength));
+    case 'play': {
+      if (wasSetUp(items) || (items.length > 0 && !hasBegun(board) && subject.label === null)) return [];
+      const { start, moves } = board.line;
+      // The moves of a game that was pasted came with it.
+      const came = { start, first: board.opponent === null && board.name !== null ? (moves[0]?.uci ?? null) : null };
+      return row(aboutPlay(board, subject, strength)).map((one) => ({ ...one, board: came }));
+    }
     // A lesson on the board speaks in the conversation itself, step by step.
     case 'walk': return [];
   }
