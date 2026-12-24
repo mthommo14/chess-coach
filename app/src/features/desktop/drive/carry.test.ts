@@ -1,0 +1,645 @@
+/** The same threads on a laptop and on a phone, with one server between them. Each device is a browser of its own. */
+import type * as ClientModule from '@/api/client';
+import type { KeptThread } from '@/api/types';
+import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
+
+import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
+
+import type * as HandsModule from '../store/hands';
+import type { Thread } from '../store/model';
+import type * as MovesModule from '../store/moves';
+import type * as SubjectsModule from '../store/subjects';
+import type * as ThreadsModule from '../store/threads';
+import type * as WorkspaceModule from '../store/workspace';
+import type * as ToastModule from '../toast';
+import type * as ActionsModule from './actions';
+import type * as CarryModule from './carry';
+
+/** What `threads_api.py` does, with a moment on the way. An answer comes to the window that asked. */
+class MockServer {
+  rows = new Map<string, { rev: number; at: number; text: string | null }>();
+  asked: string[] = [];
+  away = false;
+  /** No thread of more characters than this. */
+  largest = Number.POSITIVE_INFINITY;
+  restored: string[] = [];
+  chats: object[] = [];
+
+  private newest = () => Math.max(0, ...[...this.rows.values()].map((row) => row.rev));
+  private told = (id: string): KeptThread => {
+    const { rev, at, text } = this.rows.get(id)!;
+    return { id, rev, age: Date.now() - at, thread: text === null ? null : (JSON.parse(text) as KeptThread['thread']) };
+  };
+  private write(id: string, text: string | null, at: number) {
+    const rev = this.newest() + 1;
+    this.rows.set(id, { rev, at, text });
+    return rev;
+  }
+
+  api(ApiError: typeof ClientModule.ApiError) {
+    const answer = <T,>(name: string, what: () => T) =>
+      new Promise<T>((resolve, reject) => {
+        this.asked.push(name);
+        setTimeout(() => {
+          try {
+            if (this.away) throw new ApiError('unavailable', 'away', null);
+            resolve(what());
+          } catch (error) {
+            reject(error as Error);
+          }
+        }, 20);
+      });
+    return {
+      threads: (since: number) =>
+        answer('threads', () => {
+          const threads = [...this.rows].filter(([, row]) => row.rev > since && (since > 0 || row.text !== null)).sort(([, a], [, b]) => a.rev - b.rev);
+          return { threads: threads.map(([id]) => this.told(id)), rev: this.newest(), more: false };
+        }),
+      keepThread: (id: string, { rev, age, thread }: { rev: number; age: number; thread: object }) => {
+        const text = JSON.stringify(thread);
+        return answer(`keep ${id}`, () => {
+          if (text.length > this.largest) throw new ApiError('bad_request', 'too large', 400);
+          const row = this.rows.get(id);
+          if (row && row.rev !== rev) return { rev: row.rev, theirs: this.told(id) };
+          return { rev: this.write(id, text, Date.now() - age), theirs: null };
+        });
+      },
+      dropThread: (id: string) =>
+        answer(`drop ${id}`, () => {
+          if (!this.rows.has(id)) throw new ApiError('not_found', 'never there', 404);
+          return { rev: this.write(id, null, Date.now()) };
+        }),
+      chats: () => answer('chats', () => ({ chats: this.chats, next: null })),
+      chat: () => answer('chat', () => []),
+      changeChat: () => answer('change', () => ({})),
+      deleteChat: () => answer('delete', () => ({ ok: true })),
+      restoreChat: (id: string) => answer('restore', () => this.restored.push(id)),
+      interrupt: () => answer('interrupt', () => ({ ok: true })),
+    };
+  }
+}
+
+let mockServer: MockServer;
+jest.mock('@/api/client', () => {
+  const actual = jest.requireActual<typeof ClientModule>('@/api/client');
+  return { ...actual, api: mockServer.api(actual.ApiError) };
+});
+
+const load = () => ({
+  ...jest.requireActual<typeof WorkspaceModule>('../store/workspace'),
+  ...jest.requireActual<typeof CarryModule>('./carry'),
+  threads: jest.requireActual<typeof ThreadsModule>('../store/threads'),
+  subjects: jest.requireActual<typeof SubjectsModule>('../store/subjects'),
+  move: jest.requireActual<typeof MovesModule>('../store/moves').move,
+  actions: jest.requireActual<typeof ActionsModule>('./actions'),
+  hands: jest.requireActual<typeof HandsModule>('../store/hands'),
+  toast: jest.requireActual<typeof ToastModule>('../toast'),
+});
+type Page = FakeWindow<ReturnType<typeof load>>;
+
+// The first window compiles the whole app, which is not the time of the test that opens it.
+beforeAll(() => {
+  mockServer = new MockServer();
+  jest.isolateModules(load);
+}, 60_000);
+
+let [atHome, onPhone] = [undefined, undefined] as unknown as [FakeBrowser, FakeBrowser];
+beforeEach(() => {
+  jest.useFakeTimers({ now: Date.parse('2026-12-24T00:00:00Z') });
+  mockServer = new MockServer();
+  [atHome, onPhone] = [new FakeBrowser(), new FakeBrowser()];
+});
+afterEach(() => {
+  onPhone.end();
+  atHome.end();
+  jest.useRealTimers();
+});
+
+const wait = (ms = 5000) => jest.advanceTimersByTimeAsync(ms);
+/** The page as it opens, and as it comes back into sight. */
+const opens = async (browser: FakeBrowser): Promise<Page> => {
+  const page = browser.open(load);
+  page.run(({ carryOn, comeIn }) => {
+    carryOn();
+    void comeIn();
+  });
+  await wait(100);
+  return page;
+};
+const comes = async (page: Page) => {
+  page.show('visible');
+  void page.run(({ comeIn }) => comeIn());
+  await wait(100);
+};
+const hand = (page: Page) => {
+  page.tell('pointerdown');
+  page.tell('pointerup');
+};
+const plays = (page: Page, uci: string) => {
+  hand(page);
+  page.run(({ workspace, move }) => workspace.change((board) => move({ ...board, opponent: null }, uci, Date.now())));
+};
+const starts = (page: Page) => {
+  hand(page);
+  page.run(({ actions }) => actions.newThread());
+};
+const names = (page: Page, name: string) => {
+  hand(page);
+  page.run(({ actions, workspace }) => actions.renameThread(workspace.active().id, name));
+};
+const goes = (page: Page, name: string) => page.run(({ actions, workspace }) => actions.openThread(workspace.get().threads.find((one) => one.name === name)!.id));
+const deletes = (page: Page, name: string) => {
+  hand(page);
+  page.run(({ actions, workspace }) => actions.deleteThread(workspace.get().threads.find((one) => one.name === name)!.id));
+};
+const undoes = (page: Page) => page.run(({ toast }) => toast.pressToast());
+const told = (page: Page) => page.run(({ toast }) => toast.toastNow()?.text ?? null);
+const all = (page: Page) => page.run(({ workspace }) => workspace.get().threads);
+const named = (page: Page, name: string) => all(page).find((one) => one.name === name) ?? null;
+const sans = (thread: Thread | null, board = 0) => thread?.boards[board]?.line.moves.map((one) => one.san) ?? null;
+const list = (page: Page) => all(page).flatMap((one) => one.name ?? []);
+const kept = () => mockServer.asked.filter((what) => what.startsWith('keep'));
+
+/** A game with a name on the laptop, and the phone that has it on show. */
+async function both(): Promise<[Page, Page]> {
+  const laptop = await opens(atHome);
+  plays(laptop, 'e2e4');
+  names(laptop, 'Evening');
+  await wait();
+  const phone = await opens(onPhone);
+  goes(phone, 'Evening');
+  await wait();
+  return [laptop, phone];
+}
+
+describe('a thread from the laptop', () => {
+  test('is on the phone, with its boards, its name and its colour', async () => {
+    const [laptop, phone] = await both();
+    expect(sans(named(phone, 'Evening'))).toEqual(['e4']);
+    expect(named(phone, 'Evening')).toMatchObject({ id: named(laptop, 'Evening')!.id, color: named(laptop, 'Evening')!.color });
+  });
+
+  test('goes on at the phone, and the laptop has that when somebody looks at it again', async () => {
+    const [laptop, phone] = await both();
+    laptop.show('hidden');
+    plays(phone, 'e7e5');
+    names(phone, 'At the bus stop');
+    await wait();
+    expect(sans(named(laptop, 'Evening'))).toEqual(['e4']);
+    await comes(laptop);
+    expect(sans(named(laptop, 'At the bus stop'))).toEqual(['e4', 'e5']);
+    expect(list(laptop)).toEqual(['At the bus stop']);
+  });
+
+  test('is there again after the page was closed, and nothing is sent that is known', async () => {
+    const [laptop] = await both();
+    laptop.close();
+    const before = kept().length;
+    const again = await opens(atHome);
+    await wait();
+    expect(list(again)).toEqual(['Evening']);
+    expect(kept().length).toBe(before);
+  });
+
+  test('leaves what is being typed where it is typed', async () => {
+    const [laptop, phone] = await both();
+    const types = (page: Page, draft: string) => page.run(({ workspace }) => workspace.changeThread((now) => ({ ...now, draft })));
+    const before = kept().length;
+    types(laptop, 'half a question');
+    await wait();
+    expect(kept().length).toBe(before);
+    types(phone, 'another');
+    plays(phone, 'e7e5');
+    await wait();
+    expect([...mockServer.rows.values()].some((row) => row.text?.includes('half a question') || row.text?.includes('another'))).toBe(false);
+    await comes(laptop);
+    expect(named(laptop, 'Evening')).toMatchObject({ draft: 'half a question' });
+    expect(sans(named(laptop, 'Evening'))).toEqual(['e4', 'e5']);
+  });
+
+  test('is not sent while nothing has happened in it', async () => {
+    const laptop = await opens(atHome);
+    laptop.run(({ workspace }) => workspace.changeThread((now) => ({ ...now, draft: 'hm' })));
+    await wait();
+    expect(kept()).toEqual([]);
+  });
+
+  test('goes up at once when the page is left', async () => {
+    const laptop = await opens(atHome);
+    plays(laptop, 'e2e4');
+    laptop.show('hidden');
+    laptop.close();
+    await wait(50);
+    expect(mockServer.rows.size).toBe(1);
+  });
+
+  test('goes up between the moves of a long game, and not with each of them', async () => {
+    const laptop = await opens(atHome);
+    for (const uci of ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', 'a7a6', 'b5a4', 'g8f6']) {
+      plays(laptop, uci);
+      await wait(500);
+    }
+    await wait();
+    expect(kept().length).toBe(1);
+  });
+
+  test('that is too large stays here, and is not sent again until it changes', async () => {
+    mockServer.largest = 100;
+    const laptop = await opens(atHome);
+    plays(laptop, 'e2e4');
+    names(laptop, 'Long');
+    await wait();
+    starts(laptop);
+    await wait();
+    expect(kept().length).toBe(1);
+    mockServer.largest = Number.POSITIVE_INFINITY;
+    goes(laptop, 'Long');
+    plays(laptop, 'e7e5');
+    await wait();
+    expect(mockServer.rows.size).toBe(1);
+  });
+});
+
+describe('what both have changed', () => {
+  test('is put together, board by board', async () => {
+    const [laptop, phone] = await both();
+    names(laptop, 'Named at home');
+    await wait();
+    hand(phone);
+    phone.run(({ actions }) => actions.addBoard('start'));
+    plays(phone, 'd2d4');
+    await wait();
+    const thread = named(phone, 'Named at home')!;
+    expect([sans(thread, 0), sans(thread, 1)]).toEqual([['e4'], ['d4']]);
+    await comes(laptop);
+    expect([sans(named(laptop, 'Named at home'), 0), sans(named(laptop, 'Named at home'), 1)]).toEqual([['e4'], ['d4']]);
+    expect(kept().length).toBeLessThan(8);
+  });
+
+  test('on one board is as on the device that a hand was at last, whichever is heard first', async () => {
+    const [laptop, phone] = await both();
+    mockServer.away = true;
+    plays(laptop, 'c7c5');
+    await wait(10_000);
+    plays(phone, 'e7e5');
+    await wait(10_000);
+    mockServer.away = false;
+    // The later one goes up first, and the earlier one does not write over it.
+    await comes(phone);
+    await wait();
+    await comes(laptop);
+    await wait();
+    await comes(phone);
+    expect(sans(named(laptop, 'Evening'))).toEqual(['e4', 'e5']);
+    expect(sans(named(phone, 'Evening'))).toEqual(['e4', 'e5']);
+  });
+
+  test('never by itself: a page that nobody is at does not count as the newer one', async () => {
+    const [laptop, phone] = await both();
+    plays(phone, 'e7e5');
+    await wait(60_000);
+    // Something arrives at the laptop, long after the move on the phone.
+    laptop.run(({ workspace }) => workspace.change((board) => ({ ...board, orientation: 'black' })));
+    await wait();
+    expect(sans(named(laptop, 'Evening'))).toEqual(['e4', 'e5']);
+    expect(sans(named(phone, 'Evening'))).toEqual(['e4', 'e5']);
+  });
+
+  test('without the server is all there when it is back', async () => {
+    const [laptop, phone] = await both();
+    mockServer.away = true;
+    plays(laptop, 'e7e5');
+    starts(laptop);
+    plays(laptop, 'd2d4');
+    names(laptop, 'Offline');
+    await wait();
+    laptop.close();
+    const again = await opens(atHome);
+    await wait();
+    expect(list(again).sort()).toEqual(['Evening', 'Offline']);
+    mockServer.away = false;
+    await comes(again);
+    await wait();
+    await comes(phone);
+    expect(list(phone).sort()).toEqual(['Evening', 'Offline']);
+    expect(sans(named(phone, 'Evening'))).toEqual(['e4', 'e5']);
+  });
+
+  test('and said: both remarks stand there, and what waits to be sent stays with whoever wrote it', async () => {
+    const [laptop, phone] = await both();
+    const says = (page: Page, id: string, cut = false) =>
+      page.run(({ workspace }) =>
+        workspace.changeThread((now) => ({
+          ...now,
+          asked: 'Why?',
+          words: 'kept',
+          cut: cut ? id : null,
+          chat: { ...INITIAL_CHAT_STATE, sessionId: 's1', items: [...now.chat.items, { kind: 'user', id, text: id, createdAt: '2026-12-24T00:00:00Z', local: 1 }] },
+        })),
+      );
+    says(laptop, 'at home');
+    says(phone, 'on the way');
+    says(phone, 'unsent', true);
+    await wait();
+    await comes(laptop);
+    await comes(phone);
+    expect(named(laptop, 'Evening')!.chat.items.map((item) => item.id).sort()).toEqual(['at home', 'on the way']);
+    expect(named(phone, 'Evening')!.chat.items.map((item) => item.id).sort()).toEqual(['at home', 'on the way', 'unsent']);
+    expect(named(phone, 'Evening')).toMatchObject({ cut: 'unsent' });
+  });
+});
+
+describe('nothing changes under a hand', () => {
+  test('the thread that somebody is at takes the newer state when the hands rest', async () => {
+    const [laptop, phone] = await both();
+    plays(phone, 'e7e5');
+    await wait();
+    laptop.tell('pointerdown');
+    void laptop.run(({ comeIn }) => comeIn());
+    await wait(60_000);
+    expect(sans(named(laptop, 'Evening'))).toEqual(['e4']);
+    laptop.tell('pointerup');
+    await wait(1000);
+    expect(sans(named(laptop, 'Evening'))).toEqual(['e4']);
+    await wait(2000);
+    expect(sans(named(laptop, 'Evening'))).toEqual(['e4', 'e5']);
+  });
+
+  test('the other threads need not wait for it', async () => {
+    const [laptop, phone] = await both();
+    plays(phone, 'e7e5');
+    starts(phone);
+    plays(phone, 'd2d4');
+    names(phone, 'New');
+    await wait();
+    laptop.tell('pointerdown');
+    void laptop.run(({ comeIn }) => comeIn());
+    await wait(100);
+    expect(list(laptop)).toEqual(['Evening', 'New']);
+    expect(sans(named(laptop, 'Evening'))).toEqual(['e4']);
+  });
+
+  test('a clock that runs is not taken away from who is thinking', async () => {
+    const [laptop, phone] = await both();
+    laptop.run(({ workspace }) =>
+      workspace.change((board) => (board.subject.kind === 'play' ? { ...board, subject: { ...board.subject, clock: { base: 1000, add: 0, white: 1000, black: 1000, since: 1 } } } : board)),
+    );
+    names(phone, 'Later');
+    await wait();
+    await comes(laptop);
+    await wait(30_000);
+    expect(list(laptop)).toEqual(['Evening']);
+  });
+
+  test('a board that another device has changed does not play by itself', async () => {
+    const [laptop, phone] = await both();
+    phone.run(({ workspace }) => workspace.change((board) => ({ ...board, line: { ...board.line, cursor: 0 }, runs: true })));
+    phone.show('hidden');
+    await wait(100);
+    await comes(laptop);
+    expect(named(laptop, 'Evening')!.boards[0]).toMatchObject({ runs: false, line: { cursor: 0 } });
+  });
+
+  test('somebody who sits down at a page that was open all the while gets the newer state before the first press', async () => {
+    const [laptop, phone] = await both();
+    plays(phone, 'e7e5');
+    await wait(120_000);
+    laptop.run(({ comeIn, hands }) => hands.onReturn(() => void comeIn()));
+    laptop.tell('pointermove', { buttons: 0 });
+    await wait(100);
+    expect(sans(named(laptop, 'Evening'))).toEqual(['e4', 'e5']);
+  });
+});
+
+describe('a thread that is deleted', () => {
+  test('goes from every device, and with a word from the one that has it on show', async () => {
+    const [laptop, phone] = await both();
+    deletes(phone, 'Evening');
+    await wait();
+    await comes(laptop);
+    expect(list(laptop)).toEqual([]);
+    expect(told(laptop)).toBe('Deleted on another device.');
+    await wait();
+    expect([...mockServer.rows.values()].map((row) => row.text)).toEqual([null]);
+  });
+
+  test('comes back everywhere with Undo, before the server has heard of it and after', async () => {
+    const [laptop, phone] = await both();
+    deletes(phone, 'Evening');
+    undoes(phone);
+    await wait();
+    expect(mockServer.asked.some((what) => what.startsWith('drop'))).toBe(false);
+    deletes(phone, 'Evening');
+    await wait();
+    await comes(laptop);
+    expect(list(laptop)).toEqual([]);
+    undoes(phone);
+    await wait();
+    await comes(laptop);
+    expect([list(phone), list(laptop)]).toEqual([['Evening'], ['Evening']]);
+    expect(sans(named(laptop, 'Evening'))).toEqual(['e4']);
+  });
+
+  test('comes back everywhere with Undo on the other device, with its conversation', async () => {
+    const [laptop, phone] = await both();
+    for (const page of [laptop, phone]) page.run(({ workspace }) => workspace.changeThread((now) => ({ ...now, asked: 'Why?', chat: { ...now.chat, sessionId: 's1' } })));
+    await wait();
+    deletes(phone, 'Evening');
+    await wait();
+    await comes(laptop);
+    undoes(laptop);
+    await wait();
+    await comes(phone);
+    expect(mockServer.restored).toEqual(['s1']);
+    expect([list(phone), list(laptop)]).toEqual([['Evening'], ['Evening']]);
+  });
+
+  test('without the server goes when it is back, also from the next page', async () => {
+    const [laptop, phone] = await both();
+    mockServer.away = true;
+    deletes(laptop, 'Evening');
+    await wait();
+    laptop.close();
+    mockServer.away = false;
+    const again = await opens(atHome);
+    expect(list(again)).toEqual([]);
+    await wait();
+    await comes(phone);
+    expect(list(phone)).toEqual([]);
+  });
+
+  test('does not come back because somebody has gone on with it elsewhere', async () => {
+    const [laptop, phone] = await both();
+    mockServer.away = true;
+    plays(laptop, 'e7e5');
+    await wait();
+    mockServer.away = false;
+    deletes(phone, 'Evening');
+    await wait();
+    await comes(laptop);
+    await wait();
+    expect(list(laptop)).toEqual([]);
+    expect(told(laptop)).toBe('Deleted on another device.');
+    await comes(phone);
+    expect(list(phone)).toEqual([]);
+  });
+
+  test('while it is on its way for the first time is deleted there too', async () => {
+    const laptop = await opens(atHome);
+    plays(laptop, 'e2e4');
+    names(laptop, 'Brief');
+    await wait(2010);
+    expect(kept().length).toBe(1);
+    deletes(laptop, 'Brief');
+    await wait();
+    expect([...mockServer.rows.values()].map((row) => row.text)).toEqual([null]);
+  });
+});
+
+describe('one conversation', () => {
+  const CHAT = { session_id: 's1', name: 'Morphy', color: 'teal', message: 'Why?', board: null, about: null, used_at: '2026-12-23T00:00:00Z', started_at: '2026-12-23T00:00:00Z' };
+  const opensChat = (page: Page) =>
+    page.run(({ workspace, actions }) => {
+      workspace.update((space) => ({ ...space, known: [CHAT] as never }));
+      actions.openThread('s1');
+    });
+
+  test('that two devices open for the first time is one thread on both', async () => {
+    const [laptop, phone] = [await opens(atHome), await opens(onPhone)];
+    opensChat(laptop);
+    opensChat(phone);
+    plays(phone, 'e2e4');
+    await wait();
+    await comes(laptop);
+    await comes(phone);
+    for (const page of [laptop, phone]) expect(all(page).filter((one) => one.chat.sessionId === 's1')).toHaveLength(1);
+    expect(sans(named(laptop, 'Morphy'))).toEqual(['e4']);
+    expect(named(laptop, 'Morphy')!.boards).toHaveLength(1);
+  });
+
+  test('that two devices have had a thread for all along is one of the two, with the boards of both', async () => {
+    const [laptop, phone] = [await opens(atHome), await opens(onPhone)];
+    mockServer.away = true;
+    for (const [page, id, uci] of [
+      [laptop, 't-b', 'e2e4'],
+      [phone, 't-a', 'd2d4'],
+    ] as const) {
+      page.run(({ workspace, threads, newId }) => workspace.update((space) => threads.addThread(space, threads.makeThread(id, 'teal', [{ ...space.threads[0]!.boards[0]!, id: newId() }], { name: 'Old' }), Date.now())));
+      plays(page, uci);
+      page.run(({ workspace }) => workspace.changeThread((now) => ({ ...now, chat: { ...now.chat, sessionId: 's1' } })));
+    }
+    await wait();
+    mockServer.away = false;
+    for (const page of [laptop, phone, laptop, phone, laptop]) {
+      await comes(page);
+      await wait();
+    }
+    for (const page of [laptop, phone]) {
+      const threads = all(page).filter((one) => one.chat.sessionId === 's1');
+      expect(threads).toHaveLength(1);
+      expect(threads[0]!.boards.map((_, at) => sans(threads[0]!, at)).sort()).toEqual([['d4'], ['e4']]);
+    }
+    expect([...mockServer.rows.values()].filter((row) => row.text !== null)).toHaveLength(1);
+  });
+});
+
+describe('who it is about', () => {
+  test('nobody yet: a first visit sends nothing, and what was done in it is the new player’s at its end', async () => {
+    const laptop = await opens(atHome);
+    laptop.run(({ workspace }) => workspace.openAs('new'));
+    plays(laptop, 'e2e4');
+    await wait();
+    expect(mockServer.asked.filter((what) => what !== 'threads')).toEqual([]);
+    laptop.run(({ workspace }) => workspace.handTo('example_player'));
+    await wait();
+    expect(mockServer.rows.size).toBe(1);
+  });
+
+  test('a fresh start does not bring back what could not be drawn', async () => {
+    const [laptop, phone] = await both();
+    laptop.run(({ workspace }) => workspace.startFresh());
+    laptop.close();
+    const fresh = await opens(atHome);
+    expect(list(fresh)).toEqual([]);
+    starts(phone);
+    plays(phone, 'd2d4');
+    names(phone, 'After');
+    await wait();
+    await comes(fresh);
+    expect(list(fresh)).toEqual(['After']);
+  });
+
+  test('a server that has lost its threads gets them again, once', async () => {
+    const [laptop, phone] = await both();
+    starts(laptop);
+    plays(laptop, 'd2d4');
+    names(laptop, 'Second');
+    await wait();
+    await comes(phone);
+    mockServer.rows.clear();
+    await comes(laptop);
+    await wait();
+    await comes(phone);
+    await wait();
+    expect(mockServer.rows.size).toBe(2);
+    expect([list(phone).sort(), list(laptop).sort()]).toEqual([['Evening', 'Second'], ['Evening', 'Second']]);
+  });
+});
+
+describe('two windows of one browser', () => {
+  test('and a phone have the same, and only one of them sends it', async () => {
+    const [laptop, phone] = await both();
+    const second = await opens(atHome);
+    const before = kept().length;
+    plays(laptop, 'e7e5');
+    await wait();
+    expect(kept().length).toBe(before + 1);
+    expect(sans(named(second, 'Evening'))).toEqual(['e4', 'e5']);
+    plays(phone, 'g1f3');
+    await wait(100);
+    await comes(phone);
+    await wait();
+    await comes(second);
+    await wait();
+    expect(sans(named(laptop, 'Evening'))).toEqual(sans(named(second, 'Evening')));
+    expect(sans(named(laptop, 'Evening'))).toEqual(sans(named(phone, 'Evening')));
+  });
+
+  test('both lose a thread that the phone deletes, also the one that has it on show', async () => {
+    const [laptop, phone] = await both();
+    const second = await opens(atHome);
+    deletes(phone, 'Evening');
+    await wait();
+    await comes(laptop);
+    await wait();
+    await comes(second);
+    await wait();
+    await comes(laptop);
+    expect([list(laptop), list(second)]).toEqual([[], []]);
+  });
+});
+
+test('words that a full browser had to let go of stay on the server', async () => {
+  const laptop = await opens(atHome);
+  plays(laptop, 'e2e4');
+  names(laptop, 'Talk');
+  laptop.run(({ workspace }) =>
+    workspace.changeThread((now) => ({ ...now, asked: 'Why?', chat: { ...now.chat, sessionId: 's1', items: [{ kind: 'user', id: 'long', text: 'x'.repeat(5000), createdAt: '2026-12-24T00:00:00Z', local: 0 }] } })),
+  );
+  await wait();
+  const used = [...atHome.kept].reduce((sum, [name, text]) => sum + name.length + text.length, 0);
+  atHome.room = used + 1000;
+  starts(laptop);
+  plays(laptop, 'd2d4');
+  names(laptop, 'New');
+  await wait();
+  expect([...atHome.kept.values()].some((text) => text.includes('xxxxx'))).toBe(false);
+  laptop.close();
+  atHome.room = Number.POSITIVE_INFINITY;
+  const again = await opens(atHome);
+  goes(again, 'Talk');
+  names(again, 'Talk, again');
+  await wait();
+  expect([...mockServer.rows.values()].some((row) => row.text?.includes('xxxxx') && row.text.includes('Talk, again'))).toBe(true);
+  expect(named(again, 'Talk, again')!.chat.items).toHaveLength(1);
+});

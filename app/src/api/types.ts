@@ -577,6 +577,22 @@ export interface ChatsPage {
   readonly next: string | null;
 }
 
+/** A thread of the web app as some device sent it (`store/carry.ts`). `age` is how long ago a hand changed it, in milliseconds. */
+export interface KeptThread {
+  readonly id: string;
+  readonly rev: number;
+  readonly age: number;
+  /** Null when it is deleted. What is in it is checked like everything that comes out of storage. */
+  readonly thread: Readonly<Record<string, unknown>> | null;
+}
+
+export interface KeptThreads {
+  readonly threads: readonly KeptThread[];
+  /** The number of the newest change of any thread. */
+  readonly rev: number;
+  readonly more: boolean;
+}
+
 export type AttemptResult = 'solved' | 'failed' | 'skipped';
 
 export interface AttemptRequest {

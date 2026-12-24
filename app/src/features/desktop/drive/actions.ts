@@ -82,7 +82,8 @@ export function openThread(id: string) {
     update((before) => threads.openThread(before, id));
     return;
   }
-  const made = newThreadId();
+  // Every device that opens the conversation makes the same thread of it.
+  const made = `t_${chat.session_id}`;
   const base = threads.makeThread(made, colorAway(chat, space.threads), [boardOfChat(chat)], { name: chat.name, asked: chat.message || null, words: 'kept', used: Date.parse(chat.used_at) });
   const thread: Thread = { ...base, chat: { ...base.chat, sessionId: chat.session_id } };
   update((before) => threads.openThread({ ...before, threads: [...before.threads, thread] }, made));

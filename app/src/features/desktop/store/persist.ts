@@ -9,7 +9,8 @@ import { count, fields, flag, known, list, oneOf, text } from '@/lib/check';
 
 import { isThreadColor, nextColor } from '../threads';
 import { hold } from './line';
-import { newBoard, PLAY, type Acted, type Board, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Subject, type Thread, type Waiting, type Watch, type Workspace } from './model';
+import { newBoard, PLAY, type Acted, type Board, type Carried, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Parts, type Subject, type Thread, type Waiting, type Watch, type Workspace } from './model';
+import { isLeft, joined, partsOf, whoseOf, type Thing } from './parts';
 import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readMarks, readMoves, readResume, readShow, readTrial, SPEEDS } from './stored';
 import { makeThread, newWorkspace } from './threads';
 import { untried } from './walk';
@@ -209,6 +210,25 @@ function readError(value: unknown, cut: string | null): TurnError | null {
   return message && cut !== null && error.retryOf === cut ? { kind: oneOf(error.kind, FAILURES, 'failed'), message, retryOf: cut } : null;
 }
 
+/** Without it the thread is sent as if the server had never seen it, and the server says what it has. */
+function readCarried(value: unknown): Carried | null {
+  const { rev, changed, parts } = fields(value);
+  return typeof rev === 'number' && typeof changed === 'number' ? { rev, changed, parts: Object.fromEntries(Object.entries(fields(parts)).filter(([, part]) => text(part) !== null)) as Parts } : null;
+}
+
+/** What a browser knows of the threads on the server, besides what is with each of them. */
+export interface Heard {
+  /** The number of the newest change that it has. Null after a fresh start: what was there before is not brought back. */
+  readonly rev: number | null;
+  /** Threads that were deleted here, until the server knows. */
+  readonly gone: readonly string[];
+}
+
+export function readHeard(value: unknown): Heard {
+  const { rev, gone } = fields(value);
+  return { rev: rev === null ? null : count(rev), gone: known(list(gone).map(text)) };
+}
+
 /** A thread as it was, with how many questions the server had of it, or null when it cannot be read. */
 export function readThread(value: unknown): { readonly thread: Thread; readonly turns: number | null } | null {
   const stored = fields(value);
@@ -233,6 +253,8 @@ export function readThread(value: unknown): { readonly thread: Thread; readonly 
     watch: readWatch(stored.watch),
     unread: flag(stored.unread),
     used: count(stored.used),
+    changed: count(stored.changed),
+    carried: readCarried(stored.carried),
   });
   return { thread, turns: typeof stored.turns === 'number' ? stored.turns : null };
 }
@@ -281,10 +303,8 @@ export function adopt(mine: Thread, { thread, turns }: { readonly thread: Thread
   return { ...theirs, chat: { ...theirs.chat, sessionId: theirs.chat.sessionId ?? sessionId }, unread: mine.unread || theirs.unread };
 }
 
-const same = (one: unknown, other: unknown): boolean => one === other || JSON.stringify(one) === JSON.stringify(other);
-const asKept = (board: Board | undefined) => board && { ...board, subject: keptSubject(board.subject) };
 /** What a window changes of a thread by itself, besides its boards. The conversation goes by the rules of `adopt`. */
-const OWN = ['name', 'color', 'active', 'acted', 'unshared', 'asked', 'draft', 'watch', 'used'] as const satisfies readonly (keyof Thread)[];
+const OWN: readonly Thing[] = ['name', 'color', 'active', 'acted', 'unshared', 'asked', 'draft', 'watch', 'used'];
 
 /**
  * `theirs` is what another window saved, as `adopt` gives it, and `mine` has changed since `base`, which is the thread as
@@ -293,17 +313,13 @@ const OWN = ['name', 'color', 'active', 'acted', 'unshared', 'asked', 'draft', '
  * itself when nothing of this window is left to save.
  */
 export function withOwn(base: Thread, mine: Thread, theirs: Thread): Thread {
-  const before = new Map(base.boards.map((board) => [board.id, board]));
-  const here = new Map(mine.boards.filter((board) => !same(asKept(before.get(board.id)), asKept(board))).map((board) => [board.id, board]));
-  const closed = base.boards.filter((board) => !mine.boards.some((one) => one.id === board.id)).map((board) => board.id);
-  const fields = OWN.filter((key) => !same(base[key], mine[key]));
-  if (here.size + closed.length + fields.length === 0) return theirs;
-  const there = theirs.boards.filter((board) => !closed.includes(board.id));
-  const added = mine.boards.filter((board) => here.has(board.id) && !there.some((one) => one.id === board.id));
-  const boards = [...there.map((board) => here.get(board.id) ?? board), ...added];
-  const own = fields.reduce<Thread>((thread, key) => ({ ...thread, [key]: mine[key] }), theirs);
-  const next: Thread = { ...own, boards: boards.length > 0 ? boards : mine.boards };
-  return next.boards.some((board) => board.id === next.active) ? next : { ...next, active: next.boards[0]!.id };
+  const [was, here, there] = [base, mine, theirs].map((thread) => partsOf(keptThread(thread), OWN)) as [Parts, Parts, Parts];
+  const whose = whoseOf(was, here, there, 'mine');
+  if (!isLeft(here, there, whose)) return theirs;
+  // What either has from the server is in it, so the next change goes on from the later of the two.
+  const [one, other] = [mine.carried, theirs.carried];
+  const carried = one && other ? (one.rev > other.rev ? one : other) : (one ?? other);
+  return { ...joined(mine, theirs, OWN, whose), changed: Math.max(mine.changed, theirs.changed) + 1, carried };
 }
 
 /** The order to save: this window's, with the threads others opened since it last looked. */

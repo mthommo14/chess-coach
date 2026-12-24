@@ -646,3 +646,12 @@ export function deleteWords(thread: Thread, show: (there: boolean) => void): () 
   };
   return deleteOn(id, session, both, (restored) => restoring.set(id, restored.finally(() => restoring.delete(id))));
 }
+
+/** A thread that was deleted on another device is brought back here, and its conversation with it. It is read once the server has it again. */
+export function restoreWords(id: string, session: string) {
+  const restored = api.restoreChat(session).then(
+    () => undefined,
+    (error: unknown) => showToast(`Its conversation was not brought back. ${messageOf(error)}`, { tone: 'error' }),
+  );
+  restoring.set(id, restored.finally(() => restoring.delete(id)));
+}

@@ -35,6 +35,17 @@ A board is a base line and at most one layer over it.
 - The server keeps the words of a conversation and what the player says about an answer, the place in a lesson, results and games.
 - The browser keeps the threads with their boards, drafts and what the app said by itself, for each player apart.
   What is read back is checked first (`store/persist.ts`), and anything that does not fit is left out.
+- The server keeps the threads as well, so that the player finds the same ones on every device (`drive/carry.ts`, `store/carry.ts`).
+  The browser comes first and never waits for it.
+  A change goes up two seconds after the last one, and at once when the page is left.
+  What another device has changed comes in when the page opens, comes back into sight or is online again, and when somebody moves the mouse after a minute without any sign of them.
+- Two devices that have both gone on with a thread are put together: each board and each other thing is as on the device that changed it.
+  What both changed is as on the one that a hand changed last, so a page that nobody is at never wins.
+- Nothing changes under a hand: the thread on show takes the newer state when nobody has pressed anything for two seconds and nothing on it plays, runs down or is being written.
+- What is being typed, a question that has not arrived and an answer that is on its way stay in the browser.
+- A deleted thread goes from every device, and Undo brings it back everywhere, with its conversation.
+  A device that has it on show says "Deleted on another device." and offers Undo too.
+- A thread in which nothing has happened is not sent, and neither is anything from a first visit before it has a player.
 - The list of threads has every conversation that the server keeps, up to 1,000.
 - All windows share the threads, and a board that another window changed never plays by itself.
   Each board, and each other thing of a thread such as its name or its draft, is as in the window that changed it; what two windows both changed is as in the one that saved last (`withOwn` in `store/persist.ts`).

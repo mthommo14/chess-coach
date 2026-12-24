@@ -3,6 +3,7 @@ import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import fixtures from '../../../../dev/fixtures/puzzles.json';
 
+import { sentOf } from './carry';
 import { boardForCoach } from './forCoach';
 import { makeShow, showEvent, startShow, startTrial } from './layers';
 import { step } from './line';
@@ -13,12 +14,30 @@ import { conceals, contextOf, controllerOf, failedOf, isGone, isLoading, stripOf
 import {
   actOnPuzzle, answerWhole, beginDrill, chooseBranch, drillAnswer, drillOf, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, playedBoard, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
 } from './subjects';
+import { readThread } from './persist';
+import { makeThread } from './threads';
 
 const PUZZLES = fixtures as unknown as Puzzle[];
 const FORK = PUZZLES.find((one) => one.id === 'mine:143211223344:21:missed_chance')!; // Ne7+ Kh8 Nxc8
 const OTHER = PUZZLES.find((one) => one.id === 'lichess:01K7p')!;
 const SET = { id: 's1', title: 'My games', count: 2, attempted: 0, puzzles: [FORK, OTHER] } as unknown as PuzzleSet;
 const opened = () => actOnPuzzle(setLoaded(setBoard('p', 's1'), SET, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
+
+/** The board as another device has it, which has no results of the set. */
+const elsewhere = (board: Board) => setLoaded(readThread(JSON.parse(JSON.stringify(sentOf(makeThread('t', 'teal', [board])))))!.thread.boards[0]!, SET, EMPTY_PROGRESS, 9000);
+
+test('a puzzle that was solved on another device is solved here too, with what counted against it', () => {
+  const tried = actOnPuzzle(move(opened(), 'd5c7', 0), { type: 'auto_move_played', now: 0 });
+  const half = elsewhere(tried);
+  expect(sessionOf(half)).toMatchObject({ puzzle: { phase: 'intro', mistakes: 1 }, progress: { started: { id: FORK.id, mistakes: 1 } } });
+  const solved = FORK.solution.slice(0, 3).reduce((board, one, at) => (at % 2 === 0 ? move(board, one.uci, 0) : actOnPuzzle(board, { type: 'auto_move_played', now: 0 })), opened());
+  expect(sessionOf(solved)!.puzzle!.phase).toBe('solved');
+  const there = elsewhere(solved);
+  expect(sessionOf(there)).toMatchObject({ index: 0, puzzle: { phase: 'solved' }, progress: { results: { [FORK.id]: { result: 'solved', firstTry: true } } } });
+  expect(there.line).toEqual(solved.line);
+  // The next one can be opened, and nothing is sent once more.
+  expect(sessionOf(openPuzzle(there, 1, 9000))!.index).toBe(1);
+});
 
 const lessonMove = (uci: string, san: string, by: 'you' | 'opponent'): LessonMove => ({ uci, san, by, note: null, win: 50, popularity: null, games: 0, source: 'book' });
 const START = [lessonMove('e2e4', 'e4', 'you'), lessonMove('e7e5', 'e5', 'opponent')];

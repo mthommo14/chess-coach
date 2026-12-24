@@ -37,6 +37,8 @@ import type {
   JobRequest,
   Kept,
   KeepGame,
+  KeptThread,
+  KeptThreads,
   Lesson,
   LessonProgressRequest,
   LessonSummary,
@@ -173,7 +175,7 @@ function noteAnswer({ status, headers }: { readonly status: number; readonly hea
 /** A request that is given up when it takes too long. */
 async function requestJson<T>(
   path: string,
-  { limit, signal, ...init }: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; limit?: number } = {},
+  { limit, signal, ...init }: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; limit?: number; keepalive?: boolean } = {},
 ): Promise<T> {
   const own = new AbortController();
   const stop = () => own.abort();
@@ -205,7 +207,7 @@ async function goodOne(early: Promise<Response>, signal: AbortSignal): Promise<R
   return response?.ok ? response : null;
 }
 
-async function answerTo<T>(path: string, init: { method?: string; body?: unknown; signal: AbortSignal }): Promise<T> {
+async function answerTo<T>(path: string, init: { method?: string; body?: unknown; signal: AbortSignal; keepalive?: boolean }): Promise<T> {
   if (init.method !== undefined) dropEarly();
   let response: Response;
   try {
@@ -219,6 +221,7 @@ async function answerTo<T>(path: string, init: { method?: string; body?: unknown
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       signal: init.signal,
+      ...(init.keepalive ? { keepalive: true } : {}),
     });
   } catch (error) {
     if (isAbort(error)) throw error;
@@ -232,6 +235,7 @@ async function answerTo<T>(path: string, init: { method?: string; body?: unknown
 
 const post = <T>(path: string, body: unknown = {}) => requestJson<T>(path, { method: 'POST', body });
 const chatPath = (id: string) => `/chat/${encodeURIComponent(id)}`;
+const threadPath = (id: string) => `/threads/${encodeURIComponent(id)}`;
 const walkPath = (id: string) => `/walks/${encodeURIComponent(id)}`;
 const aiGamePath = (id: string) => `/ai-games/${encodeURIComponent(id)}`;
 
@@ -267,6 +271,12 @@ export const api = {
     requestJson<ChatSummary>(chatPath(sessionId), { method: 'PATCH', body: change }),
   deleteChat: (sessionId: string) => requestJson<OkResponse>(chatPath(sessionId), { method: 'DELETE' }),
   restoreChat: (sessionId: string) => post<ChatSummary>(`${chatPath(sessionId)}/restore`),
+  /** The threads of the web app that some device has changed after `since`. */
+  threads: (since: number) => requestJson<KeptThreads>(`/threads?since=${since}`),
+  /** Gives `theirs` and keeps nothing when another device has changed the thread after `rev`. With `last` it still arrives when the page is being left, up to 64 KiB. */
+  keepThread: (id: string, body: { readonly rev: number; readonly age: number; readonly thread: object }, last = false) =>
+    requestJson<{ rev: number; theirs: KeptThread | null }>(threadPath(id), { method: 'PUT', body, keepalive: last }),
+  dropThread: (id: string, last = false) => requestJson<{ rev: number }>(threadPath(id), { method: 'DELETE', keepalive: last }),
   startWalk: (request: WalkRequest) => post<Walk>('/walks', request),
   walks: async () => (await requestJson<{ walks: WalkSummary[] }>('/walks')).walks,
   walk: (id: string) => requestJson<Walk>(walkPath(id)),

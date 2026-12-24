@@ -373,6 +373,22 @@ export interface Thread {
   readonly unread: boolean;
   /** Grows with every visit: the largest is the thread used last. In milliseconds, like the server's times. */
   readonly used: number;
+  /** When a hand last changed it, in milliseconds. What changes by itself after that counts on by one, so that it is never newer than a hand. */
+  readonly changed: number;
+  /** What the server has of it, for the player's other devices. Null until it is there. */
+  readonly carried: Carried | null;
+}
+
+/** A short sum of each part of a thread, by the part's name (`parts.ts`). */
+export type Parts = Readonly<Record<string, string>>;
+
+export interface Carried {
+  /** The server's number for the change that this browser knows. */
+  readonly rev: number;
+  /** `Thread.changed` as it was then. While the two are the same there is nothing to send. */
+  readonly changed: number;
+  /** The thread as it was then, to tell afterwards which part has changed since, and on which device. */
+  readonly parts: Parts;
 }
 
 export type LibraryView = 'games' | 'puzzles' | 'lessons' | 'ai' | 'encyclopedia' | 'progress' | 'you';

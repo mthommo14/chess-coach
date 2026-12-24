@@ -1,20 +1,24 @@
 // The one store behind the workspace. The rules are the pure functions beside this file; here they are applied, kept
 // in the browser and handed to the views. Each thread has an entry of its own, so two windows do not write over each
 // other: a window saves only the threads it has changed, and takes over what another has saved. Where both have changed
-// the same thread, each board and each other thing of it is taken from the window that changed it.
+// the same thread, each board and each other thing of it is taken from the window that changed it. What the other
+// devices of the player have done comes in through `bring` (drive/carry.ts).
 import { useSyncExternalStore } from 'react';
 
 import { becomePlayer, keyFor } from '@/api/player';
 import { localId } from '@/lib/ids';
 
 import { showToast } from '../toast';
+import { asNew, goneIn, isAhead, stamped, withoutItems } from './carry';
+import { lastHand } from './hands';
 import type { Board, Thread, Workspace } from './model';
-import { adopt, follow, indexOf, keptThread, mergeOrder, readIndex, readThread, restore, withOwn } from './persist';
+import { adopt, follow, indexOf, keptThread, mergeOrder, readHeard, readIndex, readThread, restore, withOwn, type Heard } from './persist';
 import { activeThread, boardOnShow, changeBoard, changeThread, homeOf, isLooking, threadOf } from './threads';
 import { BOARD_1, INDEX_1, readRow, threadsFrom } from './version1';
 
 // Each player's own, and worked out when it is used: a first visit ends in the same page with a player.
 const indexKey = () => keyFor('chess-coach.threads.v2');
+const heardKey = () => keyFor('chess-coach.carried.v1');
 const threadKey = (id: string) => `${keyFor('chess-coach.thread.v2')}:${id}`;
 const SAVE_MS = 300;
 
@@ -26,6 +30,8 @@ let seen: readonly string[] = [];
 /** What version 1 left behind, until everything in it has been saved as threads. */
 let leftovers: readonly string[] = [];
 let toldFull = false;
+/** Everything that is open here is written down, as far as it was when it was last saved. */
+let whole = true;
 const listeners = new Set<() => void>();
 
 export const newId = () => localId('b');
@@ -99,7 +105,7 @@ function makeRoom(space: Workspace): boolean {
     if (!there || thread.id === space.active || thread.chat.sessionId === null) continue;
     const { items, ...rest } = JSON.parse(there.text) as ReturnType<typeof keptThread>;
     if (items.length === 0) continue;
-    const text = JSON.stringify({ ...rest, items: [] });
+    const text = JSON.stringify({ ...rest, carried: withoutItems(rest.carried), items: [] });
     if (!keep(threadKey(thread.id), text)) continue;
     saved.set(thread.id, { thread: there.thread, text });
     return true;
@@ -124,7 +130,8 @@ function save() {
   const kept = space.threads.map((thread) => keepThread(space, thread));
   const index = indexOf(space);
   const order = mergeOrder(index.order, seen, readIndex(load(indexKey()))?.order ?? []);
-  const whole = keep(indexKey(), JSON.stringify({ ...index, order })) && kept.every(Boolean);
+  const listed = keep(indexKey(), JSON.stringify({ ...index, order }));
+  whole = listed && kept.every(Boolean);
   keep(indexKey(), JSON.stringify(space.active), () => window.sessionStorage);
   seen = order;
   for (const id of [...saved.keys()]) {
@@ -132,7 +139,8 @@ function save() {
     saved.delete(id);
     if (!order.includes(id)) forget(threadKey(id));
   }
-  if (whole) {
+  // What the server has as well is no loss when this page is closed.
+  if (listed && space.threads.every((thread, at) => kept[at] || !isAhead(thread))) {
     for (const key of leftovers) forget(key);
     leftovers = [];
     toldFull = false;
@@ -161,7 +169,16 @@ function forgetAll() {
   for (const id of new Set([...saved.keys(), ...seen])) forget(threadKey(id));
   for (const key of leftovers) forget(key);
   forget(indexKey());
+  forget(heardKey());
   forgetHere();
+}
+
+const heard = (): Heard => readHeard(load(heardKey()));
+
+function hear(how: (before: Heard) => Heard) {
+  const before = heard();
+  const after = how(before);
+  if (after !== before) keep(heardKey(), JSON.stringify(after));
 }
 
 function set(next: Workspace) {
@@ -229,9 +246,22 @@ export const workspace = {
     const before = read();
     const after = how(before);
     if (after === before) return;
+    const { gone, back } = goneIn(before, after);
+    if (gone.length + back.length > 0) hear((was) => ({ ...was, gone: [...was.gone.filter((id) => !gone.includes(id) && !back.includes(id)), ...gone] }));
+    set(stamped(before, after, lastHand()));
+    later();
+  },
+  /** Applies what the server says of the threads. Nobody has changed anything here. */
+  bring(how: (space: Workspace) => Workspace) {
+    const before = read();
+    const after = how(before);
+    if (after === before) return;
     set(after);
     later();
   },
+  /** What this browser has heard of the threads on the server. It is written down at once, and after the threads that it is about. */
+  heard,
+  hear,
   /** Applies a rule to one board, the one on show unless another is named. */
   change(how: (board: Board) => Board, id?: string) {
     workspace.update((space) => changeBoard(space, id ?? boardOnShow(space).id, how));
@@ -240,9 +270,10 @@ export const workspace = {
   changeThread(how: (thread: Thread) => Thread, id?: string) {
     workspace.update((space) => changeThread(space, id ?? space.active, how));
   },
-  /** Before another window goes on in it: everything that changed here is written down now. */
-  keepNow() {
+  /** Before another window goes on in it: everything that changed here is written down now. Whether all of it is. */
+  keepNow(): boolean {
     if (timer) save();
+    return whole;
   },
   /** The conversation that another window has begun in this thread, also when the news of it has not arrived here. */
   hearSession(id: string) {
@@ -258,6 +289,8 @@ export const workspace = {
   /** Forgets every thread, for when what was kept cannot be drawn, and starts the page again. */
   startFresh() {
     forgetAll();
+    // What cannot be drawn can be on the server too.
+    hear((was) => ({ ...was, rev: null }));
     window.location.replace('/');
   },
   /** Whether this browser has threads of the player the page is about. */
@@ -271,7 +304,7 @@ export const workspace = {
   },
   /** What is open now is this player's from here on: a first visit has ended, or its end is taken back. */
   handTo(player: string | null) {
-    const space = read();
+    const space = asNew(read());
     forgetAll();
     becomePlayer(player);
     set(space);

@@ -1,7 +1,7 @@
 // Boards with something on them: a finished game, a puzzle set, an opening lesson, a game between AIs, a note. Pure.
 import type { AiGame, BoardEvent, Color, GameReview, GameSummary, Lesson, LessonLine, Move, Note, NoteBoard, Puzzle, PuzzleSet } from '@/api/types';
 import { createPuzzleState, expectedMove, isFinished, type PuzzleAction } from '@/features/puzzle/puzzleMachine';
-import { actOnSession, samePlace, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
+import { actOnSession, noteElsewhere, samePlace, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
 import { furthestIndex, restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
 
 import { drillMove, drillReply, drillShow, startDrill, type Drill } from '../drill';
@@ -108,14 +108,17 @@ export function setLoaded(board: Board, set: PuzzleSet, progress: SetProgress, n
     // One that is over shows how its last puzzle ended.
     return withPuzzle(begun.puzzle ? board : withPuzzle(board, sessionAt(begun, set.puzzles.length - 1, now)), begun);
   }
-  const session = sessionAt({ set, progress, pendingAttempt: resume.pending }, Math.min(resume.index, set.puzzles.length), now);
+  const at = (known: SetProgress) => sessionAt({ set, progress: known, pendingAttempt: resume.pending }, Math.min(resume.index, set.puzzles.length), now);
+  const here = at(progress).puzzle;
+  const kept = here && resume.puzzle?.startFen === here.startFen ? { ...resume.puzzle, puzzle: here.puzzle } : null;
+  // What was played of it on another device is noted here only now.
+  const session = at(kept ? noteElsewhere(progress, kept, set.id) : progress);
   const { puzzle } = session;
   // A finished one keeps the player's own moves and wrong tries, and a half-solved one stands where it stood. The time away
   // is not time spent on it.
-  const kept = puzzle && resume.puzzle ? { ...resume.puzzle, puzzle: puzzle.puzzle } : null;
-  const same = kept !== null && puzzle !== null && kept.startFen === puzzle.startFen;
-  const half = same && (kept.phase === 'solving' || kept.phase === 'replying') && kept.ply > 0 && !isFinished(puzzle);
-  const over = same && isFinished(kept) && isFinished(puzzle);
+  const ended = puzzle !== null && isFinished(puzzle);
+  const half = kept && (kept.phase === 'solving' || kept.phase === 'replying') && kept.ply > 0 && !ended;
+  const over = kept && isFinished(kept) && ended;
   const again = withPuzzle(board, over ? { ...session, puzzle: kept } : half ? { ...session, puzzle: { ...kept, openedAt: now, startedAt: now } } : session);
   // What lies over it, and the way the board is turned, stay too.
   return { ...again, orientation: board.orientation, trial: board.trial, show: board.show };

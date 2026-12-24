@@ -40,6 +40,18 @@ function noteStarted(progress: SetProgress, puzzle: PuzzleState): SetProgress {
   return { ...progress, started: { id: puzzle.puzzle.id, mistakes, hints, revealed, wrongMoves } };
 }
 
+const withResult = (progress: SetProgress, puzzle: PuzzleState, { puzzle_id: id, result, first_try: firstTry, mistakes, hints }: AttemptRequest): SetProgress => ({
+  ...progress,
+  results: { ...progress.results, [id]: { result, firstTry, mistakes, hints, revealed: puzzle.revealed, at: puzzle.finishedAt! } },
+});
+
+/** The same with how a puzzle stands that was played on another device, where its results are noted. */
+export function noteElsewhere(progress: SetProgress, puzzle: PuzzleState, set: string): SetProgress {
+  if (progress.results[puzzle.puzzle.id]) return progress;
+  const attempt = isFinished(puzzle) ? attemptPayload(puzzle, set) : null;
+  return noteStarted(attempt ? withResult(progress, puzzle, attempt) : progress, puzzle);
+}
+
 /** The session at puzzle `index`: a fresh attempt, or the finished one he left. */
 export function sessionAt(
   base: Pick<PuzzleSession, 'set' | 'progress'> & { readonly pendingAttempt?: AttemptRequest | null },
@@ -73,11 +85,7 @@ export function actOnSession(session: PuzzleSession, action: PuzzleAction): Puzz
     const attempt = attemptPayload(puzzle, session.set.id);
     if (attempt) {
       pendingAttempt = attempt;
-      const { result, first_try: firstTry, mistakes, hints } = attempt;
-      progress = {
-        ...progress,
-        results: { ...progress.results, [attempt.puzzle_id]: { result, firstTry, mistakes, hints, revealed: puzzle.revealed, at: puzzle.finishedAt! } },
-      };
+      progress = withResult(progress, puzzle, attempt);
     }
   }
   return { ...session, puzzle, progress: noteStarted(progress, puzzle), pendingAttempt };

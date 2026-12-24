@@ -23,6 +23,7 @@ import { invalidate, readFailed, reload } from '../resource';
 import { todayTried } from './today';
 import { goingOf, goOnOne } from '../store/going';
 import { pauseShow, scoreStep } from '../store/layers';
+import { onReturn } from '../store/hands';
 import { hold } from '../store/line';
 import type { Board } from '../store/model';
 import { engineMove, owesMove, playFen } from '../store/play';
@@ -33,6 +34,7 @@ import { useBoard, useThread, useWorkspace, workspace } from '../store/workspace
 import { showToast } from '../toast';
 import { changeDrill } from './actions';
 import { useAiFollowing } from './aiGames';
+import { carryOn, comeIn } from './carry';
 import { moreKey, readAhead, useLesson, useMorePuzzles, useReview, useSet, useSteps, useStrength, useWalk } from './data';
 import { looksFor } from './evaluation';
 import { useServerWatch } from './serverWatch';
@@ -58,6 +60,7 @@ export function Drivers() {
   useServerWatch();
   useWords();
   useComingBack();
+  useEffect(() => carryOn(), []);
   useEffect(() => followAhead(readAhead), []);
   return null;
 }
@@ -275,7 +278,8 @@ function useComingBack() {
       void flushAttempts();
       resumeJobs();
       readAll();
-      readKnown().catch(() => undefined);
+      // The threads of the other devices first: a conversation whose thread is here is no row of its own.
+      void comeIn().then(() => readKnown().catch(() => undefined));
       engine.wake();
     };
     // What could not be read is asked for once more. When the server is back, `resource.ts` does that by itself.
@@ -296,8 +300,11 @@ function useComingBack() {
       read();
       sendUnsent();
     });
+    // Somebody who sits down at a page that was open all the while, perhaps with a game that went on on the phone.
+    const rest = onReturn(() => void comeIn());
     return () => {
       leave();
+      rest();
       document.removeEventListener('visibilitychange', watch);
       window.removeEventListener('online', again);
     };

@@ -99,6 +99,10 @@ class FakeLocks {
 export interface FakeWindow<App> {
   /** Does something in this window. */
   readonly run: <T>(what: (app: App) => T) => T;
+  /** Something happens in it, such as a press. */
+  readonly tell: (name: string, event?: unknown) => void;
+  /** Another tab is in front of it, or it is there again. */
+  readonly show: (visibilityState: 'visible' | 'hidden') => void;
   readonly close: () => void;
 }
 
@@ -173,6 +177,11 @@ export class FakeBrowser {
     enter(() => jest.isolateModules(() => (app = load())));
     return {
       run: (what) => enter(() => what(app)),
+      tell: (name, event = {}) => tell(name, event),
+      show: (visibilityState) => {
+        mine.document.visibilityState = visibilityState;
+        tell('visibilitychange', {});
+      },
       close: () => {
         tell('pagehide', {});
         closed();

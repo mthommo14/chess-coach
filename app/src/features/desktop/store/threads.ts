@@ -34,7 +34,7 @@ export const boardOnShow = (space: Workspace): Board => boardOf(placeOf(space));
 const sameSubject = (a: Subject, b: Subject): boolean => a.kind !== 'play' && a.kind === b.kind && a.id === (b as typeof a).id;
 
 /** The thread that is about this game, set, lesson or note already, with the board it is on. */
-export function findSubject(space: Workspace, subject: Subject): { readonly thread: Thread; readonly board: Board } | null {
+export function findSubject(space: Pick<Workspace, 'threads'>, subject: Subject): { readonly thread: Thread; readonly board: Board } | null {
   // A note can have several boards, and the first stands for all of them.
   for (const thread of space.threads) {
     const board = thread.boards.find((one) => sameSubject(one.subject, subject));
@@ -118,6 +118,8 @@ export const makeThread = (id: string, color: ThreadColor, boards: readonly Boar
   watch: { asked: false, said: [] },
   unread: false,
   used: 0,
+  changed: 0,
+  carried: null,
   ...set,
 });
 
