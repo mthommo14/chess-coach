@@ -5,9 +5,13 @@ import json
 
 import pytest
 
-from chess_coach import state
+from chess_coach import config, heard, signin, state
 from chess_coach.coach import trace
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
+from tests.test_heard import turn as asked
+from tests.test_signin import join, site
+
+__all__ = ["site"]  # a fixture
 
 
 @pytest.fixture(params=["sqlite", "postgres"])
@@ -89,6 +93,17 @@ def test_the_coach_is_not_told(client):
     say(client, sid, turn, "wrong", "Zugzwang nonsense")
     ask(client, "And a pin?", sid)
     assert "nonsense" not in json.dumps([t["steps"] for t in trace.of(sid)])
+
+
+def test_a_guest_of_the_hosted_copy_can_say_it_and_a_stranger_cannot(site):
+    with config.playing_as(None):
+        turn = asked("a", "What is a fork?")
+    say(site, "a", turn, "wrong", "Let me in", status=401)
+    assert join(site, signin.invite()[1]).status_code == 200
+    kept = {"verdict": "wrong", "words": "That was a pin"}
+    assert say(site, "a", turn, **kept) == {"heard": kept}
+    assert turns(site, "a")[0]["heard"] == kept
+    assert [(t.verdict, t.words) for t in heard.read().turns] == [("wrong", "That was a pin")]
 
 
 def test_the_level_the_player_had_is_kept_with_the_turn(chat_client):
