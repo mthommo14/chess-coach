@@ -82,7 +82,7 @@ def test_the_line_on_the_board_is_the_one_in_the_words(built):
     assert len(event["moves"]) == len(out["what_follows"])
     assert event["moves"][1]["note"] == "Their knight takes your queen on e5."
     assert event["arrows"] == [{"from": "h5", "to": "e5", "tone": "bad"}]
-    assert event["caption"].startswith("3.Qxe5+ is a blunder.")
+    assert event["caption"].startswith("3.Qxe5+ is a blunder. It lets them win")
     # The answer is for the coach to give or keep: nothing on the board names it.
     assert out["better"]["move"] not in event["caption"]
     b = chess.Board(HANGS)
@@ -233,7 +233,7 @@ def test_the_board_plays_the_move_they_asked_about_also_when_it_only_misses_anot
     assert out["why"].startswith("Misses a way to win a knight") and out["better"]["move"] == "6.a4"
     assert event["moves"][0]["san"] == "Nb3" and len(event["moves"]) == len(out["what_follows"]) > 1
     assert event["arrows"] == [{"from": "d2", "to": "b3", "tone": "bad"}]
-    assert "Misses a way to win a knight" in event["caption"] and "a4" not in event["caption"]
+    assert "It misses a way to win a knight" in event["caption"] and "a4" not in event["caption"]
     assert event["point"] is None  # nothing is won or lost in it, so it plays to its end
 
 

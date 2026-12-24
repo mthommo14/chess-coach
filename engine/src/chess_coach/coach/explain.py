@@ -519,7 +519,7 @@ def _caption(san: str, label: str, why: str | None) -> str:
     verdict = {"Best": "the best move", "Excellent": "a good move", "Good": "a good move"}.get(
         label, f"{'an' if label == 'Inaccuracy' else 'a'} {label.lower()}"
     )
-    caption = f"{san} is {verdict}. {why or 'This is what comes next.'}"
+    caption = f"{san} is {verdict}. {facts.sentence(why) if why else 'This is what comes next.'}"
     return caption if len(caption) <= practice.MAX_CAPTION else f"{san} is {verdict}. This is what comes next."
 
 
