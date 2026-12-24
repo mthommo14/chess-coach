@@ -23,14 +23,15 @@ const review = {
     ['e2e4', 'e4'], ['e7e5', 'e5'], ['g1f3', 'Nf3'], ['b8c6', 'Nc6'], ['f1c4', 'Bc4'], ['c6d4', 'Nd4'],
   ].map(([uci, san], index) => ({ ply: index + 1, uci, san, win: 50, eval_cp: 30, label: 'Best', mark: null, stop: false })),
   moments: [
-    { ply: 5, by: 'opponent', pattern: 'hung_moved_piece' },
-    { ply: 6, by: 'you', pattern: 'hung_moved_piece' },
+    // The server writes the title of the mistake there (moment() in engine/src/chess_coach/review.py).
+    { ply: 5, by: 'opponent', pattern: 'Moved to a losing square' },
+    { ply: 6, by: 'you', pattern: 'Moved to a losing square' },
   ],
 } as unknown as GameReview;
 
 test('the move of a game is the player’s own', () => {
-  expect(plyOf(review, 'hung_moved_piece')).toBe(6);
-  expect(plyOf(review, 'missed_mate')).toBeNull();
+  expect(plyOf(review, { title: 'Moved to a losing square' })).toBe(6);
+  expect(plyOf(review, { title: 'Missed a forced mate' })).toBeNull();
 });
 
 test('the board stands before the mistake, asks for a better move and takes one', () => {
