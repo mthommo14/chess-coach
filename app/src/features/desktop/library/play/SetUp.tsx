@@ -60,7 +60,7 @@ export function SetUp() {
     // It is seen from the side it was put together from.
     if (workspace.onShow().orientation !== orientation) flip();
   };
-  const toBoard = (look: 'ink' | 'quiet') => <Btn key="board" look={look} disabled={problem !== null} onClick={putOnBoard}>Put it on the board</Btn>;
+  const toBoard = (look: 'ink' | 'quiet') => <Btn key="board" look={look} disabled={problem !== null} onClick={putOnBoard}>Study it</Btn>;
   const toGame = (look: 'ink' | 'quiet') => <Btn key="game" look={look} disabled={problem !== null || ended !== null} onClick={() => newGameFrom(fen)}>Play from here</Btn>;
   return (
     <>

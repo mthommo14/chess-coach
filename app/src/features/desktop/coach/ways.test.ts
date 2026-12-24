@@ -29,6 +29,15 @@ test('somebody nothing is known of can still play', () => {
   expect(only).toMatchObject({ title: 'Play against Stockfish', lead: 'The board is yours', says: 'Move a piece, or ask me anything.', begin: { kind: 'play' } });
 });
 
+test('whoever has done nothing yet has the board first, and the path after it', () => {
+  const nothing: Partial<Facts> = { walks: [], games: [], due: 0, path: path(step()), today: today(), strength: strength(4) };
+  expect(titles(nothing)).toEqual(['Play against Stockfish', 'Two at once', "Today's brilliant move"]);
+  expect(titles({ ...nothing, games: [game({ analysed: false })] })[0]).toBe('Two at once');
+  expect(titles({ ...nothing, due: 2 })[0]).toBe('Two puzzles come back today');
+  // Until all of that is known there is no saying who it is.
+  expect(titles({ ...nothing, due: undefined })[0]).toBe('...');
+});
+
 test('what was begun comes first, then the last game, what is due, the path, and the brilliant move only when there is room', () => {
   const facts = { walks: [walk()], games: [game()], due: 4, path: path(step()), today: today(), strength: strength(4) };
   expect(titles(facts)).toEqual(['Carry on with the Alien Gambit', LOSS, 'Four puzzles come back today', 'Play against Stockfish']);

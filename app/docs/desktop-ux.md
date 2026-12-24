@@ -255,7 +255,8 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 
 - A new thread says where the player stopped, in one sentence that is worked out from their threads (`coach/stopped.ts`), with that board and one button to go on.
   Under it stands what else is open, and then what is worth doing today, each for a fact that is known of the player (`coach/ways.ts`).
-- When nothing is open it leads with the most pressing thing to do, and for somebody nothing is known of it says that the board is theirs.
+- When nothing is open it leads with the most pressing thing to do.
+  For somebody who has no games, no lesson and nothing to repeat it says that the board is theirs, and the first step of the path stands under that.
   The pieces can be moved from the first moment, whatever is still on its way beside them.
 - A new game is two presses away from everywhere: Play, and a king (`library/Play.tsx`).
   One sentence says what the game is like, which is as it was last time (`board/play/wishes.ts`), and everything that changes it stands under the kings.

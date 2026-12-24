@@ -183,12 +183,16 @@ export function seenIn({ threads, known }: Pick<Workspace, 'threads' | 'known'>)
 const from = <T>(fact: Maybe<T>, way: (known: T) => Way | null): Maybe<Way> => (fact === undefined ? undefined : fact === null ? null : way(fact));
 
 /**
- * What is worth doing: at most three that a fact speaks for, the most pressing first, and a game against Stockfish. Undefined
- * is one whose place is not certain yet: it waits until everything before it is known, so that nothing moves afterwards.
+ * What is worth doing: at most three that a fact speaks for, the most pressing first, and a game against Stockfish.
+ * Undefined is one whose place is not certain yet: it waits until everything before it is known, so that nothing moves
+ * afterwards.
  */
 export function waysOf({ walks, games, due, path, today, strength }: Facts, seen: Seen, now: Date = new Date()): readonly (Way | undefined)[] {
   const found = [from(walks, (all) => halfWay(all, seen)), from(games, (all) => lastGame(all, seen, now)), from(due, comingBack), from(path, nextStep), from(today, brilliantMove)];
-  const ways = [...found.filter((way) => way !== null).slice(0, MOST), strength === undefined ? undefined : stockfish(strength?.level ?? null)];
+  const best = found.filter((way) => way !== null).slice(0, MOST);
+  const game = strength === undefined ? undefined : stockfish(strength?.level ?? null);
+  // Whoever has done nothing yet learns most from moving a piece.
+  const ways = walks?.length === 0 && games?.length === 0 && due === 0 ? [game, ...best] : [...best, game];
   const waits = ways.indexOf(undefined);
   return waits === -1 ? ways : ways.map((way, index) => (index < waits ? way : undefined));
 }
