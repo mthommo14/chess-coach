@@ -34,7 +34,7 @@ export function aboutPage() {
   <body>
     <a href="/">Back to ChessBrain</a>
     <h1>About ChessBrain</h1>
-    <p>ChessBrain is free software under the GNU Affero General Public License, version 3 or later. Whoever runs this copy must give you its source code if you ask. It comes without any warranty.</p>
+    <p>ChessBrain is free software under the GNU Affero General Public License, version 3 or later. Whoever runs this copy must give you its source code if you ask, and a copy that is online says at the top of <a href="/notices.txt">its licences</a> where that is. It comes without any warranty.</p>
     <p>It is built with the work below. The Python and JavaScript packages it uses are listed in the source code. All the licences are also <a href="/notices.txt">on one page of plain text</a>.</p>
     ${notices.trim()}
   </body>

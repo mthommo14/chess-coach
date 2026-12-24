@@ -110,6 +110,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `shelf push` | Puts the built shelf into the hosted copy's Postgres (see "The shelf"). |
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
+| `signed-in list`, `signed-in end <id>` or `end all` | Lists the browsers in which the owner is signed in to the hosted copy, or signs them out, such as when a phone is lost. |
 | `invite make https://<site>`, `invite list`, `invite end <id>` | Makes the link that lets a guest in to the hosted copy and prints it once, lists the links, or ends one with the sessions it made. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
 | `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs, practice games, settings and what the paid models have cost, so the ceiling of the day starts again), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
@@ -592,6 +593,8 @@ Do not copy a book or a paid course into them.
 The notes and the free books, cut into passages of at most 220 words, and one search over all of them (`shelf.find`).
 It looks by words, by meaning and by the position on the board, and adds up the places that each of them gives.
 `harness/1-find.md` has its numbers, and `python -m evals.finding` says how often the right passage is found.
+With `CHESS_COACH_JEV=1` the coach on a paid model gets its notes from here (`coach/streams.py`), and without it nothing in the app asks the shelf.
+The books are only read by the evals so far, which say whether a passage of theirs would have helped.
 
 - By meaning needs numbers for every text, which `qwen/qwen3-embedding-8b` makes over OpenRouter.
   `CHESS_COACH_MEANING=1` with an `OPENROUTER_API_KEY` turns it on, and what a player asks then goes to that model.
@@ -605,7 +608,8 @@ Nothing makes it by itself, and until then that copy searches the words of its n
 1. Build the shelf here with `CHESS_COACH_MEANING=1`.
 2. `uv run --env-file ../.env chess-coach shelf push` makes the schema `chess_shelf` and fills it, in one step.
    It turns on the extension `vector` if the project does not have it, and touches nothing of the players.
-3. Set `CHESS_COACH_MEANING=1` for the hosted copy.
+3. Put `CHESS_COACH_JEV=1` and `CHESS_COACH_MEANING=1` in `.env`, and deploy with `--settings`.
+   With one of them off, the shelf is not asked, or not by meaning.
 
 `DROP SCHEMA chess_shelf CASCADE;` in Supabase's SQL editor takes it away again.
 A new push puts everything in place of the old, and who searches meanwhile finds the old.

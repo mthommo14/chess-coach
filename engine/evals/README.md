@@ -131,7 +131,7 @@ Nineteen of the answers are made up, so that things that must not happen do happ
 | Marker | Done, seen as done | Not done, seen as not done | Must not happen and did, seen | Did not, seen | Together | Kappa |
 |---|---|---|---|---|---|---|
 | Jev | 97 of 104 | 56 of 65 | 21 of 21 | 59 of 62 | 92% | 0.85 |
-| Claude, quoting the words behind each yes | 96 of 104 | 63 of 65 | 19 of 21 | 62 of 62 | 95% | 0.90 |
+| Claude, quoting the words behind each yes | 96 of 104 | 64 of 65 | 21 of 21 | 62 of 62 | 96% | 0.93 |
 
 - **The hand was that of the agent that wrote the points, and not of a person.** Mark 30 answers yourself before this decides something that matters.
 - Jev was the milder one. On the first run it called 69 of the 194 points done that Claude called missing.

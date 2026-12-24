@@ -224,7 +224,11 @@ def what_measures() -> dict[str, dict]:
 def _same_ruler(stand: Stand) -> None:
     """Stops when the marks of before cannot be held against those of now."""
     now = what_measures()
-    if other := [what for name, was in stand.ruler.items() for what in ruler.differences(was, now[name])]:
+    if stand.ruler.keys() != now.keys():
+        other = ["who marks"]
+    else:
+        other = [what for name, was in stand.ruler.items() for what in ruler.differences(was, now[name])]
+    if other:
         raise StoppedError(f"What measures has changed: {'; '.join(dict.fromkeys(other))}. Run `luck` again first.")
 
 

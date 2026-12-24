@@ -6,12 +6,20 @@ leave no room for that, it is not made.
 
 import os
 
+from pydantic import BaseModel
+
 API = "https://openrouter.ai/api/v1"
 # What every provider must agree to, also one that OpenRouter picks itself: a player's games and questions are not kept
 # after the answer, and nobody learns from them.
 PRIVACY = {"zdr": True, "data_collection": "deny"}
 DAILY_USD = 1.0
 UNPRICED_USD = 0.01  # what a call counts as when its price is not reported: unknown is not free
+
+
+class Usage(BaseModel):
+    """What a reply says that the call cost, when it does."""
+
+    cost: float | None = None
 
 
 class OverBudgetError(RuntimeError):

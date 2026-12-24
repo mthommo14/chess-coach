@@ -14,6 +14,7 @@ import threading
 from collections.abc import Sequence
 
 import httpx
+from pydantic import BaseModel
 
 from chess_coach import harness, state
 from chess_coach.coach import paid
@@ -35,6 +36,16 @@ _http: httpx.Client | None = None
 _opening = threading.Lock()
 
 
+class _Vector(BaseModel):
+    index: int
+    embedding: list[float]
+
+
+class _Reply(BaseModel):
+    data: list[_Vector]
+    usage: paid.Usage | None = None
+
+
 def enabled() -> bool:
     return os.environ.get("CHESS_COACH_MEANING") == "1" and bool(os.environ.get("OPENROUTER_API_KEY"))
 
@@ -45,7 +56,7 @@ def of_questions(texts: Sequence[str]) -> list[tuple[float, ...]] | None:
         return None
     try:
         return _of_questions(tuple(texts))
-    except (httpx.HTTPError, paid.OverBudgetError, RuntimeError, ValueError, KeyError) as err:
+    except (httpx.HTTPError, paid.OverBudgetError, RuntimeError, ValueError) as err:
         log.warning("The shelf is searched by words alone: %s: %s", type(err).__name__, str(err)[:200])
         return None
 
@@ -81,13 +92,12 @@ def _ask(texts: list[str], patience: float) -> tuple[list[tuple[float, ...]], fl
         if response.status_code != 200:
             usd = 0.0  # refused before it ran
         response.raise_for_status()
-        told = response.json()
-        cost = (told.get("usage") or {}).get("cost")
-        usd = usd if cost is None else float(cost)
-        found = sorted(told["data"], key=lambda one: one["index"])
-        if len(found) != len(texts):
-            raise ValueError(f"{len(found)} vectors for {len(texts)} texts")
-        return [_short(one["embedding"]) for one in found], usd
+        told = _Reply.model_validate(response.json())
+        if told.usage and told.usage.cost is not None:
+            usd = told.usage.cost
+        if len(told.data) != len(texts):
+            raise ValueError(f"{len(told.data)} vectors for {len(texts)} texts")
+        return [_short(one.embedding) for one in sorted(told.data, key=lambda one: one.index)], usd
     finally:
         state.settle_spend(reserved, usd)
 

@@ -78,7 +78,13 @@ cp -R "$root/ai-games" "$staging/"
 # Not under node_modules, which Vercel leaves out of the program it packs.
 cp "$stockfish"/stockfish-19-lite-single.{js,wasm} "$stockfish/../Copying.txt" "$staging/stockfish/"
 # What the site shows at /notices.txt.
-cp "$root/LICENSE" "$root/NOTICE.md" "$root/app/THIRD_PARTY_NOTICES.md" "$root/app/public/fonts/schibsted-grotesk-OFL.txt" "$staging/"
+cp "$root/LICENSE" "$root/app/THIRD_PARTY_NOTICES.md" "$root/app/public/fonts/schibsted-grotesk-OFL.txt" "$staging/"
+# With where the source code is, which its licence owes to whoever uses the site.
+repository="$(git -C "$root" remote get-url origin | sed -E 's#^git@([^:]+):#https://\1/#; s#//[^/@]*@#//#; s#\.git$##')"
+{
+  printf 'The source code of this copy: %s/tree/%s\n\n' "$repository" "$(git -C "$root" rev-parse HEAD)"
+  cat "$root/NOTICE.md"
+} >"$staging/NOTICE.md"
 find "$staging" -name __pycache__ -type d -prune -exec rm -rf {} +
 # Some of the web app's pictures are in folders with this name, which Vercel does not upload unless it is told to.
 printf '%s\n' '!node_modules' '.vercel' >"$staging/.vercelignore"
@@ -106,12 +112,13 @@ fi
 if [ "$send" = yes ]; then
   echo "Sending the settings for $target."
   for name in SUPABASE_URL SUPABASE_SECRET_KEY SUPABASE_DB_HOST SUPABASE_DB_PASSWORD OPENROUTER_API_KEY RESEND_API_KEY ALLOWED_EMAIL \
-    CHESS_COACH_USERNAME CHESS_COACH_PLAYER_NAME CHESS_COACH_MORE_PLAYERS; do
+    CHESS_COACH_USERNAME CHESS_COACH_PLAYER_NAME CHESS_COACH_MORE_PLAYERS CHESS_COACH_JEV CHESS_COACH_MEANING; do
     value="$(setting "$name")"
     [ "$name" != CHESS_COACH_USERNAME ] || value="${value:-$(player username)}"
     [ "$name" != CHESS_COACH_PLAYER_NAME ] || value="${value:-$(player name)}"
     [ "$name" != CHESS_COACH_MORE_PLAYERS ] || value="$(more_players)" || fail "The list of more players cannot be read."
     [ -n "$value" ] || [ "$name" != CHESS_COACH_MORE_PLAYERS ] || continue
+    case "$name" in CHESS_COACH_JEV | CHESS_COACH_MEANING) value="${value:-0}" ;; esac # off is said, or they stay on
     [ -n "$value" ] || fail "$name is not set. Put it in $root/.env."
     # Over standard input, because other people on this computer can read a command line.
     printf '%s' "$value" | vercel env add "$name" --environment "$target" --sensitive --force --yes --scope "$scope" \

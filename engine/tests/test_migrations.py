@@ -190,5 +190,13 @@ def test_each_player_can_have_a_schema_and_only_the_usual_one_knows_who_is_signe
     assert "chat_turns" in friend and closed
 
 
+def test_a_step_that_is_not_whole_is_not_taken():
+    """SQLite would have left out what follows the last semicolon, and Postgres not."""
+    whole = "CREATE TABLE a (x TEXT);  -- one\nCREATE TABLE b (y TEXT);\n"
+    assert len(list(migrations.statements(whole))) == 2
+    with pytest.raises(ValueError, match="semicolon"):
+        list(migrations.statements("CREATE TABLE a (x TEXT); CREATE TABLE b (y TEXT)"))
+
+
 def test_the_steps_are_numbered_in_order():
     assert [m.number for m in migrations.MIGRATIONS] == list(range(1, len(migrations.MIGRATIONS) + 1))

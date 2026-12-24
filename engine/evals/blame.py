@@ -468,7 +468,7 @@ def main() -> None:
         _keep(args.run, found, again)
         with_it, without = of_replays(again)
         print(f"\nThe turns that were asked again: {with_it:.2f} with the passage, {without:.2f} without it.")
-    print("\n" + table(found, len({one.partition(".")[0] for one in talks})))
+    print("\n" + table(found, len(talks)))
 
 
 if __name__ == "__main__":

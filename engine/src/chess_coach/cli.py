@@ -210,18 +210,39 @@ def _publish(args: argparse.Namespace) -> None:
         raise SystemExit(str(err)) from err
 
 
-def _invite(args: argparse.Namespace) -> None:
+def _day(at: float) -> str:
     from datetime import UTC, datetime
 
-    from chess_coach import signin
-    from chess_coach.config import shared_state, time_zone
+    from chess_coach.config import time_zone
+
+    return f"{datetime.fromtimestamp(at, UTC).astimezone(time_zone()):%Y-%m-%d %H:%M %Z}"
+
+
+def _hosted_only() -> None:
+    from chess_coach.config import shared_state
 
     if not shared_state():
-        raise SystemExit("Invites are for the hosted copy, so this needs CHESS_COACH_STATE=postgres and its settings.")
+        raise SystemExit("This is for the hosted copy, so it needs CHESS_COACH_STATE=postgres and its settings.")
 
-    def day(at: float) -> str:
-        return f"{datetime.fromtimestamp(at, UTC).astimezone(time_zone()):%Y-%m-%d %H:%M %Z}"
 
+def _signed_in(args: argparse.Namespace) -> None:
+    from chess_coach import signin
+
+    _hosted_only()
+    if args.what == "list":
+        for one in signin.sessions():
+            print(f"{one.id}  signed in {_day(one.created_at)}, until {_day(one.expires_at)}")
+        return
+    if not args.name:
+        raise SystemExit("Say which one to end, from `chess-coach signed-in list`, or `all`.")
+    ended = signin.end_sessions(None if args.name == "all" else args.name)
+    print(f"{ended} browser{'' if ended == 1 else 's'} signed out.")
+
+
+def _invite(args: argparse.Namespace) -> None:
+    from chess_coach import signin
+
+    _hosted_only()
     if args.what == "make":
         if not (args.name or "").startswith("https://"):
             raise SystemExit("Say which site the link is for: chess-coach invite make https://chess.example.com")
@@ -236,10 +257,10 @@ def _invite(args: argparse.Namespace) -> None:
         print(f"Ended, and {ended} browser{'' if ended == 1 else 's'} signed out.")
     else:
         for one, verdict, browsers in signin.invites():
-            until = {"open": f"works until {day(one.expires_at)}", "expired": f"ran out {day(one.expires_at)}",
-                     "revoked": f"ended {day(one.revoked_at or 0)}"}[verdict]  # fmt: skip
+            until = {"open": f"works until {_day(one.expires_at)}", "expired": f"ran out {_day(one.expires_at)}",
+                     "revoked": f"ended {_day(one.revoked_at or 0)}"}[verdict]  # fmt: skip
             who = f"opened by {one.used_by}" if one.used_by else "not opened yet"
-            print(f"{one.id}  made {day(one.created_at)}, {until}, {who}, "
+            print(f"{one.id}  made {_day(one.created_at)}, {until}, {who}, "
                   f"{browsers} browser{'' if browsers == 1 else 's'} signed in")  # fmt: skip
 
 
@@ -360,7 +381,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--last", type=int, default=20, help="how many turns to list (default 20)")
     p.set_defaults(func=_traces)
 
-    p = sub.add_parser("shelf", help="the free chess books the coach reads: fetch them, cut them, build the search")
+    p = sub.add_parser("shelf", help="one search over the notes and free chess books: fetch and cut them, build it")
     p.add_argument("what", choices=["fetch", "cut", "build", "push"], help="push: send it to the hosted copy")
     p.add_argument("only", nargs="?", default="", help="fetch or cut: only the sources whose id starts with this")
     p.set_defaults(func=_shelf)
@@ -386,6 +407,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("publish", help="upload the analysed games and part of the puzzle library for the hosted copy")
     p.add_argument("--no-library", action="store_true", help="leave the library in the bucket as it is")
     p.set_defaults(func=_publish)
+
+    p = sub.add_parser("signed-in", help="list where the owner of the hosted copy is signed in, or sign one out")
+    p.add_argument("what", choices=["list", "end"])
+    p.add_argument("name", nargs="?", help="the id of the one to end, or all")
+    p.set_defaults(func=_signed_in)
 
     p = sub.add_parser("invite", help="make, list or end the links that let guests in to the hosted copy")
     p.add_argument("what", choices=["make", "list", "end"])

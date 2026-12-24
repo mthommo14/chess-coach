@@ -17,7 +17,12 @@ if sys.prefix == sys.base_prefix:
 
 package = Path(sysconfig.get_path("purelib")) / "nodejs_wheel"
 node = package / "bin" / "node"
-subprocess.run([node, "--version"], check=True)  # a site that cannot run Stockfish must not go out
+if sys.platform == "linux":
+    subprocess.run([node, "--version"], check=True)  # a site that cannot run Stockfish must not go out
+else:  # `deploy.sh --dry-run` on another computer packs the program for Vercel's, and cannot start it
+    with node.open("rb") as program:
+        if program.read(4) != b"\x7fELF":
+            raise SystemExit(f"{node} is no program for Linux.")
 with (
     node.open("rb") as program,
     zstd.open(Path(__file__).with_name("stockfish") / "node.zst", "wb", level=10) as packed,

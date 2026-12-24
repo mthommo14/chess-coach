@@ -152,6 +152,8 @@ async def reply(system: str, prompt: str, model: str) -> str:
                 if msg.data.get("apiKeySource") not in client.PLAN_SOURCES:
                     raise client.Billed("The judge would not run on the Claude login. Stopped before it answered.")
             elif isinstance(msg, AssistantMessage):
+                if msg.model != model:  # Claude Code itself says that the plan is used up, for one
+                    raise RuntimeError(f"{msg.model} answered in the place of {model}")
                 text = "".join(b.text for b in msg.content if isinstance(b, TextBlock)) or text
     return text
 

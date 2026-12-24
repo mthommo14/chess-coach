@@ -37,11 +37,14 @@ DONE = "INSERT INTO migrations (number, name, applied_at) VALUES (?, ?, ?)"
 def statements(sql: str) -> Iterator[str]:
     """One at a time, because sqlite3 ends the transaction before it runs a script of several."""
     one = ""
-    for piece in re.sub(r"--.*", "", sql).split(";")[:-1]:
+    *pieces, rest = re.sub(r"--.*", "", sql).split(";")
+    for piece in pieces:
         one += piece + ";"
         if sqlite3.complete_statement(one):
             yield one
             one = ""
+    if (one + rest).strip():
+        raise ValueError("A step has to end with a semicolon.")
 
 
 MIGRATIONS = (

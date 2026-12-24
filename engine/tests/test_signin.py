@@ -234,6 +234,40 @@ def test_tries_are_limited_for_each_network(site, supabase):
     assert reply.status_code == 429 and "tomorrow" in reply.json()["error"]["message"]
 
 
+def _tries() -> int:
+    with state.common() as con:
+        return con.execute("SELECT count(*) FROM sign_in_tries").fetchone()[0]
+
+
+def test_a_stranger_cannot_fill_the_table_of_tries(site, monkeypatch):
+    """Every try was a row in the owner's database, a refused one too, and a new address each time was never refused."""
+    for what, path, more in (("code", "/api/sign-in/code", {}), ("check", "/api/sign-in", {"code": "000000"})):
+        monkeypatch.setitem(signin.NETWORK_LIMITS, what, ((4, 900),))
+        before, replies = _tries(), []
+        for n in range(8):
+            there = {"x-real-ip": "203.0.113.5"}
+            replies.append(site.post(path, json={"email": f"a{n}@b.c"} | more, headers=there).status_code)
+        assert replies[4:] == [429] * 4 and 429 not in replies[:4]
+        assert _tries() - before == 8  # of those four, one for the network and one for the address
+    assert enter(site).status_code == 200  # another network is not held up
+
+
+def test_the_owners_browsers_can_be_signed_out_from_the_command_line(site):
+    """A phone that was lost stayed signed in for its 30 days."""
+    enter(site)
+    phone = site.cookies.get(signin.COOKIE)
+    site.cookies.clear()
+    enter(site)
+    here = site.cookies.get(signin.COOKIE)
+    assert signin.signed_in(phone) and signin.signed_in(here)
+    [first, second] = signin.sessions()
+    assert first.id != second.id and first.created_at <= second.created_at
+    assert signin.end_sessions(first.id) == 1
+    assert not signin.signed_in(phone) and signin.signed_in(here)
+    assert signin.end_sessions("nope") == 0
+    assert signin.end_sessions(None) == 1 and not signin.signed_in(here)
+
+
 def _age_tries(seconds: int) -> None:
     with state.common() as con:
         con.execute("UPDATE sign_in_tries SET at = at - ?", (seconds,))

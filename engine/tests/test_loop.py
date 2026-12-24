@@ -360,6 +360,13 @@ def test_it_stops_when_what_measures_is_changed_on_the_way(trial):
     assert loop.journal() == [] and given["asked"] == []
 
 
+def test_what_was_kept_when_somebody_else_marked_is_not_compared_with(trial):
+    """It ended in a KeyError, and did not say what to do."""
+    before = loop.Stand("abc1234", "claude", {"jev": {}, "claude": {}}, within=0.02)
+    with pytest.raises(StoppedError, match="What measures has changed: who marks. Run `luck` again first"):
+        loop._same_ruler(before)
+
+
 def test_the_change_goes_into_the_file_of_the_checkout_with_its_row(base, tmp_path, monkeypatch):
     def git(*args):
         return subprocess.run(["git", *args], cwd=tmp_path, capture_output=True, encoding="utf-8", check=True).stdout

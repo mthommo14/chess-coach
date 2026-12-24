@@ -23,7 +23,7 @@ Then Claude goes back over every point that was missed, and code names the first
 **When it cannot work:** a mark that nobody gave is missing, and not zero.
 
 Two runs of the same coach differ by a few points through luck alone.
-So change one thing at a time, and believe only what `python -m evals.compare` calls more than luck.
+So change one thing at a time, and hold two runs against each other with `python -m evals.threads report <run> <before>`, which says what is more than luck.
 
 ## Words: for the one who marks
 

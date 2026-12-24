@@ -41,17 +41,13 @@ class Decisions:
     failed: str = ""  # why there is no answer
 
 
-class _Usage(BaseModel):
-    cost: float | None = None
-
-
 class _Answer(BaseModel):
     noul: float = Field(ge=0, le=1)
 
 
 class _Reply(BaseModel):
     answers: dict[str, _Answer]
-    usage: _Usage | None = None
+    usage: paid.Usage | None = None
 
 
 def enabled() -> bool:

@@ -49,13 +49,14 @@ NEEDED = (
 
 # How many, in how many seconds: for one network, which is told, and for the allowed address, which is not. A network's
 # tries at a code are counted for each address it names, so that a guest who names their own by mistake uses up none of
-# the tries of an owner on the same network.
+# the tries of an owner on the same network, and once more, with room for a whole household, for all of them together.
 # At most 20 guesses a day reach Supabase, 7,300 a year. If a code were waiting at every one of them, the chance that a
 # stranger guesses one in a year is 1 in 137 with codes of 6 digits, and 1 in 13,700 with 8. One network can use at
 # most half of a day's guesses and emails. The price: strangers on two networks who know the address can use up a day,
 # and the owner can then not sign in anew until it is over. A browser that is signed in stays so for its 30 days.
 HOUR, DAY = 3600, 86400
 LIMITS = {"code": ((3, 900), (5, DAY)), "check": ((5, 900), (10, DAY)), "join": ((5, 900), (10, DAY))}
+NETWORK_LIMITS = {"code": ((20, 900), (60, DAY)), "check": ((30, 900), (90, DAY))}
 ADDRESS_LIMITS = {"code": ((5, HOUR), (10, DAY)), "check": ((10, HOUR), (20, DAY))}
 CODE_REPLY_SECONDS = 3.0  # every request for a code is answered after exactly this long
 WRONG_REPLY_SECONDS = 1.5
@@ -101,15 +102,16 @@ def _who(request: Request, email: str = "") -> str:
 
 
 def _over(what: str, who: str, limits: tuple[tuple[int, int], ...]) -> int:
-    """Count this try, and return the seconds of the longest limit it breaks, or 0. It is counted first, so tries
-    sent together all see each other."""
+    """Count this try, or return the seconds of the longest limit it breaks. Tries that are sent together wait for each
+    other, and one that is refused is not written down, or a stranger could fill the database."""
     now = time.time()
     with state.common() as con:
+        con.begin_exclusive()
         con.execute("DELETE FROM sign_in_tries WHERE at < ?", (now - DAY,))
-        con.execute("INSERT INTO sign_in_tries (what, who, at) VALUES (?, ?, ?)", (what, who, now))
-    with state.common() as con:
         sql = "SELECT count(*) FROM sign_in_tries WHERE what = ? AND who = ? AND at > ?"
-        broken = [s for tries, s in limits if con.execute(sql, (what, who, now - s)).fetchone()[0] > tries]
+        broken = [s for tries, s in limits if con.execute(sql, (what, who, now - s)).fetchone()[0] >= tries]
+        if not broken:
+            con.execute("INSERT INTO sign_in_tries (what, who, at) VALUES (?, ?, ?)", (what, who, now))
     return max(broken, default=0)
 
 
@@ -145,6 +147,30 @@ def _end_session(token: str) -> None:
     with state.common() as con:
         con.execute("DELETE FROM sign_ins WHERE token_hash = ?", (_hash(token),))
         con.execute("DELETE FROM guest_sign_ins WHERE token_hash = ?", (_hash(token),))
+
+
+@dataclass(frozen=True)
+class Session:
+    id: str  # the start of the cookie's hash, which lets no one in
+    created_at: float
+    expires_at: float
+
+
+def sessions() -> list[Session]:
+    """Where the owner is signed in, oldest first. Guests are with their invites."""
+    with state.common() as con:
+        sql = (
+            "SELECT substr(token_hash, 1, 12), created_at, expires_at FROM sign_ins WHERE expires_at > ? ORDER BY 2, 1"
+        )
+        return [Session(*row) for row in con.execute(sql, (time.time(),)).fetchall()]
+
+
+def end_sessions(session_id: str | None) -> int:
+    """Sign out one of the owner's browsers, or with None all of them. Returns how many that were."""
+    with state.common() as con:
+        if session_id is None:
+            return con.execute("DELETE FROM sign_ins").rowcount
+        return con.execute("DELETE FROM sign_ins WHERE substr(token_hash, 1, 12) = ?", (session_id,)).rowcount
 
 
 # ---------- invites ----------
@@ -328,8 +354,12 @@ def router() -> APIRouter:
 
     r = APIRouter()
 
+    def over(what: str, request: Request, email: str) -> int:
+        together = _over(what, _who(request), NETWORK_LIMITS[what]) if email else 0
+        return together or _over(what, _who(request, email), LIMITS[what])
+
     async def allow(what: str, request: Request, email: str = "") -> None:
-        if seconds := await run_in_threadpool(_over, what, _who(request, email), LIMITS[what]):
+        if seconds := await run_in_threadpool(over, what, request, email):
             wait = "Wait 15 minutes, then try again" if seconds < DAY else "Try again tomorrow"
             raise ApiError(429, "too_many", f"Too many tries. {wait}.")
 

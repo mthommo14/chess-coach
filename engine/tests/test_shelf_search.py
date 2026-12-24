@@ -174,6 +174,19 @@ def test_when_the_vectors_do_not_come_the_words_go_on_alone(with_a_book, made_up
     assert found[0].passage.note == "rules/castling" and all(f.ranks["meaning"] is None for f in found)
 
 
+@pytest.mark.parametrize("told", [
+    [], {"data": None}, {"data": [{"index": 0}]}, {"data": [], "usage": "none"}, {"error": {"message": "busy"}},
+])  # fmt: skip
+def test_a_reply_of_another_shape_is_no_vector_and_the_words_go_on_alone(with_a_book, monkeypatch, caplog, told):
+    monkeypatch.setenv("CHESS_COACH_MEANING", "1")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test")
+    replies = httpx.MockTransport(lambda request: httpx.Response(200, json=told))
+    monkeypatch.setattr(vectors, "_client", lambda: httpx.Client(transport=replies))
+    vectors._of_questions.cache_clear()
+    assert vectors.of_questions(["why cant i castle"]) is None
+    assert "searched by words alone" in caplog.text
+
+
 def test_vectors_of_another_model_are_not_compared_with(with_a_book, made_up_vectors, monkeypatch):
     build.run()
     monkeypatch.setattr(vectors, "NAME", "another model")
