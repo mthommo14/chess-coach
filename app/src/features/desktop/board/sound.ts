@@ -66,6 +66,8 @@ export function waveOf(sound: Sound, rate: number): Float32Array<ArrayBuffer> {
 const APART_MS = 70;
 /** A knock begins this long before its piece has quite stopped: the last pixels of a slide are too slow to see. */
 const EARLY_MS = 40;
+/** And this long after it, it would be a sound of nothing. Only the first can be so late, while the machine wakes. */
+const LATE_MS = 100;
 /** How much one knock differs from the next. Ten of the same in a row sound like a machine. */
 const VARIES = 0.03;
 
@@ -73,26 +75,50 @@ let context: AudioContext | null = null;
 let before = -Infinity;
 const buffers = new Map<Sound, AudioBuffer>();
 
-/** A page may only make a sound once somebody has touched it, so nothing is prepared before the first press or key. */
-function wake() {
-  if (!appearance().sounds) return;
-  context ??= new AudioContext({ latencyHint: 'interactive' });
-  if (context.state !== 'running') void context.resume();
+/** The page has been there this long before the sound is made ready. */
+const READY_MS = 1500;
+
+/**
+ * This alone takes 50 to 150 ms and four times as long on a slow machine, so the first key would be answered that much later.
+ * It is done before that, while nothing else is, and says nothing until it is woken.
+ */
+function ready() {
+  if (appearance().sounds && typeof AudioContext === 'function') context ??= new AudioContext({ latencyHint: 'interactive' });
 }
 
-/** Listens for the first press or key. Gives back how to stop listening. */
+/** Over once it is awake, which can take the machine from no time to a second. */
+let waking: Promise<void> | null = null;
+
+/** A page may only make a sound once somebody has touched it. */
+function wake() {
+  ready();
+  if (context && context.state !== 'running' && appearance().sounds) waking = context.resume().catch(() => undefined);
+}
+
+/** Listens for the first press or key. A finger counts when it is lifted. Gives back how to stop listening. */
 export function listenForTouch(): () => void {
-  const events = ['pointerdown', 'keydown'] as const;
+  const events = ['pointerdown', 'pointerup', 'keydown'] as const;
   for (const name of events) window.addEventListener(name, wake, { capture: true, passive: true });
-  return () => events.forEach((name) => window.removeEventListener(name, wake, { capture: true }));
+  // Safari has only had it for a short time.
+  const soon = setTimeout(() => (typeof requestIdleCallback === 'function' ? requestIdleCallback(ready) : ready()), READY_MS);
+  return () => {
+    clearTimeout(soon);
+    events.forEach((name) => window.removeEventListener(name, wake, { capture: true }));
+  };
 }
 
 /** Plays it when the piece has landed, `after` ms from now. */
 export function playSound(sound: Sound, after = 0) {
-  if (!context || context.state !== 'running' || !appearance().sounds || document.hidden) return;
-  const wait = Math.max(0, after - EARLY_MS);
-  const at = performance.now() + wait;
+  if (!context || !appearance().sounds || document.hidden) return;
+  const at = performance.now() + Math.max(0, after - EARLY_MS);
   if (Math.abs(at - before) < APART_MS) return;
+  if (context.state === 'running') return knock(context, sound, at);
+  void waking?.then(() => knock(context!, sound, at));
+}
+
+function knock(context: AudioContext, sound: Sound, at: number) {
+  const wait = at - performance.now();
+  if (context.state !== 'running' || wait < -LATE_MS) return;
   before = at;
   let buffer = buffers.get(sound);
   if (!buffer) {
@@ -105,7 +131,7 @@ export function playSound(sound: Sound, after = 0) {
   source.buffer = buffer;
   if (sound === 'move' || sound === 'capture') source.playbackRate.value = 1 + (2 * Math.random() - 1) * VARIES;
   source.connect(context.destination);
-  source.start(context.currentTime + wait / 1000);
+  source.start(context.currentTime + Math.max(0, wait) / 1000);
 }
 
 /** A touch to feel, on a phone that can. Whoever wants no sounds wants none of this either. */
