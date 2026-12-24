@@ -1,4 +1,5 @@
 ---
+longest result: 8000   # characters that are kept of what one tool returned; the rest is cut
 ---
 # 6. Trace
 
@@ -19,7 +20,3 @@ Two answers with the same mark were made by the same rules, but for what is stil
 **When it cannot work:** the answer goes out all the same.
 
 No address of the app gives a trace out.
-
-## Still in the code
-
-- `coach.trace.LONGEST`: how much is kept of what one tool returned

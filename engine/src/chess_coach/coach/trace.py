@@ -35,7 +35,7 @@ from chess_coach import harness, state
 from chess_coach.coach import messages
 from chess_coach.coach.messages import kind
 
-LONGEST = 8000  # characters of what one tool returned
+LONGEST = harness.step("trace").count("longest result")
 FOR_THE_APP = ("board", "choices", "play", "watch", "level", "under")  # what a tool returns to be shown, not read
 
 
