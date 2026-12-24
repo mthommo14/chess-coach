@@ -1,7 +1,7 @@
 ---
 title: How ChessBrain works
 level: everyone
-keywords: how does this app work, how does chessbrain work, what engine do you use, which depth, how many games do you need, how many games before you know my weaknesses, my games are missing, no games here, only rapid games, new game is not here, can i play against you, play the computer, what elo is level 4, elo of the levels, do you remember me, what do you remember, delete my data, delete everything, are you ever wrong, how often are you wrong, do you make things up, on my phone, use this on my phone, phone browser, tablet, make the computer easier, stockfish is too strong, easier level
+keywords: how does this app work, how does chessbrain work, what engine do you use, which depth, how many games do you need, how many games before you know my weaknesses, my games are missing, no games here, only rapid games, new game is not here, can i play against you, play the computer, what elo is level 4, elo of the levels, do you remember me, what do you remember, delete my data, delete everything, delete a conversation, who can read this, who reads what i write, did this help, are you ever wrong, how often are you wrong, do you make things up, on my phone, use this on my phone, phone browser, tablet, make the computer easier, stockfish is too strong, easier level
 related: computers/find-your-way, computers/engines, computers/move-labels, computers/accuracy
 ---
 
@@ -10,7 +10,8 @@ Reviews use Stockfish 19 at depth 18.
 It looks at rapid games unless you ask for others, and a new game shows up after the games are fetched and analysed again.
 About 20 analysed games are needed before a weakness is more than a first guess.
 You can play Stockfish from any position, at levels 1 to 10; the levels are steps in strength, and none of them has a rating.
-It keeps your goals, notes, puzzle results and conversations, and forgets what you ask it to forget.
+It keeps your goals, notes, puzzle results and conversations, with how it came to each answer and what you say about it, and forgets what you ask it to forget.
+Whoever runs the app can read the conversations, to make the coach better.
 Players are added and removed on your own page: it says what goes before it removes one, and offers to undo it.
 
 ## Asked
@@ -37,8 +38,15 @@ Players are added and removed on your own page: it says what goes before it remo
   Your conversations, goals, notes and puzzle results are kept, and I can look them up.
   You can ask me to forget something as well.
 - How do I delete my data?
-  Remove yourself as a player on your own page, the last one in the list.
-  It says first what goes, and offers to undo it.
+  Delete a conversation from its menu: you can undo that for ten minutes, and then its words are erased when the app is next in use.
+  With Claude on your own computer, Claude Code keeps a copy for about a month.
+  Removing yourself as a player only puts your things away, so that you can come back.
+- Who can read what I write here?
+  Whoever runs the app can read the questions, the answers and what you said about them, to make me better.
+  On your own computer that is you.
+- What happens when I say that an answer was not right?
+  It is kept with the question and the answer, for whoever runs the app.
+  I am not told, so write it in the conversation as well if you want a better answer now.
 - Can somebody else use this too?
   Another player can be added on your own page, with an account on Chess.com or Lichess or only a name.
   Everybody keeps their own games and puzzles.
