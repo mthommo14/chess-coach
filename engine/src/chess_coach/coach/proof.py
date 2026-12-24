@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 import chess
 
-from chess_coach import exchange
+from chess_coach import exchange, harness
 
 MOVE = re.compile(
     r"(?<![A-Za-z0-9])(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][18]=[QRBN])"
@@ -87,8 +87,12 @@ STAGE = re.compile(
 _LEVELS = {"a little better": 1, "slightly better": 1, "a bit better": 1, "clearly better": 2, "much better": 2}
 # The end of a sentence. "3. Qxe5" and "3...Nxe5" are move numbers, not ends.
 END = re.compile(r"(?<!\d\.)(?<=[.!?])[\"')*]*\s+|(?<=\d\.)\s+(?![KQRBNO]|[a-h][x1-8])|\n+")
-MOST_WORDS = 60
-EMPTY = "[From the app, not the player. Your answer came back empty. Answer what they asked in one or two sentences.]"
+
+CHECK = harness.step("check")
+MOST_WORDS = CHECK.count("most words")
+EMPTY = CHECK.words("empty")
+SENT_BACK = CHECK.words("sent back", "faults")
+TOO_LONG = CHECK.words("too long", "words", "fewer")
 
 
 @dataclass
@@ -387,10 +391,7 @@ def _only_stage(sentence: str) -> bool:
 
 def note(bad: list[tuple[str, str]], words: int, most: int) -> str:
     """What the model is told when its answer has to be written again."""
-    lines = [f"- {why}" for _, why in bad]
+    faults = [why for _, why in bad]
     if words > most:
-        lines.append(f"- It is {words} words long. Say it in {most // 2} words or fewer: one or two sentences.")
-    return (
-        "[From the app, not the player. Your answer was not shown yet. Write it again with these put right, and add "
-        "nothing about the change:\n" + "\n".join(lines) + "]"
-    )
+        faults.append(harness.fill(TOO_LONG, words=words, fewer=most // 2))
+    return harness.fill(SENT_BACK, faults="\n".join(f"- {fault}" for fault in faults))
