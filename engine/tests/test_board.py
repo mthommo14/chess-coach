@@ -6,10 +6,10 @@ The find-the-move answers and the line labels come from the real Stockfish, as t
 import chess
 import pytest
 
-from chess_coach import state
-from chess_coach.coach import board, engine
+from chess_coach import knowledge, level, queries, state
+from chess_coach.coach import board, chat, engine, first, tools
 from chess_coach.coach.sse import Translator
-from tests import world
+from tests import games, world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
 
 TWO_MATES = "6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1"  # Ra8# and Re8#
@@ -96,16 +96,81 @@ def test_describe_a_free_board():
     parsed = board.parse_state(board_json(moves=moves(("e2e4", "me"), ("e7e5", "coach")), fen=AFTER_E4_E5))
     text = board.describe(parsed, "s1")
     assert text.startswith("[The Practice board") and text.endswith("]")
-    assert "his own board, for free play" in text
-    assert f"from {world.START}: 1.e4 (him), 1...e5 (you)." in text
-    assert f"On screen: {AFTER_E4_E5}, White to move, white at the bottom." in text
+    assert "the player's own board, for free play" in text
+    assert 'The player has White: "you" and "your" mean White' in text
+    assert f"from {world.START}: 1.e4 (the player), 1...e5 (shown by the coach)." in text
+    assert f"On screen: {AFTER_E4_E5}, your move (White). You have 1 queen" in text and "level in points." in text
+    assert "Stockfish on that position: it is about level." in text
     assert "—" not in text
+
+
+def test_the_coach_is_not_told_the_answer_of_a_puzzle_in_progress(built):
+    """Told never to say it, it said it when it was asked which of three moves is right."""
+    s = state.create_set("Mates", "Because.", [*state_puzzles("mine:1:7:missed_chance")], "s1")
+    puzzle = {"set_id": s["id"], "puzzle_id": "mine:1:7:missed_chance", "index": 0, "status": "solving"}
+    shown = board_json(mode="puzzle", puzzle=puzzle, start_fen=world.FEN, fen=world.FEN)
+    text = board.describe(board.parse_state(shown), "s1")
+    assert "Qxf7" not in text and "f7" not in text.partition("On screen")[0].replace(world.FEN, "")
+    assert "You are not told its answer" in text and "There is a mate here. Look at every check you have." in text
+    assert board.is_solving("s1", chess.Board(world.FEN))
+    assert board.unsolved_of("s1").moves[0][1].uci() == "h5f7"
+    shown["puzzle"] |= {"status": "solved"}
+    assert "4.Qxf7#" in board.describe(board.parse_state(shown), "s1") and board.unsolved_of("s1") is None
+
+
+def test_describe_a_game_played_on_from_a_position(built):
+    """Every move by its owner, and the one that cost the most, so nobody has to work out who played what."""
+    level.say("club")
+    played = moves(("h5e5", "me"), ("c6e5", "engine"))
+    hangs = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    end = chess.Board(hangs)
+    for uci in ("h5e5", "c6e5"):
+        end.push_uci(uci)
+    text = board.describe(board.parse_state(board_json(start_fen=hangs, moves=played, fen=end.fen())), "s1")
+    assert "every move of White is the player's and every move of Black is Stockfish's: 3.Qxe5+ Nxe5." in text
+    assert "3.Qxe5+: your queen takes their pawn on e5, check; 3...Nxe5: their knight takes your queen on e5." in text
+    assert "The player's move that cost the most: 3.Qxe5+, a blunder. Lets them win a queen for a pawn" in text
+
+
+def lost_a_rook() -> tuple[list[dict], str]:
+    """An adult's first game: the rook goes to a3, is taken, and nobody says a word."""
+    b, played = chess.Board(), []
+    for san in games.A_ROOK_LOST.split():
+        by = "me" if b.turn else "engine"
+        played.append((b.push_san(san).uci(), by))
+    return moves(*played), b.fen()
+
+
+def test_a_beginner_hears_first_of_the_piece_they_lost(built):
+    """By win chance 4.h4 cost more, but the rook is what they lost and what they ask about."""
+    played, end = lost_a_rook()
+    parsed = board.parse_state(board_json(moves=played, fen=end))
+    level.say("beginner")
+    text = board.describe(parsed, "s1")
+    assert "6...Bxa3: their bishop takes your rook on a3" in text
+    assert "The move that lost the player the most material: 6.Ra3. With 6...Bxa3 they won a rook." in text
+    assert "Only if they ask for more: by win chance 4.h4 cost more." in text
+    assert first.opening("why is my position so bad?", parsed) == "6.Ra3 cost you the most."
+    level.say("club")
+    assert "The player's move that cost the most: 4.h4, a mistake." in board.describe(parsed, "s1")
+
+
+def test_somebody_new_is_told_of_the_piece_that_can_be_taken_next(built):
+    """The pawn that took theirs now attacks the knight, and "is it bad that he took my pawn?" does not see it."""
+    b, played = chess.Board(), []
+    for san in ("e4", "d5", "Nf3", "dxe4"):
+        played.append(("me" if b.turn else "engine", b.push_san(san).uci()))
+    parsed = board.parse_state(board_json(moves=moves(*((uci, by) for by, uci in played)), fen=b.fen()))
+    level.say("new")
+    assert "In danger now: their pawn on e4 can take your knight on f3." in board.describe(parsed, "s1")
+    level.say("club")
+    assert "In danger now" not in board.describe(parsed, "s1")
 
 
 def test_describe_says_when_he_stepped_back():
     played = moves(("e2e4", "me"), ("e7e5", "me"))
     text = board.describe(board.parse_state(board_json(moves=played, fen=world.AFTER_E4)), "s1")
-    assert "he stepped back to the position after 1.e4" in text
+    assert "the player stepped back to the position after 1.e4" in text
     text = board.describe(board.parse_state(board_json(moves=played, fen=world.START)), "s1")
     assert "before the moves above" in text
 
@@ -131,12 +196,31 @@ def test_describe_a_failed_puzzle_with_his_wrong_tries(built):
         )
     )
     text = board.describe(parsed, "s1")
-    assert 'puzzle 1 of 1 in the set "Mates"' in text and "he did not solve it and the solution was shown" in text
-    assert "(1 hint)" in text and "Puzzle (from the database)" in text and '"flavour": "missed_chance"' in text
-    assert "His wrong tries, which never stayed on the board: 4.Qf3." in text
-    assert "About 4.Qf3: After it Stockfish gives" in text
-    assert "3...Nf6 (puzzle), 4.Qxf7# (puzzle)" in text
-    assert "he stepped back to the position after 3...Nf6" in text
+    assert 'puzzle 1 of 1 in the set "Mates"' in text
+    assert "the player did not solve it and the solution was shown" in text
+    assert "(1 hint)" in text and "Its puzzle_id is mine:1:7:missed_chance." in text
+    assert "The answer: 4.Qxf7#: your queen takes their pawn on f7, checkmate." in text
+    assert "THE ANSWER" not in text and "It is from the player's own game" in text
+    assert "The player's wrong tries, which never stayed on the board: 4.Qf3." in text
+    assert "About 4.Qf3: " in text
+    assert "3...Nf6 (the puzzle), 4.Qxf7# (the puzzle)" in text
+    assert "the player stepped back to the position after 3...Nf6" in text
+
+
+def test_a_solved_puzzle_carries_the_words_the_app_shows_and_not_the_ones_stored_with_the_set(built):
+    stored = [p | {"explanation": "An older text."} for p in state_puzzles("mine:1:7:missed_chance")]
+    s = state.create_set("Mates", "Because.", stored, "s1")
+    puzzle = {"set_id": s["id"], "puzzle_id": stored[0]["id"], "index": 0, "status": "solved"}
+    text = board.describe(board.parse_state(board_json(mode="puzzle", puzzle=puzzle)), "s1")
+    shown = queries.puzzle_set(s["id"])["puzzles"][0]["explanation"]
+    assert shown in text and "An older text." not in text
+
+
+def test_a_question_from_a_review_names_its_game(built):
+    text = board.describe(board.parse_state(board_json(game={"game_id": "1", "ply": 7})), "s1")
+    assert "It is game_id 1 against" in text and "at ply 7" in text
+    gone = board.describe(board.parse_state(board_json(game={"game_id": "nope", "ply": 7})), "s1")
+    assert "the player's own board, for free play" in gone
 
 
 def state_puzzles(*ids: str) -> list[dict]:
@@ -190,7 +274,7 @@ def test_a_position_must_come_from_somewhere_he_or_a_tool_gave(built):
         ({"puzzle_id": "mine:1:7:missed_chance", "game_id": "1", "ply": 1, "caption": "x"}, "exactly one way"),
         ({"puzzle_id": "lichess:nope", "caption": "x"}, "no puzzle"),
         ({"game_id": "1", "caption": "x"}, "give ply"),
-        ({"game_id": "1", "ply": 9, "caption": "x"}, "no analysed move"),
+        ({"game_id": "1", "ply": 9, "caption": "x"}, "ends after|no game"),
         ({"puzzle_id": "mine:1:7:missed_chance"}, "caption"),
         ({"puzzle_id": "mine:1:7:missed_chance", "caption": "x" * 121}, "121 characters"),
         ({"puzzle_id": "mine:1:7:missed_chance", "caption": "x", "moves": ["Ke3"]}, "not legal"),
@@ -204,6 +288,35 @@ def test_a_position_must_come_from_somewhere_he_or_a_tool_gave(built):
 def test_show_position_refuses_what_it_cannot_check(built, args, match):
     with pytest.raises(board.Refused, match=match):
         board.show_position(args, "s1")
+
+
+def test_a_game_waiting_for_its_analysis_has_positions_too(built):
+    """The coach talks about a new game from its first look, before the full analysis is stored."""
+    seen = board.show_position({"game_id": "2", "ply": 2, "caption": "After 1.e4."}, "s1")["board"]
+    assert seen["fen"] == world.AFTER_E4 and seen["orientation"] == "white"
+
+
+def test_a_library_puzzle_may_be_named_as_lichess_names_it(built):
+    seen = board.show_position({"puzzle_id": "tst01", "caption": "A mate."}, "s1")["board"]
+    assert seen["fen"] == queries.get_puzzles(["lichess:tst01"])["lichess:tst01"]["fen"]
+
+
+def test_a_position_from_a_note_can_go_on_the_board(built):
+    note = knowledge.notes()["tactics/fork"]
+    fen = note.boards[0].start
+    args = {"fen": fen, "caption": "From the note."}
+    with pytest.raises(board.Refused):
+        board.show_position(args, "s1")
+    tools.read_knowledge({"id": note.id}, "s1")
+    assert board.show_position(args, "s1")["board"]["fen"] == fen
+
+
+def test_a_line_from_the_first_move_needs_no_position(built):
+    """ "Show me the moves" of an opening: given as the line they were refused, and one position was shown."""
+    event = board.show_line({"line": ["e4", "e5", "Nf3", "Nc6", "c3"], "caption": "The Ponziani."}, "s1")["board"]
+    assert event["fen"] == world.START and [m["san"] for m in event["moves"]] == ["e4", "e5", "Nf3", "Nc6", "c3"]
+    with pytest.raises(board.Refused, match="Name the position"):  # a line from the middle of a game
+        board.show_line({"line": ["Nxe5", "Nxe5", "d4"], "caption": "x"}, "s1")
 
 
 def test_show_line_checks_every_move_and_labels_it(built):
@@ -285,8 +398,8 @@ def test_the_board_goes_to_the_coach_before_the_message(chat_client):
     body = {"message": "What if I take here?", "board": board_json(moves=moves(("e2e4", "me")), fen=world.AFTER_E4)}
     assert chat_client.post("/api/chat", json=body).status_code == 200
     prompt = FakeClient.instances[0].prompt
-    assert prompt.startswith("[The Practice board") and prompt.endswith("]\n\nWhat if I take here?")
-    assert "1.e4 (him)" in prompt
+    assert prompt.startswith("[The Practice board") and prompt.endswith(f"]\n\nWhat if I take here?\n\n{chat.SHORT}")
+    assert "1.e4 (the player)" in prompt
 
 
 @pytest.mark.parametrize(
@@ -319,7 +432,18 @@ def test_his_answer_is_graded_by_the_backend(chat_client):
         resp = chat_client.post("/api/chat", json={"message": "", "board": played})
         assert [e[0] for e in parse_stream(resp.text)] == ["session", "text_delta", "done"]
         prompt = FakeClient.instances[-1].prompt
-        assert "He answered your set_find_move" in prompt and verdict in prompt
-        assert (
-            "Mode: the move you asked him to find with set_find_move" in prompt and "Accepted (best): Qxf7#" in prompt
-        )
+        assert "The player answered your set_find_move" in prompt and verdict in prompt
+        assert "Mode: the move you asked the player to find with set_find_move" in prompt
+        assert "Accepted (best): Qxf7#" in prompt
+
+
+def test_words_on_the_board_must_match_the_pieces():
+    b = chess.Board("6k1/8/8/7q/6N1/7Q/8/6K1 w - - 0 1")
+    event = {"orientation": "white", "caption": "Their queen on h5 is loose.", "prompt": None, "moves": []}
+    board._check_words(event, [b])
+    for wrong in ("Their queen on h3 was never safe.", "Your knight on f6 forks.", "Black's queen on h3."):
+        with pytest.raises(board.Refused, match="The player is White"):
+            board._check_words(event | {"moves": [{"note": wrong}]}, [b])
+    after = b.copy()
+    after.push_san("Nf6+")
+    board._check_words(event | {"moves": [{"note": "Your knight on f6 forks."}]}, [b, after])

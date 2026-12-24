@@ -1,9 +1,24 @@
 """Chess facts in the words a club coach uses: move lists with numbers, how a game stands, Chess.com's move labels
 and the ideas behind Lichess themes. Used by the puzzle explanations for both sources."""
 
+import re
+
 import chess
 
 from chess_coach.stockfish import MATE_CP
+
+# They turn the words after them around, or are no letters at all. Joiners stay: some scripts write names with them.
+_NOT_WRITTEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]+")
+
+
+def one_name(text: str) -> str:
+    """A name as it can stand among other words, whoever wrote it."""
+    return " ".join(_NOT_WRITTEN.sub("", " ".join(text.split())).split())
+
+
+def short(name: str, most: int = 40) -> str:
+    """A name that somebody else wrote, such as in the headers of a pasted game, cut where it is no name any more."""
+    return name if len(name) <= most else f"{name[: most - 3].rstrip()}..."
 
 
 def numbered(fen: str, ucis: list[str]) -> str:
@@ -58,11 +73,24 @@ IDEAS = {
 # The tactical motifs among those: what a line does to the pieces, as opposed to its style (quiet, defensive, a
 # sacrifice) or the board (an exposed king). Tags found in the engine's line after a puzzle's solution only count when
 # they are motifs, because the opponent's best defence there can make a plain move look quiet or a sacrifice.
-MOTIFS = frozenset(IDEAS) - {"quietMove", "defensiveMove", "sacrifice", "exposedKing", "advancedPawn"}
+# Clearing and cutting lines and luring pieces are left out too: over the first analysed games those tags sat on lines
+# that won nothing.
+MOTIFS = frozenset(IDEAS) - {
+    "quietMove",
+    "defensiveMove",
+    "sacrifice",
+    "exposedKing",
+    "advancedPawn",
+    "clearance",
+    "interference",
+    "attraction",
+}
 
 
 def ideas(themes: list[str], limit: int = 2, motifs_only: bool = False) -> str | None:
-    """'a fork and a pin' from Lichess themes, or None when none of them names an idea."""
+    """'a fork and a pin' from Lichess themes, or None when none of them names an idea. A piece that hangs is not the
+    idea of a mate."""
     names = [t for t in IDEAS if t in themes and (not motifs_only or t in MOTIFS)]
+    names = [t for t in names if t != "hangingPiece" or "mate" not in themes]
     found = [IDEAS[t] for t in names][:limit]
     return " and ".join(found) if found else None

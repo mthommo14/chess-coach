@@ -18,6 +18,7 @@
 // A board with an illegal position or move gets 400, as from the real backend.
 // Text streams in small chunks with delays, with `: ping` comments every 2 seconds.
 
+import { Buffer } from 'node:buffer';
 import { Chess } from 'chess.js';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -425,7 +426,7 @@ async function runChat(req, res, body) {
                 : generalReplyScript(message);
 
   try {
-    send('session', { session_id: sessionId });
+    send('session', { session_id: sessionId, turn: Date.now() });
     await sleep(350);
     let toolNumber = 0;
     for (const step of script) {
@@ -480,6 +481,9 @@ const server = createServer(async (req, res) => {
         ok: true,
         version: '0.1.0-mock',
         claude: 'ready',
+        hosted: false,
+        signed_in: true,
+        players: [{ id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Australia/Perth', time_class: 'rapid', added_here: false }],
         counts: { games: 3590, analysed_games: 230, error_events: 900, clusters: CLUSTERS.length, my_puzzles: 610, library_puzzles: 6217718 },
       });
       return;
@@ -532,6 +536,12 @@ const server = createServer(async (req, res) => {
       const session = sessions.get(decodeURIComponent(interrupt[1]));
       if (session?.running) session.interrupted = true;
       sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (req.method === 'PUT' && /^\/api\/chat\/[^/]+\/turns\/\d+\/heard$/.test(path)) {
+      const { verdict, words = null } = await readJson(req);
+      sendJson(res, 200, { heard: verdict && { verdict, words } });
       return;
     }
 

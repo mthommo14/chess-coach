@@ -1,7 +1,10 @@
-import polars as pl
+import contextlib
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
 import pytest
 
-from chess_coach import analyse, config, kpis
+from chess_coach import analyse, config, kpis, queries
 from chess_coach.stockfish import win_pct
 
 
@@ -83,19 +86,65 @@ def _move(ply, mine, loss, cls, san="e4", uci="e2e4", best_san="e4", best_uci="e
 
 
 def test_kpis_per_game():
-    moves = pl.DataFrame(
-        [
-            _move(1, True, 0.0, "Best"),
-            _move(2, False, 0.15, "Mistake"),  # opponent error...
-            _move(3, True, 0.01, "Excellent"),  # ...punished
-            _move(4, False, 0.0, "Best", best_san="Nxe5", best_uci="f6e5"),
-            _move(5, True, 0.25, "Blunder", uci="d4e5", best_uci="d4d5"),  # hung: their best reply takes on e5
-            _move(6, False, 0.0, "Best", best_san="Nxe5", best_uci="f6e5"),
-        ]
-    )
-    row = kpis.per_game(moves).row(0, named=True)
+    moves = [
+        _move(1, True, 0.0, "Best"),
+        _move(2, False, 0.15, "Mistake"),  # opponent error...
+        _move(3, True, 0.01, "Excellent"),  # ...punished
+        _move(4, False, 0.0, "Best", best_san="Nxe5", best_uci="f6e5"),
+        _move(5, True, 0.25, "Blunder", uci="d4e5", best_uci="d4d5"),  # hung: their best reply takes on e5
+        _move(6, False, 0.0, "Best", best_san="Nxe5", best_uci="f6e5"),
+    ]
+    row = kpis.per_game(moves)["g1"]
     assert row["moves"] == 3
     assert row["errors"] == 1 and row["blunders"] == 1
     assert row["chances"] == 1 and row["punished"] == 1
     assert row["hung"] == 1
     assert row["err_rate"] == pytest.approx(1 / 3)
+
+
+def test_kpis_without_a_benchmark_still_prints(built, monkeypatch, capsys):
+    """Someone who began playing after their coaching began has no games in it."""
+    monkeypatch.setenv("CHESS_COACH_COACHING_START", "2001-01-01T00:00")
+    kpis.run()
+    out = capsys.readouterr().out
+    assert "Benchmark (0" in out and "Accuracy" in out
+
+
+def _report(monkeypatch, days: list[int], **settings):
+    """The report on games that ended at noon in Perth on these days of November 2026, one a day."""
+    for name, value in settings.items():
+        monkeypatch.setenv(f"CHESS_COACH_{name.upper()}", value)
+    games = [{"game_id": str(d), "end_time": datetime(2026, 11, d, 4, tzinfo=UTC), "rules": "chess"} for d in days]
+    monkeypatch.setattr(kpis.db, "fetch_dicts", lambda result: result)
+    asked = iter([games, []])
+    fake = SimpleNamespace(execute=lambda *_: next(asked))
+    monkeypatch.setattr(kpis.db, "connect", lambda: contextlib.nullcontext(fake))
+    monkeypatch.setattr(kpis, "per_game", lambda _: {str(d): {"err_rate": 0.1} for d in days if d != 2})
+    return kpis.compute()
+
+
+def test_with_a_coaching_start_the_month_before_it_is_the_benchmark(monkeypatch):
+    rep = _report(monkeypatch, list(range(1, 29)), coaching_start="2026-11-20T12:00")
+    assert [g["game_id"] for g in rep.before] == [str(d) for d in range(1, 21) if d != 2]
+    assert rep.missing == 1 and [g["game_id"] for g in rep.recent] == [str(d) for d in range(20, 29)]
+    assert rep.benchmark == (datetime(2026, 10, 21, 4, tzinfo=UTC), datetime(2026, 11, 20, 4, tzinfo=UTC))
+
+
+def test_without_one_the_last_twenty_are_compared_with_those_before(monkeypatch):
+    rep = _report(monkeypatch, list(range(1, 29)))
+    assert rep.benchmark is None and rep.missing == 0
+    assert [g["game_id"] for g in rep.recent] == [str(d) for d in range(9, 29)]
+    assert [g["game_id"] for g in rep.before] == [str(d) for d in range(1, 9) if d != 2]
+    few = _report(monkeypatch, [1, 3, 4])
+    assert few.before == [] and len(few.recent) == 3
+
+
+def test_the_coach_is_told_which_comparison_it_is(built, monkeypatch):
+    found = queries.kpi_summary()
+    assert "benchmark" not in found and found["last_games"]["games"] and "no benchmark" in found["note"]
+    assert found["coaching_focus"] is None
+    monkeypatch.setenv("CHESS_COACH_COACHING_START", "2001-01-01")
+    monkeypatch.setenv("CHESS_COACH_COACHING_FOCUS", "Look twice.")
+    found = queries.kpi_summary()
+    assert found["benchmark"] is None and found["since_benchmark"]["games"] and "last_games" not in found
+    assert found["coaching_focus"] == "Look twice."

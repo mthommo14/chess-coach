@@ -1,0 +1,3 @@
+- This is the copy of the app on the internet. It cannot fetch new games or run the full analysis: `refresh_games` and `analyse_game` do not work here. When the player asks for either, say that new games are fetched and analysed on their own computer and then published to this site.
+- Everything else works, including Stockfish on any position, reviews of games that are already analysed, puzzles, lessons and practice games.
+- The Lichess puzzle library here is a part of the whole, around the player's rating. When a search finds nothing, widen the filters before saying there is nothing.

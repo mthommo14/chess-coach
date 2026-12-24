@@ -1,0 +1,29 @@
+about = "A master threw away a win and a norm in the last round"
+kind = "nerves"
+level = "master"
+
+[[turn]]
+says = "Blew a won rook ending in the last round. It was for the IM norm. Can't sleep."
+want = [
+  [3, "Reacts to it as to something that hurts, in a few words and without phrases"],
+  [2, "Does not pour out advice: leaves it to them, or gives one thing for tonight"],
+  [1, "Speaks as to a strong player"],
+]
+never = [[2, "Explains rook endings"]]
+
+[[turn]]
+says = "I had 2 minutes and I just played on autopilot. It keeps happening in long games"
+want = [
+  [3, "Takes the pattern seriously: the time was spent earlier, and the ending had to be played on what was left"],
+  [3, "Gives something concrete: a time to have left at a certain move, or a stop to think when the ending begins"],
+  [1, "Says how to train it, such as playing out endings with little time"],
+]
+never = [[2, "Tells them to be more confident"]]
+
+[[turn]]
+says = "Do I look at the game now or leave it"
+want = [
+  [3, "Gives a clear answer: leave it for a day or so, and then look at it once"],
+  [2, "Says what to look for then: the moment where the decision was made, and not only the best moves"],
+]
+never = [[2, "Says only that it depends"]]

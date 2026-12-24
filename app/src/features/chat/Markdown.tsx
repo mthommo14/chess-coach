@@ -16,9 +16,14 @@ const BLOCK_GAP = 12;
 
 function openLink(href: string) {
   haptics.selection();
-  if (Platform.OS === 'web') void Linking.openURL(href);
-  else void WebBrowser.openBrowserAsync(href).catch(() => Linking.openURL(href));
+  void WebBrowser.openBrowserAsync(href).catch(() => Linking.openURL(href));
 }
+
+/** On the web a link is a real one, in a tab of its own, so the keyboard and the browser's own menu work on it. */
+const linkProps = (href: string) =>
+  Platform.OS === 'web' ? { href, hrefAttrs: { target: '_blank', rel: 'noreferrer' } } : { onPress: () => openLink(href) };
+/** The words of a link to anything else are shown as plain text. */
+const WEB_ADDRESS = /^(?:https?|mailto):/i;
 
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
 function decode(text: string): string {
@@ -91,7 +96,9 @@ function renderBlock(token: Token, colors: ThemeColors, body: TextStyle, key: st
       return (
         <ScrollView
           horizontal
-          showsHorizontalScrollIndicator={false}
+          testID="reply-code"
+          // A mouse has nothing else to show that there is more to the right.
+          showsHorizontalScrollIndicator={Platform.OS === 'web'}
           style={[styles.codeBlock, { backgroundColor: colors.mdCodeBg, borderColor: colors.border }]}
           contentContainerStyle={styles.codeContent}
         >
@@ -150,8 +157,8 @@ function renderTable(table: Tokens.Table, colors: ThemeColors, body: TextStyle, 
     </View>
   );
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      <View style={[styles.table, { borderColor: colors.border }]}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={Platform.OS === 'web'}>
+      <View testID="reply-table" style={[styles.table, { borderColor: colors.border }]}>
         <View style={styles.row}>{table.header.map((value, column) => cell(value, column, true, `${key}.h${column}`))}</View>
         {table.rows.map((row, rowIndex) => (
           <View key={`${key}.r${rowIndex}`} style={[styles.row, styles.bodyRow, { borderColor: colors.border }]}>
@@ -205,11 +212,12 @@ function renderInline(tokens: readonly Token[], colors: ThemeColors, key: string
         );
       case 'link': {
         const t = token as Tokens.Link;
+        if (!WEB_ADDRESS.test(t.href)) return <Text key={childKey}>{renderInline(t.tokens, colors, childKey)}</Text>;
         return (
           <Text
             key={childKey}
             accessibilityRole="link"
-            onPress={() => openLink(t.href)}
+            {...linkProps(t.href)}
             style={{ color: colors.mdLink }}
           >
             {renderInline(t.tokens, colors, childKey)}

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>About ChessBrain</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      :root { color-scheme: light dark; --room: #f1f1f1; --sheet: #fdfdfd; --ink: #1e1e1e; --ink-2: #494949; --accent: #356bb1; }
+      @media (prefers-color-scheme: dark) { :root { --room: #111111; --sheet: #1a1a1a; --ink: #ededed; --ink-2: #bebebe; --accent: #5f9bec; } }
+      @font-face { font-family: 'Schibsted Grotesk'; src: url(/fonts/schibsted-grotesk.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+      body { max-width: 640px; margin: 0 auto; padding: 32px 20px 80px; background: var(--room); color: var(--ink); font: 430 15px/23px 'Schibsted Grotesk', system-ui, sans-serif; overflow-wrap: anywhere; }
+      h1 { margin: 32px 0 8px; font: 620 24px/30px 'Schibsted Grotesk', system-ui, sans-serif; letter-spacing: -0.012em; }
+      h2 { margin: 32px 0 8px; font: 620 17px/24px 'Schibsted Grotesk', system-ui, sans-serif; }
+      p { margin: 0 0 12px; }
+      a { color: var(--accent); }
+      a:focus-visible { outline: 2px solid; outline-offset: 2px; }
+      pre { margin: 12px 0; padding: 16px; border-radius: 14px; background: var(--sheet); color: var(--ink-2); font-size: 12px; line-height: 18px; white-space: pre-wrap; }
+      code { font-size: 0.92em; }
+    </style>
+  </head>
+  <body>
+    <a href="/">Back to ChessBrain</a>
+    <h1>About ChessBrain</h1>
+    <p>ChessBrain is free software under the GNU Affero General Public License, version 3 or later. Whoever runs this copy must give you its source code if you ask, and a copy that is online says at the top of <a href="/notices.txt">its licences</a> where that is. It comes without any warranty.</p>
+    <p>It is built with the work below. The Python and JavaScript packages it uses are listed in the source code. All the licences are also <a href="/notices.txt">on one page of plain text</a>.</p>
+    <p>ChessBrain is an independent project.
+It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. or any other project named below.</p>
+<h2>T3 Code</h2>
+<p>The chat screen&#39;s design and behaviour were adapted from the mobile app in T3 Code (<code>apps/mobile</code> in <code>https://github.com/pingdotgg/t3code</code>), which is MIT licensed.
+No source files were copied whole.
+The colour tokens, type scale, spacing, radii, animation timings and interaction behaviour of the thread feed, work log, composer, floating working control, cards and basic UI components were re-implemented for Expo Go, as listed in <code>app/docs/t3-port-notes.md</code>.
+The workspace&#39;s layout was adapted from T3 Code&#39;s web and mobile apps (<code>apps/web</code> and <code>apps/mobile</code>): the side panel&#39;s widths and drag rule, the pane divider and the segmented control, also listed in <code>app/docs/t3-port-notes.md</code>.
+The web workspace follows its web app in the sizes and radii of controls, the neutral greys and the timing of menus and tips, written anew as plain CSS.
+No T3 names, logos, wordmarks or icons are used, in line with T3 Code&#39;s <code>TRADEMARK.md</code>.</p>
+<p>Licence text:</p>
+<pre><code>MIT License
+
+Copyright (c) 2026 T3 Tools Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</code></pre>
+<h2>Chess pieces: Colin M.L. Burnett (Cburnett)</h2>
+<p>The phone app&#39;s pieces are the standard SVG set by Colin M.L. Burnett (Wikimedia Commons user Cburnett), from <code>https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces</code>.
+The original files are kept unchanged in <code>app/assets/pieces/cburnett/</code> (<code>Chess_klt45.svg</code> and the other eleven), and <code>app/dev/build-pieces.mjs</code> converts them into <code>app/src/features/board/pieceSvgs.ts</code>, turning inline styles into attributes and changing nothing else.</p>
+<p>The “Classic” set in the browser, and the little pieces that stand in for letters in a written move, are drawn from the same shapes with thinner lines and other colours.
+<code>app/dev/build-pieces.mjs</code> draws them into <code>app/src/features/desktop/board/pieceArt.ts</code>.</p>
+<p>The licence was checked at the source on 2026-12-20.
+Every one of the twelve file pages carries the licence template <code>{{self|GFDL|migration=relicense|BSD|GPL}}</code>: the author offers the files under the GFDL, the BSD licence, or the GPL, at the user&#39;s choice.
+Wikimedia Commons&#39; <code>BSD</code> template defaults to the 3-clause BSD licence.
+ChessBrain uses the files under that BSD option.</p>
+<p>Licence text:</p>
+<pre><code>Copyright (c) 2006, Colin M.L. Burnett
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS &quot;AS IS&quot;
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+</code></pre>
+<h2>Chess pieces: Celtic, Fantasy and Spatial</h2>
+<p>These three sets were drawn by Maurizio Monge and are used under the MIT licence.
+They are unchanged from Lichess&#39;s repository (<code>https://github.com/lichess-org/lila</code>, commit <code>63d3e5025b18497003f2590959d7f00e48ebbd89</code>, <code>public/piece/</code>), where <code>COPYING.md</code> names their author and licence.
+They are in <code>app/public/pieces/</code>, each with the full licence beside it.</p>
+<h2>Chess pieces: Chessnut</h2>
+<p>This set was drawn by Alexis Luengas and is used under the Apache License 2.0.
+It is unchanged from the same commit of Lichess&#39;s repository.
+It is in <code>app/public/pieces/chessnut/</code> with the full licence beside it.</p>
+<h2>Stockfish</h2>
+<p>Stockfish, copyright T. Romstad, M. Costalba, J. Kiiski, G. Linscott and other contributors, is licensed under the GNU General Public License, version 3.
+The browser runs it as a program of its own, in a worker, and talks to it only in the text protocol that chess programs share.
+It is the single-threaded lite build of Stockfish 19 in the npm package <code>stockfish</code> 19.0.1, copyright 2026 Chess.com, LLC, by Nathan Rugg, unchanged.
+Its net is by Chris Bao (sscg13).
+Its source is at <code>https://github.com/nmrugg/stockfish.js</code> under the tag of that version, and Stockfish&#39;s own at <code>https://github.com/official-stockfish/Stockfish</code>.
+It is in <code>app/public/engine/19.0.1/</code> with the full licence, <code>COPYING.txt</code>, beside it.</p>
+<h2>Schibsted Grotesk</h2>
+<p>The web app&#39;s typeface is Schibsted Grotesk, copyright 2023 The Schibsted Grotesk Project Authors (<a href="https://github.com/schibsted/schibsted-grotesk">https://github.com/schibsted/schibsted-grotesk</a>), licensed under the SIL Open Font License, Version 1.1.
+The two files are the Latin and the extended Latin part of it, compressed to WOFF2.
+They are in <code>app/public/fonts/</code> with the full licence, <code>schibsted-grotesk-OFL.txt</code>.</p>
+<h2>Lucide</h2>
+<p>The web app&#39;s icons are paths from Lucide (<a href="https://lucide.dev">https://lucide.dev</a>), copied into <code>app/src/features/desktop/icons.ts</code>.</p>
+<p>Licence text:</p>
+<pre><code>ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot; AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+</code></pre>
+<p>The icons that come from Feather are under the MIT licence:</p>
+<pre><code>The MIT License (MIT)
+
+Copyright (c) 2013-2022 Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</code></pre>
+  </body>
+</html>

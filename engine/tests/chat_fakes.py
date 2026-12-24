@@ -40,16 +40,24 @@ class FakeClient:
 
     script: ClassVar[list] = []
     instances: ClassVar[list] = []
+    sessions: ClassVar[set] = {"s"}  # the conversations Claude Code still has a file of
+
+    @classmethod
+    def session_info(cls, session_id, directory=None):
+        return session_id in cls.sessions or None
 
     def __init__(self, options):
         self.options = options
         self.interrupted = False
+        self.prompt = None
+        self.closed = False
+        self.pausing = False  # everything before the first "pause" has been read
         FakeClient.instances.append(self)
 
     async def connect(self):
         pass
 
-    async def query(self, prompt):
+    async def query(self, prompt, *ready):
         self.prompt = prompt
 
     async def receive_response(self):
@@ -58,6 +66,7 @@ class FakeClient:
                 yield result(True, None, "error_during_execution")
                 return
             if m == "pause":
+                self.pausing = True
                 await asyncio.sleep(0.3)
                 continue
             yield m
@@ -66,7 +75,7 @@ class FakeClient:
         self.interrupted = True
 
     async def disconnect(self):
-        pass
+        self.closed = True
 
 
 def parse_stream(text: str) -> list[tuple[str, dict]]:

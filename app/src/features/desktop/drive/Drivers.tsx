@@ -1,0 +1,303 @@
+// What happens without a press: Stockfish looks at the board on show, a demonstration and a lesson play on, a puzzle and
+// a drill answer, the opponent moves, and what belongs to a board or a thread is read from the server. Each is one effect
+// over the store. Only the board on show plays or thinks, and nothing does while the page is hidden.
+import { useEffect, useRef, useState } from 'react';
+
+import { onServerBack } from '@/api/server';
+import type { Strength } from '@/api/types';
+import { flushAttempts, submitAttempt } from '@/features/puzzle/attemptQueue';
+import { isFinished } from '@/features/puzzle/puzzleMachine';
+import { loadProgress, saveProgress } from '@/features/puzzle/setProgress';
+
+import { useAppearance } from '../appearance';
+import { firstWarn, useWarned, usePlaying } from '../board/play/playing';
+import { readAll, readKnown, readWords, sendUnsent } from '../coach/turns';
+import { useWatching } from '../coach/watching';
+import { drillTurn } from '../drill';
+import { engine, STEP_DEPTH, useEngine } from '../engine/engine';
+import { stepOf } from '../engine/steps';
+import { resumeJobs } from '../jobs';
+import { openingLine } from '../lessonModel';
+import { invalidate, readFailed, reload } from '../resource';
+import { todayTried } from './today';
+import { goingOf, goOnOne } from '../store/going';
+import { pauseShow, scoreStep } from '../store/layers';
+import { hold } from '../store/line';
+import type { Board } from '../store/model';
+import { engineMove, owesMove, playFen } from '../store/play';
+import { actOnPuzzle, attemptSaved, drillAnswer, drillOf, gameLoaded, lessonLoaded, morePuzzles, sessionOf, setLoaded, wantsMore } from '../store/subjects';
+import { isLooking } from '../store/threads';
+import { waitingOf } from '../store/waiting';
+import { useBoard, useThread, useWorkspace, workspace } from '../store/workspace';
+import { showToast } from '../toast';
+import { changeDrill } from './actions';
+import { useAiFollowing } from './aiGames';
+import { moreKey, useLesson, useMorePuzzles, useReview, useSet, useSteps, useStrength, useWalk } from './data';
+import { looksFor } from './evaluation';
+import { useServerWatch } from './serverWatch';
+import { beginWaiting } from './waiting';
+import { withoutWalk } from '../store/walk';
+import { goWalk, showWalk } from './walks';
+
+const { change } = workspace;
+
+export function Drivers() {
+  const board = useBoard();
+  useLoading(board);
+  useLooking(board);
+  useGoing(board);
+  useBeginning(board);
+  usePuzzle(board);
+  useNextOne(board);
+  useWatching();
+  useDrill(board);
+  useOpponent(board);
+  usePlaying(board);
+  useAiFollowing();
+  useServerWatch();
+  useWords();
+  useComingBack();
+  return null;
+}
+
+// ---------- what a board opens with ----------
+
+function useLoading(board: Board) {
+  const { id, subject } = board;
+  const review = useReview(board).data;
+  const lesson = useLesson(board).data;
+  const set = useSet(board).data;
+  const setWaits = subject.kind === 'puzzles' && subject.session === null;
+  const { data: walk, missing: walkGone } = useWalk(board);
+  const walkWaits = subject.kind === 'walk' && subject.walk === null;
+
+  useEffect(() => {
+    if (review) change((now) => gameLoaded(now, review), id);
+  }, [review, id]);
+  useEffect(() => {
+    if (lesson?.lines.length) change((now) => lessonLoaded(now, lesson, openingLine(lesson)), id);
+  }, [lesson, id]);
+  useEffect(() => {
+    if (setWaits && set) void loadProgress(set.id).then((progress) => change((now) => setLoaded(now, set, progress, Date.now()), id));
+  }, [setWaits, set, id]);
+  useEffect(() => {
+    if (walkWaits && walk) showWalk(id, walk);
+  }, [walkWaits, walk, id]);
+  useEffect(() => {
+    if (walkGone) change(withoutWalk, id);
+  }, [walkGone, id]);
+}
+
+// ---------- Stockfish ----------
+
+function useLooking(board: Board) {
+  const { lines } = useAppearance();
+  const looks = looksFor(board, useReview(board).data, lines);
+  const asked = JSON.stringify(looks);
+  useEffect(() => engine.look(JSON.parse(asked)), [asked]);
+
+  // Each move of a line that is being shown keeps the score it was given first.
+  const { found } = useEngine();
+  const { show } = board;
+  useEffect(() => {
+    if (!show) return;
+    for (const { fen } of looks) {
+      const analysis = found.get(`1 ${fen}`);
+      if (analysis && analysis.finished >= STEP_DEPTH && analysis.lines[0]) {
+        const { cp } = analysis.lines[0];
+        change((now) => scoreStep(now, fen, cp));
+      }
+    }
+  });
+}
+
+const REPLY_LEAST_MS = 450;
+/** So long the page waits to hear which step is nearest the player's own level. */
+const LEVEL_WAIT_MS = 3000;
+
+/** The player's level, or no level at all when it does not come in time. */
+function useLevel(): Pick<Strength, 'level'> | null {
+  const { data, error } = useStrength();
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (data) return undefined;
+    const timer = setTimeout(() => setLate(true), LEVEL_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [data]);
+  return data ?? (late || error ? { level: null } : null);
+}
+
+function useOpponent(board: Board) {
+  // They are read before a game begins, so that one goes on when the server does not.
+  const steps = useSteps().data;
+  // Near the player's level has to be known before the first move is made at it.
+  const level = useLevel();
+  const step = board.opponent === null ? null : stepOf(board.opponent, steps, level);
+  const { status } = useEngine();
+  const fen = owesMove(board) && step && status !== 'failed' ? playFen(board) : null;
+  const last = board.line.moves.at(-1)?.uci.slice(2, 4) ?? null;
+  const warned = useWarned(board);
+  const { id } = board;
+  useEffect(() => {
+    if (fen === null || !step) return undefined;
+    const asked = performance.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const answer = () =>
+      engine.play({ fen, last, step }, (uci) => {
+        // An answer in the same instant reads as one move, not two.
+        timer = setTimeout(() => change((now) => engineMove(now, fen, uci, step.step, Date.now()), id), Math.max(0, asked + REPLY_LEAST_MS - performance.now()));
+      });
+    const cancel = firstWarn(warned, fen, id, answer);
+    return () => {
+      cancel();
+      clearTimeout(timer);
+    };
+  }, [fen, last, step, warned, id]);
+}
+
+// ---------- what goes on by itself ----------
+
+function useGoing(board: Board) {
+  const { pace } = useAppearance();
+  const going = goingOf(board, pace);
+  const { id } = board;
+  const [at, ms, does] = going ? [`${id} ${going.at}`, going.ms, going.does] : ['', 0, null];
+  const since = useRef({ step: '', at: 0 });
+  useEffect(() => {
+    if (since.current.step !== at) since.current = { step: at, at: performance.now() };
+    if (does === null) return undefined;
+    const next = () => (does === 'move' ? change(goOnOne, id) : void goWalk(id, { to: 'next' }));
+    const timer = setTimeout(next, Math.max(0, since.current.at + ms - performance.now()));
+    return () => clearTimeout(timer);
+  }, [at, ms, does, id]);
+}
+
+/** A puzzle that stood on a page of the library is in a thread now, so the set that begins with it is made. */
+function useBeginning(board: Board) {
+  const looking = isLooking(useWorkspace());
+  const waits = waitingOf(board);
+  const due = waits !== null && !waits.failed && !looking;
+  const { id } = board;
+  useEffect(() => {
+    if (due) void beginWaiting(id);
+  }, [due, id]);
+}
+
+const PUZZLE_MS = { intro: 500, replying: 400, revealing: 800 } as const;
+
+function usePuzzle(board: Board) {
+  const { id } = board;
+  const session = sessionOf(board);
+  const puzzle = session?.puzzle;
+  const busy = board.show !== null || board.trial !== null;
+  const phase = puzzle?.phase;
+  const wait = phase === 'intro' || phase === 'replying' || phase === 'revealing' ? PUZZLE_MS[phase] : null;
+  const ply = puzzle?.played.length;
+  useEffect(() => {
+    if (wait === null || busy) return undefined;
+    const type = phase === 'intro' ? 'lead_in_played' : 'auto_move_played';
+    const timer = setTimeout(() => change((now) => actOnPuzzle(now, { type, now: Date.now() }), id), wait);
+    return () => clearTimeout(timer);
+  }, [wait, phase, ply, busy, id]);
+
+  // What the coach offered was about the puzzle as it stood. "Why does it work?" would give the next one away.
+  const stands = puzzle ? `${puzzle.puzzle.id} ${isFinished(puzzle)}` : null;
+  const stood = useRef({ id, stands });
+  useEffect(() => {
+    const before = stood.current;
+    stood.current = { id, stands };
+    if (before.id === id && before.stands !== null && before.stands !== stands) workspace.changeThread((thread) => (thread.choices ? { ...thread, choices: null } : thread));
+  }, [id, stands]);
+
+  // Results are kept in this browser first and sent when the server can be reached.
+  const progress = session?.progress;
+  const setId = session?.set.id;
+  useEffect(() => {
+    if (setId && progress) void saveProgress(setId, progress);
+  }, [setId, progress]);
+  const attempt = session?.pendingAttempt ?? null;
+  useEffect(() => {
+    if (!attempt) return;
+    todayTried(attempt);
+    void submitAttempt(attempt).then(() => {
+      for (const kind of ['sets', 'path', 'brilliant', 'starts', 'progress']) invalidate(kind);
+    });
+    change(attemptSaved, id);
+  }, [attempt, id]);
+}
+
+/** A practice without an end gets its next puzzle while the last one is still looked at. */
+function useNextOne(board: Board) {
+  const { id } = board;
+  const { data, error } = useMorePuzzles(board);
+  const wants = wantsMore(board);
+  const key = wants && moreKey(wants);
+  const have = wants?.have ?? 0;
+  const waits = key !== null && sessionOf(board)?.puzzle === null;
+  useEffect(() => {
+    if (key !== null && data) change((now) => morePuzzles(now, data, have, Date.now()), id);
+  }, [key, data, have, id]);
+  useEffect(() => {
+    if (waits && error) showToast(error, { tone: 'error', action: { label: 'Try again', run: () => reload(key) } });
+  }, [waits, error, key]);
+}
+
+const DRILL_MS = 450;
+
+function useDrill(board: Board) {
+  const { id } = board;
+  const drill = drillOf(board);
+  const theirs = drill !== null && drillTurn(drill) === 'opponent' && !board.show && !board.trial;
+  const at = drill?.at;
+  useEffect(() => {
+    if (!theirs) return undefined;
+    const timer = setTimeout(() => changeDrill(drillAnswer, id), DRILL_MS);
+    return () => clearTimeout(timer);
+  }, [theirs, at, id]);
+}
+
+// ---------- the talk ----------
+
+/** The words of the thread on show are read when they are not here yet. */
+function useWords() {
+  const { id, words } = useThread();
+  useEffect(() => {
+    if (words === 'kept') void readWords(id);
+  }, [id, words]);
+}
+
+/** Whatever went on without this page is read when it is opened, looked at again or online again, and when the server is back. */
+function useComingBack() {
+  useEffect(() => {
+    const read = () => {
+      void flushAttempts();
+      resumeJobs();
+      readAll();
+      readKnown().catch(() => undefined);
+      engine.wake();
+    };
+    // What could not be read is asked for once more. When the server is back, `resource.ts` does that by itself.
+    const again = () => {
+      read();
+      readFailed();
+    };
+    const watch = () => {
+      const hidden = document.visibilityState === 'hidden';
+      engine.rest(hidden);
+      if (hidden) change((now) => hold(pauseShow(now)));
+      else again();
+    };
+    watch();
+    document.addEventListener('visibilitychange', watch);
+    window.addEventListener('online', again);
+    const leave = onServerBack(() => {
+      read();
+      sendUnsent();
+    });
+    return () => {
+      leave();
+      document.removeEventListener('visibilitychange', watch);
+      window.removeEventListener('online', again);
+    };
+  }, []);
+}

@@ -1,0 +1,289 @@
+// The one store behind the workspace. The rules are the pure functions beside this file; here they are applied, kept
+// in the browser and handed to the views. Each thread has an entry of its own, so two windows do not write over each
+// other: a window saves only the threads it has changed, and takes over what another has saved. Where both have changed
+// the same thread, each board and each other thing of it is taken from the window that changed it.
+import { useSyncExternalStore } from 'react';
+
+import { becomePlayer, keyFor } from '@/api/player';
+import { localId } from '@/lib/ids';
+
+import { showToast } from '../toast';
+import type { Board, Thread, Workspace } from './model';
+import { adopt, follow, indexOf, keptThread, mergeOrder, readIndex, readThread, restore, withOwn } from './persist';
+import { activeThread, boardOnShow, changeBoard, changeThread, homeOf, isLooking, threadOf } from './threads';
+import { BOARD_1, INDEX_1, readRow, threadsFrom } from './version1';
+
+// Each player's own, and worked out when it is used: a first visit ends in the same page with a player.
+const indexKey = () => keyFor('chess-coach.threads.v2');
+const threadKey = (id: string) => `${keyFor('chess-coach.thread.v2')}:${id}`;
+const SAVE_MS = 300;
+
+let state: Workspace | null = null;
+let timer: ReturnType<typeof setTimeout> | null = null;
+/** Each thread as this window knows storage to have it: the thread itself, and what is written there. */
+const saved = new Map<string, { readonly thread: Thread; readonly text: string }>();
+let seen: readonly string[] = [];
+/** What version 1 left behind, until everything in it has been saved as threads. */
+let leftovers: readonly string[] = [];
+let toldFull = false;
+const listeners = new Set<() => void>();
+
+export const newId = () => localId('b');
+const freshIds = () => ({ thread: localId('t'), board: newId() });
+
+function load(key: string, from: () => Storage = () => window.localStorage): unknown {
+  try {
+    return JSON.parse(from().getItem(key) ?? 'null');
+  } catch {
+    return null; // unreadable, or no storage
+  }
+}
+
+/** False when there is no room, or no storage at all. */
+function keep(key: string, text: string, to: () => Storage = () => window.localStorage): boolean {
+  try {
+    to().setItem(key, text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function forget(key: string) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Nothing was kept.
+  }
+}
+
+const textOf = (thread: Thread) => JSON.stringify(keptThread(thread));
+
+function readKept(id: string) {
+  const found = readThread(load(threadKey(id)));
+  if (found) saved.set(id, { thread: found.thread, text: textOf(found.thread) });
+  return found;
+}
+
+function read(): Workspace {
+  if (state) return state;
+  const now = Date.now();
+  // Each window has its own thread on show.
+  const active = load(indexKey(), () => window.sessionStorage);
+  const mine = typeof active === 'string' ? active : null;
+  const index = readIndex(load(indexKey()));
+  if (index) {
+    seen = index.order;
+    const found = index.order.flatMap((id) => readKept(id)?.thread ?? []);
+    state = restore(index, found, freshIds(), now, mine);
+    return state;
+  }
+  const row = readRow(load(keyFor(INDEX_1)));
+  const boardKey = (id: string) => `${keyFor(BOARD_1)}:${id}`;
+  const threads = row ? threadsFrom(row, (id) => load(boardKey(id)), newId, now) : [];
+  const before = row && { version: 2, order: [], active: row.active ?? '', library: row.library, at: null, draft: '', visits: 0 };
+  state = restore(before, threads, freshIds(), now, mine);
+  if (row) {
+    leftovers = [...row.order.map(boardKey), keyFor(INDEX_1)];
+    later();
+  }
+  return state;
+}
+
+// ---------- keeping it ----------
+
+/** What the server has as well can go from the threads used longest ago, before anything of the player's own is lost. */
+function makeRoom(space: Workspace): boolean {
+  for (const thread of [...space.threads].sort((a, b) => a.used - b.used)) {
+    const there = saved.get(thread.id);
+    if (!there || thread.id === space.active || thread.chat.sessionId === null) continue;
+    const { items, ...rest } = JSON.parse(there.text) as ReturnType<typeof keptThread>;
+    if (items.length === 0) continue;
+    const text = JSON.stringify({ ...rest, items: [] });
+    if (!keep(threadKey(thread.id), text)) continue;
+    saved.set(thread.id, { thread: there.thread, text });
+    return true;
+  }
+  return false;
+}
+
+function keepThread(space: Workspace, thread: Thread): boolean {
+  const there = saved.get(thread.id);
+  if (there?.thread === thread) return true;
+  const text = textOf(thread);
+  if (there?.text !== text) while (!keep(threadKey(thread.id), text)) if (!makeRoom(space)) return false;
+  saved.set(thread.id, { thread, text });
+  return true;
+}
+
+function save() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  const space = state;
+  if (!space) return;
+  const kept = space.threads.map((thread) => keepThread(space, thread));
+  const index = indexOf(space);
+  const order = mergeOrder(index.order, seen, readIndex(load(indexKey()))?.order ?? []);
+  const whole = keep(indexKey(), JSON.stringify({ ...index, order })) && kept.every(Boolean);
+  keep(indexKey(), JSON.stringify(space.active), () => window.sessionStorage);
+  seen = order;
+  for (const id of [...saved.keys()]) {
+    if (threadOf(space, id)) continue;
+    saved.delete(id);
+    if (!order.includes(id)) forget(threadKey(id));
+  }
+  if (whole) {
+    for (const key of leftovers) forget(key);
+    leftovers = [];
+    toldFull = false;
+  } else if (!toldFull) {
+    toldFull = true;
+    showToast('This browser has no room left to keep your threads. They stay until you close this page.', { tone: 'error' });
+  }
+}
+
+function later() {
+  timer ??= setTimeout(save, SAVE_MS);
+}
+
+/** As if nothing had been read or saved yet. What is kept in the browser stays. */
+function forgetHere() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  saved.clear();
+  seen = [];
+  leftovers = [];
+  state = null;
+}
+
+/** What is kept in the browser for this player goes too. */
+function forgetAll() {
+  for (const id of new Set([...saved.keys(), ...seen])) forget(threadKey(id));
+  for (const key of leftovers) forget(key);
+  forget(indexKey());
+  forgetHere();
+}
+
+function set(next: Workspace) {
+  state = next;
+  for (const listener of listeners) listener();
+}
+
+/** Another window has saved something. */
+function onStorage({ key, newValue }: StorageEvent) {
+  const space = state;
+  if (!space || newValue === null || key === null) return;
+  if (key === indexKey()) {
+    const stored = readIndex(load(key));
+    if (!stored) return;
+    const next = follow(space, seen, stored.order, (id) => readKept(id)?.thread ?? null);
+    seen = stored.order;
+    if (next !== space) set(next);
+    return;
+  }
+  if (!key.startsWith(threadKey(''))) return;
+  const mine = threadOf(space, key.slice(threadKey('').length));
+  const written = mine && readThread(load(key));
+  if (!mine || !written) return;
+  const theirs = adopt(mine, written);
+  // What changed here since the last save stays, and is saved next with what the other window changed.
+  const base = saved.get(mine.id)?.thread ?? mine;
+  const next = base === mine ? theirs : withOwn(base, mine, theirs);
+  saved.set(mine.id, { thread: theirs, text: newValue });
+  set(changeThread(space, mine.id, () => next));
+  if (next !== theirs) later();
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', onStorage);
+  // A phone can drop a page in the background without another word.
+  const flush = () => {
+    if (timer) save();
+  };
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flush();
+  });
+}
+
+// ---------- for everything else ----------
+
+const onShow = () => boardOnShow(read());
+const activeOne = () => activeThread(read());
+
+export const workspace = {
+  get: read,
+  thread: (id: string): Thread | null => threadOf(read(), id),
+  /** The thread on show, also when a page of the library lies over it. */
+  active: activeOne,
+  /** The board on show, which can be one of the open page of the library. */
+  onShow,
+  /** Any board, of a thread or of the open page. */
+  board(id: string): Board | null {
+    const space = read();
+    const home = isLooking(space) && space.look.boards.some((board) => board.id === id) ? space.look : homeOf(space, id);
+    return home?.boards.find((board) => board.id === id) ?? null;
+  },
+  /** Applies a rule. Nothing is told when it changed nothing. */
+  update(how: (space: Workspace) => Workspace) {
+    const before = read();
+    const after = how(before);
+    if (after === before) return;
+    set(after);
+    later();
+  },
+  /** Applies a rule to one board, the one on show unless another is named. */
+  change(how: (board: Board) => Board, id?: string) {
+    workspace.update((space) => changeBoard(space, id ?? boardOnShow(space).id, how));
+  },
+  /** Applies a rule to one thread, the active one unless another is named. */
+  changeThread(how: (thread: Thread) => Thread, id?: string) {
+    workspace.update((space) => changeThread(space, id ?? space.active, how));
+  },
+  /** Before another window goes on in it: everything that changed here is written down now. */
+  keepNow() {
+    if (timer) save();
+  },
+  /** The conversation that another window has begun in this thread, also when the news of it has not arrived here. */
+  hearSession(id: string) {
+    const session = readThread(load(threadKey(id)))?.thread.chat.sessionId;
+    if (session) workspace.changeThread((thread) => (thread.chat.sessionId ? thread : { ...thread, chat: { ...thread.chat, sessionId: session } }), id);
+  },
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+  /** Forgets every thread, for when what was kept cannot be drawn, and starts the page again. */
+  startFresh() {
+    forgetAll();
+    window.location.replace('/');
+  },
+  /** Whether this browser has threads of the player the page is about. */
+  isKept: (): boolean => readIndex(load(indexKey())) !== null || readRow(load(keyFor(INDEX_1))) !== null,
+  /** Goes on in the same page as another player, with the threads this browser has of theirs. */
+  openAs(player: string | null) {
+    if (timer) save();
+    forgetHere();
+    becomePlayer(player);
+    set(read());
+  },
+  /** What is open now is this player's from here on: a first visit has ended, or its end is taken back. */
+  handTo(player: string | null) {
+    const space = read();
+    forgetAll();
+    becomePlayer(player);
+    set(space);
+    save();
+  },
+};
+
+/** The whole workspace. The value is the store's own, so React and its compiler see every change. */
+export const useWorkspace = (): Workspace => useSyncExternalStore(workspace.subscribe, read, read);
+
+/** The thread on show. */
+export const useThread = (): Thread => useSyncExternalStore(workspace.subscribe, activeOne, activeOne);
+
+/** The board on show. */
+export const useBoard = (): Board => useSyncExternalStore(workspace.subscribe, onShow, onShow);

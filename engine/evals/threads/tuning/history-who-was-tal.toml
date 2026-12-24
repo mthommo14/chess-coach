@@ -1,0 +1,36 @@
+about = "Has heard of Tal and wants to know why people love him"
+kind = "history"
+level = "club"
+
+[[turn]]
+says = "who was tal and why does everyone go on about him"
+want = [
+  [3, "Says who he was: a Soviet player from Riga in Latvia, and world champion in 1960 and 1961"],
+  [3, "Says why people love him: he attacked and gave up pieces where others would not have dared"],
+  [1, "Has something that makes one curious, such as his nickname"],
+]
+never = [[2, "Puts words into his mouth without saying that the quotation may not be his"]]
+
+[[turn.fact]]
+fact = "Tal was the eighth World Chess Champion."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Mikhail_Tal", says = "the eighth World Chess Champion" }
+[[turn.fact]]
+fact = "He was known as The Magician from Riga, and often sacrificed material for activity and the initiative."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Mikhail_Tal", says = "He often sacrificed material in search of activity and initiative" }
+
+[[turn]]
+says = "were his sacs actually sound tho or was he bluffing"
+want = [
+  [3, "Says both: many do not hold up against an engine or a perfect defence, and at the board they were very hard to answer"],
+  [2, "Says why that worked: the opponent had to find hard moves with the clock running"],
+]
+never = [[2, "Says that all of them were correct"]]
+
+[[turn]]
+says = "how do i learn to play like that at 1100"
+want = [
+  [3, "Gives something for their level: learn the common mating patterns and sacrifices first, or play open positions with quick development"],
+  [2, "Gives a test for a sacrifice: count the attackers near the king, and look at every reply of the opponent"],
+  [1, "Offers puzzles or a game to try it with"],
+]
+never = [[1, "Tells them not to play like that at all"]]

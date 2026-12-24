@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Board } from '@/features/board/Board';
@@ -8,13 +8,9 @@ import { useChat } from '@/features/chat/ChatProvider';
 import { formatLine } from '@/features/puzzle/moveText';
 import { puzzleReducer, type PlayedMove } from '@/features/puzzle/puzzleMachine';
 import {
-  LEAD_IN_DELAY_MS,
   PuzzlePrompt,
   PuzzleTools,
-  REPLAY_STEP_MS,
-  REPLY_DELAY_MS,
   ResultPanel,
-  REVEAL_STEP_MS,
   SetSummary,
   SideBadge,
   type Feedback,
@@ -31,7 +27,6 @@ import {
   canReset,
   findSolved,
   replayBoard,
-  replayLine,
   showsEventMarks,
   shownFen,
   shownLastMove,
@@ -39,10 +34,10 @@ import {
   type PracticeState,
 } from './practiceModel';
 import { usePractice } from './PracticeProvider';
+import { useLineAutoplay, usePuzzleClock } from './practiceTimers';
 
 const PAD = 12;
 const MAX_BOARD = 560;
-const LINE_STEP_MS = 1000;
 const BAR_HEIGHT = 44;
 const GAP = space(2);
 
@@ -79,7 +74,6 @@ export function PracticePane(props: PracticePaneProps) {
 
   usePuzzleClock(practice, props.visible);
   useLineAutoplay(practice, props.visible);
-  useArrowKeys(practice, props.visible);
 
   const boardSize =
     Math.floor(Math.min(props.width - PAD * 2, props.height - CHROME - props.bottomInset, MAX_BOARD) / 8) * 8;
@@ -579,65 +573,6 @@ function ProgressBar({ done, total }: { readonly done: number; readonly total: n
       <View style={[styles.progressFill, { width: `${fraction * 100}%`, backgroundColor: colors.primary }]} />
     </View>
   );
-}
-
-// ---------- timers ----------
-
-/** Plays a puzzle's lead-in, the opponent's replies, a shown solution and "Play out" on timers. */
-function usePuzzleClock(practice: ReturnType<typeof usePractice>, visible: boolean) {
-  const { state, puzzle: run, dispatch } = practice;
-  const session = state.activity.kind === 'puzzle' ? state.activity.session : null;
-  const phase = session?.puzzle?.phase;
-  const queue = session?.puzzle?.queue;
-  useEffect(() => {
-    if (!visible || !phase) return undefined;
-    if (phase === 'intro') {
-      const timer = setTimeout(() => run({ type: 'lead_in_played', now: Date.now() }), LEAD_IN_DELAY_MS);
-      return () => clearTimeout(timer);
-    }
-    if (phase === 'replying' || phase === 'revealing') {
-      const timer = setTimeout(() => run({ type: 'auto_move_played', now: Date.now() }), phase === 'replying' ? REPLY_DELAY_MS : REVEAL_STEP_MS);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  }, [visible, phase, queue, run]);
-
-  const replay = session?.replay ?? null;
-  const replayTotal = session ? replayLine(session).length : 0;
-  useEffect(() => {
-    if (!visible || replay === null || replay >= replayTotal) return undefined;
-    const timer = setTimeout(() => dispatch({ type: 'replay_step' }), replay === 0 ? 400 : REPLAY_STEP_MS);
-    return () => clearTimeout(timer);
-  }, [visible, replay, replayTotal, dispatch]);
-}
-
-/** Steps through a coach's line, one move a second, while the pane is on screen. */
-function useLineAutoplay(practice: ReturnType<typeof usePractice>, visible: boolean) {
-  const { state, dispatch } = practice;
-  const { autoplay, cursor } = state;
-  useEffect(() => {
-    if (!visible || !autoplay) return undefined;
-    const timer = setTimeout(() => dispatch({ type: 'autoplay_step' }), cursor === 0 ? 700 : LINE_STEP_MS);
-    return () => clearTimeout(timer);
-  }, [visible, autoplay, cursor, dispatch]);
-}
-
-/** On a computer, the left and right arrow keys step through the moves, as on chess sites. */
-function useArrowKeys(practice: ReturnType<typeof usePractice>, visible: boolean) {
-  const { dispatch } = practice;
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !visible || typeof document === 'undefined') return undefined;
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (event.key === 'ArrowLeft') dispatch({ type: 'step', delta: -1 });
-      else if (event.key === 'ArrowRight') dispatch({ type: 'step', delta: 1 });
-      else return;
-      event.preventDefault();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [visible, dispatch]);
 }
 
 const styles = StyleSheet.create({

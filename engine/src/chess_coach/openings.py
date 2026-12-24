@@ -7,56 +7,41 @@
   parquet/opening_moves.parquet and so in the `opening_moves` table of coach.duckdb. The same command builds it from
   games.parquet, and so does `refresh` after new games arrive.
 
-Positions in his games are compared by `key`: the piece placement and the side to move, as the shared board does, so
-a position reached in another move order is the same position. The book is compared by move sequence, as the
-dataset defines its lines.
+Positions are compared by `key`: the piece placement and the side to move, as the shared board does, so a position
+reached in another move order is the same position. That goes for his games and for the name of an opening. Only what a
+lesson is drafted from follows the moves of a line in the order the dataset has them.
 """
 
 import difflib
+import itertools
 import json
 import os
 import re
+import threading
 import time
 import unicodedata
 import urllib.request
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
 
 import chess
-import polars as pl
+import duckdb
 
-from chess_coach import db
-from chess_coach.config import USER_AGENT, data_dir, games_parquet, parquet_dir
+from chess_coach import config, db
+from chess_coach.config import USER_AGENT, coach_db, games_parquet, parquet_dir, shared_dir
+from chess_coach.lazy import pl, schemas
 
 SOURCE = "https://github.com/lichess-org/chess-openings"
 RAW_URL = "https://raw.githubusercontent.com/lichess-org/chess-openings/master/{part}.tsv"
 PARTS = ("a", "b", "c", "d", "e")
 GAME_PLIES = 30  # lesson lines are at most 16 plies; the rest allows for other move orders
 
-OPENING_MOVES_SCHEMA = {
-    "game_id": pl.String,
-    "ply": pl.Int32,  # 1 is White's first move, as in the moves table
-    "mine": pl.Boolean,
-    "uci": pl.String,
-    "san": pl.String,
-    "key_before": pl.String,  # piece placement and side to move before the move
-    "key_after": pl.String,
-}
-BOOK_SCHEMA = {
-    "eco": pl.String,
-    "name": pl.String,
-    "pgn": pl.String,
-    "uci": pl.List(pl.String),
-    "san": pl.List(pl.String),
-    "plies": pl.Int32,
-}
-
 
 def openings_dir() -> Path:
-    return data_dir() / "openings"
+    return shared_dir() / "openings"
 
 
 def book_parquet() -> Path:
@@ -133,7 +118,7 @@ def read_tsv(path: Path) -> list[dict]:
 def import_book() -> int:
     """Parse the downloaded files into openings.parquet. Returns the number of lines."""
     rows = [r for part in PARTS for r in read_tsv(openings_dir() / f"{part}.tsv")]
-    df = pl.DataFrame(rows, schema=BOOK_SCHEMA)
+    df = pl.DataFrame(rows, schema=schemas.BOOK)
     tmp = book_parquet().with_suffix(".tmp")
     df.write_parquet(tmp)
     os.replace(tmp, book_parquet())
@@ -208,20 +193,50 @@ class Book:
     def named(self, moves) -> list[Opening]:
         return self.names_at.get(tuple(moves), [])
 
+    @cached_property
+    def _positions(self) -> dict[str, Opening | None]:
+        """Every position the named lines go through, with the opening whose line ends there."""
+        out: dict[str, Opening | None] = {}
+        board, had = chess.Board(), ()
+        for o in sorted(self.openings, key=lambda o: (o.uci, o.name)):
+            same = sum(1 for _ in itertools.takewhile(lambda p: p[0] == p[1], zip(had, o.uci, strict=False)))
+            while len(board.move_stack) > same:
+                board.pop()
+            for uci in o.uci[same:]:
+                board.push_uci(uci)
+                out.setdefault(key(board), None)
+            out[key(board)] = out[key(board)] or o
+            had = o.uci
+        return out
+
+    @cached_property
+    def _longest(self) -> int:
+        return max((len(o.uci) for o in self.openings), default=0)
+
+    def along(self, moves) -> list[tuple[bool, Opening | None]]:
+        """After each of these moves (UCI): whether the position is in the book, and the opening the game is by then,
+        which is the last of its positions that has a name. The order of the moves does not matter: a Catalan that began
+        as an Indian is a Catalan. It ends where no line of the book is that long."""
+        moves, board, now, out = tuple(moves)[: self._longest], chess.Board(), None, []
+        for i, uci in enumerate(moves, start=1):
+            board.push_uci(uci)
+            at = key(board)
+            # Two openings can meet in one position, and then the moves say which it was.
+            now = next(iter(self.named(moves[:i])), None) or self._positions.get(at) or now
+            out.append((at in self._positions, now))
+        return out
+
     def deepest_name(self, moves) -> Opening | None:
-        """The named line that ends deepest along this sequence of moves."""
-        moves = tuple(moves)
-        for i in range(len(moves), 0, -1):
-            found = self.named(moves[:i])
-            if found:
-                return min(found, key=lambda o: o.name)
-        return None
+        """The opening that these moves are."""
+        return next((now for _, now in reversed(self.along(moves))), None)
 
     def by_name(self, name: str) -> Opening | None:
         """The opening with this name (case and punctuation ignored): its shortest line, as the dataset defines it."""
-        want = norm(name)
-        found = [o for o in self.openings if norm(o.name) == want]
-        return min(found, key=lambda o: (len(o.uci), o.uci)) if found else None
+        return self._names.get(norm(name))
+
+    @cached_property
+    def _names(self) -> dict[str, Opening]:
+        return {norm(o.name): o for o in sorted(self.openings, key=lambda o: (len(o.uci), o.uci), reverse=True)}
 
     def unique_names(self) -> list[Opening]:
         """One entry per name, with its shortest line."""
@@ -249,7 +264,7 @@ class Book:
         names = {norm(o.name): o for o in pool}
         close = difflib.get_close_matches(norm(query), list(names), n=limit, cutoff=0.6)
         # A name sharing a real word of the query: "Flying Monkey Attack" -> "Monkey's Bum".
-        specific = [w for w in words if len(w) >= 4 and w not in _GENERIC]
+        specific = [w for w in words if len(w) >= 4 and w not in GENERIC]
         shared = sorted((n for n in names if any(w in n for w in specific)), key=lambda n: (len(names[n].uci), n))
         out: list[Opening] = []
         for n in [*shared, *close]:
@@ -259,8 +274,8 @@ class Book:
 
 
 # Words in so many names that sharing one says nothing.
-_GENERIC = {"attack", "gambit", "defense", "defence", "opening", "game", "variation", "system", "line", "main",
-            "countergambit", "accepted", "declined", "the"}  # fmt: skip
+GENERIC = {"attack", "gambit", "defense", "defence", "opening", "game", "variation", "system", "line", "main",
+           "countergambit", "accepted", "declined", "the"}  # fmt: skip
 
 # What people call an opening, as the dataset names it; tried when the words as given match nothing.
 _ALIASES = {
@@ -293,13 +308,40 @@ def strip_accents(text: str) -> str:
 def book() -> Book:
     path = book_parquet()
     if not path.exists():
-        raise BookMissingError("The opening book has not been imported yet: run `chess-coach openings`.")
-    df = pl.read_parquet(path)
-    return Book([Opening(r["eco"], r["name"], tuple(r["uci"]), tuple(r["san"])) for r in df.iter_rows(named=True)])
+        raise BookMissingError("The opening book is not here yet.")
+    con = duckdb.connect(":memory:")
+    try:
+        rows = con.execute("SELECT eco, name, uci, san FROM read_parquet(?)", [str(path)]).fetchall()
+    finally:
+        con.close()
+    return Book([Opening(eco, name, tuple(uci), tuple(san)) for eco, name, uci, san in rows])
 
 
 class BookMissingError(RuntimeError):
     """The opening book has not been imported."""
+
+
+_fetching = threading.Lock()
+
+
+def fetched_book() -> Book:
+    """The book for something that cannot do without it: fetched first when it is not here, which takes some seconds
+    and happens once."""
+    try:
+        return book()
+    except BookMissingError:
+        if config.offline() or config.hosted():
+            raise
+    with _fetching:
+        if not book_parquet().exists():
+            try:
+                download()
+                import_book()
+            except OSError as err:
+                raise BookMissingError(
+                    "The opening book is not here yet, and it could not be fetched just now. Try again in a minute."
+                ) from err
+    return book()
 
 
 def lichess_url(name: str) -> str:
@@ -381,7 +423,7 @@ def build_opening_moves() -> int:
         found = game_rows(g["game_id"], g["pgn"] or "", g["my_color"])
         covered += bool(found)
         rows += found
-    df = pl.DataFrame(rows, schema=OPENING_MOVES_SCHEMA)
+    df = pl.DataFrame(rows, schema=schemas.OPENING_MOVES)
     tmp = opening_moves_parquet().with_suffix(".tmp")
     df.write_parquet(tmp)
     os.replace(tmp, opening_moves_parquet())
@@ -421,7 +463,7 @@ class GameIndex:
         }
 
 
-_index_cache: dict[tuple[str, str], GameIndex] = {}
+_index_cache: dict[tuple[str, str, str], GameIndex] = {}
 
 
 def _has_table(con, name: str) -> bool:
@@ -439,7 +481,8 @@ def game_index(side: str) -> GameIndex | None:
                 return None
             built = con.execute("SELECT value FROM meta WHERE key = 'built_at'").fetchone()
             stamp = built[0] if built else ""
-            cached = _index_cache.get((side, stamp))
+            kept_as = (str(coach_db()), stamp, side)  # the file says whose games they are
+            cached = _index_cache.get(kept_as)
             if cached is not None:
                 return cached
             color = "w" if side == "white" else "b"
@@ -466,9 +509,9 @@ def game_index(side: str) -> GameIndex | None:
         played.setdefault(before, {}).setdefault(uci, set()).add(game_id)
         sequences.setdefault(game_id, []).append((before, uci, bool(mine)))
     index = GameIndex(side, info, reached, played, sequences)
-    if len(_index_cache) >= 4:
+    if len(_index_cache) >= 8:
         _index_cache.clear()
-    _index_cache[(side, stamp)] = index
+    _index_cache[kept_as] = index
     return index
 
 
@@ -481,6 +524,14 @@ def run(force: bool = False) -> None:
         refresh_games()
     else:
         print("No games yet, so no opening moves: run `chess-coach collect` and `chess-coach analyse` first.")
+
+
+def refresh() -> None:
+    """The `refresh` step: the book the first time, and the opening moves of any new games."""
+    if book_parquet().exists():
+        refresh_games()
+    else:
+        run()
 
 
 def refresh_games() -> None:

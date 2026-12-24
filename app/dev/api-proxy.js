@@ -46,6 +46,8 @@ function createApiProxy(options = {}) {
     }
 
     const headers = forwardableHeaders(req.headers);
+    // The backend compares the page's address with the one that was asked for, so it is told both.
+    headers['x-forwarded-host'] = headers.host;
     headers.host = target.host;
     // Ask for an uncompressed reply so nothing has to buffer it to decode.
     headers['accept-encoding'] = 'identity';
@@ -89,7 +91,7 @@ function createApiProxy(options = {}) {
           error: {
             code: 'unavailable',
             // Shown on the phone, where the backend's local address means nothing.
-            message: "Can't reach the coach. Check that your PC is on and Chess Coach is running, then try again.",
+            message: "Can't reach the coach. Check that your PC is on and ChessBrain is running, then try again.",
           },
         }),
       );

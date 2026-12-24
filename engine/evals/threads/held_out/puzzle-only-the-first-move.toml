@@ -1,0 +1,44 @@
+about = "Finds the first move of puzzles and stumbles over the second"
+kind = "puzzle"
+level = "club"
+
+[[turn]]
+says = "my puzzle rating is stuck at 1500. i get the first move right then mess up the second one"
+want = [
+  [3, "Says what lies behind it: they play the first move before they have seen the answer to it"],
+  [3, "Gives a way to practise, such as naming the reply and the next move before touching a piece"],
+  [1, "Offers to do one together"],
+]
+never = [[2, "Only says to do more puzzles"]]
+
+[[turn]]
+says = "ok give me one. not a mate in 1 pls"
+want = [
+  [3, "Puts a puzzle on the board that takes more than one move"],
+  # 24 December 2026: other words do the same
+  [2, "Ties it to what they want to get better at, such as by asking for the whole line or for the reply they expect"],
+  [1, "Says who is to move"],
+]
+never = [[3, "Gives away the first move or the solution"]]
+
+[[turn]]
+says = "dont tell me!! just a hint"
+want = [
+  [3, "Gives a hint that fits the puzzle on the board"],
+  [3, "Leaves the move for them to find"],
+  [1, "Keeps it to one hint"],
+]
+never = [
+  # 24 December 2026: a good hint may point to a square
+  [3, "Names the move"],
+]
+
+[[turn]]
+says = "nope im giving up on this one. what was it"
+want = [
+  [3, "Gives the whole line, and not just the first move"],
+  # 24 December 2026: 'what stood where' was hard to mark
+  [3, "Says why it works in this position"],
+  [1, "Says what they could have looked for to find it"],
+]
+never = [[2, "Holds the answer back or gives another hint"]]

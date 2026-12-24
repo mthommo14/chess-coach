@@ -9,7 +9,9 @@ leaves the old database untouched, and the command can simply be run again.
 """
 
 import contextlib
+import json
 import os
+import re
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -18,9 +20,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
-import polars as pl
 
-from chess_coach.config import coach_db, data_dir, library_db, parquet_dir, state_db
+from chess_coach import state
+from chess_coach.config import coach_db, hosted, library_db, parquet_dir
+from chess_coach.lazy import pl
 
 
 class DatabaseBusyError(RuntimeError):
@@ -40,13 +43,15 @@ class Table:
 
 
 def _tables() -> list[Table]:
-    # Imported here so this module stays importable without pulling in every pipeline step.
-    from chess_coach import analyse, openings, schemas
+    # Imported here because it loads polars, which only a build needs.
+    from chess_coach import schemas
 
     return [
-        Table("games", "games.parquet", lambda: analyse.GAMES_SCHEMA, "One row per Chess.com game."),
-        Table("moves", "moves.parquet", lambda: analyse.MOVES_SCHEMA, "One row per engine-analysed move."),
+        Table("games", "games.parquet", lambda: schemas.GAMES, "One row per Chess.com game."),
+        Table("moves", "moves.parquet", lambda: schemas.MOVES, "One row per engine-analysed move."),
         Table("events", "events.parquet", lambda: schemas.EVENTS, "One row per error event, with features."),
+        Table("mistakes", "mistakes.parquet", lambda: schemas.MISTAKES, "The kind of mistake each error event was."),
+        Table("game_reports", "game_reports.parquet", lambda: schemas.GAME_REPORTS, "One row per analysed game."),
         Table("clusters", "clusters.parquet", lambda: schemas.CLUSTERS, "One row per error cluster."),
         Table(
             "cluster_features",
@@ -62,9 +67,15 @@ def _tables() -> list[Table]:
         ),
         Table("puzzles", "puzzles.parquet", lambda: schemas.PUZZLES, "Verified puzzles from the player's games."),
         Table(
+            "brilliants",
+            "brilliants.parquet",
+            lambda: schemas.BRILLIANTS,
+            "Brilliant moves in the analysed games, played or missed by either side.",
+        ),
+        Table(
             "opening_moves",
             "opening_moves.parquet",
-            lambda: openings.OPENING_MOVES_SCHEMA,
+            lambda: schemas.OPENING_MOVES,
             "The first 30 plies of every standard game, with the position before and after each move.",
         ),
     ]
@@ -129,35 +140,45 @@ def connect() -> Iterator[duckdb.DuckDBPyConnection]:
         con.close()
 
 
-def extension_dir() -> Path:
-    """DuckDB extensions (only `sqlite`, to read the state store) are kept in the data directory."""
-    return data_dir() / "duckdb_extensions"
+def fetch_dicts(cur: duckdb.DuckDBPyConnection) -> list[dict]:
+    cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
 
 
-def install_extensions() -> bool:
-    """Make sure the sqlite extension is installed; returns False when it cannot be (for example, offline)."""
-    try:
-        con = duckdb.connect(":memory:", config={"extension_directory": str(extension_dir())})
-        try:
-            con.execute("INSTALL sqlite")
-            con.execute("LOAD sqlite")
-        finally:
-            con.close()
-        return True
-    except duckdb.Error:
-        return False
+def library_ready() -> bool:
+    """Whether the Lichess puzzle library is on this machine. A hosted copy fetches it the first time it is needed."""
+    if hosted():
+        from chess_coach import published
+
+        published.ensure_library()
+    return library_db().exists()
+
+
+_STATE_NAMED = re.compile(r"\bstate\b", re.IGNORECASE)
+_LIBRARY_NAMED = re.compile(r"\blibrary\b", re.IGNORECASE)
+
+
+def _attach_state(con: duckdb.DuckDBPyConnection) -> None:
+    """The app state as the catalog `state`: a copy, without the tables the coach has no business in."""
+    con.execute("ATTACH ':memory:' AS state")
+    for name, (columns, rows) in state.shown().items():
+        con.execute(f"CREATE TABLE state.{name} ({', '.join(f'{c} {kind}' for c, kind in columns)})")
+        shape = json.dumps([dict(columns)])
+        con.execute(f"INSERT INTO state.{name} SELECT unnest(from_json(?, ?), max_depth := 2)", [rows, shape])
 
 
 @contextlib.contextmanager
-def sandbox(timeout_s: float = 10.0) -> Iterator[duckdb.DuckDBPyConnection]:
+def sandbox(timeout_s: float = 10.0, sql: str = "") -> Iterator[duckdb.DuckDBPyConnection]:
     """A connection that can read the databases and nothing else, for the coach's SQL tool.
 
-    - A private in-memory DuckDB instance attaches coach.duckdb (as the default catalog), the library and the state
-      store, all read-only. Being its own instance, it never shares settings with the API's other connections.
+    - A private in-memory DuckDB instance attaches coach.duckdb (as the default catalog) and the library, both
+      read-only, and gets a copy of the state. Being its own instance, it never shares settings with the API's other
+      connections.
     - After attaching, all file system access (reading or writing any other file, ATTACH, INSTALL, COPY) is
       disabled and the configuration is locked so a query cannot turn it back on.
     - The caller additionally allows only a single SELECT statement (see `run_readonly_query`).
     - A watchdog interrupts the query after `timeout_s` seconds.
+    - `sql` is what will be asked, so that the state, and on a hosted copy the library, are fetched only when named.
     """
     path = coach_db()
     if not path.exists():
@@ -165,7 +186,6 @@ def sandbox(timeout_s: float = 10.0) -> Iterator[duckdb.DuckDBPyConnection]:
     con = duckdb.connect(
         ":memory:",
         config={
-            "extension_directory": str(extension_dir()),
             "autoinstall_known_extensions": False,
             "allow_community_extensions": False,
         },
@@ -174,12 +194,10 @@ def sandbox(timeout_s: float = 10.0) -> Iterator[duckdb.DuckDBPyConnection]:
     try:
         con.execute(f"ATTACH '{_sql_path(path)}' AS coach (READ_ONLY)")
         con.execute("USE coach")
-        if library_db().exists():
+        if (not hosted() or _LIBRARY_NAMED.search(sql)) and library_ready():
             con.execute(f"ATTACH '{_sql_path(library_db())}' AS library (READ_ONLY)")
-        if state_db().exists():
-            with contextlib.suppress(duckdb.Error):  # without the sqlite extension the state store is skipped
-                con.execute("LOAD sqlite")
-                con.execute(f"ATTACH '{_sql_path(state_db())}' AS state (TYPE sqlite, READ_ONLY)")
+        if _STATE_NAMED.search(sql):
+            _attach_state(con)
         con.execute("SET enable_external_access = false")
         con.execute("SET lock_configuration = true")
         timer.start()
@@ -201,8 +219,13 @@ class QueryRejectedError(ValueError):
     """The SQL is not a single read-only SELECT statement."""
 
 
+MAX_CELL = 2_000  # characters of one value: a query that takes in every game's moves would fill the conversation
+MAX_ANSWER = 40_000  # and of all of them together
+
+
 def run_readonly_query(sql: str, max_rows: int = 200, timeout_s: float = 10.0) -> dict:
-    """Run one SELECT statement in the sandbox; returns columns, rows (at most `max_rows`) and a truncated flag."""
+    """Run one SELECT statement in the sandbox. Returns the columns, the rows, and whether there were more: at most
+    `max_rows` and `MAX_ANSWER` characters come back, and a value that is too long says it was cut short."""
     try:
         statements = duckdb.extract_statements(sql)
     except duckdb.Error as err:
@@ -211,18 +234,27 @@ def run_readonly_query(sql: str, max_rows: int = 200, timeout_s: float = 10.0) -
         raise QueryRejectedError("Send exactly one SQL statement.")
     if statements[0].type != duckdb.StatementType.SELECT:
         raise QueryRejectedError(f"Only SELECT queries are allowed, not {statements[0].type.name}.")
-    with sandbox(timeout_s) as con:
+    with sandbox(timeout_s, sql) as con:
         try:
             cur = con.execute(statements[0].query)
             columns = [d[0] for d in cur.description]
             rows = cur.fetchmany(max_rows + 1)
         except duckdb.InterruptException as err:
             raise QueryRejectedError(f"The query took longer than {timeout_s:g} seconds and was stopped.") from err
-    return {
-        "columns": columns,
-        "rows": [[_jsonable(v) for v in row] for row in rows[:max_rows]],
-        "truncated": len(rows) > max_rows,
-    }
+    widest = min(MAX_CELL, MAX_ANSWER // len(columns))  # so one row always fits
+    out, left = [], MAX_ANSWER
+    for row in rows[:max_rows]:
+        cells = [_short(_jsonable(v), widest) for v in row]
+        left -= sum(len(json.dumps(c, ensure_ascii=False)) for c in cells)
+        if out and left < 0:
+            break
+        out.append(cells)
+    return {"columns": columns, "rows": out, "truncated": len(rows) > len(out)}
+
+
+def _short(value, most: int):
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    return value if len(text) <= most else f"{text[:most]}... (cut short, {len(text)} characters)"
 
 
 def _jsonable(value):

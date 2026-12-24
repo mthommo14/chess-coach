@@ -1,12 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import type { BoardEvent, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, LessonSummary, PuzzleSetSummary } from '@/api/types';
 import { BoardSnapshot } from '@/features/practice/BoardSnapshot';
 import { haptics } from '@/lib/haptics';
-import { formatPerthTime } from '@/lib/time';
+import { useTimes } from '@/lib/useTimes';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/typography';
 import { AppText } from '@/ui/AppText';
@@ -14,7 +14,7 @@ import { Icon } from '@/ui/Icon';
 
 import type { AssistantItem } from './chatReducer';
 import { Markdown } from './Markdown';
-import { PuzzleSetCard } from './PuzzleSetCard';
+import { LessonCard, PuzzleSetCard } from './PuzzleSetCard';
 import { ThinkingRow } from './ThinkingRow';
 import { groupReplyParts } from './toolGroups';
 import { ToolGroup } from './ToolRow';
@@ -23,10 +23,16 @@ import { ToolGroup } from './ToolRow';
 export interface ReplyActions {
   readonly openBoardEvent: (event: BoardEvent) => void;
   readonly openSet: (set: PuzzleSetSummary, restart: boolean) => void;
+  readonly openSetById: (setId: string) => void;
+  /** Draws what was put on the board in its own way; a small picture when left out. */
+  readonly renderBoard?: (event: BoardEvent) => ReactNode;
+  /** Left out where there is no lesson screen. */
+  readonly openLesson?: (lesson: LessonSummary) => void;
 }
 
 export function AssistantMessage(props: { readonly item: AssistantItem; readonly fresh: boolean; readonly actions: ReplyActions }) {
   const { colors } = useTheme();
+  const times = useTimes();
   const { item } = props;
   const streaming = item.status === 'streaming';
   const last = item.parts[item.parts.length - 1];
@@ -43,13 +49,15 @@ export function AssistantMessage(props: { readonly item: AssistantItem; readonly
     >
       <View style={styles.parts}>
         {groupReplyParts(item.parts).map((block, index) => (
-          <View key={block.id} style={{ marginTop: index === 0 ? 0 : space(2) }}>
+          <View key={block.id} testID={`reply-${block.kind}`} style={{ marginTop: index === 0 ? 0 : space(2) }}>
             {block.kind === 'text' ? (
               <Markdown text={block.text} />
             ) : block.kind === 'tools' ? (
               <ToolGroup parts={block.parts} fresh={streaming} />
             ) : block.kind === 'board' ? (
-              <BoardSnapshot event={block.event} fresh={streaming} onOpen={props.actions.openBoardEvent} />
+              (props.actions.renderBoard?.(block.event) ?? <BoardSnapshot event={block.event} fresh={streaming} onOpen={props.actions.openBoardEvent} />)
+            ) : block.kind === 'lesson' ? (
+              <LessonCard lesson={block.lesson} fresh={streaming} onOpen={props.actions.openLesson} onPuzzles={props.actions.openSetById} />
             ) : (
               <PuzzleSetCard set={block.set} fresh={streaming} onOpen={props.actions.openSet} />
             )}
@@ -75,7 +83,7 @@ export function AssistantMessage(props: { readonly item: AssistantItem; readonly
             </AppText>
           ) : null}
           <AppText textRole="label" weight="medium" color={colors.foregroundSecondary} tabular>
-            {formatPerthTime(item.createdAt)}
+            {times.formatTime(item.createdAt)}
           </AppText>
         </View>
       ) : null}

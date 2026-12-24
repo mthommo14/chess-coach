@@ -1,4 +1,4 @@
-import type { Move } from '@/api/types';
+import type { Move, PuzzleGame } from '@/api/types';
 
 /**
  * Moves in SAN with move numbers, starting from `fen`, the way a club player writes them and the
@@ -16,4 +16,14 @@ export function formatLine(fen: string, moves: readonly Move[]): string {
     whiteToMove = !whiteToMove;
   });
   return parts.join(' ');
+}
+
+/** "Your game vs example_friend (1150)", without the brackets when a pasted game does not say the rating. */
+export const gameHeading = ({ opponent, opponent_rating: rating }: Pick<PuzzleGame, 'opponent' | 'opponent_rating'>): string =>
+  rating === null ? `Your game vs ${opponent}` : `Your game vs ${opponent} (${rating})`;
+
+/** The link to the game where it was played, named by its site. Null for a pasted game, which has no address. */
+export function gameLink({ url }: Pick<PuzzleGame, 'url'>): { readonly url: string; readonly label: string } | null {
+  const site = url === null ? null : /^https:\/\/(?:www\.)?([^/:?#]+)/.exec(url)?.[1];
+  return url && site ? { url, label: `Open the game on ${site}` } : null;
 }

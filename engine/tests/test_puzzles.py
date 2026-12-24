@@ -5,7 +5,7 @@ import chess
 import chess.engine
 import pytest
 
-from chess_coach import catalog, puzzles, validate
+from chess_coach import catalog, exchange, puzzles, stockfish, validate
 
 # Scholar's mate pattern: Black's ...Nf6?? lets White play Qxf7#.
 BEFORE = "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3"
@@ -105,11 +105,29 @@ def test_win_gap_is_the_lichess_threshold():
     assert pytest.approx(0.7 * 50) == puzzles.MIN_GAP
 
 
-def test_fmt_score():
-    assert puzzles.fmt_score(213) == "+2.1"
-    assert puzzles.fmt_score(-40) == "-0.4"
-    assert puzzles.fmt_score(9997) == "mate in 3"
-    assert puzzles.fmt_score(-9998) == "getting mated in 2"
+@pytest.mark.parametrize(
+    ("cp", "said"),
+    [(-700, "you were losing"), (-100, "you were worse"), (40, "the game was about level"), (300, "you were winning")],
+)
+def test_what_came_of_a_move_is_told_without_a_number(cp, said):
+    """It said "the game was losing (-7.0)" to Black, beside a board that counts for White."""
+    assert puzzles._went("12...Nxc3", cp) == f"You played 12...Nxc3, and {said}."
+    assert puzzles._went("12...Nxc3", -9998) == "You played 12...Nxc3, which let them mate in 2."
+
+
+def test_a_piece_that_is_lost_where_the_line_stops_is_not_won():
+    """ "Wins a queen and a knight": anybody would take the knight on c3 back with the next move."""
+    fen = "r6r/pp2k1pp/2np4/q4Q2/4n3/2N1P3/PPP2PPP/R3KBNR b KQ - 2 12"
+    lead = ("r6r/pp2k1pp/2np4/qN3Q2/4n3/4P3/PPP2PPP/R3KBNR w KQ - 1 12", "b5c3")
+    line = ["a5f5", "g1f3", "e4c3", "f1d3"]  # and from here on the two searches of the puzzle went on like this
+    for on in ([], ["f5a5", "b2c3", "a5c3"], ["c3e4", "e1g1"]):
+        assert puzzles._gain(fen, [*line, *on], chess.BLACK, lead) == "a queen"
+    assert puzzles._gain(fen, line[:1], chess.BLACK, lead) == "a queen"
+    # White took the queen with the move before, for its own: the move that is asked about has not cost it.
+    before = "rnb1kbnr/ppp2ppp/8/3q4/2B1P3/2p5/PP3PPP/RNB1K1NR w KQkq - 0 6"
+    fen = "rnb1kbnr/ppp2ppp/8/3B4/4P3/2p5/PP3PPP/RNB1K1NR b KQkq - 0 6"
+    line = ["g8f6", "b1c3", "f6d5", "e4d5", "c8f5", "g1f3", "b8a6", "e1g1", "e8c8", "f3e5", "f5g6", "e5g6", "h7g6"]
+    assert puzzles._gain(fen, line, chess.WHITE, (before, "c4d5")) != "a queen"
 
 
 def _event(**kw) -> dict:
@@ -152,7 +170,7 @@ def test_build_missed_chance_is_valid_and_explained():
     assert p["played"] == {"uci": "h5f3", "san": "Qf3", "loss": 0.45}
     assert "mateIn1" in p["themes"] and "opening" in p["themes"]
     assert p["game"]["ended_at"] == "2026-11-02T03:00:00Z" and p["game"]["my_color"] == "white"
-    assert p["explanation"] == "After 3...Nf6, 4.Qxf7# mates. You played 4.Qf3 and the game was about level (+0.4)."
+    assert p["explanation"] == "After 3...Nf6, 4.Qxf7# mates. You played 4.Qf3, and the game was about level."
 
 
 def test_build_safe_move_is_valid():
@@ -279,8 +297,7 @@ def test_missed_chance_explanation_gives_the_point_not_the_move_twice():
     text = puzzles.explain("missed_chance", fen=QXC6_FEN, lead_fen=QXC6_BEFORE, lead_uci="b8c6", event=event,
                            res=res, themes=["fork", "middlegame"])  # fmt: skip
     assert text == (
-        "After 17...Nc6, 18.Qxc6 wins (+5.9). The idea is a fork. The engine goes on 18...Qxc6 19.Ne7+ Kh7 20.Nxc6. "
-        "You played 18.Nxc7 and the game was losing (-6.1)."
+        "After 17...Nc6, 18.Qxc6 wins a knight. The idea is a fork. You played 18.Nxc7, and you were losing."
     )
     assert "with the line" not in text and "\u2014" not in text
 
@@ -290,22 +307,20 @@ def test_refute_mine_explanation_names_the_blunder_with_move_numbers():
     res = {"ok": True, "cp": 250, "line": ["c6d4"], "continuation": []}
     text = puzzles.explain("refute_mine", fen=c.fen, lead_fen=c.fen_before_lead_in, lead_uci=c.lead_in,
                            event=c.event, res=res, themes=[])  # fmt: skip
-    assert text == "Your 4.Qf3 was a blunder. Black wins with 4...Nd4 (-2.5 for you). Better was 4.Qxf7#."
+    assert text == "Your 4.Qf3 was a blunder. Black wins with 4...Nd4. Better was 4.Qxf7#."
 
 
 def test_safe_move_explanation_by_how_the_game_stood():
     c = puzzles.candidates(__import__("polars").DataFrame([_event()]))[2]
     one = {"acceptable": [["h5f7", 100.0]], "legal": 40, "best_cp": 9999, "best_line": ["h5f7"], "played_cp": 40}
     text = puzzles.explain("safe_move", fen=c.fen, lead_fen=None, lead_uci=None, event=c.event, res=one, themes=[])
-    assert (
-        text == "Only 4.Qxf7# keeps your advantage (mate in 1). You played 4.Qf3 and the game was about level (+0.4)."
-    )
+    assert text == "Only 4.Qxf7# keeps your advantage (mate in 1). You played 4.Qf3, and the game was about level."
     two = {"acceptable": [["h5f7", 100.0], ["d2d3", 62.0]], "legal": 40, "best_cp": 300,
            "best_line": ["d2d3", "f6g4", "h5g4"], "played_cp": 210}  # fmt: skip
     text = puzzles.explain("safe_move", fen=c.fen, lead_fen=BEFORE, lead_uci="g8f6", event=c.event, res=two, themes=[])
     assert text == (
-        "After 3...Nf6, 2 moves keep your advantage, and 4.Qxf7# is the best (+3.0). The engine goes on 4...Ng4 "
-        "5.Qxg4. You played 4.Qf3, still winning (+2.1) but well short of 4.Qxf7#."
+        "After 3...Nf6, 2 moves keep your advantage, and 4.Qxf7# is the best. The engine goes on 4...Ng4 "
+        "5.Qxg4. You played 4.Qf3, still winning, but well short of 4.Qxf7#."
     )
 
 
@@ -391,3 +406,105 @@ def test_library_explanation_says_what_the_line_does_without_repeating_the_app()
     text = catalog.library_to_api(row)["explanation"]
     assert text == "After 17...Kd7, 18.Be6+ wins. The idea is a loose piece and an in-between move."
     assert "rated" not in text and "crushing" not in text
+
+
+def test_library_explanation_names_what_is_won():
+    # Black's king steps away from the rook, and White takes it for nothing.
+    start = "8/8/8/8/3r4/4k3/8/3RK3 b - - 0 1"
+    text = catalog.library_explanation(start, "e3e4", "8/8/8/8/3rk3/8/8/3RK3 w - - 1 2", ["d1d4", "e4d4"], [])
+    assert text == "After 1...Ke4, 2.Rxd4+ wins."  # an even trade in the end, so nothing is named
+    fen = "3r2k1/5ppp/8/8/8/8/5PPP/3R2K1 b - - 0 1"
+    text = catalog.library_explanation(fen, "h7h6", "3r2k1/5pp1/7p/8/8/8/5PPP/3R2K1 w - - 0 2", ["d1d8"],
+                                       ["hangingPiece", "defensiveMove"])  # fmt: skip
+    assert text == "After 1...h6, 2.Rxd8+ wins. The idea is a loose piece."  # still a check, so not counted
+    fen = "3r2k1/5p2/6pp/8/8/8/5PPP/3R2K1 b - - 0 1"
+    after = "3r4/5pk1/6pp/8/8/8/5PPP/3R2K1 w - - 1 2"
+    assert catalog.library_explanation(fen, "g8g7", after, ["d1d8"], []) == "After 1...Kg7, 2.Rxd8 wins a rook."
+
+
+def test_library_explanation_counts_only_what_happens_in_the_puzzle():
+    # The bishop took a pawn before the puzzle began, and the player never saw it there.
+    before = "r5k1/5ppp/3b4/4P3/8/7P/5PP1/4R1K1 b - - 0 1"
+    fen = "r5k1/5ppp/8/4b3/8/7P/5PP1/4R1K1 w - - 0 2"
+    text = catalog.library_explanation(before, "d6e5", fen, ["e1e5"], [])
+    assert text == "After 1...Bxe5, 2.Rxe5 wins a bishop."
+    # A bishop that took a bishop is only taken back, whatever the count says from there.
+    text = catalog.library_explanation(before.replace("P3/8/7P", "B3/8/7P"), "d6e5", fen, ["e1e5"], [])
+    assert text == "After 1...Bxe5, 2.Rxe5 wins."
+
+
+def test_a_strong_player_is_told_which_moves_are_the_only_ones():
+    """Everybody takes the queen. What makes it hard are the two quiet moves after it."""
+    fen, line = "8/6pk/7p/p2q4/8/1Q4P1/P5PK/8 b - - 1 38", ["d5b3", "a2b3", "h7g6", "g3g4", "g6f6"]
+    assert catalog.only_moves(fen, line, ["crushing"]) == "39...Kg6 and 40...Kf6 are the only moves that win."
+    assert catalog.only_moves(fen, line[:3], ["equality"]) == "39...Kg6 is the only move that holds."
+    assert catalog.only_moves(fen, line, ["mateIn3"]) == "" == catalog.only_moves(fen, line[:1], [])
+    before = "8/6pk/7p/p2q4/8/8/P2Q2PP/6K1 w - - 0 1"
+    assert catalog.only_moves(before, ["g1h1"], []) == ""  # said already: "1.Kh1 wins"
+    row = LIB_ROW | {"themes": ["crushing"]}
+    plain, strong = (catalog.library_to_api(row, strong=s)["explanation"] for s in (False, True))
+    assert strong.startswith(plain)
+
+
+def test_a_safe_move_explanation_says_what_the_move_is_for_and_what_the_other_one_cost():
+    # Black has just taken a knight on c3. Taking back is right, and moving the b-pawn lets the piece go.
+    before = "rnbqk1nr/1p3ppp/p3p3/b1ppP3/3P4/P1N2N2/1PPB1PPP/R2QKB1R b KQkq - 0 7"
+    fen = "rnbqk1nr/1p3ppp/p3p3/2ppP3/3P4/P1b2N2/1PPB1PPP/R2QKB1R w KQkq - 0 8"
+    event = _event(fen_before=fen, uci="b2b4", san="b4", my_color="white")
+    res = {"acceptable": [["d2c3", 59.0]], "best_cp": 100, "best_line": ["d2c3", "g8e7"], "played_cp": -620,
+           "played_pv": ["c3a1", "d1a1"]}  # fmt: skip
+    text = puzzles.explain("safe_move", fen=fen, lead_fen=before, lead_uci="a5c3", event=event, res=res, themes=[])
+    assert "8.Bxc3 keeps the balance. It takes back on c3. You played 8.b4, which let them win" in text
+    assert "The engine goes on" not in text
+
+
+def test_a_promoted_pawn_is_a_new_queen_and_not_one_that_was_won():
+    start = chess.Board("8/P6k/8/8/8/2n5/1P6/K7 w - - 0 1")
+    line = ["a7a8q", "h7g7", "b2c3", "g7f7", "a8b8"]
+    end = start.copy()
+    for uci in line:
+        end.push_uci(uci)
+    made = exchange.new_pieces(start, line, chess.WHITE)
+    assert made == [chess.QUEEN]
+    assert exchange.haul(start, end, chess.WHITE, made) == "a knight and a new queen"
+    # One that is taken straight away is only a pawn lost.
+    taken = chess.Board("1r6/P6k/8/8/8/8/8/K7 w - - 0 1")
+    assert exchange.new_pieces(taken, ["a7a8q", "b8a8"], chess.WHITE) == []
+
+
+def test_a_pawn_that_opens_the_king_says_so():
+    fen = "r2q1r1k/1pp3pp/3bB3/p2p4/3PnB2/P4QP1/1PP2P1P/R4RK1 b - - 0 18"
+    line = ["d6f4", "g3f4", "d8d6", "f3h3", "f8f4", "e6g4"]
+    assert puzzles._purpose(fen, line, None) == "wins a pawn and opens the g-file in front of their king"
+
+
+def test_a_win_the_score_does_not_bear_out_is_not_claimed():
+    fen = "4k3/8/8/3b4/8/2N5/8/4K3 w - - 0 1"
+    line = ["c3d5", "e8d7", "e1e2"]
+    assert puzzles._purpose(fen, line, None, 400) == "wins a bishop"
+    assert puzzles._purpose(fen, line, None, 50) == "takes the bishop on d5"
+
+
+def test_a_position_stockfish_fails_on_is_left_for_the_next_run(data_dir, monkeypatch, capsys):
+    import polars as pl
+
+    events = pl.DataFrame([_event(game_id="1"), _event(game_id="2", event_id="2:7")])
+    (data_dir / "parquet").mkdir()
+    events.write_parquet(data_dir / "parquet" / "events.parquet")
+    pl.DataFrame([GAME | {"game_id": g} for g in "12"]).write_parquet(data_dir / "parquet" / "games.parquet")
+    searched = []
+    monkeypatch.setattr(puzzles, "candidates", lambda e, real=puzzles.candidates: real(e)[::3])  # the missed chances
+    monkeypatch.setattr(puzzles, "check_tactic", lambda *_: {"ok": True, "reason": "", "cp": 9999, "second_cp": 0,
+                                                             "line": ["h5f7"]})  # fmt: skip
+
+    def refine(engine, fen, first):
+        searched.append(fen)
+        if len(searched) == 1:
+            raise stockfish.EngineFailedError(stockfish.TOO_SLOW)
+        return {"ok": True, "reason": "", "continuation": []}
+
+    monkeypatch.setattr(puzzles, "refine_tactic", refine)
+    df, kept, rejected = puzzles.compute(1)
+    assert df.height == 1 and sum(kept.values()) == 1 and rejected == {("missed_chance", puzzles.LEFT): 1}
+    df, _, rejected = puzzles.compute(1)
+    assert df.height == 2 and not rejected and len(searched) == 3  # only the one that was left

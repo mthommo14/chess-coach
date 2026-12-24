@@ -1,0 +1,67 @@
+import type { Puzzle, PuzzleSet, Walk, WalkReply } from '@/api/types';
+import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
+
+import fixtures from '../../../../dev/fixtures/puzzles.json';
+
+import { makeShow, startShow } from '../store/layers';
+import { freeBoard, START_FEN, type Board } from '../store/model';
+import { move } from '../store/moves';
+import { hinted } from '../store/play';
+import { stripOf } from '../store/status';
+import { actOnPuzzle, noteBoards, setBoard, setLoaded } from '../store/subjects';
+import { walkBoard, walkStep, walkTried } from '../store/walk';
+import { piecesOf, saidOn } from './said';
+
+const FORK = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!; // Ne7+ Kh8 Nxc8
+const SET = { id: 's1', title: 'My games', count: 1, attempted: 0, puzzles: [FORK] } as unknown as PuzzleSet;
+const said = (board: Board) => {
+  const { news, asks } = saidOn(board, stripOf(board));
+  return [news, asks].filter(Boolean).join(' ');
+};
+
+describe('a puzzle', () => {
+  const begun = actOnPuzzle(setLoaded(setBoard('p', 's1'), SET, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
+  const wrong = actOnPuzzle(begun, { type: 'move', uci: 'a2a3', now: 1 });
+
+  test('begins with the move that led to it, whose turn it is and what is asked', () => expect(said(begun)).toMatch(/^Puzzle 1\. Black, .+\. White to play( and win)?\.$/));
+  test('says of a wrong try only that', () => expect(said(wrong)).toBe('Not that one. Your move.'));
+  test('names the piece that a clue marks', () => expect(said(actOnPuzzle(begun, { type: 'hint' }))).toMatch(/ Hint: the white knight on [a-h][1-8]\.$/));
+  test('says only the move while the answer is on its way, and in the end how it went', () => {
+    const first = actOnPuzzle(begun, { type: 'move', uci: FORK.solution[0]!.uci, now: 1 });
+    expect(said(first)).toBe('White, knight e7, check.');
+    const second = actOnPuzzle(first, { type: 'auto_move_played', now: 2 });
+    expect(said(second)).toMatch(/^Black, king h8\. White to play/);
+    expect(said(actOnPuzzle(second, { type: 'move', uci: FORK.solution[2]!.uci, now: 3 }))).toBe('White, knight takes c8. Solved.');
+  });
+});
+
+test('the right move of a lesson is said when it is made, and then that it goes on', () => {
+  const board = { kind: 'find_move', fen: START_FEN, orientation: 'white', moves: [], arrows: [], highlights: [], answers: [{ uci: 'g1f3', san: 'Nf3' }], prompt: 'Move your knight.' };
+  const lesson = { id: 'w', title: 'The knight', how: 'together', part: '1', parts: [], step: 1, steps: 1, status: 'going', says: '', choices: null, board } as unknown as Walk;
+  const asked = walkStep(walkBoard('b', lesson), lesson, { plays: true });
+  const looking = move(asked, 'g1f3', 0);
+  expect([said(asked), said(looking)]).toEqual(['', 'White, knight f3.']);
+  const right = { result: 'right', says: '', line: [], arrows: [], highlights: [], tries: 1, choices: null } as unknown as WalkReply;
+  const answered = walkTried(looking, 'g1f3', right);
+  expect(saidOn(answered, stripOf(answered))).toEqual({ news: 'White, knight f3.', asks: 'Go on when you like.' });
+});
+
+test('a hint on a board without a game names the piece as well', () => {
+  expect(said(hinted(freeBoard('b'), START_FEN, 'e2e4'))).toBe('Hint: the pawn on e2.');
+});
+
+test('that a move mates is said once', () => {
+  const [asks] = noteBoards(() => 'b1', { id: 'n', title: 'Back-rank mates', boards: [{ start_fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', moves: [], orientation: 'white', verdict: null, answer: { uci: 'a1a8', san: 'Ra8#' }, name: null, question: null, text: '' }] });
+  expect(said(move(asks!, 'a1a8', 0))).toBe('White, rook a8, checkmate.');
+});
+
+test('what the coach shows is not taken for a move of the game', () => {
+  const show = makeShow({ kind: 'line', title: 'Knight out', start: START_FEN, steps: [{ uci: 'g1f3', san: 'Nf3', cp: null, says: null, attacks: [] }] }, false);
+  expect(said(startShow(freeBoard('b'), { ...show, at: 0 }))).toBe('The coach is showing you.');
+  expect(said(startShow(freeBoard('b'), { ...show, at: 1 }))).toBe('The coach is showing you: White, knight f3.');
+});
+
+test('where the pieces are, side by side', () => {
+  expect(piecesOf('k7/8/8/3p4/4P3/8/8/6RK w - - 0 1')).toBe('White: king h1, rook g1, pawn e4. Black: king a8, pawn d5.');
+  expect(piecesOf(START_FEN)).toMatch(/rooks a1 and h1, bishops c1 and f1, knights b1 and g1, pawns a2, b2, c2, .+ and h2\. Black: king e8/);
+});

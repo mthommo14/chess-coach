@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, Fragment, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
 import {
   StyleSheet,
   View,
@@ -14,7 +14,7 @@ import { space } from '@/theme/typography';
 import { AppText } from '@/ui/AppText';
 
 import { AssistantMessage, type ReplyActions } from './AssistantMessage';
-import type { TranscriptItem } from './chatReducer';
+import type { TranscriptItem, UserItem } from './chatReducer';
 import { ChatEmptyState } from './ChatEmptyState';
 import { isAtEnd, JUMP_BUTTON_DISTANCE } from './endFollow';
 import { UserMessage } from './UserMessage';
@@ -39,6 +39,10 @@ export interface ChatFeedProps {
   readonly actions: ReplyActions;
   /** The width the feed has: the window on a phone, the chat column beside the board. */
   readonly width: number;
+  /** Shown before the first message; the welcome when left out. */
+  readonly empty?: ReactNode;
+  /** Shown over one of the player's messages. */
+  readonly above?: (item: UserItem) => ReactNode;
 }
 
 /**
@@ -47,6 +51,7 @@ export interface ChatFeedProps {
  */
 export const ChatFeed = forwardRef<ChatFeedHandle, ChatFeedProps>(function ChatFeed(props, ref) {
   const { width } = props;
+  const empty = props.items.length === 0;
   const scrollRef = useRef<ScrollViewInstance>(null);
   const following = useRef(true);
   const metrics = useRef({ content: 0, viewport: 0, offset: 0, inset: 0 });
@@ -70,12 +75,12 @@ export const ChatFeed = forwardRef<ChatFeedHandle, ChatFeedProps>(function ChatF
   // composer. That does not always report a content size change, so follow the end here as well.
   const { bottomPadding } = props;
   useEffect(() => {
-    if (!following.current) return;
+    if (!following.current || empty) return;
     const frame = requestAnimationFrame(() => {
       if (following.current) scrollRef.current?.scrollToEnd({ animated: false });
     });
     return () => cancelAnimationFrame(frame);
-  }, [bottomPadding]);
+  }, [bottomPadding, empty]);
 
   // Sending a message always brings the end into view.
   const lastItem = props.items[props.items.length - 1];
@@ -120,16 +125,18 @@ export const ChatFeed = forwardRef<ChatFeedHandle, ChatFeedProps>(function ChatF
 
   const onContentSizeChange = (_: number, height: number) => {
     metrics.current = { ...metrics.current, content: height };
+    // Content that shrinks to fit sends no scroll event, so a jump button left over from before goes here.
+    if (empty || following.current) setShowJump(false);
+    // What stands in for a conversation is read from its top.
+    if (empty) return;
     if (following.current) followEnd();
     else measure();
   };
 
   const onLayout = (event: LayoutChangeEvent) => {
     metrics.current = { ...metrics.current, viewport: event.nativeEvent.layout.height };
-    if (following.current) followEnd();
+    if (following.current && !empty) followEnd();
   };
-
-  const empty = props.items.length === 0;
 
   return (
     <KeyboardChatScrollView
@@ -157,17 +164,15 @@ export const ChatFeed = forwardRef<ChatFeedHandle, ChatFeedProps>(function ChatF
       testID="chat-feed"
     >
       {empty ? (
-        <ChatEmptyState />
+        (props.empty ?? <ChatEmptyState />)
       ) : (
         <View style={[styles.column, { width: contentWidth }]}>
           {props.items.map((item) =>
             item.kind === 'user' ? (
-              <UserMessage
-                key={item.id}
-                item={item}
-                maxWidth={contentWidth * 0.85}
-                fresh={!props.initialIds.has(item.id)}
-              />
+              <Fragment key={item.id}>
+                {props.above?.(item)}
+                <UserMessage item={item} maxWidth={contentWidth * 0.85} fresh={!props.initialIds.has(item.id)} />
+              </Fragment>
             ) : item.kind === 'assistant' ? (
               <AssistantMessage key={item.id} item={item} fresh={!props.initialIds.has(item.id)} actions={props.actions} />
             ) : (

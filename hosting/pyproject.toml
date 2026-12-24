@@ -1,0 +1,23 @@
+# What the hosted copy needs, which is less than engine/pyproject.toml: no pipeline, no Claude SDK, no MCP server.
+[project]
+name = "chess-coach-hosted"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "chess>=1.11.2,<2",
+    "duckdb>=2.0.1",
+    "fastapi>=0.168.3",
+    "httpx>=0.29.0",
+    "jsonschema>=4.26",
+    "nodejs-wheel-binaries>=22",  # Stockfish runs on Node, which Vercel's Python functions do not have
+    "psycopg-pool>=3.3",
+    "psycopg[binary]>=3.3",
+    "tzdata>=2026.6",
+    "uvicorn>=0.58.0",
+]
+
+[tool.vercel]
+entrypoint = "app:app"
+
+[tool.vercel.scripts]
+build = "python trim.py"

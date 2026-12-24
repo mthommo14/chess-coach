@@ -1,0 +1,301 @@
+/** Deleting and naming a thread, while the coach answers or the server is away. */
+import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
+
+import type * as ClientModule from '@/api/client';
+import type { ChatEvent, ChatSummary, ChatTurn } from '@/api/types';
+
+import type * as ToastModule from '../toast';
+import type * as TurnsModule from '../coach/turns';
+import type * as WorkspaceModule from '../store/workspace';
+import type * as ActionsModule from './actions';
+
+type Tell = (event: ChatEvent) => void;
+const mockStream = jest.fn();
+const mockApi = {
+  chat: jest.fn(),
+  chats: jest.fn(),
+  changeChat: jest.fn(),
+  interrupt: jest.fn(),
+  jobs: jest.fn(),
+  deleteChat: jest.fn(),
+  restoreChat: jest.fn(),
+};
+jest.mock('@/api/client', () => ({ ...jest.requireActual<object>('@/api/client'), streamChat: (...args: unknown[]) => mockStream(...args) as unknown, api: mockApi }));
+jest.mock('../engine/engine', () => ({ engine: { play: jest.fn(), look: jest.fn(), rest: jest.fn() }, useEngine: jest.fn() }));
+
+const load = () => ({
+  ...jest.requireActual<typeof WorkspaceModule>('../store/workspace'),
+  ...jest.requireActual<typeof TurnsModule>('../coach/turns'),
+  ...jest.requireActual<typeof ActionsModule>('./actions'),
+  ApiError: jest.requireMock<typeof ClientModule>('@/api/client').ApiError,
+  toast: jest.requireActual<typeof ToastModule>('../toast').toastNow,
+});
+type Page = FakeWindow<ReturnType<typeof load>>;
+
+const NOW = '2026-12-24T00:00:00Z';
+const text = (words: string): ChatEvent => ({ event: 'text_delta', data: { text: words } });
+const DONE: ChatEvent = { event: 'done', data: {} };
+const turn = (set: Partial<ChatTurn> = {}): ChatTurn => ({ id: 1, message: 'Why?', board: null, status: 'done', events: [text('Take the knight.')], created_at: NOW, heard: null, ...set });
+const known = (set: Partial<ChatSummary> = {}): ChatSummary => ({ session_id: 's1', name: null, color: null, message: 'Why?', about: null, board: null, turns: 1, status: 'done', started_at: NOW, used_at: NOW, ...set });
+
+let browser: FakeBrowser;
+let page: Page;
+beforeEach(() => {
+  jest.useFakeTimers({ now: Date.parse(NOW) });
+  jest.resetAllMocks();
+  for (const one of [mockApi.changeChat, mockApi.interrupt, mockApi.deleteChat, mockApi.restoreChat]) one.mockResolvedValue({});
+  mockApi.jobs.mockResolvedValue([]);
+  mockApi.chats.mockResolvedValue({ chats: [] });
+  mockStream.mockImplementation(async (_: unknown, tell: Tell) => {
+    tell({ event: 'session', data: { session_id: 's1', turn: 1 } });
+    [text('Take the knight.'), DONE].forEach(tell);
+    return { completed: true };
+  });
+  browser = new FakeBrowser();
+  page = browser.open(load);
+});
+afterEach(() => {
+  browser.end();
+  jest.useRealTimers();
+});
+
+const wait = (ms = 100) => jest.advanceTimersByTimeAsync(ms);
+const thread = (on = page) => on.run(({ workspace }) => workspace.active());
+const asks = (words = 'Why?') => page.run(({ askIn }) => askIn(thread().id, words));
+const toast = () => page.run((app) => app.toast())!;
+const words = () => thread().chat.items.map((item) => (item.kind === 'assistant' ? item.parts.map((part) => (part.kind === 'text' ? part.text : part.kind)).join('') : item.text));
+
+describe('a thread that is deleted while the coach answers', () => {
+  let id: string;
+  let tell!: Tell;
+  let end!: (how: { completed: boolean }) => void;
+  let signal!: AbortSignal;
+  beforeEach(async () => {
+    mockStream.mockImplementation((_: unknown, to: Tell, stops: AbortSignal) => {
+      [tell, signal] = [to, stops];
+      to({ event: 'session', data: { session_id: 's1', turn: 1 } });
+      return new Promise((resolve) => (end = resolve));
+    });
+    asks();
+    await wait(2000);
+    id = thread().id;
+    page.run(({ deleteThread }) => {
+      tell(text('Because '));
+      deleteThread(id);
+    });
+  });
+  const undo = () => page.run(() => toast().action!.run());
+
+  test('comes back with the answer as far as it got, and can be asked on in', async () => {
+    page.run(() => tell(DONE));
+    end({ completed: true });
+    await wait();
+    // It cannot be read before the server has brought it back.
+    let back!: () => void;
+    mockApi.restoreChat.mockReturnValue(new Promise((resolve) => (back = () => resolve({}))));
+    mockApi.chat.mockResolvedValue([turn({ status: 'stopped', events: [text('Because ')] })]);
+    undo();
+    expect(thread()).toMatchObject({ id, words: 'kept', chat: { turn: { status: 'idle' } } });
+    page.run(({ readAll }) => readAll());
+    await wait();
+    expect(mockApi.chat).not.toHaveBeenCalled();
+    back();
+    await wait(2000);
+    expect(words()).toEqual(['Why?', 'Because ']);
+    expect(thread()).toMatchObject({ words: 'here', cut: null, chat: { error: null, items: [{}, { status: 'stopped' }] } });
+    expect(asks('And now?')).toBe(true);
+  });
+
+  test('does nothing more of the answer until it is read again', async () => {
+    const watch: ChatEvent = { event: 'watch', data: { on: true } };
+    page.run(() => tell({ event: 'tool_start', data: { id: 't', name: 'watch_solving', label: 'Watching' } }));
+    expect(signal.aborted).toBe(true);
+    undo();
+    expect(thread().watch.asked).toBe(false);
+    end({ completed: false });
+    mockApi.chat.mockResolvedValue([turn({ status: 'stopped', events: [text('Because '), { event: 'tool_start', data: { id: 't', name: 'watch_solving', label: 'Watching' } }, watch] })]);
+    await wait(2000);
+    expect(thread().watch.asked).toBe(true);
+    expect(thread()).toMatchObject({ words: 'here', chat: { turn: { status: 'idle' } } });
+  });
+});
+
+describe('a thread that the server cannot delete or bring back', () => {
+  const away = () => page.run(({ ApiError }) => new ApiError('unavailable', 'Nobody there.', null));
+  const listed = () => page.run(({ workspace }) => workspace.get().known.map((chat) => chat.session_id));
+  const here = (id: string) => page.run(({ workspace }) => workspace.thread(id) !== null);
+  const deletes = (id: string) => page.run(({ deleteThread }) => deleteThread(id));
+  let id: string;
+  beforeEach(async () => {
+    asks();
+    await wait();
+    id = thread().id;
+    mockApi.chats.mockResolvedValue({ chats: [known(), known({ session_id: 's2' })] });
+    await page.run(({ readKnown }) => readKnown());
+  });
+
+  test('is back in the list when it was not deleted, with a word about it', async () => {
+    mockApi.deleteChat.mockRejectedValue(away());
+    deletes(id);
+    expect(here(id)).toBe(false);
+    await wait();
+    expect(thread().id).toBe(id);
+    expect(listed()).toContain('s1');
+    expect(toast()).toMatchObject({ tone: 'error', text: 'Not deleted. Nobody there.', action: null });
+  });
+
+  test('is gone again when it was deleted and Undo could not bring it back, with a word about it', async () => {
+    deletes(id);
+    await wait();
+    expect(toast().text).toBe('Deleted.');
+    mockApi.restoreChat.mockRejectedValue(away());
+    page.run(() => toast().action!.run());
+    expect(thread().id).toBe(id);
+    await wait();
+    expect(here(id)).toBe(false);
+    expect(listed()).toEqual(['s2']);
+    expect(toast()).toMatchObject({ tone: 'error', text: 'Not brought back. Nobody there.' });
+  });
+
+  const lost = () => page.run(({ ApiError }) => new ApiError('not_found', 'There is no such conversation.', 404));
+
+  test('is deleted when the server no longer has its conversation, and then there is nothing to undo', async () => {
+    mockApi.deleteChat.mockRejectedValue(lost());
+    deletes(id);
+    expect(toast()).toMatchObject({ text: 'Deleted.', action: { label: 'Undo' } });
+    await wait();
+    expect(here(id)).toBe(false);
+    expect(listed()).toEqual(['s2']);
+    expect(toast()).toMatchObject({ text: 'Deleted.', tone: 'plain', action: null });
+    deletes('s2');
+    await wait();
+    expect(listed()).toEqual([]);
+    expect(toast()).toMatchObject({ text: 'Deleted.', tone: 'plain', action: null });
+    expect(mockApi.restoreChat).not.toHaveBeenCalled();
+  });
+
+  test('goes again, with a word, when Undo was pressed before the server said that it no longer has it', async () => {
+    let says!: (error: unknown) => void;
+    mockApi.deleteChat.mockReturnValue(new Promise((_, reject) => (says = reject)));
+    deletes('s2');
+    page.run(() => toast().action!.run());
+    expect(listed().toSorted()).toEqual(['s1', 's2']);
+    says(lost());
+    await wait();
+    expect(listed()).toEqual(['s1']);
+    expect(toast()).toMatchObject({ tone: 'error', text: 'Not brought back. There is no such conversation.' });
+    expect(mockApi.restoreChat).not.toHaveBeenCalled();
+  });
+
+  test('is not brought back by an Undo from before it was deleted once more, and the newer Undo still does', async () => {
+    const answers: (() => void)[] = [];
+    mockApi.deleteChat.mockImplementation(() => new Promise((resolve) => answers.push(() => resolve({}))));
+    deletes('s2');
+    page.run(() => toast().action!.run());
+    deletes('s2');
+    // Both requests are out before the server answers the first.
+    await wait();
+    expect(answers).toHaveLength(2);
+    for (const answer of answers) answer();
+    await wait();
+    expect(mockApi.restoreChat).not.toHaveBeenCalled();
+    expect(listed()).toEqual(['s1']);
+    page.run(() => toast().action!.run());
+    await wait();
+    expect(mockApi.restoreChat).toHaveBeenCalledTimes(1);
+    expect(listed().toSorted()).toEqual(['s1', 's2']);
+  });
+
+  test('is the same for a conversation that only the server has', async () => {
+    mockApi.deleteChat.mockRejectedValueOnce(away());
+    deletes('s2');
+    expect(listed()).toEqual(['s1']);
+    await wait();
+    expect(listed().toSorted()).toEqual(['s1', 's2']);
+    expect(toast()).toMatchObject({ tone: 'error', text: 'Not deleted. Nobody there.' });
+    deletes('s2');
+    await wait();
+    mockApi.restoreChat.mockRejectedValue(away());
+    page.run(() => toast().action!.run());
+    expect(listed().toSorted()).toEqual(['s1', 's2']);
+    await wait();
+    expect(listed()).toEqual(['s1']);
+    expect(toast()).toMatchObject({ tone: 'error', text: 'Not brought back. Nobody there.' });
+  });
+
+  test('is brought back only after the server has deleted it', async () => {
+    let deleted!: () => void;
+    mockApi.deleteChat.mockReturnValue(new Promise((resolve) => (deleted = () => resolve({}))));
+    deletes(id);
+    page.run(() => toast().action!.run());
+    await wait();
+    expect(mockApi.restoreChat).not.toHaveBeenCalled();
+    deleted();
+    await wait();
+    expect(mockApi.restoreChat).toHaveBeenCalledWith('s1');
+    expect(thread().id).toBe(id);
+  });
+});
+
+test('a thread that is deleted before the server has said which conversation it is, is deleted there once that is known', async () => {
+  let tell!: Tell;
+  mockStream.mockImplementation((_: unknown, to: Tell, stops: AbortSignal) => {
+    tell = to;
+    return new Promise((resolve) => stops.addEventListener('abort', () => resolve({ completed: false })));
+  });
+  asks();
+  await wait(2000);
+  const id = thread().id;
+  page.run(({ deleteThread }) => deleteThread(id));
+  await wait();
+  expect(mockApi.deleteChat).not.toHaveBeenCalled();
+  page.run(() => tell({ event: 'session', data: { session_id: 's1', turn: 1 } }));
+  await wait();
+  expect(mockApi.deleteChat).toHaveBeenCalledWith('s1');
+  page.run(() => toast().action!.run());
+  await wait();
+  expect(mockApi.restoreChat).toHaveBeenCalledWith('s1');
+  expect(thread().id).toBe(id);
+});
+
+describe('a name given while the server is away', () => {
+  const away = () => mockApi.changeChat.mockRejectedValue(page.run(({ ApiError }) => new ApiError('unavailable', 'Nobody there.', null)));
+  const lists = (set: Partial<ChatSummary>, on = page) => {
+    mockApi.chats.mockResolvedValue({ chats: [known(set)] });
+    return on.run(({ readKnown }) => readKnown());
+  };
+
+  test('stays, and goes to the server when that is back, also after a reload', async () => {
+    asks();
+    await wait();
+    await lists({ name: 'Forks' });
+    expect(thread().name).toBe('Forks');
+    away();
+    page.run(({ renameThread }) => renameThread(thread().id, 'Knight forks'));
+    await wait(1000);
+    await lists({ name: 'Forks' });
+    expect(thread().name).toBe('Knight forks');
+    page.close();
+    const again = browser.open(load);
+    mockApi.changeChat.mockReset().mockResolvedValue({});
+    await lists({ name: 'Forks' }, again);
+    expect(thread(again).name).toBe('Knight forks');
+    expect(mockApi.changeChat).toHaveBeenCalledWith('s1', { name: 'Knight forks', color: thread(again).color });
+    await wait();
+    // From then on what is given somewhere else counts again.
+    await lists({ name: 'On the phone' }, again);
+    expect(thread(again).name).toBe('On the phone');
+    expect(mockApi.changeChat).toHaveBeenCalledTimes(1);
+  });
+
+  test('to a conversation that only the server has goes back to what it was, and says so', async () => {
+    await lists({ name: 'Forks' });
+    away();
+    page.run(({ renameThread }) => renameThread('s1', 'Knight forks'));
+    const name = () => page.run(({ workspace }) => workspace.get().known[0]!.name);
+    expect(name()).toBe('Knight forks');
+    await wait();
+    expect(name()).toBe('Forks');
+    expect(toast()).toMatchObject({ tone: 'error', text: 'Nobody there.' });
+  });
+});

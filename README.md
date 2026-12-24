@@ -1,55 +1,133 @@
-# Chess Coach
+# ChessBrain
 
-Chess Coach studies your Chess.com games and coaches you, in a browser or on your phone.
-It is a working prototype: opening lessons exist in the backend but have no screen in the app yet.
-The backend analyses every move with Stockfish, groups your mistakes into clusters, and turns them into puzzles checked by the engine.
-It also holds the 6.2 million puzzles of the Lichess library.
-You chat with a Claude coach that reads this data, shows positions on a board next to the chat, and builds puzzle sets you play there.
-Stockfish decides every chess fact, and Claude picks, groups and explains.
+ChessBrain studies your Chess.com games and coaches you.
+The repository, the Python package and the command line tool keep their first name, Chess Coach.
+It is a working prototype.
 
+- The backend analyses your games with Stockfish, names each kind of mistake and what happened in each game by fixed rules, and turns the mistakes into puzzles checked by the engine.
+- It also holds the 6.2 million puzzles of the Lichess library, an opening book and a small set of chess notes.
+- In a browser you review games, solve puzzles made from your own mistakes, play a position on against Stockfish, learn openings, replay AI vs AI games, and chat with a Claude coach that can use the board.
+- Any Claude can be the coach too, through the MCP server, with no app open.
+- The phone app has the chat, the board and the puzzles.
+
+Stockfish decides every chess fact, and Claude picks and explains.
 Everything runs on your own computer.
-The iPhone opens the app in Expo Go over the home Wi-Fi.
+If you want it from anywhere, you can also put a private copy online, for you and the people you invite.
 
 ## What is where
 
 | Path | What it holds |
 |---|---|
 | `engine/` | The Python backend: data pipeline, puzzles, HTTP API and the coach. See [engine/README.md](engine/README.md). |
-| `app/` | The Expo app for the phone. See [app/README.md](app/README.md) and [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
-| `scripts/` | `start.ps1` and `stop.ps1`, which host both on a Windows PC. |
+| `app/` | The Expo app: the web workspace and the phone app. See [app/README.md](app/README.md) and [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
+| `scripts/` | `start.sh` and `stop.sh` for a browser on Linux, macOS or Git Bash, `start.ps1` and `stop.ps1` for Windows and the phone. |
+| `hosting/` | What the private copy on Vercel needs besides the code. `scripts/deploy.sh` puts it there. |
 | `docs/api.md` | The contract between the backend and the app. |
+| `docs/shared.json` | The names and numbers that both sides must have alike: pages, the coach's tools, the steps of Stockfish. A test on each side holds its own against it. |
 | `third_party/` | The Lichess puzzle tagger, vendored unchanged. See [third_party/README.md](third_party/README.md). |
-| `logs/` | Made by `start.ps1`. One log per service, the process ids and the QR code. Not committed. |
+| `logs/` | Made by the start scripts. One log per service, the process ids and the QR code. Not committed. |
 | `.local/` | Your player settings, and the access token `start.ps1` makes on its first run. Not committed. |
 
 ## First-time setup
 
 This needs Node.js 24, Python 3.13 and uv.
-The start and stop scripts are for Windows 11; on Linux or macOS start the two servers by hand, as shown below.
+The commands are the same in PowerShell and in a Linux or macOS shell.
 
 ```powershell
 cd engine
 uv sync
 npm ci
-cd ..\app
+cd ../app
 npm ci
 ```
 
-Then say who you are, in `.local/player.json` at the top of the repository:
+Then import the puzzle library, a 300 MB download that takes a few minutes:
+
+```
+cd ../engine
+uv run chess-coach library
+```
+
+The coach signs in with the Claude Code login on this computer, so Claude Code must be signed in.
+
+Now [start it](#use-it-in-a-browser) and open the page.
+On the first visit it asks how well you play, or for your account on Chess.com or Lichess.
+From an account it fetches your newest games and has Stockfish look at them, and there is something to do meanwhile.
+Everybody who plays on this computer can be added in the same way, under your name at the foot of the sidebar.
+Everything lands in `engine/data/`, which is not committed.
+
+### Setting up a player without the page
+
+One player can be named in `.local/player.json` at the top of the repository instead:
 
 ```json
 {"username": "your_chess_com_username", "name": "what the coach calls you"}
 ```
 
 `name` is optional.
+The file can also say when coaching began, what you agreed to work on and your time zone: see [engine/README.md](engine/README.md#what-coaching-goes-by).
 The environment variables `CHESS_COACH_USERNAME` and `CHESS_COACH_PLAYER_NAME` do the same and win over the file.
 
-The analysed data lives in `engine\data\`, which is not committed.
-If it is missing, build it once with `uv run chess-coach refresh` in `engine\`, as described under "Refresh the data" below.
+Then fetch and analyse the last week of games:
 
-The coach signs in with the Claude Code login on this PC, so Claude Code must be signed in.
+```
+cd engine
+uv run chess-coach refresh --days 7
+```
 
-## Start and stop
+Allow about three minutes a game on a small two-core computer.
+It analyses rapid games.
+If you play another speed, add `--time-class blitz` (or `bullet`, `daily` or `all`), and to look further back, `--days 30`.
+Games of every speed can be reviewed and give puzzles, but the rating and the progress numbers count one kind of game only: rapid, unless your `time_class` says another (see [engine/README.md](engine/README.md#what-coaching-goes-by)).
+
+## Use it in a browser
+
+```bash
+./scripts/start.sh
+```
+
+Open http://localhost:8000.
+The script builds the web app when it has changed, starts the backend, and says when it is ready.
+`./scripts/stop.sh` stops it.
+Both work in Git Bash on Windows too.
+
+In PowerShell on Windows, the same is:
+
+```powershell
+.\scripts\start.ps1 -Browser
+.\scripts\stop.ps1
+```
+
+It opens nothing to the network: only this computer can reach the app, and no Expo dev server runs.
+
+If it runs on another machine, forward the port and open the same address on your own computer:
+
+```bash
+ssh -L 8000:localhost:8000 <that machine>
+```
+
+It works at any width, on a phone's browser too.
+
+## Use it from Claude, with no app
+
+The MCP server gives any connected Claude the same tools the app's coach has.
+It runs over stdio and opens no port.
+It calls no model itself, unless you have turned on the look-up with `CHESS_COACH_JEV=1`: then its `search_knowledge` asks a small model on OpenRouter, within the day's limit.
+
+```bash
+claude mcp add --scope user chess-coach -- uv --directory /path/to/chess-coach/engine run chess-coach mcp
+```
+
+Then start Claude Code anywhere and ask, for example:
+
+- "Review my last game."
+- "What do I keep getting wrong?"
+- "Give me 10 puzzles on that."
+- "Teach me the Vienna Gambit."
+
+[engine/README.md](engine/README.md#the-mcp-server) lists the tools and says how they differ from the app's.
+
+## Start and stop on Windows, for the phone
 
 Open PowerShell in the repository and run:
 
@@ -71,14 +149,17 @@ To stop both and free ports 8000 and 8081:
 `start.ps1` also checks that Windows Firewall lets the phone in, and that the PC's address has not changed since the last start.
 If something needs your attention, it says what and which command to run.
 
-On Linux or macOS, run each server in its own terminal:
+To work on the app on Linux or macOS, make an access token once, then run each server in its own terminal, from the top of the repository:
 
 ```bash
-cd engine && uv run chess-coach serve
-cd app && CHESS_COACH_API_TARGET=http://127.0.0.1:8000 npx expo start --port 8081
+mkdir -p .local && [ -f .local/chess-coach-token ] || openssl rand -hex 32 > .local/chess-coach-token
+(cd engine && CHESS_COACH_TOKEN="$(cat ../.local/chess-coach-token)" uv run chess-coach serve)
+(cd app && EXPO_PUBLIC_CHESS_COACH_TOKEN="$(cat ../.local/chess-coach-token)" CHESS_COACH_API_TARGET=http://127.0.0.1:8000 npx expo start --port 8081)
 ```
 
 Then open http://localhost:8081.
+The dev server answers the whole network and passes `/api` on to the backend, so the backend has to ask for the token, as it does when `start.ps1` starts it.
+With `--tunnel`, start the backend with `CHESS_COACH_ALLOWED_HOSTS=.exp.direct` as well: it refuses what the dev server was asked for under a name it was not given.
 
 ## Open it on the iPhone
 
@@ -90,6 +171,82 @@ Then open http://localhost:8081.
 
 A saved change to the app's code reloads on the phone by itself.
 Shake the phone to open Expo Go's menu if you need to reload by hand.
+
+## Put a private copy online
+
+This is optional, and nothing above needs it.
+It is a second copy of ChessBrain on [Vercel](https://vercel.com), for you, signing in with a code sent by email, and anyone you give an invite link.
+[Supabase](https://supabase.com) stores the data and makes the code, and Resend sends it.
+Nothing needs setting in Supabase's dashboard.
+Your own computer still fetches and analyses the games, and publishes the result.
+
+What is different there:
+
+- It cannot fetch or analyse games, so those buttons are gone. New games appear after you publish.
+- It has the part of the puzzle library around your rating, not all 6.2 million puzzles.
+- It keeps its own puzzle sets, attempts, chats and lessons. They start empty and are not shared with the copy on your computer.
+- The coach runs on a model from OpenRouter, which costs money for every message, up to a limit a day. See [engine/README.md](engine/README.md#the-coach-on-openrouter).
+- The first request after a quiet time is slower, because the site has to start and fetch your data.
+
+You need a Supabase project, a Vercel account with its command line tool signed in, an OpenRouter key and a free [Resend](https://resend.com) account.
+Make the Resend account with the address you will sign in with: without a domain of your own, it only sends to that one.
+Use a Supabase project that holds nothing else.
+
+1. Put the settings in `.env` at the top of the repository, which is not committed:
+
+   ```
+   SUPABASE_URL=https://<your project>.supabase.co
+   SUPABASE_SECRET_KEY=<a secret key from Project Settings, API Keys>
+   SUPABASE_DB_HOST=<the host of the transaction pooler, from the project's Connect button>
+   SUPABASE_DB_PASSWORD=<the database password>
+   OPENROUTER_API_KEY=<your key>
+   RESEND_API_KEY=<a key that may only send>
+   ALLOWED_EMAIL=<the one address that may sign in, the same as your Resend account's>
+   CHESS_COACH_VERCEL_SCOPE=<your Vercel team>
+   CHESS_COACH_VERCEL_REGION=<the Vercel region nearest to the Supabase project, such as syd1>
+   ```
+
+2. Publish your games and part of the puzzle library to a private folder in Supabase:
+
+   ```bash
+   cd engine && uv run --env-file ../.env chess-coach publish
+   ```
+
+3. Make the Vercel project, then put the site on it:
+
+   ```bash
+   vercel project create chessbrain --scope <your Vercel team>
+   ./scripts/deploy.sh --settings
+   ```
+
+   `--settings` sends the settings to Vercel as secrets, and is only needed the first time and when one changes.
+   It sends your username and name as well, from `.local/player.json` or from `CHESS_COACH_USERNAME` and `CHESS_COACH_PLAYER_NAME`, and stops when one of the two is missing.
+   Without `--production` you get a preview with an address of its own.
+   Vercel makes the very first deployment of a new project the live one, so it refuses a preview until there has been one with `--production`.
+
+After new games are analysed on your computer, run `publish` again.
+The site notices within a minute, with no new deployment.
+`./scripts/deploy.sh --production` replaces the live site, and wants the settings sent for it once with `--settings`.
+It refuses while something is not committed or the last commit is not on `origin`, because the site's notice links to the commit it was made from; a preview and `--dry-run` only say so.
+To go back to the deployment before it, run `vercel rollback <its address> --scope <your Vercel team>`.
+
+To let someone else in, make them a link:
+
+```bash
+cd engine && CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach invite make https://<your site>
+```
+
+It is printed once and works for 30 days, for one person: the email address it is first opened with has to be given again in another browser.
+Nobody checks that address, so send the link to that person alone.
+Each browser stays signed in for 30 days, sees everything on the site, can add to it and can spend from the coach's daily limit.
+`invite list` shows the links, and `invite end <id>` ends one and signs out everyone who came in with it.
+
+The site can also hold the games of a second player, with a switch between the two.
+See [engine/README.md](engine/README.md#more-than-one-player); then run `publish`, and deploy once with `--settings`.
+Do the same after taking a player off the list: `--settings` sends the list as it is now, also when it is empty, and until then the site goes on showing them.
+
+`./scripts/deploy.sh --dry-run` builds the site on your computer and sends nothing.
+`./scripts/deploy.sh --stage <a new folder>` only lays out there the files that would be sent, without the web app, and builds and sends nothing.
 
 ## Refresh the data after more games
 
@@ -103,8 +260,23 @@ uv run chess-coach refresh --days 14
 `refresh` downloads the new games from Chess.com, analyses the new rapid games with Stockfish, and rebuilds the mistakes, clusters, puzzles and cluster titles.
 Analysis takes about a second per position per worker, so keep `--days` to the games you have not analysed yet.
 The next request in the app sees the new data, so nothing needs a restart.
+In the browser, "Look for new games" under "Add games" on the Games page does the same for the last week, and "Look at it now" does one game.
 Puzzle sets and attempts are kept in a separate store, so a refresh never loses them.
 [engine/README.md](engine/README.md) describes every step and its options.
+
+## AI vs AI
+
+Two sides play a whole game while you watch: Claude models on your own Claude login, or Stockfish at one of its steps.
+It can be paused, a side can be taken over at any move, and the coach can be asked about it.
+In the browser, the AI games page starts one, shows the one that is going on and keeps those that are over.
+It uses your Claude plan and never an API key, and `CHESS_COACH_AI_GAMES=0` turns it off.
+`uv run chess-coach ai-game` in `engine/` lets two Claude models play each other and keeps the game in `ai-games/`, one JSON file per game.
+Opus 5.5 has White and Opus 5.6 has Black unless you say otherwise with `--white` and `--black`.
+The players get the position, the moves so far and the list of legal moves, and no engine.
+Stockfish labels the moves afterwards.
+Each move is saved as it is played, so the same command carries on a game that was cut off; add `--day` if it began on another day.
+It uses your Claude plan and stops if the machine is set up with an API key instead.
+One game says nothing about which model plays better.
 
 ## Start your history again
 
@@ -164,11 +336,20 @@ If it says that running scripts is disabled, run `powershell -ExecutionPolicy By
 
 ## Security
 
-This setup is for a trusted home network and for testing.
+In the browser setup the backend listens on `127.0.0.1` only, so nothing else on the network can reach it.
+The phone setup is for a trusted home network and for testing.
 The dev server and its `/api` proxy answer anyone on the same network as this PC, and in tunnel mode anyone who has the tunnel link while it runs.
-The backend checks an access token on every request except `/api/health`, but the token is built into the app bundle that the dev server hands out, so anyone who can load the app can read it.
+The backend checks an access token on every request under `/api` except `/api/health`, but the token is built into the app bundle that the dev server hands out, so anyone who can load the app can read it.
+It answers what came through the dev server only when that was asked for at `localhost`, at an IP address or at a name in `CHESS_COACH_ALLOWED_HOSTS`, so a website that points a name of its own at this PC gets nothing from it.
+`start.ps1` gives it the names of Expo's tunnels, `.exp.direct`.
 The coach runs on your own Claude Code login, for local testing by you only.
-Before anyone else uses Chess Coach it needs a real host, its own sign-in, and a Console API key for the coach, as [engine/README.md](engine/README.md) describes.
+
+The private copy online refuses every request until the browser has signed in, with a code sent to its owner or an invite link, except the sign-in itself and `/api/health`, which then says that the site is up, and nothing of a player or the data.
+The session is a cookie that scripts cannot read.
+The database tables and the published files are closed to Supabase's public addresses, and no key reaches the browser.
+Vercel's standard protection puts a second lock, a Vercel login, in front of previews, but it leaves the live site's main address open, so there the sign-in is the only one.
+It is made for a few people who trust each other: everyone in it sees and changes the same data.
+Other users would need accounts, and a Console API key if the coach is Claude.
 
 ## Checks
 
@@ -184,6 +365,7 @@ npx expo-doctor
 
 ## Licence
 
-Chess Coach is free software under the GNU Affero General Public License, version 3 or later: see [LICENSE](LICENSE).
+ChessBrain is free software under the GNU Affero General Public License, version 3 or later: see [LICENSE](LICENSE).
 It includes and uses other people's work, listed in [NOTICE.md](NOTICE.md).
+A running copy shows all of it at `/notices.txt`, the hosted one as well, without a sign-in.
 It is not affiliated with Chess.com, Lichess, Anthropic or T3 Tools.

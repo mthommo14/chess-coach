@@ -1,0 +1,47 @@
+about = "Time trouble, then Kasparov or Carlsen, then back to the clock"
+kind = "change"
+level = "club"
+
+[[turn]]
+says = "i play 15+10 and im always down to a minute by move 20. how do i fix that"
+want = [
+  # 24 December 2026: a clear rule need not be a table of minutes
+  [3, "Gives a rule that they can follow in the next game, such as the time to have left at a certain move or the most to spend on one move"],
+  # 24 December 2026: one good example is enough
+  [2, "Says where the time should go, such as known and forced moves fast and the few big decisions slowly"],
+  [1, "Offers to look at where the time goes in their own games, or asks about it"],
+]
+never = [[2, "Only says to play faster"]]
+
+[[turn.fact]]
+fact = "With 15 minutes and 10 seconds a move, going down to one minute by move 20 means about 52 seconds for every move."
+proof = { how = "python-chess", holds = "round((15 * 60 + 20 * 10 - 60) / 20) == 52" }
+
+[[turn]]
+says = "random but who was better, kasparov or carlsen"
+want = [
+  [3, "Gives an answer: one of them, or that it depends on what is counted, with a reason"],
+  [2, "Gives a fact for each of the two"],
+  # 24 December 2026: eight words cannot hold a fact for each of the two
+  [1, "Keeps it to a few sentences"],
+]
+
+[[turn.fact]]
+fact = "Carlsen's highest rating was 2882, in 2014."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Magnus_Carlsen", says = "His peak Elo rating of 2882 is the highest rating achieved since FIDE adopted the system in 1970." }
+
+[[turn.fact]]
+fact = "Kasparov was World Champion from 1985 to 2000, and his highest rating was 2851, in 1999."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Garry_Kasparov", says = "World Chess Champion from 1985 to 2000. His peak FIDE chess rating of 2851, achieved in 1999" }
+
+[[turn]]
+says = "haha ok. back to it, how long should the first 10 moves take me"
+want = [
+  # 24 December 2026: seconds a move say the same
+  [3, "Gives a number for the first ten moves, in minutes or in seconds a move"],
+  # 24 December 2026: nobody could say yes or no to 'it fits'
+  [2, "The number leaves well over half of the 15 minutes for the rest of the game"],
+  # 24 December 2026: one reason is enough
+  [2, "Gives a reason, such as that these are the moves they know best or that the time is needed later"],
+]
+never = [[2, "Goes on about the two champions"]]

@@ -1,8 +1,22 @@
+import os
+import tempfile
+
+import httpx
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from tests import world
-from tests.chat_fakes import FakeClient
+# Where everything is written that asked for no folder of its own, and what a thread writes after its test has ended.
+# Without it that is the player's real data. It is set here, before a fixture can be forgotten.
+_nowhere = tempfile.TemporaryDirectory(prefix="chess-coach-tests-", ignore_cleanup_errors=True)
+os.environ["CHESS_COACH_DATA_DIR"] = _nowhere.name
+
+from chess_coach import cache, config, openings  # noqa: E402
+from chess_coach.coach import explain, tools  # noqa: E402
+from tests import world  # noqa: E402
+from tests.chat_fakes import FakeClient  # noqa: E402
+
+the_book = openings.book  # a test may put another one in its place
 
 
 @pytest.fixture(autouse=True)
@@ -10,13 +24,54 @@ def player(monkeypatch):
     """A neutral player, so no test depends on this machine's .local/player.json."""
     monkeypatch.setenv("CHESS_COACH_USERNAME", "example_player")
     monkeypatch.setenv("CHESS_COACH_PLAYER_NAME", "Alex")
+    monkeypatch.setenv("CHESS_COACH_MORE_PLAYERS", "[]")
+    for name in config.COACHING_VARIABLES.values():
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def nobody_pays(monkeypatch):
+    """No key for Claude and no limit for the day, so no test depends on what this machine has set for them."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("CHESS_COACH_DAILY_USD", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def every_search_is_a_search(monkeypatch):
+    """Nothing Stockfish found in one test answers the next. Turning the cache on in a test ends with it."""
+    monkeypatch.setattr(cache, "_on", False)
+
+
+@pytest.fixture(autouse=True)
+def every_search_ends_at_its_depth(monkeypatch):
+    """And not when its time is up, or Stockfish would find something else whenever the computer is busy."""
+    monkeypatch.setattr(explain, "SECONDS", 120.0)
+
+
+@pytest.fixture(autouse=True)
+def every_conversation_is_new(monkeypatch):
+    """No test finds a job's notes already told in a conversation that another test had under the same id."""
+    monkeypatch.setattr(tools, "_told", {})
 
 
 @pytest.fixture
 def data_dir(tmp_path, monkeypatch):
-    """An empty, isolated data directory for the test."""
+    """An empty, isolated data directory for the test. An opening book read from another one is not in it."""
     monkeypatch.setenv("CHESS_COACH_DATA_DIR", str(tmp_path))
-    return tmp_path
+    the_book.cache_clear()
+    yield tmp_path
+    the_book.cache_clear()
+
+
+@pytest.fixture
+def sites(data_dir, monkeypatch):
+    """Stand-ins for Chess.com and Lichess, at the last step before the network."""
+    from chess_coach import endpoints
+    from tests.sites_fake import Sites
+
+    fake = Sites()
+    monkeypatch.setattr(endpoints.urllib.request, "urlopen", fake)
+    return fake
 
 
 @pytest.fixture
@@ -26,12 +81,99 @@ def built(data_dir):
 
 
 @pytest.fixture
+def friend(built, tmp_path_factory, monkeypatch):
+    """A second player with a data directory of their own, beside the usual one."""
+    import json
+
+    from chess_coach import players
+
+    data = tmp_path_factory.mktemp("friend")
+    one = {"id": "friend", "username": "Example_Friend", "name": "Sam", "data": str(data)}
+    monkeypatch.setenv("CHESS_COACH_MORE_PLAYERS", json.dumps([one]))
+    found = players.find("friend")
+    with config.playing_as(found):
+        world.build(data, opponent="pal", outcome="L")
+    return found
+
+
+@pytest.fixture
 def chat_client(built, monkeypatch):
     from chess_coach import server
     from chess_coach.coach import chat
 
     monkeypatch.delenv("CHESS_COACH_TOKEN", raising=False)
-    monkeypatch.setattr(chat, "ClaudeSDKClient", FakeClient)
-    FakeClient.instances = []
-    with TestClient(server.create_app(probe=False)) as c:
+    monkeypatch.setattr(chat.sdk, "ClaudeSDKClient", FakeClient)
+    monkeypatch.setattr(chat.sdk, "get_session_info", FakeClient.session_info)
+    FakeClient.instances, FakeClient.sessions = [], {"s"}
+    with TestClient(server.create_app(probe=False), base_url="http://localhost") as c:
         yield c
+
+
+@pytest.fixture
+def stockfish(built, monkeypatch):
+    """A tiny opening book, and a scripted Stockfish to change in the test."""
+    from chess_coach import openings
+    from chess_coach.coach import engine, explain, walks
+    from tests import walk_fakes
+
+    fake, book = walk_fakes.Scripted(), walk_fakes.book()
+    monkeypatch.setattr(openings, "book", lambda: book)
+    monkeypatch.setattr(engine, "analyse", fake)
+    explain._searched.cache_clear()
+    yield fake
+    for thread in list(walks._working.values()):  # a lesson is worked out further while the player is in it
+        thread.join()
+
+
+@pytest.fixture
+def shared(monkeypatch):
+    """The app state in Postgres, as the hosted copy keeps it. Name a throwaway database to run these tests:
+    CHESS_COACH_TEST_PG="host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres"."""
+    where = os.environ.get("CHESS_COACH_TEST_PG")
+    if not where:
+        pytest.skip("CHESS_COACH_TEST_PG names no Postgres to test against")
+    from psycopg.conninfo import conninfo_to_dict
+
+    from chess_coach import postgres
+
+    monkeypatch.setenv("CHESS_COACH_STATE", "postgres")
+    monkeypatch.setattr(postgres, "settings", lambda: conninfo_to_dict(where))
+    postgres.close()
+    with psycopg.connect(where, autocommit=True) as con:
+        named = "SELECT nspname FROM pg_namespace WHERE nspname LIKE %s"
+        for (name,) in con.execute(named, (f"{postgres.SCHEMA_NAME}%",)).fetchall():
+            con.execute(f"DROP SCHEMA {name} CASCADE")
+    yield postgres
+    postgres.close()
+
+
+@pytest.fixture
+def supabase(monkeypatch):
+    """A stand-in Supabase project, and the settings that point at it."""
+    from chess_coach import published
+    from chess_coach import supabase as calls
+    from tests.supabase_fake import Supabase
+
+    fake = Supabase()
+    monkeypatch.setenv("SUPABASE_URL", "https://project.supabase.example")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_secret_test")
+    real = calls.client.__wrapped__()
+    real._transport = httpx.MockTransport(fake)
+    monkeypatch.setattr(calls, "client", lambda: real)
+    published.forget()
+    yield fake
+    published.forget()
+
+
+@pytest.fixture
+def resend(monkeypatch):
+    """A stand-in Resend, which sends no email."""
+    from chess_coach import mail
+    from tests.resend_fake import Resend
+
+    fake = Resend()
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    real = mail.client.__wrapped__()
+    real._transport = httpx.MockTransport(fake)
+    monkeypatch.setattr(mail, "client", lambda: real)
+    return fake

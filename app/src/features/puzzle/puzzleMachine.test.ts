@@ -6,6 +6,7 @@ import {
   attemptPayload,
   createPuzzleState,
   expectedMove,
+  isFirstTry,
   puzzleReducer,
   restoreFinished,
   type PuzzleAction,
@@ -119,6 +120,20 @@ describe('puzzle state machine', () => {
     expect(run(opened(SAFE), [{ type: 'hint' }]).hintSquare).toBe('f3');
   });
 
+  it('counts a clue in words once for each move, and marks the piece after it', () => {
+    const clued = run(opened(SAFE), [{ type: 'clue' }, { type: 'clue' }]);
+    expect(clued).toMatchObject({ hints: 1, clued: true, hintSquare: null });
+    expect(run(clued, [{ type: 'hint' }, { type: 'clue' }])).toMatchObject({ hints: 2, hintSquare: 'f3' });
+  });
+
+  it('is not solved the first time when the coach has shown the answer', () => {
+    const told = run(opened(SAFE), [{ type: 'told' }]);
+    expect(told).toMatchObject({ phase: 'solving', revealed: true });
+    const after = run(told, [{ type: 'move', uci: SAFE.acceptable[0]!.uci, now: 9000 }]);
+    expect(after.phase).toBe('solved');
+    expect(isFirstTry(after)).toBe(false);
+  });
+
   it('reveals the solution by playing the rest out, and the puzzle fails', () => {
     let state = run(opened(FORK), [{ type: 'move', uci: 'd5e7', now: 2000 }, { type: 'reveal', now: 2100 }]);
     expect(state).toMatchObject({ phase: 'revealing', revealed: true });
@@ -146,6 +161,12 @@ describe('puzzle state machine', () => {
       ms: 2500,
     });
     expect(puzzleReducer(skipped, { type: 'move', uci: 'd8g5', now: 5000 })).toBe(skipped);
+  });
+
+  it('says a day at most for a puzzle that stood on the board for longer, because the server refuses more', () => {
+    const later = 1500 + 25 * 3_600_000;
+    const solved = puzzleReducer(opened(TWO_MATES), { type: 'move', uci: 'd1d8', now: later });
+    expect(attemptPayload(solved, 'set_1')).toMatchObject({ result: 'solved', ms: 86_400_000 });
   });
 
   it('has no attempt payload before the puzzle is finished', () => {

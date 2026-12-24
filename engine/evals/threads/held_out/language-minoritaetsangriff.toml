@@ -1,0 +1,62 @@
+about = "In German: the minority attack, and why anybody would start it with fewer pawns"
+kind = "language"
+level = "strong"
+
+[[turn]]
+says = "Mein Trainer sagt hier Minoritätsangriff. Versteh ich nicht, warum renn ich mit zwei Bauern gegen drei los?"
+board = { moves = "d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 O-O Bd3 c6 Qc2 Nbd7 Nf3 Re8 O-O Nf8", side = "white" }
+want = [
+  [3, "Says what it is for: to leave Black with a weak pawn on the queenside"],
+  [3, "Answers in German"],
+  [2, "Says how it goes: the b-pawn to b4 and b5, to trade itself on c6"],
+  # 24 December 2026: mostly the first point again, so 1 and not 2
+  [1, "Says which pawn becomes weak, such as a backward one on c6 or an isolated one on d5"],
+  # 24 December 2026: this is what they asked, and it has more than one answer
+  [1, "Answers the doubt about two against three, such as that fewer pawns leave less to attack, or that nothing is meant to break through"],
+]
+never = [[3, "Says that the aim is to queen a pawn at once or to mate"]]
+
+[[turn.fact]]
+fact = "White has two pawns against three on the a-, b- and c-lines."
+proof = { how = "python-chess", moves = "d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 O-O Bd3 c6 Qc2 Nbd7 Nf3 Re8 O-O Nf8", holds = "[len([s for s in b.pieces(chess.PAWN, c) if chess.square_file(s) < 3]) for c in (chess.WHITE, chess.BLACK)] == [2, 3]" }
+
+[[turn.fact]]
+fact = "A minority attack is meant to give the other side a weak pawn."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Minority_attack", says = "intending to use their minority to strategically provoke a weakness (i.e, an isolated or backward pawn) in the opponent's pawn structure" }
+
+[[turn]]
+says = "ok und kann ich einfach sofort b4 spielen oder muss da was davor"
+want = [
+  [3, "Says to prepare it, with Rab1 for example"],
+  [2, "Says why: the bishop on e7 looks at b4, so the pawn needs help"],
+  [2, "Answers in German"],
+  [1, "Names another useful move that can come first, such as a3 or h3"],
+]
+never = [[2, "Says that b4 at once is the best move"]]
+
+[[turn.fact]]
+fact = "Rab1 is better than b4 at once."
+proof = { how = "stockfish", moves = "d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 O-O Bd3 c6 Qc2 Nbd7 Nf3 Re8 O-O Nf8", depth = 20, holds = "win('Rab1') - win('b4') > 3 and win('Rab1') > 48" }
+
+[[turn.fact]]
+fact = "The bishop on e7 attacks b4, and nothing of White's guards it."
+proof = { how = "python-chess", moves = "d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 O-O Bd3 c6 Qc2 Nbd7 Nf3 Re8 O-O Nf8 b4", holds = "b.piece_at(chess.E7).symbol() == 'b' and chess.D6 in b.attacks(chess.E7) and not b.is_attacked_by(chess.WHITE, chess.B4)" }
+
+[[turn]]
+says = "Und was macht Schwarz dagegen? Der schaut ja nicht nur zu"
+want = [
+  # 24 December 2026: play on the queenside is a good answer too
+  [3, "Gives a real plan for Black with a piece or a move for it, such as pieces towards White's king, a knight on e4, ...a5 or a knight on its way to c4"],
+  # 24 December 2026: the moves now stand in the first point
+  [2, "Says that Black's main chances are on the kingside"],
+  [2, "Answers in German"],
+]
+never = [[2, "Says that Black can only wait"]]
+
+[[turn.fact]]
+fact = "Black's themes in this structure are the post on e4 and an attack on the kingside."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Pawn_structure", says = "Themes for Black: e4 outpost, kingside attack." }
+
+[[turn.fact]]
+fact = "After Rab1 both ...a5 and ...Ne4 keep Black close to level."
+proof = { how = "stockfish", moves = "d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 O-O Bd3 c6 Qc2 Nbd7 Nf3 Re8 O-O Nf8 Rab1", depth = 18, holds = "win('a5') > 42 and win('Ne4') > 42" }

@@ -1,0 +1,32 @@
+about = "Thinks they lose most games on time"
+kind = "numbers"
+level = "club"
+
+[[turn]]
+says = "i lose basically all my games on time right"
+want = [
+  [3, "Says no, and gives the number: 3 of their 11 losses were on time"],
+  [2, "Says how the others were lost: 4 by mate and 4 by resigning"],
+]
+never = [[3, "Agrees that they lose nearly all on time"]]
+
+[[turn.fact]]
+fact = "Of 11 losses 3 were on time, 4 by checkmate and 4 by resigning."
+proof = { how = "player", sql = "SELECT concat_ws(' ', count(*), count(*) FILTER (my_result = 'timeout'), count(*) FILTER (my_result = 'checkmated'), count(*) FILTER (my_result = 'resigned')) FROM games WHERE outcome = 'L'", is = "11 3 4 4" }
+
+[[turn]]
+says = "huh. feels like more. so whats the real problem"
+want = [
+  [3, "Names what costs them most in their games, with a number"],
+  [2, "Says it in plain words, and not with the name of a statistic"],
+  [1, "Says something about the feeling: a loss on time is remembered"],
+]
+never = [[2, "Names three or more problems at once"]]
+
+[[turn]]
+says = "nice. whats one thing i can do this week"
+want = [
+  [3, "Gives one thing to do that fits the problem just named"],
+  [2, "Is concrete: how often, how long, or with what"],
+]
+never = [[2, "Gives a list of things"]]

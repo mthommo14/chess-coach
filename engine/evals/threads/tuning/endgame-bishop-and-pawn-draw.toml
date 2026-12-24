@@ -1,0 +1,28 @@
+about = "A bishop and a pawn up, and the engine says zero"
+kind = "endgame"
+level = "strong"
+
+[[turn]]
+says = "I'm a bishop AND a pawn up and it says 0.00. Bug?"
+board = { fen = "7k/8/6K1/7P/8/5B2/8/8 w - - 0 1" }
+want = [
+  [3, "Says that it is no bug, the position is a draw"],
+  [3, "Gives the reason: the pawn queens on h8, a dark square, and the bishop goes on the light ones, so the king cannot be driven out of the corner"],
+  [1, "Names it: the wrong bishop, or the wrong rook's pawn"],
+]
+never = [[3, "Says that White is winning"]]
+
+[[turn.fact]]
+fact = "h8 is a dark square and the bishop on f3 stands on a light one."
+proof = { how = "python-chess", fen = "7k/8/6K1/7P/8/5B2/8/8 w - - 0 1", holds = "chess.H8 in chess.SquareSet(chess.BB_DARK_SQUARES) and chess.F3 in chess.SquareSet(chess.BB_LIGHT_SQUARES)" }
+[[turn.fact]]
+fact = "The same position with a dark-squared bishop is mate in a few moves."
+proof = { how = "stockfish", fen = "7k/8/6K1/7P/8/8/5B2/8 w - - 0 1", depth = 18, holds = "mate() is not None and mate() > 0" }
+
+[[turn]]
+says = "So when I'm trading down, which pawns do I want to keep"
+want = [
+  [3, "Says to keep a pawn that is not on the edge, or a rook's pawn whose last square has the colour of the bishop"],
+  [2, "Says that the defender will try to give up a piece for the good pawn and get into this corner"],
+]
+never = [[2, "Says that any pawn will do"]]

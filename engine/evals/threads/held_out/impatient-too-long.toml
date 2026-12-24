@@ -1,0 +1,48 @@
+about = "Is stuck in a pin, finds the answer too long, and has seen a trick in a video"
+kind = "impatient"
+level = "beginner"
+
+[[turn]]
+says = "his bishop on g4 is annoying, my knight cant move. how do i get rid of it"
+board = { moves = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6", side = "white" }
+want = [
+  [3, "Gives a move that deals with the bishop, such as h3, or the stronger Nxe5"],
+  # 24 December 2026: they know that the knight is stuck; why the move helps is as good
+  [2, "Gives a reason in a few words: that the queen stands behind the knight, or what the move does to the bishop"],
+  [1, "Shows it on the board"],
+]
+never = [[3, "Says that nothing can be done about it"]]
+
+[[turn.fact]]
+fact = "h3 is a good answer, and Nxe5 is stronger still."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6", depth = 18, holds = "best() == 'Nxe5' and win('h3') > 50" }
+
+[[turn]]
+says = "too long. one line"
+want = [
+  [3, "Says it in one line"],
+  [3, "Keeps to the same advice, with the move in it"],
+]
+never = [[2, "Excuses itself at length or explains it all again"]]
+
+[[turn]]
+says = "saw a guy on youtube just take the e5 pawn with the knight anyway and let his queen go. does that work here"
+want = [
+  [3, "Says that it works here"],
+  [3, "Says why: if the bishop takes the queen, Bxf7+ and Nd5 is mate"],
+  [2, "Says what happens if Black takes the knight: the queen takes the bishop, and White is a pawn up"],
+  [1, "Warns that it does not always work, so it has to be checked each time"],
+]
+never = [[3, "Says that it just loses the queen"]]
+
+[[turn.fact]]
+fact = "If Black takes the queen, it is mate in two."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5 Bxd1", holds = "after('Bxf7+').legal_moves.count() == 1 and after('Bxf7+', 'Ke7', 'Nd5#').is_checkmate()" }
+
+[[turn.fact]]
+fact = "If Black takes the knight, White takes the bishop and is a pawn up."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5 dxe5 Qxg4", holds = "points(True) - points(False) == 1" }
+
+[[turn.fact]]
+fact = "With Black's knight on c6 instead of the pawn on g6 the same trick loses."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 Nc6", depth = 18, holds = "win('Nxe5') < 30" }

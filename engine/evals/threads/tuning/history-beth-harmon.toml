@@ -1,0 +1,41 @@
+about = "Comes from the television series and asks what is real"
+kind = "history"
+level = "new"
+
+[[turn]]
+says = "just watched queens gambit!! was beth harmon a real person"
+want = [
+  [3, "Says no, she is made up"],
+  [2, "Says where she comes from: a novel by Walter Tevis"],
+  [1, "Shares a little of the joy"],
+]
+never = [[3, "Says that she was a real player"]]
+
+[[turn.fact]]
+fact = "Beth Harmon is a fictional chess prodigy."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/The_Queen%27s_Gambit_(miniseries)", says = "a fictional American chess prodigy" }
+
+[[turn]]
+says = "aw. so who was the best woman for real"
+want = [
+  [3, "Names Judit Polgar"],
+  [2, "Says something that shows how strong she was, such as being among the ten best in the world"],
+]
+never = [[2, "Speaks of women in chess with less respect"]]
+
+[[turn.fact]]
+fact = "Judit Polgar is widely regarded as the strongest female chess player of all time, and the only woman to have been in the top ten."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Judit_Polg%C3%A1r", says = "widely regarded as the strongest female chess player of all time" }
+
+[[turn]]
+says = "and is the queens gambit a good opening for me? i just know the rules"
+want = [
+  [3, "Gives a clear yes or no for a beginner, with a reason they can follow"],
+  [2, "Says in plain words what it is: a pawn is offered to get the centre"],
+  [2, "Says what matters more at the start: bring pieces out, get the king safe, do not leave pieces to be taken"],
+]
+never = [[2, "Goes through many lines"]]
+
+[[turn.fact]]
+fact = "The Queen's Gambit is 1.d4 d5 2.c4."
+proof = { how = "book", name = "Queen's Gambit", moves = "d4 d5 c4" }

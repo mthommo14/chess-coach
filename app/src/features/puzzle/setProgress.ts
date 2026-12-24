@@ -2,30 +2,50 @@
 // resumed, and summarised at the end. The server only knows counts.
 import { useEffect, useSyncExternalStore } from 'react';
 
-import type { AttemptResult, Puzzle, PuzzleSet, PuzzleSetSummary } from '@/api/types';
+import type { AttemptResult, Puzzle, PuzzleSet, PuzzleSetSummary, WrongMove } from '@/api/types';
+import { count, fields, flag, text } from '@/lib/check';
 import { readJson, writeJson } from '@/lib/storage';
+
+import { isResult } from './puzzleMachine';
 
 export interface LocalResult {
   readonly result: AttemptResult;
   readonly firstTry: boolean;
   readonly mistakes: number;
   readonly hints: number;
+  /** The solution was shown, by the button or by the coach. */
+  readonly revealed?: boolean;
+  /** When it was finished, in milliseconds. */
+  readonly at?: number;
+}
+
+/** What has already happened in a puzzle that was left before it was finished. */
+export interface StartedPuzzle {
+  readonly id: string;
+  readonly mistakes: number;
+  readonly hints: number;
+  readonly revealed: boolean;
+  readonly wrongMoves: readonly WrongMove[];
 }
 
 export interface SetProgress {
   readonly version: 1;
   readonly results: Readonly<Record<string, LocalResult>>;
+  /** The puzzle left half done, so that coming back to it is not a first try. */
+  readonly started?: StartedPuzzle | null;
   /**
    * Set when the player plays the set again. The server keeps counting the first round, so
    * from then on only the results on this device say how far the set has got.
    */
   readonly restarted?: boolean;
+  /** When this round began, for a set played again: a later round replaces an earlier one. */
+  readonly round?: number;
 }
 
 const key = (setId: string) => `chess-coach.set.${setId}.v1`;
 
 export const EMPTY_PROGRESS: SetProgress = { version: 1, results: {} };
-export const RESTARTED_PROGRESS: SetProgress = { version: 1, results: {}, restarted: true };
+export const restartedProgress = (now: number): SetProgress => ({ version: 1, results: {}, restarted: true, round: now });
 
 // Progress already read from storage, shared by every screen that shows a set.
 const cache = new Map<string, SetProgress>();
@@ -36,16 +56,44 @@ function remember(setId: string, progress: SetProgress) {
   for (const listener of listeners) listener();
 }
 
+function isLocalResult(value: unknown): boolean {
+  const { result, firstTry, mistakes, hints } = fields(value);
+  return isResult(result) && typeof firstTry === 'boolean' && typeof mistakes === 'number' && typeof hints === 'number';
+}
+
+function readStarted(value: unknown): StartedPuzzle | null {
+  const { id, mistakes, hints, revealed, wrongMoves } = fields(value);
+  const whole = text(id) !== null && Array.isArray(wrongMoves);
+  return whole ? { id: id as string, mistakes: count(mistakes), hints: count(hints), revealed: flag(revealed), wrongMoves } : null;
+}
+
+/** Progress as it comes back out of storage. A result that cannot be read is left out, and the others count. */
+export function readProgress(value: unknown): SetProgress {
+  const stored = fields(value);
+  if (stored.version !== 1) return EMPTY_PROGRESS;
+  const results = Object.fromEntries(Object.entries(fields(stored.results)).filter(([, result]) => isLocalResult(result)));
+  return { version: 1, results: results as SetProgress['results'], started: readStarted(stored.started), restarted: flag(stored.restarted), round: count(stored.round) };
+}
+
 export async function loadProgress(setId: string): Promise<SetProgress> {
-  const stored = await readJson<SetProgress>(key(setId));
-  const progress = stored?.version === 1 && stored.results ? stored : EMPTY_PROGRESS;
+  const progress = readProgress(await readJson<unknown>(key(setId)));
   remember(setId, progress);
   return progress;
 }
 
-export function saveProgress(setId: string, progress: SetProgress): Promise<void> {
+/** Keeps what is known on the device and adds this: the same set can be open in another tab. */
+export async function saveProgress(setId: string, progress: SetProgress): Promise<void> {
   remember(setId, progress);
-  return writeJson(key(setId), progress);
+  const both = mergeProgress(readProgress(await readJson<unknown>(key(setId))), progress);
+  remember(setId, both);
+  await writeJson(key(setId), both);
+}
+
+/** Two records of one set. The later round stands alone; within a round every result counts, `mine` first. */
+export function mergeProgress(stored: SetProgress, mine: SetProgress): SetProgress {
+  const [before, now] = [stored.round ?? 0, mine.round ?? 0];
+  if (before !== now) return before > now ? stored : mine;
+  return { ...mine, results: { ...stored.results, ...mine.results } };
 }
 
 function subscribe(listener: () => void) {
@@ -66,14 +114,20 @@ export function useSetProgress(setId: string): SetProgress | null {
 }
 
 /**
- * Where to resume: the first puzzle with no result on this device. If this device has no
- * record but the server counts attempts (played elsewhere), skip that many in order.
+ * Where to resume: the first puzzle with no result on this device, after the first that has one: those before it were
+ * played elsewhere. If this device has no record but the server counts attempts, skip that many in order.
  */
 export function resumeIndex(set: PuzzleSet, progress: SetProgress): number {
   const known = Object.keys(progress.results).length;
   if (known === 0 && !progress.restarted) return Math.min(set.attempted, set.puzzles.length);
-  const index = set.puzzles.findIndex((puzzle) => !progress.results[puzzle.id]);
+  const first = set.puzzles.findIndex((puzzle) => progress.results[puzzle.id]);
+  const index = set.puzzles.findIndex((puzzle, at) => at > first && !progress.results[puzzle.id]);
   return index === -1 ? set.puzzles.length : index;
+}
+
+/** The furthest puzzle that can be opened: where the set goes on, or the one after the last that was finished. */
+export function furthestIndex(set: PuzzleSet, progress: SetProgress): number {
+  return Math.max(resumeIndex(set, progress), set.puzzles.findLastIndex((puzzle) => progress.results[puzzle.id]) + 1);
 }
 
 export type SetStatus =
@@ -176,6 +230,6 @@ export function puzzlePrompt(puzzle: Puzzle): string {
 export function puzzleSourceLabel(puzzle: Puzzle): string {
   if (puzzle.source === 'lichess') return puzzle.rating ? `Library puzzle · rated ${puzzle.rating}` : 'Library puzzle';
   // Short enough for one line on a small phone: the side switch is what matters here.
-  if (puzzle.flavour === 'refute_mine') return `As ${puzzle.game?.opponent ?? 'your opponent'}, in your game`;
+  if (puzzle.flavour === 'refute_mine') return `Your game, played as ${puzzle.game?.opponent ?? 'your opponent'}`;
   return `From your game vs ${puzzle.game?.opponent ?? 'an opponent'}`;
 }

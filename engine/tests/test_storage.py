@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 from datetime import UTC, datetime
@@ -6,7 +7,7 @@ import duckdb
 import polars as pl
 import pytest
 
-from chess_coach import analyse, config, db, state
+from chess_coach import config, db, schemas, state
 
 
 def _write_games(n: int) -> None:
@@ -22,7 +23,7 @@ def _write_games(n: int) -> None:
     pl.DataFrame(rows).cast({"end_time": pl.Datetime("us", "UTC")}).select(
         [
             pl.col(c) if c in ("game_id", "url", "end_time") else pl.lit(None, t).alias(c)
-            for c, t in analyse.GAMES_SCHEMA.items()
+            for c, t in schemas.GAMES.items()
         ]
     ).write_parquet(config.games_parquet())
 
@@ -38,6 +39,9 @@ def test_build_without_parquet_creates_empty_tables(data_dir):
         "cluster_selection",
         "puzzles",
         "opening_moves",
+        "mistakes",
+        "game_reports",
+        "brilliants",
     }
     assert set(counts.values()) == {0}
     with db.connect() as con:
@@ -130,13 +134,27 @@ class TestSandbox:
     def test_select_works_across_databases(self, built):
         res = db.run_readonly_query("SELECT count(*) AS n FROM games")
         assert res == {"columns": ["n"], "rows": [[3]], "truncated": False}
-        if db.install_extensions():
-            res = db.run_readonly_query("SELECT title FROM state.puzzle_sets")
-            assert res["rows"] == [["t"]]
+        res = db.run_readonly_query("SELECT title FROM state.puzzle_sets")
+        assert res["rows"] == [["t"]]
 
     def test_row_limit(self, built):
         res = db.run_readonly_query("SELECT * FROM range(10)", max_rows=4)
         assert len(res["rows"]) == 4 and res["truncated"] is True
+
+    def test_a_long_text_is_cut_short_and_says_so(self, built):
+        res = db.run_readonly_query("SELECT repeat('é', 5000) AS a, 'short' AS b, [repeat('x', 5000)] AS c")
+        [[long, short, listed]] = res["rows"]
+        assert long.startswith("é" * 1000) and long.endswith("(cut short, 5000 characters)") and len(long) < 2100
+        assert short == "short" and listed.endswith("(cut short, 5004 characters)") and len(listed) < 2100
+        assert res["truncated"] is False
+
+    def test_a_big_answer_stops_and_says_so(self, built):
+        res = db.run_readonly_query("SELECT repeat('x', 1500) AS a FROM range(100)")
+        assert 0 < len(res["rows"]) < 100 and res["truncated"] is True
+        assert len(json.dumps(res)) < 45_000
+        many = ", ".join(f"repeat('x', 9000) AS c{i}" for i in range(100))
+        one = db.run_readonly_query(f"SELECT {many}")
+        assert len(one["rows"]) == 1 and len(json.dumps(one)) < 50_000
 
     @pytest.mark.parametrize(
         "sql",
@@ -200,10 +218,12 @@ def _fill_state() -> None:
 def test_reset_state_empties_every_table_and_backs_up_first(data_dir, tmp_path):
     _fill_state()
     filled = {"puzzle_sets": 1, "puzzle_set_items": 2, "attempts": 2, "chat_sessions": 1, "board_events": 1}
-    filled |= {"lessons": 0, "lesson_drills": 0}
+    filled = dict.fromkeys(state.STATE_TABLES, 0) | filled
     assert state.counts() == filled
     copy = state.backup(tmp_path / "backups")
+    state.report_file().write_text("what they said")
     assert state.reset() == filled
+    assert not state.report_file().exists()
     assert state.counts() == dict.fromkeys(state.STATE_TABLES, 0)
     assert state.list_sets() == [] and state.attempts() == [] and state.get_chat_session("ses-1") is None
     assert state.get_board_event("board_1") is None
@@ -212,6 +232,31 @@ def test_reset_state_empties_every_table_and_backs_up_first(data_dir, tmp_path):
     # Ids start again, and the app can use the store at once.
     _fill_state()
     assert [a["id"] for a in state.attempts()] == [1, 2]
+
+
+def test_reset_state_leaves_nothing_in_any_table_the_database_has(data_dir):
+    """The tables are asked of the database, so that one added later cannot be forgotten."""
+    state.init()
+    word = "said-to-the-coach"
+    with sqlite3.connect(config.state_db()) as con:  # without foreign keys and checks: only the rows matter here
+        con.execute("PRAGMA ignore_check_constraints = ON")
+        sql = (
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'migrations'"
+        )
+        tables = [name for (name,) in con.execute(sql)]
+        for table in tables:
+            columns = con.execute(f"PRAGMA table_info({table})").fetchall()
+            row = [word if kind == "TEXT" else 7 for _, _, kind, *_ in columns]
+            con.execute(f"INSERT INTO {table} VALUES ({', '.join('?' * len(row))})", row)
+    con.close()
+    assert word.encode() in config.state_db().read_bytes()
+
+    assert state.reset() == dict.fromkeys(tables, 1)
+    with state.connect() as con:
+        assert {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in tables} == dict.fromkeys(tables, 0)
+        assert con.execute("SELECT count(*) FROM migrations").fetchone()[0] > 0
+    kept = b"".join(f.read_bytes() for f in data_dir.glob(f"{config.state_db().name}*"))
+    assert word.encode() not in kept
 
 
 def test_reset_state_command_asks_first(data_dir, monkeypatch, capsys, tmp_path):

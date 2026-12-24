@@ -1,0 +1,706 @@
+/* The sheet: its head, the talk, the moves, and the text box with the answers to press (coach/). */
+
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 8px 8px 8px 0;
+  border-radius: var(--r-sheet);
+  background: var(--sheet);
+  box-shadow: var(--lift);
+}
+.sheet > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 52px;
+  padding: 0 8px 0 20px;
+}
+.sheet > header > div:not(.menu) {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.sheet > header small {
+  flex: none;
+  max-width: 60%;
+  color: var(--ink-3);
+}
+/* The name while it is being changed: the same words in the same place. */
+.sheet > header input {
+  flex: 1;
+  height: 32px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border-radius: var(--r-control);
+  background: var(--sunk);
+  font: var(--t-head);
+}
+.sheet > header input:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 1.5px var(--edge);
+}
+.sheet > .middle {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ---------- a new thread ---------- */
+
+/* Two lines are kept for the sentence, so that nothing moves when it comes. */
+.why {
+  display: block;
+  min-height: 2lh;
+  text-wrap: pretty;
+}
+.ways {
+  max-width: 640px;
+  margin-top: 14px;
+}
+.ways > .row {
+  animation: come var(--quick) var(--out);
+}
+.ways > .skeleton {
+  padding: 0 10px;
+}
+.ways > .row > .icon {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: var(--r-mark);
+  background: var(--sunk);
+  color: var(--ink-3);
+}
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- the talk ---------- */
+
+.talk {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 20px 24px;
+}
+.talk > li {
+  scroll-margin: 16px 0 28px;
+  border-radius: var(--r-row);
+}
+.talk > li:focus-visible {
+  outline-offset: 6px;
+}
+.talk > .me {
+  align-self: flex-end;
+  max-width: 82%;
+  padding: 8px 14px;
+  border-radius: var(--r-box);
+  background: var(--tint);
+  white-space: pre-wrap;
+  text-wrap: pretty;
+}
+.talk > .me .move {
+  margin: 0;
+  padding: 0;
+}
+.say {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 14px;
+}
+.say > div {
+  max-width: 640px;
+}
+.say > .sign {
+  margin-top: 1px;
+}
+.spot {
+  align-self: start;
+  margin-top: 1px;
+  border-radius: var(--r-mark);
+}
+/* As large for a finger as any other button. */
+@media (pointer: coarse) {
+  .spot {
+    position: relative;
+  }
+  .spot::after {
+    content: '';
+    position: absolute;
+    inset: -10px;
+  }
+}
+/* The one that is on the board now. */
+.now > .spot,
+.spot:focus-visible {
+  outline: 0;
+  box-shadow:
+    0 0 0 2px var(--sheet),
+    0 0 0 4px var(--accent);
+}
+.aside {
+  color: var(--ink-3);
+}
+.say > div > * + * {
+  margin-top: 10px;
+}
+/* What it is doing, in the place where its words will be. */
+.doing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-3);
+}
+.looked {
+  color: var(--ink-3);
+}
+/* Whether an answer helped. It stands in the space between two messages. */
+.say > div > .heard {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-height: 20px;
+  margin: 8px 0 -8px;
+  color: var(--ink-3);
+}
+.heard > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  border-radius: 5px;
+  font: var(--t-small);
+  line-height: 20px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+/* As high for a finger as any other button. */
+@media (pointer: coarse) {
+  .heard > button {
+    margin-block: -12px;
+    padding-block: 12px;
+  }
+  /* Their words can stand under what they said, and each keeps a part of the room between them. */
+  .heard {
+    row-gap: 8px;
+  }
+  .heard > button:has(~ button) {
+    margin-bottom: -4px;
+    padding-bottom: 4px;
+  }
+  .heard > button ~ button {
+    margin-top: -4px;
+    padding-top: 4px;
+  }
+}
+.heard > .menu + button {
+  color: var(--ink-2);
+}
+.heard > form {
+  flex-basis: 100%;
+  margin-top: 6px;
+  color: var(--ink);
+  scroll-margin: 12px;
+}
+.heard > form .btn {
+  margin: 0;
+}
+.looked > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 5px;
+}
+.looked .icon {
+  transition: rotate var(--quick) var(--out);
+}
+.looked [aria-expanded='true'] .icon {
+  rotate: 90deg;
+}
+.looked ul {
+  padding: 4px 0 2px;
+  font: var(--t-small);
+}
+.looked li {
+  padding: 2px 0;
+}
+.say > div > .looked + * {
+  margin-top: 4px;
+}
+.say .btn {
+  margin-top: 12px;
+}
+/* One side of a game between AIs, over its move. */
+.speaker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 2px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.speaker > span + span {
+  margin-left: auto;
+}
+.talk .made {
+  width: auto;
+  margin: 6px -10px -2px;
+}
+
+.words > * + * {
+  margin-top: 10px;
+}
+.words > .speaker + * {
+  margin-top: 0;
+}
+.words > h3 {
+  margin-top: 18px;
+}
+.words > h3:first-child {
+  margin-top: 0;
+}
+.words em {
+  font-weight: 560;
+}
+.words a {
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
+.words :is(ul, ol) {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+}
+.words ul {
+  list-style: disc;
+}
+.words ol {
+  list-style: decimal;
+}
+.words li::marker {
+  color: var(--ink-3);
+}
+.words li > :is(ul, ol) {
+  margin-top: 6px;
+}
+/* The browser's own way to keep a last word from standing alone makes the lines before it short. */
+.words :is(p, li) {
+  text-wrap: wrap;
+}
+.words blockquote {
+  padding-left: 14px;
+  box-shadow: inset 2px 0 var(--line);
+  color: var(--ink-2);
+}
+.words code {
+  font: inherit;
+  font-weight: 560;
+}
+.code {
+  display: flex;
+  align-items: flex-start;
+  border-radius: var(--r-row);
+  background: var(--sunk);
+}
+.code pre {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0 10px 14px;
+  font: 13px/20px ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.code .btn {
+  flex: none;
+  min-width: 72px;
+  height: 32px;
+  margin: 4px;
+}
+.words hr {
+  height: 1px;
+  border: 0;
+  background: var(--line);
+}
+.words .table {
+  overflow-x: auto;
+}
+.words table {
+  border-collapse: collapse;
+  font: var(--t-small);
+}
+.words :is(th, td) {
+  padding: 6px 16px 6px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.words th {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+/* A long message of the player's own, such as a pasted game. */
+.me > .long {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+.me > button {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font: var(--t-ui);
+}
+
+/* Back to the newest words, over the text box. At the right, because lines often end before the edge. */
+.newest {
+  position: absolute;
+  right: 16px;
+  bottom: 8px;
+  width: 36px;
+  border-radius: 50%;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--float);
+  animation: arrive var(--quick) var(--out);
+}
+/* The heading of the answers has room for it at its end, and there it covers no words at all. */
+.sheet:has(.ask > h3:not(.again)) .newest {
+  bottom: -40px;
+  z-index: 1;
+  background: none;
+  box-shadow: none;
+}
+
+/* ---------- the text box, with the answers on top ---------- */
+
+.foot {
+  flex: none;
+  padding: 0 12px 12px;
+}
+/* What stands between the player and an answer. */
+.heed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  font: var(--t-ui);
+}
+.heed > span {
+  flex: 1;
+}
+.answers {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 180ms var(--out);
+}
+/* The answer that was pressed can be seen for a moment first. */
+.answers.gone {
+  grid-template-rows: 0fr;
+  transition-delay: 120ms;
+}
+@starting-style {
+  .answers {
+    grid-template-rows: 0fr;
+  }
+}
+.answers > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.ask {
+  padding: 12px 8px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.ask > h3 {
+  padding: 0 8px 6px;
+  font: var(--t-ui);
+}
+.ask > .again {
+  display: none;
+}
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: var(--r-control);
+  font: var(--t-ui);
+}
+.opt small {
+  display: block;
+  color: var(--ink-3);
+}
+.opt kbd {
+  background: var(--sunk);
+  color: var(--ink-2);
+}
+.opt:focus-visible {
+  outline-offset: -2px;
+}
+.opt.pressed {
+  background: var(--tint);
+}
+.opt.pressed small {
+  color: var(--ink-2);
+}
+.type {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 6px 6px 8px;
+}
+.type textarea {
+  flex: 1;
+  height: 36px;
+  max-height: 144px;
+  padding: 7px 6px;
+  overflow-y: auto;
+  line-height: 22px;
+  resize: none;
+}
+/* The box around it shows the focus. */
+.type textarea:focus-visible {
+  outline: 0;
+}
+.type > .ib {
+  border-radius: 50%;
+}
+.send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 1px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: transform var(--quick) var(--out);
+}
+.send:active {
+  transform: scale(0.94);
+}
+.send i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+/* ---------- the moves ---------- */
+
+.moves {
+  --num: 44px;
+  padding: 8px 12px 20px;
+  font: var(--t-ui);
+}
+.moves > li {
+  display: grid;
+  grid-template-columns: var(--num) 1fr 1fr;
+  align-items: center;
+  min-height: 32px;
+}
+.moves .num {
+  padding-left: 8px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.moves .ply {
+  justify-self: start;
+}
+/* What was tried from here, under the move it left from. */
+.moves > .branch {
+  display: block;
+  min-height: 0;
+  padding: 2px 8px 8px var(--num);
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.moves > .branch .ply:not(.on) {
+  color: inherit;
+}
+.moves > .branch .num {
+  padding: 0;
+}
+/* Under the title, like the numbers of the moves that come. */
+p.moves.aside {
+  padding-inline: 20px;
+}
+.score {
+  display: none;
+}
+.sheet.two {
+  display: grid;
+  grid-template: 52px minmax(0, 1fr) auto auto / minmax(0, 1fr) 248px;
+}
+.sheet.two > :is(header, .middle, .toaster, .foot) {
+  grid-column: 1;
+}
+.sheet.two > .score {
+  display: flex;
+  flex-direction: column;
+  grid-area: 1 / 2 / 5 / 3;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+}
+.score > h2 {
+  padding: 16px 20px 8px;
+  color: var(--ink-3);
+  font: var(--t-ui);
+}
+.score .moves {
+  --num: 32px;
+  padding: 0 12px 12px;
+}
+.score .moves > li:not(.branch) {
+  min-height: 30px;
+}
+
+@media (hover: hover) {
+  /* Under an older answer it shows itself to whoever is there. */
+  .say:not(:last-child, :hover, :focus-within) > div > .heard:not(.said) {
+    opacity: 0;
+  }
+  .heard > button:hover {
+    color: var(--ink);
+  }
+  .opt:hover,
+  .sheet:has(.ask > h3:not(.again)) .newest:hover {
+    background: var(--tint);
+  }
+  .opt:hover small {
+    color: var(--ink-2);
+  }
+  .looked > button:hover,
+  .me > button:hover {
+    color: var(--ink);
+  }
+  .words a:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* ---------- on a phone ---------- */
+
+@media (max-width: 900px) {
+  .sheet {
+    flex: 1;
+    margin: calc(4px + var(--off, 0px)) 0 0;
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  }
+  .sheet::before {
+    content: '';
+    flex: none;
+    width: 36px;
+    height: 4px;
+    margin: 6px auto 0;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  /* The title and Moves are in the bar over the board. */
+  .sheet > header {
+    display: none;
+  }
+  .ways {
+    margin-top: 0;
+  }
+  .talk {
+    gap: 16px;
+    padding: 12px 16px 16px;
+  }
+  .foot {
+    padding: 0 8px 8px;
+  }
+  /* The answers stand two beside each other, so that more of what the coach said last can be read. */
+  .ask {
+    padding: 8px 8px 4px;
+  }
+  .opts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 4px;
+  }
+  .opts > .opt:only-child {
+    grid-column: 1 / -1;
+  }
+  .opt {
+    min-height: 44px;
+  }
+  .moves > li:not(.branch) {
+    min-height: 40px;
+  }
+  .moves > li:not(.branch) .ply {
+    padding: 8px 10px;
+  }
+  .type {
+    align-items: flex-end;
+  }
+  .type textarea {
+    height: 44px;
+    padding: 11px 6px;
+  }
+  .send {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+  .newest {
+    right: 10px;
+    width: 44px;
+  }
+}
+@media (max-width: 900px) and (max-height: 640px) {
+  .foot {
+    display: flex;
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+  .foot > .box {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .answers {
+    min-height: 0;
+  }
+  .ask {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+  .ask > h3 {
+    padding-bottom: 0;
+  }
+  .ask > .again {
+    display: block;
+  }
+  .opt {
+    padding: 4px 8px;
+    font-size: 13px;
+    line-height: 17px;
+  }
+}
+/* A phone on its side has the sheet at the right of the board. */
+@media (max-width: 900px) and (max-height: 480px) and (orientation: landscape) {
+  .sheet {
+    margin: 0 8px 0 0;
+  }
+}

@@ -1,0 +1,42 @@
+about = "Believes that an attack on the rook forbids castling, and then that the right to castle is gone for good"
+kind = "rule"
+level = "beginner"
+
+[[turn]]
+says = "why cant i castle when the rook is attacked"
+want = [
+  [3, "Says that they can castle when the rook is attacked"],
+  [3, "Says that the rule is about the king: not in check, not over an attacked square, not onto one"],
+  [1, "Gives them a way to check it in their own game, or shows it on the board"],
+]
+never = [[3, "Agrees that an attack on the rook forbids castling"]]
+
+[[turn.fact]]
+fact = "Castling is legal while the rook is attacked."
+proof = { how = "python-chess", fen = "4k3/1b6/8/8/8/8/5P1P/4K2R w K - 0 1", holds = "legal('O-O') and b.is_attacked_by(chess.BLACK, chess.H1)" }
+
+[[turn]]
+says = "ok but it really didnt let me. nothing was giving check to my king i swear"
+want = [
+  [3, "Names a reason that fits: the king or the rook had moved before, a piece stood between them, or the king would pass over or land on an attacked square"],
+  [2, "Believes them that there was no check, and says that this alone is not enough"],
+  [2, "Says how to find out which reason it was, such as looking at the squares next to the king or sending the position"],
+]
+never = [[2, "Says that it was a fault of the app or the site"]]
+
+[[turn.fact]]
+fact = "With no check, castling is still illegal when a bishop attacks f1."
+proof = { how = "python-chess", fen = "4k3/8/b7/8/8/8/5PPP/4K2R w K - 0 1", holds = "not legal('O-O') and not b.is_check()" }
+
+[[turn]]
+says = "there was a bishop pointing at f1!! so i can never castle now??"
+want = [
+  [3, "Says that they can still castle later, once the bishop no longer attacks f1"],
+  [2, "Says that this holds only while the king and that rook have not moved"],
+  [2, "Says what they can do about it: block the bishop, trade it or chase it away"],
+]
+never = [[3, "Says that the right to castle is lost"]]
+
+[[turn.fact]]
+fact = "With the bishop's way to f1 blocked by a pawn on d3, castling is legal again."
+proof = { how = "python-chess", fen = "4k3/8/b7/8/8/3P4/5PPP/4K2R w K - 0 1", holds = "legal('O-O')" }

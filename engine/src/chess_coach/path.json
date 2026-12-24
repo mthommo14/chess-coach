@@ -1,0 +1,1017 @@
+{
+  "new": {
+    "title": "From nothing to a whole game",
+    "steps": [
+      {
+        "id": "pawn",
+        "title": "The pawn, and a first game",
+        "can": "Move and take with pawns, and play a game that has only pawns and kings.",
+        "minutes": 10,
+        "teach": ["first-steps/1-pawn"],
+        "notes": ["rules/pawns", "rules/promotion"],
+        "boards": [
+          {
+            "fen": "6k1/5ppp/8/3n4/4P3/8/5PPP/6K1 w - - 0 1",
+            "ask": "A pawn walks straight and takes on the slant. What can it take?",
+            "move": "exd5",
+            "says": "The pawn took on the slant, and the knight is yours."
+          },
+          {
+            "fen": "6k1/5ppp/8/2r5/3P4/8/5PPP/6K1 w - - 0 1",
+            "ask": "Again.",
+            "move": "dxc5",
+            "says": "On the slant again, and this time it is a rook."
+          },
+          {
+            "fen": "8/P4ppp/6k1/8/8/8/5PPP/6K1 w - - 0 1",
+            "ask": "One step from the end. What happens there?",
+            "move": "a8=Q",
+            "says": "It became a queen, the strongest piece of all."
+          },
+          {
+            "fen": "6k1/5ppp/8/8/8/8/4rPPP/5K2 w - - 0 1",
+            "ask": "Your king goes one step any way. Can he take this rook?",
+            "move": "Kxe2",
+            "says": "The king can take what stands next to him when nothing guards it."
+          }
+        ],
+        "right": 3,
+        "play": [
+          {
+            "title": "Pawns only: be the first to make a queen",
+            "fen": "4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1",
+            "color": "white",
+            "level": 1,
+            "goal": null,
+            "times": 1,
+            "until": "queen"
+          }
+        ]
+      },
+      {
+        "id": "rook",
+        "title": "The rook",
+        "can": "Move a rook, and take something that is in its way.",
+        "minutes": 5,
+        "teach": ["first-steps/2-rook"],
+        "notes": ["pieces/rook"],
+        "boards": [
+          {
+            "fen": "6k1/5ppp/8/8/3n4/8/5PPP/3R2K1 w - - 0 1",
+            "ask": "Your rook goes in straight lines. What can it take?",
+            "move": "Rxd4",
+            "says": "The rook went straight up and took the knight."
+          },
+          {
+            "fen": "6k1/5pp1/7p/8/R5n1/8/5PPP/6K1 w - - 0 1",
+            "ask": "And here?",
+            "move": "Rxg4",
+            "says": "Sideways is a straight line too."
+          },
+          {
+            "fen": "6k1/5pp1/7p/1b6/8/8/5PPP/1R4K1 w - - 0 1",
+            "ask": "One more.",
+            "move": "Rxb5",
+            "says": "All the way up the line, because nothing stood between them."
+          }
+        ],
+        "right": 3
+      },
+      {
+        "id": "bishop-queen",
+        "title": "The bishop and the queen",
+        "can": "Move along the diagonals, and know that the queen does both.",
+        "minutes": 8,
+        "teach": ["first-steps/3-bishop", "first-steps/4-queen"],
+        "notes": ["pieces/bishop", "pieces/queen"],
+        "boards": [
+          {
+            "fen": "6k1/5ppp/8/2n5/8/B7/5PPP/6K1 w - - 0 1",
+            "ask": "The bishop goes on the slant. What can it take?",
+            "move": "Bxc5",
+            "says": "The bishop went along the slant and took the knight."
+          },
+          {
+            "fen": "r5k1/5ppp/8/8/8/5B2/5PPP/6K1 w - - 0 1",
+            "ask": "It can go a long way.",
+            "move": "Bxa8",
+            "says": "From one side of the board to the other in one move."
+          },
+          {
+            "fen": "6k1/5ppp/8/2b5/8/8/5PPP/2Q3K1 w - - 0 1",
+            "ask": "The queen goes straight, like a rook...",
+            "move": "Qxc5",
+            "says": "Straight up, like a rook."
+          },
+          {
+            "fen": "6k1/r4pp1/7p/8/3Q4/8/5PPP/6K1 w - - 0 1",
+            "ask": "...and on the slant, like a bishop.",
+            "move": "Qxa7",
+            "says": "On the slant, like a bishop."
+          },
+          {
+            "fen": "6k1/5pp1/7p/n7/8/8/5PPP/4Q1K1 w - - 0 1",
+            "ask": "Which way this time?",
+            "move": "Qxa5",
+            "says": "On the slant again, all the way."
+          }
+        ],
+        "right": 4
+      },
+      {
+        "id": "knight",
+        "title": "The knight",
+        "can": "See every square a knight can jump to.",
+        "minutes": 5,
+        "teach": ["first-steps/5-knight"],
+        "notes": ["pieces/knight"],
+        "boards": [
+          {
+            "fen": "6k1/5ppp/8/3r4/8/2N5/5PPP/6K1 w - - 0 1",
+            "ask": "Two squares one way, one to the side. What can the knight take?",
+            "move": "Nxd5",
+            "says": "Two up and one to the side, and the rook is yours."
+          },
+          {
+            "fen": "6k1/5ppp/8/8/3N4/1b6/5PPP/6K1 w - - 0 1",
+            "ask": "And here?",
+            "move": "Nxb3",
+            "says": "One down and two to the side is the same jump."
+          },
+          {
+            "fen": "6k1/2q2ppp/8/3N4/8/8/5PPP/6K1 w - - 0 1",
+            "ask": "The best one of all.",
+            "move": "Nxc7",
+            "says": "The knight took the queen, and the queen never attacked it."
+          }
+        ],
+        "right": 3
+      },
+      {
+        "id": "king-check",
+        "title": "The king, and three ways out of check",
+        "can": "Get out of check by moving, taking or stepping in between.",
+        "minutes": 8,
+        "teach": ["first-steps/6-king"],
+        "notes": ["pieces/king", "rules/check-and-mate"],
+        "boards": [
+          {
+            "fen": "6k1/5ppp/8/8/8/8/5PP1/r5K1 w - - 0 1",
+            "ask": "The rook attacks your king: that is check. Where is he safe?",
+            "move": "Kh2",
+            "says": "He stepped out of the line of the rook."
+          },
+          {
+            "fen": "6k1/5ppp/8/8/8/2B5/5PPP/4r1K1 w - - 0 1",
+            "ask": "He cannot run. What else can you do?",
+            "move": "Bxe1",
+            "says": "The piece that gave check is gone, and so is the check."
+          },
+          {
+            "fen": "6k1/5ppp/8/8/8/3B4/5PPP/r5K1 w - - 0 1",
+            "ask": "Nothing can take that rook. Put something in between.",
+            "move": "Bf1",
+            "says": "The bishop stands in between, so the king is safe."
+          }
+        ],
+        "right": 3
+      },
+      {
+        "id": "mate",
+        "title": "Checkmate, and when nobody wins",
+        "can": "Finish a game in one move, and not end it with a draw by accident.",
+        "minutes": 10,
+        "teach": ["first-steps/7-check-and-mate"],
+        "notes": ["rules/stalemate", "tactics/back-rank"],
+        "boards": [
+          {
+            "fen": "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+            "ask": "Check, and no way out: that wins the game. Find it.",
+            "move": "Rd8#",
+            "says": "That is checkmate. His own pawns shut the king in."
+          },
+          {
+            "fen": "5rk1/5ppp/8/7Q/8/3B4/5PPP/6K1 w - - 0 1",
+            "ask": "The queen may go right next to the king when a friend guards her.",
+            "move": "Qxh7#",
+            "says": "That is checkmate. The bishop guards the queen, so the king cannot take her."
+          },
+          {
+            "fen": "7k/8/6K1/8/8/8/8/5Q2 w - - 0 1",
+            "ask": "Win it now. Careful: one queen move leaves them no move, and that is a draw.",
+            "move": "Qf8#",
+            "says": "That is checkmate. The king has no square left."
+          },
+          {
+            "fen": "k7/8/1K6/8/8/8/8/7R w - - 0 1",
+            "ask": "And with a rook.",
+            "move": "Rh8#",
+            "says": "That is checkmate. Your king takes away the squares in front of theirs."
+          }
+        ],
+        "right": 3,
+        "puzzles": [{"theme": "mateIn1", "level": "new", "count": 10, "right": 8}]
+      },
+      {
+        "id": "whole-game",
+        "title": "A whole game",
+        "can": "Play a game from the start to the end.",
+        "minutes": 20,
+        "teach": ["first-steps/8-first-game"],
+        "notes": ["openings/principles", "rules/setting-up"],
+        "play": [
+          {
+            "title": "Your first whole game",
+            "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "color": "white",
+            "level": 1,
+            "goal": null,
+            "times": 1
+          }
+        ]
+      },
+      {
+        "id": "free-or-guarded",
+        "title": "Free or guarded?",
+        "can": "Tell a piece that is free from one that is guarded, and say what each is worth.",
+        "minutes": 10,
+        "teach": [],
+        "notes": ["pieces/piece-values", "tactics/hanging-pieces", "terms/en-prise"],
+        "boards": [
+          {
+            "fen": "6k1/5pp1/4p2p/3n4/8/8/b2R1PPP/6K1 w - - 0 1",
+            "ask": "Two things to take. One of them is guarded. Which is free?",
+            "move": "Rxa2",
+            "says": "Nothing guarded the bishop. A pawn guards the knight."
+          },
+          {
+            "fen": "3r2k1/n3bpp1/7p/8/3Q4/7P/5PP1/6K1 w - - 0 1",
+            "ask": "The queen can take two things. Which one is free?",
+            "move": "Qxa7",
+            "says": "Nothing guarded the knight. A rook guards the bishop."
+          }
+        ],
+        "right": 2,
+        "puzzles": [{"theme": "hangingPiece", "level": "new", "count": 8, "right": 7}]
+      },
+      {
+        "id": "look-first",
+        "title": "Look before you let go",
+        "can": "Before each move, look at what can take the piece you are about to move.",
+        "minutes": 20,
+        "teach": [],
+        "notes": ["training/blunder-check", "tactics/hanging-pieces"],
+        "puzzles": [{"theme": "hangingPiece", "level": "new", "count": 10, "right": 8}],
+        "play": [
+          {
+            "title": "A game in which you look first",
+            "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "color": "white",
+            "level": 1,
+            "goal": null,
+            "times": 3
+          }
+        ]
+      },
+      {
+        "id": "two-rooks",
+        "title": "Win with two rooks",
+        "can": "Win against a bare king with two rooks, without help.",
+        "minutes": 10,
+        "teach": ["mates/ladder-mate"],
+        "notes": [],
+        "boards": [
+          {
+            "fen": "4k3/7R/R7/8/8/8/8/4K3 w - - 0 1",
+            "ask": "One rook keeps the king in. What does the other do?",
+            "move": "Ra8#",
+            "says": "That is checkmate. One rook holds the king in, and the other one gives check."
+          }
+        ],
+        "right": 1,
+        "play": [
+          {
+            "title": "Two rooks against a king",
+            "fen": "4k3/8/8/8/8/8/8/R3K2R w - - 0 1",
+            "color": "white",
+            "level": 10,
+            "goal": "win",
+            "times": 2
+          }
+        ]
+      },
+      {
+        "id": "queen-mate",
+        "title": "Win with a queen",
+        "can": "Win against a bare king with a queen, and never leave it stuck without check.",
+        "minutes": 10,
+        "teach": ["endgames/queen-mate"],
+        "notes": ["rules/stalemate"],
+        "play": [
+          {
+            "title": "A queen against a king",
+            "fen": "8/8/8/3k4/8/8/8/KQ6 w - - 0 1",
+            "color": "white",
+            "level": 10,
+            "goal": "win",
+            "times": 2
+          }
+        ]
+      },
+      {
+        "id": "odd-rules",
+        "title": "Castling, and the odd rules",
+        "can": "Castle when you may, take in passing, and know a draw when you see one.",
+        "minutes": 8,
+        "teach": ["rules/castling", "rules/en-passant"],
+        "notes": ["rules/draws", "rules/threefold", "rules/not-enough-material"],
+        "right": 3,
+        "boards": [
+          {
+            "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+            "ask": "Nothing stands between your king and the rook on the right. Bring him to safety in one move.",
+            "move": "O-O",
+            "says": "The king went two squares, and the rook jumped to his other side."
+          },
+          {
+            "fen": "4k3/ppp2ppp/8/8/2b5/8/PPP2PPP/R3K2R w KQ - 0 1",
+            "ask": "On one side the king would cross a square their bishop attacks, and that is not allowed. Castle on the other side.",
+            "move": "O-O-O",
+            "says": "On this side nothing attacks the squares he crosses."
+          },
+          {
+            "fen": "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2",
+            "ask": "Their pawn has just gone two squares and stands beside yours. Take it in passing.",
+            "move": "exd6",
+            "says": "You took it as if it had gone only one square. It has to be done at once."
+          },
+          {
+            "fen": "8/8/8/2k5/8/8/4p3/4K3 w - - 0 1",
+            "ask": "You have only your king, and they have one pawn. One move makes it a draw at once.",
+            "move": "Kxe2",
+            "says": "Two bare kings can never give checkmate, so the game is a draw."
+          }
+        ]
+      },
+      {
+        "id": "read-moves",
+        "title": "Read and say moves",
+        "can": "Read a move such as Nf3, so that a book, a friend and the coach make sense.",
+        "minutes": 5,
+        "teach": ["rules/notation"],
+        "notes": ["terms/ranks-files-diagonals"],
+        "right": 4,
+        "boards": [
+          {
+            "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "ask": "A small letter and a number name a square, and alone they mean a pawn goes there. Play e4.",
+            "move": "e4",
+            "says": "The pawn stands on e4."
+          },
+          {
+            "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "ask": "N is the knight. Play Nf3.",
+            "move": "Nf3",
+            "says": "The knight stands on f3."
+          },
+          {
+            "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+            "ask": "B is the bishop. Play Bc4.",
+            "move": "Bc4",
+            "says": "The bishop stands on c4."
+          },
+          {
+            "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+            "ask": "Two letters O mean to castle on the short side. Play O-O.",
+            "move": "O-O",
+            "says": "That is castling short. With three letters O it is the long side."
+          },
+          {
+            "fen": "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "ask": "An x means that something is taken. Play exd5.",
+            "move": "exd5",
+            "says": "The pawn from the e-file took on d5."
+          }
+        ]
+      }
+    ]
+  },
+  "beginner": {
+    "title": "Stop losing pieces",
+    "steps": [
+      {
+        "id": "free-pieces",
+        "title": "Take what is free",
+        "can": "See every piece that can be taken for nothing, yours and theirs.",
+        "minutes": 10,
+        "teach": [],
+        "notes": ["tactics/hanging-pieces", "pieces/piece-values", "training/blunder-check"],
+        "puzzles": [
+          {"theme": "hangingPiece", "level": "new", "count": 8, "right": 8},
+          {"theme": "hangingPiece", "level": "beginner", "count": 8, "right": 6}
+        ],
+        "shows": {
+          "said": "a piece or a pawn that could simply be taken, yours or theirs",
+          "patterns": ["missed_free_material", "hung_moved_piece", "left_piece_hanging", "lost_material"],
+          "themes": ["hangingPiece"]
+        }
+      },
+      {
+        "id": "their-move",
+        "title": "What does their move do?",
+        "can": "Say what their last move attacks before looking at your own.",
+        "minutes": 20,
+        "teach": [],
+        "notes": ["training/blunder-check", "tactics/forcing-moves", "time/instant-moves"],
+        "puzzles": [{"theme": "defensiveMove", "level": "beginner", "count": 8, "right": 6}],
+        "play": [
+          {
+            "title": "A slow game",
+            "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "color": "white",
+            "level": null,
+            "goal": null,
+            "times": 3
+          }
+        ],
+        "shows": {
+          "said": "a move that let them do something strong",
+          "patterns": ["allowed_tactic", "walked_into_mate"],
+          "themes": []
+        }
+      },
+      {
+        "id": "mate-in-one",
+        "title": "Mate in one, every time",
+        "can": "See a mate in one, and see theirs coming.",
+        "minutes": 10,
+        "teach": ["tactics/back-rank"],
+        "notes": ["mates/scholars-mate", "mates/fools-mate"],
+        "puzzles": [
+          {"theme": "mateIn1", "level": "new", "count": 10, "right": 9},
+          {"theme": "backRankMate", "level": "new", "count": 8, "right": 8}
+        ],
+        "shows": {
+          "said": "a checkmate or a strong check you did not see",
+          "patterns": ["missed_mate", "missed_check"],
+          "themes": []
+        }
+      },
+      {
+        "id": "opening-rules",
+        "title": "The first ten moves",
+        "can": "Come out of the opening with your pieces out and your king safe.",
+        "minutes": 15,
+        "teach": [],
+        "notes": ["openings/principles", "strategy/center", "strategy/king-safety", "tactics/attacking-f7"],
+        "play": [
+          {
+            "title": "The first ten moves, then as far as you like",
+            "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "color": "white",
+            "level": null,
+            "goal": null,
+            "times": 6,
+            "until": "move_10"
+          }
+        ],
+        "shows": {"said": "a costly slip in the first ten moves", "patterns": ["opening_slip"], "themes": []}
+      },
+      {
+        "id": "fork",
+        "title": "Two at once",
+        "can": "Attack two things with one move, and see it when they can.",
+        "minutes": 10,
+        "teach": ["tactics/fork"],
+        "notes": [],
+        "puzzles": [
+          {"theme": "fork", "level": "new", "count": 8, "right": 8},
+          {"theme": "fork", "level": "beginner", "count": 8, "right": 6}
+        ],
+        "shows": {"said": "a fork you missed or allowed", "patterns": [], "themes": ["fork"]}
+      },
+      {
+        "id": "pin-skewer",
+        "title": "Pins and skewers",
+        "can": "Use a piece that cannot step aside.",
+        "minutes": 10,
+        "teach": ["tactics/pin", "tactics/skewer"],
+        "notes": [],
+        "puzzles": [
+          {"theme": "pin", "level": "beginner", "count": 8, "right": 6},
+          {"theme": "skewer", "level": "beginner", "count": 8, "right": 6}
+        ],
+        "shows": {
+          "said": "a pin, a skewer or another shot you missed",
+          "patterns": ["missed_tactic"],
+          "themes": ["pin", "skewer"]
+        }
+      },
+      {
+        "id": "count",
+        "title": "Count before you trade",
+        "can": "Count who takes last before starting to take.",
+        "minutes": 10,
+        "teach": [],
+        "notes": ["tactics/counting", "strategy/trades", "pieces/the-exchange"],
+        "puzzles": [{"theme": "hangingPiece", "level": "beginner", "count": 8, "right": 7}]
+      },
+      {
+        "id": "three-finishes",
+        "title": "Three finishes",
+        "can": "Win with two rooks, with a queen and with one rook.",
+        "minutes": 15,
+        "teach": ["endgames/rook-mate"],
+        "notes": ["mates/ladder-mate", "endgames/queen-mate", "rules/stalemate"],
+        "play": [
+          {
+            "title": "Two rooks against a king",
+            "fen": "4k3/8/8/8/8/8/8/R3K2R w - - 0 1",
+            "color": "white",
+            "level": 10,
+            "goal": "win",
+            "times": 1
+          },
+          {
+            "title": "A queen against a king",
+            "fen": "8/8/8/3k4/8/8/8/KQ6 w - - 0 1",
+            "color": "white",
+            "level": 10,
+            "goal": "win",
+            "times": 1
+          },
+          {
+            "title": "A rook against a king",
+            "fen": "8/8/8/3k4/8/8/8/KR6 w - - 0 1",
+            "color": "white",
+            "level": 10,
+            "goal": "win",
+            "times": 2
+          }
+        ]
+      },
+      {
+        "id": "first-openings",
+        "title": "One opening for each side",
+        "can": "Start a game with moves you understand, as White and as Black.",
+        "minutes": 15,
+        "teach": [],
+        "notes": ["openings/first-openings", "openings/london"],
+        "openings": {"names": ["Italian Game", "Four Knights Game"], "days": 2, "which": "each"}
+      },
+      {
+        "id": "pawn-race",
+        "title": "Can the king catch it?",
+        "can": "Tell at a glance whether a lone pawn gets through.",
+        "minutes": 10,
+        "teach": ["endgames/square-of-the-pawn"],
+        "notes": ["endgames/king-activity"],
+        "puzzles": [{"theme": "pawnEndgame", "level": "beginner", "count": 8, "right": 6}],
+        "shows": {"said": "a costly slip in the endgame", "patterns": ["endgame_slip"], "themes": []}
+      },
+      {
+        "id": "mate-in-two",
+        "title": "Mate in two",
+        "can": "Look at every check first, and one move further.",
+        "minutes": 10,
+        "teach": ["mates/opera"],
+        "notes": ["tactics/forcing-moves", "mates/smothered-mate"],
+        "puzzles": [
+          {"theme": "mateIn2", "level": "new", "count": 8, "right": 8},
+          {"theme": "mateIn2", "level": "beginner", "count": 8, "right": 6}
+        ]
+      },
+      {
+        "id": "own-games",
+        "title": "Your own mistakes, once more",
+        "can": "Find the move you missed when the same position comes again.",
+        "minutes": 10,
+        "teach": [],
+        "notes": ["training/reviewing-games", "training/tilt", "time/clock-budget"],
+        "own": {"count": 8, "right": 6},
+        "shows": {"said": "a costly quiet move in the middlegame", "patterns": ["quiet_mistake"], "themes": []}
+      }
+    ]
+  },
+  "club": {
+    "title": "What costs you most, first",
+    "steps": [
+      {
+        "id": "loose-pieces",
+        "title": "Nothing left loose",
+        "can": "See every piece that can be won, yours and theirs, before you move.",
+        "minutes": 15,
+        "teach": [],
+        "notes": ["tactics/hanging-pieces", "tactics/counting", "training/blunder-check"],
+        "puzzles": [{"theme": "hangingPiece", "level": "club", "count": 8, "right": 6}],
+        "shows": {
+          "said": "a piece or a pawn that could simply be won, yours or theirs",
+          "patterns": ["missed_free_material", "hung_moved_piece", "left_piece_hanging", "lost_material"],
+          "themes": ["hangingPiece"]
+        }
+      },
+      {
+        "id": "forks",
+        "title": "Forks, yours and theirs",
+        "can": "See a fork two moves before it is on the board.",
+        "minutes": 15,
+        "teach": ["tactics/fork"],
+        "notes": ["tactics/forcing-moves"],
+        "puzzles": [{"theme": "fork", "level": "club", "count": 8, "right": 6}],
+        "shows": {"said": "a fork you missed or allowed", "patterns": [], "themes": ["fork"]}
+      },
+      {
+        "id": "both-ways",
+        "title": "Their shot before yours",
+        "can": "Check what your move allows before you play it.",
+        "minutes": 10,
+        "teach": [],
+        "notes": ["training/blunder-check", "tactics/in-between-move", "strategy/defending"],
+        "puzzles": [
+          {"theme": "defensiveMove", "level": "club", "count": 8, "unsaid": true, "right": 6},
+          {"theme": "intermezzo", "level": "club", "count": 8, "unsaid": true, "right": 5}
+        ],
+        "shows": {
+          "said": "a move that let them do something strong",
+          "patterns": ["allowed_tactic", "walked_into_mate"],
+          "themes": []
+        }
+      },
+      {
+        "id": "mixed-shots",
+        "title": "Shots without a label",
+        "can": "Find a tactic when nobody says there is one.",
+        "minutes": 15,
+        "teach": ["tactics/discovered-attack", "tactics/deflection"],
+        "notes": ["tactics/removing-the-defender", "tactics/decoy", "tactics/double-check"],
+        "puzzles": [
+          {"theme": "discoveredAttack", "level": "club", "count": 8, "unsaid": true, "right": 6},
+          {"theme": "deflection", "level": "club", "count": 8, "unsaid": true, "right": 6}
+        ],
+        "shows": {"said": "a tactical shot you missed", "patterns": ["missed_tactic"], "themes": []}
+      },
+      {
+        "id": "finish",
+        "title": "Finish the attack",
+        "can": "Look at every check and follow it to the end.",
+        "minutes": 15,
+        "teach": ["mates/opera"],
+        "notes": ["tactics/forcing-moves", "tactics/mating-attack"],
+        "puzzles": [
+          {"theme": "mateIn2", "level": "club", "count": 8, "right": 6},
+          {"theme": "mateIn3", "level": "club", "count": 8, "right": 5}
+        ],
+        "shows": {
+          "said": "a checkmate or a strong check you did not see",
+          "patterns": ["missed_mate", "missed_check"],
+          "themes": []
+        }
+      },
+      {
+        "id": "a-plan",
+        "title": "What to do when nothing is forced",
+        "can": "Find your worst piece, a pawn break or a file, and say which.",
+        "minutes": 15,
+        "teach": ["strategy/pawn-breaks"],
+        "notes": [
+          "strategy/making-a-plan",
+          "strategy/piece-activity",
+          "strategy/open-files",
+          "strategy/outposts",
+          "strategy/pawn-structure"
+        ],
+        "puzzles": [{"theme": "quietMove", "level": "club", "count": 8, "right": 5}],
+        "shows": {"said": "a costly quiet move in the middlegame", "patterns": ["quiet_mistake"], "themes": []}
+      },
+      {
+        "id": "pawn-endings",
+        "title": "King and pawn",
+        "can": "Win or hold with one pawn more, and know why.",
+        "minutes": 15,
+        "teach": ["endgames/opposition", "endgames/key-squares"],
+        "notes": ["endgames/king-activity", "endgames/outside-passed-pawn", "endgames/zugzwang"],
+        "puzzles": [{"theme": "pawnEndgame", "level": "club", "count": 8, "right": 6}],
+        "play": [
+          {
+            "title": "Win with the opposition",
+            "fen": "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1",
+            "color": "white",
+            "level": 10,
+            "goal": "win",
+            "times": 1
+          },
+          {
+            "title": "Hold it with the opposition",
+            "fen": "4k3/8/8/4K3/4P3/8/8/8 b - - 0 1",
+            "color": "black",
+            "level": 10,
+            "goal": "draw",
+            "times": 1
+          }
+        ],
+        "shows": {"said": "a costly slip in a pawn ending", "patterns": [], "themes": ["pawnEndgame"]}
+      },
+      {
+        "id": "rook-endings",
+        "title": "The rook endings that come up",
+        "can": "Build the bridge, hold the third rank and keep the rook active.",
+        "minutes": 15,
+        "teach": ["endgames/lucena", "endgames/philidor"],
+        "notes": ["endgames/rook-activity", "endgames/cut-off-king"],
+        "puzzles": [{"theme": "rookEndgame", "level": "club", "count": 8, "right": 6}],
+        "play": [
+          {
+            "title": "Win the Lucena position",
+            "fen": "3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1",
+            "color": "white",
+            "level": 10,
+            "goal": "win",
+            "times": 1
+          },
+          {
+            "title": "Hold the Philidor position",
+            "fen": "3k4/7R/r7/3PK3/8/8/8/8 b - - 0 1",
+            "color": "black",
+            "level": 10,
+            "goal": "draw",
+            "times": 1
+          }
+        ],
+        "shows": {"said": "a costly slip in the endgame", "patterns": ["endgame_slip"], "themes": ["rookEndgame"]}
+      },
+      {
+        "id": "your-opening",
+        "title": "An opening of your own",
+        "can": "Know the plan, the usual trap and the one critical answer of an opening you chose.",
+        "minutes": 20,
+        "teach": [],
+        "notes": ["openings/gambits", "openings/against-e4", "openings/against-d4", "openings/learning"],
+        "openings": {
+          "names": [
+            "Scotch Game: Scotch Gambit",
+            "Italian Game: Evans Gambit",
+            "Vienna Game: Vienna Gambit",
+            "Caro-Kann Defense"
+          ],
+          "days": 3,
+          "which": "any"
+        },
+        "shows": {"said": "a costly slip in the first ten moves", "patterns": ["opening_slip"], "themes": []}
+      },
+      {
+        "id": "win-won-games",
+        "title": "Win the games you are winning",
+        "can": "Trade down, keep the king safe and finish.",
+        "minutes": 15,
+        "teach": [],
+        "notes": ["endgames/converting", "strategy/trading-queens", "strategy/trades", "tactics/perpetual-check"],
+        "thrown": 2
+      },
+      {
+        "id": "your-heap",
+        "title": "Your own mistakes, once more",
+        "can": "Find the move you missed when the same position comes again.",
+        "minutes": 10,
+        "teach": [],
+        "notes": ["training/plateau", "training/reviewing-games", "training/study-plan-improver"],
+        "own": {"count": 10, "right": 6}
+      },
+      {
+        "id": "sacrifice",
+        "title": "Give a piece and know why",
+        "can": "Tell a sacrifice that works from one that only looks good.",
+        "minutes": 15,
+        "teach": ["tactics/greek-gift"],
+        "notes": ["tactics/clearance", "terms/compensation", "terms/initiative", "tactics/mating-attack"],
+        "puzzles": [{"theme": "sacrifice", "level": "club", "count": 8, "right": 6}]
+      },
+      {
+        "id": "pace",
+        "title": "Slow enough to see",
+        "can": "Use the clock where it matters, and know what blitz does and does not teach.",
+        "minutes": 20,
+        "teach": [],
+        "notes": ["training/blitz-or-rapid", "time/clock-budget", "time/instant-moves", "time/time-trouble", "training/tilt"],
+        "play": [
+          {
+            "title": "One slow game",
+            "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "color": "white",
+            "level": null,
+            "goal": null,
+            "times": 3
+          }
+        ]
+      }
+    ]
+  },
+  "strong": {
+    "title": "The biggest heap first",
+    "steps": [
+      {
+        "id": "calculate",
+        "title": "Calculate to the end",
+        "can": "Work out a line to a quiet position, and compare two candidate moves.",
+        "minutes": 30,
+        "teach": [],
+        "notes": ["training/calculation", "training/visualisation"],
+        "puzzles": [
+          {"theme": "quietMove", "level": "strong", "count": 8, "unsaid": true, "right": 5},
+          {"theme": "sacrifice", "level": "strong", "count": 8, "unsaid": true, "right": 6}
+        ],
+        "shows": {
+          "said": "a shot or a win of material, yours or theirs, that you did not see",
+          "patterns": [
+            "missed_tactic", "missed_mate", "missed_check", "missed_free_material",
+            "allowed_tactic", "walked_into_mate", "lost_material", "hung_moved_piece", "left_piece_hanging"
+          ],
+          "themes": []
+        }
+      },
+      {
+        "id": "defend",
+        "title": "Hold a worse position",
+        "can": "Find the move that keeps a bad position alive.",
+        "minutes": 20,
+        "teach": ["endgames/fortress"],
+        "notes": ["strategy/defending", "strategy/prophylaxis"],
+        "puzzles": [{"theme": "defensiveMove", "level": "strong", "count": 8, "right": 6}]
+      },
+      {
+        "id": "structures",
+        "title": "The structures you get",
+        "can": "Give both sides' plan in the structures your openings lead to.",
+        "minutes": 30,
+        "teach": ["strategy/isolated-queen-pawn", "strategy/minority-attack"],
+        "notes": [
+          "strategy/hanging-pawns",
+          "strategy/pawn-chains",
+          "strategy/hedgehog",
+          "strategy/maroczy-bind",
+          "strategy/stonewall",
+          "strategy/opposite-castling"
+        ],
+        "play": [
+          {
+            "title": "With the isolated queen's pawn",
+            "fen": "rnbqk2r/pp2bppp/4p3/3n4/3P4/2N2N2/PP3PPP/R1BQKB1R w KQkq - 0 8",
+            "color": "white",
+            "level": null,
+            "goal": null,
+            "times": 1
+          },
+          {
+            "title": "Against the isolated queen's pawn",
+            "fen": "rnbqk2r/pp2bppp/4p3/3n4/3P4/2N2N2/PP3PPP/R1BQKB1R w KQkq - 0 8",
+            "color": "black",
+            "level": null,
+            "goal": null,
+            "times": 1
+          }
+        ],
+        "shows": {"said": "a costly quiet move in the middlegame", "patterns": ["quiet_mistake"], "themes": []}
+      },
+      {
+        "id": "rook-technique",
+        "title": "Rook endings to the last move",
+        "can": "Hold and win the positions that are known, and reach them on purpose.",
+        "minutes": 30,
+        "teach": ["endgames/passive-rook", "endgames/vancura"],
+        "notes": ["endgames/short-side", "endgames/cut-off-king", "endgames/rook-against-pawns"],
+        "puzzles": [{"theme": "rookEndgame", "level": "strong", "count": 8, "right": 6}],
+        "play": [
+          {
+            "title": "Hold it with the rook on the back row",
+            "fen": "r5k1/1R6/6K1/6P1/8/8/8/8 w - - 0 1",
+            "color": "black",
+            "level": 10,
+            "goal": "draw",
+            "times": 1
+          },
+          {
+            "title": "Hold the Vancura position",
+            "fen": "R7/6k1/P4r2/8/1K6/8/8/8 w - - 0 1",
+            "color": "black",
+            "level": 10,
+            "goal": "draw",
+            "times": 1
+          }
+        ],
+        "shows": {"said": "a costly slip in the endgame", "patterns": ["endgame_slip"], "themes": ["rookEndgame"]}
+      },
+      {
+        "id": "repertoire",
+        "title": "Openings to the critical position",
+        "can": "Reach the first position where you have to think, and know three plans from there.",
+        "minutes": 30,
+        "teach": [],
+        "notes": ["openings/learning", "terms/transposition", "terms/theory"],
+        "openings": {"names": ["Catalan Opening", "Ruy Lopez"], "days": 3, "which": "any"},
+        "shows": {"said": "a costly slip in the first ten moves", "patterns": ["opening_slip"], "themes": []}
+      },
+      {
+        "id": "other-endings",
+        "title": "Bishops, knights and queens",
+        "can": "Know which trade wins and which one draws.",
+        "minutes": 30,
+        "teach": [],
+        "notes": [
+          "endgames/opposite-bishops",
+          "endgames/same-colour-bishops",
+          "endgames/bishop-against-knight",
+          "endgames/knight-endgames",
+          "endgames/queen-endgames",
+          "strategy/two-weaknesses"
+        ],
+        "puzzles": [
+          {"theme": "bishopEndgame", "level": "strong", "count": 8, "right": 6},
+          {"theme": "knightEndgame", "level": "strong", "count": 8, "right": 6},
+          {"theme": "queenEndgame", "level": "strong", "count": 8, "right": 6}
+        ]
+      },
+      {
+        "id": "sort-your-losses",
+        "title": "Your own mistakes, once more",
+        "can": "Find the move you missed when the same position comes again.",
+        "minutes": 20,
+        "teach": [],
+        "notes": ["training/study-plan-expert", "training/reviewing-games"],
+        "own": {"count": 10, "right": 6}
+      }
+    ]
+  },
+  "master": {
+    "title": "A desk to work at",
+    "steps": [
+      {
+        "id": "hard-ones",
+        "why": "Naming the theme gives half of the answer away.",
+        "title": "Hard ones, no themes",
+        "can": "Ten positions rated 2200 and over, without a hint of what they are about.",
+        "minutes": 20,
+        "teach": [],
+        "notes": [],
+        "puzzles": [{"theme": null, "level": "master", "count": 10}]
+      },
+      {
+        "id": "quiet-ones",
+        "why": "Checks and captures are what everybody looks at first.",
+        "title": "The move nobody looks at",
+        "can": "Positions in which the winning move is a quiet one, or the only move that holds.",
+        "minutes": 20,
+        "teach": [],
+        "notes": [],
+        "puzzles": [
+          {"theme": "quietMove", "level": "master", "count": 8, "unsaid": true},
+          {"theme": "defensiveMove", "level": "master", "count": 8, "unsaid": true}
+        ]
+      },
+      {
+        "id": "thin-lines",
+        "why": "The reply that is nearly as good is the one a file of lines leaves out.",
+        "title": "Where a line of yours is thin",
+        "can": "Give a line, and get the replies that are nearly as good as the best, each with its number and depth.",
+        "minutes": 15,
+        "teach": [],
+        "notes": [],
+        "ask": "Show me where one of my lines is thin. I will give you the moves."
+      },
+      {
+        "id": "play-an-ending",
+        "why": "The strongest step gives nothing away, so only the right technique is enough.",
+        "title": "An ending against full strength",
+        "can": "Win it or hold it against the strongest step of Stockfish.",
+        "minutes": 15,
+        "teach": [],
+        "notes": [],
+        "play": [
+          {
+            "title": "Bishop and knight against a king",
+            "fen": "8/8/8/3k4/8/8/8/K1B2N2 w - - 0 1",
+            "color": "white",
+            "level": 10,
+            "goal": "win",
+            "times": 1
+          },
+          {
+            "title": "Hold the Vancura position",
+            "fen": "R7/6k1/P4r2/8/1K6/8/8/8 w - - 0 1",
+            "color": "black",
+            "level": 10,
+            "goal": "draw",
+            "times": 1
+          }
+        ]
+      },
+      {
+        "id": "own-mistakes",
+        "title": "Your own mistakes, once more",
+        "can": "Find the move you missed when the same position comes again.",
+        "minutes": 15,
+        "teach": [],
+        "notes": [],
+        "own": {"count": 10}
+      }
+    ]
+  }
+}

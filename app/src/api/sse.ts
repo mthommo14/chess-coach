@@ -2,7 +2,8 @@
 // plus a reader that turns a byte stream into typed chat events.
 // It works from raw bytes so it behaves the same on iOS (expo/fetch) and on the web.
 
-import type { ChatEvent, ChatEventName } from './types';
+import { isChatEvent, isEventName } from './shapes';
+import type { ChatEvent } from './types';
 
 export interface RawSseEvent {
   readonly event: string;
@@ -89,32 +90,18 @@ export class SseParser {
   }
 }
 
-const CHAT_EVENT_NAMES: ReadonlySet<ChatEventName> = new Set<ChatEventName>([
-  'session',
-  'text_delta',
-  'tool_start',
-  'tool_end',
-  'puzzle_set',
-  'board',
-  'error',
-  'done',
-]);
-
 export class ChatProtocolError extends Error {}
 
-/** Turns a raw event into a chat event, or null for an event name this app does not know. */
-export function toChatEvent(raw: RawSseEvent): ChatEvent | null {
-  if (!CHAT_EVENT_NAMES.has(raw.event as ChatEventName)) return null;
-  let data: unknown;
+/** Turns a raw event into a chat event, or null for one that this app does not know or whose data does not fit. */
+export function toChatEvent({ event, data }: RawSseEvent): ChatEvent | null {
+  if (!isEventName(event)) return null;
+  let read: { readonly event: string; readonly data: unknown };
   try {
-    data = JSON.parse(raw.data);
+    read = { event, data: JSON.parse(data) };
   } catch {
-    throw new ChatProtocolError(`The coach sent a malformed "${raw.event}" event.`);
+    throw new ChatProtocolError(`The coach sent a malformed "${event}" event.`);
   }
-  if (typeof data !== 'object' || data === null) {
-    throw new ChatProtocolError(`The coach sent a malformed "${raw.event}" event.`);
-  }
-  return { event: raw.event, data } as ChatEvent;
+  return isChatEvent(read) ? read : null;
 }
 
 /** The part of a ReadableStream reader this module needs. */
@@ -124,11 +111,28 @@ export interface ByteReader {
 }
 
 export interface ReadChatStreamResult {
-  /** True when the stream delivered `done`; false when it closed early. */
+  /** True when the stream delivered `done`; false when it closed early, the connection broke or it went silent. */
   readonly completed: boolean;
 }
 
-/** Reads chat events until `done` or the end of the stream, calling `onEvent` for each. */
+/** After this long without anything else the server sends `: ping`: `PING_SECONDS` in the engine's `coach/chat.py`. */
+export const PING_MS = 10_000;
+/** A stream that brings nothing for three pings is broken, though nothing has said so: the computer slept, or the network lost it. */
+export const SILENT_MS = 3 * PING_MS;
+
+/** The next chunk, or null when the read fails or nothing comes for too long. */
+function nextChunk(reader: ByteReader): Promise<{ done: boolean; value?: Uint8Array } | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const silent = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), SILENT_MS);
+  });
+  return Promise.race([reader.read().catch(() => null), silent]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Reads chat events until `done`, the end of the stream or a silence, calling `onEvent` for each. What `onEvent` throws is
+ * a fault of the app and no broken connection, so it ends the reading and goes on to the caller.
+ */
 export async function readChatStream(
   reader: ByteReader,
   onEvent: (event: ChatEvent) => void,
@@ -144,15 +148,14 @@ export async function readChatStream(
     return false;
   };
 
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) {
-      const { events } = parser.end();
-      return { completed: deliver(events) };
+  try {
+    for (;;) {
+      const chunk = await nextChunk(reader);
+      if (!chunk) return { completed: false };
+      if (chunk.done) return { completed: deliver(parser.end().events) };
+      if (chunk.value && deliver(parser.feed(chunk.value))) return { completed: true };
     }
-    if (value && deliver(parser.feed(value))) {
-      await reader.cancel().catch(() => undefined);
-      return { completed: true };
-    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
   }
 }

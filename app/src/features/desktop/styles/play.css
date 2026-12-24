@@ -1,0 +1,280 @@
+/* Playing at the board: the clocks, the window of a new game, and the one a position is set up in. */
+
+/* ---------- the clocks ---------- */
+
+.clocks {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-left: auto;
+}
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--r-control);
+  color: var(--ink-3);
+  font: var(--t-ui);
+  font-variant-numeric: tabular-nums;
+}
+.clock.on {
+  background: var(--press);
+  color: var(--ink);
+}
+.clock.on.short {
+  color: var(--blunder);
+}
+
+/* ---------- a new game ---------- */
+
+.new-game,
+.set-up {
+  padding: 20px;
+}
+.new-game form {
+  display: grid;
+  grid-template-columns: 232px 1fr;
+  gap: 0 24px;
+}
+.new-game :is(h2, .acts) {
+  grid-column: 1 / -1;
+}
+.whom {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  margin: 14px 0 0 -10px;
+}
+.whom button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--r-row);
+}
+.whom b {
+  font: var(--t-ui);
+}
+.whom small {
+  color: var(--ink-3);
+}
+.whom [aria-checked='true'] {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.whom [aria-checked='true'] small {
+  color: var(--ink-2);
+}
+.whom button:focus-visible {
+  outline-offset: 1px;
+}
+.new-game .how {
+  display: grid;
+  align-content: start;
+  min-height: 282px;
+}
+.new-game .how > .asked:first-child {
+  margin-top: 14px;
+}
+.new-game .how > .set:first-child {
+  min-height: 0;
+  margin-top: 10px;
+}
+:is(.new-game, .set-up) .seg button {
+  padding: 0 10px;
+}
+
+/* ---------- a position by hand ---------- */
+
+.set-up {
+  width: fit-content;
+  max-width: calc(100vw - 16px);
+  margin-top: min(6vh, 60px);
+  /* Everything fits, and a piece that is dragged over the edge must not make it scroll. */
+  overflow: hidden;
+}
+.hands {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--size) 264px;
+  gap: 0 28px;
+  -webkit-touch-callout: none;
+}
+.hands > h2 {
+  grid-column: 1 / -1;
+  margin-bottom: 12px;
+}
+.there {
+  display: grid;
+  gap: 8px;
+}
+/* The pieces lie on a strip of the board, so that they stand out in the dark too. */
+.tray {
+  display: flex;
+  height: 44px;
+  padding: 2px;
+  border-radius: var(--r-control);
+  background: var(--sq-light);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tray button {
+  display: grid;
+  flex: 1;
+  height: 40px;
+  place-items: center;
+  border-radius: var(--r-mark);
+  cursor: grab;
+}
+.tray img {
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+}
+.tray .off {
+  color: color-mix(in oklab, var(--mark) 85%, #000);
+  cursor: pointer;
+}
+.tray [aria-pressed='true'] {
+  background: color-mix(in oklab, var(--sq-dark) 45%, var(--sq-light));
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.desk.ready {
+  cursor: copy;
+}
+.desk.ready .pc.mine {
+  cursor: inherit;
+}
+.set-up .how {
+  display: flex;
+  flex-direction: column;
+  padding-top: 52px;
+}
+.fills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rights {
+  grid-template-columns: max-content max-content;
+  gap: 2px 12px;
+}
+.rights > b {
+  grid-column: 1 / -1;
+  margin-bottom: 4px;
+}
+.rights button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  color: var(--ink-2);
+  font: var(--t-small);
+  white-space: nowrap;
+}
+.rights i {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: var(--r-mark);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+.rights [aria-checked='true'] {
+  color: var(--ink);
+}
+.rights [aria-checked='true'] i {
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--sheet);
+}
+.rights button:disabled {
+  opacity: 0.4;
+}
+.wrong {
+  min-height: 54px;
+  margin-top: 14px;
+  color: var(--ink-2);
+  font: var(--t-small);
+}
+.set-up .acts {
+  margin-top: auto;
+}
+
+@media (hover: hover) {
+  .whom button:not([aria-checked='true']):hover {
+    background: var(--sunk);
+  }
+  .tray button:not([aria-pressed='true']):hover {
+    background: color-mix(in oklab, var(--sq-dark) 22%, var(--sq-light));
+  }
+}
+
+/* A phone on its side: what does not fit is scrolled to. */
+@media (max-height: 640px) {
+  .new-game,
+  .set-up {
+    margin-top: 8px;
+  }
+  .set-up {
+    overflow-y: auto;
+  }
+}
+@media (max-width: 699px) {
+  .new-game,
+  .set-up {
+    padding: 16px;
+  }
+  .new-game form {
+    grid-template-columns: 1fr;
+  }
+  .whom {
+    grid-template-columns: 1fr 1fr;
+    margin: 10px -4px 0;
+  }
+  .whom button {
+    height: 44px;
+  }
+  .whom button:last-child {
+    grid-column: 1 / -1;
+  }
+  .new-game .how {
+    min-height: 234px;
+  }
+  .set-up {
+    margin-top: 8px;
+    overflow-y: auto;
+  }
+  .hands {
+    grid-template-columns: var(--size);
+    justify-content: center;
+  }
+  .set-up .how {
+    padding-top: 8px;
+  }
+  .set-up .asked {
+    margin-top: 12px;
+  }
+  /* The three of them in one row, in reach however far the rest is scrolled. */
+  .set-up .acts {
+    position: sticky;
+    bottom: -16px;
+    gap: 4px;
+    margin-bottom: -16px;
+    padding: 6px 0 16px;
+    background: var(--sheet);
+    box-shadow: 0 -8px 8px var(--sheet);
+  }
+  .set-up .acts .btn {
+    padding: 0 10px;
+  }
+  .wrong {
+    min-height: 36px;
+    margin-top: 8px;
+  }
+}

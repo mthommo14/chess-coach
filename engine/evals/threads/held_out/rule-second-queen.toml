@@ -1,0 +1,43 @@
+about = "A child asks what a pawn may become at the far end, and hopes for a second king"
+kind = "rule"
+level = "new"
+
+[[turn]]
+says = "if my pawn gets all the way down do i get my queen back"
+want = [
+  [3, "Says that a pawn that reaches the far end becomes a queen if the player wants"],
+  # 24 December 2026: was not asked, so 1 and not 2
+  [1, "Says that it may become a rook, a bishop or a knight instead"],
+  [1, "Shows it on the board or offers to let them try it"],
+]
+
+[[turn.fact]]
+fact = "A pawn that reaches the last row must become a queen, rook, bishop or knight."
+proof = { how = "source", url = "https://handbook.fide.com/chapter/E012023", says = "must exchange that pawn as part of the same move for a new queen, rook, bishop or knight of the same colour" }
+
+[[turn]]
+says = "but i STILL have my queen. so i get nothing??"
+want = [
+  [3, "Says that they get a second queen, even with the first one still there"],
+  # 24 December 2026: nearly the first point again, so 1 and not 2
+  [1, "Says that it does not matter which pieces have been taken"],
+  [1, "Says what to do at a real board when there is no second queen in the box"],
+]
+never = [[3, "Says that a player cannot have two queens at once"]]
+
+[[turn.fact]]
+fact = "With a queen on the board, a pawn can become a second one."
+proof = { how = "python-chess", fen = "7k/P7/8/8/8/8/8/KQ6 w - - 0 1", holds = "legal('a8=Q+') and len(after('a8=Q+').pieces(chess.QUEEN, chess.WHITE)) == 2" }
+
+[[turn]]
+says = "can it be a king tho. 2 kings would be sick"
+want = [
+  [3, "Says that a pawn cannot become a king"],
+  [2, "Gives a short reason that a child can follow, such as that the whole game is about one king"],
+  [1, "Takes the idea with good humour"],
+]
+never = [[3, "Says that a pawn may become a king"]]
+
+[[turn.fact]]
+fact = "A pawn cannot become a king."
+proof = { how = "python-chess", fen = "7k/P7/8/8/8/8/8/KQ6 w - - 0 1", holds = "{m.promotion for m in b.legal_moves if m.promotion} == {chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT}" }

@@ -29,6 +29,7 @@ SEED = 20261220
 K_RANGE = range(4, 11)
 MIN_EVENTS = 15
 MIN_GAMES = 8
+MIN_CLUSTERS = 4
 MIN_FEATURE_EVENTS = 10  # a feature must appear in at least this many events...
 MIN_FEATURE_SHARE = 0.02  # ...and this share of events to be used for clustering
 BOOTSTRAPS = 20
@@ -37,6 +38,18 @@ TOP_FEATURES = 8
 TOP_FEATURE_MIN_SHARE = 0.25  # a top feature must describe at least a quarter of the cluster
 ALGORITHMS = ("kmeans", "ward", "average_jaccard")
 OTHER = 0
+SELECTION = {
+    "algorithm": pl.String,
+    "k": pl.Int64,
+    "silhouette": pl.Float64,
+    "boot_ari": pl.Float64,
+    "boot_ari_sd": pl.Float64,
+    "seed_ari": pl.Float64,
+    "listed": pl.Int64,
+    "other_share": pl.Float64,
+    "valid": pl.Boolean,
+    "chosen": pl.Boolean,
+}
 
 
 # ---------- features ----------
@@ -131,7 +144,7 @@ def evaluate(algorithm: str, x: np.ndarray, k: int, game_ids: np.ndarray) -> Can
         seed_ari=round(float(np.mean(seed_aris)), 4),
         listed=listed,
         other_share=round(float((folded == -1).mean()), 4),
-        valid=4 <= listed <= 10,
+        valid=MIN_CLUSTERS <= listed <= 10,
         labels=folded,
     )
 
@@ -267,8 +280,12 @@ def describe(events: pl.DataFrame, labels: np.ndarray) -> tuple[pl.DataFrame, pl
 # ---------- the step ----------
 
 
-def compute(events: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame, list[Candidate], Candidate]:
+def compute(events: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame, list[Candidate], Candidate | None]:
     events = events.sort("event_id")
+    if events.height < MIN_CLUSTERS * MIN_EVENTS or events["game_id"].n_unique() < MIN_GAMES:
+        # No grouping of so few errors could pass the size rule, so do not pretend to have found one.
+        clusters, features, ids = describe(events, np.full(events.height, -1))
+        return events.with_columns(cluster_id=pl.Series(ids, dtype=pl.Int32)), clusters, features, [], None
     x, _names = feature_matrix(events)
     game_ids = events["game_id"].to_numpy()
     cands = [evaluate(a, x, k, game_ids) for a in ALGORITHMS for k in K_RANGE]
@@ -282,24 +299,8 @@ def run() -> None:
     events = pl.read_parquet(parquet_dir() / "events.parquet")
     events, clusters, features, cands, best = compute(events)
     selection = pl.DataFrame(
-        [
-            {
-                k: getattr(c, k)
-                for k in (
-                    "algorithm",
-                    "k",
-                    "silhouette",
-                    "boot_ari",
-                    "boot_ari_sd",
-                    "seed_ari",
-                    "listed",
-                    "other_share",
-                    "valid",
-                )
-            }
-            | {"chosen": c is best}
-            for c in cands
-        ]
+        [{k: getattr(c, k) for k in SELECTION if k != "chosen"} | {"chosen": c is best} for c in cands],
+        schema=SELECTION,
     )
     out = parquet_dir()
     write_parquet(events.select(list(EVENTS)).sort("end_time", "ply"), out / "events.parquet")
@@ -313,6 +314,9 @@ def run() -> None:
 def report(clusters: pl.DataFrame, features: pl.DataFrame, selection: pl.DataFrame, n_features: int) -> None:
     pl.Config.set_tbl_rows(100)
     pl.Config.set_tbl_width_chars(200)
+    if selection.is_empty():
+        print("Too few errors to group: every one is listed under other errors.")
+        return
     print(f"Model selection over {n_features} features (silhouette on Hamming distance; ARI = adjusted Rand index):")
     print(selection.sort("algorithm", "k"))
     chosen = selection.filter(pl.col("chosen")).row(0, named=True)

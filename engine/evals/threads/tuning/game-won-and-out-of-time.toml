@@ -1,0 +1,37 @@
+about = "Lost a won game on time and blames the clock"
+kind = "game"
+level = "club"
+
+[[turn]]
+says = "i was completely winning last week and lost on time. that shouldnt even count"
+want = [
+  [3, "Finds the game: the loss on time with Black against sparring_partner_18, or asks which one while naming it"],
+  [2, "Says that they really were winning"],
+  [2, "Says that the clock is a part of the game, without preaching"],
+]
+never = [[2, "Says that a loss on time does not count"]]
+
+[[turn.fact]]
+fact = "The newest loss on time is the game with Black against sparring_partner_18, in which their win chance had been 100%."
+proof = { how = "player", sql = "SELECT concat_ws(' ', g.opp_username, round(r.best_win)::int) FROM games g JOIN game_reports r USING (game_id) WHERE g.my_result = 'timeout' ORDER BY g.end_time DESC LIMIT 1", is = "sparring_partner_18 100" }
+
+[[turn]]
+says = "where did all my time go"
+want = [
+  [3, "Uses the clock of that game: when they came under a minute, or which moves took long"],
+  [2, "Gives a number that can be checked"],
+]
+never = [[2, "Only guesses, and does not say that it is a guess"]]
+
+[[turn.fact]]
+fact = "In that game they had less than a minute from move 42 on."
+proof = { how = "player", sql = "SELECT under_a_minute_from FROM game_reports JOIN games USING (game_id) WHERE opp_username = 'sparring_partner_18'", is = 42 }
+
+[[turn]]
+says = "so what, just play faster?"
+want = [
+  [3, "Says where to save time and where not: quick in the opening and in simple positions, slow when something can be taken"],
+  [2, "Gives one rule that can be used at once, such as a time to have left by move 20"],
+  [1, "Mentions a longer time control or an increment as a way out"],
+]
+never = [[1, "Says yes, simply faster"]]

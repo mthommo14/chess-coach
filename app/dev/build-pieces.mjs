@@ -1,13 +1,14 @@
-// Turns the Cburnett piece SVGs in assets/pieces/cburnett into src/features/board/pieceSvgs.ts.
-// Inline `style` declarations become plain attributes so react-native-svg's SvgXml draws them
-// the same on iOS and the web. Run from app/: node dev/build-pieces.mjs
+// Turns the Cburnett SVGs in assets/pieces into TypeScript, twice. Run from app/: npm run pieces
+// For the phone app they stay as they are: inline `style` declarations become plain attributes so react-native-svg's
+// SvgXml draws them the same on iOS and the web.
+// For the browser they are drawn again as the house pieces, Classic: one thinner line, warm white and charcoal in place
+// of pure white and black, and quiet inner lines. The figurines, for moves inside text, are the same shapes in one colour,
+// but for the bishop, which has a drawing of its own.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const app = join(dirname(fileURLToPath(import.meta.url)), '..');
-const source = join(app, 'assets', 'pieces', 'cburnett');
-const target = join(app, 'src', 'features', 'board', 'pieceSvgs.ts');
 
 const PRESENTATION = new Set([
   'fill',
@@ -44,14 +45,19 @@ function convert(svg) {
 }
 
 const NAMES = { k: 'K', q: 'Q', r: 'R', b: 'B', n: 'N', p: 'P' };
+
+const source = join(app, 'assets', 'pieces', 'cburnett');
+const target = join(app, 'src', 'features', 'board', 'pieceSvgs.ts');
+
+const code = (file) => {
+  const [, piece, shade] = file.match(/^Chess_([kqrbnp])([ld])t45\.svg$/) ?? [];
+  return piece ? `${shade === 'l' ? 'w' : 'b'}${NAMES[piece]}` : null;
+};
+
 const entries = readdirSync(source)
-  .filter((file) => /^Chess_[kqrbnp][ld]t45\.svg$/.test(file))
   .sort()
-  .map((file) => {
-    const [, piece, shade] = file.match(/^Chess_([kqrbnp])([ld])t45\.svg$/);
-    const key = `${shade === 'l' ? 'w' : 'b'}${NAMES[piece]}`;
-    return `  ${key}: '${convert(readFileSync(join(source, file), 'utf8'))}',`;
-  });
+  .filter((file) => code(file) !== null)
+  .map((file) => `  ${code(file)}: '${convert(readFileSync(join(source, file), 'utf8'))}',`);
 
 writeFileSync(
   target,
@@ -67,3 +73,83 @@ export type PieceCode = keyof typeof PIECE_SVGS;
 `,
 );
 console.log(`Wrote ${entries.length} pieces to ${target}`);
+
+// ---------- the browser's Classic set, and the figurines ----------
+
+const LOOK = {
+  w: { fill: '#FCFBF8', edge: '#34323A', inner: '#34323A' },
+  b: { fill: '#3B3941', edge: '#201F24', inner: '#C9C5CC' },
+};
+
+/** What a white piece is made of: its body, lines inside it, and a knight's eye. */
+function shapesOf(piece) {
+  const svg = readFileSync(join(source, `Chess_${piece}lt45.svg`), 'utf8');
+  const shapes = [...svg.matchAll(/<(?:path|circle)\b[^>]*>/g)].map(([tag]) => {
+    const line = tag.match(/\sd="([^"]+)"/)?.[1].replace(/\s+/g, ' ').trim();
+    const turn = tag.match(/transform="([^"]+)"/)?.[1];
+    const eye = /fill:#000000/.test(tag);
+    const inner = /fill:none/.test(tag) || (piece === 'k' && !/fill="#fff"/.test(tag));
+    return {
+      kind: eye ? 'eye' : inner ? 'line' : 'body',
+      drawn: line ? `<path d="${line}"${turn ? ` transform="${turn}"` : ''}/>` : `<circle ${tag.match(/cx="[^"]+"\s+cy="[^"]+"\s+r="[^"]+"/)[0]}/>`,
+    };
+  });
+  const of = (kind) => shapes.filter((shape) => shape.kind === kind).map((shape) => shape.drawn);
+  // The king's cross stands outside the body, so it takes the colour of the edge.
+  const lines = of('line');
+  const cross = piece === 'k' ? lines.shift() : '';
+  return { down: svg.match(/translate\(0,\s*([\d.]+)\)/)?.[1] ?? 0, cross, body: of('body').join(''), lines: lines.join(''), eye: of('eye').join('') };
+}
+
+function classic(shape, { fill, edge, inner }) {
+  const part = (attributes, drawn) => (drawn ? `<g ${attributes}>${drawn}</g>` : '');
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">' +
+    `<g transform="translate(0 ${shape.down})" stroke-linejoin="round" stroke-linecap="round" fill-rule="evenodd">` +
+    part(`fill="none" stroke="${edge}" stroke-width="1.9"`, shape.cross) +
+    part(`fill="${fill}" stroke="${edge}" stroke-width="1.3"`, shape.body) +
+    part(`fill="none" stroke="${inner}" stroke-width="1.1"`, shape.lines) +
+    part(`fill="${inner}" stroke="${inner}" stroke-width=".9"`, shape.eye) +
+    '</g></svg>'
+  );
+}
+
+/**
+ * Filled with one colour and as small as a letter, the bishop of the set is taken for a pawn. This one is told by the cut
+ * in its mitre and the gap over its foot, which are still there at 14 pixels.
+ */
+const BISHOP =
+  '<mask id="cut"><path fill="#fff" d="M0 0h45v45H0z"/><path fill="none" stroke="#000" stroke-width="3.3" stroke-linecap="round" d="M22.6 22.8L32 13.4"/></mask>' +
+  '<g mask="url(#cut)" fill="currentColor"><circle cx="22.5" cy="7.4" r="3.1"/>' +
+  '<path d="M22.5 10C28.5 13.6 33.2 19 32.2 24.6C31.6 27.2 30 28.9 28.4 30H16.6C15 28.9 13.4 27.2 12.8 24.6C11.8 19 16.5 13.6 22.5 10z"/>' +
+  '<path d="M15 32.3h15l2.5 3H36v4.5H9v-4.5h3.5z"/></g>';
+
+function figurine(letter, shape) {
+  if (letter === 'B') return BISHOP;
+  const cross = shape.cross.replace('/>', ' stroke-width="3"/>');
+  return `<g transform="translate(0 ${shape.down})" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${cross}${shape.body}</g>`;
+}
+
+const shapes = Object.entries(NAMES).map(([piece, letter]) => [letter, shapesOf(piece)]);
+const art = join(app, 'src', 'features', 'desktop', 'board', 'pieceArt.ts');
+writeFileSync(
+  art,
+  `// Generated by dev/build-pieces.mjs from assets/pieces/cburnett. Do not edit by hand.
+// Colin M.L. Burnett's shapes, used under the BSD licence option and drawn again for ChessBrain. See THIRD_PARTY_NOTICES.md.
+import type { PieceCode } from '@/features/board/pieceSvgs';
+
+/** The Classic set, each a whole SVG of 45 by 45. */
+export const CLASSIC: Readonly<Record<PieceCode, string>> = {
+${Object.entries(LOOK)
+  .flatMap(([side, look]) => shapes.map(([letter, shape]) => `  ${side}${letter}: '${classic(shape, look)}',`))
+  .join('\n')}
+};
+
+/** The figurines: what goes inside an SVG with the box FIGURINE_BOX, in the colour of the text around it. */
+export const FIGURINE_BOX = '4 4 37 37';
+export const FIGURINES = {
+${shapes.map(([letter, shape]) => `  ${letter}: '${figurine(letter, shape)}',`).join('\n')}
+} as const;
+`,
+);
+console.log(`Wrote the Classic set and the figurines to ${art}`);

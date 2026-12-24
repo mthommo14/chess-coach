@@ -1,0 +1,98 @@
+/* The page of lessons, and what the encyclopedia has in common with it. */
+
+:is(.lessons, .encyclopedia) h1:focus {
+  outline: 0;
+}
+/* The way back stands over the title of a place in a page. */
+.way-back {
+  padding: 14px 20px 0;
+}
+.way-back .filter {
+  margin: -5px -8px;
+}
+.way-back + .page {
+  padding-top: 14px;
+}
+.page .problem {
+  margin-top: 12px;
+}
+:is(.lessons, .encyclopedia) .section > p:not(.about) {
+  max-width: 640px;
+}
+:is(.lessons, .encyclopedia) .page > :is(.skeleton, .notice) {
+  margin-top: 24px;
+}
+.all-steps {
+  margin-top: 8px;
+}
+
+/* ---------- from the very beginning ---------- */
+
+.pieces-path {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  max-width: 640px;
+  margin-bottom: 4px;
+}
+.pieces-path button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px 0 8px;
+  border-radius: var(--r-row);
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.pieces-path .fig {
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  opacity: 0.4;
+}
+.pieces-path :is(.done, .next) .fig {
+  opacity: 1;
+  background: var(--ink);
+}
+.pieces-path .next {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+/* ---------- one lesson ---------- */
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 8px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.links a {
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .pieces-path button:hover {
+    background: var(--sunk);
+    color: var(--ink);
+  }
+  .links a:hover {
+    color: var(--ink);
+  }
+}
+
+@media (max-width: 900px) {
+  .way-back {
+    padding: 8px 16px 0;
+  }
+  .way-back .filter {
+    margin-block: -8px;
+  }
+  .links a {
+    padding-block: 10px;
+  }
+}

@@ -1,7 +1,9 @@
 // The chat transcript and turn state, driven by the API's server-sent events.
 // Pure, so it is unit tested without any UI.
 
-import type { BoardEvent, BoardState, ChatEvent, ErrorCode, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, BoardState, ChatEvent, ErrorCode, Heard, LessonSummary, PuzzleSetSummary } from '@/api/types';
+
+import { failureKind } from './turnError';
 
 export type ToolStatus = 'running' | 'ok' | 'failed' | 'stopped';
 
@@ -17,6 +19,7 @@ export type AssistantPart =
       readonly summary: string | null;
     }
   | { readonly kind: 'puzzle_set'; readonly id: string; readonly set: PuzzleSetSummary }
+  | { readonly kind: 'lesson'; readonly id: string; readonly lesson: LessonSummary }
   | { readonly kind: 'board'; readonly id: string; readonly event: BoardEvent };
 
 /** His answer to a move the coach asked him to find, played on the board instead of typed. */
@@ -26,6 +29,9 @@ export interface BoardAnswerNote {
   readonly correct: boolean;
 }
 
+/** Set on what only this browser knows and the server does not: how many of the server's questions it comes after. */
+type Local = number;
+
 export interface UserItem {
   readonly kind: 'user';
   readonly id: string;
@@ -34,7 +40,10 @@ export interface UserItem {
   readonly createdAt: string;
   /** The board as it was sent with the message, so Retry sends the same one. */
   readonly board?: BoardState | null;
+  /** What was on that board, in a few words. */
+  readonly about?: string | null;
   readonly answer?: BoardAnswerNote | null;
+  readonly local?: Local;
 }
 
 export type AssistantStatus = 'streaming' | 'done' | 'stopped' | 'failed';
@@ -45,6 +54,13 @@ export interface AssistantItem {
   readonly parts: readonly AssistantPart[];
   readonly createdAt: string;
   readonly status: AssistantStatus;
+  /** Set on what the app itself said without being asked: the board it was about. */
+  readonly board?: BoardState | null;
+  /** The number the server has for the question and this answer. */
+  readonly turn?: number;
+  /** What the player has said about it. */
+  readonly heard?: Heard | null;
+  readonly local?: Local;
 }
 
 /** A line from the app itself in the transcript, such as a conversation starting over. */
@@ -53,11 +69,12 @@ export interface NoticeItem {
   readonly id: string;
   readonly text: string;
   readonly createdAt: string;
+  readonly local?: Local;
 }
 
 export type TranscriptItem = UserItem | AssistantItem | NoticeItem;
 
-export type TurnErrorKind = 'failed' | 'conflict' | 'unreachable' | 'dropped';
+export type TurnErrorKind = 'failed' | 'signed_out' | 'conflict' | 'unreachable' | 'dropped';
 
 export interface TurnError {
   readonly kind: TurnErrorKind;
@@ -125,6 +142,13 @@ export type ChatAction =
    * after its state was reset. The turn that hit it is resent as a new conversation.
    */
   | { readonly type: 'session_lost'; readonly noticeId: string; readonly now: string }
+  /**
+   * What is said outside a turn: a step of a lesson on the board, the move played for it, a remark while the player
+   * solves. An item that is there already is put right where it stands.
+   */
+  | { readonly type: 'said'; readonly items: readonly TranscriptItem[] }
+  /** What the player says about an answer, or null when they take it back. */
+  | { readonly type: 'heard'; readonly turn: number; readonly heard: Heard | null }
   | { readonly type: 'dismiss_error' }
   | { readonly type: 'new_chat' }
   | { readonly type: 'hydrate'; readonly sessionId: string | null; readonly items: readonly TranscriptItem[] };
@@ -208,7 +232,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       const id = state.turn.assistantId;
       const items = state.items.filter((item) => item.id !== id);
       const kind: TurnErrorKind =
-        action.code === 'conflict' ? 'conflict' : action.code === 'unavailable' ? 'unreachable' : 'failed';
+        action.code === 'conflict' ? 'conflict' : action.code === 'unavailable' ? 'unreachable' : failureKind(action.code, action.message);
       const next = { ...state, items };
       return { ...next, turn: IDLE_TURN, error: { kind, message: action.message, retryOf: lastUserId(next) } };
     }
@@ -228,6 +252,19 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       };
     }
 
+    case 'said': {
+      const known = new Map(action.items.map((item) => [item.id, item]));
+      const items = state.items.map((item) => known.get(item.id) ?? item);
+      const added = action.items.filter((item) => !state.items.some((one) => one.id === item.id));
+      // An answer that is still being written keeps the last place.
+      const end = items.at(-1);
+      const writing = end !== undefined && end.id === state.turn.assistantId;
+      return { ...state, items: writing ? [...items.slice(0, -1), ...added, end] : [...items, ...added] };
+    }
+
+    case 'heard':
+      return { ...state, items: state.items.map((item) => (item.kind === 'assistant' && item.turn === action.turn ? { ...item, heard: action.heard } : item)) };
+
     case 'dismiss_error':
       return { ...state, error: null };
 
@@ -238,7 +275,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       // A reply that was streaming when the app closed can never finish now: the backend stops a
       // turn whose app went away. Say so and offer to send the message again, rather than
       // marking it "Stopped" as if the player had stopped it.
-      const cut = action.items.some((item) => item.kind === 'assistant' && item.status === 'streaming');
+      // A message with no reply at all was refused, for example because the sign-in had run out.
+      const cut = action.items.some((item) => item.kind === 'assistant' && item.status === 'streaming') || action.items.at(-1)?.kind === 'user';
       const items = action.items.map((item) =>
         item.kind === 'assistant' && item.status === 'streaming'
           ? { ...item, status: 'failed' as const, parts: settleTools(item.parts, 'stopped') }
@@ -267,7 +305,7 @@ function applyEvent(state: ChatState, event: ChatEvent, partId: string): ChatSta
   if (state.turn.status === 'idle' && event.event !== 'session') return state;
   switch (event.event) {
     case 'session':
-      return { ...state, sessionId: event.data.session_id };
+      return { ...state, sessionId: event.data.session_id, items: updateAssistant(state, (item) => ({ ...item, turn: event.data.turn })) };
 
     case 'text_delta':
       return {
@@ -327,6 +365,15 @@ function applyEvent(state: ChatState, event: ChatEvent, partId: string): ChatSta
         })),
       };
 
+    case 'lesson':
+      return {
+        ...state,
+        items: updateAssistant(state, (item) => ({
+          ...item,
+          parts: [...item.parts, { kind: 'lesson', id: partId, lesson: event.data.lesson }],
+        })),
+      };
+
     case 'board':
       return {
         ...state,
@@ -337,7 +384,14 @@ function applyEvent(state: ChatState, event: ChatEvent, partId: string): ChatSta
       };
 
     case 'error':
-      return failTurn(state, 'failed', event.data.message);
+      return failTurn(state, failureKind(event.data.code, event.data.message), event.data.message);
+
+    // What these start is beside the words: the board, the answers to press and the player's settings.
+    case 'choices':
+    case 'play':
+    case 'watch':
+    case 'level':
+      return state;
 
     case 'done':
       return state.error ? { ...state, turn: IDLE_TURN } : finishTurn(state);

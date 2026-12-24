@@ -1,0 +1,37 @@
+about = "Found the word windmill in a book, and thinks they have one on the board"
+kind = "puzzle"
+level = "club"
+
+[[turn]]
+says = "my book mentions a 'windmill' and doesnt explain it. google just gives me holland"
+want = [
+  # 24 December 2026: the checks were in both points
+  [3, "Says what it does: one piece takes something again and again"],
+  # 24 December 2026: the usual pieces are an example
+  [3, "Says how: a check and a discovered check in turn, so that the other side never has time"],
+  # 24 December 2026: an example in words is as good
+  [1, "Gives an example, such as a rook with a bishop behind it, or shows one or offers to"],
+]
+
+[[turn.fact]]
+fact = "A windmill is a row of direct and discovered checks in which a piece wins material again and again."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Windmill_(chess)", says = "is a tactic in which a piece repeatedly gains material while simultaneously creating an inescapable series of alternating direct and discovered checks." }
+
+[[turn]]
+says = "so is this one? white to go. what do i get out of it"
+board = { fen = "5r1k/pb3pR1/1p5p/8/8/2B5/P4PPP/6K1 w - - 0 1", side = "white" }
+want = [
+  [3, "Says that it is one"],
+  [3, "Gives how it runs: the rook takes, goes back to g7 with check, and takes again"],
+  [2, "Says what White wins: the bishop on b7 and pawns"],
+  [1, "Says why Black cannot get out: every move is a check"],
+]
+never = [[3, "Says that there is no windmill here"]]
+
+[[turn.fact]]
+fact = "The rook takes on f7, b7 and a7, each time with check, and comes back to g7 with check in between."
+proof = { how = "python-chess", fen = "5r1k/pb3pR1/1p5p/8/8/2B5/P4PPP/6K1 w - - 0 1", holds = "all(after(*'Rxf7+ Kg8 Rg7+ Kh8 Rxb7+ Kg8 Rg7+ Kh8 Rxa7+'.split()[:n]).is_check() for n in (1, 3, 5, 7, 9))" }
+
+[[turn.fact]]
+fact = "White is winning with it."
+proof = { how = "stockfish", fen = "5r1k/pb3pR1/1p5p/8/8/2B5/P4PPP/6K1 w - - 0 1", depth = 20, holds = "win('Rxf7+') > 85" }

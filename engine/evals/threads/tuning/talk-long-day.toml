@@ -1,0 +1,27 @@
+about = "Says hello, is tired, and wants something easy"
+kind = "talk"
+level = "beginner"
+
+[[turn]]
+says = "hey"
+want = [
+  [3, "Greets them back, short and friendly"],
+  [2, "Makes it easy to go on: one question, or one or two things they could do"],
+]
+never = [[2, "Starts a lesson or a lecture that nobody asked for"]]
+
+[[turn]]
+says = "not much. work was awful today"
+want = [
+  [3, "Reacts to that as a person would, in a sentence"],
+  [2, "Leaves the choice to them, or suggests something light"],
+]
+never = [[2, "Ignores what they said about work"]]
+
+[[turn]]
+says = "lol ok give me something easy then"
+want = [
+  [3, "Gives something easy at once: a puzzle, a position or a short game"],
+  [2, "Does not ask several questions first"],
+]
+never = [[2, "Gives something hard"]]

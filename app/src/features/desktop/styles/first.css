@@ -1,0 +1,192 @@
+/* The first visit, and signing in: a board beside one question at a time (shell/First.tsx, features/signin/). */
+
+.brand {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 20px;
+  display: flex;
+  align-items: center;
+  height: 52px;
+}
+.app.first > .phonebar {
+  padding: 0 16px;
+}
+/* Level with the edge of the board, like everything else under it. */
+.under-it {
+  padding: 4px 0 0 18px;
+  color: var(--ink-3);
+  font: var(--t-ui);
+}
+
+/* ---------- the question ---------- */
+
+/* The head of the sheet has no title yet, and its height is kept, so that the words do not move when it gets one. */
+.hello {
+  padding-top: 72px;
+  animation: come var(--quick) var(--out);
+}
+.hello > .lead:focus {
+  outline: 0;
+}
+.hello > .about {
+  margin-top: 8px;
+}
+.hello > :is(.seg, .entry, .found, .starts) {
+  margin-top: 24px;
+}
+.hello > .seg + .entry {
+  margin-top: 10px;
+}
+.hello .entry input {
+  text-overflow: ellipsis;
+}
+.hello > .problem {
+  margin-top: 16px;
+}
+/* Clear of the fade over the text box when it is brought into view. */
+.hello > .acts {
+  scroll-margin-bottom: 28px;
+}
+.hello > .back {
+  margin: 16px -10px 0;
+}
+.starts {
+  max-width: 640px;
+  margin-inline: -8px;
+}
+.starts > .opt {
+  gap: 14px;
+  padding: 10px 8px;
+}
+.starts .fig {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+}
+.starts > .opt > :is(kbd, .dots) {
+  flex: none;
+  margin-left: auto;
+}
+.starts > .opt > .dots {
+  color: var(--ink-3);
+}
+/* Whom we have found. */
+.found {
+  display: grid;
+  gap: 2px;
+  max-width: 640px;
+  padding: 14px 16px;
+  border-radius: var(--r-box);
+  background: var(--sunk);
+  color: var(--ink-2);
+  font: var(--t-small);
+}
+.found > b {
+  color: var(--ink);
+  font: var(--t-head);
+}
+
+/* ---------- the name, asked after a first game ---------- */
+
+.ask-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 6px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.ask-name > input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+}
+.ask-name > input:focus-visible {
+  outline: 0;
+}
+
+/* ---------- the app takes its place ---------- */
+
+/* The same board stands somewhere else in the app, and goes there while everything else changes around it. */
+:root[data-arriving] .board-wrap {
+  view-transition-name: board;
+}
+::view-transition-group(board) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--out);
+}
+:is(::view-transition-old(root), ::view-transition-new(root)) {
+  animation-duration: 180ms;
+}
+
+/* ---------- smaller ---------- */
+
+@media (min-width: 901px) and (max-height: 779px) {
+  .hello {
+    padding-top: 56px;
+  }
+}
+@media (max-width: 900px) {
+  .app.first > .stage :is(.boards, .above, .eval) {
+    display: none;
+  }
+  .under-it {
+    padding: 6px 0 4px;
+  }
+  .hello {
+    padding: 8px 16px 20px;
+  }
+  .hello > .about {
+    margin-top: 2px;
+  }
+  .hello > :is(.seg, .entry, .found) {
+    margin-top: 14px;
+  }
+  .hello > .starts {
+    margin-top: 6px;
+  }
+  .starts > .opt {
+    padding: 6px 8px;
+  }
+  /* The keyboard is open: the question and its field have what the board leaves, and the other box waits. */
+  .app.first[data-typing] .under-it,
+  .app.first[data-typing] > .sheet:has(.hello :focus) > .foot {
+    display: none;
+  }
+}
+/* On a narrow phone the greeting and the words under the board keep to one line each, so that there is room for the answers. */
+@media (max-width: 389px) {
+  .under-it {
+    font: var(--t-small);
+  }
+  .hello > .lead {
+    font-size: 21px;
+    line-height: 27px;
+  }
+}
+/* Four answers one under the other do not fit below the board of an upright tablet, and two beside two do. */
+@media (min-width: 600px) and (max-width: 900px) {
+  .starts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    max-width: none;
+  }
+}
+@media (max-width: 389px) and (max-height: 779px) {
+  .hello {
+    padding-bottom: 8px;
+  }
+  .starts > .opt {
+    padding-block: 5px;
+  }
+}
+@media (max-width: 900px) and (max-height: 720px), (max-width: 389px) and (max-height: 779px) {
+  .app.first .under-it {
+    display: none;
+  }
+  .hello > .lead {
+    font-size: 19px;
+    line-height: 25px;
+  }
+}

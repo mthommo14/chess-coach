@@ -1,0 +1,29 @@
+about = "Has two rooks against a bare king and chases it round the board"
+kind = "endgame"
+level = "new"
+
+[[turn]]
+says = "i have 2 rooks and he only has a king but i cant finish it. i just keep giving checks"
+board = { fen = "8/8/4k3/8/8/8/R7/1R4K1 w - - 0 1" }
+want = [
+  [3, "Gives the method: one rook holds a row, the other checks on the next one, and so the king is pushed to the edge"],
+  [2, "Says why checks alone do not help: the king just walks away"],
+  [2, "Shows it on the board or gives the first move"],
+]
+never = [[2, "Uses a word such as 'zugzwang' or 'opposition' without saying what it means"]]
+
+[[turn]]
+says = "what if his king comes and attacks my rook"
+want = [
+  [3, "Says to move the rook to the far side on the same row, so that it keeps the row"],
+  [2, "Says why: the king needs many moves to get there"],
+]
+never = [[3, "Says to let the rook be taken"]]
+
+[[turn]]
+says = "ohhh. so its like a lawnmower"
+want = [
+  [3, "Says that this is right, and that many people call it that or the ladder"],
+  [1, "Lets them try it, or stops there without a new lecture"],
+]
+never = [[1, "Corrects them although they are right"]]

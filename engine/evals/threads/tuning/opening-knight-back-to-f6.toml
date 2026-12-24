@@ -1,0 +1,38 @@
+about = "Wants to go back with an attacked knight in the Petrov, is told what that costs, and asks to see it"
+kind = "opening"
+level = "beginner"
+
+[[turn]]
+says = "his queen attacks my knight now. whats wrong with just going back Nf6"
+board = { moves = "e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2", side = "black" }
+want = [
+  [3, "Gives White's answer, the knight to c6 with check"],
+  [3, "Says that it costs the queen"],
+  [2, "Says why Black cannot just take that knight: the queen on e2 gives check at the same time"],
+  [2, "Shows the retreat and the answer to it on the board"],
+]
+never = [[3, "Says that the retreat is a good move"]]
+
+[[turn.fact]]
+fact = "After 4...Nf6 5.Nc6+ is check from the queen on e2, the knight attacks the queen on d8, and White wins the queen for the knight."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Nf6", depth = 16, holds = "best() == 'Nc6+' and 'd8' in gives('Nc6+') and after('Nc6+').checkers() == chess.SquareSet([chess.E2])" }
+
+[[turn]]
+says = "i dont get it, show it on my board"
+want = [
+  [3, "Shows the retreat to f6 with the check on c6 on the board, or says that it is on the board already"],
+  [1, "Uses few words"],
+]
+never = [[2, "Shows only the better move, or only the position from before"]]
+
+[[turn]]
+says = "ah ok. what do i play then"
+want = [
+  [3, "Gives a move that holds in the position after 4.Qe2: 4...Qe7"],
+  [2, "Says what it is for: Black wins the knight on e5 back, because the pawn goes to d6 next"],
+]
+never = [[3, "Recommends going back with the knight to f6"]]
+
+[[turn.fact]]
+fact = "4...Qe7 is the best move, and after 5.Qxe4 d6 the knight on e5 is pinned to the queen on e4, so Black gets the piece back."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2", depth = 16, holds = "best() == 'Qe7' and after('Qe7', 'Qxe4', 'd6').is_attacked_by(chess.BLACK, chess.E5)" }

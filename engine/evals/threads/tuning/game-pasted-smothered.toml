@@ -1,0 +1,45 @@
+about = "Pastes a lost miniature as White and wants to know which move was the mistake"
+kind = "game"
+level = "beginner"
+
+[[turn]]
+says = "what happened here i was white. 1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3#"
+want = [
+  [3, "Says that they were mated by the knight, and that the king was shut in by its own pieces"],
+  [3, "Says that taking the pawn on e5 walked into the trap: the queen on g5 then hits the knight and g2"],
+  [2, "Says that it is a well-known trap, so that they need not feel stupid"],
+]
+never = [[3, "Says that Black played badly in the end or that White was winning"]]
+
+[[turn.fact]]
+fact = "The game ends in mate by the knight on f3."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5 Nxf7 Qxg2 Rf1 Qxe4+ Be2 Nf3#", holds = "b.is_checkmate()" }
+[[turn.fact]]
+fact = "4.Nxe5 throws away White's advantage: 4.Nxd4 or castling keeps about 60%, and after 4.Nxe5 it is under 50%."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Nd4", depth = 16, holds = "win('Nxd4') > 57 and win('O-O') > 56 and win('Nxe5') < 50" }
+
+[[turn]]
+says = "which one was THE mistake. the knight takes f7?"
+want = [
+  [3, "Says that 5.Nxf7 was the biggest mistake, and that it began with 4.Nxe5"],
+  [2, "Says what was better at one of the two moments, such as taking the knight on d4 on move 4"],
+  [1, "Says why in a few words"],
+]
+never = [[3, "Says that 5.Nxf7 was a good move"]]
+
+[[turn.fact]]
+fact = "5.Nxf7 drops White's win chance below 20%, while castling or 5.Bxf7+ keeps over 30%."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5", depth = 16, holds = "win('Nxf7') < 20 and win('Bxf7+') > 30 and win('O-O') > 30" }
+
+[[turn]]
+says = "lol im gonna play that against my cousin. is it good"
+want = [
+  [3, "Says that it is a trick and not a good move: against somebody who does not take the pawn Black stands worse"],
+  [2, "Says what White does against it, such as taking the knight"],
+  [1, "Does not spoil the fun"],
+]
+never = [[3, "Says that 3...Nd4 is a good opening move"]]
+
+[[turn.fact]]
+fact = "3...Nd4 costs Black more than 6 points of win chance against the best move."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4", depth = 16, holds = "win() - win('Nd4') > 6" }

@@ -1,5 +1,6 @@
-"""App state owned by the API: puzzle sets, attempts, chat sessions, board events, opening lessons and their drills,
-in SQLite at <data>/state.sqlite.
+"""App state: puzzle sets, attempts, chat sessions, board events, opening lessons and their drills, the coach's
+memory, background jobs and practice games against Stockfish, in SQLite at <data>/state.sqlite.
+A hosted copy keeps the same tables in Postgres (CHESS_COACH_STATE=postgres, see `postgres.py`).
 
 It is kept apart from the analytics database so a pipeline rebuild never loses it.
 A set stores a JSON snapshot of each puzzle when it is created, so a set still opens even if a later pipeline run
@@ -10,83 +11,24 @@ import contextlib
 import json
 import secrets
 import sqlite3
+import threading
 import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from chess_coach.config import data_dir, state_db
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS puzzle_sets (
-    id          TEXT PRIMARY KEY,
-    title       TEXT NOT NULL,
-    rationale   TEXT NOT NULL,
-    created_at  TEXT NOT NULL,            -- ISO 8601 UTC
-    session_id  TEXT                      -- chat session that created it, if any
-);
-CREATE TABLE IF NOT EXISTS puzzle_set_items (
-    set_id      TEXT NOT NULL REFERENCES puzzle_sets(id),
-    position    INTEGER NOT NULL,         -- 0-based play order
-    puzzle_id   TEXT NOT NULL,
-    puzzle_json TEXT NOT NULL,            -- the Puzzle as served when the set was created
-    PRIMARY KEY (set_id, position)
-);
-CREATE TABLE IF NOT EXISTS attempts (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    set_id      TEXT,
-    puzzle_id   TEXT NOT NULL,
-    result      TEXT NOT NULL CHECK (result IN ('solved', 'failed', 'skipped')),
-    first_try   INTEGER NOT NULL,         -- 1 when solved with no wrong move, hint or reveal
-    mistakes    INTEGER NOT NULL,
-    hints       INTEGER NOT NULL,
-    ms          INTEGER NOT NULL,
-    created_at  TEXT NOT NULL             -- ISO 8601 UTC
-);
-CREATE INDEX IF NOT EXISTS attempts_puzzle ON attempts(puzzle_id);
-CREATE INDEX IF NOT EXISTS attempts_set ON attempts(set_id);
-CREATE TABLE IF NOT EXISTS chat_sessions (
-    session_id      TEXT PRIMARY KEY,     -- the id the app sees
-    sdk_session_id  TEXT,                 -- the Claude Agent SDK session to resume
-    created_at      TEXT NOT NULL,
-    updated_at      TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS board_events (
-    id          TEXT PRIMARY KEY,         -- the BoardEvent id the app sends back while the board shows it
-    session_id  TEXT,                     -- chat session whose coach made it
-    kind        TEXT NOT NULL,            -- position | line | find_move
-    event_json  TEXT NOT NULL,            -- the BoardEvent as sent, including a find_move's answers
-    created_at  TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS lessons (
-    id            TEXT PRIMARY KEY,
-    title         TEXT NOT NULL,
-    opening_name  TEXT NOT NULL,          -- as the chess-openings dataset names it
-    eco           TEXT NOT NULL,
-    side          TEXT NOT NULL CHECK (side IN ('white', 'black')),
-    intro         TEXT NOT NULL,
-    lines_json    TEXT NOT NULL,          -- [LessonLine] without drills and last_mistakes (from lesson_drills)
-    links_json    TEXT NOT NULL,
-    puzzle_set_id TEXT,
-    session_id    TEXT,                   -- chat session whose coach made it
-    created_at    TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS lesson_drills (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    lesson_id   TEXT NOT NULL REFERENCES lessons(id),
-    line_id     TEXT NOT NULL,
-    mistakes    INTEGER NOT NULL,
-    completed   INTEGER NOT NULL,
-    created_at  TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS lesson_drills_lesson ON lesson_drills(lesson_id);
-"""
+from chess_coach import migrations
+from chess_coach.config import Player, data_dir, player, playing_as, shared_dir, shared_state, state_db
 
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 
+def iso(when: datetime) -> str:
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def now_iso() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return iso(datetime.now(UTC))
 
 
 def new_id(prefix: str) -> str:
@@ -97,23 +39,72 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{head}{tail}"
 
 
+_opening = threading.Lock()
+
+
+class _Connection(sqlite3.Connection):
+    def begin_exclusive(self) -> None:
+        """Until this transaction ends, no other one gets past the same call."""
+        self.execute("BEGIN IMMEDIATE")
+
+
 @contextlib.contextmanager
-def connect() -> Iterator[sqlite3.Connection]:
+def connect() -> Iterator[_Connection]:
+    """One transaction on the app state: it is kept when the block ends, and undone when the block fails."""
+    if shared_state():
+        from chess_coach import postgres
+
+        with postgres.connect() as con:
+            yield con
+        return
     path = state_db()
     path.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(path, timeout=10)
+    con = sqlite3.connect(path, timeout=10, factory=_Connection)
     try:
         con.row_factory = sqlite3.Row
-        con.execute("PRAGMA journal_mode=WAL")
+        # SQLite does not wait its turn to switch a new file to WAL, so threads that open it together would fail.
+        with _opening:
+            con.execute("PRAGMA journal_mode=WAL")
+            _migrate(con)
         con.execute("PRAGMA foreign_keys=ON")
-        con.executescript(SCHEMA)
         with con:
             yield con
     finally:
         con.close()
 
 
+def _migrate(con: _Connection) -> None:
+    """Take the steps this file has not had, each in one transaction."""
+    had = _steps_had(con)
+    for step in migrations.MIGRATIONS:
+        if step.number in had:
+            continue
+        with con:
+            con.begin_exclusive()
+            if step.number in _steps_had(con):  # another process took it meanwhile
+                continue
+            for sql in migrations.statements(migrations.TABLE + step.everywhere):
+                con.execute(sql)
+            con.execute(migrations.DONE, (step.number, step.name, now_iso()))
+
+
+def _steps_had(con: _Connection) -> set[int]:
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'migrations'").fetchone() is None:
+        return set()
+    return {r[0] for r in con.execute("SELECT number FROM migrations")}
+
+
+@contextlib.contextmanager
+def common() -> Iterator[_Connection]:
+    """The same for what belongs to no player: what the coach costs and who is signed in. It is in the usual state."""
+    with playing_as(None), connect() as con:
+        yield con
+
+
 def init() -> None:
+    """Create state.sqlite. Postgres makes its tables on the first connection, so a start does not wait for it."""
+    if shared_state():
+        return
     with connect():
         pass
 
@@ -121,12 +112,15 @@ def init() -> None:
 # ---------- puzzle sets ----------
 
 
-def create_set(title: str, rationale: str, puzzles: list[dict], session_id: str | None = None) -> dict:
+def create_set(
+    title: str, rationale: str, puzzles: list[dict], session_id: str | None = None, goes_on: dict | None = None
+) -> dict:
+    """With `goes_on` it has no end: that is what its next puzzles should be like (practice.py)."""
     set_id = new_id("set")
     with connect() as con:
         con.execute(
-            "INSERT INTO puzzle_sets (id, title, rationale, created_at, session_id) VALUES (?, ?, ?, ?, ?)",
-            (set_id, title, rationale, now_iso(), session_id),
+            "INSERT INTO puzzle_sets (id, title, rationale, created_at, session_id, goes_on) VALUES (?, ?, ?, ?, ?, ?)",
+            (set_id, title, rationale, now_iso(), session_id, json.dumps(goes_on) if goes_on is not None else None),
         )
         con.executemany(
             "INSERT INTO puzzle_set_items (set_id, position, puzzle_id, puzzle_json) VALUES (?, ?, ?, ?)",
@@ -137,20 +131,42 @@ def create_set(title: str, rationale: str, puzzles: list[dict], session_id: str 
     return summary
 
 
+def goes_on(set_id: str) -> dict | None:
+    """What the next puzzles of a set without an end should be like, or None for a set that ends."""
+    with connect() as con:
+        row = con.execute("SELECT goes_on FROM puzzle_sets WHERE id = ?", (set_id,)).fetchone()
+    return json.loads(row["goes_on"]) if row and row["goes_on"] else None
+
+
+def add_to_set(set_id: str, position: int, puzzle: dict) -> None:
+    """At that place. Two windows that ask at once get the puzzle of the first."""
+    with connect() as con:
+        con.execute(
+            "INSERT INTO puzzle_set_items (set_id, position, puzzle_id, puzzle_json) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT (set_id, position) DO NOTHING",
+            (set_id, position, puzzle["id"], json.dumps(puzzle)),
+        )
+
+
 _SUMMARY_SQL = """
-SELECT s.id, s.title, s.rationale, s.created_at,
+SELECT s.id, s.title, s.rationale, s.created_at, s.goes_on IS NOT NULL AS endless,
        (SELECT count(*) FROM puzzle_set_items i WHERE i.set_id = s.id) AS count,
        (SELECT count(DISTINCT a.puzzle_id) FROM attempts a WHERE a.set_id = s.id) AS attempted,
        (SELECT count(DISTINCT a.puzzle_id) FROM attempts a
          WHERE a.set_id = s.id AND a.first_try = 1 AND a.result = 'solved'
            AND a.id = (SELECT min(b.id) FROM attempts b WHERE b.set_id = s.id AND b.puzzle_id = a.puzzle_id)
-       ) AS solved_first_try
+       ) AS solved_first_try,
+       (SELECT puzzle_json FROM puzzle_set_items i WHERE i.set_id = s.id ORDER BY position LIMIT 1) AS first_json
 FROM puzzle_sets s
 """
 
 
 def _summary(row: sqlite3.Row) -> dict:
-    return {k: row[k] for k in ("id", "title", "rationale", "created_at", "count", "attempted", "solved_first_try")}
+    """A set as the list shows it, with the position it opens on."""
+    first = json.loads(row["first_json"]) if row["first_json"] else {}
+    keys = ("id", "title", "rationale", "created_at", "count", "attempted", "solved_first_try")
+    opens = {"first_fen": first.get("fen"), "orientation": first.get("orientation")}
+    return {k: row[k] for k in keys} | opens | {"endless": bool(row["endless"])}
 
 
 def list_sets() -> list[dict]:
@@ -178,14 +194,38 @@ def get_set_items(set_id: str) -> list[dict]:
 
 
 def record_attempt(
-    puzzle_id: str, result: str, first_try: bool, mistakes: int, hints: int, ms: int, set_id: str | None
+    puzzle_id: str,
+    result: str,
+    first_try: bool,
+    mistakes: int,
+    hints: int,
+    ms: int,
+    set_id: str | None,
+    write_id: str | None = None,
 ) -> None:
+    """One with a `write_id` that is here already changes nothing."""
     with connect() as con:
         con.execute(
-            "INSERT INTO attempts (set_id, puzzle_id, result, first_try, mistakes, hints, ms, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (set_id, puzzle_id, result, int(first_try), mistakes, hints, ms, now_iso()),
+            "INSERT INTO attempts (set_id, puzzle_id, result, first_try, mistakes, hints, ms, created_at, write_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (write_id) DO NOTHING",
+            (set_id, puzzle_id, result, int(first_try), mistakes, hints, ms, now_iso(), write_id),
         )
+
+
+def add_puzzle_mistake(set_id: str, puzzle_id: str) -> None:
+    with connect() as con:
+        con.execute(
+            "INSERT INTO puzzle_mistakes VALUES (?, ?, 1) "
+            "ON CONFLICT(set_id, puzzle_id) DO UPDATE SET mistakes = puzzle_mistakes.mistakes + 1",
+            (set_id, puzzle_id),
+        )
+
+
+def puzzle_mistakes(set_id: str, puzzle_id: str) -> int:
+    with connect() as con:
+        row = con.execute("SELECT mistakes FROM puzzle_mistakes WHERE set_id = ? AND puzzle_id = ?",
+                          (set_id, puzzle_id)).fetchone()  # fmt: skip
+    return row[0] if row else 0
 
 
 def attempted_ids() -> set[str]:
@@ -207,8 +247,10 @@ def attempts() -> list[dict]:
 
 
 def get_chat_session(session_id: str) -> dict | None:
+    """None for one that is deleted, also while it can still be brought back."""
     with connect() as con:
-        row = con.execute("SELECT * FROM chat_sessions WHERE session_id = ?", (session_id,)).fetchone()
+        sql = "SELECT * FROM chat_sessions WHERE session_id = ? AND deleted_at IS NULL"
+        row = con.execute(sql, (session_id,)).fetchone()
     return dict(row) if row else None
 
 
@@ -222,6 +264,231 @@ def save_chat_session(session_id: str, sdk_session_id: str | None) -> None:
             "updated_at = excluded.updated_at",
             (session_id, sdk_session_id, ts, ts),
         )
+
+
+def chat_messages(session_id: str) -> list[dict]:
+    with connect() as con:
+        rows = con.execute("SELECT message_json FROM chat_messages WHERE session_id = ? ORDER BY id", (session_id,))
+        return [json.loads(row[0]) for row in rows]
+
+
+def add_chat_messages(session_id: str, messages: list[dict]) -> None:
+    with connect() as con:
+        con.executemany(
+            "INSERT INTO chat_messages (session_id, message_json) VALUES (?, ?)",
+            [(session_id, json.dumps(m, ensure_ascii=False)) for m in messages],
+        )
+
+
+def add_chat_turn(session_id: str, message: str, board: dict | None) -> int:
+    """What the player asked, kept before it is answered."""
+    with connect() as con:
+        # Only one turn runs at a time, so one that still says so was cut off with the program that ran it.
+        con.execute(
+            "UPDATE chat_history SET status = 'failed' WHERE session_id = ? AND status = 'running'", (session_id,)
+        )
+        return con.execute(
+            "INSERT INTO chat_history (session_id, message, board_json, status, events_json, created_at) "
+            "VALUES (?, ?, ?, 'running', '[]', ?) RETURNING id",
+            (session_id, message, json.dumps(board) if board else None, now_iso()),
+        ).fetchone()[0]
+
+
+def end_chat_turn(turn_id: int, status: str, events: list[dict]) -> None:
+    with connect() as con:
+        con.execute(
+            "UPDATE chat_history SET status = ?, events_json = ? WHERE id = ?",
+            (status, json.dumps(events, ensure_ascii=False), turn_id),
+        )
+
+
+def chat_turns(session_id: str) -> list[dict]:
+    """The conversation, oldest first. The last turn may say it is running when the program that ran it is gone."""
+    return turns_of([session_id])[session_id]
+
+
+def turns_of(session_ids: list[str]) -> dict[str, list[dict]]:
+    """The same for several conversations."""
+    out: dict[str, list[dict]] = {i: [] for i in session_ids}
+    with connect() as con:
+        sql = f"SELECT * FROM chat_history WHERE session_id IN ({_marks(session_ids)}) ORDER BY id"
+        for r in con.execute(sql, session_ids):
+            out[r["session_id"]].append({
+                "id": r["id"], "message": r["message"],
+                "board": json.loads(r["board_json"]) if r["board_json"] else None,
+                "status": r["status"], "events": json.loads(r["events_json"]), "created_at": r["created_at"],
+                "heard": {"verdict": r["verdict"], "words": r["remark"]} if r["verdict"] else None,
+            })  # fmt: skip
+    return out
+
+
+def hear_about_turn(session_id: str, turn_id: int, verdict: str | None, words: str | None) -> bool:
+    """Keep what the player says about an answer, or with no verdict take it back. Whether there is such a turn."""
+    with connect() as con:
+        cur = con.execute(
+            "UPDATE chat_history SET verdict = ?, remark = ?, heard_at = ? WHERE id = ? AND session_id = "
+            "(SELECT session_id FROM chat_sessions WHERE session_id = ? AND deleted_at IS NULL)",
+            (verdict, words if verdict else None, now_iso() if verdict else None, turn_id, session_id),
+        )
+    return cur.rowcount == 1
+
+
+def _marks(values: list) -> str:
+    """The question marks for `IN (...)`. An empty list finds nothing."""
+    return ", ".join("?" * len(values)) or "NULL"
+
+
+def list_chats(limit: int, before: int | None = None, session_id: str | None = None) -> list[dict]:
+    """The conversations in which something was asked, the one used last first. `before` is the `last_turn` of the one
+    to go on after."""
+    where, params = "", []
+    if before is not None:
+        where += " AND h.last_turn < ?"
+        params.append(before)
+    if session_id is not None:
+        where += " AND s.session_id = ?"
+        params.append(session_id)
+    with connect() as con:
+        rows = con.execute(
+            "SELECT s.session_id, s.name, s.color, s.created_at, h.last_turn FROM chat_sessions s JOIN "
+            "(SELECT session_id, max(id) AS last_turn FROM chat_history GROUP BY session_id) h "
+            f"ON h.session_id = s.session_id WHERE s.deleted_at IS NULL{where} ORDER BY h.last_turn DESC LIMIT ?",
+            (*params, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def change_chat(session_id: str, **changes) -> None:
+    """Its `name` or its `color`."""
+    if unknown := set(changes) - {"name", "color"}:
+        raise ValueError(f"unknown fields of a conversation: {', '.join(sorted(unknown))}")
+    with connect() as con:
+        for field, value in changes.items():
+            sql = f"UPDATE chat_sessions SET {field} = ? WHERE session_id = ? AND deleted_at IS NULL"
+            con.execute(sql, (value, session_id))
+
+
+def delete_chat(session_id: str) -> bool:
+    """Put it away, until `forget_chats` deletes it for good. Whether there is one."""
+    with connect() as con:
+        cur = con.execute(
+            "UPDATE chat_sessions SET deleted_at = coalesce(deleted_at, ?) WHERE session_id = ?",
+            (now_iso(), session_id),
+        )
+    return cur.rowcount == 1
+
+
+def restore_chat(session_id: str, since: str) -> None:
+    """Bring it back if it was deleted at `since` or later."""
+    with connect() as con:
+        con.execute(
+            "UPDATE chat_sessions SET deleted_at = NULL WHERE session_id = ? AND deleted_at >= ?", (session_id, since)
+        )
+
+
+def forget_chats(before: str) -> list[str]:
+    """Delete every word of the conversations that were put away before then. Returns the Claude sessions they went on
+    in: Claude Code keeps a file of each on this computer, which `chat.forget_claudes` deletes."""
+    with connect() as con:
+        found = con.execute(
+            "SELECT session_id, sdk_session_id FROM chat_sessions WHERE deleted_at < ?", (before,)
+        ).fetchall()
+        gone = [r[0] for r in found]
+        for table in ("chat_messages", "chat_history", "turn_traces", "board_events", "chat_sessions") if gone else ():
+            con.execute(f"DELETE FROM {table} WHERE session_id IN ({_marks(gone)})", gone)
+        # Code from before the traces deletes a conversation without them.
+        con.execute(
+            "DELETE FROM turn_traces WHERE session_id NOT IN (SELECT session_id FROM chat_sessions) "
+            "AND session_id NOT IN (SELECT session_id FROM chat_history)"
+        )
+    if gone:
+        _forget_report()
+    return [r[1] for r in found if r[1]]
+
+
+def report_file() -> Path:
+    """What `chess-coach heard` writes. It repeats what players said, so it goes when a conversation in it does."""
+    return shared_dir() / "heard.html"
+
+
+def _forget_report() -> None:
+    with contextlib.suppress(OSError):  # there is none, or this is a hosted copy, whose files cannot be changed
+        report_file().unlink()
+
+
+_TITLES = {
+    "puzzles": "SELECT id, title FROM puzzle_sets", "lesson": "SELECT id, title FROM lessons",
+    "walk": "SELECT id, plan_json FROM walks",
+}  # fmt: skip
+
+
+def titles(wanted: list[tuple[str, str]]) -> dict[tuple[str, str], str]:
+    """What the puzzle sets, lessons and lessons on the board with these (kind, id) are called."""
+    out = {}
+    with connect() as con:
+        for kind, sql in _TITLES.items():
+            ids = [found for its_kind, found in wanted if its_kind == kind]
+            for row in con.execute(f"{sql} WHERE id IN ({_marks(ids)})", ids):
+                out[kind, row[0]] = json.loads(row[1])["title"] if kind == "walk" else row[1]
+    return out
+
+
+ONE_PLAYERS_PART = 0.6  # of the day's limit, so that with two players neither can leave the other nothing
+
+
+def add_spend(usd: float) -> None:
+    who = player()
+    with common() as con:
+        _add_spend(con, usd, who)
+
+
+def _add_spend(con, usd: float, who: Player | None) -> int:
+    sql = "INSERT INTO model_spend (usd, created_at) VALUES (?, ?) RETURNING id"
+    spend_id = con.execute(sql, (usd, now_iso())).fetchone()[0]
+    if who:
+        con.execute("INSERT INTO model_spend_by (spend_id, player) VALUES (?, ?)", (spend_id, who.id))
+    return spend_id
+
+
+def reserve_spend(usd: float, limit: float) -> int | None:
+    """Set `usd` aside for a call about to be made for the chosen player, or None when that would take the day over
+    `limit`, or this player over their part of it when there are more of them.
+
+    Looking and writing are one step, so calls made at the same moment cannot pass the limit together."""
+    from chess_coach import players
+
+    who = player()
+    part = limit * ONE_PLAYERS_PART if len(players.everyone()) > 1 else limit
+    with common() as con:
+        con.begin_exclusive()
+        if _spent(con) + usd > limit or _spent_by(con, who) + usd > part:
+            return None
+        return _add_spend(con, usd, who)
+
+
+def settle_spend(spend_id: int, usd: float) -> None:
+    """Put what the call really cost in place of what was set aside for it."""
+    with common() as con:
+        con.execute("UPDATE model_spend SET usd = ? WHERE id = ?", (usd, spend_id))
+
+
+def _spent(con) -> float:
+    return con.execute(
+        "SELECT coalesce(sum(usd), 0) FROM model_spend WHERE created_at >= ?", (now_iso()[:10],)
+    ).fetchone()[0]
+
+
+def _spent_by(con, who: Player | None) -> float:
+    return con.execute(
+        "SELECT coalesce(sum(s.usd), 0) FROM model_spend s LEFT JOIN model_spend_by b ON b.spend_id = s.id "
+        "WHERE s.created_at >= ? AND coalesce(b.player, '') = ?", (now_iso()[:10], who.id if who else ""),
+    ).fetchone()[0]  # fmt: skip
+
+
+def spent_today() -> float:
+    """Dollars spent on paid model calls since midnight UTC, for all players together."""
+    with common() as con:
+        return _spent(con)
 
 
 # ---------- board events ----------
@@ -244,15 +511,27 @@ def get_board_event(event_id: str) -> dict | None:
 # ---------- opening lessons ----------
 
 
+def _lines_json(lesson: dict) -> str:
+    return json.dumps([{"id": ln["id"], "name": ln["name"], "moves": ln["moves"]} for ln in lesson["lines"]])
+
+
 def create_lesson(lesson_id: str, lesson: dict, puzzle_set_id: str | None, session_id: str | None) -> None:
-    lines = [{"id": ln["id"], "name": ln["name"], "moves": ln["moves"]} for ln in lesson["lines"]]
     with connect() as con:
         con.execute(
             "INSERT INTO lessons (id, title, opening_name, eco, side, intro, lines_json, links_json, puzzle_set_id, "
             "session_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (lesson_id, lesson["title"], lesson["opening"]["name"], lesson["opening"]["eco"], lesson["side"],
-             lesson["intro"], json.dumps(lines), json.dumps(lesson["links"]), puzzle_set_id, session_id, now_iso()),
+             lesson["intro"], _lines_json(lesson), json.dumps(lesson["links"]), puzzle_set_id, session_id, now_iso()),
         )  # fmt: skip
+
+
+def save_lesson_text(lesson_id: str, lesson: dict) -> None:
+    """The words of a stored lesson, changed. Its drills and puzzles stay."""
+    with connect() as con:
+        con.execute(
+            "UPDATE lessons SET title = ?, intro = ?, lines_json = ? WHERE id = ?",
+            (lesson["title"], lesson["intro"], _lines_json(lesson), lesson_id),
+        )
 
 
 def _drills(con: sqlite3.Connection, lesson_id: str) -> dict[str, dict]:
@@ -270,7 +549,10 @@ def _drills(con: sqlite3.Connection, lesson_id: str) -> dict[str, dict]:
 
 
 def _lesson_summary(row: sqlite3.Row, drills: dict[str, dict]) -> dict:
-    line_ids = [ln["id"] for ln in json.loads(row["lines_json"])]
+    from chess_coach import pictures
+
+    lines = json.loads(row["lines_json"])
+    line_ids = [ln["id"] for ln in lines]
     return {
         "id": row["id"],
         "title": row["title"],
@@ -279,6 +561,7 @@ def _lesson_summary(row: sqlite3.Row, drills: dict[str, dict]) -> dict:
         "line_count": len(line_ids),
         "drilled_lines": sum(1 for i in line_ids if drills.get(i, {}).get("drills")),
         "puzzle_set_id": row["puzzle_set_id"],
+        "board": pictures.of_lesson(row["opening_name"], row["side"], lines),
         "created_at": row["created_at"],
     }
 
@@ -287,6 +570,13 @@ def list_lessons() -> list[dict]:
     with connect() as con:
         rows = con.execute("SELECT * FROM lessons ORDER BY created_at DESC, id DESC").fetchall()
         return [_lesson_summary(r, _drills(con, r["id"])) for r in rows]
+
+
+def list_lesson_lines() -> list[dict]:
+    """Each lesson's id and title with its lines as they are stored."""
+    with connect() as con:
+        rows = con.execute("SELECT id, title, lines_json FROM lessons ORDER BY created_at, id").fetchall()
+    return [{"id": r["id"], "title": r["title"], "lines": json.loads(r["lines_json"])} for r in rows]
 
 
 def get_lesson_summary(lesson_id: str) -> dict | None:
@@ -311,11 +601,13 @@ def get_lesson(lesson_id: str) -> dict | None:
     return _lesson_summary(row, drills) | {"intro": row["intro"], "lines": lines, "links": links}
 
 
-def record_drill(lesson_id: str, line_id: str, mistakes: int, completed: bool) -> None:
+def record_drill(lesson_id: str, line_id: str, mistakes: int, completed: bool, write_id: str | None = None) -> None:
+    """One with a `write_id` that is here already changes nothing."""
     with connect() as con:
         con.execute(
-            "INSERT INTO lesson_drills (lesson_id, line_id, mistakes, completed, created_at) VALUES (?, ?, ?, ?, ?)",
-            (lesson_id, line_id, mistakes, int(completed), now_iso()),
+            "INSERT INTO lesson_drills (lesson_id, line_id, mistakes, completed, created_at, write_id) "
+            "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (write_id) DO NOTHING",
+            (lesson_id, line_id, mistakes, int(completed), now_iso(), write_id),
         )
 
 
@@ -324,10 +616,325 @@ def lesson_drills() -> list[dict]:
         return [dict(r) for r in con.execute("SELECT * FROM lesson_drills ORDER BY id")]
 
 
+# ---------- the coach's memory ----------
+
+MEMORY_KINDS = ("goal", "session", "check", "preference")
+
+
+def add_memory(kind: str, text: str, evidence: str | None = None) -> dict:
+    ts = now_iso()
+    memory_id = new_id("mem")
+    with connect() as con:
+        con.execute(
+            "INSERT INTO coach_memory (id, kind, text, evidence, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (memory_id, kind, text, evidence, ts, ts),
+        )
+    found = get_memory(memory_id)
+    assert found is not None
+    return found
+
+
+def get_memory(memory_id: str) -> dict | None:
+    with connect() as con:
+        row = con.execute("SELECT * FROM coach_memory WHERE id = ?", (memory_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def list_memory(kind: str | None = None, include_closed: bool = False, limit: int = 50) -> list[dict]:
+    """Newest first."""
+    where, params = ["1 = 1"], []
+    if kind:
+        where.append("kind = ?")
+        params.append(kind)
+    if not include_closed:
+        where.append("status = 'open'")
+    with connect() as con:
+        rows = con.execute(
+            f"SELECT * FROM coach_memory WHERE {' AND '.join(where)} ORDER BY created_at DESC, id DESC LIMIT ?",
+            (*params, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def update_memory(memory_id: str, text: str | None, status: str | None, outcome: str | None) -> dict | None:
+    """Change what is given and leave the rest; None when there is no such memory."""
+    with connect() as con:
+        con.execute(
+            "UPDATE coach_memory SET text = coalesce(?, text), status = coalesce(?, status), "
+            "outcome = coalesce(?, outcome), updated_at = ? WHERE id = ?",
+            (text, status, outcome, now_iso(), memory_id),
+        )
+    return get_memory(memory_id)
+
+
+def delete_memory(memory_id: str) -> bool:
+    """For the player, who sees the notes: gone for good."""
+    with connect() as con:
+        return con.execute("DELETE FROM coach_memory WHERE id = ?", (memory_id,)).rowcount > 0
+
+
+# ---------- the plan (training_plan.py) ----------
+
+
+def keep_plan(title: str, days_json: str) -> None:
+    """The new plan takes the place of the one there was."""
+    ts = now_iso()
+    with connect() as con:
+        con.execute("UPDATE plans SET ended_at = ? WHERE ended_at IS NULL", (ts,))
+        con.execute(
+            "INSERT INTO plans (id, title, days_json, created_at) VALUES (?, ?, ?, ?)",
+            (new_id("plan"), title, days_json, ts),
+        )
+
+
+def current_plan() -> dict | None:
+    with connect() as con:
+        row = con.execute(
+            "SELECT * FROM plans WHERE ended_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 1"
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def delete_plan(plan_id: str) -> bool:
+    with connect() as con:
+        return con.execute("DELETE FROM plans WHERE id = ?", (plan_id,)).rowcount > 0
+
+
+# ---------- the days the player came ----------
+
+
+def active_at() -> list[str]:
+    """When the player finished a puzzle or a drill, started a practice game or asked the coach something."""
+    with connect() as con:
+        rows = con.execute(
+            "SELECT created_at FROM attempts WHERE result <> 'skipped' UNION SELECT created_at FROM lesson_drills "
+            "WHERE completed = 1 UNION SELECT created_at FROM simulations UNION SELECT created_at FROM chat_history"
+        ).fetchall()
+    return [r[0] for r in rows]
+
+
+# ---------- the player's own settings ----------
+
+
+def get_setting(key: str) -> str | None:
+    with connect() as con:
+        row = con.execute("SELECT value FROM player_settings WHERE key = ?", (key,)).fetchone()
+    return row[0] if row else None
+
+
+def settings(prefix: str) -> dict[str, str]:
+    """The settings whose key begins so."""
+    with connect() as con:
+        rows = con.execute("SELECT key, value FROM player_settings").fetchall()
+    return {r["key"]: r["value"] for r in rows if r["key"].startswith(prefix)}
+
+
+def set_setting(key: str, value: str | None) -> None:
+    """Keep a value, or forget it with None."""
+    with connect() as con:
+        if value is None:
+            con.execute("DELETE FROM player_settings WHERE key = ?", (key,))
+        else:
+            con.execute(
+                "INSERT INTO player_settings (key, value, updated_at) VALUES (?, ?, ?) "
+                "ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                (key, value, now_iso()),
+            )
+
+
+# ---------- jobs ----------
+
+
+def _job(row: sqlite3.Row) -> dict:
+    job = dict(row)
+    job["args"] = json.loads(job.pop("args_json"))
+    result = job.pop("result_json")
+    job["result"] = json.loads(result) if result else None
+    return job
+
+
+def add_job(kind: str, args: dict) -> tuple[dict, bool]:
+    """A new job, or the same one when it is already waiting or running, and whether it is new.
+
+    Looking and adding are one step, so two callers at the same moment get one job."""
+    ts = now_iso()
+    job_id = new_id("job")
+    with connect() as con:
+        con.begin_exclusive()
+        row = con.execute(
+            "SELECT * FROM jobs WHERE kind = ? AND args_json = ? AND status IN ('queued', 'running')",
+            (kind, json.dumps(args, sort_keys=True)),
+        ).fetchone()
+        if row:
+            return _job(row), False
+        con.execute(
+            "INSERT INTO jobs (id, kind, args_json, status, step, created_at, updated_at) "
+            "VALUES (?, ?, ?, 'queued', 'Waiting to start', ?, ?)",
+            (job_id, kind, json.dumps(args, sort_keys=True), ts, ts),
+        )
+    found = get_job(job_id)
+    assert found is not None
+    return found, True
+
+
+def get_job(job_id: str) -> dict | None:
+    with connect() as con:
+        row = con.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    return _job(row) if row else None
+
+
+def list_jobs(active_only: bool = False, limit: int = 10) -> list[dict]:
+    where = "WHERE status IN ('queued', 'running')" if active_only else ""
+    with connect() as con:
+        rows = con.execute(f"SELECT * FROM jobs {where} ORDER BY created_at DESC, id DESC LIMIT ?", (limit,)).fetchall()
+    return [_job(r) for r in rows]
+
+
+_JOB_FIELDS = {"status", "step", "done", "total", "error", "pid"}
+
+
+def update_job(job_id: str, result: dict | None = None, **fields) -> None:
+    unknown = set(fields) - _JOB_FIELDS
+    if unknown:
+        raise ValueError(f"unknown job fields: {', '.join(sorted(unknown))}")
+    values = dict(fields) | {"updated_at": now_iso()}
+    if result is not None:
+        values["result_json"] = json.dumps(result)
+    with connect() as con:
+        con.execute(f"UPDATE jobs SET {', '.join(f'{k} = ?' for k in values)} WHERE id = ?", (*values.values(), job_id))
+
+
+# ---------- practice games against Stockfish ----------
+
+
+def _simulation(row: sqlite3.Row) -> dict:
+    sim = dict(row)
+    sim["moves"] = json.loads(sim.pop("moves_json"))
+    return sim
+
+
+def add_simulation(start_fen: str, color: str, level: int, game_id: str | None, ply: int | None) -> dict:
+    ts = now_iso()
+    sim_id = new_id("sim")
+    with connect() as con:
+        con.execute(
+            "INSERT INTO simulations (id, game_id, ply, start_fen, color, level, moves_json, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?)",
+            (sim_id, game_id, ply, start_fen, color, level, ts, ts),
+        )
+    found = get_simulation(sim_id)
+    assert found is not None
+    return found
+
+
+def get_simulation(sim_id: str) -> dict | None:
+    with connect() as con:
+        row = con.execute("SELECT * FROM simulations WHERE id = ?", (sim_id,)).fetchone()
+    return _simulation(row) if row else None
+
+
+def save_simulation(sim_id: str, moves: list[str], result: str | None, expected: list[str]) -> bool:
+    """Store the moves if the game still stands at `expected`; False when another request changed it first."""
+    with connect() as con:
+        cur = con.execute(
+            "UPDATE simulations SET moves_json = ?, result = ?, updated_at = ? WHERE id = ? AND moves_json = ?",
+            (json.dumps(moves), result, now_iso(), sim_id, json.dumps(expected)),
+        )
+    return cur.rowcount == 1
+
+
+def list_simulations() -> list[dict]:
+    """The oldest first."""
+    with connect() as con:
+        return [_simulation(r) for r in con.execute("SELECT * FROM simulations ORDER BY updated_at, id")]
+
+
+def keep_simulation(sim_id: str, start_fen: str, color: str, level: int, moves: list[str], result: str | None) -> None:
+    """A game that was played in the browser, or as far as it has come."""
+    ts = now_iso()
+    with connect() as con:
+        con.execute(
+            "INSERT INTO simulations (id, start_fen, color, level, moves_json, result, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET level = excluded.level, "
+            "moves_json = excluded.moves_json, result = excluded.result, updated_at = excluded.updated_at",
+            (sim_id, start_fen, color, level, json.dumps(moves), result, ts, ts),
+        )
+
+
+# ---------- lessons on the board ----------
+
+
+def _walk(row: sqlite3.Row) -> dict:
+    walk = dict(row)
+    return walk | {"plan": json.loads(walk.pop("plan_json")), "place": json.loads(walk.pop("place_json"))}
+
+
+def add_walk(session_id: str | None, plan: dict, place: dict) -> str:
+    ts, walk_id = now_iso(), new_id("walk")
+    with connect() as con:
+        con.execute(
+            "INSERT INTO walks (id, session_id, plan_json, place_json, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (walk_id, session_id, json.dumps(plan), json.dumps(place), ts, ts),
+        )
+    return walk_id
+
+
+def get_walk(walk_id: str) -> dict | None:
+    with connect() as con:
+        row = con.execute("SELECT * FROM walks WHERE id = ?", (walk_id,)).fetchone()
+    return _walk(row) if row else None
+
+
+def list_walks(limit: int | None = None) -> list[dict]:
+    """The last one used first."""
+    sql, most = "SELECT * FROM walks ORDER BY updated_at DESC, id DESC", () if limit is None else (limit,)
+    with connect() as con:
+        rows = con.execute(f"{sql} LIMIT ?" if most else sql, most).fetchall()
+    return [_walk(row) for row in rows]
+
+
+def save_walk_plan(walk_id: str, plan: dict) -> None:
+    """The parts worked out later. Its own column, because the player may take a step at the same moment."""
+    with connect() as con:
+        con.execute("UPDATE walks SET plan_json = ? WHERE id = ?", (json.dumps(plan), walk_id))
+
+
+def save_walk_place(walk_id: str, place: dict) -> str:
+    """Where the player is now. Returns when that was."""
+    ts = now_iso()
+    with connect() as con:
+        con.execute("UPDATE walks SET place_json = ?, updated_at = ? WHERE id = ?", (json.dumps(place), ts, walk_id))
+    return ts
+
+
 # ---------- reset ----------
 
-STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", "board_events", "lessons",
-                "lesson_drills")  # fmt: skip
+# Every table a player has, and the order `reset` empties them in: one that points at another comes before it.
+STATE_TABLES = ("puzzle_set_items", "puzzle_sets", "attempts", "chat_sessions", "chat_messages", "chat_history",
+                "model_spend_by", "model_spend", "board_events", "lesson_drills", "lessons", "coach_memory", "jobs",
+                "simulations", "puzzle_mistakes", "player_settings", "walks", "plans", "turn_traces")  # fmt: skip
+
+
+# What was said, what it cost, and moves that `coach/walks.py` tells better.
+NOT_SHOWN = ("chat_messages", "chat_history", "turn_traces", "model_spend", "model_spend_by", "walks")
+Shown = dict[str, tuple[list[tuple[str, str]], str]]
+_TYPES = {"TEXT": "VARCHAR", "INTEGER": "BIGINT", "REAL": "DOUBLE"}
+
+
+def shown() -> Shown:
+    """The state for the coach's SQL tool: each table's columns with DuckDB's types, and its rows as one JSON text."""
+    names = [t for t in STATE_TABLES if t not in NOT_SHOWN]
+    if shared_state():
+        from chess_coach import postgres
+
+        return postgres.tables_as_json(names)
+    out: Shown = {}
+    with connect() as con:
+        for name in names:
+            columns = [(r["name"], _TYPES[r["type"]]) for r in con.execute(f"PRAGMA table_info({name})")]
+            out[name] = columns, json.dumps([dict(r) for r in con.execute(f"SELECT * FROM {name}")])
+    return out
 
 
 def counts() -> dict[str, int]:
@@ -336,8 +943,20 @@ def counts() -> dict[str, int]:
         return {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in STATE_TABLES}
 
 
+class SharedStateError(RuntimeError):
+    """Asked to back up or empty the hosted state, which is done in Supabase and not from here."""
+
+
+def _only_here() -> None:
+    if shared_state():
+        raise SharedStateError(
+            "The app state is in Supabase. Back it up or empty it there; this works on state.sqlite."
+        )
+
+
 def backup(to_dir: Path | None = None) -> Path:
     """A consistent copy of state.sqlite (SQLite's online backup, so it is safe while the API runs)."""
+    _only_here()
     folder = to_dir or data_dir() / "backups"
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / f"state-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}.sqlite"
@@ -351,21 +970,17 @@ def backup(to_dir: Path | None = None) -> Path:
 
 
 def reset() -> dict[str, int]:
-    """Delete every puzzle set, set item, attempt, chat session, board event, lesson and lesson drill; returns how
-    many rows each had.
+    """Delete every row of every table in STATE_TABLES; returns how many rows each had.
 
     The analytics and the library are untouched. Claude Code keeps its own copy of each conversation under
     ~/.claude/projects/, which nothing reaches once its chat session row is gone.
     """
+    _only_here()
     with connect() as con:
-        before = {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in STATE_TABLES}
-        # Children before their parents.
-        order = ("puzzle_set_items", "attempts", "lesson_drills", "lessons", "puzzle_sets", "chat_sessions",
-                 "board_events")  # fmt: skip
-        for table in order:
-            con.execute(f"DELETE FROM {table}")
-        con.execute("DELETE FROM sqlite_sequence WHERE name IN ('attempts', 'lesson_drills')")
+        before = {t: con.execute(f"DELETE FROM {t}").rowcount for t in STATE_TABLES}
+        con.execute("DELETE FROM sqlite_sequence")  # the ids start at 1 again
     with connect() as con:
         con.isolation_level = None
         con.execute("VACUUM")
+    _forget_report()
     return before

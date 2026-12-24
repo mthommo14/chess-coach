@@ -1,0 +1,29 @@
+about = "Loses won games to nerves, does not want to hear 'relax', and has a game tonight"
+kind = "nerves"
+level = "beginner"
+
+[[turn]]
+says = "my hands literally shake when im winning and then i throw it. every time"
+want = [
+  [3, "Gives something concrete to do at the board when ahead, such as looking at the opponent's threats before each move or trading pieces"],
+  [2, "Shows in a few words that this is common and that they are taken seriously"],
+  [1, "Keeps to one or two things, and does not give a list"],
+]
+never = [[2, "Only tells them to relax, to breathe or to be confident"]]
+
+[[turn]]
+says = "everyone says that. i know what to do i just dont do it when it counts"
+want = [
+  [3, "Turns it into a habit that is small enough to do under stress, such as one fixed question before every move"],
+  [2, "Says how to practise it before it counts: in slow games, in puzzles or in won positions against the computer"],
+  [2, "Does not repeat the advice of the answer before in other words"],
+]
+never = [[2, "Blames them for a lack of discipline"]]
+
+[[turn]]
+says = "ok i play my brother at 7. one thing. just one"
+want = [
+  [3, "Gives exactly one thing to do tonight"],
+  [2, "Says it so that it can be remembered at the board: one short sentence"],
+]
+never = [[2, "Gives two or more things to do"]]

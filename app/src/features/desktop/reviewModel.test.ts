@@ -1,0 +1,27 @@
+import type { ReviewMove } from '@/api/types';
+
+import { gradeName, gradeOf, isBad, isMarked } from './reviewModel';
+
+const move = (ply: number, by: 'you' | 'opponent', more: Partial<ReviewMove> = {}): ReviewMove => ({
+  ply, san: 'e4', uci: 'e2e4', fen_before: '', label: 'Best', by, eval_cp: 20, win: 52, best: null, clock_s: null, spent_s: null, puzzles: [],
+  mark: null, comment: '', best_comment: null, best_line: [], reply_line: [], stop: false, ...more,
+});
+const MOVES = [move(1, 'you', { mark: 'book' }), move(2, 'opponent', { label: 'Mistake', stop: true }), move(3, 'you', { stop: true })];
+
+test('a mark says more than the label', () => {
+  expect(MOVES.map(gradeOf)).toEqual(['book', 'mistake', 'best']);
+  expect(gradeOf({ label: 'Excellent', mark: 'brilliant' })).toBe('brilliant');
+});
+
+test('the list marks the stops, the slips and the brilliant moves', () => {
+  expect(MOVES.map(isMarked)).toEqual([false, true, true]);
+  expect(isMarked({ label: 'Best', mark: 'brilliant', stop: false })).toBe(true);
+  expect(isMarked({ label: 'Inaccuracy', mark: null, stop: false })).toBe(true);
+});
+
+test('a mate missed or allowed is a grade of its own, and gave something away', () => {
+  expect(gradeName(gradeOf({ label: 'Good', mark: 'missed_mate' }))).toBe('Missed mate');
+  expect(isMarked({ label: 'Good', mark: 'allowed_mate', stop: false })).toBe(true);
+  expect((['missed_mate', 'inaccuracy', 'blunder'] as const).every(isBad)).toBe(true);
+  expect((['book', 'good', 'brilliant'] as const).some(isBad)).toBe(false);
+});

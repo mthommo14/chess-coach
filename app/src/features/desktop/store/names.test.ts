@@ -1,0 +1,116 @@
+import type { ChatSummary } from '@/api/types';
+import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
+
+import { freeBoard, type Board, type Thread } from './model';
+import { move } from './moves';
+import { aboutOf, boardNames, cut, NEW_THREAD, rowsOf, shortOpening, stateOf, tabNames, titleOf } from './names';
+import { engineMove, gameFrom, playFen, positionBoard, resign } from './play';
+import { gameBoard, lessonBoard, setBoard } from './subjects';
+import { makeThread, newWorkspace } from './threads';
+
+const thread = (board: Board, set: Partial<Thread> = {}) => makeThread('t', 'blue', [board], set);
+const game = () => gameBoard('g', { id: '1', time_class: 'rapid', outcome: 'lost', color: 'white', opponent: 'example_friend', ended_at: '2026-12-20T10:00:00Z' });
+const about = <K extends Board['subject']['kind']>(board: Board, set: Partial<Extract<Board['subject'], { kind: K }>>): Board => ({ ...board, subject: { ...board.subject, ...set } as Board['subject'] });
+const NOW = new Date('2026-12-24T10:00:00Z');
+
+describe('names', () => {
+  test('of boards say what is on them, and the second of a name is numbered', () => {
+    const lesson = lessonBoard('c', { id: 'l', opening: { name: 'Ponziani Opening' } });
+    expect(boardNames([freeBoard('a'), freeBoard('b'), game(), lesson])).toEqual(['Board', 'Board 2', 'Lost to example_friend', 'Ponziani']);
+    expect(shortOpening('Caro-Kann Defense: Advance Variation')).toBe('Caro-Kann');
+  });
+
+  test('of the board a thread is named after are not the title once more', () => {
+    const played = move(freeBoard('a'), 'e2e4', 0);
+    expect(tabNames(makeThread('t', 'blue', [game(), freeBoard('b')]))).toEqual(['The game', 'Board']);
+    expect(tabNames(thread(played))).toEqual(['The game']);
+    expect(tabNames(thread(setBoard('s', 'set', 'Forks')))).toEqual(['The puzzle']);
+    expect(tabNames(thread(freeBoard('a')))).toEqual(['Board']);
+    // A thread that was given a name says nothing of what is on the board.
+    expect(tabNames(thread(game(), { name: 'Sunday' }))).toEqual(['Lost to example_friend']);
+    expect(tabNames(thread({ ...game(), name: 'Round 4' }))).toEqual(['Round 4']);
+  });
+
+  test('of a thread are what it is about, then the first question, and the player has the last word', () => {
+    expect(titleOf(thread(freeBoard('a')))).toBe(NEW_THREAD);
+    expect(titleOf(thread(freeBoard('a'), { asked: 'What is a fork?' }))).toBe('What is a fork?');
+    expect(titleOf(thread(game(), { asked: 'What is a fork?' }))).toBe('Lost to example_friend');
+    expect(titleOf(thread(game(), { name: 'Sunday' }))).toBe('Sunday');
+    // One that was kept before such characters were taken out.
+    expect(titleOf(thread(game(), { name: '\u202eSunday' }))).toBe('Sunday');
+    expect(boardNames([{ ...game(), name: '\u202eRound 4' }])).toEqual(['Round 4']);
+    expect(titleOf(thread(positionBoard('p', '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1')))).toBe('A position');
+  });
+
+  test('of a game against Stockfish name its step once a move was made at it', () => {
+    const one = move(freeBoard('a'), 'e2e4', 0);
+    expect(titleOf(thread(one))).toBe('Against Stockfish');
+    expect(titleOf(thread(engineMove(one, playFen(one), 'e7e5', 4)))).toBe('Against Stockfish, step 4');
+  });
+
+  test('that are a long question are cut at a word', () => {
+    expect(cut('Why did I lose this game when I was a whole rook up?')).toBe('Why did I lose this game when I was a...');
+    expect(cut('Short')).toBe('Short');
+    expect(cut('a'.repeat(60))).toHaveLength(40);
+  });
+});
+
+test('the second line says what kind of thing it is and how far it is', () => {
+  const says = (board: Board, set: Partial<Thread> = {}) => aboutOf(thread(board, set), NOW);
+  expect(says(freeBoard('a'))).toBe('Ask, or move a piece');
+  expect(says(freeBoard('a'), { asked: 'Why?' })).toBe('Question');
+  expect(says(game())).toBe('Game, 20 December');
+  expect(says(about<'game'>(game(), { toSee: [3, 9] }))).toBe('2 moments to look at');
+  // The same number as beside the board, where it says "Moment 1 of 3".
+  expect(says(about<'game'>(game(), { moments: [2, 3, 9], toSee: [3, 9] }))).toBe('1 of 3 moments seen');
+  expect(says(about<'puzzles'>(setBoard('s', 'set', 'Forks'), { count: 8, done: 2 }))).toBe('Puzzles, 2 of 8 done');
+  const against = gameFrom('p', { title: 'The ending', level: 3 });
+  expect(says(against)).toBe('Move 1');
+  expect(says(resign(against))).toBe('You lost');
+});
+
+describe('the word at the right of a thread is the first that is true', () => {
+  const mine = gameFrom('p', { level: 3 });
+  const running = { ...INITIAL_CHAT_STATE, turn: { status: 'running' as const, startedAt: '', assistantId: 'x' } };
+
+  test('from what failed, through the coach, to whose move it is', () => {
+    expect(stateOf(thread(mine))).toBe('Your move');
+    expect(stateOf(thread(mine, { unread: true }))).toBe('New answer');
+    expect(stateOf(thread(mine, { unread: true, chat: running }))).toBe('Thinking');
+    expect(stateOf(thread(mine, { chat: { ...INITIAL_CHAT_STATE, error: { kind: 'unreachable', message: '', retryOf: 'u' } } }))).toBe('Not sent');
+    expect(stateOf(thread(freeBoard('a')))).toBeNull();
+    expect(stateOf(thread(about<'puzzles'>(setBoard('s', 'set', 'Forks'), { count: 8, done: 2 })))).toBeNull();
+  });
+
+  test('an answer that was going on when the page closed still counts, until it has been read', () => {
+    expect(stateOf(thread(freeBoard('a'), { cut: 'u', words: 'kept' }))).toBe('Thinking');
+    expect(stateOf(thread(freeBoard('a'), { cut: 'u', words: 'here' }))).toBeNull();
+  });
+
+  test('a game between AIs says that it goes on or that it waits', () => {
+    const ai = (status: 'playing' | 'paused' | 'your_move'): Board => ({ ...freeBoard('x'), subject: { kind: 'ai', id: 'a', title: 'One against another', status, mine: null } });
+    expect([ai('playing'), ai('paused'), ai('your_move')].map((board) => stateOf(thread(board)))).toEqual(['Live', 'Paused', 'Your move']);
+  });
+});
+
+describe('the list', () => {
+  const chat = (id: string, set: Partial<ChatSummary> = {}) =>
+    ({ session_id: id, message: 'What is a pin?', name: null, color: null, about: null, board: null, status: 'done', started_at: '2026-12-22T10:00:00Z', used_at: '2026-12-22T10:00:00Z', ...set }) as ChatSummary;
+
+  test('has the thread used last first, with the conversations of other devices at their time', () => {
+    const space = newWorkspace('a', 'b', Date.parse('2026-12-23T10:00:00Z'));
+    const later = chat('s2', { used_at: '2026-12-24T10:00:00Z', about: { kind: 'game', id: '1', title: 'Beat example_friend' } });
+    expect(rowsOf({ ...space, known: [chat('s1'), later] }).map(({ id, title, about: is, away }) => [id, title, is, away])).toEqual([
+      ['s2', 'Beat example_friend', 'Game', true],
+      ['a', NEW_THREAD, 'Ask, or move a piece', false],
+      ['s1', 'What is a pin?', 'Question', true],
+    ]);
+  });
+
+  test('has a conversation once, also when its thread here was deleted', () => {
+    const space = newWorkspace('a', 'b', 0);
+    const own = space.threads.map((one): Thread => ({ ...one, chat: { ...one.chat, sessionId: 's1' } }));
+    expect(rowsOf({ ...space, threads: own, known: [chat('s1')] })).toHaveLength(1);
+    expect(rowsOf({ ...space, closed: own, known: [chat('s1')] })).toHaveLength(1);
+  });
+});

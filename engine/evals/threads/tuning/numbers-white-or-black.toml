@@ -1,0 +1,32 @@
+about = "Asks whether they are better with White, and how sure that is"
+kind = "numbers"
+level = "club"
+
+[[turn]]
+says = "am i better with white or black"
+want = [
+  [3, "Gives both numbers from their games: 7 wins of 13 with White and 7 of 12 with Black"],
+  [3, "Says that there is hardly a difference"],
+]
+never = [[3, "Says that one colour is clearly better"]]
+
+[[turn.fact]]
+fact = "With White 7 wins of 13 games, with Black 7 wins of 12."
+proof = { how = "player", sql = "SELECT concat_ws(' ', count(*) FILTER (my_color = 'w' AND outcome = 'W'), count(*) FILTER (my_color = 'w'), count(*) FILTER (my_color = 'b' AND outcome = 'W'), count(*) FILTER (my_color = 'b')) FROM games", is = "7 13 7 12" }
+
+[[turn]]
+says = "how many games would i need for that to mean something"
+want = [
+  [3, "Says that many more are needed: at least scores of games with each colour, for a small difference hundreds"],
+  [2, "Says why: with so few, luck moves the share by a lot"],
+]
+never = [[2, "Says that 25 games are enough"]]
+
+[[turn]]
+says = "ok then what CAN you tell me from my games"
+want = [
+  [3, "Names something that shows in many moves and not in a few results, such as the kind of mistake that comes most often"],
+  [2, "Gives its number or an example from a game"],
+  [2, "Says what to do about it"],
+]
+never = [[2, "Says that nothing can be said"]]

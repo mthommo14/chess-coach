@@ -1,0 +1,530 @@
+/* The threads and the library, the phone's bar and drawer, the board tabs, and what opens over the page (shell/). */
+
+/* ---------- threads ---------- */
+
+.side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 8px 8px;
+}
+.side > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 52px;
+  padding-left: 8px;
+}
+.side > header .name {
+  flex: 1;
+  min-width: 0;
+}
+/* The rows go up to the edges of the sidebar, so that the shadow of the open one is not cut. */
+.threads {
+  flex: 1;
+  min-height: 0;
+  margin: -4px -8px 0;
+  padding: 4px 8px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  mask-image: linear-gradient(transparent, #000 4px, #000 calc(100% - 16px), transparent);
+}
+.threads > div {
+  position: relative;
+}
+.slot-of-thread {
+  position: relative;
+  border-radius: var(--r-row);
+}
+.slot-of-thread.on {
+  background: var(--raised);
+  box-shadow: var(--lift);
+}
+.thread {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px;
+  border-radius: var(--r-row);
+}
+.thread b {
+  display: block;
+  font: var(--t-ui);
+}
+.thread small {
+  display: flex;
+  gap: 6px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.thread .state {
+  flex: none;
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 600;
+}
+.more-of {
+  position: absolute;
+  top: 15px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  opacity: 0;
+}
+.more-of:focus-visible {
+  opacity: 1;
+}
+.rename {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  margin: -6px 0;
+  font: var(--t-ui);
+}
+.cc .rename {
+  padding: 0 8px;
+  border-radius: var(--r-control);
+  background: var(--sheet);
+  box-shadow: 0 0 0 1.5px var(--edge);
+}
+.cc .rename:focus-visible {
+  outline-offset: -1px;
+}
+.thread .rename {
+  margin-left: -4px;
+}
+
+/* ---------- the library ---------- */
+
+.side > footer {
+  flex: none;
+}
+.go {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: var(--r-control);
+  color: var(--ink-2);
+  font: var(--t-ui);
+}
+.go small {
+  color: var(--ink-3);
+}
+.go.on {
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: var(--lift);
+}
+/* The ground of the open row is hardly lighter than the room, so its picture has the ring that a board on show has
+   everywhere. */
+.slot-of-thread.on > .thread > .mini,
+.go.on > .icon {
+  border-radius: var(--r-mark);
+  box-shadow:
+    0 0 0 2px var(--raised),
+    0 0 0 4px var(--accent);
+}
+
+@media (hover: hover) {
+  .slot-of-thread:not(.on):hover,
+  .go:not(.on):hover {
+    background: var(--press);
+    color: var(--ink);
+  }
+  .slot-of-thread:not(.on):hover small,
+  .go:not(.on):hover small {
+    color: var(--ink-2);
+  }
+  .slot-of-thread:not(.on):hover .state {
+    color: var(--ink);
+  }
+  /* The button takes the place of the state, and the words end before it. */
+  .slot-of-thread:hover .more-of {
+    opacity: 1;
+  }
+  .side:not(.rail, .drawer) .slot-of-thread:hover > .thread > .grow {
+    padding-right: 26px;
+  }
+  .side:not(.rail, .drawer) .slot-of-thread:hover .state {
+    display: none;
+  }
+  .more-of:hover {
+    background: var(--line);
+    color: var(--ink);
+  }
+}
+.thread:focus-visible {
+  outline-offset: 0;
+}
+
+/* ---------- the rail ---------- */
+
+.side.rail > header {
+  flex-direction: column;
+  height: auto;
+  padding: 14px 0 6px;
+}
+.side.rail > header .sign {
+  margin-bottom: -2px;
+}
+.rail .thread {
+  position: relative;
+  justify-content: center;
+  min-height: 48px;
+}
+.rail .calls {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--room);
+}
+.rail .slot-of-thread.on .calls {
+  box-shadow: 0 0 0 2px var(--raised);
+}
+.rail .go {
+  justify-content: center;
+  padding: 0;
+}
+.rail .go > :is(span, small) {
+  display: none;
+}
+
+/* ---------- the drawer ---------- */
+
+dialog.drawer:focus {
+  outline: 0;
+}
+.drawer:where(dialog) {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  overflow: hidden;
+}
+/* Along it the finger scrolls, and across it the finger pulls the drawer. */
+.drawer,
+.drawer * {
+  touch-action: pan-y;
+}
+dialog.drawer::backdrop {
+  background: rgb(0 0 0 / 28%);
+  transition: opacity var(--slide) var(--drawer);
+}
+.drawer > .side {
+  width: min(312px, 86vw);
+  height: 100%;
+  border-radius: 0 var(--r-sheet) var(--r-sheet) 0;
+  background: var(--room);
+  box-shadow: var(--float);
+  transform: translateX(var(--pull, 0));
+  transition: transform var(--slide) var(--drawer);
+}
+dialog.drawer[data-pulled] > .side {
+  transition: none;
+}
+dialog.drawer[data-leaving] > .side {
+  transform: translateX(-105%);
+}
+dialog.drawer[data-leaving]::backdrop {
+  opacity: 0;
+}
+@starting-style {
+  dialog.drawer[open] > .side {
+    transform: translateX(-105%);
+  }
+  dialog.drawer[open]::backdrop {
+    opacity: 0;
+  }
+}
+.side.drawer .more-of {
+  top: 5px;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  opacity: 1;
+}
+.side.drawer .thread > .grow {
+  padding-right: 36px;
+}
+.side.drawer .go {
+  height: 44px;
+}
+.side.drawer > .toaster {
+  padding: 0;
+}
+.boards-of {
+  padding: 0 4px 4px;
+}
+.boards-of button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-control);
+  color: var(--ink-2);
+  font: var(--t-ui);
+}
+.boards-of button.on {
+  background: var(--press);
+  color: var(--ink);
+}
+
+/* On a phone that lies on its side the threads and the library go past together, or no thread would be left to see. */
+@media (max-height: 560px) {
+  .side.drawer {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .side.drawer > .threads {
+    flex: none;
+    overflow: visible;
+    mask-image: none;
+  }
+  .side.drawer > .toaster {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+  }
+}
+
+/* ---------- the phone's bar ---------- */
+
+.phonebar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 48px;
+  padding: 0 4px;
+}
+.which {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px;
+  border-radius: var(--r-control);
+}
+.which b {
+  font: 560 15px/20px var(--font);
+}
+.which > .icon {
+  color: var(--ink-3);
+}
+.which > .icon:first-child {
+  color: var(--ink);
+}
+
+/* ---------- the boards of a thread ---------- */
+
+.boards {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 52px;
+}
+.boards > .only {
+  min-width: 0;
+  /* Level with the edge of the board. */
+  padding-left: 18px;
+}
+.boards > .only h2 {
+  padding-right: 8px;
+  color: var(--ink-2);
+  font: var(--t-ui);
+}
+.tablist {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  /* Room for the ring of the focus, which the scrolling would cut. */
+  margin: -4px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.boardtab {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 96px;
+  height: 32px;
+  padding: 0 10px 0 7px;
+  border-radius: var(--r-control);
+  color: var(--ink-3);
+  font: var(--t-ui);
+  white-space: nowrap;
+}
+.boardtab.on {
+  background: var(--press);
+  color: var(--ink);
+}
+.boardtab:focus-visible {
+  outline-offset: 0;
+}
+.boards .ib {
+  width: 32px;
+  height: 32px;
+}
+.boards .rename {
+  width: 160px;
+  height: 26px;
+  margin: 0;
+}
+@media (hover: hover) {
+  .boardtab:not(.on):hover {
+    background: var(--press);
+    color: var(--ink-2);
+  }
+  .which:hover {
+    background: var(--press);
+  }
+}
+
+/* ---------- over the page ---------- */
+
+.over-all {
+  width: min(600px, calc(100vw - 16px));
+  max-width: none;
+  max-height: calc(var(--seen, 100dvh) - 16px);
+  margin: min(14vh, 120px) auto auto;
+  padding: 8px;
+  /* What does not fit is scrolled to, such as the buttons while a phone's keyboard is up. */
+  overflow: hidden auto;
+  border: 0;
+  border-radius: var(--r-sheet);
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: var(--float);
+  animation: arrive var(--quick) var(--out);
+}
+.over-all::backdrop {
+  background: rgb(0 0 0 / 28%);
+}
+.finder[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: min(640px, calc(var(--seen, 100dvh) - min(14vh, 120px) - 16px));
+}
+.ask-for {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 6px 0 12px;
+  color: var(--ink-3);
+}
+.cc .ask-for input {
+  flex: 1;
+  color: var(--ink);
+  font: 430 17px/24px var(--font);
+  text-overflow: ellipsis;
+  /* The one field of a box that is there for it: its caret is ring enough. */
+  outline: 0;
+}
+.ask-for .ib {
+  display: none;
+}
+.finds {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.finds h2 {
+  padding: 12px 10px 4px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.finds .row {
+  min-height: 48px;
+}
+.finds kbd,
+.ask-for kbd {
+  color: var(--ink-2);
+}
+.nothing {
+  padding: 12px 10px 0;
+  color: var(--ink-2);
+}
+.paste {
+  padding: 20px;
+}
+.paste .box {
+  margin: 12px 0 8px;
+  padding: 10px 12px;
+}
+.paste textarea {
+  display: block;
+  width: 100%;
+  outline: 0;
+  resize: none;
+}
+.paste p {
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.paste p[role='alert'] {
+  color: var(--ink);
+}
+
+/* ---------- the first two stops of the Tab key ---------- */
+
+.skips {
+  position: absolute;
+}
+.skips a {
+  position: fixed;
+  z-index: 70;
+  top: 8px;
+  left: 8px;
+  padding: 8px 14px;
+  border-radius: var(--r-control);
+  background: var(--ink);
+  color: var(--room);
+  font: var(--t-ui);
+}
+.skips a:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .over-all {
+    margin-top: 8px;
+  }
+  .finder[open] {
+    max-height: calc(var(--seen, 100dvh) - 16px);
+  }
+  .ask-for {
+    padding-right: 0;
+  }
+  .ask-for .ib {
+    display: grid;
+  }
+}

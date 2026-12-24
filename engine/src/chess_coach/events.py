@@ -5,15 +5,16 @@
 - Positions that were already decided are skipped: his win chance before the move under 15, or still over 85 after.
 """
 
+from __future__ import annotations
+
 import re
 
 import chess
-import polars as pl
 
-from chess_coach import db, tagger
+from chess_coach import db, exchange, tagger
 from chess_coach.analyse import write_parquet
-from chess_coach.config import games_parquet, moves_parquet, parquet_dir
-from chess_coach.schemas import EVENTS
+from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir
+from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import MATE_CP
 
 MISSED_PREV_LOSS = 0.10
@@ -30,7 +31,9 @@ MATE_THRESHOLD = MATE_CP - 1000  # centipawn scores at or beyond this are forced
 THEME_PLIES = 3  # plies of a non-mating engine line given to the tagger: move, reply, follow-up
 PIECE_NAMES = {chess.PAWN: "pawn", chess.KNIGHT: "knight", chess.BISHOP: "bishop", chess.ROOK: "rook",
                chess.QUEEN: "queen", chess.KING: "king"}  # fmt: skip
-VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 99}
+EXCHANGE_VALUES = exchange.VALUES
+_exchange_gain = exchange.gain  # the coach's modules still ask for it by this name
+VALUES = EXCHANGE_VALUES | {chess.KING: 99}  # where the king counts as worth more than anything
 _FAMILY_END = re.compile(r"^(.*?\b(?:Opening|Defense|Game|Gambit|Countergambit|Attack|System))\b")
 EVAL_TAGS = frozenset({"equality", "advantage", "crushing"})  # restate the size of the swing, not a pattern
 
@@ -49,8 +52,14 @@ def event_kind(prev_loss: float | None, loss: float, win_before: float, win_afte
     return None
 
 
-def phase(move_no: int, non_pawn: int) -> str:
-    if move_no <= OPENING_MOVES:
+def is_set_up(rows: list[dict]) -> bool:
+    """Whether the game with these moves began from another position than the usual one."""
+    return rows[0]["fen_before"].split()[:3] != chess.STARTING_FEN.split()[:3]
+
+
+def phase(move_no: int, non_pawn: int, set_up: bool = False) -> str:
+    """The part of the game. One from a set-up position has no opening, whatever the number of its moves."""
+    if move_no <= OPENING_MOVES and not set_up:
         return "opening"
     if non_pawn <= ENDGAME_NON_PAWN:
         return "endgame"
@@ -94,31 +103,6 @@ def move_traits(board: chess.Board, move: chess.Move) -> dict:
     return {"capture": capture, "check": check, "quiet": not capture and not check and move.promotion is None}
 
 
-EXCHANGE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
-
-
-def _attacker_order(board: chess.Board, move: chess.Move) -> int:
-    """Least valuable attacker first; the king captures last."""
-    piece = board.piece_at(move.from_square)
-    return 100 if piece is None or piece.piece_type == chess.KING else EXCHANGE_VALUES[piece.piece_type]
-
-
-def _exchange_gain(board: chess.Board, square: chess.Square) -> int:
-    """Material the side to move can win by capturing on `square`, each side free to stop (static exchange)."""
-    captures = [m for m in board.legal_moves if m.to_square == square and board.is_capture(m)]
-    if not captures:
-        return 0
-    move = min(captures, key=lambda m: (_attacker_order(board, m), m.uci()))
-    target = board.piece_at(square)
-    taken = EXCHANGE_VALUES[target.piece_type] if target else 0
-    promoted = EXCHANGE_VALUES[move.promotion] - 1 if move.promotion else 0
-    board.push(move)
-    try:
-        return max(0, taken + promoted - _exchange_gain(board, square))
-    finally:
-        board.pop()
-
-
 def exchange_balance(board_before: chess.Board, my_move: chess.Move, reply: chess.Move) -> int:
     """His material balance on the destination square: what his move captured (plus any promotion gain) minus what
     the opponent wins there, starting with the engine's capturing reply and then trading optimally."""
@@ -135,7 +119,7 @@ def exchange_balance(board_before: chess.Board, my_move: chess.Move, reply: ches
     target = after.piece_at(square)
     lost = EXCHANGE_VALUES[target.piece_type] if target else 0
     after.push(reply)
-    opponent_gain = lost - _exchange_gain(after, square)
+    opponent_gain = lost - exchange.gain(after, square)
     return gained - opponent_gain
 
 
@@ -180,8 +164,10 @@ def line_ucis(fen: str, san_line: str | None) -> list[str]:
         return []
     board = chess.Board(fen)
     out = []
-    for san in san_line.split():
-        if san[0].isdigit():  # move numbers such as "12." or "12..."
+    for word in san_line.split():
+        # A move number stands alone ("12.") or is joined to Black's first move ("12...Qg5").
+        san = re.sub(r"^\d+\.+", "", word)
+        if not san:
             continue
         try:
             move = board.parse_san(san)
@@ -219,7 +205,7 @@ def features(row: dict) -> list[str]:
 # ---------- the step ----------
 
 
-def build_event(game: dict, prev: dict | None, row: dict, nxt: dict | None) -> dict | None:
+def build_event(game: dict, prev: dict | None, row: dict, nxt: dict | None, set_up: bool = False) -> dict | None:
     kind = event_kind(prev["loss"] if prev else None, row["loss"], row["mover_win_before"], row["mover_win_after"])
     if kind is None:
         return None
@@ -282,7 +268,7 @@ def build_event(game: dict, prev: dict | None, row: dict, nxt: dict | None) -> d
         "prev_loss": prev["loss"] if prev else None,
         "clock_s": row["clock_s"],
         "spent_s": row["spent_s"],
-        "phase": phase(row["move_no"], row["non_pawn"]),
+        "phase": phase(row["move_no"], row["non_pawn"], set_up),
         "clock_band": clock_band(row["clock_s"]),
         "spent_band": spent_band(row["spent_s"]),
         "standing": standing(row["mover_win_before"]),
@@ -316,19 +302,20 @@ def compute(moves: pl.DataFrame, games: pl.DataFrame) -> pl.DataFrame:
         if game is None:
             continue
         rs = rows.to_dicts()
+        set_up = is_set_up(rs)
         for i, row in enumerate(rs):
             if not row["mine"]:
                 continue
             prev = rs[i - 1] if i > 0 and rs[i - 1]["ply"] == row["ply"] - 1 else None
             nxt = rs[i + 1] if i + 1 < len(rs) and rs[i + 1]["ply"] == row["ply"] + 1 else None
-            ev = build_event(game, prev, row, nxt)
+            ev = build_event(game, prev, row, nxt, set_up)
             if ev:
                 out.append(ev)
-    return pl.DataFrame(out, schema=EVENTS).sort("end_time", "ply")
+    return pl.DataFrame(out, schema=schemas.EVENTS).sort("end_time", "ply")
 
 
 def run() -> pl.DataFrame:
-    games = pl.read_parquet(games_parquet())
+    games = pl.read_parquet(games_parquet()).filter(pl.col("rules") != STUDY)
     moves = pl.read_parquet(moves_parquet())
     events = compute(moves, games)
     parquet_dir().mkdir(parents=True, exist_ok=True)

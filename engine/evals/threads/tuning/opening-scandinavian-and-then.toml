@@ -1,0 +1,39 @@
+about = "Knows the first moves of the Scandinavian by heart and wants to know how it goes on"
+kind = "opening"
+level = "beginner"
+
+[[turn]]
+says = "ok so these are the moves i know. how does it go on"
+board = { moves = "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6", side = "black" }
+want = [
+  [3, "Gives a natural next move for White, such as the knight to f3 or the bishop to d2 or c4"],
+  [3, "Gives a good answer for Black, such as the bishop to f5 or g4, or the pawn to c6"],
+  [2, "Shows the moves on the board"],
+  [1, "Says what one of the moves is for"],
+]
+never = [[2, "Starts the opening again from the first move"]]
+
+[[turn.fact]]
+fact = "After 5.Nf3 the moves Bf5, Bg4 and c6 are all within 5 points of win chance of the best move."
+proof = { how = "stockfish", moves = "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3", depth = 16, holds = "win() - win('Bf5') < 5 and win() - win('Bg4') < 5 and win() - win('c6') < 5" }
+
+[[turn]]
+says = "and after that"
+want = [
+  [3, "Goes on from where the last answer ended, and does not repeat it"],
+  [2, "Says what Black still has to do: bring out the bishops and castle, or the pawns to c6 and e6"],
+  [2, "Shows the moves on the board"],
+]
+never = [[2, "Gives a move that cannot be played there"]]
+
+[[turn]]
+says = "why does my queen stand on a5 anyway, looks weird"
+want = [
+  [3, "Says that the knight on c3 attacked it on d5, so it had to move"],
+  [2, "Says what it does on a5: it is safe there, or it looks at the knight on c3 along the diagonal to the king"],
+]
+never = [[2, "Says that Qa5 is a mistake"]]
+
+[[turn.fact]]
+fact = "3...Qa5 is within 5 points of win chance of Black's best move after 3.Nc3, which attacks the queen on d5."
+proof = { how = "stockfish", moves = "e4 d5 exd5 Qxd5 Nc3", depth = 16, holds = "win() - win('Qa5') < 5 and chess.D5 in b.attacks(chess.C3)" }

@@ -75,7 +75,7 @@ def test_profile(client):
         "10 puzzles on my biggest weakness",
         "10 puzzles from my King's Pawn games",
         "Why do I keep losing endgames?",  # cluster 2's top feature is the endgame
-        "How did my last 20 games go?",
+        "How have my recent games gone?",
     ]
 
 
@@ -103,7 +103,10 @@ def test_puzzle_sets_list_and_get(client):
     second = _make_set(ids)
     sets = client.get("/api/puzzle-sets").json()["sets"]
     assert [s["id"] for s in sets] == [second["id"], first["id"]]  # newest first
-    assert set(sets[0]) == {"id", "title", "rationale", "created_at", "count", "attempted", "solved_first_try"}
+    assert set(sets[0]) == {
+        "id", "title", "rationale", "created_at", "count", "attempted", "solved_first_try", "first_fen", "orientation",
+        "endless",
+    }  # fmt: skip
     got = client.get(f"/api/puzzle-sets/{second['id']}").json()
     assert got["count"] == 5 and [p["id"] for p in got["puzzles"]] == ids
     for p in got["puzzles"]:
@@ -145,6 +148,14 @@ def test_attempts(client):
     assert len(state.attempts()) == 3
 
 
+def test_an_attempt_that_is_sent_again_counts_once(client):
+    """The app sends it again when the answer to the first try got lost on the way."""
+    for body in (ATTEMPT | {"id": "att_1"}, ATTEMPT | {"id": "att_1"}, ATTEMPT | {"id": "att_2"}, ATTEMPT, ATTEMPT):
+        assert client.post("/api/attempts", json=body).json() == {"ok": True}
+    assert len(state.attempts()) == 4  # an app from before there were ids sends none
+    _error(client.post("/api/attempts", json=ATTEMPT | {"id": ""}), 400, "bad_request")
+
+
 @pytest.mark.parametrize(
     "body",
     [
@@ -159,6 +170,16 @@ def test_attempts(client):
 )
 def test_attempts_bad_input(client, body):
     _error(client.post("/api/attempts", json=body), 400, "bad_request")
+
+
+def test_a_drill_that_is_sent_again_counts_once(client):
+    lesson = {"title": "T", "opening": {"name": "Italian Game", "eco": "C50"}, "side": "white", "intro": "i",
+              "lines": [{"id": "l1", "name": "n", "moves": []}], "links": []}  # fmt: skip
+    state.create_lesson("les_1", lesson, None, None)
+    drill = {"lesson_id": "les_1", "line_id": "l1", "mistakes": 1, "completed": True}
+    for body in (drill | {"id": "att_1"}, drill | {"id": "att_1"}, drill | {"id": "att_2"}, drill):
+        assert client.post("/api/lesson-progress", json=body).json() == {"ok": True}
+    assert len(state.lesson_drills()) == 3
 
 
 def test_attempts_not_json(client):

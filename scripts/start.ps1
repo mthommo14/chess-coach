@@ -1,22 +1,32 @@
 <#
 .SYNOPSIS
-Starts the Chess Coach backend and the Expo dev server in the background, for Expo Go on the phone.
+Starts Chess Coach in the background: for Expo Go on the phone, or with -Browser only for a browser on this PC.
 
 .DESCRIPTION
-Both keep running after this window closes. Logs, process ids and the QR code go to logs\.
-Running it again while both are healthy changes nothing. scripts\stop.ps1 stops both.
+For the phone it starts the backend and the Expo dev server. Everything it starts keeps running after this
+window closes. Logs, process ids and the QR code go to logs\.
+Running it again while it is healthy changes nothing. scripts\stop.ps1 stops all of it.
+
+.PARAMETER Browser
+Start only the backend, which serves the web app at http://localhost:8000 to this PC and to nothing else.
+The web app is built first when it has changed. No Expo dev server, no address on the network, no firewall rule.
 
 .PARAMETER Tunnel
 Serve the app through Expo's tunnel instead of the home network, for when the phone cannot reach
 this PC directly. Needs an Expo access token in EXPO_TOKEN, or a one-off `npx expo login`.
 #>
-param([switch]$Tunnel)
+[CmdletBinding(DefaultParameterSetName = 'Phone')]
+param(
+    [Parameter(ParameterSetName = 'Browser')][switch]$Browser,
+    [Parameter(ParameterSetName = 'Phone')][switch]$Tunnel
+)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
 
 $Mode = 'lan'
 if ($Tunnel) { $Mode = 'tunnel' }
+if ($Browser) { $Mode = 'browser' }
 
 function Write-Step([string]$Text) { Write-Host "- $Text" }
 function Write-Problem([string]$Text) { Write-Host $Text -ForegroundColor Yellow }
@@ -48,23 +58,31 @@ $Node = Get-ToolPath 'node' 'Install Node.js 24 and open a new PowerShell window
 
 $AppDir = Join-Path $Root 'app'
 $EngineDir = Join-Path $Root 'engine'
-if (-not (Test-Path (Join-Path $AppDir 'node_modules\expo\bin\cli'))) {
+
+# True when the web app was never built, or something it is made from changed after the last build.
+function Test-WebAppStale {
+    $page = Join-Path $AppDir 'dist\index.html'
+    if (-not (Test-Path $page)) { return $true }
+    $built = (Get-Item $page).LastWriteTimeUtc
+    $sources = @('src', 'public', 'assets', 'package.json') | ForEach-Object { Join-Path $AppDir $_ }
+    $newer = Get-ChildItem -Path $sources -Recurse -File | Where-Object { $_.LastWriteTimeUtc -gt $built } | Select-Object -First 1
+    return $null -ne $newer
+}
+
+$Build = $Mode -eq 'browser' -and (Test-WebAppStale)
+if (($Mode -ne 'browser' -or $Build) -and -not (Test-Path (Join-Path $AppDir 'node_modules\expo\bin\cli'))) {
     Stop-WithError "The app's packages are missing. Run 'npm ci' in $AppDir, then start again."
 }
 if (-not (Test-Path (Join-Path $EngineDir 'node_modules\stockfish'))) {
     Stop-WithError "The engine's Stockfish package is missing. Run 'npm ci' in $EngineDir, then start again."
-}
-$dataDir = Join-Path $EngineDir 'data'
-if ($env:CHESS_COACH_DATA_DIR) { $dataDir = $env:CHESS_COACH_DATA_DIR }
-if (-not (Test-Path (Join-Path $dataDir 'coach.duckdb'))) {
-    Stop-WithError "There is no analysed data in $dataDir yet. Run 'uv run chess-coach refresh' in $EngineDir first."
 }
 
 New-Item -ItemType Directory -Force -Path $Logs, $LocalDir | Out-Null
 
 # ----- the access token -----
 
-if (-not (Test-Path $TokenFile)) {
+# In a browser the page and the API come from the same address on this PC, so no token is used.
+if ($Mode -ne 'browser' -and -not (Test-Path $TokenFile)) {
     $bytes = New-Object byte[] 32
     [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
     $token = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
@@ -99,8 +117,9 @@ if ($Mode -eq 'tunnel') {
 
 # ----- the address the phone will use -----
 
-$Lan = Get-LanAddress
+$Lan = $null
 if ($Mode -eq 'lan') {
+    $Lan = Get-LanAddress
     if ($null -eq $Lan) {
         Stop-WithError ("This PC has no Wi-Fi or Ethernet connection with an internet route, so the phone cannot reach it.`n" +
             "Connect to your home Wi-Fi, or run '.\scripts\start.ps1 -Tunnel'.")
@@ -188,7 +207,16 @@ function Show-FirewallCheck {
 
 $state = Read-State
 $backendUp = Test-BackendHealthy
-$expoUp = Test-ExpoUp
+$expoUp = $Mode -ne 'browser' -and (Test-ExpoUp)
+$needed = @($Services.backend)
+if ($Mode -ne 'browser') { $needed += $Services.expo }
+
+# The phone's backend asks for the token, which the page in the browser does not have. The browser's backend asks
+# for none, so the dev server must not pass the home network on to it.
+if ($backendUp -and (Test-BackendAsksForToken) -ne ($Mode -ne 'browser')) {
+    $for = if ($Mode -eq 'browser') { 'the phone' } else { 'a browser on this PC only' }
+    Stop-WithError "Chess Coach is already running for $for. Run .\scripts\stop.ps1, then start again."
+}
 
 # The backend checks that Claude answers in the background after it starts, which takes a few seconds,
 # so a fresh start would otherwise always report the coach as unavailable.
@@ -216,10 +244,24 @@ function Show-Ready([object]$Health, [string]$Link) {
     }
     if ($Mode -eq 'lan') { Write-Host "  App       http://$($Lan.Address):8081 on $($Lan.Adapter)" }
     Write-Host ''
-    Write-Host "  Open in Expo Go:  $Link" -ForegroundColor Cyan
-    Write-Host "  QR code:          $QrFile"
+    if ($Mode -eq 'browser') {
+        Write-Host '  Open in a browser on this PC:  http://localhost:8000' -ForegroundColor Cyan
+    } else {
+        Write-Host "  Open in Expo Go:  $Link" -ForegroundColor Cyan
+        Write-Host "  QR code:          $QrFile"
+    }
     Write-Host ''
     Write-Host '  Logs are in logs\. Stop everything with .\scripts\stop.ps1'
+}
+
+if ($Build) {
+    Write-Step 'Building the web app. This takes a minute or two.'
+    # cmd does the redirection: Windows PowerShell 5.1 takes a program's first line on stderr for a failure.
+    & cmd.exe /d /c "cd /d `"$AppDir`" && npm run build:web > `"$(Get-LogFile 'build')`" 2>&1"
+    if ($LASTEXITCODE -ne 0) {
+        Show-LogTail 'build'
+        Stop-WithError 'The web app could not be built. The log above says why.'
+    }
 }
 
 if ($backendUp -and $expoUp) {
@@ -238,7 +280,7 @@ if ($backendUp -and $expoUp) {
 }
 
 # A port held by something that is not a healthy Chess Coach service cannot be fixed from here.
-foreach ($service in @($Services.backend, $Services.expo)) {
+foreach ($service in $needed) {
     $healthy = ($service.Name -eq 'backend' -and $backendUp) -or ($service.Name -eq 'expo' -and $expoUp)
     if ($healthy) { continue }
     foreach ($owner in (Get-PortOwners $service.Port)) {
@@ -264,8 +306,9 @@ function Start-Detached([string]$Name, [string]$WorkDir, [string]$Exe, [string]$
     # Optional values are left out when empty: Windows PowerShell 5.1 can drop an empty quoted argument.
     $values = [ordered]@{
         WorkDir = $WorkDir; Exe = $Exe; Script = $Script; Arguments = $Arguments; Log = $log; Environment = $Environment
-        TokenFile = $TokenFile; TokenVariables = $TokenVariables; ExpoTokenFile = $ExpoTokenFile
+        TokenFile = ''; TokenVariables = $TokenVariables; ExpoTokenFile = $ExpoTokenFile
     }
+    if ($TokenVariables -ne '') { $values.TokenFile = $TokenFile }
     $commandLine = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$runner`""
     foreach ($key in $values.Keys) {
         if (-not [string]::IsNullOrEmpty($values[$key])) { $commandLine += " -$key `"$($values[$key])`"" }
@@ -298,9 +341,23 @@ if ($backendUp) {
     Write-Step 'The backend is already running.'
 } else {
     Write-Step 'Starting the backend on 127.0.0.1:8000'
+    $environment = 'PYTHONUNBUFFERED=1'
+    # The service starts outside this window, so a data folder set only here is handed over.
+    if ($env:CHESS_COACH_DATA_DIR) { $environment += ";CHESS_COACH_DATA_DIR=$env:CHESS_COACH_DATA_DIR" }
+    # What comes through a tunnel is only answered under a name the backend was given. Expo's tunnels are under
+    # exp.direct, with a new name whenever the old one is taken.
+    $allowedHosts = $env:CHESS_COACH_ALLOWED_HOSTS
+    if (-not $allowedHosts -and $Mode -ne 'browser') { $allowedHosts = '.exp.direct' }
+    if ($allowedHosts) { $environment += ";CHESS_COACH_ALLOWED_HOSTS=$allowedHosts" }
+    $tokenVariables = if ($Mode -eq 'browser') { '' } else { 'CHESS_COACH_TOKEN' }
     $backendPid = Start-Detached -Name 'backend' -WorkDir $EngineDir -Exe $Uv -Script '' -Arguments 'run chess-coach serve' `
-        -Environment 'PYTHONUNBUFFERED=1' -TokenVariables 'CHESS_COACH_TOKEN' -ExpoTokenFile ''
+        -Environment $environment -TokenVariables $tokenVariables -ExpoTokenFile ''
     Wait-Until 'backend' $backendPid 180 { Test-BackendHealthy }
+}
+
+if ($Mode -eq 'browser') {
+    Show-Ready (Get-BackendHealth) ''
+    exit 0
 }
 
 if ($expoUp) {

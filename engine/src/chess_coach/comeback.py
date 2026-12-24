@@ -1,0 +1,38 @@
+"""Puzzles that went wrong come back after a while, and later again each time they are solved.
+
+This is spaced repetition kept simple: three waits, worked out from the recorded attempts, so there is nothing more to
+store. A puzzle is wrong when it was not solved at the first try.
+"""
+
+from datetime import UTC, datetime, timedelta
+
+WAITS = tuple(timedelta(days=days) for days in (2, 7, 21))  # after it went wrong, and after each time it was solved
+
+
+def schedule(attempts: list[dict]) -> dict[str, datetime]:
+    """When each puzzle that went wrong comes back, from `state.attempts()`. One that was solved after every wait is
+    done with. Solving it before it is due proves little, so that changes nothing, and neither does skipping it."""
+    back: dict[str, tuple[int, datetime]] = {}  # puzzle id: which wait it is in, and when that is over
+    for one in attempts:
+        puzzle, at = one["puzzle_id"], datetime.fromisoformat(one["created_at"])
+        if one["result"] == "skipped":
+            continue
+        if one["result"] == "failed" or not one["first_try"]:
+            back[puzzle] = (0, at + WAITS[0])
+        elif puzzle in back and at >= back[puzzle][1]:
+            wait = back.pop(puzzle)[0] + 1
+            if wait < len(WAITS):
+                back[puzzle] = (wait, at + WAITS[wait])
+    return {puzzle: due for puzzle, (_, due) in back.items()}
+
+
+def due(back: dict[str, datetime]) -> list[str]:
+    """The puzzles whose wait is over, the longest overdue first."""
+    now = datetime.now(UTC)
+    return sorted((puzzle for puzzle, at in back.items() if at <= now), key=lambda puzzle: (back[puzzle], puzzle))
+
+
+def next_after(back: dict[str, datetime]) -> datetime | None:
+    """When the next puzzle that is still waiting is due."""
+    now = datetime.now(UTC)
+    return min((at for at in back.values() if at > now), default=None)

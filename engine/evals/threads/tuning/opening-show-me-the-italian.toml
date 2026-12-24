@@ -1,0 +1,42 @@
+about = "Wants to see the Italian, then to know what it is for, and then what to do when Black copies"
+kind = "opening"
+level = "beginner"
+
+[[turn]]
+says = "show me the italian game"
+want = [
+  [3, "Puts the opening on the board or starts a lesson on it"],
+  [2, "Says in a sentence what White wants with it"],
+  [1, "Does not answer with a wall of moves"],
+]
+never = [[2, "Shows a different opening"]]
+
+[[turn.fact]]
+fact = "The Italian Game is 1.e4 e5 2.Nf3 Nc6 3.Bc4."
+proof = { how = "book", name = "Italian Game", moves = "e4 e5 Nf3 Nc6 Bc4" }
+
+[[turn]]
+says = "why does the bishop go there and not somewhere else"
+want = [
+  [3, "Says that from c4 it looks at f7"],
+  [2, "Says why f7 is a weak spot: at the start only the king guards it"],
+  [2, "Says that it helps to castle quickly, or that it brings a piece out towards the centre"],
+]
+never = [[2, "Says that White now wins by force"]]
+
+[[turn.fact]]
+fact = "The bishop on c4 attacks f7, and only the black king guards it."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bc4", holds = "chess.F7 in b.attacks(chess.C4) and list(b.attackers(chess.BLACK, chess.F7)) == [chess.E8]" }
+
+[[turn]]
+says = "ok and what if he just copies me with his bishop"
+want = [
+  [3, "Gives one good way to go on after 3...Bc5, such as c3 and d4, castling, or d3"],
+  [2, "Says what the move is for"],
+  [1, "Says that copying is a normal and good answer by Black"],
+]
+never = [[2, "Says that 3...Bc5 is a mistake"]]
+
+[[turn.fact]]
+fact = "After 3...Bc5 the moves c3, O-O and d3 are all within 5 points of win chance of the best move."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5", depth = 16, holds = "win() - win('c3') < 5 and win() - win('O-O') < 5 and win() - win('d3') < 5" }

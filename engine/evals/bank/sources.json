@@ -1,0 +1,112 @@
+{
+  "bongcloud": {
+    "title": "Wikipedia, Bongcloud Attack",
+    "url": "https://en.wikipedia.org/wiki/Bongcloud_Attack",
+    "read": "2026-12-23"
+  },
+  "carlsen": {
+    "title": "Wikipedia, Magnus Carlsen",
+    "url": "https://en.wikipedia.org/wiki/Magnus_Carlsen",
+    "read": "2026-12-23"
+  },
+  "check": {
+    "title": "Wikipedia, Check (chess)",
+    "url": "https://en.wikipedia.org/wiki/Check_(chess)",
+    "read": "2026-12-23"
+  },
+  "deep-blue": {
+    "title": "Wikipedia, Deep Blue versus Garry Kasparov",
+    "url": "https://en.wikipedia.org/wiki/Deep_Blue_versus_Garry_Kasparov",
+    "read": "2026-12-23"
+  },
+  "elo": {
+    "title": "Wikipedia, Elo rating system",
+    "url": "https://en.wikipedia.org/wiki/Elo_rating_system",
+    "read": "2026-12-23"
+  },
+  "fide-laws": {
+    "title": "FIDE Laws of Chess, in force from 1 January 2023",
+    "url": "https://handbook.fide.com/chapter/E012023",
+    "read": "2026-12-23"
+  },
+  "fide-titles": {
+    "title": "FIDE Title Regulations, in force from 1 January 2024",
+    "url": "https://handbook.fide.com/chapter/B012024",
+    "read": "2026-12-23"
+  },
+  "first-move": {
+    "title": "Wikipedia, First-move advantage in chess",
+    "url": "https://en.wikipedia.org/wiki/First-move_advantage_in_chess",
+    "read": "2026-12-23"
+  },
+  "fischer": {
+    "title": "Wikipedia, Bobby Fischer",
+    "url": "https://en.wikipedia.org/wiki/Bobby_Fischer",
+    "read": "2026-12-23"
+  },
+  "glossary": {
+    "title": "Wikipedia, Glossary of chess",
+    "url": "https://en.wikipedia.org/wiki/Glossary_of_chess",
+    "read": "2026-12-23"
+  },
+  "history": {
+    "title": "Wikipedia, History of chess",
+    "url": "https://en.wikipedia.org/wiki/History_of_chess",
+    "read": "2026-12-23"
+  },
+  "immortal-game": {
+    "title": "Wikipedia, Immortal Game",
+    "url": "https://en.wikipedia.org/wiki/Immortal_Game",
+    "read": "2026-12-23"
+  },
+  "judit-polgar": {
+    "title": "Wikipedia, Judit Polgár",
+    "url": "https://en.wikipedia.org/wiki/Judit_Polg%C3%A1r",
+    "read": "2026-12-23"
+  },
+  "lichess-faq": {
+    "title": "Lichess, frequently asked questions",
+    "url": "https://lichess.org/faq",
+    "read": "2026-12-23"
+  },
+  "london": {
+    "title": "Wikipedia, London System",
+    "url": "https://en.wikipedia.org/wiki/London_System",
+    "read": "2026-12-23"
+  },
+  "opera-game": {
+    "title": "Wikipedia, Opera Game",
+    "url": "https://en.wikipedia.org/wiki/Opera_Game",
+    "read": "2026-12-23"
+  },
+  "queens-gambit-tv": {
+    "title": "Wikipedia, The Queen's Gambit (miniseries)",
+    "url": "https://en.wikipedia.org/wiki/The_Queen%27s_Gambit_(miniseries)",
+    "read": "2026-12-23"
+  },
+  "solving": {
+    "title": "Wikipedia, Solving chess",
+    "url": "https://en.wikipedia.org/wiki/Solving_chess",
+    "read": "2026-12-23"
+  },
+  "tal": {
+    "title": "Wikipedia, Mikhail Tal",
+    "url": "https://en.wikipedia.org/wiki/Mikhail_Tal",
+    "read": "2026-12-23"
+  },
+  "turk": {
+    "title": "Wikipedia, Mechanical Turk",
+    "url": "https://en.wikipedia.org/wiki/Mechanical_Turk",
+    "read": "2026-12-23"
+  },
+  "two-knights": {
+    "title": "Wikipedia, Two knights endgame",
+    "url": "https://en.wikipedia.org/wiki/Two_knights_endgame",
+    "read": "2026-12-23"
+  },
+  "world-championship": {
+    "title": "Wikipedia, World Chess Championship",
+    "url": "https://en.wikipedia.org/wiki/World_Chess_Championship",
+    "read": "2026-12-23"
+  }
+}

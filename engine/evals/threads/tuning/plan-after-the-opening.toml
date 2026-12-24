@@ -1,0 +1,28 @@
+about = "Knows a few openings and then does not know what to do"
+kind = "plan"
+level = "beginner"
+
+[[turn]]
+says = "i know like 5 moves of openings and then i just sit there. what am i supposed to do after"
+want = [
+  [3, "Gives a simple order of things to do: bring out the pieces that still stand at home, castle, then improve the worst piece"],
+  [2, "Gives one question to ask before every move"],
+  [1, "Keeps to a few things"],
+]
+never = [[2, "Tells them to learn more opening moves"]]
+
+[[turn]]
+says = "whats improve a piece mean tho"
+want = [
+  [3, "Explains it: put it where it reaches more squares or has a target"],
+  [3, "Gives an example that can be pictured, such as a knight from the edge to the middle or a rook on an open line"],
+  [1, "Uses no other term that would need explaining"],
+]
+
+[[turn]]
+says = "can you show me that in one of my games"
+want = [
+  [3, "Shows a position from one of their own games, or says honestly that it found none that fits"],
+  [2, "Says which piece it is about and where it should have gone"],
+]
+never = [[3, "Makes up a game or a position and says that it is theirs"]]

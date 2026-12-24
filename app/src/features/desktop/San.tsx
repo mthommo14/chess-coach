@@ -1,0 +1,70 @@
+// A move as a chess book prints it: a little piece in place of its letter. The letter is still in the page, unseen, so
+// what is copied is "Nf3", and a screen reader gets "knight f3".
+import type { ReactNode } from 'react';
+
+import { useAppearance } from './appearance';
+import { FIGURINE_BOX, FIGURINES } from './board/pieceArt';
+import { sayMove } from './format';
+
+type Piece = keyof typeof FIGURINES;
+
+const MASKS = Object.fromEntries(
+  Object.entries(FIGURINES).map(([piece, inside]) => [piece, { maskImage: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${FIGURINE_BOX}">${inside}</svg>`)}")` }]),
+) as Record<Piece, { maskImage: string }>;
+
+/** A piece in the colour and at the size of the text around it. */
+export const Figurine = ({ piece }: { readonly piece: Piece }) => <span className="fig" style={MASKS[piece]} aria-hidden />;
+
+/** Only the signs of a move, for something that has a name of its own. */
+export function Notation({ san }: { readonly san: string }) {
+  const { notation } = useAppearance();
+  if (notation === 'letters') return san;
+  // The piece that moves, and the one a pawn becomes.
+  return san.split(/(^[KQRBN]|(?<==)[QRBN])/).map((part, index) =>
+    index % 2 === 1 ? (
+      <span key={index} className="fig" style={MASKS[part as Piece]}>
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
+/** A move. With `onPress` it is a button that shows the position after it. */
+export function San({ san, number = '', className = 'move', current = false, onPress, stop, children }: {
+  readonly san: string;
+  /** "5." or "5..." before it. */
+  readonly number?: string;
+  /** `move` in a sentence, or the class of a list of moves. */
+  readonly className?: string;
+  /** The move on the board. */
+  readonly current?: boolean;
+  readonly onPress?: () => void;
+  /** Its place in a list that is one stop of the Tab key, from `useStops`. */
+  readonly stop?: { readonly 'data-stop': number; readonly tabIndex: number };
+  /** After the move: a grade. */
+  readonly children?: ReactNode;
+}) {
+  const signs = (
+    <>
+      {number}
+      <Notation san={san} />
+      {children}
+    </>
+  );
+  const said = `${number ? `${number} ` : ''}${sayMove(san)}`;
+  if (onPress) {
+    return (
+      <button type="button" className={className} aria-label={said} aria-current={current || undefined} onClick={onPress} {...stop}>
+        {signs}
+      </button>
+    );
+  }
+  return (
+    <span className={className}>
+      <span aria-hidden>{signs}</span>
+      <span className="sr-only">{said}</span>
+    </span>
+  );
+}

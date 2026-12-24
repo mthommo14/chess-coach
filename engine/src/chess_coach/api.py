@@ -1,9 +1,10 @@
 """The HTTP API in docs/api.md, served by `chess-coach serve` on 127.0.0.1:8000."""
 
+import contextlib
 import logging
 import os
 import secrets
-from typing import Literal
+from typing import Annotated, Literal
 
 import duckdb
 from fastapi import APIRouter, Depends, FastAPI, Request
@@ -12,12 +13,47 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from chess_coach import __version__, db, lessons, queries, state
+from chess_coach import (
+    __version__,
+    accounts,
+    build,
+    config,
+    db,
+    desktop,
+    encyclopedia,
+    endpoints,
+    heard_api,
+    lessons,
+    notes_api,
+    pasted,
+    path,
+    path_api,
+    play,
+    players,
+    players_api,
+    published,
+    queries,
+    state,
+    stockfish,
+)
 
 log = logging.getLogger("chess_coach.api")
 
 CODES = {400: "bad_request", 401: "unauthorized", 404: "not_found", 405: "bad_request", 409: "conflict",
          422: "bad_request", 503: "unavailable"}  # fmt: skip
+
+
+# What the modules refuse in words for the player, and how the contract tells it. The nearest class of an error counts.
+REFUSALS: dict[type[Exception], tuple[int, str]] = {
+    accounts.NoAccountError: (404, "not_found"), accounts.AccountError: (400, "bad_request"),
+    endpoints.SlowDownError: (429, "too_many"), endpoints.SiteError: (503, "unavailable"),
+    players.PlayerConflictError: (409, "conflict"), players.NotHereError: (503, "unavailable"),
+    players.PlayerError: (400, "bad_request"),
+    pasted.NoSuchGameError: (404, "not_found"), pasted.NotHereError: (503, "unavailable"),
+    pasted.PastedError: (400, "bad_request"),
+    path.UnknownStepError: (404, "not_found"),
+    play.PlayConflict: (409, "conflict"), play.PlayError: (400, "bad_request"),
+}  # fmt: skip
 
 
 class ApiError(Exception):
@@ -44,7 +80,11 @@ def _token_check(token: str | None):
     return check
 
 
+WriteId = Annotated[str, Field(min_length=1, max_length=120)]  # a result sent again under the same id is kept once
+
+
 class AttemptIn(BaseModel):
+    id: WriteId | None = None
     set_id: str | None = None
     puzzle_id: str = Field(min_length=1, max_length=200)
     result: Literal["solved", "failed", "skipped"]
@@ -55,6 +95,7 @@ class AttemptIn(BaseModel):
 
 
 class LessonProgressIn(BaseModel):
+    id: WriteId | None = None
     lesson_id: str = Field(min_length=1, max_length=120)
     line_id: str = Field(min_length=1, max_length=20)
     mistakes: int = Field(ge=0, le=1000)
@@ -62,8 +103,15 @@ class LessonProgressIn(BaseModel):
 
 
 def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespan=None) -> FastAPI:
-    """Build the app. `claude_status` returns "ready" or "unavailable"; `chat_router` adds the chat endpoints."""
+    """Build the app. `claude_status` says how the coach is, for `/health`; `chat_router` adds the chat endpoints."""
     token = os.environ.get("CHESS_COACH_TOKEN") or None
+    hosted = config.hosted()
+    if hosted:
+        from chess_coach import signin
+
+        signin.check_settings()
+    else:
+        config.coaching()  # a wrong setting stops the start and says what is wrong
     app = FastAPI(
         title="Chess Coach", version=__version__, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
     )
@@ -72,6 +120,15 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
     @app.exception_handler(ApiError)
     async def api_error(_: Request, err: ApiError) -> JSONResponse:
         return JSONResponse(error_body(err.code, err.message), status_code=err.status)
+
+    def refuse(status: int, code: str):
+        async def answer(_: Request, err: Exception) -> JSONResponse:
+            return JSONResponse(error_body(code, str(err)), status_code=status)
+
+        return answer
+
+    for refusal, told in REFUSALS.items():
+        app.add_exception_handler(refusal, refuse(*told))
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, err: StarletteHTTPException) -> JSONResponse:
@@ -97,18 +154,44 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
         log.warning("database busy: %s", err)
         return JSONResponse(error_body("unavailable", "The data is being refreshed. Try again in a moment."), 503)
 
+    @app.exception_handler(stockfish.EngineFailedError)
+    async def no_engine(_: Request, err: stockfish.EngineFailedError) -> JSONResponse:
+        return JSONResponse(error_body("unavailable", str(err)), 503)
+
+    if config.shared_state():
+        from chess_coach import postgres
+
+        @app.exception_handler(postgres.UnavailableError)
+        async def state_away(_: Request, err: Exception) -> JSONResponse:
+            log.warning("the state database did not answer: %s", type(err).__name__)
+            return JSONResponse(error_body("unavailable", "Your saved work cannot be reached. Try again soon."), 503)
+
     @app.exception_handler(Exception)
     async def internal(_: Request, err: Exception) -> JSONResponse:
         log.exception("unhandled error", exc_info=err)
         return JSONResponse(error_body("internal", "Something went wrong on the server."), status_code=500)
 
+    players.more()  # a list that cannot be read stops the start, not each request
+    app.add_middleware(players.Choose)
+    if hosted:
+        app.add_middleware(signin.Gate)
+        app.include_router(signin.router(), prefix="/api")
+
     @app.get("/api/health")
-    def health() -> dict:
+    def health(request: Request) -> dict:
+        inside = not hosted or signin.signed_in(request.cookies.get(signin.COOKIE))
+        if hosted and inside:
+            with contextlib.suppress(published.NotPublishedError):  # the counts then say there is nothing yet
+                published.ensure()
         return {
             "ok": True,
             "version": __version__,
+            "build": build.current(),
             "claude": claude_status() if claude_status else "unavailable",
-            "counts": queries.counts(),
+            "hosted": hosted,
+            "signed_in": inside,
+            "players": players.listed() if inside else [],
+            "counts": queries.counts() if inside else None,
         }
 
     api = APIRouter(prefix="/api", dependencies=[Depends(_token_check(token))])
@@ -138,7 +221,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
             if body.puzzle_id not in {p["id"] for p in state.get_set_items(body.set_id)}:
                 raise ApiError(400, "bad_request", f"Puzzle {body.puzzle_id} is not in set {body.set_id}.")
         state.record_attempt(
-            body.puzzle_id, body.result, body.first_try, body.mistakes, body.hints, body.ms, body.set_id
+            body.puzzle_id, body.result, body.first_try, body.mistakes, body.hints, body.ms, body.set_id, body.id
         )
         return {"ok": True}
 
@@ -160,9 +243,15 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
             raise ApiError(404, "not_found", f"Lesson {body.lesson_id} does not exist.")
         if body.line_id not in {ln["id"] for ln in found["lines"]}:
             raise ApiError(400, "bad_request", f"Line {body.line_id} is not in lesson {body.lesson_id}.")
-        state.record_drill(body.lesson_id, body.line_id, body.mistakes, body.completed)
+        state.record_drill(body.lesson_id, body.line_id, body.mistakes, body.completed, body.id)
         return {"ok": True}
 
+    api.include_router(desktop.router())
+    api.include_router(players_api.router())
+    api.include_router(encyclopedia.router())
+    api.include_router(notes_api.router())
+    api.include_router(heard_api.router())
+    api.include_router(path_api.router())
     if chat_router is not None:
         api.include_router(chat_router)
     app.include_router(api)

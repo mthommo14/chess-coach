@@ -1,0 +1,58 @@
+import { barPercent, dayText, evaluationNumber, evaluationWords, firstSentences, outcomeText, plainName, plyName, sayMove } from './format';
+
+test('the bar and the graph fill as the design has them, and only a mate fills them whole', () => {
+  expect(barPercent(0)).toBe(50);
+  expect(barPercent(-586)).toBeCloseTo(17.0, 1);
+  expect(barPercent(586)).toBeCloseTo(83.0, 1);
+  expect(barPercent(5000)).toBe(98);
+  expect(barPercent(9998)).toBe(100);
+  expect(barPercent(-9998)).toBe(0);
+});
+
+test('names lose what turns the words around them and what is no letter, and keep every script', () => {
+  expect(plainName('\u202eAlex\u0007 and\n me\u2069')).toBe('Alex and me');
+  expect(plainName('محمد علي')).toBe('محمد علي');
+  // The joiner inside is part of how it is written.
+  expect(plainName('علی\u200cرضا')).toBe('علی\u200cرضا');
+  expect(['', ' \u202e ', '\u200b'].map(plainName)).toEqual(['', '', '']);
+});
+
+test('days are Perth\'s, and named for two of them', () => {
+  const now = new Date('2026-12-22T04:00:00Z');
+  expect(dayText('2026-12-22T01:00:00Z', now)).toBe('Today');
+  expect(dayText('2026-12-20T17:00:00Z', now)).toBe('Yesterday');
+  expect(dayText('2026-12-16T10:00:00Z', now)).toBe('16 December');
+  expect(dayText('2025-05-03T10:00:00Z', now)).toBe('3 May 2025');
+});
+
+test('moves by their number', () => {
+  expect(plyName(13, 'Nd5#')).toBe('7.Nd5#');
+  expect(plyName(12, 'Ke7')).toBe('6...Ke7');
+});
+
+test('the first sentences of a text are not cut at a move number', () => {
+  expect(firstSentences('The Vienna Gambit plays 3.f4 early. It wins space. Learn it first.', 2)).toBe('The Vienna Gambit plays 3.f4 early. It wins space.');
+  expect(firstSentences('One sentence.', 2)).toBe('One sentence.');
+});
+
+test('an evaluation in words, by how full the bar is', () => {
+  expect([0, 74, -75, 229, -230, 512, 515, -9997, 10000].map(evaluationWords)).toEqual([
+    'Level', 'Level', 'Black is a little better', 'White is a little better', 'Black is better', 'White is better', 'White is winning', 'Black mates in 3', 'Checkmate',
+  ]);
+});
+
+test('an evaluation as a number has one decimal and a true minus sign', () => {
+  expect([42, -221, 4, -4, 0, 9997, -9998, -10000].map(evaluationNumber)).toEqual(['+0.4', '−2.2', '0.0', '0.0', '0.0', 'Mate in 3', 'Mate in 2', 'Checkmate']);
+});
+
+test('how a game went, in words', () => {
+  expect(outcomeText('lost', 'example_friend')).toBe('Lost to example_friend');
+  expect(outcomeText('drew', 'Alex')).toBe('Drew with Alex');
+});
+
+test('moves are read out as words', () => {
+  expect(['Nf3', 'Nxf7+', 'exd5', 'Nbd2', 'R1e2', 'e8=Q#', 'O-O', 'O-O-O+', 'e4', '1-0'].map(sayMove)).toEqual([
+    'knight f3', 'knight takes f7, check', 'pawn from e takes d5', 'knight from b to d2', 'rook from 1 to e2', 'pawn e8, becomes a queen, checkmate',
+    'castles kingside', 'castles queenside, check', 'pawn e4', '1-0',
+  ]);
+});

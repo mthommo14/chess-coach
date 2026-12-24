@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-nativ
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { formatPerthTime } from '@/lib/time';
+import { useTimes } from '@/lib/useTimes';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/typography';
 import { AppText } from '@/ui/AppText';
@@ -20,6 +20,7 @@ export function UserMessage(props: {
   readonly fresh: boolean;
 }) {
   const { colors } = useTheme();
+  const times = useTimes();
   const [height, setHeight] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   const canFold = height !== null && height >= FOLDED_HEIGHT * 2;
@@ -71,7 +72,7 @@ export function UserMessage(props: {
         ) : null}
       </View>
       <AppText textRole="label" weight="medium" color={colors.foregroundSecondary} tabular style={styles.time}>
-        {formatPerthTime(props.item.createdAt)}
+        {times.formatTime(props.item.createdAt)}
       </AppText>
     </Animated.View>
   );

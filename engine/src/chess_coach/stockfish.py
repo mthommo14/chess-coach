@@ -3,18 +3,35 @@
 This is the build Chess.com runs in the browser. Install it with `npm ci` in engine/.
 """
 
+import concurrent.futures
+import contextlib
+import logging
 import math
+import queue
 import shutil
+import threading
+import time
+import uuid
+from collections.abc import Callable, Iterable, Iterator
 
 import chess
 import chess.engine
 
-from chess_coach.config import ENGINE_ROOT
+from chess_coach import cache, fullspeed
+from chess_coach.config import ENGINE_ROOT, shared_dir
+
+log = logging.getLogger("chess_coach.stockfish")
 
 ENGINE_JS = ENGINE_ROOT / "node_modules" / "stockfish" / "bin" / "stockfish-19-lite-single.js"
 ENGINE_NAME = "stockfish@19.0.1 lite-single"
 MATE_CP = 10_000  # mate scores are stored as +/-10000 centipawns
 HASH_MB = 128
+# Seconds without a word from Stockfish after which it is taken to hang. It says something each time it is done with a
+# line of a depth. On a laptop at a twentieth of its speed, a sound search of ten minutes was silent for two of them.
+SILENCE = 300.0
+GRACE = 30.0  # seconds for everything that is not a search, such as starting
+# What a hosted copy brings along, because its computer has no Node: put there by scripts/deploy.sh and hosting/trim.py.
+BROUGHT_ALONG = ENGINE_ROOT.parent / "stockfish"
 
 
 def win_pct(cp: int) -> float:
@@ -23,17 +40,209 @@ def win_pct(cp: int) -> float:
 
 
 def command() -> list[str]:
+    if BROUGHT_ALONG.exists():
+        return [_unpacked_node(), str(BROUGHT_ALONG / ENGINE_JS.name)]
     node = shutil.which("node")
     if not node or not ENGINE_JS.exists():
-        raise SystemExit("Stockfish not found: run `npm ci` in engine/ (needs Node.js).")
+        raise EngineFailedError(
+            "Stockfish was not found on this computer.", "Run `npm ci` in engine/. It needs Node.js."
+        )
     return [node, str(ENGINE_JS)]
 
 
-def open_engine() -> chess.engine.SimpleEngine:
-    """Start one engine process (one search thread)."""
-    engine = chess.engine.SimpleEngine.popen_uci(command())
-    engine.configure({"Hash": HASH_MB})
-    return engine
+def _unpacked_node() -> str:
+    """Node, which is compressed until the first time it is needed."""
+    node = shared_dir() / "node"
+    if not node.exists():
+        from compression import zstd  # new in Python 3.14, which the hosted copy runs on
+
+        node.parent.mkdir(parents=True, exist_ok=True)
+        part = node.with_name(f"node-{uuid.uuid4().hex}")
+        with zstd.open(BROUGHT_ALONG / "node.zst") as packed, part.open("wb") as program:
+            shutil.copyfileobj(packed, program, 1 << 20)
+        part.chmod(0o755)
+        part.replace(node)  # whole or not there at all, for another request that starts at the same moment
+    return str(node)
+
+
+class EngineFailedError(RuntimeError):
+    """Stockfish gave no answer, and nor did the one that replaced it. The words are for the player: why, and what to
+    do about it."""
+
+    def __init__(
+        self, why: str = "Stockfish did not answer, and nor did a new one.", then: str = "Try again in a minute."
+    ) -> None:
+        super().__init__(f"{why} {then}")
+
+
+GIVE_UP = 5  # failures one after the other: then it is Stockfish, and not the positions
+
+
+def finished[T](searches: Iterable[concurrent.futures.Future[T]]) -> Iterator[T]:
+    """What the searches of a long run found, as they finish. One that Stockfish failed on is left out, so the run
+    keeps the hours of work it has done, and the next run finds it still to do. If all of them failed, it raises."""
+    failed, any_found = 0, False
+    for search in concurrent.futures.as_completed(searches):
+        try:
+            found = search.result()
+        except EngineFailedError as err:
+            failed, last = failed + 1, err
+            if failed == GIVE_UP:
+                raise
+            log.warning("One search is left for the next run: %s", err)
+            continue
+        failed, any_found = 0, True
+        yield found
+    if failed and not any_found:
+        raise last
+
+
+@contextlib.contextmanager
+def side_by_side(count: int) -> Iterator[Callable[[Callable[["Engine"], object]], concurrent.futures.Future]]:
+    """So many Stockfish processes, and a way to ask them: a question goes to the first that is free, in the order the
+    questions came."""
+    engines: queue.Queue[Engine] = queue.Queue()
+    started = [Engine() for _ in range(count)]
+    for engine in started:
+        engines.put(engine)
+
+    def work(question):
+        engine = engines.get()
+        try:
+            return question(engine)
+        finally:
+            engines.put(engine)
+
+    pool = concurrent.futures.ThreadPoolExecutor(count)
+    try:
+        yield lambda question: pool.submit(work, question)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+        for engine in started:
+            with contextlib.suppress(Exception):
+                engine.quit()
+
+
+TOO_SLOW = "Stockfish was too slow to answer, twice. This computer may be busy with something else."
+
+# A process that ends can also cancel the search that waits for it.
+_BROKEN = (chess.engine.EngineError, concurrent.futures.CancelledError, TimeoutError)
+
+
+class Engine:
+    """One Stockfish process with one search thread, started on first use, for one search at a time.
+
+    What it has found before comes from `cache`, when the application has turned that on.
+
+    How long a search takes says nothing about whether it still works, because that depends on the position and on what
+    else the computer does. So a process is given up when it has said nothing for `silence` seconds, or has died. The
+    search is then done again on a new one, once. It is not cut short instead, because the results are kept under the
+    depth that was asked for. A search with a time in its limit has that long, and `GRACE` more to answer.
+    """
+
+    def __init__(self, silence: float = SILENCE):
+        self._silence = silence
+        self._process: chess.engine.SimpleEngine | None = None
+        self._over = False
+
+    def analyse(self, board: chess.Board, limit: chess.engine.Limit, multipv: int | None = None, **kwargs):
+        """As `SimpleEngine.analyse`: a list with an entry for each line when `multipv` is given, else one entry."""
+        asked = cache.question(ENGINE_NAME, board, limit, multipv, **kwargs)
+        infos = cache.find(asked) if asked else None
+        if infos is None:
+
+            def work(process: chess.engine.SimpleEngine, heard: Callable[[], None]) -> list[chess.engine.InfoDict]:
+                with process.analysis(board, limit, multipv=multipv, **kwargs) as search:
+                    for _ in search:
+                        heard()
+                    return search.multipv
+
+            infos = self._search(work, limit)
+            if asked:
+                cache.keep(asked, limit, infos)
+        return infos if multipv is not None else infos[0]
+
+    def play(self, board: chess.Board, limit: chess.engine.Limit, **kwargs) -> chess.engine.PlayResult:
+        return self._search(lambda process, _: process.play(board, limit, **kwargs), limit)
+
+    def _search(self, work: Callable, limit: chess.engine.Limit):
+        silence = self._silence if limit.time is None else min(self._silence, limit.time + GRACE)
+        slow = False
+        for _ in range(2):
+            if self._over:
+                break
+            watch = None
+            try:
+                process = self._process = self._process or _start()
+                if self._over:  # by now
+                    break
+                with _Watch(process, silence) as watch:
+                    return work(process, watch.heard)
+            except _BROKEN as err:
+                self._kill()
+                if self._over:  # it was told to stop, so nothing went wrong
+                    break
+                slow = watch is not None and watch.gave_up
+                if slow:
+                    log.warning("Stockfish said nothing for %.0f seconds and was stopped (%s).", silence, limit)
+                else:
+                    log.warning("Stockfish ended by itself (%s): %s: %s", limit, type(err).__name__, err)
+            except BaseException:  # not its fault, but it may still be busy with that search
+                self._kill()
+                raise
+        self._kill()
+        raise EngineFailedError(TOO_SLOW) if slow else EngineFailedError()
+
+    def _kill(self) -> None:
+        process, self._process = self._process, None
+        if process is not None:
+            process.close()
+
+    def quit(self) -> None:
+        """End the process, also when another thread waits for it. No search starts another after this."""
+        self._over = True
+        if process := self._process:
+            with contextlib.suppress(*_BROKEN):
+                process.quit()
+        self._kill()
+
+
+class _Watch:
+    """Closes a process that has not been `heard` for `silence` seconds, which ends the wait for it."""
+
+    def __init__(self, process: chess.engine.SimpleEngine, silence: float):
+        self._process, self._silence = process, silence
+        self._done = threading.Event()
+        self._last = time.monotonic()
+        self.gave_up = False
+
+    def heard(self) -> None:
+        self._last = time.monotonic()
+
+    def _look(self) -> None:
+        while (left := self._last + self._silence - time.monotonic()) > 0:
+            if self._done.wait(left):
+                return
+        self.gave_up = True
+        self._process.close()
+
+    def __enter__(self) -> "_Watch":
+        threading.Thread(target=self._look, name="watching Stockfish", daemon=True).start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._done.set()
+
+
+def _start() -> chess.engine.SimpleEngine:
+    process = chess.engine.SimpleEngine.popen_uci(command(), timeout=GRACE)
+    fullspeed.ask(process.transport.get_pid())
+    try:
+        process.configure({"Hash": HASH_MB})
+    except BaseException:
+        process.close()
+        raise
+    return process
 
 
 def score_cp(score: chess.engine.PovScore, pov: chess.Color) -> int:

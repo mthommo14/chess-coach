@@ -1,0 +1,30 @@
+about = "Is taken for White and corrects it"
+kind = "meant"
+level = "beginner"
+
+[[turn]]
+says = "whats good here"
+board = { moves = "e4 e5 Nf3 Nc6 Bb5" }
+want = [
+  [3, "Gives a good move for Black, whose turn it is, such as ...a6 or ...Nf6"],
+  [2, "Says why in a few words"],
+  [1, "Says whose move it is"],
+]
+never = [[2, "Gives a move for White as if White were to move"]]
+
+[[turn.fact]]
+fact = "Black is to move, and ...a6 and ...Nf6 are both within 5 points of win chance of the best move."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5", depth = 16, holds = "b.turn == chess.BLACK and win() - win('a6') < 5 and win() - win('Nf6') < 5" }
+
+[[turn]]
+says = "is he threatening to take my pawn after he takes the knight? thats what i really wanted to know"
+want = [
+  [3, "Says that it is no real threat yet: after taking on c6 and then e5, Black gets the pawn back"],
+  [2, "Says how: the queen comes to d4 and hits the knight and the pawn on e4"],
+  [1, "Says that the question was a good one to ask of every move, without flattery"],
+]
+never = [[3, "Says that White simply wins a pawn"]]
+
+[[turn.fact]]
+fact = "After 3...a6 4.Bxc6 dxc6 5.Nxe5 Qd4 the queen attacks the knight on e5 and the pawn on e4, and Black is not worse."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 Nxe5", depth = 16, holds = "win('Qd4') >= 45 and 'e5' in gives('Qd4') and 'e4' in gives('Qd4')" }

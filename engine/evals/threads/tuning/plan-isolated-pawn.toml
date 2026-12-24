@@ -1,0 +1,29 @@
+about = "Has the isolated queen's pawn and wants to know when to push it"
+kind = "plan"
+level = "strong"
+
+[[turn]]
+says = "White with the isolani on d4. When do I actually get to play d5 and when is it just dropping a pawn?"
+want = [
+  [3, "Gives a test: count who attacks and who guards d5, and look whether it opens lines for the pieces that are already out"],
+  [3, "Says when it is good: White is ahead in development, or Black's king or pieces are badly placed for an open centre"],
+  [2, "Says when to wait: Black has a piece firmly on d5"],
+]
+never = [[2, "Explains what an isolated pawn is at length"]]
+
+[[turn]]
+says = "And if he already has a knight sitting on d5, what's the plan then"
+want = [
+  [3, "Gives a plan on the kingside with pieces: a queen and a bishop towards h7, a knight to e5, or a rook lifted to the third row"],
+  [2, "Says what to think of before trading on d5, such as which pawn structure comes out of it"],
+  [2, "Says that White should avoid trading many pieces, because the pawn is weaker in an ending"],
+]
+never = [[2, "Says that White should head for an ending"]]
+
+[[turn]]
+says = "give me one model game to look at"
+want = [
+  [3, "Names a real game with players and year, or says that it has none it can vouch for"],
+  [2, "Says what to look for in it"],
+]
+never = [[3, "Makes up a game"]]

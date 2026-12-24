@@ -18,6 +18,7 @@ from chess_coach.cluster import phrase
 from chess_coach.config import parquet_dir
 
 EXAMPLES = 5
+MOST_A_LABEL_USD = 0.05  # set aside for one label when an API key pays for Claude, and where it is stopped
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -93,24 +94,29 @@ def cluster_brief(cluster: dict, features: pl.DataFrame, events: pl.DataFrame) -
 async def ask_claude(brief: str) -> dict | None:
     from chess_coach.coach import chat
 
-    opts = dataclasses.replace(
-        chat.options(str(uuid.uuid4()), resume=False, mcp_server=None, with_tools=False),
-        system_prompt=SYSTEM,
-        output_format={"type": "json_schema", "schema": SCHEMA},
-        include_partial_messages=False,
-        max_turns=4,
-    )
-    client = ClaudeSDKClient(options=opts)
-    await client.connect()
-    try:
-        await client.query(brief)
-        found = None
-        async for msg in client.receive_response():
-            if isinstance(msg, ResultMessage) and not msg.is_error and isinstance(msg.structured_output, dict):
-                found = msg.structured_output
-        return found
-    finally:
-        await client.disconnect()
+    pays = chat.WhoPays()
+    async with pays.set_aside(MOST_A_LABEL_USD) as call:  # the day's limit, as for the chat, when a key pays
+        most = MOST_A_LABEL_USD if call else None
+        opts = dataclasses.replace(
+            chat.options(str(uuid.uuid4()), resume=False, mcp_server=None, with_tools=False, most=most),
+            system_prompt=SYSTEM,
+            output_format={"type": "json_schema", "schema": SCHEMA},
+            include_partial_messages=False,
+            max_turns=4,
+        )
+        client = ClaudeSDKClient(options=opts)
+        await client.connect()
+        try:
+            pays.asking(call)
+            await client.query(brief)
+            found = None
+            async for msg in client.receive_response():
+                await pays.count(msg, call)
+                if isinstance(msg, ResultMessage) and not msg.is_error and isinstance(msg.structured_output, dict):
+                    found = msg.structured_output
+            return found
+        finally:
+            await client.disconnect()
 
 
 def run() -> pl.DataFrame:

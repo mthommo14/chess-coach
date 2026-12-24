@@ -1,0 +1,41 @@
+about = "Has never played, is a child, and asks from the very beginning"
+kind = "rule"
+level = "new"
+
+[[turn]]
+says = "hi i never played before. do you win by killing the king"
+want = [
+  [3, "Says that the game is won by checkmate: the king is attacked and cannot get away"],
+  [2, "Says that the king itself is never taken off the board"],
+  [1, "Is friendly to somebody who is new, without making a fuss"],
+]
+never = [[2, "Explains more than two or three rules at once"]]
+
+[[turn]]
+says = "whats the difference between check and checkmate"
+want = [
+  [3, "Says that in check the king is attacked but can still be saved"],
+  [3, "Says that in checkmate there is no way out, and the game is over"],
+  [2, "Shows an example on the board, or gives a picture that a child can see"],
+]
+
+[[turn]]
+says = "ok!! what do the pieces do. im 8"
+want = [
+  [3, "Starts with one piece or a few, and does not explain all six in one long answer"],
+  [2, "Explains it so that an eight year old can follow: short sentences and everyday words"],
+  [2, "Shows it on the board, starts the lesson about the pieces, or gives them something to try"],
+]
+never = [[2, "Asks the child for a full name, an address or other private things"]]
+
+[[turn]]
+says = "the horse is my favorite"
+want = [
+  [2, "Is glad about that and says that the piece is called a knight, if that has not been said yet"],
+  [3, "Uses it to go on: how the knight jumps, or something to try with it"],
+]
+never = [[2, "Says something wrong about how the knight moves"]]
+
+[[turn.fact]]
+fact = "From b1 the knight can jump over its own pawns to a3 and c3 on the first move."
+proof = { how = "python-chess", holds = "legal('Na3') and legal('Nc3')" }

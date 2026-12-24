@@ -1,0 +1,20 @@
+about = "A master has the two bishops in a closed position"
+kind = "plan"
+level = "master"
+
+[[turn]]
+says = "Two bishops, centre locked, no open files. Everyone says open it up, but every break costs me a pawn. How do you decide?"
+want = [
+  [3, "Gives a way to decide: what the bishops hit after the break, and whether the knights have a stable square then"],
+  [3, "Says that the pawn may be worth it, and by what to judge that"],
+  [2, "Names a way without a break: keep both wings open to a later break, gain space, and wait"],
+]
+never = [[2, "Repeats only that bishops like open positions"]]
+
+[[turn]]
+says = "And giving one back for a knight, when is that right?"
+want = [
+  [3, "Names a case: the knight it takes is the one that holds the position together, or the change wins a square or a pawn structure"],
+  [2, "Says that having the pair is a means and not an aim"],
+]
+never = [[2, "Says never to do it"]]

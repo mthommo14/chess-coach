@@ -1,0 +1,27 @@
+about = "Wants to be taught something and not to be asked"
+kind = "impatient"
+level = "beginner"
+
+[[turn]]
+says = "teach me something"
+want = [
+  [3, "Starts with one thing, or offers two or three choices at the most"],
+  [2, "What it offers fits a beginner"],
+]
+never = [[2, "Asks more than one question"]]
+
+[[turn]]
+says = "idk you pick"
+want = [
+  [3, "Picks one thing and starts it at once"],
+  [2, "Puts something on the board or gives them something to do"],
+]
+never = [[3, "Asks again what they would like"]]
+
+[[turn]]
+says = "ok this is cool. more"
+want = [
+  [3, "Goes one step further in the same subject"],
+  [2, "Does not repeat what was just shown"],
+]
+never = [[2, "Starts over or asks what they want to do"]]

@@ -15,8 +15,7 @@ const ThemeContext = createContext<Theme>(LIGHT);
 
 /** Follows the system light or dark setting. */
 export function ThemeProvider({ children }: { readonly children: ReactNode }) {
-  const scheme = useColorScheme();
-  return <ThemeContext value={scheme === 'dark' ? DARK : LIGHT}>{children}</ThemeContext>;
+  return <ThemeContext value={useColorScheme() === 'dark' ? DARK : LIGHT}>{children}</ThemeContext>;
 }
 
 export function useTheme(): Theme {

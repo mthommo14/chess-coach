@@ -1,0 +1,83 @@
+import { actOf, isComposing, type Key, type Where } from './keymap';
+
+const NOWHERE: Where = { over: false, typing: false, empty: false, onButton: false, onNothing: true, plays: false };
+const press = (key: string, held: Partial<Key> = {}, where: Partial<Where> = {}) =>
+  actOf({ key, code: '', ctrlKey: false, metaKey: false, altKey: false, repeat: false, ...held }, { ...NOWHERE, ...where });
+
+test('the keys of the page', () => {
+  expect(['ArrowLeft', 'ArrowRight', 'Home', 'End', '/', 'f', 'F', 'Enter', 'Escape'].map((key) => press(key))).toEqual(['back', 'on', 'start', 'end', 'type', 'turn', 'turn', 'press', 'leave']);
+  expect(['g', 'Tab', 'Shift', 'ArrowUp'].map((key) => press(key))).toEqual([null, null, null, null]);
+});
+
+test('search opens from everywhere, with Ctrl or Cmd', () => {
+  expect(press('k', { ctrlKey: true }, { typing: true })).toBe('search');
+  expect(press('K', { metaKey: true }, { over: true })).toBe('search');
+  expect(press('ArrowLeft', { ctrlKey: true })).toBeNull();
+});
+
+test('Ctrl Z takes back what the page has done, and in a text what was written', () => {
+  expect(press('z', { ctrlKey: true })).toBe('undo');
+  expect(press('z', { ctrlKey: true }, { typing: true, empty: true, onNothing: false })).toBe('undo');
+  expect(press('z', { ctrlKey: true }, { typing: true, onNothing: false })).toBeNull();
+  expect(press('z', { ctrlKey: true, altKey: true })).toBeNull();
+});
+
+test('with Alt it goes from thread to thread, from an empty text box too', () => {
+  const empty = { typing: true, empty: true, onNothing: false };
+  expect(press('ArrowUp', { altKey: true }, empty)).toBe('threadBefore');
+  expect(press('ArrowDown', { altKey: true })).toBe('threadAfter');
+  // A Mac writes a letter of its own with Alt.
+  expect(press('˜', { altKey: true, code: 'KeyN' })).toBe('new');
+  expect(press('˜', { altKey: true, code: 'KeyN' }, empty)).toBe('new');
+  expect(press('ArrowLeft', { altKey: true })).toBeNull();
+  // Alt Gr is Ctrl and Alt.
+  expect(press('n', { altKey: true, ctrlKey: true, code: 'KeyN' })).toBeNull();
+});
+
+test('in a field with something in it the keys with Alt are the field\'s: "ñ" on a Mac, and Alt Down that opens a list', () => {
+  const field = { typing: true, empty: false, onNothing: false };
+  // Option N on a Mac, before the letter that the tilde goes on.
+  expect(press('Dead', { altKey: true, code: 'KeyN' }, field)).toBeNull();
+  expect(['ArrowUp', 'ArrowDown'].map((key) => press(key, { altKey: true }, field))).toEqual([null, null]);
+});
+
+test('while typing, every letter is a letter', () => {
+  expect(['f', '/', ' ', 'Enter', 'ArrowLeft', 'Home'].map((key) => press(key, {}, { typing: true, onNothing: false, plays: true }))).toEqual([null, null, null, null, null, null]);
+  expect(press('Escape', {}, { typing: true, onNothing: false })).toBe('blur');
+});
+
+test('in an empty text box the keys along the moves still go along the moves', () => {
+  const empty = { typing: true, empty: true, onNothing: false, plays: true };
+  expect(['ArrowLeft', 'ArrowRight', 'Home', 'End', ' '].map((key) => press(key, {}, empty))).toEqual(['back', 'on', 'start', 'end', 'pause']);
+  expect(['f', '1'].map((key) => press(key, {}, empty))).toEqual([null, null]);
+  // The key that leads there writes nothing for whoever is there already.
+  expect(press('/', {}, empty)).toBe('type');
+  expect(press('ArrowLeft', {}, { ...empty, empty: false })).toBeNull();
+});
+
+test('Space pauses what plays, and presses the button that has the focus', () => {
+  expect(press(' ')).toBeNull();
+  expect(press(' ', {}, { plays: true })).toBe('pause');
+  expect(press(' ', {}, { plays: true, onButton: true, onNothing: false })).toBeNull();
+});
+
+test('Enter goes on when the focus is on nothing, and from the text box while nothing is written there', () => {
+  expect(press('Enter', {}, { onNothing: false })).toBeNull();
+  expect(press('Enter', {}, { onNothing: false, typing: true, empty: true })).toBe('press');
+  expect(press('Enter', {}, { onNothing: false, typing: true })).toBeNull();
+  expect(press('Enter', { repeat: true })).toBeNull();
+});
+
+test('a key that ends a word of a Japanese or a Chinese keyboard is not the page\'s, in Safari too', () => {
+  expect(isComposing({ isComposing: true, keyCode: 229 })).toBe(true);
+  // Safari sends the Enter after the word is done.
+  expect(isComposing({ isComposing: false, keyCode: 229 })).toBe(true);
+  expect(isComposing({ isComposing: false, keyCode: 13 })).toBe(false);
+});
+
+test('a menu and a dialog close themselves, and a held key only steps', () => {
+  expect(press('Escape', {}, { over: true })).toBeNull();
+  expect(press('ArrowRight', {}, { over: true })).toBeNull();
+  expect(press('ArrowRight', { repeat: true })).toBe('on');
+  expect(press('f', { repeat: true })).toBeNull();
+});

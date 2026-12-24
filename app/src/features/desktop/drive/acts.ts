@@ -1,0 +1,96 @@
+// What the buttons under the board do. Which buttons there are is a table of its own (board/controlTable.ts).
+import type { GameReview } from '@/api/types';
+
+import type { Act, Facts } from '../board/controlTable';
+import { gradeOf, isBad } from '../reviewModel';
+import { canStep } from '../store/line';
+import type { Board, LibraryView } from '../store/model';
+import { isAgainst, isTwo, playEnding } from '../store/play';
+import { wayBack } from '../store/status';
+import { phaseOf } from '../store/walk';
+import { workspace } from '../store/workspace';
+import {
+  endAiGame,
+  goBack,
+  goOn,
+  goThroughIt,
+  hint,
+  nextPuzzle,
+  pause,
+  playAgain,
+  resign,
+  showMe,
+  skip,
+  stepBy,
+  takeBack,
+  takePieces,
+  takeSide,
+  toEnd,
+  toStart,
+  tryAgain,
+  visit,
+} from './actions';
+import { readAgain } from './data';
+
+/** The page with more of what a board is about. */
+const PAGES: Readonly<Record<Board['subject']['kind'], LibraryView>> = { game: 'games', play: 'games', puzzles: 'puzzles', lesson: 'lessons', walk: 'lessons', ai: 'ai', note: 'encyclopedia' };
+
+const DOES: Record<Act, () => void> = {
+  start: toStart,
+  back: () => stepBy(-1),
+  on: () => stepBy(1),
+  end: toEnd,
+  now: toEnd,
+  pause,
+  stop: pause,
+  goOn,
+  play: goOn,
+  take: takePieces,
+  leave: goBack,
+  hint,
+  show: showMe,
+  skip,
+  next: nextPuzzle,
+  again: tryAgain,
+  takeBack,
+  resign,
+  playAgain,
+  through: () => void goThroughIt(),
+  close: endAiGame,
+  white: () => void takeSide('white'),
+  black: () => void takeSide('black'),
+  others: () => visit(PAGES[workspace.onShow().subject.kind]),
+  reload: () => readAgain(workspace.onShow()),
+};
+
+export const act = (one: Act) => DOES[one]();
+
+/** In a lesson the end of a step leads to the next one, and its start to the one before. */
+function stepsOf(board: Board): Facts['can'] {
+  const can = { back: canStep(board, -1), on: canStep(board, 1) };
+  const { subject, trial, show } = board;
+  if (subject.kind !== 'walk' || trial || show || !subject.walk) return can;
+  const { walk } = subject;
+  const phase = phaseOf(board);
+  return {
+    back: can.back || walk.step > 1 || walk.part !== walk.parts[0]?.id,
+    on: can.on || (phase !== 'asking' && phase !== 'looking' && phase !== 'done'),
+    start: can.back,
+    end: can.on,
+  };
+}
+
+export function factsOf(board: Board, review: GameReview | null, gone: boolean, failed: boolean): Facts {
+  const { subject, line, retry, trial, show } = board;
+  const move = subject.kind === 'game' && review?.id === subject.id && retry === null && !trial && !show ? review.moves[line.cursor - 1] : undefined;
+  return {
+    phase: phaseOf(board),
+    back: wayBack(board),
+    can: stepsOf(board),
+    over: (isAgainst(board) || isTwo(board)) && playEnding(board) !== null,
+    graded: move?.by === 'you' && isBad(gradeOf(move)),
+    playing: board.runs,
+    gone,
+    failed,
+  };
+}

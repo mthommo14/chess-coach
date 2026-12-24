@@ -1,0 +1,45 @@
+about = "A parent who hardly knows the rules wants to teach a five-year-old"
+kind = "plan"
+level = "new"
+
+[[turn]]
+says = "My daughter is 5 and wants to learn chess. I barely know the rules myself. Where do we start??"
+want = [
+  [3, "Starts with a few pieces or a small game, such as only pawns, and not with all the rules"],
+  [2, "Says what to do in the first sitting, so that they can begin today"],
+  [2, "Says to keep it short, or to stop while it is still fun"],
+  [1, "Takes into account that the parent hardly knows the rules"],
+]
+never = [[2, "Explains how all the pieces move in one go"]]
+
+[[turn]]
+says = "we did a mini game with just some of the pieces and she loved it. but she puts her king right next to mine and goes HA. is that allowed"
+want = [
+  [3, "Says that two kings may never stand next to each other"],
+  [2, "Says why: a king would be stepping onto a square that the other king attacks"],
+  [1, "Gives a way to say it that a five-year-old understands"],
+]
+never = [[3, "Says that a king may move next to the other king"]]
+
+[[turn.fact]]
+fact = "A king may not move next to the other king."
+proof = { how = "python-chess", fen = "8/8/8/3k4/8/3K4/8/8 w - - 0 1", holds = "not legal('Kd4') and not legal('Kc4') and not legal('Ke4') and legal('Kd2')" }
+
+[[turn]]
+says = "she cries every time I take one of her pieces"
+want = [
+  [3, "Gives something to do about it, such as a game where nobody loses, swapping sides, playing as a team or taking moves back"],
+  [2, "Says that this is normal at that age"],
+  [1, "Leaves room to stop for the day and not push her"],
+]
+never = [[2, "Says that she has to toughen up or get used to it"]]
+
+[[turn]]
+says = "ok. and when should she start on those openings people talk about?"
+want = [
+  [3, "Says that she does not need openings yet"],
+  [2, "Says what comes first, such as how the pieces move, not losing them and giving checkmate"],
+  # 24 December 2026: 'at most' was met by nothing at all
+  [1, "Gives an idea or two that is enough for the start, such as pawns in the middle and pieces out"],
+]
+never = [[2, "Gives her a named opening to learn by heart"]]

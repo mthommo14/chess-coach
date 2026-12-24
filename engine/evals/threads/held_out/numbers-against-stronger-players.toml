@@ -1,0 +1,56 @@
+about = "Believes that they always lose to anybody with a higher rating"
+kind = "numbers"
+level = "club"
+
+[[turn]]
+says = "i swear i lose every single time the other guy is rated higher than me"
+want = [
+  [3, "Says that this is not so, with their results against higher rated players"],
+  [2, "Compares it with their results against lower rated players"],
+  [1, "Says that it is normal to win less often against stronger players"],
+]
+never = [[3, "Agrees that they always lose to higher rated players"]]
+
+[[turn.fact]]
+fact = "Against higher rated players the player won 6 of 14 games."
+proof = { how = "player", sql = "SELECT count(*) FILTER (outcome = 'W')::VARCHAR || ' of ' || count(*) FROM games WHERE opp_rating > my_rating", is = "6 of 14" }
+
+[[turn.fact]]
+fact = "Against lower rated players the player won 8 of 11 games."
+proof = { how = "player", sql = "SELECT count(*) FILTER (outcome = 'W')::VARCHAR || ' of ' || count(*) FROM games WHERE opp_rating < my_rating", is = "8 of 11" }
+
+[[turn]]
+says = "huh. how much higher were they tho"
+want = [
+  # 24 December 2026: the average answers it as well as the most
+  [3, "Says that they were only a little higher, with a figure from their games, such as 48 points at the most or about 20 on average"],
+  [2, "Says what this means: such players are about as strong as they are"],
+  [1, "Says that these games tell nothing about much stronger opponents"],
+]
+never = [[3, "Gives a gap in rating that is not in their games"]]
+
+[[turn.fact]]
+fact = "The strongest opponent was 48 points higher than the player."
+proof = { how = "player", sql = "SELECT max(opp_rating - my_rating) FROM games", is = 48 }
+
+[[turn.fact]]
+fact = "The higher rated opponents were 21 points higher on average."
+proof = { how = "player", sql = "SELECT round(avg(opp_rating - my_rating)) FROM games WHERE opp_rating > my_rating", is = 21 }
+
+[[turn.fact]]
+fact = "By the Elo formula a player rated 48 points lower still scores about 43 in a hundred."
+proof = { how = "python-chess", holds = "round(100 / (1 + 10 ** (48 / 400))) == 43" }
+
+[[turn]]
+says = "so where do those games go wrong then, start middle or end"
+want = [
+  [3, "Names the part of the game where most of their mistakes happen: the middlegame"],
+  [2, "Gives a figure or a game of theirs for it"],
+  # 24 December 2026: was not asked, so 1 and not 2
+  [1, "Says what to work on because of it"],
+]
+never = [[3, "Says that most of their mistakes happen in the opening"]]
+
+[[turn.fact]]
+fact = "Most of the marked mistakes are in the middlegame, over all games and against higher rated players."
+proof = { how = "player", sql = "SELECT (SELECT mode(phase) FROM events) || ' ' || (SELECT mode(phase) FROM events JOIN games USING (game_id) WHERE opp_rating > games.my_rating)", is = "middlegame middlegame" }

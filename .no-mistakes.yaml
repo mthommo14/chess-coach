@@ -1,0 +1,26 @@
+# What the no-mistakes gate runs on a branch of this repository before it becomes a pull request.
+#
+# The gate takes everything here but `ignore_patterns` from `main`, so that a branch cannot change its own judge.
+# There are no GitHub workflows: these commands and the review are the checks.
+
+agent: claude
+no_ci: true
+
+commands:
+  lint: cd engine && uv run ruff check && uv run ruff format --check && cd ../app && npm ci --no-audit --no-fund && npm run typecheck && npm run lint
+  test: cd engine && npm ci --no-audit --no-fund && uv run pytest -q && cd ../app && npm ci --no-audit --no-fund && npm test
+
+review:
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Follow docs/REVIEW.md: it says what to report, and that a change is held against T3 Code's source.
+
+# Pictures, bundled software and generated files. Nobody reads them line by line.
+ignore_patterns:
+  - "app/public/pieces/**"
+  - "third_party/**"
+  - "ai-games/**"
+  - "**/package-lock.json"
+  - "**/uv.lock"
+  - "**/*.parquet"

@@ -70,6 +70,17 @@ function Get-BackendHealth {
     try { return Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/health' -TimeoutSec 5 } catch { return $null }
 }
 
+# True when the running backend was given an access token, as it is for the phone. The address is one that is
+# about no player, because one about a player answers that nobody is set up before it asks for the token.
+function Test-BackendAsksForToken {
+    try {
+        Invoke-WebRequest -Uri 'http://127.0.0.1:8000/api/steps' -UseBasicParsing -TimeoutSec 10 | Out-Null
+        return $false
+    } catch [Net.WebException] {
+        return $null -ne $_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 401
+    }
+}
+
 # Windows PowerShell 5.1 returns a body without a text content type (Expo's /status) as bytes.
 function Get-ResponseText([object]$Response) {
     if ($Response.Content -is [byte[]]) { return [Text.Encoding]::UTF8.GetString($Response.Content) }

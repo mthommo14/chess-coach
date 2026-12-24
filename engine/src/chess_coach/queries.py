@@ -13,9 +13,24 @@ from datetime import UTC, datetime
 
 import duckdb
 
-from chess_coach import catalog, db, state
-from chess_coach.config import COACHING_FOCUS, library_db, raw_dir, username
+from chess_coach import catalog, db, published, state
+from chess_coach.config import (
+    STUDY,
+    TIME_CLASSES,
+    PlayerNotSetError,
+    coaching,
+    hosted,
+    level,
+    library_db,
+    player_name,
+    raw_dir,
+    site,
+    time_class,
+    time_zone,
+    username,
+)
 
+fetch_dicts = db.fetch_dicts
 TOP_FEATURES_SHOWN = 5
 
 
@@ -23,14 +38,21 @@ def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
-def _iso(ts: datetime | None) -> str | None:
+def iso(ts: datetime | None) -> str | None:
     return ts.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if ts else None
+
+
+def iso_from_seconds(seconds: float) -> str:
+    return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+library_ready = db.library_ready
 
 
 @contextlib.contextmanager
 def library() -> Iterator[duckdb.DuckDBPyConnection | None]:
     """Read-only connection to the Lichess library, or None when it has not been imported."""
-    if not library_db().exists():
+    if not library_ready():
         yield None
         return
     con = duckdb.connect(str(library_db()), read_only=True)
@@ -40,22 +62,23 @@ def library() -> Iterator[duckdb.DuckDBPyConnection | None]:
         con.close()
 
 
-def _rows(cur: duckdb.DuckDBPyConnection) -> list[dict]:
-    cols = [d[0] for d in cur.description]
-    return [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
-
-
 # ---------- counts and profile ----------
 
 
 def counts() -> dict:
     out = {"games": 0, "analysed_games": 0, "error_events": 0, "clusters": 0, "my_puzzles": 0, "library_puzzles": 0}
     with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
-        out["games"] = con.execute("SELECT count(*) FROM games").fetchone()[0]
-        out["analysed_games"] = con.execute("SELECT count(DISTINCT game_id) FROM moves").fetchone()[0]
+        out["games"] = con.execute("SELECT count(*) FROM games WHERE rules <> ?", [STUDY]).fetchone()[0]
+        out["analysed_games"] = con.execute(
+            "SELECT count(DISTINCT m.game_id) FROM moves m JOIN games g USING (game_id) WHERE g.rules <> ?",
+            [STUDY],
+        ).fetchone()[0]
         out["error_events"] = con.execute("SELECT count(*) FROM events").fetchone()[0]
         out["clusters"] = con.execute("SELECT count(*) FROM clusters WHERE listed").fetchone()[0]
         out["my_puzzles"] = con.execute("SELECT count(*) FROM puzzles").fetchone()[0]
+    if hosted():  # only counted here: fetching it is left to what needs it
+        out["library_puzzles"] = published.library_puzzles()
+        return out
     with library() as lib:
         if lib is not None:
             out["library_puzzles"] = int(lib.execute("SELECT value FROM meta WHERE key = 'row_count'").fetchone()[0])
@@ -70,7 +93,7 @@ def cluster_titles() -> dict[int, str]:
 def clusters() -> list[dict]:
     """Listed clusters in the API's Cluster shape, largest share of loss first."""
     with db.connect() as con:
-        rows = _rows(
+        rows = fetch_dicts(
             con.execute(
                 """
                 SELECT c.*, (SELECT count(*) FROM puzzles p WHERE p.cluster_id = c.cluster_id) AS puzzle_count
@@ -78,7 +101,7 @@ def clusters() -> list[dict]:
                 """
             )
         )
-        feats = _rows(con.execute("SELECT * FROM cluster_features ORDER BY cluster_id, rank"))
+        feats = fetch_dicts(con.execute("SELECT * FROM cluster_features ORDER BY cluster_id, rank"))
     out = []
     for r in rows:
         top = [f for f in feats if f["cluster_id"] == r["cluster_id"]][:TOP_FEATURES_SHOWN]
@@ -98,31 +121,65 @@ def clusters() -> list[dict]:
     return out
 
 
-def rapid_rating() -> int | None:
+def fetched_at() -> str | None:
+    """When the player's games were last fetched."""
+    path = raw_dir() / "stats.json"
+    return iso_from_seconds(path.stat().st_mtime) if path.exists() else None
+
+
+def rating_of(kind: str) -> int | None:
+    """The player's newest rating at one kind of game, as their site gives it. None too before anybody is set up."""
+    try:
+        if not username():
+            return None
+    except PlayerNotSetError:
+        return None
     path = raw_dir() / "stats.json"
     if path.exists():
         with contextlib.suppress(KeyError, ValueError, TypeError):
-            return int(json.loads(path.read_text(encoding="utf-8"))["chess_rapid"]["last"]["rating"])
+            return int(json.loads(path.read_text(encoding="utf-8"))[f"chess_{kind}"]["last"]["rating"])
     with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
         row = con.execute(
-            "SELECT my_rating FROM games WHERE time_class = 'rapid' ORDER BY end_time DESC LIMIT 1"
+            "SELECT my_rating FROM games WHERE time_class = ? ORDER BY end_time DESC LIMIT 1", [kind]
         ).fetchone()
         return row[0] if row else None
     return None
+
+
+def rapid_rating() -> int | None:
+    return rating_of("rapid")
+
+
+def rating() -> dict | None:
+    """The rating that says most about the player: at what they play most, or at the slowest kind they have one in."""
+    for kind in dict.fromkeys((time_class(), *TIME_CLASSES)):
+        if value := rating_of(kind):
+            return {"site": site(), "time_class": kind, "value": value}
+    return None
+
+
+def rated_games(kind: str) -> int:
+    """How many rated games of one kind are here, which is what the rating at it rests on."""
+    with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
+        return con.execute("SELECT count(*) FROM games WHERE time_class = ? AND rated", [kind]).fetchone()[0]
+    return 0
 
 
 def player() -> dict:
     with db.connect() as con:
         n, first, last = con.execute(
             "SELECT count(DISTINCT m.game_id), min(g.end_time), max(g.end_time) "
-            "FROM (SELECT DISTINCT game_id FROM moves) m JOIN games g USING (game_id)"
+            "FROM (SELECT DISTINCT game_id FROM moves) m JOIN games g USING (game_id) WHERE g.time_class = ?",
+            [time_class()],
         ).fetchone()
     return {
         "username": username(),
+        "name": player_name(),
         "rapid_rating": rapid_rating(),
+        "level": level().as_dict(),
         "analysed_games": n,
-        "analysed_from": _iso(first),
-        "analysed_to": _iso(last),
+        "analysed_from": iso(first),
+        "analysed_to": iso(last),
     }
 
 
@@ -133,7 +190,7 @@ def top_openings(limit: int = 5) -> list[dict]:
     with db.connect() as con:
         rows = con.execute(
             "SELECT g.opening, count(*) FROM (SELECT DISTINCT game_id FROM moves) m JOIN games g USING (game_id) "
-            "WHERE g.opening IS NOT NULL GROUP BY g.opening"
+            "WHERE g.opening IS NOT NULL AND g.rules = 'chess' GROUP BY g.opening"
         ).fetchall()
     families: dict[str, int] = {}
     for opening, n in rows:
@@ -141,6 +198,49 @@ def top_openings(limit: int = 5) -> list[dict]:
         families[fam] = families.get(fam, 0) + n
     ranked = sorted(families.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]
     return [{"opening_family": f, "games": n} for f, n in ranked]
+
+
+ENOUGH_GAMES = 10  # fewer that began the same way say nothing
+MOST_BEGINNINGS = 8
+
+
+def by_first_moves() -> dict | None:
+    """How the player scores by the moves their games began with, in the kind of game they play most: two moves for
+    their games as Black, three as White. The names cannot be counted for this, because games that began with quite
+    different moves get the same one. None when no beginning has enough games."""
+    kind = time_class()
+    with db.connect() as con:
+        if not con.execute("SELECT 1 FROM information_schema.tables WHERE table_name = 'opening_moves'").fetchone():
+            return None
+        rows = con.execute(
+            "WITH begun AS (SELECT game_id, max(san) FILTER (ply = 1) AS a, max(san) FILTER (ply = 2) AS b, "
+            "max(san) FILTER (ply = 3) AS c FROM opening_moves WHERE ply < 4 GROUP BY game_id) "
+            "SELECT my_color, CASE my_color WHEN 'b' THEN '1.' || a || ' ' || b "
+            "ELSE '1.' || a || ' ' || b || ' 2.' || c END AS moves, count(*) AS games, "
+            "100 * avg(CASE outcome WHEN 'W' THEN 1 WHEN 'D' THEN 0.5 ELSE 0 END) AS score "
+            "FROM games JOIN begun USING (game_id) WHERE time_class = ? AND outcome IS NOT NULL "
+            "GROUP BY ALL ORDER BY games DESC, score DESC",
+            [kind],
+        ).fetchall()
+
+    def side(color: str) -> list[dict]:
+        found = [
+            {"moves": moves, "games": n, "score_pct": round(score)}
+            for of, moves, n, score in rows
+            if of == color and moves and n >= ENOUGH_GAMES
+        ]
+        return found[:MOST_BEGINNINGS]
+
+    white, black = side("w"), side("b")
+    if not white and not black:
+        return None
+    return {
+        "what": f"all {sum(n for *_, n, _ in rows)} {kind} games, analysed or not; a draw counts half",
+        "as_white": white,
+        "as_black": black,
+        "note": "Under 30 games a score can be luck: say how many games it is. The moves are theirs and the other "
+        "side's; only the player's own are their choice.",
+    }
 
 
 # Chess.com writes opening names without apostrophes or hyphens ("Kings Pawn", "Caro Kann").
@@ -161,6 +261,26 @@ def readable_family(family: str) -> str:
     return text
 
 
+_MOVE_TAIL = re.compile(r"\s+\d+\..*$")
+
+
+def readable_opening(opening: str | None) -> str | None:
+    """'Petrovs Defense Classical Variation 3.d3 Nc6' -> "Petrov's Defense: Classical Variation"."""
+    from chess_coach.events import opening_family
+
+    name = _MOVE_TAIL.sub("", opening or "")
+    if name in ("", "Undefined"):
+        return None
+    family = opening_family(name)
+    rest = name[len(family) :].strip()
+
+    def words(text: str) -> str:
+        text = " ".join(_READABLE.get(w, w) for w in text.split())
+        return text.replace("Caro Kann", "Caro-Kann").replace("Van t ", "Van 't ")
+
+    return f"{words(family)}: {words(rest)}" if rest else words(family)
+
+
 def suggestions(cl: list[dict], openings: list[dict]) -> list[str]:
     """3 or 4 starter prompts for the empty chat screen, worded the way the player would ask, from his data:
     his most played opening, and his endgame or opening cluster when he has one."""
@@ -174,24 +294,66 @@ def suggestions(cl: list[dict], openings: list[dict]) -> list[str]:
         out.append("Why do I go wrong in the opening?")
     else:
         out.append("What should I work on this week?")
-    out.append("How did my last 20 games go?")
+    out.append("How have my recent games gone?")
     return out[:4]
 
 
+# For somebody whose games say nothing yet, by how well they play.
+_FIRST_SUGGESTIONS = {
+    "new": ["Show me how the pieces move", "What is checkmate?", "Teach me the first moves of a game",
+            "Play a game with me and help me"],
+    "beginner": ["Teach me how to stop losing pieces", "What should I do in the first ten moves?",
+                 "Give me 5 easy puzzles", "Show me the simplest checkmates"],
+    "club": ["Give me 10 puzzles", "Teach me an opening for White", "How do I win a pawn endgame?",
+             "What should I work on this week?"],
+    "strong": ["Give me 10 hard puzzles", "Teach me a sharp opening for Black",
+               "Which rook endgames do I have to know?", "How do I play against an isolated pawn?"],
+}  # fmt: skip
+
+
 def profile() -> dict:
-    cl = clusters()
-    return {"player": player(), "clusters": cl, "suggestions": suggestions(cl, top_openings(3))}
+    cl, who = clusters(), player()
+    found = suggestions(cl, top_openings(3))
+    if not who["analysed_games"]:
+        found = _FIRST_SUGGESTIONS.get(who["level"]["name"], _FIRST_SUGGESTIONS["strong"])
+    return {"player": who, "clusters": cl, "suggestions": found}
 
 
 def kpi_summary() -> dict:
     from chess_coach import kpis
 
     rep = kpis.compute()
+    earlier, later = ("benchmark", "since_benchmark") if rep.benchmark else ("games_before", "last_games")
+    note = f"About {kpis.MIN_GAMES} games are needed before calling a change; a single game is noise."
+    if not rep.benchmark:
+        note += f" This player has no benchmark: last_games are the last {kpis.MIN_GAMES}, games_before all the others."
     return {
-        "benchmark": {"games": rep.bench.height, **kpis.summary(rep.bench)} if rep.bench.height else None,
-        "since_benchmark": {"games": rep.recent.height, **kpis.summary(rep.recent)} if rep.recent.height else None,
-        "note": f"About {kpis.MIN_GAMES} games are needed before calling a change; a single game is noise.",
-        "coaching_focus": COACHING_FOCUS,
+        earlier: {"games": len(rep.before), **kpis.summary(rep.before)} if rep.before else None,
+        later: {"games": len(rep.recent), **kpis.summary(rep.recent)} if rep.recent else None,
+        "note": note,
+        "coaching_focus": coaching().focus,
+    }
+
+
+def by_time_spent() -> dict:
+    """How often a move goes wrong by the time the player spent on it, after the opening and while the game is open."""
+    with db.connect() as con:
+        rows = fetch_dicts(con.execute(
+            "SELECT CASE WHEN m.spent_s < 3 THEN 'under 3 s' WHEN m.spent_s < 10 THEN '3 to 10 s' "
+            "WHEN m.spent_s < 30 THEN '10 to 30 s' ELSE '30 s or more' END AS spent, min(m.spent_s) AS low, "
+            "count(*) AS moves, count(DISTINCT m.game_id) AS games, "
+            "round(100.0 * count(*) FILTER (m.loss >= 0.10) / count(*), 1) AS went_wrong_pct, "
+            "round(100.0 * count(*) FILTER (g.outcome = 'W') / sum(count(*) FILTER (g.outcome = 'W')) OVER (), 1) "
+            "AS share_of_moves_in_wins, "
+            "round(100.0 * count(*) FILTER (g.outcome = 'L') / sum(count(*) FILTER (g.outcome = 'L')) OVER (), 1) "
+            "AS share_of_moves_in_losses "
+            "FROM moves m JOIN games g USING (game_id) WHERE m.mine AND g.time_class = ? AND m.move_no > 8 "
+            "AND m.spent_s IS NOT NULL AND m.mover_win_before BETWEEN 15 AND 85 GROUP BY 1 ORDER BY low",
+            [time_class()],
+        ))  # fmt: skip
+    return {
+        "what": f"analysed {time_class()} games, from move 9, while the win chance was 15 to 85",
+        "bands": [{k: v for k, v in r.items() if k != "low"} for r in rows],
     }
 
 
@@ -206,15 +368,23 @@ def get_puzzles(ids: list[str]) -> dict[str, dict]:
     if mine:
         with db.connect() as con:
             titles = dict(con.execute("SELECT cluster_id, title FROM clusters").fetchall())
-            for row in _rows(con.execute("SELECT * FROM puzzles WHERE list_contains(?, id)", [mine])):
+            for row in fetch_dicts(con.execute("SELECT * FROM puzzles WHERE list_contains(?, id)", [mine])):
                 out[row["id"]] = catalog.mine_to_api(row, titles)
     if lich:
         with library() as lib:
             if lib is not None:
-                for row in _rows(lib.execute("SELECT * FROM puzzles WHERE list_contains(?, puzzle_id)", [lich])):
-                    p = catalog.library_to_api(row)
-                    out[p["id"]] = p
+                rows = fetch_dicts(lib.execute("SELECT * FROM puzzles WHERE list_contains(?, puzzle_id)", [lich]))
+                out |= {p["id"]: p for p in _from_library(rows)}
     return out
+
+
+def _from_library(rows: list[dict]) -> list[dict]:
+    from chess_coach import level  # only now: it reads the rating from here
+
+    if not rows:
+        return []
+    strong, new = level.reads_scores(), level.current().name == "new"
+    return [catalog.library_to_api(row, strong=strong, new=new) for row in rows]
 
 
 ORDERS = {
@@ -232,6 +402,7 @@ def search_my_puzzles(
     exclude_solved: bool = True,
     limit: int = 10,
     order: str = "recent",
+    pattern: str | None = None,
 ) -> list[dict]:
     """His puzzles matching the filters, each as {"puzzle": Puzzle, "safe_moves": n, "legal_moves": n}.
 
@@ -259,6 +430,9 @@ def search_my_puzzles(
     if flavour:
         where.append("flavour = ?")
         params.append(flavour)
+    if pattern:
+        where.append("event_id IN (SELECT event_id FROM mistakes WHERE pattern = ?)")
+        params.append(pattern)
     if exclude_solved:
         solved = sorted(state.solved_ids())
         if solved:
@@ -267,7 +441,7 @@ def search_my_puzzles(
     params.append(max(1, min(limit, 100)))
     with db.connect() as con:
         titles = dict(con.execute("SELECT cluster_id, title FROM clusters").fetchall())
-        rows = _rows(
+        rows = fetch_dicts(
             con.execute(
                 f"SELECT * FROM puzzles WHERE {' AND '.join(where)} ORDER BY {ORDERS[order]} LIMIT ?",
                 params,
@@ -317,14 +491,16 @@ def search_library(
     with library() as lib:
         if lib is None:
             return [], 0
-        total = lib.execute(f"SELECT count(*) FROM puzzles WHERE {cond}", params).fetchone()[0]
-        rows = _rows(
-            lib.execute(
-                f"SELECT * FROM puzzles WHERE {cond} ORDER BY hash(puzzle_id || ?) LIMIT ?",
-                [*params, salt or secrets.token_hex(8), max(1, min(limit, 100))],
-            )
-        )
-    return [catalog.library_to_api(r) for r in rows], total
+        # One pass over the millions of puzzles for both the number and the choice. The chosen few are then read by id.
+        total, ids = lib.execute(
+            f"SELECT count(*), min_by(puzzle_id, hash(puzzle_id || ?), {max(1, min(limit, 100))}) "
+            f"FROM puzzles WHERE {cond}",
+            [salt or secrets.token_hex(8), *params],
+        ).fetchone()
+        marks = ", ".join("?" * len(ids or []))
+        rows = fetch_dicts(lib.execute(f"SELECT * FROM puzzles WHERE puzzle_id IN ({marks})", ids)) if ids else []
+    rows.sort(key=lambda r: ids.index(r["puzzle_id"]))
+    return _from_library(rows), total
 
 
 def library_by_tags(
@@ -338,7 +514,7 @@ def library_by_tags(
     with library() as lib:
         if lib is None:
             return []
-        rows = _rows(
+        rows = fetch_dicts(
             lib.execute(
                 "SELECT * FROM puzzles WHERE list_has_any(opening_tags, ?) AND split_part(fen, ' ', 2) = ? "
                 "AND rating BETWEEN ? AND ? AND popularity >= ? AND NOT list_contains(?, puzzle_id) "
@@ -346,7 +522,7 @@ def library_by_tags(
                 [tags, to_move, rating_min, rating_max, min_popularity, tried, salt, max(1, min(limit, 100))],
             )
         )
-    return [catalog.library_to_api(r) for r in rows]
+    return _from_library(rows)
 
 
 def my_puzzles_in_games(game_ids: list[str], limit: int) -> list[dict]:
@@ -355,7 +531,7 @@ def my_puzzles_in_games(game_ids: list[str], limit: int) -> list[dict]:
         return []
     with db.connect() as con:
         titles = dict(con.execute("SELECT cluster_id, title FROM clusters").fetchall())
-        rows = _rows(
+        rows = fetch_dicts(
             con.execute(
                 "SELECT * FROM puzzles WHERE list_contains(?, game_id) ORDER BY ended_at DESC, id LIMIT ?",
                 [game_ids, max(1, min(limit, 100))],
@@ -368,19 +544,19 @@ def list_openings(query: str, limit: int = 15) -> dict:
     """Opening names matching `query` in his games and in the library, with counts."""
     pattern = f"%{_norm(query)}%"
     with db.connect() as con:
-        mine = _rows(
+        mine = fetch_dicts(
             con.execute(
                 """
                 SELECT opening, count(*) AS games,
                        count(*) FILTER (WHERE game_id IN (SELECT game_id FROM moves)) AS analysed_games
                 FROM games
-                WHERE time_class = 'rapid' AND regexp_replace(lower(coalesce(opening, '')), '[^a-z0-9]', '', 'g') LIKE ?
+                WHERE time_class = ? AND regexp_replace(lower(coalesce(opening, '')), '[^a-z0-9]', '', 'g') LIKE ?
                 GROUP BY opening ORDER BY games DESC, opening LIMIT ?
                 """,
-                [pattern, limit],
+                [time_class(), pattern, limit],
             )
         )
-        puzzles = _rows(
+        puzzles = fetch_dicts(
             con.execute(
                 """
                 SELECT opening_family, count(*) AS puzzles FROM puzzles
@@ -393,7 +569,7 @@ def list_openings(query: str, limit: int = 15) -> dict:
     lib_rows: list[dict] = []
     with library() as lib:
         if lib is not None:
-            lib_rows = _rows(
+            lib_rows = fetch_dicts(
                 lib.execute(
                     "SELECT tag, puzzles FROM openings WHERE regexp_replace(lower(tag), '[^a-z0-9]', '', 'g') LIKE ? "
                     "ORDER BY puzzles DESC LIMIT ?",
@@ -421,22 +597,24 @@ def puzzle_set(set_id: str) -> dict | None:
     return summary | {"puzzles": [fresh.get(p["id"], p) for p in snapshots]}
 
 
-def training_history(days: int = 30) -> dict:
-    """Attempts and first-try success rate by theme, cluster and Perth day."""
-    from chess_coach.config import PERTH
+def puzzles_of(attempts: list[dict]) -> dict[str, dict]:
+    """The puzzles these attempts were about, by id. One that is in no database any more comes from its set."""
+    known: dict[str, dict] = {}
+    with contextlib.suppress(db.DatabaseMissingError, duckdb.Error):
+        known = get_puzzles(sorted({a["puzzle_id"] for a in attempts}))
+    for set_id in {a["set_id"] for a in attempts if a["puzzle_id"] not in known and a["set_id"]}:
+        for p in state.get_set_items(set_id):
+            known.setdefault(p["id"], p)
+    return known
 
-    rows = state.attempts()
+
+def training_history(days: int = 30) -> dict:
+    """Attempts and first-try success rate by theme, cluster and day."""
+    rows, zone = state.attempts(), time_zone()
     lesson_part = lesson_history()
     if not rows:
         return {"attempts": 0, "lessons": lesson_part, "summary": "No puzzle attempts recorded yet."}
-    ids = sorted({r["puzzle_id"] for r in rows})
-    known: dict[str, dict] = {}
-    with contextlib.suppress(db.DatabaseMissingError, duckdb.Error):
-        known = get_puzzles(ids)
-    for r in rows:  # fall back to set snapshots for puzzles no longer in the databases
-        if r["puzzle_id"] not in known and r["set_id"]:
-            for p in state.get_set_items(r["set_id"]):
-                known.setdefault(p["id"], p)
+    known = puzzles_of(rows)
 
     def bucket() -> dict:
         return {"attempts": 0, "solved": 0, "first_try": 0}
@@ -447,7 +625,7 @@ def training_history(days: int = 30) -> dict:
     by_source: dict[str, dict] = {}
     for r in rows:
         p = known.get(r["puzzle_id"], {})
-        day = datetime.strptime(r["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).astimezone(PERTH)
+        day = datetime.strptime(r["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).astimezone(zone)
         keys = [
             *((by_theme, t) for t in p.get("themes", [])),
             (by_cluster, p["cluster"]["title"] if p.get("cluster") else "none"),
@@ -472,7 +650,8 @@ def training_history(days: int = 30) -> dict:
         "by_source": finish(by_source),
         "by_cluster": finish(by_cluster),
         "by_theme": finish(by_theme, 15),
-        "by_day_awst": sorted(finish(by_day), key=lambda d: d["key"])[-days:],
+        "by_day": sorted(finish(by_day), key=lambda d: d["key"])[-days:],
+        "time_zone": zone.key,
         "lessons": lesson_part,
         "summary": f"{total} attempts, {first} solved first try",
     }

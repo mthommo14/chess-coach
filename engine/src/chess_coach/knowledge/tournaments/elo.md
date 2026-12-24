@@ -1,0 +1,56 @@
+---
+title: How ratings work
+level: everyone
+keywords: how does elo work, elo rating, what is a good rating, rating points, average rating, k-factor, expected score, FIDE rating, how does a rating work, why did I lose so many points, k factor, what is a k-factor, rating floor, uscf, uscf and fide, us chess rating, sandbagging, percentile, above average, only won 1 point, average rating lichess, lose on purpose, lost on purpose, throw games
+related: tournaments/online-ratings, tournaments/titles, training/plateau
+---
+
+A rating is a forecast of how you will score against others, and not a grade for how you play.
+The system is named after Arpad Elo, a Hungarian-American physicist.
+Equal ratings mean an even chance.
+With 100 points more you are expected to score about 64 percent, with 200 more about 76, and with 400 more about 91.
+After each game you gain if you scored more than expected and lose if you scored less.
+So a win against a much weaker player brings next to nothing.
+A single day can move a rating a long way, so look at the trend over many games.
+
+## Asked
+
+- What is Elo, and how do ratings work?
+  A number that compares you with other players: equal ratings mean an even chance, and 200 points more means you score about 76 percent.
+  You gain by scoring better than expected and lose by scoring worse.
+  It is named after Arpad Elo.
+- Is my rating good? Is 400, 1000 or 1500 good?
+  It only says how you score against the others on that site.
+  Up to about 1000 is a beginner, 1000 to 1600 a club player, and above that a strong one.
+  What counts is whether yours is higher than a few months ago.
+- How many points do I win or lose in a game?
+  It depends on who you play.
+  Beating somebody stronger gives more, losing to somebody weaker costs more, and against an equal both are the same size.
+  New accounts move in bigger steps until the number settles.
+- What is a K-factor?
+  It says how fast a rating moves.
+  With a K of 20, a win against an equal brings 10 points.
+  At FIDE it is 40 for new players and juniors, 20 for most, and 10 for those who have reached 2400.
+- Why did I win only 1 point for beating somebody?
+  Because the system already expected you to win.
+  Against somebody 400 points lower you are expected to score about 91 percent, so a win tells it little.
+  A loss there would have cost you a lot.
+- What is a rating floor?
+  A number that your rating cannot fall below, however badly you play.
+  US Chess has them: roughly your best rating minus 200, rounded down to the hundred.
+  They also make it harder to lose on purpose to get into a weaker section.
+- What is sandbagging?
+  Losing games on purpose to push your rating down, and then winning prizes in a section that is too weak for you.
+  It is cheating, on websites and at tournaments.
+- What is the difference between USCF and FIDE ratings?
+  US Chess rates games in the United States, and FIDE rates international events around the world.
+  They are separate groups of players with slightly different formulas, so the two numbers cannot be compared directly.
+  A player can have both.
+- What percentile am I? Is 1200 above average?
+  It depends on the site.
+  Among the rapid players of one week on Lichess in December 2026, half were below about 1350, 1200 was better than about 37 percent, and 1700 better than about 80 percent.
+  Other sites have other numbers.
+- What Elo does a grandmaster have?
+  At least 2500 at some point, because the title asks for it.
+  The best players in the world stand between about 2750 and 2800, and Magnus Carlsen's 2882 is the highest ever.
+  The title stays for life, so older grandmasters can be well below 2500.

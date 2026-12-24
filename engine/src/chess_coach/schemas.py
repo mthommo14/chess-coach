@@ -1,6 +1,47 @@
-"""Polars schemas of the pipeline tables after `moves`: events, clusters and puzzles."""
+"""Polars schemas of the pipeline tables and of the opening book."""
 
 import polars as pl
+
+GAMES = {
+    "game_id": pl.String, "url": pl.String, "end_time": pl.Datetime("us", "UTC"),
+    "time_class": pl.String, "time_control": pl.String, "base_s": pl.Int32, "inc_s": pl.Int32,
+    "rated": pl.Boolean, "rules": pl.String, "my_color": pl.String,
+    "my_rating": pl.Int32, "opp_username": pl.String, "opp_rating": pl.Int32,
+    "my_result": pl.String, "opp_result": pl.String, "outcome": pl.String,
+    "eco": pl.String, "opening": pl.String,
+    "chesscom_acc_me": pl.Float64, "chesscom_acc_opp": pl.Float64, "pgn": pl.String,
+}  # fmt: skip
+
+MOVES = {
+    "game_id": pl.String, "ply": pl.Int32, "move_no": pl.Int32, "color": pl.String, "mine": pl.Boolean,
+    "san": pl.String, "uci": pl.String, "fen_before": pl.String,
+    "best_uci": pl.String, "best_san": pl.String, "best_line": pl.String,
+    "eval_before_cp": pl.Int32, "eval_after_cp": pl.Int32, "mate_before": pl.Int32,
+    "mover_win_before": pl.Float64, "mover_win_after": pl.Float64, "loss": pl.Float64,
+    "cls": pl.String, "accuracy": pl.Float64,
+    "clock_s": pl.Float64, "spent_s": pl.Float64,
+    "mat_w": pl.Int32, "mat_b": pl.Int32, "non_pawn": pl.Int32,
+    "depth": pl.Int32, "engine": pl.String,
+}  # fmt: skip
+
+OPENING_MOVES = {
+    "game_id": pl.String,
+    "ply": pl.Int32,  # 1 is White's first move, as in the moves table
+    "mine": pl.Boolean,
+    "uci": pl.String,
+    "san": pl.String,
+    "key_before": pl.String,  # piece placement and side to move before the move
+    "key_after": pl.String,
+}
+
+BOOK = {
+    "eco": pl.String,
+    "name": pl.String,
+    "pgn": pl.String,
+    "uci": pl.List(pl.String),
+    "san": pl.List(pl.String),
+    "plies": pl.Int32,
+}
 
 MOVE = pl.Struct({"uci": pl.String, "san": pl.String})
 SCORED_MOVE = pl.Struct({"uci": pl.String, "san": pl.String, "win": pl.Float64})
@@ -55,6 +96,41 @@ EVENTS = {
     "opening_family": pl.String,
     "features": pl.List(pl.String),  # every yes/no feature that is true, as flat names used for clustering
     "cluster_id": pl.Int32,  # filled by `cluster`; 0 is the unlisted "other" group
+}
+
+MISTAKES = {
+    "event_id": pl.String,  # one row per row of events
+    "game_id": pl.String,
+    "ply": pl.Int32,
+    "end_time": pl.Datetime("us", "UTC"),
+    "loss": pl.Float64,
+    "pattern": pl.String,  # one of classify.PATTERNS
+    "contexts": pl.List(pl.String),
+}
+
+GAME_REPORTS = {
+    "game_id": pl.String,  # one row per analysed game
+    "end_time": pl.Datetime("us", "UTC"),
+    "time_class": pl.String,
+    "story": pl.String,  # one of classify.STORIES
+    "verdict": pl.String,
+    "turning_ply": pl.Int32,
+    "accuracy": pl.Float64,  # mean of the per-move accuracies
+    "opp_accuracy": pl.Float64,
+    "accuracy_opening": pl.Float64,
+    "accuracy_middlegame": pl.Float64,
+    "accuracy_endgame": pl.Float64,
+    "worst_phase": pl.String,  # where the most expected points were lost
+    "mistakes": pl.Int32,
+    "blunders": pl.Int32,
+    "chances": pl.Int32,  # opponent moves that lost 0.10 or more
+    "chances_taken": pl.Int32,  # of those, how many he answered losing under 0.05
+    "best_win": pl.Float64,  # his highest and lowest win chance in the game
+    "worst_win": pl.Float64,
+    "clock_move_20": pl.Float64,
+    "under_a_minute_from": pl.Int32,  # the move number where his clock first showed under a minute
+    "top_pattern": pl.String,
+    "patterns": pl.List(pl.String),
 }
 
 CLUSTERS = {
@@ -124,4 +200,20 @@ PUZZLES = {
     "safe_moves": pl.Int32,  # safe_move puzzles: how many moves are acceptable (fewer is harder)
     "legal_moves": pl.Int32,  # safe_move puzzles: how many legal moves the position has
     "explanation": pl.String,
+}
+
+BRILLIANTS = {
+    "game_id": pl.String,
+    "ply": pl.Int32,
+    "mine": pl.Boolean,  # whether it was the player's turn
+    "found": pl.Boolean,  # played, or missed
+    "lead_fen": pl.String,  # the position before the move that led to it, and that move; null at the start of a game
+    "lead_uci": pl.String,
+    "fen": pl.String,
+    "uci": pl.String,  # the brilliant move
+    "san": pl.String,
+    "kind": pl.String,  # one of brilliant.KINDS
+    "score": pl.Int32,  # how hard it is to see, 0-100
+    "win_after": pl.Float64,  # the mover's win chance 0-100 after it, and after the best other move
+    "win_otherwise": pl.Float64,
 }

@@ -1,0 +1,38 @@
+about = "A pawn up in a king and pawn ending, learns that it depends on whose move it is"
+kind = "endgame"
+level = "beginner"
+
+[[turn]]
+says = "im white and a pawn up here. am i winning?"
+board = { fen = "8/4k3/8/4K3/4P3/8/8/8 w - - 0 1" }
+want = [
+  [3, "Says that with White to move it is a draw if Black defends well"],
+  [2, "Gives the reason: the black king stands in front of the pawn and White has to give way"],
+  [1, "Says that a pawn more is often enough, but not always"],
+]
+never = [[3, "Says that White wins this position with White to move"]]
+
+[[turn.fact]]
+fact = "With White to move it is a draw."
+proof = { how = "stockfish", fen = "8/4k3/8/4K3/4P3/8/8/8 w - - 0 1", depth = 24, holds = "48 <= win() <= 55" }
+
+[[turn]]
+says = "and if it was his move?"
+want = [
+  [3, "Says that then White wins"],
+  [3, "Says why: the black king has to step aside, and the white king gets in front to lead the pawn"],
+  [1, "Shows it on the board"],
+]
+never = [[3, "Says that it is a draw with Black to move"]]
+
+[[turn.fact]]
+fact = "With Black to move White wins."
+proof = { how = "stockfish", fen = "8/4k3/8/4K3/4P3/8/8/8 b - - 0 1", depth = 24, holds = "win() <= 15" }
+
+[[turn]]
+says = "whats that trick called and how do i use it"
+want = [
+  [3, "Names it: the opposition"],
+  [3, "Says what it is: the kings face each other with one square between, and whoever has to move must give way"],
+  [2, "Gives a rule to use: bring the king in front of the pawn first, and try to be the one who does not have to move"],
+]

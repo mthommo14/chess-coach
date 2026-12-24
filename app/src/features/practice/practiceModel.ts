@@ -5,21 +5,10 @@
 // been played from there, each with who played it; `cursor` is how many of them are on screen.
 // Moving from an earlier position replaces what came after it. A puzzle keeps its grading in the
 // puzzle machine, and its moves are copied into the same history.
-import type { AttemptRequest, BoardAnswer, BoardEvent, BoardState, Color, PuzzleSet } from '@/api/types';
-import {
-  attemptPayload,
-  createPuzzleState,
-  isFinished,
-  moveFromUci,
-  playUci,
-  puzzleReducer,
-  restoreFinished,
-  type LastMove,
-  type PlayedMove,
-  type PuzzleAction,
-  type PuzzleState,
-} from '@/features/puzzle/puzzleMachine';
-import { RESTARTED_PROGRESS, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
+import type { BoardAnswer, BoardEvent, BoardState, Color, PuzzleSet } from '@/api/types';
+import { isFinished, moveFromUci, playUci, type LastMove, type PlayedMove, type PuzzleAction, type PuzzleState } from '@/features/puzzle/puzzleMachine';
+import { actOnSession, overlook, samePlace, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
+import { restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
 
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -27,20 +16,6 @@ export interface FindTry {
   readonly uci: string;
   readonly san: string;
   readonly correct: boolean;
-}
-
-/** A puzzle set playing on the board. */
-export interface PuzzleSession {
-  readonly set: PuzzleSet;
-  /** The puzzle on the board; `set.puzzles.length` once the set is finished and its summary shows. */
-  readonly index: number;
-  readonly progress: SetProgress;
-  /** Null on the summary. */
-  readonly puzzle: PuzzleState | null;
-  /** How many moves of "Play out" (his game's move and the punishing line) are on the board, or null. */
-  readonly replay: number | null;
-  /** The finished attempt still to be saved and posted. */
-  readonly pendingAttempt: AttemptRequest | null;
 }
 
 export type Activity =
@@ -152,8 +127,33 @@ export function canReset(state: PracticeState): boolean {
   return state.cursor !== resetTarget(state).cursor || state.moves.length !== resetTarget(state).moves.length;
 }
 
+/** How far a coach's line plays by itself: to the move that makes its point, or to its end when it does not say. */
+function playsUntil(state: PracticeState): number {
+  const point = state.activity.kind === 'line' ? state.activity.event.point : null;
+  return Math.min(state.moves.length, point ?? state.moves.length);
+}
+
 export function findSolved(state: PracticeState): boolean {
   return state.activity.kind === 'find_move' && state.activity.tries.some((attempt) => attempt.correct);
+}
+
+// ---------- what the board is about ----------
+
+/** "Move 14, White to play"; null for the start of a game, which is about nothing. */
+export function placeName(fen: string): string | null {
+  if (samePlace(fen, START_FEN)) return null;
+  const [, turn, , , , number] = fen.split(' ');
+  return `Move ${number ?? 1}, ${turn === 'b' ? 'Black' : 'White'} to play`;
+}
+
+/** What is on the board, in a few words, for a message that is sent with it. */
+export function aboutBoard(state: PracticeState): string | null {
+  const { activity } = state;
+  if (activity.kind === 'puzzle') {
+    const { set, index, puzzle } = activity.session;
+    return puzzle ? `Puzzle ${index + 1} of ${set.puzzles.length}, ${set.title}` : set.title;
+  }
+  return activity.kind === 'free' ? placeName(shownFen(state)) : activity.event.caption;
 }
 
 // ---------- the board the coach is told about ----------
@@ -191,6 +191,7 @@ export function boardForCoach(state: PracticeState, answer: BoardAnswer | null =
           revealed: session.puzzle?.revealed ?? false,
         }
       : null,
+    game: null,
     orientation: state.orientation,
     start_fen: start,
     moves: state.moves.slice(seen).map(({ uci, san, by }) => ({ uci, san, by })),
@@ -224,7 +225,8 @@ function fromEvent(state: PracticeState, event: BoardEvent, id: string): Practic
   const line = eventLine(event);
   const activity: Activity =
     event.kind === 'find_move' ? { kind: 'find_move', id, event, tries: [] } : { kind: event.kind, id, event };
-  const interrupted = state.activity.kind === 'puzzle' ? state.activity.session : state.suspended;
+  const left = state.activity.kind === 'puzzle' ? state.activity.session : state.suspended;
+  const interrupted = left && overlook(left, event.fen, line);
   return {
     ...state,
     activity,
@@ -241,14 +243,13 @@ function fromEvent(state: PracticeState, event: BoardEvent, id: string): Practic
 /** The board for puzzle `index` of a session: a fresh attempt, or the finished one he left. */
 function puzzleBoard(
   state: PracticeState,
-  base: Omit<PuzzleSession, 'puzzle' | 'replay' | 'pendingAttempt'> & { pendingAttempt?: AttemptRequest | null },
+  base: Pick<PuzzleSession, 'set' | 'index' | 'progress'> & Partial<Pick<PuzzleSession, 'pendingAttempt'>>,
   id: string,
   now: number,
 ): PracticeState {
   const puzzle = base.set.puzzles[base.index];
-  const known = puzzle ? base.progress.results[puzzle.id] : undefined;
-  const puzzleState = puzzle ? (known ? restoreFinished(puzzle, known, now) : createPuzzleState(puzzle, now)) : null;
-  const session: PuzzleSession = { ...base, puzzle: puzzleState, replay: null, pendingAttempt: base.pendingAttempt ?? null };
+  const session = sessionAt(base, base.index, now);
+  const puzzleState = session.puzzle;
   // On the summary the board keeps the position it had, or shows the set's last puzzle.
   const lastPuzzle = base.set.puzzles[base.set.puzzles.length - 1];
   const lastFen = state.activity.kind === 'puzzle' ? shownFen(state) : (lastPuzzle?.fen ?? START_FEN);
@@ -299,55 +300,26 @@ function withSession(state: PracticeState, session: PuzzleSession): PracticeStat
 function applyPuzzle(state: PracticeState, action: PuzzleAction): PracticeState {
   if (state.activity.kind !== 'puzzle') return state;
   const { session } = state.activity;
-  if (!session.puzzle) return state;
-  const before = session.puzzle;
-  const puzzle = puzzleReducer(before, action);
-  if (puzzle === before) return state;
-  let progress = session.progress;
-  let pendingAttempt = session.pendingAttempt;
-  if (!isFinished(before) && isFinished(puzzle)) {
-    const attempt = attemptPayload(puzzle, session.set.id);
-    if (attempt) {
-      pendingAttempt = attempt;
-      progress = {
-        ...progress,
-        results: {
-          ...progress.results,
-          [attempt.puzzle_id]: {
-            result: attempt.result,
-            firstTry: attempt.first_try,
-            mistakes: attempt.mistakes,
-            hints: attempt.hints,
-          },
-        },
-      };
-    }
-  }
+  const next = actOnSession(session, action);
+  if (next === session) return state;
   const atEnd = state.cursor >= state.moves.length;
-  const moves = puzzle.played;
+  const moves = next.puzzle!.played;
   return {
-    ...withSession(state, { ...session, puzzle, progress, pendingAttempt }),
+    ...withSession(state, next),
     moves,
     // A move arriving while he looks back at an earlier one leaves him where he is.
     cursor: atEnd ? moves.length : Math.min(state.cursor, moves.length),
   };
 }
 
-function normaliseHydrated(stored: PracticeState, now: number): PracticeState {
-  const state: PracticeState = { ...INITIAL_PRACTICE, ...stored, autoplay: false };
-  if (state.activity.kind !== 'puzzle') return { ...state, cursor: Math.min(state.cursor, state.moves.length) };
-  const { session } = state.activity;
-  // A puzzle that was half played when the app closed starts again; a finished one stays finished.
-  if (session.puzzle && !isFinished(session.puzzle)) {
-    return puzzleBoard(state, session, state.activity.id, now);
-  }
-  return { ...state, activity: { ...state.activity, session: { ...session, replay: null } } };
-}
-
 export function practiceReducer(state: PracticeState, action: PracticeAction): PracticeState {
   switch (action.type) {
-    case 'hydrate':
-      return action.state.version === 1 ? normaliseHydrated(action.state, action.now) : state;
+    case 'hydrate': {
+      const { activity } = action.state;
+      // A puzzle that was half played when the app closed starts again; a finished one stays finished.
+      const half = activity.kind === 'puzzle' && activity.session.puzzle && !isFinished(activity.session.puzzle);
+      return half ? puzzleBoard(action.state, activity.session, activity.id, action.now) : action.state;
+    }
 
     case 'move': {
       if (!canMove(state)) return state;
@@ -391,9 +363,7 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
 
     case 'autoplay_step':
       if (!state.autoplay) return state;
-      return state.cursor + 1 >= state.moves.length
-        ? { ...state, cursor: state.moves.length, autoplay: false }
-        : { ...state, cursor: state.cursor + 1 };
+      return { ...state, cursor: Math.min(state.moves.length, state.cursor + 1), autoplay: state.cursor + 1 < playsUntil(state) };
 
     case 'stop_autoplay':
       return state.autoplay ? { ...state, autoplay: false } : state;
@@ -405,7 +375,7 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
       return fromEvent(state, action.event, action.id);
 
     case 'open_set': {
-      const progress = action.restart ? RESTARTED_PROGRESS : action.progress;
+      const progress = action.restart ? restartedProgress(action.now) : action.progress;
       const index = resumeIndex(action.set, progress);
       return puzzleBoard(state, { set: action.set, index, progress }, action.id, action.now);
     }
@@ -423,14 +393,15 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
     case 'play_again': {
       if (state.activity.kind !== 'puzzle') return state;
       const { session } = state.activity;
-      return puzzleBoard(state, { ...session, index: 0, progress: RESTARTED_PROGRESS }, action.id, action.now);
+      return puzzleBoard(state, { ...session, index: 0, progress: restartedProgress(action.now) }, action.id, action.now);
     }
 
     case 'attempt_saved': {
-      if (state.activity.kind === 'puzzle' && state.activity.session.pendingAttempt) {
-        return withSession(state, { ...state.activity.session, pendingAttempt: null });
-      }
-      return state;
+      // The coach can have put something on the board since the puzzle ended, and then its set waits behind that.
+      const session = state.activity.kind === 'puzzle' ? state.activity.session : state.suspended;
+      if (!session?.pendingAttempt) return state;
+      const saved = { ...session, pendingAttempt: null };
+      return state.activity.kind === 'puzzle' ? withSession(state, saved) : { ...state, suspended: saved };
     }
 
     case 'replay': {
@@ -447,7 +418,17 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
 
     case 'resume_set': {
       if (!state.suspended) return state;
-      return puzzleBoard(state, state.suspended, action.id, action.now);
+      const left = state.suspended;
+      const board = puzzleBoard(state, left, action.id, action.now);
+      // Back to the puzzle as he left it, with his tries, unless it was already over.
+      if (!left.puzzle || isFinished(left.puzzle)) return board;
+      return {
+        ...withSession(board, { ...left, replay: null }),
+        orientation: left.puzzle.puzzle.orientation,
+        start: left.puzzle.startFen,
+        moves: left.puzzle.played,
+        cursor: left.puzzle.played.length,
+      };
     }
 
     case 'mark_seen':

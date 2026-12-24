@@ -1,9 +1,13 @@
+import { Chess } from 'chess.js';
+
 import type { BoardEvent, Puzzle, PuzzleSet } from '@/api/types';
+import { expectedMove } from '@/features/puzzle/puzzleMachine';
 import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import fixtures from '../../../dev/fixtures/puzzles.json';
 
 import {
+  aboutBoard,
   boardForCoach,
   canMove,
   canReset,
@@ -87,6 +91,7 @@ describe('the board the coach is told about', () => {
       mode: 'free',
       event_id: null,
       puzzle: null,
+      game: null,
       orientation: 'white',
       start_fen: START_FEN,
       moves: [
@@ -214,6 +219,56 @@ describe('what the coach puts on the board', () => {
     expect(state.suspended).toBeNull();
   });
 
+  it('keeps a half-solved puzzle as it was while the coach uses the board', () => {
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress: EMPTY_PROGRESS, restart: false, id: 'p1', now: 0 });
+    const puzzleOf = (of: PracticeState) => (of.activity.kind === 'puzzle' ? of.activity.session.puzzle! : of.suspended!.puzzle!);
+    if (puzzleOf(state).phase === 'intro') state = practiceReducer(state, { type: 'puzzle', action: { type: 'lead_in_played', now: 1 } });
+    const right = expectedMove(puzzleOf(state))!.uci;
+    const wrong = new Chess(shownFen(state)).moves({ verbose: true }).find((one) => one.lan !== right && !one.san.endsWith('#'))!.lan;
+    state = practiceReducer(state, { type: 'move', uci: wrong, now: 2 });
+    const before = puzzleOf(state);
+    expect(before.wrongMoves).toHaveLength(1);
+
+    const elsewhere = practiceReducer(state, { type: 'board_event', event: event({}), id: 'a1' });
+    expect(puzzleOf(practiceReducer(elsewhere, { type: 'resume_set', id: 'p2', now: 5 }))).toEqual(before);
+
+    // "Why not that one?" is answered on the puzzle's own position. That is no hint.
+    const asked = practiceReducer(state, { type: 'board_event', event: event({ fen: before.fen }), id: 'a1' });
+    const back = practiceReducer(asked, { type: 'resume_set', id: 'p2', now: 5 });
+    expect(puzzleOf(back)).toEqual(before);
+    expect(shownFen(back)).toBe(before.fen);
+    expect(back.moves).toEqual(before.played);
+    expect(canMove(back)).toBe(true);
+  });
+
+  it.each([FORK, SAFE])('counts help when the coach plays the solution, not when it shows why a try was wrong: $id', (puzzle) => {
+    const puzzleOf = (of: PracticeState) => (of.activity.kind === 'puzzle' ? of.activity.session.puzzle! : of.suspended!.puzzle!);
+    const line = (fen: string, uci: string, id: string): PracticeAction => ({
+      type: 'board_event',
+      event: event({ id, kind: 'line', fen, moves: [{ uci, san: uci, note: null }] }),
+      id,
+    });
+    const set = { ...SET, puzzles: [puzzle], count: 1 };
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set, progress: EMPTY_PROGRESS, restart: false, id: 'p1', now: 0 });
+    if (puzzleOf(state).phase === 'intro') state = practiceReducer(state, { type: 'puzzle', action: { type: 'lead_in_played', now: 1 } });
+    const { fen } = puzzleOf(state);
+    const right = expectedMove(puzzleOf(state))!.uci;
+    const answers = [right, ...puzzle.acceptable.map((move) => move.uci)];
+    const wrong = new Chess(fen).moves({ verbose: true }).find((one) => !answers.includes(one.lan) && !one.san.endsWith('#'))!.lan;
+    state = practiceReducer(state, move(wrong));
+
+    const why = practiceReducer(state, line(fen, wrong, 'why'));
+    expect(puzzleOf(why)).toMatchObject({ mistakes: 1, hints: 0, revealed: false });
+    // The answer can also be given away later, with the coach's first line still on the board.
+    for (const from of [state, why]) {
+      const told = practiceReducer(from, line(fen, right, 'told'));
+      expect(puzzleOf(told)).toMatchObject({ mistakes: 1, hints: 0, revealed: true });
+      expect(told.suspended!.progress.started).toMatchObject({ hints: 0, revealed: true });
+      const back = practiceReducer(told, { type: 'resume_set', id: 'p2', now: 5 });
+      expect(puzzleOf(back)).toMatchObject({ phase: 'solving', revealed: true });
+    }
+  });
+
   it('flips the board and clears back to a free board', () => {
     let state = run(INITIAL_PRACTICE, [{ type: 'board_event', event: FIND, id: 'f1' }, { type: 'flip' }]);
     expect(state.orientation).toBe('black');
@@ -241,6 +296,18 @@ describe('a puzzle set on the board', () => {
     if (state.activity.kind !== 'puzzle') throw new Error('not a puzzle');
     expect(state.activity.session.pendingAttempt).toBeNull();
     expect(boardForCoach(state).puzzle?.status).toBe('solved');
+  });
+
+  it('counts the attempt as saved also when the coach has put something on the board in between', () => {
+    const state = run(open(), [
+      { type: 'puzzle', action: { type: 'skip', now: 5 } },
+      { type: 'board_event', event: event({}), id: 'a1' },
+    ]);
+    expect(state.suspended!.pendingAttempt).toMatchObject({ puzzle_id: FORK.id, result: 'skipped' });
+    const saved = practiceReducer(state, { type: 'attempt_saved' });
+    expect(saved.suspended!.pendingAttempt).toBeNull();
+    expect(saved.suspended!.progress).toBe(state.suspended!.progress);
+    expect(practiceReducer(saved, { type: 'attempt_saved' })).toBe(saved);
   });
 
   it('lets him look back but not move until he is at the live position', () => {
@@ -280,6 +347,23 @@ describe('a puzzle set on the board', () => {
     expect(kept.activity).toMatchObject({ session: { puzzle: { phase: 'skipped' } } });
   });
 
+  it('does not call it a first try when a puzzle he got wrong is left and opened again', () => {
+    const wrong = run(open(), [{ type: 'puzzle', action: { type: 'lead_in_played', now: 10 } }, move('d5c7')]);
+    if (wrong.activity.kind !== 'puzzle') throw new Error('not a puzzle');
+    expect(wrong.activity.session.puzzle!.mistakes).toBe(1);
+    const { progress } = wrong.activity.session;
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress, restart: false, id: 'p2', now: 50 });
+    state = run(state, [
+      { type: 'puzzle', action: { type: 'lead_in_played', now: 60 } },
+      move('d5e7'),
+      { type: 'puzzle', action: { type: 'auto_move_played', now: 70 } },
+      move('e7c8'),
+    ]);
+    if (state.activity.kind !== 'puzzle') throw new Error('not a puzzle');
+    expect(state.activity.session.pendingAttempt).toMatchObject({ result: 'solved', first_try: false, mistakes: 1 });
+    expect(state.activity.session.progress.started).toBeNull();
+  });
+
   it('resumes a set at the first puzzle without a result', () => {
     const progress = { version: 1 as const, results: { [FORK.id]: { result: 'solved' as const, firstTry: true, mistakes: 0, hints: 0 } } };
     const state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress, restart: false, id: 'p1', now: 0 });
@@ -292,5 +376,25 @@ describe('a puzzle set on the board', () => {
     expect(state.activity).toMatchObject({ session: { index: 2, puzzle: null } });
     expect(shownFen(state)).toBe(SAFE.fen);
     expect(state.orientation).toBe(SAFE.orientation);
+  });
+});
+
+describe('what the board is about', () => {
+  const set = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress: EMPTY_PROGRESS, restart: false, id: 'p', now: 0 });
+
+  test('a line stops where it makes its point, and the player steps on to the rest', () => {
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'board_event', event: { ...LINE, point: 1 }, id: 'l' });
+    state = practiceReducer(state, { type: 'autoplay_step' });
+    expect(state).toMatchObject({ cursor: 1, autoplay: false });
+    expect(practiceReducer(state, { type: 'autoplay_step' })).toBe(state);
+    state = practiceReducer(state, { type: 'step', delta: 1 });
+    expect(state.cursor).toBe(2);
+  });
+
+  test('it has a name for the puzzle, the coach’s caption, or the move number', () => {
+    expect(aboutBoard(INITIAL_PRACTICE)).toBeNull();
+    expect(aboutBoard(set)).toBe('Puzzle 1 of 2, Forks');
+    expect(aboutBoard(practiceReducer(INITIAL_PRACTICE, { type: 'board_event', event: LINE, id: 'l' }))).toBe(LINE.caption);
+    expect(aboutBoard(practiceReducer(INITIAL_PRACTICE, move('e2e4')))).toBe('Move 1, Black to play');
   });
 });

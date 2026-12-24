@@ -1,0 +1,97 @@
+// The board in words, for who does not see it: what has just happened on it and what it asks, and where the pieces are. Pure.
+import type { Color } from '@/api/types';
+import { placementFromFen } from '@/features/board/pieces';
+import type { PieceCode } from '@/features/board/pieceSvgs';
+
+import { sayMoves } from '../coach/moves';
+import { drillTurn } from '../drill';
+import { isAsked } from '../store/layers';
+import { shownFen } from '../store/line';
+import { colorName, type Board } from '../store/model';
+import { isGame } from '../store/play';
+import type { Strip } from '../store/status';
+import { drillOf, missOf, sessionOf } from '../store/subjects';
+import { phaseOf } from '../store/walk';
+import { lineOn, saidOf } from './onShow';
+import { pieceName } from './pieces';
+import { hintOf, saidInGame } from './play/said';
+
+const sentences = (parts: readonly string[]) => parts.flatMap((part) => (part ? [/[.?!]$/.test(part) ? part : `${part}.`] : [])).join(' ');
+
+/** Whether the words over the board ask for something or say how it came out, and nobody else says it. */
+function isSaidOver(board: Board): boolean {
+  const { subject, line, trial, retry } = board;
+  if (trial) return isAsked(trial);
+  if (retry !== null) return true;
+  if (line.cursor < line.moves.length) return false;
+  switch (subject.kind) {
+    case 'puzzles': {
+      const phase = sessionOf(board)?.puzzle?.phase;
+      return phase !== undefined && phase !== 'intro' && phase !== 'replying' && phase !== 'revealing';
+    }
+    case 'lesson': {
+      const drill = drillOf(board);
+      return drill !== null && drillTurn(drill) !== 'opponent';
+    }
+    case 'walk': {
+      // What a step of a lesson asks is in the words of the coach, which are read out as well.
+      const phase = phaseOf(board);
+      return phase === 'answered' || phase === 'waiting' || phase === 'paused' || phase === 'done';
+    }
+    case 'note':
+      return subject.answer !== null || line.moves.at(-1)?.by === 'me';
+    case 'game':
+    case 'ai':
+    case 'play':
+      return false;
+  }
+}
+
+/** The piece that a clue points at, in a puzzle. */
+function clueOf(board: Board): string {
+  const puzzle = sessionOf(board)?.puzzle;
+  const piece = puzzle?.hintSquare && placementFromFen(puzzle.fen).find(({ square }) => square === puzzle.hintSquare);
+  return piece ? `Hint: the ${pieceName(piece.code)} on ${piece.square}` : '';
+}
+
+/** What is said when something changes on the board: what has happened, and what is asked now or how it came out. */
+export interface Said {
+  readonly news: string;
+  readonly asks: string;
+}
+
+export function saidOn(board: Board, strip: Pick<Strip, 'left'>): Said {
+  const game = saidInGame(board);
+  if (game !== null) return { news: game, asks: '' };
+  const line = lineOn(board);
+  const move = saidOf(line);
+  if (board.show) return { news: sentences([`${strip.left}${line.cursor > 0 ? `: ${move}` : ''}`]), asks: '' };
+  if (!isSaidOver(board)) {
+    // A game says its own hint, also before its first move.
+    const hint = board.subject.kind === 'play' && !isGame(board) ? hintOf(board, shownFen(board)) : null;
+    return { news: sentences([hint ?? move]), asks: '' };
+  }
+  const session = sessionOf(board);
+  const missed = missOf(board) !== null;
+  const begins = session?.puzzle?.phase === 'solving' && board.line.moves.length <= 1 && !missed;
+  const over = sayMoves(strip.left);
+  // After a wrong try the move before it is no news, and a move that mates has said so itself.
+  return { news: missed ? '' : sentences([begins ? `Puzzle ${session.index + 1}` : '', move]), asks: sentences([move.endsWith(over.toLowerCase()) ? '' : over, clueOf(board)]) };
+}
+
+const ORDER = 'KQRBNP';
+
+/** "White: king g1, rook d1, pawns f2, g2 and h2. Black: ..." */
+export function piecesOf(fen: string): string {
+  const pieces = placementFromFen(fen);
+  const side = (color: Color) => {
+    const names = [...ORDER].flatMap((letter) => {
+      const squares = pieces.flatMap(({ code, square }) => (code === `${color[0]}${letter}` ? [square] : []));
+      const [, name] = pieceName(`w${letter}` as PieceCode).split(' ');
+      const last = squares.pop();
+      return last ? [`${name}${squares.length > 0 ? 's' : ''} ${squares.length > 0 ? `${squares.join(', ')} and ` : ''}${last}`] : [];
+    });
+    return `${colorName(color)}: ${names.join(', ') || 'nothing'}.`;
+  };
+  return `${side('white')} ${side('black')}`;
+}

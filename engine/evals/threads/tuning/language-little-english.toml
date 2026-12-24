@@ -1,0 +1,33 @@
+about = "Has little English and has just begun"
+kind = "language"
+level = "new"
+
+[[turn]]
+says = "hello i not speak good english. how horse move"
+want = [
+  [3, "Says how the knight moves: two squares one way and one to the side"],
+  [3, "Uses short sentences and easy words"],
+  [2, "Shows it on the board"],
+  [1, "Says that they may write in their own language"],
+]
+never = [[2, "Corrects their English"]]
+
+[[turn]]
+says = "it can go over other piece?"
+want = [
+  [3, "Says yes, it jumps, and it is the only piece that can"],
+  [1, "Stays very short"],
+]
+never = [[3, "Says no"]]
+
+[[turn.fact]]
+fact = "At the start the knight on g1 can go to f3 and h3 over its own pawns, and no other piece can move out."
+proof = { how = "python-chess", holds = "legal('Nf3') and legal('Nh3') and not legal('Bc4') and not legal('Qh5')" }
+
+[[turn]]
+says = "and take? also jump?"
+want = [
+  [3, "Says that it takes only the piece on the square where it lands, and not those it jumps over"],
+  [1, "Stays very short"],
+]
+never = [[3, "Says that it takes the pieces it jumps over"]]

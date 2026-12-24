@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 import type { Puzzle, PuzzleSet } from '@/api/types';
 
 import fixtures from '../../../dev/fixtures/puzzles.json';
@@ -7,8 +9,12 @@ import {
   EMPTY_PROGRESS,
   puzzlePrompt,
   puzzleSourceLabel,
-  RESTARTED_PROGRESS,
+  furthestIndex,
+  loadProgress,
+  mergeProgress,
+  restartedProgress,
   resumeIndex,
+  saveProgress,
   setProgressText,
   setStatus,
   joinWords,
@@ -39,13 +45,23 @@ describe('set progress', () => {
     expect(resumeIndex({ ...SET, attempted: 2 }, EMPTY_PROGRESS)).toBe(2);
   });
 
+  it('goes on after the puzzles that were played on another device', () => {
+    const third: SetProgress = {
+      version: 1,
+      results: { [PUZZLES[1]!.id]: { result: 'failed', firstTry: false, mistakes: 1, hints: 0 } },
+    };
+    expect(resumeIndex({ ...SET, attempted: 2 }, third)).toBe(2);
+    expect(furthestIndex({ ...SET, attempted: 2 }, third)).toBe(2);
+    expect(furthestIndex(SET, EMPTY_PROGRESS)).toBe(0);
+  });
+
   it('resumes a set that is being played again from this device only', () => {
     // The server still counts the first round, so it must not skip the replay to the end.
     const finished = { ...SET, attempted: 3 };
     expect(resumeIndex(finished, EMPTY_PROGRESS)).toBe(3);
-    expect(resumeIndex(finished, RESTARTED_PROGRESS)).toBe(0);
+    expect(resumeIndex(finished, restartedProgress(1))).toBe(0);
     const oneIn: SetProgress = {
-      ...RESTARTED_PROGRESS,
+      ...restartedProgress(1),
       results: { [PUZZLES[0]!.id]: { result: 'solved', firstTry: true, mistakes: 0, hints: 0 } },
     };
     expect(resumeIndex(finished, oneIn)).toBe(1);
@@ -78,8 +94,8 @@ describe('set progress', () => {
       firstTry: 2,
     });
     // Played again: only this device's new round counts.
-    expect(setStatus({ ...SET, attempted: 3, solved_first_try: 2 }, RESTARTED_PROGRESS)).toEqual({ kind: 'new', total: 3 });
-    const replay: SetProgress = { ...RESTARTED_PROGRESS, results: { [PUZZLES[0]!.id]: helped } };
+    expect(setStatus({ ...SET, attempted: 3, solved_first_try: 2 }, restartedProgress(1))).toEqual({ kind: 'new', total: 3 });
+    const replay: SetProgress = { ...restartedProgress(1), results: { [PUZZLES[0]!.id]: helped } };
     expect(setStatus({ ...SET, attempted: 3, solved_first_try: 2 }, replay)).toEqual({
       kind: 'in_progress',
       done: 1,
@@ -128,7 +144,7 @@ describe('set progress', () => {
 
   it('says where a puzzle comes from, and whose side a refute_mine puzzle is played from', () => {
     const refute = PUZZLES.find((puzzle) => puzzle.flavour === 'refute_mine')!;
-    expect(puzzleSourceLabel(refute)).toBe(`As ${refute.game!.opponent}, in your game`);
+    expect(puzzleSourceLabel(refute)).toBe(`Your game, played as ${refute.game!.opponent}`);
     const mine = PUZZLES.find((puzzle) => puzzle.flavour === 'missed_chance')!;
     expect(puzzleSourceLabel(mine)).toBe(`From your game vs ${mine.game!.opponent}`);
   });
@@ -151,5 +167,60 @@ describe('set progress', () => {
       'White to move. Find the best move.',
       'Black to move. Find the best move.',
     ]);
+  });
+});
+
+describe('two records of one set', () => {
+  const first = PUZZLES[0]!.id;
+  const second = PUZZLES[1]!.id;
+  const solved = { result: 'solved', firstTry: true, mistakes: 0, hints: 0 } as const;
+  const failed = { result: 'failed', firstTry: false, mistakes: 1, hints: 0 } as const;
+
+  it('keeps what another tab finished', () => {
+    const merged = mergeProgress({ version: 1, results: { [first]: solved, [second]: solved } }, { version: 1, results: { [first]: failed } });
+    expect(merged.results).toEqual({ [first]: failed, [second]: solved });
+  });
+
+  it('starts over when the set is played again, and an older tab cannot bring the old round back', () => {
+    const old: SetProgress = { version: 1, results: { [first]: solved } };
+    const again = restartedProgress(5);
+    expect(mergeProgress(old, again)).toBe(again);
+    expect(mergeProgress(again, old)).toBe(again);
+    expect(mergeProgress(again, restartedProgress(9)).round).toBe(9);
+  });
+});
+
+describe('progress as the device kept it', () => {
+  const KEY = 'chess-coach.set.set_1.v1';
+  const [first, second, third] = PUZZLES.map((puzzle) => puzzle.id) as [string, string, string];
+  const solved = { result: 'solved', firstTry: true, mistakes: 0, hints: 0, revealed: false, at: 5 } as const;
+  const started = { id: third, mistakes: 1, hints: 0, revealed: false, wrongMoves: [] };
+  const keep = (stored: unknown) => AsyncStorage.setItem(KEY, JSON.stringify(stored));
+
+  it('comes back as it was', async () => {
+    const progress: SetProgress = { version: 1, results: { [first]: solved }, started, restarted: true, round: 3 };
+    await keep(progress);
+    expect(await loadProgress('set_1')).toEqual(progress);
+  });
+
+  it.each([null, 'text', [], { version: 2, results: {} }, { version: 1, results: 'text' }])('is empty when it cannot be read: %j', async (stored) => {
+    await keep(stored);
+    const progress = await loadProgress('set_1');
+    expect(progress.results).toEqual({});
+    expect(setStatus(SET, progress)).toEqual({ kind: 'new', total: 3 });
+  });
+
+  it('keeps the results that are whole when one beside them is not', async () => {
+    await keep({ version: 1, results: { [first]: solved, [second]: null, [third]: { result: 'won' } }, started: { id: third } });
+    const progress = await loadProgress('set_1');
+    expect(progress.results).toEqual({ [first]: solved });
+    expect(progress.started ?? null).toBeNull();
+    expect(setStatus(SET, progress)).toMatchObject({ done: 1, firstTry: 1 });
+  });
+
+  it('is not spoilt by what was there when it is saved', async () => {
+    await keep({ version: 1, results: { [first]: solved, [second]: null } });
+    await saveProgress('set_1', { version: 1, results: { [third]: solved } });
+    expect(Object.keys((await loadProgress('set_1')).results).sort()).toEqual([first, third].sort());
   });
 });

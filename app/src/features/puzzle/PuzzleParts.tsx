@@ -5,7 +5,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import type { Puzzle, PuzzleSet } from '@/api/types';
 import { PieceGlyph } from '@/features/board/Board';
 import { haptics } from '@/lib/haptics';
-import { formatPerthDateTime } from '@/lib/time';
+import { useTimes } from '@/lib/useTimes';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/typography';
 import { AppText } from '@/ui/AppText';
@@ -13,8 +13,8 @@ import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icons';
 
-import { formatLine } from './moveText';
-import { isFinished, type PuzzleState } from './puzzleMachine';
+import { formatLine, gameHeading, gameLink } from './moveText';
+import { isFinished, isFirstTry, type PuzzleState } from './puzzleMachine';
 import { joinWords, puzzlePrompt, puzzleSourceLabel, summarise, type SetProgress } from './setProgress';
 
 // The pieces of a puzzle on the Practice board: the prompt above the board, the status and the
@@ -166,9 +166,10 @@ export function ResultPanel(props: {
   readonly onAskCoach: (() => void) | null;
 }) {
   const { colors } = useTheme();
+  const times = useTimes();
   const { state } = props;
   const { puzzle } = state;
-  const firstTry = state.phase === 'solved' && state.mistakes === 0 && state.hints === 0;
+  const firstTry = isFirstTry(state);
   const verdict =
     state.phase === 'solved'
       ? firstTry
@@ -183,6 +184,7 @@ export function ResultPanel(props: {
     state.revealed ? 'solution shown' : null,
   ].filter(Boolean);
   const game = puzzle.game;
+  const link = game && gameLink(game);
   const answer =
     puzzle.kind === 'tactic'
       ? `Solution: ${formatLine(puzzle.fen, puzzle.solution)}`
@@ -243,10 +245,10 @@ export function ResultPanel(props: {
       {game ? (
         <View style={[styles.section, styles.divided, { borderTopColor: colors.border }]}>
           <AppText textRole="footnote" weight="semibold">
-            Your game vs {game.opponent} ({game.opponent_rating})
+            {gameHeading(game)}
           </AppText>
           <AppText textRole="footnote" color={colors.foregroundSecondary}>
-            {formatPerthDateTime(game.ended_at)} Perth time · you had {game.my_color === 'white' ? 'White' : 'Black'}
+            {times.formatDateTime(game.ended_at)} {times.zoneLabel} · you had {game.my_color === 'white' ? 'White' : 'Black'}
           </AppText>
           {played ? <AppText textRole="footnote">{played}</AppText> : null}
           {canPlayOut ? (
@@ -263,20 +265,22 @@ export function ResultPanel(props: {
               </AppText>
             </>
           ) : null}
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => {
-              haptics.selection();
-              if (Platform.OS === 'web') void Linking.openURL(game.url);
-              else void WebBrowser.openBrowserAsync(game.url);
-            }}
-            hitSlop={{ top: 13, bottom: 13, left: 6, right: 6 }}
-            style={styles.link}
-          >
-            <AppText textRole="footnote" weight="medium" color={colors.primaryText}>
-              Open the game on chess.com
-            </AppText>
-          </Pressable>
+          {link ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => {
+                haptics.selection();
+                if (Platform.OS === 'web') void Linking.openURL(link.url);
+                else void WebBrowser.openBrowserAsync(link.url);
+              }}
+              hitSlop={{ top: 13, bottom: 13, left: 6, right: 6 }}
+              style={styles.link}
+            >
+              <AppText textRole="footnote" weight="medium" color={colors.primaryText}>
+                {link.label}
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
     </Animated.View>

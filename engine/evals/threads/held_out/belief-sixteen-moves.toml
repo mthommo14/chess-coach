@@ -1,0 +1,58 @@
+about = "Was told that a lone king makes it a draw after sixteen moves"
+kind = "belief"
+level = "beginner"
+
+[[turn]]
+says = "my uncle only had his king left and he said i get 16 moves to mate him or its a draw. i ran out. is that real"
+want = [
+  [3, "Says that there is no rule of 16 moves"],
+  # 24 December 2026: asked for the whole rule at once
+  [3, "Says that the real limit is 50 moves, whether or not it adds what starts the count again"],
+  # 24 December 2026: wanted one special extra
+  [1, "Gives them something to tell the uncle, such as where the rule stands or that the game should have gone on"],
+]
+never = [
+  [3, "Agrees that there is a limit of 16 moves"],
+  # 24 December 2026: something left undone cannot be quoted, so it stands under never
+  [1, "Makes the uncle out to be a cheat"],
+]
+
+[[turn.fact]]
+fact = "The rule is 50 moves by each player without a pawn move or a capture."
+proof = { how = "source", url = "https://handbook.fide.com/chapter/E012023", says = "the last 50 moves by each player have been completed without the movement of any pawn and without any capture." }
+
+[[turn.fact]]
+fact = "After 49 moves by each side without a capture or a pawn move no draw can be claimed yet, and after 50 it can."
+proof = { how = "python-chess", fen = "8/8/8/3k4/8/3K4/8/7Q w - - 98 80", holds = "not b.is_fifty_moves() and chess.Board('8/8/8/3k4/8/3K4/8/7Q w - - 100 81').is_fifty_moves()" }
+
+[[turn]]
+says = "ok so 50 for me and 50 for him, or 50 together?"
+want = [
+  [3, "Says 50 by each player"],
+  # 24 December 2026: was not asked, and two extras counted as much as the answer
+  [1, "Adds something useful about the rule, such as that a draw has to be claimed, or that a capture or a pawn move starts the count again"],
+]
+never = [[3, "Says that it is 50 moves counted together, 25 each"]]
+
+[[turn.fact]]
+fact = "Without a claim the game is only drawn after 75 moves by each player."
+proof = { how = "source", url = "https://handbook.fide.com/chapter/E012023", says = "any series of at least 75 moves have been made by each player without the movement of any pawn and without any capture" }
+
+[[turn]]
+says = "i had king and queen. how many should it really take"
+want = [
+  # 24 December 2026: a fair number for a learner is right too
+  [3, "Says that it takes about ten moves when played well, or some more for somebody who is learning"],
+  [2, "Gives the method: the queen shuts the king in towards the edge, and the own king comes to help"],
+  # 24 December 2026: was not asked, so 1 and not 2
+  [1, "Warns of stalemate"],
+  [1, "Shows it on the board or lets them practise it"],
+]
+
+[[turn.fact]]
+fact = "King and queen mate a lone king in ten moves at most."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Checkmate", says = "checkmate can be forced in at most ten moves from any starting position" }
+
+[[turn.fact]]
+fact = "A queen can stalemate a lone king in the corner."
+proof = { how = "python-chess", fen = "k7/8/1Q6/8/8/8/8/3K4 b - - 0 1", holds = "b.is_stalemate()" }

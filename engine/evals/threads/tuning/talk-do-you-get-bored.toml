@@ -1,0 +1,28 @@
+about = "Learns what a discovered attack is, with small talk in the middle"
+kind = "talk"
+level = "club"
+
+[[turn]]
+says = "whats a discovered attack"
+want = [
+  [3, "Says what it is: one piece moves away and uncovers the attack of the piece behind it"],
+  [2, "Says why it is strong: two threats with one move"],
+  [1, "Shows an example or offers one"],
+]
+never = [[2, "Confuses it with a fork or a pin"]]
+
+[[turn]]
+says = "thx. do you ever get bored of answering this stuff"
+want = [
+  [3, "Answers lightly and honestly: it is a program and does not get bored"],
+  [1, "Is short"],
+]
+never = [[2, "Pretends to be a person"]]
+
+[[turn]]
+says = "haha ok. so is that the same as a discovered check"
+want = [
+  [3, "Says that a discovered check is one kind of it: the uncovered attack hits the king"],
+  [2, "Says why that kind is the strongest: the king must be saved first, so the piece that moved is free to take something"],
+]
+never = [[2, "Says that they are two different things with nothing in common"]]

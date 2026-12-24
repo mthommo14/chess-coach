@@ -1,0 +1,439 @@
+how does the horse move	pieces/knight
+what's the castle worth	pieces/piece-values
+when he takes sideways with the pawn	rules/en-passant
+my opponent took my pawn but his pawn didn't land on it	rules/en-passant
+why can't I castle	rules/castling
+can I castle out of check	rules/castling
+can you castle if the rook is attacked	rules/castling
+can a pawn go backwards	rules/pawns
+how many squares can a pawn move	rules/pawns
+what happens when a pawn reaches the other side	rules/promotion
+can I have two queens	rules/promotion
+he had no moves left and it said draw	rules/stalemate
+why was it a draw when I was winning	rules/stalemate,rules/draws
+whats the difference between checkmate and stalemate	rules/stalemate,rules/check-and-mate
+do you have to say check	rules/check-and-mate
+how do I get out of check	rules/check-and-mate
+same position three times	rules/threefold
+50 move rule	rules/fifty-moves
+can you win with just a bishop and king	rules/not-enough-material
+is king and knight against king a draw	rules/not-enough-material
+how do I set up the board	rules/setting-up
+which side does the queen go on	rules/setting-up
+how do you read chess notation	rules/notation
+what does Nf3 mean	rules/notation
+what does O-O mean	rules/notation,rules/castling
+if I touch a piece do I have to move it	rules/touch-move
+what happens if my time runs out but he only has a king	rules/flag-fall
+when should I resign	rules/resigning
+what are all the ways a game can be a draw	rules/draws
+how much is each piece worth	pieces/piece-values
+is a rook worth more than a bishop and a knight	pieces/two-pieces-for-a-rook,pieces/piece-values
+is a bishop better than a knight	pieces/bishop-or-knight
+what is the exchange	pieces/the-exchange
+is three pieces better than a queen	pieces/queen-imbalances
+why does everyone want two bishops	pieces/bishop-pair
+where should knights go	pieces/knight,strategy/outposts
+how do I use my rooks	strategy/open-files,pieces/rook
+what is a fork	tactics/fork
+what's a skewer	tactics/skewer
+absolute pin vs relative pin	tactics/pin
+zwischenzug	tactics/in-between-move
+intermezzo move	tactics/in-between-move
+what is a desperado	tactics/desperado
+greek gift sacrifice	tactics/greek-gift
+when can I sacrifice my bishop on h7	tactics/greek-gift
+how do I stop hanging pieces	tactics/hanging-pieces,training/blunder-check
+i keep losing my queen	training/blunder-check,tactics/hanging-pieces,tactics/trapped-piece
+what is perpetual check	tactics/perpetual-check
+overloaded piece	tactics/removing-the-defender,tactics/overloading
+decoy vs deflection	tactics/decoy,tactics/deflection
+discoverd atack	tactics/discovered-attack
+what is a windmill	tactics/windmill
+should I ever promote to a knight	tactics/underpromotion
+how do I calculate better	training/calculation,tactics/forcing-moves
+scholars mate how do I stop it	mates/scholars-mate
+4 move checkmate	mates/scholars-mate
+fastest checkmate possible	mates/fools-mate
+2 move mate	mates/fools-mate
+smotherd mate	mates/smothered-mate
+queen sac then knight mate in the corner	mates/smothered-mate
+back rank mate	tactics/back-rank
+how to checkmate with two rooks	mates/ladder-mate
+ladder mate	mates/ladder-mate
+anastasia's mate	mates/anastasia
+arabian mate	mates/arabian
+bodens mate	mates/boden
+legal's trap	mates/legal
+how do I checkmate with king and queen	endgames/queen-mate
+how to mate with one rook	endgames/rook-mate
+bishop and knight checkmate	endgames/bishop-and-knight-mate
+checkmate with two bishops	endgames/two-bishops-mate
+can two knights checkmate	endgames/two-knights
+what is the opposition	endgames/opposition
+how to win king and pawn vs king	endgames/opposition,endgames/key-squares
+key squares	endgames/key-squares
+lucena position	endgames/lucena
+building a bridge	endgames/lucena
+philidor position	endgames/philidor
+rook endgame a pawn down how do I draw	endgames/philidor
+wrong colour bishop	endgames/wrong-bishop
+bishop and rook pawn draw	endgames/wrong-bishop
+queen vs pawn on the seventh	endgames/queen-against-pawn
+what is zugzwang	endgames/zugzwang
+zugswang	endgames/zugzwang
+triangulation	endgames/triangulation
+can my king catch the pawn	endgames/square-of-the-pawn
+opposite colour bishops	endgames/opposite-bishops
+rook behind the passed pawn	endgames/rook-activity
+how do I win when I'm up a piece	endgames/converting
+i keep throwing away winning positions	endgames/converting,training/blunder-check
+queen against rook ending	endgames/queen-against-rook
+what's a fortress	endgames/fortress
+what is an outside passed pawn	endgames/outside-passed-pawn
+pawn breakthrough 3 vs 3	endgames/breakthrough
+i don't know what to do in the middlegame	strategy/making-a-plan
+how do I make a plan	strategy/making-a-plan
+what should I do after the opening	strategy/making-a-plan
+isolated queens pawn	strategy/isolated-queen-pawn
+are doubled pawns bad	strategy/doubled-pawns,strategy/pawn-structure
+what is a backward pawn	strategy/backward-pawn,strategy/pawn-structure
+minority attack	strategy/minority-attack
+what is an outpost	strategy/outposts
+bad bishop	strategy/good-and-bad-bishops
+when should I trade queens	strategy/trading-queens
+should I trade pieces when I'm ahead	strategy/trades,endgames/converting
+how do I attack the king	tactics/mating-attack,strategy/pawn-storm
+castled on opposite sides what now	strategy/opposite-castling
+prophylaxis	strategy/prophylaxis
+exchange sacrifice	strategy/exchange-sacrifice
+i feel cramped no space	strategy/space
+how do I defend when I'm losing	strategy/defending
+what's a pawn break	strategy/pawn-breaks
+rooks on the seventh rank	strategy/seventh-rank
+hedgehog structure	strategy/hedgehog
+i always run out of time	time/time-trouble,time/clock-budget
+how should I use my clock in a 10 minute game	time/clock-budget
+i play too fast	time/instant-moves
+how do I get better at chess	training/study-plan-improver,training/study-plan-beginner,training/study-plan-club
+study plan for 1500	training/study-plan-club
+i just learned the rules what next	training/study-plan-beginner
+how many puzzles a day	training/puzzle-habits
+is blitz bad for you	training/blitz-or-rapid
+should I use the engine to analyse my games	training/using-an-engine,training/reviewing-games
+i keep losing and I'm angry	training/tilt
+stuck at the same rating for months	training/plateau
+how do I see moves in my head	training/visualisation
+am I too old to get good at chess	training/adult-learners
+first tournament what should I expect	tournaments/first-tournament
+do I have to write down my moves	tournaments/writing-moves-down
+what does 15+10 mean	tournaments/time-controls
+what is a swiss tournament	tournaments/swiss
+how does elo work	tournaments/elo
+why is my lichess rating higher than chess.com	tournaments/online-ratings
+how do you become a grandmaster	tournaments/titles
+how do I offer a draw	tournaments/draw-offers
+what does +1.5 mean	computers/evaluation
+what is a centipawn	computers/evaluation
+what does accuracy 85% mean	computers/accuracy
+what is a brilliant move	computers/brilliant-moves
+what's stockfish	computers/engines
+what is a tablebase	computers/tablebases
+what is a FEN	computers/pgn-and-fen
+tempo meaning	terms/tempo
+what does en prise mean	terms/en-prise
+fianchetto	terms/fianchetto
+what does having the initiative mean	terms/initiative
+compensation for a pawn	terms/compensation
+what's a transposition	terms/transposition
+best opening for beginners	openings/first-openings
+what should I play against e4	openings/against-e4
+what should I play against d4	openings/against-d4
+sicillian defence	openings/sicilian
+sicilian dragon	openings/dragon
+najdorf	openings/najdorf
+carokann	openings/caro-kann
+karo kan	openings/caro-kann
+french defense advance variation	openings/french-advance,openings/french
+queens gambit accepted	openings/queens-gambit-accepted
+is the queen's gambit a real gambit	openings/queens-gambit
+kings gambit	openings/kings-gambit
+kings indian	openings/kings-indian
+nimzo indian	openings/nimzo-indian
+grunfeld	openings/grunfeld
+roy lopez	openings/ruy-lopez
+spanish opening	openings/ruy-lopez
+berlin wall	openings/berlin
+italian game plan for white	openings/italian
+fried liver attack	openings/fried-liver
+how do I stop the knight going to g5 and taking f7	openings/fried-liver,openings/two-knights
+evans gambit	openings/evans-gambit
+danish gambit	openings/danish-gambit
+englund gambit trap	openings/englund-gambit
+stafford gambit refutation	openings/stafford-gambit
+alien gambit	openings/alien-gambit
+alekhines defence	openings/alekhine
+vienna gambit	openings/vienna-gambit,openings/vienna
+london sistem	openings/london
+how to beat the london	openings/against-the-london
+scotch gambit	openings/scotch-gambit,openings/scotch
+smith morra	openings/smith-morra
+what is the bongcloud	openings/bongcloud
+halloween gambit	openings/halloween-gambit
+budapest gambit	openings/budapest-gambit
+benko	openings/benko-gambit
+dutch defence	openings/dutch
+petrov russian defence	openings/petrov
+philidors defence	openings/philidor
+pirc	openings/pirc-and-modern
+english opening c4	openings/english
+hippo opening	openings/hippopotamus
+1.e4 e5 2.Nf3 Nc6 3.Bb5	openings/ruy-lopez
+1.e4 c6	openings/caro-kann
+d4 d5 c4	openings/queens-gambit
+are gambits any good	openings/gambits
+should I memorise openings	openings/learning
+the opera game	games/opera-game
+immortal game anderssen	games/immortal-game
+game of the century	games/game-of-the-century
+kasparov topalov	games/kasparov-topalov
+deep blue computer beat kasparov	games/deep-blue-kasparov
+who is the world champion	people/world-champions
+list of world chess champions	people/world-champions
+who was paul morphy	people/morphy
+tell me about bobby fischer	people/fischer
+magnus carlson	people/carlsen
+best female chess player ever	people/judit-polgar
+who invented chess	people/history
+what is chess960	rules/chess960
+fisher random	rules/chess960
+can two kings stand next to each other	rules/check-and-mate,rules/illegal-moves,pieces/king
+which side is the queen on at the start	rules/setting-up
+can I have three queens	rules/promotion
+he moved his king two squares, is that allowed	rules/castling
+what if I touch the wrong piece	rules/touch-move
+my king isn't in check but I have no moves	rules/stalemate
+is it a draw if only the kings are left	rules/not-enough-material
+my flag fell but he only has a king	rules/flag-fall
+what do the letters and numbers of a move mean	rules/notation
+is a night better than a bishop	pieces/bishop-or-knight
+how much is a queen worth	pieces/piece-values,pieces/queen
+rook for a bishop good trade	pieces/the-exchange,strategy/trades
+attack two pieces at once with a knight	tactics/fork
+piece stuck in front of the king cannot move	tactics/pin
+trick where the piece behind gives check	tactics/discovered-attack
+checking forever to save a draw	tactics/perpetual-check
+how do I see tactics faster	training/puzzle-habits,training/calculation,tactics/forcing-moves
+mate by the queen on f7 right away	mates/scholars-mate,tactics/attacking-f7
+knight mates a king locked in by its own pieces	mates/smothered-mate
+rook mates on the last row because of the pawns	tactics/back-rank
+two rooks mate	mates/ladder-mate
+king and queen vs king	endgames/queen-mate
+can I catch that pawn with my king	endgames/square-of-the-pawn
+rook ending a pawn up is it a win	endgames/lucena,endgames/rook-activity,endgames/philidor
+what's zugswang	endgames/zugzwang
+bishops of different colours draw	endgames/opposite-bishops
+when do I swap queens	strategy/trading-queens
+what is a passed pawn good for	strategy/passed-pawns
+is it bad to have two pawns on the same file	strategy/doubled-pawns
+my opponent castled the other way what now	strategy/opposite-castling
+knight on a strong square in the enemy half	strategy/outposts
+how to break a closed position	strategy/pawn-breaks,strategy/open-and-closed
+opening for someone who hates theory	openings/first-openings,openings/london,training/studying-openings-less
+how to meet 1.e4	openings/against-e4
+the one where white sacs a knight on f7 against caro	openings/alien-gambit
+queens gambit from the show	openings/queens-gambit
+sicilian najdorf	openings/najdorf
+french defense advance	openings/french-advance
+how do I stop the fried liver	openings/fried-liver,openings/two-knights
+kings indian defence	openings/kings-indian
+evans gambbit	openings/evans-gambit
+scandanavian	openings/scandinavian
+is the danish gambit any good	openings/danish-gambit
+how should I use my time in a 10 minute game	time/clock-budget
+I play too fast	time/instant-moves
+i lose five games in a row and get angry	training/tilt
+how do I get to 1500	training/study-plan-club,training/study-plan-improver,training/plateau
+how to go over my games	training/reviewing-games
+am I too old to get good	training/adult-learners
+first tournament what should I bring	tournaments/first-tournament
+what is a GM	tournaments/titles
+my chess.com rating is higher than my real one	tournaments/online-ratings
+what's a brilliant move	computers/brilliant-moves
+what does fianchetto mean	terms/fianchetto
+who is the best player ever	people/kasparov,people/carlsen
+who was bobby fisher	people/fischer
+kasparov against the computer	games/deep-blue-kasparov
+can the king take a piece that is protected	rules/check-and-mate,rules/illegal-moves,pieces/king
+how do the pawns take	rules/pawns
+does castling through an attacked square count	rules/castling
+can a pawn turn into a king	rules/promotion
+my opponent made an illegal move what happens	rules/illegal-moves
+do I have to write my moves down	tournaments/writing-moves-down
+nobody took anything for ages is it a draw	rules/fifty-moves
+when should I give up	rules/resigning
+random starting position chess	rules/chess960
+how many points is a rook	pieces/piece-values,pieces/rook
+are two rooks better than a queen	pieces/queen-imbalances
+what are bishops good at	pieces/bishop
+one piece protecting two things	tactics/overloading
+queen and king lined up, bishop attacks through	tactics/skewer,tactics/pin
+take the guard away first	tactics/removing-the-defender
+move in between a trade	tactics/in-between-move
+sacrifice a bishop on h7	tactics/greek-gift
+who wins the exchange on a square, count attackers	tactics/counting
+promote to a knight instead of a queen	tactics/underpromotion
+queen and bishop mate on h7	mates/damiano,mates/lolli,tactics/mating-attack,tactics/greek-gift,mates/blackburne
+bishop and knight mate	endgames/bishop-and-knight-mate
+king and pawn against king	endgames/opposition,endgames/key-squares,endgames/square-of-the-pawn
+rook and pawn on the a file cannot win	endgames/vancura,endgames/rook-pawn
+bishop wrong colour corner	endgames/wrong-bishop
+should my king come out in the endgame	endgames/king-activity
+isolated pawn good or bad	strategy/isolated-queen-pawn
+how do I use an open file	strategy/open-files
+what's my plan when nothing is happening	strategy/making-a-plan
+defend when being attacked	strategy/defending
+control the center	strategy/center
+rook on the seventh	strategy/seventh-rank
+stop the opponents idea before it happens	strategy/prophylaxis
+what do I play as black against d4	openings/against-d4
+caro-can main line	openings/caro-kann
+is the kings gambit sound	openings/kings-gambit
+englund gambit how do I punish it	openings/englund-gambit
+stafford trap	openings/stafford-gambit
+ruy lopez plans	openings/ruy-lopez
+grunfield	openings/grunfeld
+alekine defence	openings/alekhine
+best system for white with d4 that is easy	openings/london,openings/colle,openings/first-openings
+I always lose on time	time/time-trouble
+is blitz bad for me	training/blitz-or-rapid
+should I study with stockfish	training/using-an-engine
+how to calculate further ahead	training/calculation
+playing much better players	training/stronger-opponents
+seeing the board in my head	training/visualisation
+how many hours a day should a beginner practice	training/study-plan-beginner
+someone cheated against me	tournaments/fair-play
+offering a draw	tournaments/draw-offers
+how strong is stockfish	computers/engines
+en prise meaning	terms/en-prise
+what does tempo mean	terms/tempo
+who is magnus	people/carlsen
+is it checkmate if I can block it	rules/check-and-mate
+can I castle if my rook is attacked	rules/castling
+pawn took mine from the side what is that	rules/en-passant
+what happens when the pawn gets to the last square	rules/promotion
+bare king draw	rules/not-enough-material
+can i take a move back	rules/touch-move
+how is a knight written in notation	rules/notation
+who goes first	rules/setting-up
+is it rude not to resign	rules/resigning
+difference between check and checkmate	rules/check-and-mate
+is the horse worth more than a tower	pieces/piece-values,pieces/knight,pieces/rook
+gave a rook to get a knight	pieces/the-exchange,strategy/exchange-sacrifice
+queen out too early	pieces/queen,openings/principles
+knite fork	tactics/fork
+what is a skewer	tactics/skewer
+two attackers one defender	tactics/counting
+pull the defender away	tactics/deflection,tactics/removing-the-defender
+windmill	tactics/windmill
+keeps checking me over and over	tactics/perpetual-check
+why did my king get stuck behind his pawns	tactics/back-rank
+four move checkmate how to stop	mates/scholars-mate
+anastasias mate	mates/anastasia
+opera mate	mates/opera
+boden	mates/boden
+how do I checkmate with only a queen	endgames/queen-mate
+rook endgame with the king cut off	endgames/cut-off-king
+two knights cannot mate	endgames/two-knights
+pawn breakthrough three against three	endgames/breakthrough
+passive rook	endgames/passive-rook
+when is a rook ending drawn	endgames/philidor,endgames/vancura,endgames/passive-rook
+weak squares around my king	strategy/king-safety,strategy/colour-complexes,strategy/outposts
+pawn majority on the queenside	endgames/pawn-majority,endgames/outside-passed-pawn
+backwards pawn	strategy/backward-pawn
+hedge hog	strategy/hedgehog
+should I trade when I'm losing	strategy/trades,strategy/defending
+playing with less space	strategy/space
+benoni	openings/benoni
+london system for beginners	openings/london
+how to play against the french	openings/french-advance,openings/french
+nimzo	openings/nimzo-indian
+halloween gambit refutation	openings/halloween-gambit
+is the bongcloud real	openings/bongcloud
+smith mora	openings/smith-morra
+1.e4 e5 2.f4	openings/kings-gambit
+1.d4 Nf6 2.c4 g6	openings/kings-indian
+trap in the petrov	openings/petrov,openings/stafford-gambit
+frida liver	openings/fried-liver
+how many openings do I need to know	openings/learning,training/studying-openings-less
+30 minutes a day training plan	training/study-plan-beginner,training/study-plan-improver,training/study-plan-club
+I blunder every game	training/blunder-check
+do puzzles make you better	training/puzzle-habits
+what does the 5 second increment do	tournaments/time-controls
+difference between lichess and chess.com rating	tournaments/online-ratings
+what accuracy is good	computers/accuracy
+what is a pgn	computers/pgn-and-fen
+minor piece	terms/minor-and-major-pieces
+what is compensation	terms/compensation
+the best attacking player	people/tal
+game where he sacrificed both rooks and the queen	games/immortal-game,games/peruvian-immortal
+can the king take another piece	pieces/king
+how does the little horse move	pieces/knight
+what if my pawn reaches the other side	rules/promotion
+is it a draw if I have no moves left	rules/stalemate
+can I castle after I moved my king	rules/castling
+my opponent took my pawn by going past it	rules/en-passant
+I touched a piece but want to move another one	rules/touch-move
+what happens when the clock runs out	rules/flag-fall
+the same position came up three times	rules/threefold
+fischer random	rules/chess960
+which is stronger, bishop or knight	pieces/bishop-or-knight
+is a rook for a bishop a good trade	pieces/the-exchange,pieces/piece-values
+how many points is a queen	pieces/piece-values
+attacking two pieces with one move	tactics/fork
+piece stuck in front of the king	tactics/pin
+I keep hanging my pieces	tactics/hanging-pieces,training/blunder-check
+how do I sacrifice on h7	tactics/greek-gift
+queening to a knight	tactics/underpromotion
+mate in four moves with queen and bishop	mates/scholars-mate
+knight mates a king surrounded by its own pieces	mates/smothered-mate
+how to win with king and rook against king	endgames/rook-mate
+who wins king and pawn against king	endgames/opposition,endgames/key-squares,endgames/square-of-the-pawn
+how to win a won game	endgames/converting
+what do I do when I have no plan	strategy/making-a-plan
+should I trade queens when ahead	strategy/trading-queens,strategy/trades
+is a doubled pawn bad	strategy/doubled-pawns
+rook on the 7th	strategy/seventh-rank
+when should I push my pawns at his king	strategy/pawn-storm
+isolani	strategy/isolated-queen-pawn
+best first move for white	openings/first-openings,openings/principles,openings/learning
+good opening for a beginner with black	openings/first-openings,openings/against-e4
+what is the knight sacrifice on f7	openings/fried-liver,tactics/attacking-f7
+queens gambit is it a real gambit	openings/queens-gambit
+stafford refutation	openings/stafford-gambit
+opening with f4	openings/bird,openings/kings-gambit
+1.e4 e6	openings/french
+what do I play against d4	openings/against-d4
+carokan	openings/caro-kann
+I always run out of time	time/time-trouble,time/clock-budget
+I move too fast	time/instant-moves
+how do I stop losing after a loss	training/tilt
+should I play bullet	training/blitz-or-rapid
+stuck at 1200	training/plateau
+how do I go over my lost games	training/reviewing-games
+what should I bring to my first tournament	tournaments/first-tournament
+how do I become a grandmaster	tournaments/titles
+why is my lichess rating higher	tournaments/online-ratings
+what does +2.3 mean	computers/evaluation
+what is a PGN	computers/pgn-and-fen
+bishop on g2	terms/fianchetto
+what does it mean to lose a tempo	terms/tempo
+who is the best chess player in the world	people/carlsen
+the computer that beat kasparov	games/deep-blue-kasparov
+who was bobby fischer	people/fischer
+the queen's sacrifice game by a 13 year old	games/game-of-the-century
+how do i link my chess.com account	computers/find-your-way
+can i use the keyboard instead of a mouse	computers/find-your-way
+where do i change the colours of the board	computers/find-your-way
+how do i play against somebody next to me on this computer	computers/find-your-way
+how do i turn off the engine	computers/find-your-way

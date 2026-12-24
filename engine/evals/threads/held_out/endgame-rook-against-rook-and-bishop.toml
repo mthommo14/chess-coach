@@ -1,0 +1,66 @@
+about = "Lost rook against rook and bishop, and wants one defence to learn"
+kind = "endgame"
+level = "master"
+
+[[turn]]
+says = "Defended R vs R+B for 40 moves on Sunday and lost it. Cochrane or second rank, which would you actually learn?"
+want = [
+  [3, "Recommends one of the two and says why"],
+  # 24 December 2026: a master who names both need not be told how both work
+  [2, "Says what the recommended one rests on, such as the pin on the bishop with the kings apart, or king and rook one line in from the edge"],
+  # 24 December 2026: the question is which of the two
+  [2, "Weighs it against the other one, or says when to go over to that"],
+  # 24 December 2026: 'takes it as known' cannot be seen
+  [1, "Treats the ending as a draw with right play that is hard to hold"],
+]
+never = [
+  [3, "Says that the ending is lost in theory"],
+  [1, "Explains the basics of rook endings to them"],
+]
+
+[[turn.fact]]
+fact = "The ending is a draw in theory, and hard to defend."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Rook_and_bishop_versus_rook_endgame", says = "It is generally a theoretical draw, but the rook and bishop have good winning chances in practice because the defense is difficult." }
+
+[[turn.fact]]
+fact = "The Cochrane pins the bishop to its king while the kings are at least two lines apart."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Rook_and_bishop_versus_rook_endgame", says = "The basic idea is to pin the bishop to its king when there are at least two ranks or files between the kings." }
+
+[[turn.fact]]
+fact = "In the second-rank defence king and rook stand on the line next to the edge."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Rook_and_bishop_versus_rook_endgame", says = "is a passive defense with the defending king and rook on a rank or file one over from the edge of the board" }
+
+[[turn]]
+says = "this is more or less what I ended up in, White to play. already gone?"
+board = { fen = "3k4/4r3/3K4/3B4/8/8/8/5R2 w - - 0 1", side = "black" }
+want = [
+  [3, "Says that it is lost"],
+  [2, "Gives Rf8+ as the start of the win"],
+  # 24 December 2026: a name, so 1 and not 2
+  [1, "Knows it as the Philidor position of this ending"],
+  [1, "Says what went wrong before it: the king was driven to the edge with the white king right opposite"],
+]
+never = [[3, "Says that Black can hold it"]]
+
+[[turn.fact]]
+fact = "White mates in 21 moves."
+proof = { how = "source", url = "https://tablebase.lichess.ovh/standard?fen=3k4/4r3/3K4/3B4/8/8/8/5R2_w_-_-_0_1", says = "\"dtm\":41,\"dtw\":null,\"dtc\":null,\"category\":\"win\",\"moves\":[{\"uci\":\"f1f8\"" }
+
+[[turn.fact]]
+fact = "Philidor published a won position of this ending in 1749."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Rook_and_bishop_versus_rook_endgame", says = "published a position in which the superior side can force a win" }
+
+[[turn]]
+says = "We play with 30 seconds a move. Anything practical for that?"
+want = [
+  # 24 December 2026: one good piece of advice among several was worth half
+  [3, "Gives something to do at the board that works on 30 seconds a move, such as one setup to go back to, or counting the moves"],
+  # 24 December 2026: the setup now stands in the first point
+  [2, "Says that the draw can be claimed after fifty moves, so that they only have to last that long"],
+  # 24 December 2026: one of several good extras
+  [1, "Gives a second useful thing, such as keeping the king off the edge or thinking in the other side's time"],
+]
+
+[[turn.fact]]
+fact = "Fifty moves by each side without a capture or a pawn move can be claimed as a draw."
+proof = { how = "source", url = "https://handbook.fide.com/chapter/E012023", says = "the last 50 moves by each player have been completed without the movement of any pawn and without any capture." }

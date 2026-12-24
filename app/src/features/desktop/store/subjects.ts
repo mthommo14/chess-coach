@@ -1,0 +1,384 @@
+// Boards with something on them: a finished game, a puzzle set, an opening lesson, a game between AIs, a note. Pure.
+import type { AiGame, BoardEvent, Color, GameReview, GameSummary, Lesson, LessonLine, Move, Note, NoteBoard, Puzzle, PuzzleSet } from '@/api/types';
+import { createPuzzleState, expectedMove, isFinished, type PuzzleAction } from '@/features/puzzle/puzzleMachine';
+import { actOnSession, samePlace, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
+import { furthestIndex, restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
+
+import { drillMove, drillReply, drillShow, startDrill, type Drill } from '../drill';
+import { momentsOf } from '../reviewModel';
+import { extend, fenAt, lineFrom } from './line';
+import { newBoard, START_FEN, turnOf, type AiSubject, type Board, type GameSubject, type LessonSubject, type NoteSubject, type PuzzlesSubject } from './model';
+
+// ---------- a finished game ----------
+
+export const gameBoard = (id: string, game: Pick<GameSummary, 'id' | 'time_class' | 'outcome' | 'color'> & Partial<Pick<GameSummary, 'opponent' | 'ended_at' | 'players'>>): Board =>
+  newBoard(
+    id,
+    { kind: 'game', id: game.id, speed: game.time_class, outcome: game.outcome, opponent: game.opponent ?? null, endedAt: game.ended_at ?? null, players: game.players ?? null, ready: false, moments: null, toSee: null },
+    { side: game.color, orientation: game.color },
+  );
+
+const gameLine = (start: string, moves: readonly Move[], color: Color) => lineFrom(start, moves, (index) => ((index % 2 === 0) === (color === turnOf(start)) ? 'me' : 'engine'));
+
+/** A game whose moves are known before the server has it: one that was pasted. */
+export const playedBoard = (id: string, game: Parameters<typeof gameBoard>[1], start: string, moves: readonly Move[]): Board => {
+  const board = gameBoard(id, game);
+  return board.subject.kind === 'game' ? { ...board, subject: { ...board.subject, ready: true }, line: gameLine(start, moves, game.color) } : board;
+};
+
+/**
+ * What of the moments is still to be seen, on a board whose place in the game is `cursor`. One that was not known before
+ * is, and one that was known only when it was still waiting.
+ */
+function toSeeOf({ moments: known, toSee }: Pick<GameSubject, 'moments' | 'toSee'>, moments: readonly number[], cursor: number): readonly number[] {
+  // A board from before the moments were kept knows only what is left of them.
+  if (known === null && toSee !== null) return toSee;
+  return moments.filter((ply) => ply !== cursor && (!known?.includes(ply) || toSee?.includes(ply)));
+}
+
+const sameList = (a: readonly number[] | null, b: readonly number[] | null) => String(a) === String(b);
+
+/**
+ * Puts the game's moves on its board, at the first of its moments, or at `ply`. A board that has them keeps its place, and
+ * learns what there is to see once the game is analysed.
+ */
+export function gameLoaded(board: Board, review: GameReview, ply?: number): Board {
+  if (board.subject.kind !== 'game' || board.subject.id !== review.id) return board;
+  const { subject } = board;
+  const { time_class: speed, outcome, opponent, ended_at: endedAt, players, moves, color } = review;
+  // While Stockfish looks at it, there is something about its first moves only.
+  const played = review.line.length > 0 ? review.line : moves;
+  const moments = moves.length > 0 ? momentsOf(review) : subject.moments;
+  const known = { ...subject, speed, outcome, opponent, endedAt, players, ready: true };
+  const placed = subject.ready && board.line.moves.length === played.length;
+  if (placed && ply === undefined) {
+    const toSee = moments && toSeeOf(subject, moments, board.line.cursor);
+    const nothingNew = subject.opponent === opponent && sameList(moments, subject.moments) && sameList(toSee, subject.toSee);
+    return nothingNew ? board : { ...board, subject: { ...known, moments, toSee } };
+  }
+  const line = gameLine(review.start_fen, played, color);
+  const cursor = Math.min(line.moves.length, ply ?? moments?.[0] ?? 0);
+  const toSee = moments && toSeeOf(placed ? subject : { moments: null, toSee: null }, moments, cursor).filter((at) => at !== cursor);
+  return {
+    ...board,
+    subject: { ...known, moments, toSee },
+    line: { ...line, cursor },
+    // A game opened by its id alone is only now known to be the player's as one colour.
+    ...(subject.opponent === null ? { side: color, orientation: color } : {}),
+    trial: null,
+    show: null,
+    retry: null,
+  };
+}
+
+// ---------- a puzzle set ----------
+
+export const sessionOf = (board: Board): PuzzleSession | null => (board.subject.kind === 'puzzles' ? board.subject.session : null);
+
+export const setBoard = (id: string, set: string, title: string | null = null): Board =>
+  newBoard(id, { kind: 'puzzles', id: set, title, count: 0, done: 0, session: null, resume: null, waits: null });
+
+const withSession = (session: PuzzleSession): PuzzlesSubject => ({
+  kind: 'puzzles',
+  id: session.set.id,
+  title: session.set.title,
+  count: session.set.endless ? 0 : session.set.puzzles.length,
+  // Played somewhere else, only the server's count is known.
+  done: Math.max(Object.keys(session.progress.results).length, session.progress.restarted ? 0 : Math.min(session.set.attempted, session.set.puzzles.length)),
+  session,
+  resume: null,
+  waits: null,
+});
+
+/** Shows a session's puzzle on its board. On the summary the board keeps the position it had. */
+export function withPuzzle(board: Board, session: PuzzleSession): Board {
+  const { puzzle } = session;
+  const clean = { ...board, subject: withSession(session), trial: null, show: null, revealed: false };
+  if (!puzzle) return clean;
+  const side = puzzle.puzzle.orientation;
+  return { ...clean, side, orientation: side, line: { start: puzzle.startFen, moves: puzzle.played, cursor: puzzle.played.length } };
+}
+
+/** The set has loaded, with what this browser knows of it. One that was left goes on where it was. */
+export function setLoaded(board: Board, set: PuzzleSet, progress: SetProgress, now: number): Board {
+  if (board.subject.kind !== 'puzzles' || board.subject.id !== set.id || board.subject.session) return board;
+  const { resume } = board.subject;
+  if (!resume) {
+    const begun = sessionAt({ set, progress }, resumeIndex(set, progress), now);
+    // One that is over shows how its last puzzle ended.
+    return withPuzzle(begun.puzzle ? board : withPuzzle(board, sessionAt(begun, set.puzzles.length - 1, now)), begun);
+  }
+  const session = sessionAt({ set, progress, pendingAttempt: resume.pending }, Math.min(resume.index, set.puzzles.length), now);
+  const { puzzle } = session;
+  // A finished one keeps the player's own moves and wrong tries, and a half-solved one stands where it stood. The time away
+  // is not time spent on it.
+  const kept = puzzle && resume.puzzle ? { ...resume.puzzle, puzzle: puzzle.puzzle } : null;
+  const same = kept !== null && puzzle !== null && kept.startFen === puzzle.startFen;
+  const half = same && (kept.phase === 'solving' || kept.phase === 'replying') && kept.ply > 0 && !isFinished(puzzle);
+  const over = same && isFinished(kept) && isFinished(puzzle);
+  const again = withPuzzle(board, over ? { ...session, puzzle: kept } : half ? { ...session, puzzle: { ...kept, openedAt: now, startedAt: now } } : session);
+  // What lies over it, and the way the board is turned, stay too.
+  return { ...again, orientation: board.orientation, trial: board.trial, show: board.show };
+}
+
+/** Another puzzle of the set: any up to the one after the last that was finished. */
+export function openPuzzle(board: Board, index: number, now: number): Board {
+  const session = sessionOf(board);
+  if (!session) return board;
+  const next = Math.min(index, session.set.puzzles.length);
+  return next <= furthestIndex(session.set, session.progress) ? withPuzzle(board, sessionAt(session, next, now)) : board;
+}
+
+/** The last puzzle of a practice without an end is done, so there is to be another after the ones it has. */
+export function wantsMore(board: Board): { readonly set: string; readonly have: number } | null {
+  const session = sessionOf(board);
+  if (!session?.set.endless || session.pendingAttempt) return null;
+  const { id, puzzles } = session.set;
+  const last = puzzles.at(-1);
+  return session.index >= puzzles.length || (last && session.progress.results[last.id]) ? { set: id, have: puzzles.length } : null;
+}
+
+/** Puzzles the server had after the first `have`. Who was waiting for the next one gets it. */
+export function morePuzzles(board: Board, more: readonly Puzzle[], have: number, now: number): Board {
+  const session = sessionOf(board);
+  if (!session || session.set.puzzles.length !== have || more.length === 0) return board;
+  const grown = { ...session, set: { ...session.set, puzzles: [...session.set.puzzles, ...more], count: have + more.length } };
+  return session.puzzle ? { ...board, subject: withSession(grown) } : withPuzzle(board, sessionAt(grown, session.index, now));
+}
+
+/**
+ * How many moves were on the board after the brilliant one, once the puzzle is over and it was played: before that, not
+ * even that there is one is told.
+ */
+export function brilliantAt(board: Board): number | null {
+  const state = sessionOf(board)?.puzzle;
+  if (!state?.puzzle.brilliant || !isFinished(state)) return null;
+  const at = state.puzzle.lead_in ? 1 : 0;
+  return board.line.moves[at]?.uci === state.puzzle.solution[0]?.uci ? at + 1 : null;
+}
+
+/** The puzzle on the board from its beginning. The first result stays the one that counts. */
+export function puzzleAgain(board: Board, now: number): Board {
+  const session = sessionOf(board);
+  return session?.puzzle && isFinished(session.puzzle) ? withPuzzle(board, { ...session, puzzle: createPuzzleState(session.puzzle.puzzle, now) }) : board;
+}
+
+export function playSetAgain(board: Board, now: number): Board {
+  const session = sessionOf(board);
+  return session ? withPuzzle(board, sessionAt({ ...session, progress: restartedProgress(now) }, 0, now)) : board;
+}
+
+/** Runs an action of the puzzle and follows it on the board. A move arriving while an earlier one is on show leaves it there. */
+export function actOnPuzzle(board: Board, action: PuzzleAction): Board {
+  const session = sessionOf(board);
+  if (!session) return board;
+  const next = actOnSession(session, action);
+  if (next === session || !next.puzzle) return board;
+  const moves = next.puzzle.played;
+  const atEnd = board.line.cursor >= board.line.moves.length;
+  return { ...board, subject: withSession(next), line: { ...board.line, moves, cursor: atEnd ? moves.length : Math.min(board.line.cursor, moves.length) } };
+}
+
+export function attemptSaved(board: Board): Board {
+  const session = sessionOf(board);
+  return session?.pendingAttempt ? { ...board, subject: withSession({ ...session, pendingAttempt: null }) } : board;
+}
+
+/** The puzzle on the board is still to be solved, so its best line stays hidden. One that is loading may well be. */
+export function isUnsolved(board: Board): boolean {
+  if (board.subject.kind !== 'puzzles') return false;
+  const { session } = board.subject;
+  if (!session) return true;
+  return session.puzzle !== null && !isFinished(session.puzzle) && !session.puzzle.revealed;
+}
+
+/** Help of the coach counts as much as that of the buttons: `tool` is what the coach uses to give a clue or the answer. */
+export function helpedWith(board: Board, tool: string): Board {
+  if (tool === 'puzzle_clue') return actOnPuzzle(board, { type: 'clue' });
+  return tool === 'puzzle_answer' ? actOnPuzzle(board, { type: 'told' }) : board;
+}
+
+/** And so does a line of the coach that begins with the move being looked for. */
+export function givesAway(board: Board, { fen, moves }: Pick<BoardEvent, 'fen' | 'moves'>): Board {
+  const puzzle = sessionOf(board)?.puzzle;
+  const looked = puzzle && expectedMove(puzzle);
+  return looked && moves[0]?.uci === looked.uci && samePlace(fen, puzzle.fen) ? actOnPuzzle(board, { type: 'told' }) : board;
+}
+
+/**
+ * And so do words that name the move, unless the player asked about its square: then they had found it. A pawn's move reads
+ * like a square, so it counts only with its number.
+ */
+export function tells(board: Board, says: string, asked: string): Board {
+  const state = sessionOf(board)?.puzzle;
+  const looked = state && expectedMove(state);
+  if (!looked) return board;
+  const told = (state.puzzle.kind === 'tactic' ? [looked] : state.puzzle.acceptable).some(({ uci, san }) => {
+    const name = san.replace(/[+#]/g, '');
+    return !asked.includes(uci.slice(2, 4)) && new RegExp(`(?<!\\w)${name.length === 2 ? '\\d+\\.+ ?' : ''}${name}(?![\\w=]|-O)`).test(says);
+  });
+  return told ? actOnPuzzle(board, { type: 'told' }) : board;
+}
+
+/** The last wrong try at the move being looked for, or null when there is none. */
+export function missOf(board: Board) {
+  const puzzle = sessionOf(board)?.puzzle;
+  if (!puzzle || puzzle.phase !== 'solving') return null;
+  const last = puzzle.wrongMoves.at(-1);
+  return last && last.fen === puzzle.fen ? last : null;
+}
+
+// ---------- an opening lesson ----------
+
+export const lessonBoard = (id: string, lesson: { readonly id: string; readonly side?: Board['side']; readonly opening?: { readonly name: string }; readonly line_count?: number; readonly drilled_lines?: number }): Board =>
+  newBoard(
+    id,
+    { kind: 'lesson', id: lesson.id, name: lesson.opening?.name ?? null, count: lesson.line_count ?? 0, done: lesson.drilled_lines ?? 0, branch: null, drill: null },
+    { side: lesson.side ?? 'white', orientation: lesson.side ?? 'white' },
+  );
+
+/** How many moves every line of the lesson begins with: the opening itself. */
+export function sharedMoves(lesson: Pick<Lesson, 'lines'>): number {
+  const [first, ...others] = lesson.lines;
+  if (!first) return 0;
+  const differs = first.moves.findIndex((move, index) => others.some((line) => line.moves[index]?.uci !== move.uci));
+  if (differs !== -1) return differs;
+  // A lesson of one line opens on its first few moves, not at its end.
+  return others.length > 0 ? first.moves.length : Math.min(6, first.moves.length);
+}
+
+const branchLine = (line: LessonLine, cursor: number) => ({ ...lineFrom(START_FEN, line.moves, 'lesson'), cursor: Math.min(cursor, line.moves.length) });
+
+/** The lesson has loaded. The first time it shows the opening, ready for the line to learn first; after that only its counts change. */
+export function lessonLoaded(board: Board, lesson: Lesson, first: LessonLine): Board {
+  const { subject } = board;
+  if (subject.kind !== 'lesson' || subject.id !== lesson.id) return board;
+  const [count, done] = [lesson.lines.length, lesson.lines.filter((line) => line.drills > 0).length];
+  if (subject.branch) return subject.count === count && subject.done === done ? board : { ...board, subject: { ...subject, count, done } };
+  return {
+    ...board,
+    subject: { ...subject, name: lesson.opening.name, count, done, branch: first.id },
+    side: lesson.side,
+    orientation: lesson.side,
+    line: branchLine(first, sharedMoves(lesson)),
+  };
+}
+
+/** Another line of the lesson, from where it leaves the others. */
+export function chooseBranch(board: Board, lesson: Lesson, line: LessonLine): Board {
+  if (board.subject.kind !== 'lesson') return board;
+  return { ...board, subject: { ...board.subject, branch: line.id, drill: null }, trial: null, show: null, line: branchLine(line, sharedMoves(lesson)) };
+}
+
+function withDrill(board: Board, drill: Drill): Board {
+  return { ...board, subject: { ...(board.subject as LessonSubject), drill }, line: { ...branchLine(drill.line, drill.at), moves: branchLine(drill.line, 0).moves.slice(0, drill.at) } };
+}
+
+export const drillOf = (board: Board): Drill | null => (board.subject.kind === 'lesson' ? board.subject.drill : null);
+
+export const beginDrill = (board: Board, line: LessonLine): Board =>
+  board.subject.kind === 'lesson' ? withDrill({ ...board, trial: null, show: null }, startDrill(line)) : board;
+
+function drill(board: Board, how: (drill: Drill) => Drill): Board {
+  const now = drillOf(board);
+  if (!now) return board;
+  const next = how(now);
+  return next === now ? board : withDrill(board, next);
+}
+
+export const drillTry = (board: Board, uci: string): Board => drill(board, (now) => drillMove(now, uci));
+export const drillAnswer = (board: Board): Board => drill(board, drillReply);
+export const drillHelp = (board: Board): Board => drill(board, drillShow);
+
+// ---------- a game between AIs ----------
+
+export const aiBoard = (id: string, game: { readonly id: string; readonly title: string }): Board =>
+  newBoard(id, { kind: 'ai', id: game.id, title: game.title, status: null, mine: null });
+
+/** Which side the player has in it, or null when they only watch. */
+export const aiSide = (game: Pick<AiGame, 'white' | 'black'>): Board['side'] | null => (game.white.id === 'you' ? 'white' : game.black.id === 'you' ? 'black' : null);
+
+/** "Opus 5.5 against Opus 5.6", and "Stockfish, step 3 against step 7". */
+export const aiTitle = ({ white, black }: Pick<AiGame, 'white' | 'black'>): string => {
+  const [step] = white.id.startsWith('stockfish-') ? (/step \d+$/.exec(black.name) ?? []) : [];
+  return `${white.name} against ${black.id === 'you' ? 'you' : (step ?? black.name)}`;
+};
+
+/** The player has a side in it and it is not over, so nobody tells them how they stand. */
+export const isMyAiGame = ({ subject }: Pick<Board, 'subject'>): boolean => subject.kind === 'ai' && subject.mine !== null && subject.status !== 'reviewing' && subject.status !== 'done';
+
+/**
+ * The game as the server has it now. Who is at the newest move goes on following it, and who looks back stays there. A
+ * game never gets shorter, so a slow answer with fewer moves is an old one, unless `anyway`.
+ */
+export function aiLoaded(board: Board, game: AiGame, anyway = false): Board {
+  const { subject, line } = board;
+  if (subject.kind !== 'ai' || subject.id !== game.id || (game.moves.length < line.moves.length && !anyway)) return board;
+  const mine = aiSide(game);
+  const next: AiSubject = { kind: 'ai', id: game.id, title: aiTitle(game), status: game.status, mine };
+  const same = subject.status === next.status && subject.title === next.title && subject.mine === mine && line.moves.length === game.moves.length;
+  if (same && subject.status !== null) return board;
+  const made = lineFrom(game.start_fen, game.moves, (index) => (mine !== null && (turnOf(game.start_fen) === mine) === (index % 2 === 0) ? 'me' : 'engine'));
+  const last = made.moves.length;
+  // The first look at a game that is over is at the move it turned on.
+  const cursor = subject.status === null ? (game.status === 'done' ? (game.turning_ply ?? last) : last) : line.cursor === line.moves.length ? last : line.cursor;
+  return {
+    ...board,
+    subject: next,
+    line: { ...made, cursor: Math.min(last, cursor) },
+    ...(subject.status === null && mine ? { side: mine, orientation: mine } : {}),
+  };
+}
+
+/** The player's own move in such a game, on the board before the server has it. */
+export function aiMove(board: Board, uci: string): Board {
+  if (!isMyAiMove(board)) return board;
+  const line = extend(board.line, uci, 'me');
+  return line ? { ...board, subject: { ...(board.subject as AiSubject), status: 'playing' }, line } : board;
+}
+
+export const isMyAiMove = ({ subject, line, side }: Board): boolean =>
+  subject.kind === 'ai' && subject.status === 'your_move' && line.cursor === line.moves.length && turnOf(fenAt(line)) === side;
+
+// ---------- a note of the encyclopedia ----------
+
+/** How much of a sentence there is room for on a tab. */
+const TAB = 30;
+
+/** What tells a board of a note from the others: its own name, its words when they are few, or what is said of the position. */
+function noteBoardName({ name, answer, text, verdict }: NoteBoard, title: string, all: readonly NoteBoard[]): string | null {
+  if (name || all.length < 2) return name;
+  if (answer) return 'A move to find';
+  // An opening's own moves are called like the note.
+  if (text === title) return 'How it begins';
+  const words = text.replace(/\.$/, '');
+  if (words.length <= TAB) return words || null;
+  if (verdict && all.filter((one) => one.verdict === verdict).length === 1) return verdict;
+  const start = /"(.+?)"/.exec(words)?.[1] ?? words.split(/[,:.] /)[0]!;
+  return start.length <= TAB ? start : null;
+}
+
+/**
+ * Every board of a note. A line starts before its first move, but an opening is what stands at its end. One with a
+ * question waits for the answer.
+ */
+export const noteBoards = (newId: () => string, note: Pick<Note, 'id' | 'title' | 'boards'>): Board[] =>
+  note.boards.map((one, at) => {
+    const line = lineFrom(one.start_fen, one.answer ? [] : one.moves, 'lesson');
+    return newBoard(
+      newId(),
+      { kind: 'note', id: note.id, title: note.title, at, answer: one.answer, question: one.question, tries: 0, verdict: one.verdict, text: one.text, after: one.answer && one.moves[0]?.uci === one.answer.uci ? one.moves.slice(1) : [] },
+      { name: noteBoardName(one, note.title, note.boards), line: note.id.startsWith('openings/') ? { ...line, cursor: line.moves.length } : line, side: one.orientation, orientation: one.orientation },
+    );
+  });
+
+/** The answer to a note's question, and with it the moves that follow, to step through. Any other move goes back. */
+export function noteTry(board: Board, uci: string): Board {
+  const { subject } = board;
+  if (subject.kind !== 'note' || !subject.answer) return board;
+  const right = subject.answer.uci === uci;
+  const found = right ? extend(board.line, uci, 'me') : null;
+  const line = found && { ...found, moves: [...found.moves, ...lineFrom(found.moves.at(-1)!.fen, subject.after, 'lesson').moves] };
+  const next: NoteSubject = line ? { ...subject, answer: null } : { ...subject, tries: subject.tries + 1 };
+  return { ...board, subject: next, ...(line ? { line } : {}) };
+}

@@ -1,6 +1,6 @@
 """Turn raw Chess.com JSON into parquet.
 
-Stage 1 rebuilds parquet/games.parquet from every file in raw/games/ (one row per game, takes seconds).
+Stage 1 rebuilds parquet/games.parquet from every month in config.raw_dir() (one row per game, takes seconds).
 Stage 2 runs Stockfish 19 lite over every position of the selected games and adds one row per move to
 parquet/moves.parquet. Games already in moves.parquet are skipped, so reruns only analyse new games.
 Progress is saved every 10 games, so an interrupted run loses little.
@@ -8,13 +8,16 @@ Progress is saved every 10 games, so an interrupted run loses little.
 Speed: about 1 second per position per worker, so roughly 100 rapid games in 20 minutes on 7 workers.
 """
 
-import contextlib
+from __future__ import annotations
+
 import io
 import json
 import math
 import os
 import queue
+import re
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -22,35 +25,18 @@ from pathlib import Path
 import chess
 import chess.engine
 import chess.pgn
-import polars as pl
 
-from chess_coach import stockfish
-from chess_coach.config import PERTH, games_parquet, moves_parquet, parquet_dir, raw_dir, username
+from chess_coach import exchange, stockfish, triage
+from chess_coach.collect import played_in
+from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir, raw_dir, time_zone, username
+from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import ENGINE_NAME, MATE_CP, win_pct
 
 DRAWS = {"agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"}
-PIECE_VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
 
-GAMES_SCHEMA = {
-    "game_id": pl.String, "url": pl.String, "end_time": pl.Datetime("us", "UTC"),
-    "time_class": pl.String, "time_control": pl.String, "base_s": pl.Int32, "inc_s": pl.Int32,
-    "rated": pl.Boolean, "rules": pl.String, "my_color": pl.String,
-    "my_rating": pl.Int32, "opp_username": pl.String, "opp_rating": pl.Int32,
-    "my_result": pl.String, "opp_result": pl.String, "outcome": pl.String,
-    "eco": pl.String, "opening": pl.String,
-    "chesscom_acc_me": pl.Float64, "chesscom_acc_opp": pl.Float64, "pgn": pl.String,
-}  # fmt: skip
-MOVES_SCHEMA = {
-    "game_id": pl.String, "ply": pl.Int32, "move_no": pl.Int32, "color": pl.String, "mine": pl.Boolean,
-    "san": pl.String, "uci": pl.String, "fen_before": pl.String,
-    "best_uci": pl.String, "best_san": pl.String, "best_line": pl.String,
-    "eval_before_cp": pl.Int32, "eval_after_cp": pl.Int32, "mate_before": pl.Int32,
-    "mover_win_before": pl.Float64, "mover_win_after": pl.Float64, "loss": pl.Float64,
-    "cls": pl.String, "accuracy": pl.Float64,
-    "clock_s": pl.Float64, "spent_s": pl.Float64,
-    "mat_w": pl.Int32, "mat_b": pl.Int32, "non_pawn": pl.Int32,
-    "depth": pl.Int32, "engine": pl.String,
-}  # fmt: skip
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+Progress = Callable[[int, int], None]  # (games finished, games to do)
 
 
 def write_parquet(df: pl.DataFrame, path: Path) -> None:
@@ -63,15 +49,24 @@ def write_parquet(df: pl.DataFrame, path: Path) -> None:
 
 
 def parse_time_control(tc: str) -> tuple[int | None, int | None]:
-    """'600' -> (600, 0), '600+5' -> (600, 5), daily '1/86400' -> (None, None)."""
-    if "/" in tc:
-        return None, None
-    base, _, inc = tc.partition("+")
-    return int(base), int(inc or 0)
+    """'600' -> (600, 0), '600+5' -> (600, 5). (None, None) for daily '1/86400', for the other ways a PGN can say it
+    and for a number that no clock is set to."""
+    found = re.fullmatch(r"(\d{1,7})(?:\+(\d{1,5}))?", tc)
+    return (int(found.group(1)), int(found.group(2) or 0)) if found else (None, None)
+
+
+def time_class_of(tc: str) -> str:
+    """The kind of game, as Chess.com tells them apart: by how long a game of 40 moves gives each side."""
+    if tc.startswith("1/"):
+        return "daily"
+    base, inc = parse_time_control(tc)
+    lasts = 600 if base is None else base + 40 * inc
+    return "bullet" if lasts < 180 else "blitz" if lasts < 600 else "rapid"
 
 
 def game_row(g: dict) -> dict:
-    me_white = g["white"]["username"].lower() == username()
+    """`side` and `id` are there for a game that was pasted, where no username or address says it."""
+    me_white = (g.get("side") or ("white" if g["white"]["username"].lower() == username() else "black")) == "white"
     me, opp = (g["white"], g["black"]) if me_white else (g["black"], g["white"])
     acc = g.get("accuracies") or {}
     base, inc = parse_time_control(g["time_control"])
@@ -79,9 +74,9 @@ def game_row(g: dict) -> dict:
     headers = chess.pgn.read_headers(io.StringIO(pgn)) if pgn else None
     eco_url = g.get("eco", "")
     return {
-        "game_id": g["url"].rstrip("/").rsplit("/", 1)[-1],
+        "game_id": g.get("id") or g["url"].rstrip("/").rsplit("/", 1)[-1],
         "url": g["url"],
-        "end_time": datetime.fromtimestamp(g["end_time"], UTC),
+        "end_time": EPOCH + timedelta(seconds=g["end_time"]),  # Windows itself cannot name a time before it
         "time_class": g["time_class"],
         "time_control": g["time_control"],
         "base_s": base,
@@ -103,10 +98,30 @@ def game_row(g: dict) -> dict:
     }
 
 
+def fits(row: dict) -> bool:
+    """Whether games.parquet can hold this row."""
+    try:
+        pl.DataFrame([row], schema=schemas.GAMES)
+    except pl.exceptions.PolarsError:
+        return False
+    return True
+
+
 def build_games() -> pl.DataFrame:
+    from chess_coach import pasted
+
     paths = sorted((raw_dir() / "games").glob("*.json"))
-    rows = [game_row(g) for p in paths for g in json.loads(p.read_text(encoding="utf-8"))["games"]]
-    df = pl.DataFrame(rows, schema=GAMES_SCHEMA).unique("game_id", keep="last").sort("end_time")
+    found = [g for p in paths for g in json.loads(p.read_text(encoding="utf-8"))["games"]]
+    rows = [game_row(g) for g in found if played_in(g)]
+    if n := len(found) - len(rows):  # without the player in it there is no "my colour" and no result
+        print(f"{n} game{'s' * (n > 1)} on disk {'are' if n > 1 else 'is'} not {username()}'s and left out.")
+    kept = [game_row(pasted.named_again(g)) for g in pasted.stored()]
+    for row in kept:  # one game that somebody pasted must not stop the others
+        if not fits(row):
+            print(f"The pasted game {row['game_id']} cannot be kept in the table and is left out.")
+    # First, so that a game that was pasted before the site handed it out is replaced by the site's own copy.
+    rows = [row for row in kept if fits(row)] + rows
+    df = pl.DataFrame(rows, schema=schemas.GAMES).unique("game_id", keep="last").sort("end_time")
     write_parquet(df, games_parquet())
     return df
 
@@ -146,18 +161,92 @@ def evaluate(engine, board: chess.Board, depth: int, game_id: str):
     return score.score(mate_score=MATE_CP), score.mate(), info.get("pv", [])
 
 
-def analyse_game(engine, game: dict, depth: int) -> list[dict]:
+def read_positions(game: dict) -> tuple[list[chess.pgn.ChildNode], list[chess.Board]]:
+    """The game's moves and every position: the start and the one after each move."""
     pgn_game = chess.pgn.read_game(io.StringIO(game["pgn"]))
     nodes = list(pgn_game.mainline()) if pgn_game else []
     if not nodes:
-        return []
+        return [], []
     board = pgn_game.board()
     positions = [board.copy()]
     for node in nodes:
         board.push(node.move)
         positions.append(board.copy())
-    evals = [evaluate(engine, b, depth, game["game_id"]) for b in positions]
+    return nodes, positions
 
+
+def analyse_game(engine, game: dict, depth: int, on_move: Progress | None = None) -> list[dict]:
+    """The rows of a game. Every position was searched at `depth` at the least, which is what the rows say, and some of
+    an ending deeper (`triage.endings`)."""
+    nodes, positions = read_positions(game)
+    evals = []
+    for i, b in enumerate(positions):
+        evals.append(evaluate(engine, b, depth, game["game_id"]))
+        if on_move and i:
+            on_move(i, len(nodes))
+    return _with_endings(engine, game, nodes, positions, evals, depth)
+
+
+def _with_endings(engine, game: dict, nodes: list, positions: list[chess.Board], evals: list, depth: int) -> list[dict]:
+    """The rows of a game that was searched at `depth`, once `triage.endings` asks for nothing more."""
+    deep: set[int] = set()
+    rows = move_rows(game, nodes, positions, evals, [depth] * len(positions))
+    while again := triage.endings(rows, deep):
+        for i in again:
+            deeper = triage.depth_of(positions[i], triage.ENDING_DEPTH)
+            evals[i] = evaluate(engine, positions[i], deeper, game["game_id"])
+        deep.update(again)
+        rows = move_rows(game, nodes, positions, evals, [depth] * len(positions))
+    return rows
+
+
+def _again(engine, game: dict, rows: list[dict]) -> list[dict]:
+    """The rows of a game that is analysed, after its ending was searched as deep as that of a new game."""
+    from chess_coach.events import line_ucis  # which reads this module
+
+    nodes, positions = read_positions(game)
+    if len(nodes) != len(rows):
+        return rows
+    evals = []
+    for r in rows:
+        pv = line_ucis(r["fen_before"], r["best_line"]) or filter(None, [r["best_uci"]])
+        evals.append((r["eval_before_cp"], r["mate_before"], [chess.Move.from_uci(uci) for uci in pv]))
+    evals.append((rows[-1]["eval_after_cp"], None, []))
+    before = list(evals)
+    found = _with_endings(engine, game, nodes, positions, evals, rows[0]["depth"])
+    same = [old is new for old, new in zip(before, evals, strict=True)]
+    return [old if same[i] and same[i + 1] else new for i, (old, new) in enumerate(zip(rows, found, strict=True))]
+
+
+def endings(workers: int) -> int:
+    """Look again at the endings of the games that were analysed before those were searched deeper. Returns in how many
+    games a mark moved. Every later step has to follow."""
+    path = moves_parquet()
+    moves, games = pl.read_parquet(path), pl.read_parquet(games_parquet())
+    of = {g["game_id"]: g for g in games.join(moves, on="game_id", how="semi").to_dicts()}
+    todo = []
+    for part in moves.sort("game_id", "ply").partition_by("game_id"):
+        rows = part.to_dicts()
+        if triage.endings(rows, set()) and rows[0]["game_id"] in of:
+            todo.append((of[rows[0]["game_id"]], rows))
+    print(f"endings to look at again: {len(todo)} of {moves['game_id'].n_unique()} analysed games")
+    if not todo:
+        return 0
+    changed, moved = [], 0
+    with stockfish.side_by_side(min(workers, len(todo))) as ask:
+        searches = {ask(lambda engine, g=game, r=rows: _again(engine, g, r)): rows for game, rows in todo}
+        for n, search in enumerate(as_completed(searches), 1):
+            old, new = searches[search], search.result()
+            marks = sum(a["cls"] != b["cls"] for a, b in zip(old, new, strict=True))
+            changed, moved = changed + new, moved + bool(marks)
+            print(f"[{n}/{len(todo)}] {old[0]['game_id']} {marks} of {len(old)} marks changed", flush=True)
+    others = moves.filter(~pl.col("game_id").is_in([rows[0]["game_id"] for _, rows in todo]))
+    write_parquet(pl.concat([others, pl.DataFrame(changed, schema=schemas.MOVES)]).sort("game_id", "ply"), path)
+    return moved
+
+
+def move_rows(game: dict, nodes: list, positions: list[chess.Board], evals: list, depths: list[int]) -> list[dict]:
+    """One row per move from the evaluation of every position; a row's depth is the shallower of its two positions."""
     me = chess.WHITE if game["my_color"] == "w" else chess.BLACK
     inc = game["inc_s"] or 0
     last_clock = {chess.WHITE: game["base_s"], chess.BLACK: game["base_s"]}
@@ -184,14 +273,14 @@ def analyse_game(engine, game: dict, depth: int) -> list[dict]:
         mat = {chess.WHITE: 0, chess.BLACK: 0}
         non_pawn = 0
         for piece in before.piece_map().values():
-            mat[piece.color] += PIECE_VALUE[piece.piece_type]
+            mat[piece.color] += exchange.VALUES[piece.piece_type]
             if piece.piece_type not in (chess.PAWN, chess.KING):
-                non_pawn += PIECE_VALUE[piece.piece_type]
+                non_pawn += exchange.VALUES[piece.piece_type]
         rows.append(
             {
                 "game_id": game["game_id"],
                 "ply": i + 1,
-                "move_no": i // 2 + 1,
+                "move_no": before.fullmove_number,
                 "color": "w" if mover == chess.WHITE else "b",
                 "mine": mover == me,
                 "san": before.san(node.move),
@@ -206,39 +295,35 @@ def analyse_game(engine, game: dict, depth: int) -> list[dict]:
                 "mover_win_before": round(mb, 2),
                 "mover_win_after": round(ma, 2),
                 "loss": round(loss, 4),
-                "cls": classify(loss, best == node.move),
+                "cls": classify(loss, best == node.move or node.board().is_checkmate()),
                 "accuracy": accuracy(mb, ma),
                 "clock_s": clock,
                 "spent_s": spent,
                 "mat_w": mat[chess.WHITE],
                 "mat_b": mat[chess.BLACK],
                 "non_pawn": non_pawn,
-                "depth": depth,
+                "depth": min(depths[i], depths[i + 1]),
                 "engine": ENGINE_NAME,
             }
         )
     return rows
 
 
-def analyse(todo: list[dict], depth: int, workers: int) -> None:
-    cmd = stockfish.command()
+def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | None = None) -> None:
     path = moves_parquet()
-    done = pl.read_parquet(path) if path.exists() else pl.DataFrame(schema=MOVES_SCHEMA)
+    done = pl.read_parquet(path) if path.exists() else pl.DataFrame(schema=schemas.MOVES)
     pending: list[dict] = []
 
     def save() -> None:
         nonlocal done, pending
         if pending:
-            done = pl.concat([done, pl.DataFrame(pending, schema=MOVES_SCHEMA)]).sort("game_id", "ply")
+            done = pl.concat([done, pl.DataFrame(pending, schema=schemas.MOVES)]).sort("game_id", "ply")
             write_parquet(done, path)
             pending = []
 
     engines: queue.Queue = queue.Queue()
-    started = []
-    for _ in range(workers):
-        e = chess.engine.SimpleEngine.popen_uci(cmd)
-        e.configure({"Hash": stockfish.HASH_MB})
-        started.append(e)
+    started = [stockfish.Engine() for _ in range(workers)]
+    for e in started:
         engines.put(e)
 
     def task(game: dict) -> tuple[dict, list[dict]]:
@@ -252,11 +337,12 @@ def analyse(todo: list[dict], depth: int, workers: int) -> None:
     t0 = time.time()
     try:
         futures = [pool.submit(task, g) for g in todo]
-        for n, fut in enumerate(as_completed(futures), 1):
-            game, rows = fut.result()
+        for n, (game, rows) in enumerate(stockfish.finished(futures), 1):
             pending.extend(rows)
             eta = (time.time() - t0) / n * (len(todo) - n) / 60
             print(f"[{n}/{len(todo)}] {game['game_id']} {len(rows)} plies, ~{eta:.0f} min left", flush=True)
+            if on_progress:
+                on_progress(n, len(todo))
             if n % 10 == 0:
                 save()
     except KeyboardInterrupt:
@@ -266,8 +352,42 @@ def analyse(todo: list[dict], depth: int, workers: int) -> None:
         save()
         pool.shutdown(wait=False, cancel_futures=True)
         for e in started:
-            with contextlib.suppress(Exception):
-                e.quit()
+            e.quit()
+
+
+def _still_right(games: pl.DataFrame) -> pl.Series:
+    """The games that are analysed. One that was from the other side, which a pasted game can be, is forgotten."""
+    moves = pl.read_parquet(moves_parquet())
+    turned = (
+        moves.join(games.select("game_id", "my_color"), on="game_id")
+        .filter((pl.col("color") == pl.col("my_color")) != pl.col("mine"))["game_id"]
+        .unique()
+    )
+    if turned.len():
+        moves = moves.filter(~pl.col("game_id").is_in(turned.to_list()))
+        write_parquet(moves, moves_parquet())
+    return moves["game_id"].unique()
+
+
+def _start(days: int | None, since: str | None) -> datetime:
+    if since:
+        return datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=time_zone()).astimezone(UTC)
+    return datetime.now(UTC) - timedelta(days=days if days is not None else 30)
+
+
+def none_played(days: int | None = 30, since: str | None = None, time_class: str = "rapid") -> str | None:
+    """What to tell a player who has no such game in that time, or None when there is one."""
+    recent = pl.read_parquet(games_parquet()).filter(
+        (pl.col("rules") == "chess") & (pl.col("end_time") >= _start(days, since))
+    )
+    counts = recent.group_by("time_class").len().sort("len", "time_class", descending=[True, False]).rows()
+    if any(time_class in ("all", kind) for kind, _ in counts):
+        return None
+    when = f"since {since}" if since else "in the last day" if days == 1 else f"in the last {days} days"
+    if not counts:
+        return f"There are no games {when}."
+    *others, last = [f"{n} {kind}" for kind, n in counts]
+    return f"There are no {time_class} games {when}, only {' and '.join(filter(None, (', '.join(others), last)))}."
 
 
 def run(
@@ -276,29 +396,37 @@ def run(
     time_class: str = "rapid",
     depth: int = 18,
     workers: int | None = None,
-) -> None:
+    game_ids: list[str] | None = None,
+    on_progress: Progress | None = None,
+) -> int:
+    """Analyse the selected games that are not analysed yet. `game_ids` picks exact games and ignores the dates and
+    the time class. Returns how many games were new."""
     parquet_dir().mkdir(parents=True, exist_ok=True)
     games = build_games()
     print(f"games.parquet: {games.height} games")
 
-    if since:
-        start = datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=PERTH).astimezone(UTC)
-    else:
-        start = datetime.now(UTC) - timedelta(days=days if days is not None else 30)
+    start = _start(days, since)
     path = moves_parquet()
-    done_ids = pl.read_parquet(path, columns=["game_id"])["game_id"].unique() if path.exists() else []
+    if not path.exists():  # every later step reads it, also when there is nothing to analyse yet
+        write_parquet(pl.DataFrame(schema=schemas.MOVES), path)
+    done_ids = _still_right(games)
+    wanted = pl.col("game_id").is_in(game_ids) if game_ids is not None else pl.col("end_time") >= start
+    rules = ["chess"] if game_ids is None else ["chess", STUDY]
     sel = games.filter(
-        (pl.col("rules") == "chess")
-        & (pl.col("end_time") >= start)
-        & ~pl.col("game_id").is_in(list(done_ids))
-        & (pl.col("pgn") != "")
+        pl.col("rules").is_in(rules) & wanted & ~pl.col("game_id").is_in(list(done_ids)) & (pl.col("pgn") != "")
     )
-    if time_class != "all":
+    if time_class != "all" and game_ids is None:
         sel = sel.filter(pl.col("time_class") == time_class)
     todo = sel.to_dicts()
-    print(f"engine analysis: {len(todo)} new {time_class} games since {start.astimezone(PERTH):%Y-%m-%d %H:%M} AWST")
+    if game_ids is not None:
+        print(f"engine analysis: {len(todo)} of {len(game_ids)} chosen games are new")
+    else:
+        since_text = f"{start.astimezone(time_zone()):%Y-%m-%d %H:%M %Z}"
+        print(f"engine analysis: {len(todo)} new {time_class} games since {since_text}")
+        if none := none_played(days, since, time_class):
+            print(f"{none} Choose others with --time-class, or look further back with --days.")
     if todo:
         n_workers = workers if workers else max(1, (os.cpu_count() or 2) - 1)
-        analyse(todo, depth, min(n_workers, len(todo)))
-    if path.exists():
-        print(f"moves.parquet: {pl.read_parquet(path, columns=['game_id']).height} moves")
+        analyse(todo, depth, min(n_workers, len(todo)), on_progress)
+    print(f"moves.parquet: {pl.read_parquet(path, columns=['game_id']).height} moves")
+    return len(todo)

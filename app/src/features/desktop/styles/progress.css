@@ -1,0 +1,71 @@
+/* The page of progress (library/Progress.tsx, library/progress/). */
+
+.progress h1:focus {
+  outline: 0;
+}
+
+/* ---------- accuracy ---------- */
+
+/* A mark for each group of games in a box as high as its margin. Words.ts works out where, in percent. */
+.acc {
+  position: relative;
+  max-width: 640px;
+  height: 96px;
+  margin: 30px 0;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+.acc > li {
+  position: absolute;
+  top: -22px;
+  bottom: -26px;
+  width: 44px;
+  margin-left: -22px;
+}
+.acc > li > span:not(.sr-only) {
+  position: absolute;
+  inset: 22px 0 26px;
+}
+.acc :is(i, u, b, small) {
+  position: absolute;
+  left: 50%;
+}
+.acc i {
+  width: 28px;
+  margin-left: -14px;
+  border-radius: 6px;
+  background: var(--tint);
+}
+.acc u {
+  width: 28px;
+  height: 3px;
+  margin: -1px 0 0 -14px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.acc b {
+  color: var(--ink-2);
+  font: var(--t-tiny);
+  transform: translate(-50%, -20px);
+}
+.acc small {
+  top: calc(100% + 6px);
+  color: var(--ink-3);
+  font: var(--t-small);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.progress .section > p:not(.about) {
+  max-width: 640px;
+}
+.progress .section > p + p {
+  margin-top: 8px;
+}
+.progress .more {
+  margin-top: 8px;
+}
+.progress .days {
+  margin-top: 28px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}

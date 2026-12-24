@@ -1,0 +1,61 @@
+// Carries out what was chosen in the search. What it calls comes from outside, so that a test sees where each row leads.
+import type { GameSummary, LessonSummary, Move, PuzzleSetSummary } from '@/api/types';
+
+import type { LibraryView } from '../store/model';
+import { openingName, type Goal } from './find';
+
+/** The parts of drive/actions.ts that a row of the search can need. */
+export interface Ways {
+  readonly newThread: () => void;
+  readonly flip: () => void;
+  readonly paste: () => void;
+  readonly newGame: () => void;
+  readonly setUp: () => void;
+  readonly refresh: () => void;
+  readonly visit: (view: LibraryView, at?: string) => void;
+  readonly openThread: (id: string) => void;
+  readonly teach: (opening: string, title: string) => void;
+  readonly play: (moves: readonly Move[], title: string) => void;
+  readonly ask: (words: string) => void;
+  readonly openGame: (game: GameSummary) => void;
+  readonly openSet: (set: PuzzleSetSummary) => void;
+  readonly openLesson: (lesson: LessonSummary) => void;
+  readonly openWalk: (id: string, title: string) => void;
+}
+
+export function lead(goal: Goal, ways: Ways): void {
+  switch (goal.do) {
+    case 'new':
+      return ways.newThread();
+    case 'turn':
+      return ways.flip();
+    case 'paste':
+      return ways.paste();
+    case 'begin':
+      return ways.newGame();
+    case 'setup':
+      return ways.setUp();
+    case 'refresh':
+      return ways.refresh();
+    case 'visit':
+      return ways.visit(goal.view);
+    case 'thread':
+      return ways.openThread(goal.id);
+    case 'teach':
+      return ways.teach(goal.opening.name, openingName(goal.opening.name).short);
+    case 'play':
+      return ways.play(goal.opening.moves, openingName(goal.opening.name).short);
+    case 'ask':
+      return ways.ask(goal.words);
+    case 'game':
+      return ways.openGame(goal.game);
+    case 'set':
+      return ways.openSet(goal.set);
+    case 'lesson':
+      return ways.openLesson(goal.lesson);
+    case 'walk':
+      return ways.openWalk(goal.id, goal.title);
+    case 'note':
+      return ways.visit('encyclopedia', goal.id);
+  }
+}

@@ -19,11 +19,11 @@ import { formatLine } from '@/features/puzzle/moveText';
 import type { PuzzleAction } from '@/features/puzzle/puzzleMachine';
 import { coachSummaryMessage, loadProgress, saveProgress } from '@/features/puzzle/setProgress';
 import { localId } from '@/lib/ids';
-import { readJson, writeJson } from '@/lib/storage';
+import { writeJson } from '@/lib/storage';
 
-import { boardForCoach, INITIAL_PRACTICE, practiceReducer, type PracticeAction, type PracticeState } from './practiceModel';
+import { aboutBoard, boardForCoach, INITIAL_PRACTICE, practiceReducer, type PracticeAction, type PracticeState } from './practiceModel';
+import { readBoard, STORAGE_KEY } from './stored';
 
-const STORAGE_KEY = 'chess-coach.practice.v1';
 const SAVE_DELAY_MS = 300;
 
 export interface SetLoad {
@@ -50,7 +50,7 @@ interface PracticeContextValue {
   readonly playAgain: () => void;
   readonly resumeSet: () => void;
   readonly clear: () => void;
-  /** Sends a typed message to the coach with the board as it is now. */
+  /** Sends a message to the coach with the board as it is now. */
   readonly sendMessage: (text: string) => boolean;
   /** Sends the finished set's result to the coach. */
   readonly tellCoach: () => boolean;
@@ -71,9 +71,9 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
   // Restore the board from the last run.
   useEffect(() => {
     let cancelled = false;
-    void readJson<PracticeState>(STORAGE_KEY).then((stored) => {
+    void readBoard().then((stored) => {
       if (cancelled) return;
-      if (stored?.version === 1 && stored.activity) dispatch({ type: 'hydrate', state: stored, now: Date.now() });
+      if (stored) dispatch({ type: 'hydrate', state: stored, now: Date.now() });
       setHydrated(true);
     });
     return () => {
@@ -96,7 +96,7 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
   );
 
   // A finished puzzle is kept on the device and posted to the backend once.
-  const session = state.activity.kind === 'puzzle' ? state.activity.session : null;
+  const session = state.activity.kind === 'puzzle' ? state.activity.session : state.suspended;
   const pendingAttempt = session?.pendingAttempt ?? null;
   const sessionSetId = session?.set.id ?? null;
   const sessionProgress = session?.progress ?? null;
@@ -126,7 +126,7 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
     const sent = sendAnswer(boardForCoach(current, pendingAnswer), {
       move: formatLine(event.fen, [pendingAnswer]),
       correct,
-    });
+    }, aboutBoard(current));
     if (sent) dispatch({ type: 'answer_sent' });
   }, [hydrated, pendingAnswer, turnIdle, sendAnswer]);
 
@@ -151,7 +151,8 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
   const { send } = chat;
   const sendMessage = useCallback(
     (text: string) => {
-      const sent = send(text, boardForCoach(stateRef.current));
+      const current = stateRef.current;
+      const sent = send(text, boardForCoach(current), aboutBoard(current));
       if (sent) dispatch({ type: 'mark_seen' });
       return sent;
     },
@@ -162,7 +163,7 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
     const current = stateRef.current;
     if (current.activity.kind !== 'puzzle') return false;
     const { set, progress } = current.activity.session;
-    const sent = send(coachSummaryMessage(set, progress), boardForCoach(current));
+    const sent = send(coachSummaryMessage(set, progress), boardForCoach(current), aboutBoard(current));
     if (sent) dispatch({ type: 'mark_seen' });
     return sent;
   }, [send]);

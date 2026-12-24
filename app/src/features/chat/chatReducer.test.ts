@@ -56,7 +56,7 @@ describe('chatReducer', () => {
 
   it('records the session and joins text deltas into one text part', () => {
     const state = run(start(), [
-      event({ event: 'session', data: { session_id: 'ses_1' } }),
+      event({ event: 'session', data: { session_id: 'ses_1', turn: 1 } }),
       event({ event: 'text_delta', data: { text: 'Good ' } }),
       event({ event: 'text_delta', data: { text: 'idea, ' } }),
       event({ event: 'text_delta', data: { text: '**Alex**.' } }),
@@ -113,7 +113,7 @@ describe('chatReducer', () => {
       now: NOW,
     });
     state = run(state, [
-      event({ event: 'session', data: { session_id: 's1' } }),
+      event({ event: 'session', data: { session_id: 's1', turn: 1 } }),
       event({ event: 'text_delta', data: { text: 'Like this.' } }),
       event({ event: 'board', data: shown }),
       event({ event: 'done', data: {} }),
@@ -121,6 +121,22 @@ describe('chatReducer', () => {
     expect(assistant(state).parts.map((part) => part.kind)).toEqual(['text', 'board']);
     expect(assistant(state).parts[1]).toEqual(expect.objectContaining({ kind: 'board', event: shown }));
     expect(state.items[0]).toEqual(expect.objectContaining({ kind: 'user', board }));
+  });
+
+  it('keeps a lesson card where it arrived', () => {
+    const lesson = {
+      id: 'lesson_1',
+      title: 'Vienna Gambit for White',
+      opening: { name: 'Vienna Game: Vienna Gambit', eco: 'C29' },
+      side: 'white' as const,
+      line_count: 4,
+      drilled_lines: 0,
+      puzzle_set_id: null,
+      created_at: NOW,
+      board: null,
+    };
+    const state = run(start(), [event({ event: 'lesson', data: { lesson } }), event({ event: 'done', data: {} })]);
+    expect(assistant(state).parts).toEqual([expect.objectContaining({ kind: 'lesson', lesson })]);
   });
 
   it('keeps a puzzle set card between text parts, in arrival order', () => {
@@ -142,7 +158,7 @@ describe('chatReducer', () => {
 
   it('fails the reply on an error event mid-stream, keeps the partial text and offers retry', () => {
     const state = run(start(), [
-      event({ event: 'session', data: { session_id: 'ses_1' } }),
+      event({ event: 'session', data: { session_id: 'ses_1', turn: 1 } }),
       event({ event: 'text_delta', data: { text: 'Let me look' } }),
       event({ event: 'tool_start', data: { id: 't1', name: 'search_my_games', label: 'Searching your games' } }),
       event({ event: 'error', data: { code: 'unavailable', message: 'The analysis service stopped responding.' } }),
@@ -194,7 +210,7 @@ describe('chatReducer', () => {
 
   it('carries on in a new conversation when the backend no longer has the saved one', () => {
     // An earlier exchange in a conversation the backend has since lost, then a new message.
-    const earlier = run(start(), [event({ event: 'session', data: { session_id: 'old' } }), event({ event: 'done', data: {} })]);
+    const earlier = run(start(), [event({ event: 'session', data: { session_id: 'old', turn: 1 } }), event({ event: 'done', data: {} })]);
     const sent = chatReducer(earlier, { type: 'turn_started', user: user('Hello?', 'u2'), assistantId: 'a2', now: NOW });
     const lost = chatReducer(sent, { type: 'session_lost', noticeId: 'n1', now: NOW });
     expect(lost.sessionId).toBeNull();
@@ -205,7 +221,7 @@ describe('chatReducer', () => {
     // The message is resent in the new conversation, after the notice.
     const resent = run(lost, [
       { type: 'turn_started', user: user('Hello?', 'u2'), assistantId: 'a3', now: NOW, retry: true },
-      event({ event: 'session', data: { session_id: 'new' } }),
+      event({ event: 'session', data: { session_id: 'new', turn: 1 } }),
     ]);
     expect(resent.items.map((item) => item.id)).toEqual(['u1', 'a1', 'n1', 'u2', 'a3']);
     expect(resent.sessionId).toBe('new');
@@ -234,7 +250,7 @@ describe('chatReducer', () => {
 
   it('settles a reply left streaming when the app restarted', () => {
     const streaming = run(start(), [
-      event({ event: 'session', data: { session_id: 'ses_1' } }),
+      event({ event: 'session', data: { session_id: 'ses_1', turn: 1 } }),
       event({ event: 'tool_start', data: { id: 't1', name: 'x', label: 'Working' } }),
     ]);
     const hydrated = chatReducer(INITIAL_CHAT_STATE, { type: 'hydrate', sessionId: 'ses_1', items: streaming.items });
@@ -245,6 +261,19 @@ describe('chatReducer', () => {
     expect(hydrated.error).toEqual({ kind: 'dropped', message: CLOSED_MESSAGE, retryOf: 'u1' });
     const finished = run(start(), [event({ event: 'done', data: {} })]);
     expect(chatReducer(INITIAL_CHAT_STATE, { type: 'hydrate', sessionId: null, items: finished.items }).error).toBeNull();
+  });
+
+  it('takes in what is said outside a turn, before an answer that is being written, and puts right what is there', () => {
+    const said = (id: string, text: string): AssistantItem => ({ kind: 'assistant', id, parts: [{ kind: 'text', id: `t${id}`, text }], createdAt: NOW, status: 'done' });
+    const ids = (state: ChatState) => state.items.map((item) => item.id);
+    const quiet = chatReducer(INITIAL_CHAT_STATE, { type: 'said', items: [said('w1', 'The knight takes.'), said('w2', 'Your move.')] });
+    expect(ids(quiet)).toEqual(['w1', 'w2']);
+    const again = chatReducer(quiet, { type: 'said', items: [said('w1', 'The knight takes on f7.')] });
+    expect(ids(again)).toEqual(['w1', 'w2']);
+    expect(again.items[0]).toEqual(said('w1', 'The knight takes on f7.'));
+    const writing = chatReducer(start(quiet), { type: 'said', items: [said('w3', 'Next.')] });
+    expect(ids(writing)).toEqual(['w1', 'w2', 'u1', 'w3', 'a1']);
+    expect(writing.turn.status).toBe('running');
   });
 
   it('ignores a tap on Stop that is the second half of a double tap on Send', () => {

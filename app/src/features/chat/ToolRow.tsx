@@ -80,14 +80,14 @@ const styles = StyleSheet.create({
 /**
  * A run of tool calls as one line, as T3's work log groups them: the running call with its
  * shimmer while the run works, then one past-tense line ("Read your profile and made a puzzle
- * set") that opens to show each call. A failed call always shows on its own row.
+ * set") that opens to show each call. A call that failed on the way shows only when it is opened:
+ * the coach's answer says what could not be done, and the steps are his workings.
  */
 export function ToolGroup({ parts, fresh }: { readonly parts: readonly ToolPart[]; readonly fresh: boolean }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const running = parts.find((part) => part.status === 'running');
   if (running) return <ToolRow part={running} fresh={fresh} />;
-  const failed = parts.filter((part) => part.status === 'failed');
   const stopped = parts.some((part) => part.status === 'stopped');
   const summary = toolGroupSummary(parts);
   return (
@@ -114,7 +114,6 @@ export function ToolGroup({ parts, fresh }: { readonly parts: readonly ToolPart[
         </AppText>
       </Pressable>
       {open ? parts.map((part) => <ToolRow key={part.id} part={part} fresh={false} />) : null}
-      {!open ? failed.map((part) => <ToolRow key={part.id} part={part} fresh={false} />) : null}
     </View>
   );
 }

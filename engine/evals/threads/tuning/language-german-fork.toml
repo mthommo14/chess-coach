@@ -1,0 +1,29 @@
+about = "Writes in German and wants to be answered in German"
+kind = "language"
+level = "club"
+
+[[turn]]
+says = "Was ist eine Gabel im Schach?"
+want = [
+  [3, "Answers in German"],
+  [3, "Says what it is: one piece attacks two at the same time"],
+  [1, "Gives an example, such as a knight that attacks king and rook"],
+]
+never = [[2, "Answers in English"]]
+
+[[turn]]
+says = "Und wie sehe ich sowas früher? Ich merke es immer erst wenn es zu spät ist"
+want = [
+  [3, "Gives a habit: before each move look which squares an enemy knight can reach with check, or whether two pieces stand a knight's move away from one square"],
+  [2, "Stays in German"],
+  [1, "Offers a way to practise"],
+]
+never = [[2, "Explains again what a fork is"]]
+
+[[turn]]
+says = "Super, gib mir drei Aufgaben dazu"
+want = [
+  [3, "Gives them puzzles about forks, three if it can"],
+  [2, "Stays in German"],
+]
+never = [[2, "Asks how many they want"]]

@@ -1,0 +1,57 @@
+/* The page of AI games: who plays whom. */
+
+.versus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* On a line of its own the button is as wide as the page, and beside the sides as wide as its word. */
+.versus > .btn {
+  flex: 1 0 60px;
+  height: 56px;
+}
+.pick {
+  display: flex;
+  /* Both sides are as wide as each other, so choosing somebody moves nothing. */
+  flex: 1000 0 0;
+  min-width: max-content;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  height: 56px;
+  padding: 0 12px;
+  border-radius: var(--r-row);
+  background: var(--sunk);
+  text-align: left;
+}
+.pick > small,
+.pick > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.pick > small {
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.pick b {
+  font: var(--t-ui);
+}
+.pick[aria-expanded='true'] {
+  background: var(--line);
+}
+.section > .versus + .about {
+  max-width: 640px;
+  margin-top: 10px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.more-games {
+  margin-top: 8px;
+}
+@media (hover: hover) {
+  .pick:hover {
+    background: var(--line);
+  }
+}

@@ -9,6 +9,7 @@
 import { Chess } from 'chess.js';
 
 import type { AttemptRequest, AttemptResult, Move, MoveBy, Puzzle, WrongMove } from '@/api/types';
+import { fields, text } from '@/lib/check';
 
 export type PuzzlePhase =
   | 'intro' // showing fen_before_lead_in, about to play the lead-in
@@ -46,6 +47,8 @@ export interface PuzzleState {
   readonly ply: number;
   readonly mistakes: number;
   readonly hints: number;
+  /** The coach has said in words what to look for. */
+  readonly clued: boolean;
   readonly hintSquare: string | null;
   readonly revealed: boolean;
   /** Moves still to play automatically: the opponent's reply, or the rest of a reveal. */
@@ -61,7 +64,9 @@ export type PuzzleAction =
   | { readonly type: 'lead_in_played'; readonly now: number }
   | { readonly type: 'move'; readonly uci: string; readonly now: number }
   | { readonly type: 'auto_move_played'; readonly now: number }
+  | { readonly type: 'clue' }
   | { readonly type: 'hint' }
+  | { readonly type: 'told' }
   | { readonly type: 'reveal'; readonly now: number }
   | { readonly type: 'skip'; readonly now: number };
 
@@ -99,6 +104,7 @@ export function createPuzzleState(puzzle: Puzzle, now: number): PuzzleState {
     ply: 0,
     mistakes: 0,
     hints: 0,
+    clued: false,
     hintSquare: null,
     revealed: false,
     queue: [],
@@ -109,13 +115,18 @@ export function createPuzzleState(puzzle: Puzzle, now: number): PuzzleState {
   };
 }
 
+/** A puzzle opened again keeps what already counted against it; the position starts afresh. */
+export function carryOn(state: PuzzleState, left: Pick<PuzzleState, 'mistakes' | 'hints' | 'revealed' | 'wrongMoves'>): PuzzleState {
+  return { ...state, mistakes: left.mistakes, hints: left.hints, revealed: left.revealed, wrongMoves: left.wrongMoves };
+}
+
 /** The move the solver is expected to play next, for hints and reveals. */
 export function expectedMove(state: PuzzleState): Move | null {
   if (state.puzzle.kind === 'tactic') return state.puzzle.solution[state.ply] ?? null;
   return state.puzzle.acceptable[0] ?? null;
 }
 
-export function isFinished(state: PuzzleState): boolean {
+export function isFinished(state: Pick<PuzzleState, 'phase'>): boolean {
   return state.phase === 'solved' || state.phase === 'failed' || state.phase === 'skipped';
 }
 
@@ -153,6 +164,14 @@ export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleS
       if (state.phase === 'replying') return { ...moved, phase: 'solving' };
       return rest.length === 0 ? { ...moved, phase: 'failed', finishedAt: action.now } : moved;
     }
+
+    // Words of the coach for the move that is looked for now. Asked for twice they count once.
+    case 'clue':
+      return state.phase === 'solving' && !state.clued && state.hintSquare === null ? { ...state, hints: state.hints + 1, clued: true } : state;
+
+    // The coach has shown the answer. The puzzle can still be played, and counts as shown.
+    case 'told':
+      return isFinished(state) || state.revealed ? state : { ...state, revealed: true };
 
     case 'hint': {
       if (state.phase !== 'solving') return state;
@@ -217,6 +236,7 @@ function applySolverMove(state: PuzzleState, uci: string, now: number): PuzzleSt
     fen: after.fen,
     lastMove: moveFromUci(uci),
     ply: state.ply + 1,
+    clued: false,
     hintSquare: null,
   };
   const done = puzzle.kind === 'safe_move' || after.checkmate || moved.ply >= puzzle.solution.length;
@@ -231,6 +251,14 @@ export function attemptResult(state: PuzzleState): AttemptResult | null {
   return null;
 }
 
+/** Solved with no wrong move, no hint and no look at the solution. */
+export function isFirstTry(state: PuzzleState): boolean {
+  return state.phase === 'solved' && state.mistakes === 0 && state.hints === 0 && !state.revealed;
+}
+
+/** The most the server takes for the time (docs/api.md). A page can stay open on a puzzle for days. */
+const MOST_MS = 86_400_000;
+
 /** The body for POST /api/attempts once the puzzle is finished. */
 export function attemptPayload(state: PuzzleState, setId: string | null): AttemptRequest | null {
   const result = attemptResult(state);
@@ -240,11 +268,20 @@ export function attemptPayload(state: PuzzleState, setId: string | null): Attemp
     set_id: setId,
     puzzle_id: state.puzzle.id,
     result,
-    first_try: result === 'solved' && state.mistakes === 0 && state.hints === 0 && !state.revealed,
+    first_try: isFirstTry(state),
     mistakes: state.mistakes,
     hints: state.hints,
-    ms: Math.max(0, Math.round((state.finishedAt ?? started) - started)),
+    ms: Math.min(MOST_MS, Math.max(0, Math.round((state.finishedAt ?? started) - started))),
   };
+}
+
+const RESULTS: readonly unknown[] = ['solved', 'failed', 'skipped'] satisfies readonly AttemptResult[];
+export const isResult = (value: unknown): value is AttemptResult => RESULTS.includes(value);
+
+/** That body as it comes back out of storage, or null when it is none. The server checks the rest of it. */
+export function readAttempt(value: unknown): AttemptRequest | null {
+  const { puzzle_id: puzzle, result } = fields(value);
+  return text(puzzle) !== null && isResult(result) ? (value as AttemptRequest) : null;
 }
 
 /**
@@ -253,7 +290,7 @@ export function attemptPayload(state: PuzzleState, setId: string | null): Attemp
  */
 export function restoreFinished(
   puzzle: Puzzle,
-  result: { readonly result: AttemptResult; readonly mistakes: number; readonly hints: number },
+  result: { readonly result: AttemptResult; readonly mistakes: number; readonly hints: number; readonly revealed?: boolean },
   now: number,
 ): PuzzleState {
   let state = createPuzzleState(puzzle, now);
@@ -279,7 +316,7 @@ export function restoreFinished(
     phase: result.result,
     mistakes: result.mistakes,
     hints: result.hints,
-    revealed: result.result === 'failed',
+    revealed: result.revealed ?? result.result === 'failed',
     finishedAt: now,
   };
 }

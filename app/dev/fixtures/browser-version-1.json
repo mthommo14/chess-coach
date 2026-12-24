@@ -1,0 +1,910 @@
+{
+ "chess-coach.board.v1:b_my0cfyrb_1_np9zm": {
+  "id": "b_my0cfyrb_1_np9zm",
+  "subject": {
+   "kind": "play",
+   "label": null
+  },
+  "name": null,
+  "line": {
+   "start": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "moves": [
+    {
+     "uci": "e2e4",
+     "san": "e4",
+     "by": "me",
+     "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+     "note": null
+    },
+    {
+     "uci": "e7e6",
+     "san": "e6",
+     "by": "engine",
+     "fen": "rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+     "note": null
+    }
+   ],
+   "cursor": 2
+  },
+  "side": "white",
+  "orientation": "white",
+  "shared": false,
+  "trial": null,
+  "show": null,
+  "last": null,
+  "retry": null,
+  "note": null,
+  "pane": "tool",
+  "coachUp": false,
+  "opponent": "near",
+  "lines": 1,
+  "arrows": false,
+  "revealed": false,
+  "draft": "",
+  "chat": {
+   "sessionId": "example-session-2",
+   "items": [
+    {
+     "kind": "user",
+     "id": "u_my0cg485_7_4k4j4",
+     "text": "And what does the pawn on e5 do?",
+     "createdAt": "2026-12-23T16:25:16.901Z",
+     "board": {
+      "event_id": null,
+      "puzzle": null,
+      "game": null,
+      "lesson": null,
+      "orientation": "white",
+      "fen": "rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+      "answer": null,
+      "mode": "free",
+      "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "moves": [
+       {
+        "uci": "e2e4",
+        "san": "e4",
+        "by": "me"
+       },
+       {
+        "uci": "e7e6",
+        "san": "e6",
+        "by": "engine"
+       }
+      ]
+     },
+     "about": "1...e6"
+    },
+    {
+     "kind": "assistant",
+     "id": "a_my0cg485_8_ytk2p",
+     "parts": [
+      {
+       "kind": "text",
+       "id": "p_my0cg48r_a_hl6gq",
+       "text": "It takes its share of the centre."
+      }
+     ],
+     "createdAt": "2026-12-23T16:25:16.901Z",
+     "status": "done"
+    }
+   ],
+   "turn": {
+    "status": "idle",
+    "startedAt": null,
+    "assistantId": null
+   },
+   "error": null
+  },
+  "past": [
+   {
+    "sessionId": "example-session-1",
+    "items": [
+     {
+      "kind": "user",
+      "id": "u_my0cg2uu_2_e1xu7",
+      "text": "Why is this a good first move?",
+      "createdAt": "2026-12-23T16:25:15.126Z",
+      "board": {
+       "event_id": null,
+       "puzzle": null,
+       "game": null,
+       "lesson": null,
+       "orientation": "white",
+       "fen": "rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+       "answer": null,
+       "mode": "free",
+       "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+       "moves": [
+        {
+         "uci": "e2e4",
+         "san": "e4",
+         "by": "me"
+        },
+        {
+         "uci": "e7e6",
+         "san": "e6",
+         "by": "engine"
+        }
+       ]
+      },
+      "about": "1...e6"
+     },
+     {
+      "kind": "assistant",
+      "id": "a_my0cg2uv_3_k0uee",
+      "parts": [
+       {
+        "kind": "text",
+        "id": "p_my0cg2v9_5_we2jq",
+        "text": "It opens lines for the bishop and the queen."
+       }
+      ],
+      "createdAt": "2026-12-23T16:25:15.127Z",
+      "status": "done"
+     }
+    ],
+    "turn": {
+     "status": "idle",
+     "startedAt": null,
+     "assistantId": null
+    },
+    "error": null
+   }
+  ],
+  "used": 1
+ },
+ "chess-coach.board.v1:b_my0cg77m_c_psuct": {
+  "id": "b_my0cg77m_c_psuct",
+  "subject": {
+   "kind": "game",
+   "id": "example-game",
+   "speed": "rapid",
+   "outcome": "won",
+   "ready": true
+  },
+  "name": null,
+  "line": {
+   "start": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "moves": [
+    {
+     "uci": "e2e4",
+     "san": "e4",
+     "by": "me",
+     "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+     "note": null
+    },
+    {
+     "uci": "e7e5",
+     "san": "e5",
+     "by": "engine",
+     "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+     "note": null
+    },
+    {
+     "uci": "g1f3",
+     "san": "Nf3",
+     "by": "me",
+     "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+     "note": null
+    },
+    {
+     "uci": "d7d6",
+     "san": "d6",
+     "by": "engine",
+     "fen": "rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3",
+     "note": null
+    },
+    {
+     "uci": "d2d4",
+     "san": "d4",
+     "by": "me",
+     "fen": "rnbqkbnr/ppp2ppp/3p4/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 3",
+     "note": null
+    },
+    {
+     "uci": "c8g4",
+     "san": "Bg4",
+     "by": "engine",
+     "fen": "rn1qkbnr/ppp2ppp/3p4/4p3/3PP1b1/5N2/PPP2PPP/RNBQKB1R w KQkq - 1 4",
+     "note": null
+    },
+    {
+     "uci": "d4e5",
+     "san": "dxe5",
+     "by": "me",
+     "fen": "rn1qkbnr/ppp2ppp/3p4/4P3/4P1b1/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 4",
+     "note": null
+    },
+    {
+     "uci": "g4f3",
+     "san": "Bxf3",
+     "by": "engine",
+     "fen": "rn1qkbnr/ppp2ppp/3p4/4P3/4P3/5b2/PPP2PPP/RNBQKB1R w KQkq - 0 5",
+     "note": null
+    },
+    {
+     "uci": "d1f3",
+     "san": "Qxf3",
+     "by": "me",
+     "fen": "rn1qkbnr/ppp2ppp/3p4/4P3/4P3/5Q2/PPP2PPP/RNB1KB1R b KQkq - 0 5",
+     "note": null
+    },
+    {
+     "uci": "d6e5",
+     "san": "dxe5",
+     "by": "engine",
+     "fen": "rn1qkbnr/ppp2ppp/8/4p3/4P3/5Q2/PPP2PPP/RNB1KB1R w KQkq - 0 6",
+     "note": null
+    },
+    {
+     "uci": "f1c4",
+     "san": "Bc4",
+     "by": "me",
+     "fen": "rn1qkbnr/ppp2ppp/8/4p3/2B1P3/5Q2/PPP2PPP/RNB1K2R b KQkq - 1 6",
+     "note": null
+    },
+    {
+     "uci": "g8f6",
+     "san": "Nf6",
+     "by": "engine",
+     "fen": "rn1qkb1r/ppp2ppp/5n2/4p3/2B1P3/5Q2/PPP2PPP/RNB1K2R w KQkq - 2 7",
+     "note": null
+    },
+    {
+     "uci": "f3b3",
+     "san": "Qb3",
+     "by": "me",
+     "fen": "rn1qkb1r/ppp2ppp/5n2/4p3/2B1P3/1Q6/PPP2PPP/RNB1K2R b KQkq - 3 7",
+     "note": null
+    },
+    {
+     "uci": "d8e7",
+     "san": "Qe7",
+     "by": "engine",
+     "fen": "rn2kb1r/ppp1qppp/5n2/4p3/2B1P3/1Q6/PPP2PPP/RNB1K2R w KQkq - 4 8",
+     "note": null
+    }
+   ],
+   "cursor": 0
+  },
+  "side": "white",
+  "orientation": "white",
+  "shared": false,
+  "trial": {
+   "line": {
+    "start": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "moves": [
+     {
+      "uci": "a2a3",
+      "san": "a3",
+      "by": "me",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/P7/1PPPPPPP/RNBQKBNR b KQkq - 0 1",
+      "note": null
+     },
+     {
+      "uci": "a7a6",
+      "san": "a6",
+      "by": "me",
+      "fen": "rnbqkbnr/1ppppppp/p7/8/8/P7/1PPPPPPP/RNBQKBNR w KQkq - 0 2",
+      "note": null
+     }
+    ],
+    "cursor": 2
+   },
+   "before": null,
+   "retryOf": null,
+   "judged": null,
+   "find": null
+  },
+  "show": null,
+  "last": null,
+  "retry": null,
+  "note": null,
+  "pane": "tool",
+  "coachUp": false,
+  "opponent": "near",
+  "lines": 1,
+  "arrows": false,
+  "revealed": false,
+  "draft": "",
+  "chat": {
+   "sessionId": null,
+   "items": [
+    {
+     "kind": "user",
+     "id": "u_my0cgap9_d_1m282",
+     "text": "What was better here?",
+     "createdAt": "2026-12-23T16:25:25.293Z",
+     "board": {
+      "event_id": null,
+      "puzzle": null,
+      "game": {
+       "game_id": "example-game",
+       "ply": 0
+      },
+      "lesson": null,
+      "orientation": "white",
+      "fen": "rnbqkbnr/1ppppppp/p7/8/8/P7/1PPPPPPP/RNBQKBNR w KQkq - 0 2",
+      "answer": null,
+      "mode": "free",
+      "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "moves": [
+       {
+        "uci": "a2a3",
+        "san": "a3",
+        "by": "me"
+       },
+       {
+        "uci": "a7a6",
+        "san": "a6",
+        "by": "me"
+       }
+      ]
+     },
+     "about": "Trial · 1...a6"
+    }
+   ],
+   "turn": {
+    "status": "idle",
+    "startedAt": null,
+    "assistantId": null
+   },
+   "error": {
+    "kind": "unreachable",
+    "message": "Can't reach the coach. Check that your PC is on and ChessBrain is running, then try again.",
+    "retryOf": "u_my0cgap9_d_1m282"
+   }
+  },
+  "past": [],
+  "used": 2
+ },
+ "chess-coach.board.v1:b_my0cge0k_f_r5w4j": {
+  "id": "b_my0cge0k_f_r5w4j",
+  "subject": {
+   "kind": "puzzles",
+   "id": "example-set",
+   "session": {
+    "set": {
+     "id": "example-set",
+     "title": "Missed winning captures",
+     "theme": null,
+     "source": "my_games",
+     "count": 3,
+     "attempted": 0,
+     "solved": 0,
+     "failed": 0,
+     "created_at": "2026-12-20T10:00:00Z",
+     "puzzles": [
+      {
+       "id": "mine:143211223344:21:missed_chance",
+       "source": "mine",
+       "kind": "tactic",
+       "flavour": "missed_chance",
+       "fen": "r1q2rk1/pp3ppp/3p1n2/3Np3/4P1b1/3P1N2/PPP2PPP/R2Q1RK1 w - - 4 11",
+       "orientation": "white",
+       "lead_in": {
+        "uci": "d8c8",
+        "san": "Qc8"
+       },
+       "fen_before_lead_in": "r2q1rk1/pp3ppp/3p1n2/3Np3/4P1b1/3P1N2/PPP2PPP/R2Q1RK1 b - - 3 10",
+       "solution": [
+        {
+         "uci": "d5e7",
+         "san": "Ne7+"
+        },
+        {
+         "uci": "g8h8",
+         "san": "Kh8"
+        },
+        {
+         "uci": "e7c8",
+         "san": "Nxc8"
+        }
+       ],
+       "acceptable": [],
+       "played": {
+        "uci": "c2c3",
+        "san": "c3",
+        "loss": 0.21
+       },
+       "refutation": [],
+       "themes": [
+        "fork",
+        "middlegame",
+        "short"
+       ],
+       "rating": null,
+       "opening": "Italian Game",
+       "phase": "middlegame",
+       "cluster": {
+        "id": 3,
+        "title": "Missed knight forks"
+       },
+       "game": {
+        "id": "143211223344",
+        "url": "https://www.chess.com/game/live/143211223344",
+        "ended_at": "2026-11-12T10:41:00Z",
+        "opponent": "pawnstorm_88",
+        "opponent_rating": 1150,
+        "my_color": "white",
+        "move_no": 11
+       },
+       "explanation": "Best was Ne7+, forking the king and the queen on c8 and winning the queen for a knight (+6.8). You played c3, which kept the game level (+0.4)."
+      },
+      {
+       "id": "mine:151177889900:7:refute_mine",
+       "source": "mine",
+       "kind": "tactic",
+       "flavour": "refute_mine",
+       "fen": "r1bqkbnr/pppp1ppp/8/4N3/2BnP3/8/PPPP1PPP/RNBQK2R b KQkq - 0 4",
+       "orientation": "black",
+       "lead_in": {
+        "uci": "f3e5",
+        "san": "Nxe5"
+       },
+       "fen_before_lead_in": "r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+       "solution": [
+        {
+         "uci": "d8g5",
+         "san": "Qg5"
+        }
+       ],
+       "acceptable": [],
+       "played": null,
+       "refutation": [],
+       "themes": [
+        "doubleAttack",
+        "opening",
+        "oneMove"
+       ],
+       "rating": null,
+       "opening": "Italian Game: Blackburne Shilling Gambit",
+       "phase": "opening",
+       "cluster": {
+        "id": 5,
+        "title": "Early queen and knight traps"
+       },
+       "game": {
+        "id": "151177889900",
+        "url": "https://www.chess.com/game/live/151177889900",
+        "ended_at": "2026-12-03T09:12:00Z",
+        "opponent": "knightowl",
+        "opponent_rating": 1098,
+        "my_color": "white",
+        "move_no": 4
+       },
+       "explanation": "Qg5 attacks the knight on e5 and the pawn on g2 at once, and White cannot cover both (-2.9 for White). Taking on e5 walked into this double attack."
+      },
+      {
+       "id": "mine:151177889900:6:safe_move",
+       "source": "mine",
+       "kind": "safe_move",
+       "flavour": "safe_move",
+       "fen": "r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+       "orientation": "white",
+       "lead_in": {
+        "uci": "c6d4",
+        "san": "Nd4"
+       },
+       "fen_before_lead_in": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+       "solution": [],
+       "acceptable": [
+        {
+         "uci": "f3d4",
+         "san": "Nxd4",
+         "win": 58
+        },
+        {
+         "uci": "e1g1",
+         "san": "O-O",
+         "win": 56
+        },
+        {
+         "uci": "c2c3",
+         "san": "c3",
+         "win": 55
+        },
+        {
+         "uci": "b1c3",
+         "san": "Nc3",
+         "win": 55
+        },
+        {
+         "uci": "d2d3",
+         "san": "d3",
+         "win": 54
+        }
+       ],
+       "played": {
+        "uci": "f3e5",
+        "san": "Nxe5",
+        "loss": 0.31
+       },
+       "refutation": [
+        {
+         "uci": "d8g5",
+         "san": "Qg5"
+        },
+        {
+         "uci": "c4f7",
+         "san": "Bxf7+"
+        },
+        {
+         "uci": "e8e7",
+         "san": "Ke7"
+        },
+        {
+         "uci": "e1g1",
+         "san": "O-O"
+        },
+        {
+         "uci": "g5e5",
+         "san": "Qxe5"
+        }
+       ],
+       "themes": [
+        "opening",
+        "defensiveMove"
+       ],
+       "rating": null,
+       "opening": "Italian Game: Blackburne Shilling Gambit",
+       "phase": "opening",
+       "cluster": {
+        "id": 5,
+        "title": "Early queen and knight traps"
+       },
+       "game": {
+        "id": "151177889900",
+        "url": "https://www.chess.com/game/live/151177889900",
+        "ended_at": "2026-12-03T09:12:00Z",
+        "opponent": "knightowl",
+        "opponent_rating": 1098,
+        "my_color": "white",
+        "move_no": 4
+       },
+       "explanation": "Any calm developing move keeps a small edge, best was Nxd4 (58%). You played Nxe5, and Qg5 then hits e5 and g2 together (White 27%)."
+      }
+     ]
+    },
+    "index": 0,
+    "progress": {
+     "version": 1,
+     "results": {}
+    },
+    "puzzle": {
+     "puzzle": {
+      "id": "mine:143211223344:21:missed_chance",
+      "source": "mine",
+      "kind": "tactic",
+      "flavour": "missed_chance",
+      "fen": "r1q2rk1/pp3ppp/3p1n2/3Np3/4P1b1/3P1N2/PPP2PPP/R2Q1RK1 w - - 4 11",
+      "orientation": "white",
+      "lead_in": {
+       "uci": "d8c8",
+       "san": "Qc8"
+      },
+      "fen_before_lead_in": "r2q1rk1/pp3ppp/3p1n2/3Np3/4P1b1/3P1N2/PPP2PPP/R2Q1RK1 b - - 3 10",
+      "solution": [
+       {
+        "uci": "d5e7",
+        "san": "Ne7+"
+       },
+       {
+        "uci": "g8h8",
+        "san": "Kh8"
+       },
+       {
+        "uci": "e7c8",
+        "san": "Nxc8"
+       }
+      ],
+      "acceptable": [],
+      "played": {
+       "uci": "c2c3",
+       "san": "c3",
+       "loss": 0.21
+      },
+      "refutation": [],
+      "themes": [
+       "fork",
+       "middlegame",
+       "short"
+      ],
+      "rating": null,
+      "opening": "Italian Game",
+      "phase": "middlegame",
+      "cluster": {
+       "id": 3,
+       "title": "Missed knight forks"
+      },
+      "game": {
+       "id": "143211223344",
+       "url": "https://www.chess.com/game/live/143211223344",
+       "ended_at": "2026-11-12T10:41:00Z",
+       "opponent": "pawnstorm_88",
+       "opponent_rating": 1150,
+       "my_color": "white",
+       "move_no": 11
+      },
+      "explanation": "Best was Ne7+, forking the king and the queen on c8 and winning the queen for a knight (+6.8). You played c3, which kept the game level (+0.4)."
+     },
+     "phase": "solving",
+     "startFen": "r2q1rk1/pp3ppp/3p1n2/3Np3/4P1b1/3P1N2/PPP2PPP/R2Q1RK1 b - - 3 10",
+     "played": [
+      {
+       "uci": "d8c8",
+       "san": "Qc8",
+       "by": "puzzle",
+       "fen": "r1q2rk1/pp3ppp/3p1n2/3Np3/4P1b1/3P1N2/PPP2PPP/R2Q1RK1 w - - 4 11",
+       "note": null
+      }
+     ],
+     "wrongMoves": [],
+     "fen": "r1q2rk1/pp3ppp/3p1n2/3Np3/4P1b1/3P1N2/PPP2PPP/R2Q1RK1 w - - 4 11",
+     "lastMove": {
+      "from": "d8",
+      "to": "c8"
+     },
+     "ply": 0,
+     "mistakes": 0,
+     "hints": 0,
+     "hintSquare": null,
+     "revealed": false,
+     "queue": [],
+     "wrongCount": 0,
+     "openedAt": 1798043129608,
+     "startedAt": 1798043130123,
+     "finishedAt": null
+    },
+    "replay": null,
+    "pendingAttempt": null
+   }
+  },
+  "name": null,
+  "line": {
+   "start": "r2q1rk1/pp3ppp/3p1n2/3Np3/4P1b1/3P1N2/PPP2PPP/R2Q1RK1 b - - 3 10",
+   "moves": [
+    {
+     "uci": "d8c8",
+     "san": "Qc8",
+     "by": "puzzle",
+     "fen": "r1q2rk1/pp3ppp/3p1n2/3Np3/4P1b1/3P1N2/PPP2PPP/R2Q1RK1 w - - 4 11",
+     "note": null
+    }
+   ],
+   "cursor": 1
+  },
+  "side": "white",
+  "orientation": "white",
+  "shared": false,
+  "trial": null,
+  "show": null,
+  "last": null,
+  "retry": null,
+  "note": null,
+  "pane": "tool",
+  "coachUp": false,
+  "opponent": "near",
+  "lines": 1,
+  "arrows": false,
+  "revealed": false,
+  "draft": "",
+  "chat": {
+   "sessionId": null,
+   "items": [],
+   "turn": {
+    "status": "idle",
+    "startedAt": null,
+    "assistantId": null
+   },
+   "error": null
+  },
+  "past": [],
+  "used": 3
+ },
+ "chess-coach.board.v1:b_my0cgiek_g_m7wes": {
+  "id": "b_my0cgiek_g_m7wes",
+  "subject": {
+   "kind": "lesson",
+   "id": "example-lesson",
+   "name": "Vienna Game: Vienna Gambit",
+   "branch": "l1",
+   "drill": {
+    "line": {
+     "id": "l1",
+     "name": "Main line",
+     "moves": [
+      {
+       "uci": "e2e4",
+       "san": "e4",
+       "by": "you",
+       "note": null,
+       "win": 52.9,
+       "popularity": 0.898,
+       "games": 1839,
+       "source": "book"
+      },
+      {
+       "uci": "e7e5",
+       "san": "e5",
+       "by": "opponent",
+       "note": null,
+       "win": 53.1,
+       "popularity": 0.549,
+       "games": 1652,
+       "source": "book"
+      },
+      {
+       "uci": "b1c3",
+       "san": "Nc3",
+       "by": "you",
+       "note": "Develops a knight and guards e4, while keeping the f-pawn free to move.",
+       "win": 51.7,
+       "popularity": 0.022,
+       "games": 907,
+       "source": "book"
+      },
+      {
+       "uci": "g8f6",
+       "san": "Nf6",
+       "by": "opponent",
+       "note": null,
+       "win": 50.6,
+       "popularity": 0.143,
+       "games": 21,
+       "source": "book"
+      },
+      {
+       "uci": "f2f4",
+       "san": "f4",
+       "by": "you",
+       "note": "The gambit. You hit the e5 pawn straight away and offer f4 in return.",
+       "win": 48.6,
+       "popularity": 0,
+       "games": 5,
+       "source": "book"
+      },
+      {
+       "uci": "d7d5",
+       "san": "d5",
+       "by": "opponent",
+       "note": "Black hits back in the centre instead of taking. This is the reply that keeps the game level.",
+       "win": 48.5,
+       "popularity": null,
+       "games": 0,
+       "source": "book"
+      },
+      {
+       "uci": "f4e5",
+       "san": "fxe5",
+       "by": "you",
+       "note": "Take the pawn. Your new e5 pawn attacks the knight on f6.",
+       "win": 48.8,
+       "popularity": null,
+       "games": 0,
+       "source": "book"
+      },
+      {
+       "uci": "f6e4",
+       "san": "Nxe4",
+       "by": "opponent",
+       "note": null,
+       "win": 48.1,
+       "popularity": null,
+       "games": 0,
+       "source": "book"
+      },
+      {
+       "uci": "d1f3",
+       "san": "Qf3",
+       "by": "you",
+       "note": "The queen attacks the knight on e4, so Black has to deal with it.",
+       "win": 47.2,
+       "popularity": null,
+       "games": 0,
+       "source": "book"
+      },
+      {
+       "uci": "f7f5",
+       "san": "f5",
+       "by": "opponent",
+       "note": null,
+       "win": 48.1,
+       "popularity": null,
+       "games": 0,
+       "source": "book"
+      },
+      {
+       "uci": "d2d4",
+       "san": "d4",
+       "by": "you",
+       "note": "Builds your centre and supports the e5 pawn.",
+       "win": 46.2,
+       "popularity": null,
+       "games": 0,
+       "source": "book"
+      },
+      {
+       "uci": "c7c5",
+       "san": "c5",
+       "by": "opponent",
+       "note": null,
+       "win": 46.8,
+       "popularity": null,
+       "games": 0,
+       "source": "engine"
+      },
+      {
+       "uci": "f1b5",
+       "san": "Bb5+",
+       "by": "you",
+       "note": null,
+       "win": 46.2,
+       "popularity": null,
+       "games": 0,
+       "source": "engine"
+      }
+     ],
+     "drills": 0,
+     "last_mistakes": null
+    },
+    "at": 0,
+    "mistakes": 0,
+    "tries": 0,
+    "wrong": null,
+    "slips": {}
+   }
+  },
+  "name": null,
+  "line": {
+   "start": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "moves": [],
+   "cursor": 0
+  },
+  "side": "white",
+  "orientation": "white",
+  "shared": false,
+  "trial": null,
+  "show": null,
+  "last": null,
+  "retry": null,
+  "note": null,
+  "pane": "tool",
+  "coachUp": false,
+  "opponent": "near",
+  "lines": 1,
+  "arrows": false,
+  "revealed": false,
+  "draft": "A half-written question",
+  "chat": {
+   "sessionId": null,
+   "items": [],
+   "turn": {
+    "status": "idle",
+    "startedAt": null,
+    "assistantId": null
+   },
+   "error": null
+  },
+  "past": [],
+  "used": 4
+ },
+ "chess-coach.boards.v1": {
+  "version": 1,
+  "order": [
+   "b_my0cfyrb_1_np9zm",
+   "b_my0cg77m_c_psuct",
+   "b_my0cge0k_f_r5w4j",
+   "b_my0cgiek_g_m7wes"
+  ],
+  "closed": [],
+  "active": "b_my0cgiek_g_m7wes",
+  "library": null,
+  "visits": 4
+ },
+ "chess-coach.pending-attempts.v1": [],
+ "chess-coach.set.example-set.v1": {
+  "version": 1,
+  "results": {}
+ }
+}

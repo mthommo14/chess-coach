@@ -1,0 +1,243 @@
+// What threads and boards are called, what they are about, and which of them waits for the player. Pure.
+import type { ChatSummary, Color, GameOutcome } from '@/api/types';
+
+import { drillTurn } from '../drill';
+import { dayText, outcomeText, plainName, plural } from '../format';
+import { isThreadColor, nextColor, type ThreadColor } from '../threads';
+import { withoutFen } from './fen';
+import { isAsked } from './layers';
+import { shownFen } from './line';
+import { colorName, START_FEN, turnOf, type Board, type Thread, type Workspace } from './model';
+import { AGAINST, hasBegun, isAgainst, isGame, isTwo, opponentStep, playFen, resultOf, winnerOf } from './play';
+import { drillOf, isUnsolved, sessionOf } from './subjects';
+import { boardOf } from './threads';
+import { phaseOf } from './walk';
+
+const LONGEST_TITLE = 40;
+
+/** "Ponziani" for "Ponziani Opening": what the opening is called when it is spoken of. */
+export const shortOpening = (name: string) => name.split(':')[0]!.replace(/(?<!'s) (?:Opening|Game|Defen[cs]e)$/, '');
+
+/** Cut at a word, with three dots. */
+export function cut(text: string, most = LONGEST_TITLE): string {
+  const line = text.trim().replace(/\s+/g, ' ');
+  if (line.length <= most) return line;
+  const end = line.lastIndexOf(' ', most - 3);
+  return `${line.slice(0, end > 0 ? end : most - 3)}...`;
+}
+
+const OUTCOMES: Record<GameOutcome, string> = { won: 'A win', lost: 'A loss', drew: 'A draw' };
+
+/** What a board is called by itself. Null when it is nothing in particular. */
+function nameOf(board: Board): string | null {
+  const { subject } = board;
+  switch (subject.kind) {
+    case 'play':
+      if (subject.label !== null && subject.label !== AGAINST) return subject.label;
+      return isAgainst(board) && (subject.label !== null || board.line.moves.length > 0) ? `${AGAINST}${opponentStep(board)}` : null;
+    case 'game':
+      if (subject.players !== null) return subject.players;
+      return subject.opponent === null ? (subject.ready ? OUTCOMES[subject.outcome] : 'A game') : outcomeText(subject.outcome, subject.opponent);
+    case 'puzzles':
+      return subject.title ?? 'Puzzles';
+    case 'lesson':
+      return subject.name ? shortOpening(subject.name) : 'Lesson';
+    case 'walk':
+    case 'ai':
+      return subject.title;
+    case 'note':
+      return subject.title;
+  }
+}
+
+/** What its tab says: a puzzle goes by its number, because the thread has the name of the set. */
+function tabOf(board: Board): string | null {
+  const { subject } = board;
+  if (subject.kind !== 'puzzles' || subject.count === 1) return nameOf(board);
+  const { session, resume } = subject;
+  const index = session ? (session.puzzle ? session.index : null) : (resume?.index ?? null);
+  return index === null || (subject.count > 0 && index >= subject.count) ? nameOf(board) : `Puzzle ${index + 1}`;
+}
+
+/** Two AIs are playing on it at this moment. */
+const isLive = ({ subject }: Board): boolean => subject.kind === 'ai' && subject.status === 'playing' && subject.mine === null;
+
+/** The name on each board's tab, in order. The second with a name is numbered, and so on. */
+export function boardNames(boards: readonly Board[]): readonly string[] {
+  const seen = new Map<string, number>();
+  return boards.map((board) => {
+    const name = plainName(board.name ?? (isLive(board) ? 'Live' : tabOf(board)) ?? '') || 'Board';
+    const count = (seen.get(name) ?? 0) + 1;
+    seen.set(name, count);
+    return count === 1 ? name : `${name} ${count}`;
+  });
+}
+
+/** The board a thread is named after: the first with something of its own on it. */
+const mainOf = (thread: Thread): Board => thread.boards.find((board) => nameOf(board) !== null) ?? boardOf(thread);
+
+const PLAINLY = { game: 'The game', ai: 'The game', puzzles: 'The puzzle', lesson: 'The lesson', walk: 'The lesson', note: 'The note' } as const;
+
+/** The same in a thread. Its title is right beside them, so the board it is named after does not say it again. */
+export function tabNames(thread: Thread): readonly string[] {
+  const { subject, id } = mainOf(thread);
+  const title = titleOf(thread);
+  const plain = subject.kind !== 'play' ? PLAINLY[subject.kind] : subject.label !== null || isAgainst(mainOf(thread)) ? 'The game' : null;
+  return boardNames(thread.boards).map((name, index) => (plain !== null && thread.boards[index]!.id === id && name === title ? plain : name));
+}
+
+export const NEW_THREAD = 'New thread';
+
+/** A question as a title. A position written out in it is on the board, and says nothing here. */
+const titleOfWords = (asked: string): string => cut(withoutFen(asked)) || 'A position';
+
+export function titleOf(thread: Thread): string {
+  const main = mainOf(thread);
+  return plainName(thread.name ?? nameOf(main) ?? (thread.asked ? titleOfWords(thread.asked) : '')) || (hasBegun(main) ? 'A position' : NEW_THREAD);
+}
+
+const RESULT = { won: 'You won', lost: 'You lost', drew: 'Draw' } as const;
+
+/** What a thread is about, in the words of its second line. */
+export function aboutOf(thread: Thread, now: Date = new Date()): string {
+  const main = mainOf(thread);
+  const { subject, line } = main;
+  switch (subject.kind) {
+    case 'game':
+      if (subject.toSee?.length) {
+        const all = subject.moments?.length ?? 0;
+        const seen = all - subject.toSee.length;
+        return seen > 0 ? `${seen} of ${plural(all, 'moment')} seen` : `${plural(subject.toSee.length, 'moment')} to look at`;
+      }
+      return subject.endedAt ? `Game, ${dayText(subject.endedAt, now)}` : 'Game';
+    case 'puzzles':
+      // A practice without an end has no count.
+      if (subject.count === 0) return subject.done > 0 ? `Puzzles, ${subject.done} done` : 'Puzzles';
+      return subject.count > 1 ? `Puzzles, ${subject.done} of ${subject.count} done` : 'Puzzle';
+    case 'lesson':
+      return subject.done > 0 ? `Lesson, ${subject.done} of ${subject.count} done` : 'Lesson';
+    case 'walk': {
+      const parts = subject.walk?.parts ?? [];
+      const done = parts.filter((part) => part.done).length;
+      return done > 0 ? `${done} of ${plural(parts.length, 'part')} done` : 'Lesson';
+    }
+    case 'ai':
+      return 'AI game';
+    case 'note':
+      return 'Encyclopedia';
+    case 'play': {
+      const result = resultOf(main);
+      if (result) return RESULT[result];
+      const winner = isTwo(main) ? winnerOf(main) : null;
+      if (winner) return winner === 'nobody' ? RESULT.drew : `${colorName(winner)} won`;
+      if (isGame(main)) return `Move ${playFen(main).split(' ')[5]}`;
+      if (thread.asked !== null) return 'Question';
+      if (line.moves.length > 0) return plural(Math.ceil(line.moves.length / 2), 'move');
+      return hasBegun(main) ? 'Board' : 'Ask, or move a piece';
+    }
+  }
+}
+
+export type ThreadState = 'Not sent' | 'Thinking' | 'New answer' | 'Your move' | 'Paused' | 'Live';
+
+export function isMyMove(board: Board): boolean {
+  if (board.trial) return isAsked(board.trial);
+  const { subject, line } = board;
+  switch (subject.kind) {
+    case 'play':
+      return isAgainst(board) && isGame(board) && turnOf(playFen(board)) === board.side;
+    case 'puzzles':
+      return sessionOf(board) ? isUnsolved(board) : subject.count > 0 && subject.done < subject.count;
+    case 'lesson': {
+      const drill = drillOf(board);
+      return drill !== null && drillTurn(drill) === 'you';
+    }
+    case 'walk':
+      return phaseOf(board) === 'asking';
+    case 'ai':
+      return subject.status === 'your_move';
+    case 'note':
+      return subject.answer !== null && line.moves.length === 0;
+    case 'game':
+      return board.retry !== null;
+  }
+}
+
+function isPaused(board: Board): boolean {
+  if (board.subject.kind === 'ai') return board.subject.status === 'paused';
+  const phase = phaseOf(board);
+  return phase === 'paused' || phase === 'waiting' || phase === 'answered';
+}
+
+/** The coach is at it, also when that is only known from before the page was loaded. */
+export const isThinking = ({ chat, cut, words }: Pick<Thread, 'chat' | 'cut' | 'words'>): boolean =>
+  chat.turn.status !== 'idle' || (cut !== null && (words === 'kept' || words === 'reading') && chat.error === null);
+
+/** The word at the right of a thread, the first that is true, or null. */
+export function stateOf(thread: Thread): ThreadState | null {
+  if (thread.chat.error?.retryOf) return 'Not sent';
+  if (isThinking(thread)) return 'Thinking';
+  if (thread.unread) return 'New answer';
+  const board = boardOf(thread);
+  // Puzzles always wait for a move, and how many are done says as much.
+  if (board.subject.kind !== 'puzzles' && isMyMove(board)) return 'Your move';
+  if (isPaused(board)) return 'Paused';
+  return thread.boards.some((one) => one.subject.kind === 'ai' && one.subject.status === 'playing') ? 'Live' : null;
+}
+
+// ---------- the list ----------
+
+export interface ThreadRow {
+  readonly id: string;
+  readonly title: string;
+  readonly about: string;
+  readonly state: ThreadState | null;
+  readonly color: ThreadColor;
+  /** The position on its board, for the small picture. */
+  readonly mini: { readonly fen: string; readonly orientation: Color };
+  readonly used: number;
+  /** It is the one on show. */
+  readonly open: boolean;
+  /** A conversation that this browser has not opened yet: its id is the one of the server. */
+  readonly away: boolean;
+}
+
+const ABOUT_AWAY = { game: 'Game', ai_game: 'AI game', puzzles: 'Puzzles', lesson: 'Lesson', walk: 'Lesson' } as const;
+
+export const titleAway = (chat: ChatSummary): string => plainName(chat.name ?? chat.about?.title ?? (chat.message.trim() ? titleOfWords(chat.message) : '')) || 'Question';
+
+/** The colour a conversation was given, or one that suits when it never had any. */
+export const colorAway = (chat: ChatSummary, threads: readonly Pick<Thread, 'color' | 'used'>[]): ThreadColor => (isThreadColor(chat.color) ? chat.color : nextColor(threads));
+
+/** Every thread of the player, the one used last first, with those only the server knows. */
+export function rowsOf(space: Workspace, now: Date = new Date()): readonly ThreadRow[] {
+  const mine = space.threads.map((thread): ThreadRow => {
+    const board = boardOf(thread);
+    return {
+      id: thread.id,
+      title: titleOf(thread),
+      about: aboutOf(thread, now),
+      state: stateOf(thread),
+      color: thread.color,
+      mini: { fen: shownFen(board), orientation: board.orientation },
+      used: thread.used,
+      open: thread.id === space.active && space.library === null,
+      away: false,
+    };
+  });
+  const here = new Set([...space.threads, ...space.closed].map((thread) => thread.chat.sessionId));
+  const away = space.known
+    .filter((chat) => !here.has(chat.session_id))
+    .map((chat): ThreadRow => ({
+      id: chat.session_id,
+      title: titleAway(chat),
+      about: chat.about ? ABOUT_AWAY[chat.about.kind] : 'Question',
+      state: chat.status === 'running' ? 'Thinking' : null,
+      color: colorAway(chat, space.threads),
+      mini: { fen: chat.board?.fen ?? START_FEN, orientation: chat.board?.orientation ?? 'white' },
+      used: Date.parse(chat.used_at),
+      open: false,
+      away: true,
+    }));
+  return [...mine, ...away].sort((a, b) => b.used - a.used);
+}

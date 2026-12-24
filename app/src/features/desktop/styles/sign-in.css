@@ -1,0 +1,15 @@
+/* What signing in has besides the page of the first visit (features/signin/SignIn.tsx). */
+
+.hello > .help {
+  max-width: 640px;
+  margin-top: 20px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.hello input[name='code']:not(:placeholder-shown) {
+  letter-spacing: 0.24em;
+}
+.hello > .between {
+  justify-content: space-between;
+  margin-inline: -10px;
+}

@@ -1,0 +1,2877 @@
+{
+ "capablanca-fundamentals": [
+  {
+   "begins": "In this position the power of the Rook",
+   "ends": "6...K - Kt 1; 7 R - Q B 7, K - R 1; 8 K - B 6, K - Kt 1; 9 K - Kt 6, K - R 1; 10 R - B 8 mate.",
+   "title": "Checkmate with a rook and the king",
+   "level": "beginner",
+   "board": "Fig1 w",
+   "say": [
+    [
+     "by the first move, R - R 7,",
+     "by the first move of the rook,"
+    ],
+    [
+     "Not K - B 6, because then the Black King will go back to Q 1 and it will take much longer to mate. If now the King moves back to Q 1, R - R 8 mates at once.",
+     "Not K - B 6, because then it will take much longer to mate."
+    ]
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "A good way to begin is to make the first move with the Queen",
+   "ends": "at least two Rooks are required.",
+   "title": "Checkmate with a queen and the king",
+   "level": "beginner",
+   "board": "Fig4 w",
+   "say": [
+    [
+     "2...K - K 4;",
+     "2...K - K 4;"
+    ],
+    [
+     "7 K - B 3, K moves; 8 Q mates.",
+     "7 K - B 3 and the Queen mates on the next move."
+    ]
+   ]
+  },
+  {
+   "begins": "The gain of a Pawn is the smallest material advantage",
+   "ends": "then the game cannot be won.",
+   "title": "When king and pawn win against a king: the king goes in front",
+   "level": "beginner"
+  },
+  {
+   "begins": "The position is drawn, and the way to proceed",
+   "ends": "and a stale mate results.",
+   "title": "How to draw with a king against a king and a pawn",
+   "level": "beginner",
+   "board": "Fig5 w",
+   "say": [
+    [
+     "White must either give up the Pawn or play K - K 6, and a stale mate results",
+     "White must either give up the Pawn or protect it with the King, and a stalemate results"
+    ],
+    [
+     "as will be shown later",
+     "as the next example in the book shows"
+    ]
+   ],
+   "verdict": "draw"
+  },
+  {
+   "begins": "The method to follow is to",
+   "ends": "King moves and the White Pawn advances to K 8, becomes a Queen, and it is all over.",
+   "title": "How to win with a king and a pawn when the king is in front",
+   "level": "improver",
+   "board": "Fig6 w",
+   "say": [
+    [
+     "the Pawn to K 4, since",
+     "the Pawn a square, since"
+    ],
+    [
+     "the opportunity to play K - K 5, winning the Pawn",
+     "the opportunity to go for the Pawn and win it"
+    ],
+    [
+     "Now it would not do to play K - B 7, because Black would play K - Q 3, and White would have to bring back his King to protect the Pawn. Therefore he must continue.",
+     ""
+    ],
+    [
+     "Had he moved anywhere else, White could have played K - B 7, followed by the advance of the Pawn to K 6, K 7, K 8; all these squares being protected by the King. As Black tries to prevent that, White must now force him to move away, at the same time always keeping the King in front of the Pawn. Thus:",
+     ""
+    ],
+    [
+     "P - K 6 would make it a draw, as Black would then play K - B, and we would have a position similar to the one explained in connection with Example 5.",
+     "P - K 6 would make it a draw."
+    ],
+    [
+     "the White Pawn advances to K 8, becomes",
+     "the White Pawn goes to the last rank, becomes"
+    ]
+   ],
+   "bad": [
+    "e6"
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "It is Black's move, and thinking that White merely",
+   "ends": "4 R - R 8 mate.",
+   "title": "A queen sacrifice on h7 with a rook coming to the h-file",
+   "level": "improver",
+   "board": "Fig11 b",
+   "say": [
+    [
+     "viz.:\n1 ... R - K 1; ",
+     ""
+    ],
+    [
+     "White merely threatens to play Q - R 6 and to mate at K Kt 7",
+     "White merely threatens to come in with his Queen and mate"
+    ],
+    [
+     " by way of R - K 8",
+     ""
+    ]
+   ],
+   "bad": [
+    "Re8"
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "For all general theoretical purposes the Bishop",
+   "ends": "increases.",
+   "title": "What the pieces are worth against each other",
+   "level": "everyone"
+  },
+  {
+   "begins": "The King, a purely defensive piece",
+   "ends": "once the end-game stage is reached.",
+   "title": "When the king becomes an attacking piece",
+   "level": "everyone"
+  },
+  {
+   "begins": "The main thing is to develop the pieces quickly.",
+   "ends": "as no other first move accomplishes so much.",
+   "title": "Why e4 and d4 are good first moves",
+   "level": "beginner",
+   "board": "start",
+   "since": "The main thing is to develop",
+   "say": [
+    [
+     "From the outset two moves, 1 P - K 4 or 1 P - Q 4, open",
+     "From the outset two moves, 1 P - K 4 or 1 P - Q 4, open"
+    ]
+   ]
+  },
+  {
+   "begins": "Before development has been completed no piece",
+   "ends": "before bringing out the Bishops.",
+   "title": "Do not move the same piece twice in the opening",
+   "level": "beginner",
+   "say": [
+    [
+     "The beginner would do well to remember this, as well as what has already been stated: viz., bring",
+     "The beginner would do well to remember this, and also: bring"
+    ]
+   ]
+  },
+  {
+   "begins": "The four squares, K 4 and Q 4 on each side",
+   "ends": "which could not otherwise be properly understood.",
+   "title": "Why the centre matters",
+   "level": "beginner",
+   "say": [
+    [
+     "The four squares, K 4 and Q 4 on each side respectively,",
+     "The four squares e4, d4, e5 and d5"
+    ]
+   ]
+  },
+  {
+   "begins": "Example 23.—In this position White's best line",
+   "ends": "This ends the second part.",
+   "title": "A win with two pawns against one, how to begin",
+   "level": "club",
+   "board": "Fig22 w",
+   "say": [
+    [
+     "Example 23.—In this position",
+     ""
+    ],
+    [
+     "where it stands at R 2",
+     "where it stands"
+    ],
+    [
+     "to get his King to K R 6,",
+     "to get his King in front of that Pawn,"
+    ]
+   ],
+   "verdict": "black"
+  },
+  {
+   "begins": "Example 24.—In the above position the way of obtaining",
+   "ends": "White will win.",
+   "title": "Breaking through with three pawns against three",
+   "level": "improver",
+   "board": "Fig25 w",
+   "say": [
+    [
+     "Example 24.—In the above position the",
+     "The"
+    ]
+   ]
+  },
+  {
+   "begins": "When two Pawns are free, or will be free",
+   "ends": "6. P - R 8 (Q), and wins.",
+   "title": "Counting which pawn queens first",
+   "level": "improver",
+   "board": "Fig26 w",
+   "say": [
+    [
+     "Example 25.—",
+     ""
+    ]
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "Example 27.—The above position shows to advantage",
+   "ends": "White wins by capturing Black's Knight Pawn.",
+   "title": "What the opposition is worth in a king ending",
+   "level": "club",
+   "board": "Fig30 w",
+   "say": [
+    [
+     "Example 27.—The above position",
+     "This position"
+    ]
+   ],
+   "bad": [
+    "Kd5"
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "White is a Pawn behind and apparently lost",
+   "ends": "always keep the opposition.",
+   "title": "Drawing a lost-looking king ending with the distant opposition",
+   "level": "club",
+   "board": "Fig31 w",
+   "say": [
+    [
+     "his own Pawn at B 3",
+     "his own Pawn"
+    ],
+    [
+     "when he can go back to Kt 3 as already shown",
+     "when he can go back again"
+    ]
+   ],
+   "bad": [
+    "Kf1"
+   ]
+  },
+  {
+   "begins": "It is the greatest weakness of the Bishop",
+   "ends": "moving his King close to the corner square.",
+   "title": "The wrong bishop: a rook's pawn that cannot win",
+   "level": "improver"
+  },
+  {
+   "begins": "It is generally thought by amateurs that the Knight",
+   "ends": "which the Knight is unable to return.",
+   "title": "Knight or bishop: what beginners get wrong",
+   "level": "everyone"
+  },
+  {
+   "begins": "The proper way, generally, in an ending, is to have your Pawns",
+   "ends": "modified to suit the exigencies of the position.",
+   "title": "Which colour squares your pawns belong on with a bishop",
+   "level": "club"
+  },
+  {
+   "begins": "The student should carefully consider these positions. I hope",
+   "ends": "Calculation by visualising the future positions is what will count.",
+   "title": "What to do in an ending of bishop against knight",
+   "level": "club"
+  },
+  {
+   "begins": "With a Knight and a Bishop the mate can only be given",
+   "ends": "The first part is now over; the Black King is in the white-squared corner.",
+   "title": "Checkmate with a bishop and a knight, part one: drive the king to the edge",
+   "level": "expert",
+   "board": "Fig43 w",
+   "say": [
+    [
+     "either at Q R 1 or K R 8",
+     "either at a1 or h8"
+    ],
+    [
+     "Example 39.—In this example",
+     "Here"
+    ]
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "The second and last part will consist in driving",
+   "ends": "by the combined action of the Knight and King.",
+   "title": "Checkmate with a bishop and a knight, part two: from the wrong corner to the right one",
+   "level": "expert",
+   "board": "Fig43 w",
+   "say": [
+    [
+     "from Q R 8 to Q R 1 or K R 8 in order to mate him. Q R 1 will be the quickest in this position",
+     "from a8 to a1 or h8 in order to mate him. a1 will be the quickest in this position"
+    ],
+    [
+     "to make for K R 1 with",
+     "to make for h1 with"
+    ]
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "Example 47.—The student should carefully",
+   "ends": "with an irresistible attack.",
+   "title": "The bishop sacrifice on h7",
+   "level": "club",
+   "board": "Fig52 w",
+   "say": [
+    [
+     "Example 47.—The student",
+     "The student"
+    ]
+   ],
+   "bad": [
+    "Kh6",
+    "Kg8"
+   ]
+  },
+  {
+   "begins": "We have so far given positions where the attacks were",
+   "ends": "the study of such positions is of great importance.",
+   "title": "Why winning one pawn can win the game",
+   "level": "improver"
+  },
+  {
+   "begins": "As the pieces are set on the board both sides have the same",
+   "ends": "which alone can give him the victory.",
+   "title": "What the initiative is and when to give it up",
+   "level": "club"
+  },
+  {
+   "begins": "In the first case the attack must be carried on with sufficient",
+   "ends": "since failure in such cases means disaster.",
+   "title": "When to attack the king",
+   "level": "improver"
+  },
+  {
+   "begins": "The student should note that in the examples given the attack",
+   "ends": "since in all such cases that means defeat.",
+   "title": "Attack the king with every piece",
+   "level": "improver"
+  },
+  {
+   "begins": "Failing an opportunity, in the second case, for direct attack",
+   "ends": "bring over the necessary forces for the defence.",
+   "title": "A threat is often stronger than carrying it out",
+   "level": "club"
+  },
+  {
+   "begins": "Very often in a game a master only plays to cut off",
+   "ends": "there will be one more piece on one side than on the other.",
+   "title": "Shutting a piece out of the game",
+   "level": "club"
+  },
+  {
+   "begins": "It is true that these are the most difficult positions",
+   "ends": "with the means at his disposal.",
+   "title": "Making a plan when nothing is happening",
+   "level": "club"
+  },
+  {
+   "begins": "Had I been a weak end-game player",
+   "ends": "while they held their titles.",
+   "title": "Why endings decide so many games",
+   "level": "everyone"
+  },
+  {
+   "begins": "I have previously stated, when speaking about general theory",
+   "ends": "sufficient forces to withstand the attack.",
+   "title": "Attack on one side, then switch to the other",
+   "level": "club"
+  },
+  {
+   "begins": "The proper course, as in the previous ending, is to bring the Rooks",
+   "ends": "create another weakness somewhere else.",
+   "title": "Rook endings: keep the enemy busy and make a second weakness",
+   "level": "club"
+  },
+  {
+   "begins": "This ending shows how easy it is to make weak moves",
+   "ends": "cannot afford to relax his attention even for one move.",
+   "title": "Even strong players relax too early",
+   "level": "everyone"
+  },
+  {
+   "begins": "The reader has probably realised by this time that endings of two Rooks",
+   "ends": "they are in reality extremely intricate.",
+   "title": "Rook endings are the most common endings",
+   "level": "improver"
+  },
+  {
+   "begins": "It is Black's move, and no doubt thinking that drawing",
+   "ends": "keep the opponent on the defensive.",
+   "title": "Do not just wait in an ending you want to draw",
+   "level": "club"
+  },
+  {
+   "begins": "It is in this analytical way that the student",
+   "ends": "explain the main point of each part.",
+   "title": "How to study an ending: cut it into steps",
+   "level": "improver"
+  },
+  {
+   "begins": "Furthermore, nobody can learn how to play well merely",
+   "ends": "the many things explained in the book.",
+   "title": "Books or practice: how to learn chess",
+   "level": "everyone"
+  }
+ ],
+ "edge-morphy": [
+  {
+   "begins": "The report in chess circles is, that the young Paul",
+   "ends": "a humbug and an impossibility.",
+   "title": "How Paul Morphy learned chess, and the story he denied himself",
+   "level": "everyone",
+   "say": [
+    [
+     "the young Paul learned",
+     "the young Paul Morphy learned"
+    ]
+   ]
+  },
+  {
+   "begins": "Paul's genius for Chess was, very properly",
+   "ends": "he lost two and drew one.",
+   "title": "Paul Morphy as a boy: school first, and Löwenthal beaten at twelve",
+   "level": "everyone",
+   "say": [
+    [
+     "Paul's genius",
+     "Paul Morphy's genius"
+    ],
+    [
+     "the Crescent City",
+     "New Orleans"
+    ]
+   ]
+  },
+  {
+   "begins": "I would say, by way of parenthesis, that such a being",
+   "ends": "they do not grow in the United States.",
+   "title": "What the American players of 1858 did for a living",
+   "level": "everyone",
+   "say": [
+    [
+     "I would say, by way of parenthesis, that such",
+     "Such"
+    ]
+   ]
+  },
+  {
+   "begins": "Everybody knows that the Café de la Régence and the Café Procope",
+   "ends": "for the purpose of playing at chess.",
+   "title": "Who played chess at the Café de la Régence in Paris",
+   "level": "everyone"
+  },
+  {
+   "begins": "The Café de la Régence opens at eight o'clock",
+   "ends": "continues until midnight.",
+   "title": "A day at the Café de la Régence, the chess café of Paris",
+   "level": "everyone"
+  },
+  {
+   "begins": "Some of my readers will remember the rebuke he gave Mr. Staunton",
+   "ends": "Mr. Staunton has lost one.\"",
+   "title": "Harrwitz, Staunton and the lost move",
+   "level": "everyone",
+   "say": [
+    [
+     "Some of my readers will remember the rebuke he gave Mr. Staunton, when playing his celebrated match with that gentleman.",
+     "Daniel Harrwitz once played a celebrated match with Howard Staunton."
+    ]
+   ]
+  },
+  {
+   "begins": "There is probably no man living who plays so much chess as Herr Harrwitz",
+   "ends": "the knight instead of the rook.",
+   "title": "Daniel Harrwitz, who lived for chess at the café",
+   "level": "everyone"
+  },
+  {
+   "begins": "The night before the commencement of the match, Morphy had been",
+   "ends": "interfered with his own play.",
+   "title": "Morphy stayed up late before his match with Harrwitz",
+   "level": "everyone",
+   "say": [
+    [
+     "commencement of the match,",
+     "commencement of his match with Harrwitz in Paris,"
+    ],
+    [
+     "impassibility",
+     "calm"
+    ]
+   ]
+  },
+  {
+   "begins": "Our hero passed that evening with some friends.",
+   "ends": "before the end of next week.\"",
+   "title": "Two late nights and two lost games: Morphy against Harrwitz",
+   "level": "everyone",
+   "say": [
+    [
+     "Our hero passed that evening",
+     "Paul Morphy, who had lost the first game of his match with Harrwitz, passed that evening"
+    ]
+   ]
+  },
+  {
+   "begins": "The result of the play with Harrwitz had shaken",
+   "ends": "out of bed after midnight, during the match.",
+   "title": "Rest for the brain: what Morphy's friend made him promise",
+   "level": "everyone",
+   "say": [
+    [
+     "But as we left",
+     "He had lost the first two games. But as we left"
+    ]
+   ]
+  },
+  {
+   "begins": "The third and fourth games Morphy scored in beautiful style.",
+   "ends": "what would be the result.",
+   "title": "Morphy at the board: a block of living marble",
+   "level": "everyone",
+   "say": [
+    [
+     "The third and fourth games Morphy",
+     "The third and fourth games of his match with Harrwitz Morphy"
+    ]
+   ]
+  },
+  {
+   "begins": "Awaiting the return of his antagonist, Paul Morphy announced",
+   "ends": "any one who chose to walk in.",
+   "title": "Morphy plays eight games blindfold and wants no money for it",
+   "level": "everyone"
+  },
+  {
+   "begins": "Next morning, Morphy actually awakened me at seven",
+   "ends": "follow the thread of his combinations.",
+   "title": "The morning after eight blindfold games, Morphy knew every move",
+   "level": "everyone",
+   "say": [
+    [
+     "Next morning, Morphy",
+     "The morning after he had played eight blindfold games at once, Morphy"
+    ]
+   ]
+  },
+  {
+   "begins": "H. R. H. the Duke of Brunswick is a thorough devotee",
+   "ends": "disputing with each other as to their next move.",
+   "title": "Chess at the opera: Morphy in the box of the Duke of Brunswick",
+   "level": "everyone",
+   "say": [
+    [
+     "devotee to Caïssa; we",
+     "devotee to chess; we"
+    ],
+    [
+     "wished chess at Pluto",
+     "wished chess at the devil"
+    ]
+   ]
+  },
+  {
+   "begins": "What wonderment he has caused with his omnipotent memory!",
+   "ends": "as fast as I could write them down.",
+   "title": "Morphy's memory for games",
+   "level": "everyone",
+   "say": [
+    [
+     "What wonderment he has caused with his",
+     "What wonderment Paul Morphy has caused with his"
+    ],
+    [
+     "to have the partie complete",
+     "to have the game complete"
+    ]
+   ]
+  },
+  {
+   "begins": "When I brought him the news that Anderssen had left Breslau",
+   "ends": "that shows the master.\"",
+   "title": "Morphy shows Anderssen's queen sacrifice against Dufresne",
+   "level": "everyone",
+   "say": [
+    [
+     "When I brought him the news",
+     "When I brought Morphy the news"
+    ]
+   ]
+  },
+  {
+   "begins": "On returning to the Régence, we found Harrwitz, who",
+   "ends": "there is but one Morphy in the world.\"",
+   "title": "Anderssen beats Harrwitz, and praises Morphy",
+   "level": "everyone",
+   "say": [
+    [
+     "On returning to the Régence, we found Harrwitz, who, by-the-bye, is a fellow-townsman of Anderssen, and they were at the same school together. The latter knew",
+     "In Paris Adolf Anderssen met Harrwitz, who is a fellow-townsman of his, and they were at the same school together. Anderssen knew"
+    ]
+   ]
+  },
+  {
+   "begins": "On Monday morning, I got Morphy out of bed",
+   "ends": "without nourishment.",
+   "title": "Morphy rises from his sickbed to play Anderssen",
+   "level": "everyone",
+   "say": [
+    [
+     "On Monday morning, I got",
+     "On the Monday when the match with Anderssen began, I got"
+    ],
+    [
+     "Our hero had",
+     "Morphy had"
+    ]
+   ]
+  },
+  {
+   "begins": "Morphy now scored the fifth, sixth, and seventh games",
+   "ends": "only lost two games and drawn two.",
+   "title": "Seventeen moves and seventy: how Morphy beat Anderssen in 1858",
+   "level": "everyone",
+   "say": [
+    [
+     "Morphy now scored",
+     "In his match with Anderssen, Morphy now scored"
+    ],
+    [
+     "The eleventh partie Morphy",
+     "The eleventh game Morphy"
+    ]
+   ]
+  },
+  {
+   "begins": "Immediately after each day's play, Herr Anderssen",
+   "ends": "from him.\"",
+   "title": "What Anderssen said about Morphy after losing to him",
+   "level": "everyone",
+   "say": [
+    [
+     "(Tell that to Mr. Morphy,) ",
+     "(Tell that to Mr. Morphy) "
+    ],
+    [
+     "Immediately after each day's play,",
+     "Immediately after each day's play in their match,"
+    ]
+   ]
+  },
+  {
+   "begins": "I have never seen a nobler-hearted gentleman than Herr Anderssen.",
+   "ends": "admiration of the young American.",
+   "title": "Adolf Anderssen, a good loser",
+   "level": "everyone"
+  },
+  {
+   "begins": "One night, after the day's battle was over, Morphy and I",
+   "ends": "receive him with enthusiasm.",
+   "title": "A Russian prince comes to see Morphy",
+   "level": "everyone",
+   "say": [
+    [
+     "our hero",
+     "Morphy"
+    ]
+   ]
+  }
+ ],
+ "lasker-common-sense": [
+  {
+   "begins": "By some ardent enthusiasts Chess",
+   "ends": "undivided sway.",
+   "title": "Is chess a science, an art or a fight? Emanuel Lasker's answer",
+   "level": "everyone",
+   "say": []
+  },
+  {
+   "begins": "I therefore would advise the student",
+   "ends": "in the matter of proofs.",
+   "title": "How to read a chess book: study it and doubt it",
+   "level": "improver",
+   "say": [
+    [
+     "ihQ matter",
+     "the matter"
+    ],
+    [
+     "I therefore would advise the student not to attempt to read",
+     "I would advise the student of a chess book not to attempt to read"
+    ],
+    [
+     "sink some work into it. The rules deduced are, I believe, very plausible.",
+     "sink some work into it. The rules may look very plausible."
+    ]
+   ]
+  },
+  {
+   "begins": "The requisites in Chess are a board",
+   "ends": "the battle would be finished.",
+   "title": "The opening is calling up an army",
+   "level": "beginner",
+   "say": [
+    [
+     "gratifying^",
+     "gratifying"
+    ],
+    [
+     ", as we shall see later on",
+     ""
+    ]
+   ]
+  },
+  {
+   "begins": "1. P-K4 P-K4:",
+   "ends": "7. Kt-Q 5 checkmate",
+   "title": "A lost move and a pinned knight: mate in seven moves",
+   "level": "improver",
+   "say": [
+    [
+     "K4:",
+     "K4"
+    ],
+    [
+     "bring out his QKt to B3",
+     "bring out his queen's knight"
+    ],
+    [
+     "^B-Kt5",
+     "B-Kt5"
+    ],
+    [
+     "Kt X P B X Q",
+     "KtxP BxQ"
+    ],
+    [
+     "BxPch",
+     "BxP ch"
+    ],
+    [
+     "Q 5 checkmate",
+     "Q5 mate"
+    ]
+   ],
+   "board": "start",
+   "since": "1. P-K4 P-K4:",
+   "bad": [
+    "Bg4",
+    "Bxd1"
+   ],
+   "verdict": "white"
+  },
+  {
+   "begins": "1. P-K4 P-K4\n2. Kt-KB3 Kt-KB3",
+   "ends": "8. K-K2 B-Kt5 checkmate",
+   "title": "The trap in the Stafford Gambit, which is not quite sound: mate in eight moves",
+   "level": "improver",
+   "say": [
+    [
+     "KtxKt\nQPxKt\nP-Q3\nB-QB4\nB-Kt5\n",
+     "4. KtxKt QPxKt\n5. P-Q3 B-QB4\n6. B-Kt5\n"
+    ],
+    [
+     "6 KtxP\n",
+     "6... KtxP\n"
+    ],
+    [
+     "BxQ • BxPch",
+     "BxQ BxP ch"
+    ],
+    [
+     "Kt5 checkmate",
+     "Kt5 mate"
+    ],
+    [
+     "he ought to guard against the threatened Kt-Kt5 with B-K2.",
+     "he ought to have guarded himself first."
+    ]
+   ],
+   "board": "start",
+   "since": "1. P-K4 P-K4\n2. Kt-KB3 Kt-KB3",
+   "bad": [
+    "Nc6",
+    "Bg5"
+   ],
+   "verdict": "black"
+  },
+  {
+   "begins": "The process of making pieces in chess do",
+   "ends": "this definition will always apply.",
+   "title": "What an attack is: taking obstacles out of the way",
+   "level": "improver",
+   "say": []
+  },
+  {
+   "begins": "The Chess world went about the task",
+   "ends": "to resignation.",
+   "title": "Why nobody has found a win from the first move",
+   "level": "everyone",
+   "say": [
+    [
+     "The Chess world went about the task thus voluntarily undertaken, and attempted to solve the problem involved by the humanly most direct method; it",
+     "The Chess world attempted to solve the problem of how to win by the most direct method; it"
+    ],
+    [
+     "discpveries",
+     "discoveries"
+    ],
+    [
+     "sufiicient",
+     "sufficient"
+    ],
+    [
+     "viz.,",
+     "namely"
+    ]
+   ]
+  },
+  {
+   "begins": "If anything that is subject to the possibility",
+   "ends": "half decided in our favor.",
+   "title": "What is a weakness and what is a strong point?",
+   "level": "club",
+   "say": [
+    [
+     "howe\\er",
+     "however"
+    ],
+    [
+     "Pawns. Knights",
+     "Pawns, Knights"
+    ]
+   ]
+  },
+  {
+   "begins": "Obstructions in Chess are pieces of",
+   "ends": "the exchange of that piece.",
+   "title": "When your own pawn stands in your way",
+   "level": "club",
+   "say": []
+  },
+  {
+   "begins": "The ultimate object of every attack in Chess is given",
+   "ends": "against your opponent's assaults.",
+   "title": "Why mate is hard: nine squares have to be covered",
+   "level": "improver",
+   "say": [
+    [
+     "given beforehand — it",
+     "given beforehand: it"
+    ],
+    [
+     "l3y",
+     "by"
+    ]
+   ]
+  },
+  {
+   "begins": "What kind of move is required is determined",
+   "ends": "therefore subject to direct analysis.",
+   "title": "When to attack fast",
+   "level": "club",
+   "say": [
+    [
+     " (think of Morphy's Pawn sacrifices for that purpose)",
+     ""
+    ]
+   ]
+  },
+  {
+   "begins": "When your superiority is not clearly defined",
+   "ends": "often underrated.",
+   "title": "When to attack slowly",
+   "level": "club",
+   "say": [
+    [
+     "defence Then \\.\\\\q plan",
+     "defence. Then the plan"
+    ],
+    [
+     " (compare the 3d, 4th, 5th and 6th game given in these lectures)",
+     ""
+    ],
+    [
+     "the **pace\"",
+     "the pace"
+    ]
+   ]
+  },
+  {
+   "begins": "(i.) Don't attack unless",
+   "ends": "on the side where you attack.",
+   "title": "Two rules for an attack",
+   "level": "club",
+   "say": [
+    [
+     "(i.) ",
+     "1. "
+    ],
+    [
+     "(ii.) ",
+     "2. "
+    ],
+    [
+     "Corollary: If you do the re-action",
+     "If you do, the reaction"
+    ],
+    [
+     "Corollary: Try",
+     "Also: try"
+    ]
+   ]
+  },
+  {
+   "begins": "If the attack is the process through which",
+   "ends": "you have to act very differently.",
+   "title": "Defending an equal position: ignore the preparations and strike back",
+   "level": "club"
+  },
+  {
+   "begins": "Every position will comprise points",
+   "ends": "for the purposes of his attack.",
+   "title": "How to defend when you are under a real attack",
+   "level": "club",
+   "say": [
+    [
+     "Every position",
+     "When you are really under attack, common sense tells how to proceed. Every position"
+    ],
+    [
+     "the KRP and KKtP after Castling, or against a Kt at B3, etc.",
+     "the h-pawn and g-pawn after Castling, or against a Kt on f3 or f6."
+    ],
+    [
+     "vacuate",
+     "vacate"
+    ]
+   ]
+  },
+  {
+   "begins": "The object of your opponent's attack is, generally",
+   "ends": "at his disposal — on them.",
+   "title": "Do not weaken your own king out of fear",
+   "level": "improver",
+   "say": [
+    [
+     "of a Kt or Bishop to Kt5, they advance the RP to R3,",
+     "of a Kt or Bishop to g5 or g4, they advance the h-pawn one square,"
+    ],
+    [
+     "the KKt Pawn to Kt3, to drive a Kt away posted at KB4, which, howeve: well",
+     "the g-pawn one square, to drive away a Kt posted on f4 or f5, which, however well"
+    ],
+    [
+     " — well, call it, taken altogether, some of the ''power\" at his disposal — on them.",
+     " on them."
+    ]
+   ]
+  },
+  {
+   "begins": "When both parties through the struggles of the middle game",
+   "ends": "in your hands.",
+   "title": "What changes when the endgame begins: the king comes out",
+   "level": "improver",
+   "say": [
+    [
+     "difftring",
+     "differing"
+    ],
+    [
+     "on the part your",
+     "on the part of your"
+    ],
+    [
+     "becoii.es",
+     "becomes"
+    ]
+   ]
+  },
+  {
+   "begins": "The first is based on the greater facility",
+   "ends": "in some other quarter.",
+   "title": "A passed pawn ties the enemy down: use it to attack elsewhere",
+   "level": "club",
+   "say": [
+    [
+     "The first is based on the greater facility acquired",
+     "The first new thing in the end game is the greater facility"
+    ],
+    [
+     "3^our",
+     "your"
+    ],
+    [
+     "p:)ints",
+     "points"
+    ],
+    [
+     "poinls",
+     "points"
+    ]
+   ]
+  },
+  {
+   "begins": "When attack and defence in the very latest",
+   "ends": "arrived for executing them.",
+   "title": "When having to move loses: zugzwang, as Emanuel Lasker explained it",
+   "level": "club",
+   "say": [
+    [
+     "games,\nBlack.\nWhite.\nand",
+     "games, and"
+    ],
+    [
+     "the principle of exhaustion",
+     "the principle of exhaustion, today called zugzwang"
+    ],
+    [
+     "i ot",
+     "not"
+    ]
+   ]
+  },
+  {
+   "begins": "The best way to stop an adverse passed Pawn",
+   "ends": "a portion of the board.",
+   "title": "Rook against passed pawns: stand behind them",
+   "level": "improver",
+   "say": []
+  },
+  {
+   "begins": "This Bishop is very much less fit",
+   "ends": "opposite is the case.",
+   "title": "What the bishop can do in an endgame",
+   "level": "improver",
+   "say": [
+    [
+     "This Bishop is",
+     "In the end game the Bishop is"
+    ],
+    [
+     "( 2 )",
+     "(2)"
+    ]
+   ]
+  },
+  {
+   "begins": "His great power is that he cannot be obstructed.",
+   "ends": "very much lose in value.",
+   "title": "What the knight can do in an endgame",
+   "level": "improver",
+   "say": [
+    [
+     "His great power is that he",
+     "The great power of the Knight is that he"
+    ],
+    [
+     "he may be obliged to take five moves to cross the board from one point to another (for instance, the two diagonally opposite corner points)",
+     "he may be obliged to take six moves to cross the board from one corner to the opposite one"
+    ]
+   ]
+  },
+  {
+   "begins": "To refer to the oft mooted question",
+   "ends": "a Bishop and a Kt.",
+   "title": "Which is stronger, the bishop or the knight?",
+   "level": "improver",
+   "say": [
+    [
+     "To refer to the oft mooted question, ' ' Which piece is stronger, the Bishop or the Knight?\" it is clear that the",
+     "Which piece is stronger, the Bishop or the Knight? The"
+    ]
+   ]
+  }
+ ],
+ "penn-maxims": [
+  {
+   "begins": "Do not be alarmed about the state",
+   "ends": "the games which they win.",
+   "title": "Headaches and the memory of chess players",
+   "level": "everyone"
+  },
+  {
+   "begins": "Almost every moderate player thinks himself",
+   "ends": "he should have avoided.",
+   "title": "The spectator who knows where you went wrong",
+   "level": "everyone"
+  },
+  {
+   "begins": "Remember the Italian proverb",
+   "ends": "brilliant of losing.",
+   "title": "Look for a better move, and keep a small advantage",
+   "level": "beginner"
+  },
+  {
+   "begins": "Some players have by study acquired mechanically",
+   "ends": "a truly good player.",
+   "title": "Players who know the opening and players who know the ending",
+   "level": "improver"
+  },
+  {
+   "begins": "Almost all good players (and some others)",
+   "ends": "to make the attempt.",
+   "title": "Why players think they are better than they are",
+   "level": "everyone"
+  },
+  {
+   "begins": "Although no degree of instruction derived",
+   "ends": "as Ercole del Rio, Ponziani, Philidor, Sarratt, and Lewis.",
+   "title": "Books or practice?",
+   "level": "improver"
+  },
+  {
+   "begins": "A theoretical amateur, with much real genius",
+   "ends": "is not so at present.",
+   "title": "Why a gifted beginner loses to an old club player",
+   "level": "improver"
+  },
+  {
+   "begins": "You will never improve by playing only with players",
+   "ends": "as your strength increases.",
+   "title": "Play people who beat you",
+   "level": "improver"
+  },
+  {
+   "begins": "When you hear of a man from the country",
+   "ends": "having never been beaten.",
+   "title": "The player from the country whom nobody has beaten",
+   "level": "everyone"
+  },
+  {
+   "begins": "The temper of the student cannot fail",
+   "ends": "giving CHECK-MATE.",
+   "title": "What chess does for your temper",
+   "level": "everyone",
+   "say": [
+    [
+     "The temper of the student",
+     "The temper of the student of chess"
+    ],
+    [
+     "CHECK-MATE",
+     "checkmate"
+    ]
+   ]
+  },
+  {
+   "begins": "A person sometimes tells you that he played the other day",
+   "ends": "all that he undertook to do.",
+   "title": "\"I nearly beat a master\"",
+   "level": "everyone",
+   "say": [
+    [
+     "played the other day, for the first time, with Mr. Such-a-one, (a very celebrated player,) who",
+     "played the other day, for the first time, with a very celebrated player, who"
+    ]
+   ]
+  },
+  {
+   "begins": "Amongst good players, it is considered",
+   "ends": "begin another game.",
+   "title": "Taking moves back, as people did it in 1842",
+   "level": "everyone"
+  }
+ ],
+ "bird-reminiscences": [
+  {
+   "begins": "Simpson's Divan was naturally the first resort",
+   "ends": "any inanimate object.",
+   "title": "Paul Morphy finds the chess rooms of London \"very nice\"",
+   "level": "everyone"
+  },
+  {
+   "begins": "When Bird first visited Simpson's",
+   "ends": "less likely to crack.",
+   "title": "Henry Bird and the big mirror at Simpson's",
+   "level": "everyone",
+   "say": [
+    [
+     "Simpson's and",
+     "Simpson's, the chess rooms in London, and"
+    ]
+   ]
+  },
+  {
+   "begins": "The temperaments of chess players vary",
+   "ends": "drive a Gossip to despair.",
+   "title": "Which old masters could not bear noise",
+   "level": "everyone"
+  },
+  {
+   "begins": "It is best to understand that the stake",
+   "ends": "to part with more.",
+   "title": "A shilling a game: twenty lost games and one coin",
+   "level": "everyone",
+   "say": [
+    [
+     "It is best",
+     "In the chess rooms of London it is best"
+    ]
+   ]
+  },
+  {
+   "begins": "Some players are very slow, hence",
+   "ends": "sat upon the body.",
+   "title": "Nicknames of the chess players in old London",
+   "level": "everyone",
+   "say": [
+    [
+     "I was \"The enemy",
+     "I, Henry Bird, was \"The enemy"
+    ]
+   ]
+  },
+  {
+   "begins": "Some games in matches between Staunton and Williams",
+   "ends": "still approve of.",
+   "title": "Two hours for three moves: how the chess clock came in",
+   "level": "everyone"
+  },
+  {
+   "begins": "At Purssell's, people used to eat chops",
+   "ends": "is not a valid plea.",
+   "title": "Chops, cigars and chess",
+   "level": "everyone",
+   "say": [
+    [
+     "At Purssell's,",
+     "At Purssell's, a chess room in London,"
+    ]
+   ]
+  },
+  {
+   "begins": "Such a one noticing that no money",
+   "ends": "filthy looker on.'\"",
+   "title": "What a master said to a talkative spectator",
+   "level": "everyone",
+   "say": [
+    [
+     "Such a one noticing",
+     "A talkative spectator, noticing"
+    ]
+   ]
+  },
+  {
+   "begins": "After about three months looking on at chess play in 1844",
+   "ends": "could be found at Goodes, Ludgate Hill, and Simpson's in the Strand.",
+   "title": "How Henry Bird began: a queen ahead against the champion of a coffee house",
+   "level": "everyone",
+   "say": [
+    [
+     "After about",
+     "Bird tells how he began. After about"
+    ]
+   ]
+  }
+ ],
+ "wiki-philidor": [
+  {
+   "begins": "Philidor joined the royal choir of Louis XV",
+   "ends": "Philidor's interest in chess.",
+   "title": "Philidor, the choirboy who learned chess waiting for the king",
+   "level": "everyone",
+   "say": [
+    [
+     "Philidor joined",
+     "François-André Danican Philidor joined"
+    ]
+   ]
+  },
+  {
+   "begins": "Philidor started playing regularly about 1740",
+   "ends": "equalled and then surpassed him.",
+   "title": "How Philidor overtook his teacher Legall in three years",
+   "level": "everyone"
+  },
+  {
+   "begins": "In England, Philidor astounded his peers",
+   "ends": "in London in 1793.",
+   "title": "Philidor plays three games blindfold, with sworn witnesses",
+   "level": "everyone",
+   "say": [
+    [
+     "Presently, three",
+     "Today three"
+    ]
+   ]
+  },
+  {
+   "begins": "In December 1792, however, when he was 65",
+   "ends": "King's family service.",
+   "title": "Philidor flees the French Revolution",
+   "level": "everyone",
+   "say": [
+    [
+     "In December 1792, however,",
+     "In December 1792,"
+    ]
+   ]
+  },
+  {
+   "begins": "In 1749, Philidor published his famous book",
+   "ends": "\"The pawns are the soul of chess.\"",
+   "title": "\"The pawns are the soul of chess\": Philidor's book of 1749",
+   "level": "everyone"
+  }
+ ],
+ "wiki-greco": [
+  {
+   "begins": "Greco is said to have travelled to Paris",
+   "ends": "had been the usual manner.",
+   "title": "Greco, who travelled Europe for chess and was robbed on the way",
+   "level": "everyone",
+   "say": [
+    [
+     "Greco is said",
+     "Around 1620 the Italian Gioachino Greco is said"
+    ],
+    [
+     ", although this visit is conspicuously unattested by existing manuscripts",
+     ", although no manuscript proves it"
+    ]
+   ]
+  },
+  {
+   "begins": "Not one to remain in one place for long",
+   "ends": "given to the Jesuits.",
+   "title": "The last journey of Gioachino Greco",
+   "level": "everyone"
+  }
+ ],
+ "wiki-ruy-lopez": [
+  {
+   "begins": "López was the strongest player in Spain for nearly",
+   "ends": "blindfold chess.",
+   "title": "Ruy López, the priest who won a golden chain at chess",
+   "level": "everyone",
+   "say": [
+    [
+     "López was the",
+     "Ruy López de Segura, the priest after whom the opening is named, was the"
+    ]
+   ]
+  }
+ ],
+ "wiki-anderssen": [
+  {
+   "begins": "He graduated from the public gymnasium",
+   "ends": "passion was playing chess.",
+   "title": "Adolf Anderssen, a teacher of mathematics who beat the world",
+   "level": "everyone",
+   "say": [
+    [
+     "He graduated",
+     "Adolf Anderssen graduated"
+    ]
+   ]
+  },
+  {
+   "begins": "In 1848, Anderssen drew a match with the professional",
+   "ends": "accepted this generous offer.",
+   "title": "Staunton pays the journey of the man who then won his tournament",
+   "level": "everyone"
+  },
+  {
+   "begins": "Anderssen's preparations for the 1851 London",
+   "ends": "considered in any way unethical.",
+   "title": "How Anderssen prepared for London 1851 and won it",
+   "level": "everyone"
+  },
+  {
+   "begins": "Although Anderssen knew as well as anyone how to attack",
+   "ends": "strongest active player.",
+   "title": "Why Morphy beat Anderssen: when to attack, not how",
+   "level": "everyone"
+  },
+  {
+   "begins": "At the same time, Anderssen, after losing the match",
+   "ends": "finest chess of his career.",
+   "title": "Anderssen played his best chess after fifty",
+   "level": "everyone",
+   "say": [
+    [
+     "At the same time, Anderssen, after losing",
+     "Anderssen, after losing"
+    ]
+   ]
+  },
+  {
+   "begins": "Although Anderssen is regarded as a member of the",
+   "ends": "Makogonov's rule\".",
+   "title": "Move your worst piece: Anderssen's advice",
+   "level": "improver",
+   "say": []
+  }
+ ],
+ "wiki-staunton": [
+  {
+   "begins": "In 1836, Staunton came to London",
+   "ends": "given him rook odds.",
+   "title": "Howard Staunton began late",
+   "level": "everyone",
+   "say": [
+    [
+     "In 1836, Staunton",
+     "In 1836, Howard Staunton"
+    ]
+   ]
+  },
+  {
+   "begins": "In 1849, Nathaniel Cooke registered",
+   "ends": "amateur chess players ever since.",
+   "title": "Why the usual chess pieces are called Staunton pieces",
+   "level": "everyone"
+  }
+ ],
+ "wiki-labourdonnais": [
+  {
+   "begins": "La Bourdonnais was forced to earn his living",
+   "ends": "Alexander McDonnell in 1834.",
+   "title": "La Bourdonnais, who lost his fortune and lived by chess",
+   "level": "everyone"
+  },
+  {
+   "begins": "He died penniless in London",
+   "ends": "Kensal Green Cemetery.",
+   "title": "The end of La Bourdonnais, and who lies next to him",
+   "level": "everyone",
+   "say": [
+    [
+     "He died",
+     "La Bourdonnais died"
+    ]
+   ]
+  }
+ ],
+ "wiki-blackburne": [
+  {
+   "begins": "He learned how to play draughts as a child",
+   "ends": "who taught him endgame theory).",
+   "title": "Blackburne learned chess at seventeen",
+   "level": "everyone",
+   "say": [
+    [
+     "He learned how",
+     "Joseph Henry Blackburne learned how"
+    ],
+    [
+     "switched to playing chess:",
+     "switched to playing chess."
+    ]
+   ]
+  },
+  {
+   "begins": "After losing his job and discovering",
+   "ends": "a fellow passenger on the ship.",
+   "title": "Blackburne, the blindfold showman, comes to Australia",
+   "level": "everyone"
+  },
+  {
+   "begins": "Blackburne is an icon of Romantic chess",
+   "ends": "many brilliancy prizes.",
+   "title": "Why Blackburne was called the Black Death",
+   "level": "everyone"
+  },
+  {
+   "begins": "In 1914, at the age of 72",
+   "ends": "giving simultaneous exhibitions.",
+   "title": "Blackburne at 72 beats Nimzowitsch",
+   "level": "everyone"
+  }
+ ],
+ "wiki-pillsbury": [
+  {
+   "begins": "The Brooklyn chess club sponsored",
+   "ends": "Dawid Janowski.",
+   "title": "Pillsbury, 22 years old, wins Hastings 1895",
+   "level": "everyone",
+   "say": [
+    [
+     "sponsored his journey",
+     "sponsored Harry Nelson Pillsbury's journey"
+    ]
+   ]
+  },
+  {
+   "begins": "Although he was in the lead after the first half",
+   "ends": "championship match against Lasker.",
+   "title": "Pillsbury in St. Petersburg: a lead lost to illness",
+   "level": "everyone",
+   "say": [
+    [
+     "Although he was in the lead after the first half of the tournament",
+     "Harry Nelson Pillsbury was ill when he played at St. Petersburg in 1895. Although he was in the lead after the first half of the tournament"
+    ]
+   ]
+  },
+  {
+   "begins": "Pillsbury was a very strong blindfold",
+   "ends": "yet Pillsbury scored +3−7=11.",
+   "title": "Pillsbury: chess, checkers and whist at the same time",
+   "level": "everyone",
+   "say": [
+    [
+     "yet Pillsbury scored +3−7=11.",
+     "yet Pillsbury won three, lost seven and drew eleven."
+    ]
+   ]
+  }
+ ],
+ "wiki-zukertort": [
+  {
+   "begins": "Zukertort is widely suspected",
+   "ends": "of the chess magazine.\"",
+   "title": "Zukertort, soldier, swordsman and teller of tall stories",
+   "level": "everyone"
+  },
+  {
+   "begins": "Zukertort learned to play chess in Breslau",
+   "ends": "strongest players in Germany.",
+   "title": "Zukertort lost every game, bought a book and beat Anderssen",
+   "level": "everyone"
+  },
+  {
+   "begins": "Poor health and lack of physical stamina",
+   "ends": "outmaneuvered him fairly simply.",
+   "title": "Why Zukertort lost to Steinitz",
+   "level": "everyone",
+   "say": [
+    [
+     "aside from the tournaments mentioned above, in the 1883",
+     "in the 1883"
+    ]
+   ]
+  }
+ ],
+ "wiki-tarrasch": [
+  {
+   "begins": "A medical doctor by profession",
+   "ends": "Leipzig 1894.",
+   "title": "Tarrasch, a doctor with no time for a world championship",
+   "level": "everyone",
+   "say": [
+    [
+     " (+3−0=1)",
+     ""
+    ],
+    [
+     "Mikhail Chigorin (+9−9=4) after",
+     "Mikhail Chigorin after"
+    ]
+   ]
+  },
+  {
+   "begins": "By the time Lasker finally agreed",
+   "ends": "in their match +8−3=5.",
+   "title": "\"Check and mate\": Tarrasch greets Lasker",
+   "level": "everyone",
+   "say": [
+    [
+     "match +8−3=5.",
+     "match, with eight wins, three losses and five draws."
+    ]
+   ]
+  },
+  {
+   "begins": "Tarrasch was a very influential chess writer",
+   "ends": "\"had the germ of defeat.\"",
+   "title": "What Tarrasch taught: free pieces, no cramped positions",
+   "level": "improver"
+  },
+  {
+   "begins": "Tarrasch formulated a very important rule",
+   "ends": "impede their advance.",
+   "title": "The Tarrasch rule: rooks belong behind passed pawns",
+   "level": "improver"
+  }
+ ],
+ "wiki-rubinstein": [
+  {
+   "begins": "He was the youngest of 12 children",
+   "ends": "entirely to chess.",
+   "title": "Akiba Rubinstein was to be a rabbi",
+   "level": "everyone",
+   "say": [
+    [
+     "He was the youngest",
+     "Akiba Rubinstein was the youngest"
+    ]
+   ]
+  },
+  {
+   "begins": "In the pre-FIDE era",
+   "ends": "outbreak of World War I.",
+   "title": "The match Rubinstein never got",
+   "level": "everyone"
+  },
+  {
+   "begins": "Rubinstein came in fourth place in the London 1922",
+   "ends": "prize money he had won.",
+   "title": "Rubinstein wins in Vienna and loses the prize at the border",
+   "level": "everyone"
+  },
+  {
+   "begins": "He was one of the earliest chess players to take",
+   "ends": "master of rook endgames.",
+   "title": "Rubinstein chose openings with the endgame in mind",
+   "level": "club",
+   "say": [
+    [
+     "He was one",
+     "Akiba Rubinstein was one"
+    ]
+   ]
+  }
+ ],
+ "wiki-marshall": [
+  {
+   "begins": "In 1909, he agreed to play a match",
+   "ends": "won the tournament.",
+   "title": "Marshall loses to young Capablanca and then helps him",
+   "level": "everyone",
+   "say": [
+    [
+     "In 1909, he agreed",
+     "In 1909, Frank Marshall, the best player of America, agreed"
+    ]
+   ]
+  },
+  {
+   "begins": "In 1922, Marshall played 155 games",
+   "ends": "154 of the 155 games.",
+   "title": "Marshall plays 155 games at once and remembers 154",
+   "level": "everyone"
+  },
+  {
+   "begins": "Marshall was best known for his great tactical skill.",
+   "ends": "his endgame skill.",
+   "title": "The Marshall swindle: lost games turned round",
+   "level": "everyone"
+  },
+  {
+   "begins": "In the 1930s, Marshall captained",
+   "ends": "do not win matches.",
+   "title": "Draws do not win matches: Marshall as a captain",
+   "level": "everyone"
+  }
+ ],
+ "wiki-schlechter": [
+  {
+   "begins": "In 1910, Schlechter played a match against",
+   "ends": "retained the title.",
+   "title": "Schlechter, one game away from the world title",
+   "level": "everyone"
+  },
+  {
+   "begins": "Schlechter would commonly offer",
+   "ends": "Oldřich Duras.",
+   "title": "The kindest master: Carl Schlechter",
+   "level": "everyone",
+   "say": [
+    [
+     "Schlechter would",
+     "Carl Schlechter, one of the best players around 1910, would"
+    ]
+   ]
+  }
+ ],
+ "wiki-sultan-khan": [
+  {
+   "begins": "In the spring of 1929, Sir Umar took him",
+   "ends": "India with Sir Umar.",
+   "title": "Sultan Khan comes last in spring and is British champion in summer",
+   "level": "everyone",
+   "say": [
+    [
+     "Sir Umar took him to London",
+     "Sir Umar Hayat Khan took Sultan Khan to London"
+    ]
+   ]
+  },
+  {
+   "begins": "Miss Fatima, also a servant",
+   "ends": "more useful with their lives.",
+   "title": "Why Sultan Khan was glad to go home",
+   "level": "everyone"
+  }
+ ],
+ "wiki-menchik": [
+  {
+   "begins": "Master-level players who lost to Menchik",
+   "ends": "midway through the tournament.",
+   "title": "The Vera Menchik Club: men who lost to her",
+   "level": "everyone",
+   "say": [
+    [
+     "lost to Menchik were",
+     "lost to Vera Menchik were"
+    ]
+   ]
+  },
+  {
+   "begins": "Menchik was killed on 26 June 1944",
+   "ends": "basement of their home.",
+   "title": "How Vera Menchik died",
+   "level": "everyone",
+   "say": [
+    [
+     "Menchik was killed",
+     "Vera Menchik, the first women's world champion, was killed"
+    ]
+   ]
+  }
+ ],
+ "wiki-bronstein": [
+  {
+   "begins": "Bronstein is widely considered to be one of the greatest",
+   "ends": "remaining 14 games were drawn.",
+   "title": "Bronstein ties a world championship match and gets nothing",
+   "level": "everyone",
+   "say": [
+    [
+     "Bronstein is widely",
+     "David Bronstein is widely"
+    ],
+    [
+     "Each player won five games",
+     "With a tie the champion kept his title. Each player won five games"
+    ]
+   ]
+  },
+  {
+   "begins": "Botvinnik wrote that Bronstein's failure",
+   "ends": "adjourned at move 40.",
+   "title": "Why Bronstein did not beat Botvinnik: the endgames",
+   "level": "club"
+  },
+  {
+   "begins": "Bronstein was a chess visionary.",
+   "ends": "achieving good results.",
+   "title": "Who thought of extra seconds for each move? David Bronstein",
+   "level": "everyone"
+  },
+  {
+   "begins": "Bronstein refused to sign a group letter",
+   "ends": "more than a year.",
+   "title": "Bronstein refuses to sign against Korchnoi",
+   "level": "everyone"
+  }
+ ],
+ "wiki-korchnoi": [
+  {
+   "begins": "At the end of the tournament, Korchnoi asked Miles",
+   "ends": "Igor behind.",
+   "title": "Korchnoi asks how to spell \"political asylum\"",
+   "level": "everyone",
+   "say": [
+    [
+     "At the end of the tournament, Korchnoi asked Miles",
+     "At the end of a tournament in Amsterdam in 1976, Viktor Korchnoi asked the English grandmaster Tony Miles"
+    ]
+   ]
+  },
+  {
+   "begins": "There was enormous controversy off the board",
+   "ends": "taken seriously at the time.",
+   "title": "The yogurt, the mirror glasses and the chair: Karpov against Korchnoi 1978",
+   "level": "everyone",
+   "say": [
+    [
+     "There was enormous",
+     "At the world championship match of 1978 in Baguio, between Anatoly Karpov and Viktor Korchnoi, there was enormous"
+    ]
+   ]
+  },
+  {
+   "begins": "The match would go to the first player to win six games",
+   "ends": "6–5 with 21 draws.",
+   "title": "Korchnoi comes back from 2-5 to 5-5",
+   "level": "everyone",
+   "say": [
+    [
+     "The match would go",
+     "The world championship match of 1978 between Karpov and Korchnoi would go"
+    ]
+   ]
+  },
+  {
+   "begins": "At times Korchnoi displayed his temper",
+   "ends": "until Christiansen arrived.",
+   "title": "Korchnoi's temper, and his good manners",
+   "level": "everyone"
+  }
+ ],
+ "wiki-keres": [
+  {
+   "begins": "In 1938, he tied with Fine",
+   "ends": "to an end.",
+   "title": "Paul Keres and the match that the war took away",
+   "level": "everyone",
+   "say": [
+    [
+     "In 1938, he tied",
+     "In 1938, Paul Keres tied"
+    ]
+   ]
+  }
+ ],
+ "wiki-reti": [
+  {
+   "begins": "The Réti Opening",
+   "ends": "becoming world champion.",
+   "title": "Réti ends Capablanca's eight years without a loss",
+   "level": "everyone",
+   "say": [
+    [
+     "The Réti Opening (1.Nf3 d5 2.c4) is named after him.",
+     "The Réti Opening is named after Richard Réti."
+    ]
+   ]
+  },
+  {
+   "begins": "One of the top players in the world during the 1910s",
+   "ends": "Aron Nimzowitsch and others.",
+   "title": "Richard Réti changes his style after the war",
+   "level": "everyone",
+   "say": [
+    [
+     "One of the top players in the world during the 1910s and 1920s, he began",
+     "One of the top players in the world during the 1910s and 1920s, Richard Réti began"
+    ],
+    [
+     " (1.e4 e5 2.f4)",
+     ""
+    ]
+   ]
+  }
+ ],
+ "wiki-blindfold": [
+  {
+   "begins": "Later, Miguel Najdorf broke that record",
+   "ends": "2 losses.",
+   "title": "Najdorf plays 40 games blindfold so that his family hears he is alive",
+   "level": "everyone",
+   "say": [
+    [
+     "Later, Miguel",
+     "The grandmaster Miguel"
+    ],
+    [
+     "broke that record twice",
+     "broke the world record for blindfold chess twice"
+    ],
+    [
+     "3 losses. and was",
+     "3 losses, and it was"
+    ]
+   ]
+  },
+  {
+   "begins": "Lang improved the world record a year later",
+   "ends": "6 losses.",
+   "title": "The blindfold record: 48 games on an exercise bike",
+   "level": "everyone",
+   "say": [
+    [
+     "Lang improved the world record a year later in November 2011 once again in Sontheim by playing",
+     "In November 2011 Marc Lang set the world record for blindfold chess in Sontheim, Germany, by playing"
+    ]
+   ]
+  },
+  {
+   "begins": "While blindfold chess has been recommended",
+   "ends": "time controls are used.",
+   "title": "Is blindfold chess bad for you?",
+   "level": "everyone"
+  },
+  {
+   "begins": "Given that it seems to require",
+   "ends": "in the mind's eye.",
+   "title": "What lets people play without seeing the board",
+   "level": "improver",
+   "say": [
+    [
+     "Given that it seems",
+     "Given that blindfold chess seems"
+    ],
+    [
+     "this form of chess has",
+     "it has"
+    ]
+   ]
+  }
+ ],
+ "wiki-turk": [
+  {
+   "begins": "The machine consisted of a life-sized model",
+   "ends": "ivory chess set.",
+   "title": "The Turk, the chess machine of 1770",
+   "level": "everyone",
+   "say": [
+    [
+     "The machine consisted",
+     "The Turk was a chess machine that Wolfgang von Kempelen built in 1769 and 1770. The machine consisted"
+    ]
+   ]
+  },
+  {
+   "begins": "A sliding seat was also installed",
+   "ends": "inside the cabinet.",
+   "title": "How a man hid inside the Turk",
+   "level": "everyone",
+   "say": [
+    [
+     "A sliding seat was also installed, allowing",
+     "In the Turk, the famous chess machine, a sliding seat was installed, allowing"
+    ]
+   ]
+  },
+  {
+   "begins": "Each chess piece had a small, strong magnet",
+   "ends": "affected by a player's move.",
+   "title": "How the man inside the Turk saw the board",
+   "level": "everyone",
+   "say": [
+    [
+     "Each chess piece had",
+     "The chess machine called the Turk had a man inside. Each chess piece had"
+    ]
+   ]
+  },
+  {
+   "begins": "Shortly thereafter, Napoleon attempted an illegal move.",
+   "ends": "his king in surrender.",
+   "title": "Napoleon cheats against the chess machine",
+   "level": "everyone",
+   "say": [
+    [
+     "Shortly thereafter, Napoleon attempted",
+     "In 1809 Napoleon played the Turk, a chess machine with a hidden player inside. As the story goes, Napoleon attempted"
+    ]
+   ]
+  },
+  {
+   "begins": "The hoax was exposed in 1827",
+   "ends": "to an audience.\"",
+   "title": "Two boys on a roof find out the secret of the Turk",
+   "level": "everyone",
+   "say": [
+    [
+     "The hoax was exposed",
+     "The Turk, a chess machine with a man inside, was exposed"
+    ]
+   ]
+  }
+ ],
+ "wiki-lewis": [
+  {
+   "begins": "The knights are mounted on rather diminutive horses",
+   "ends": "some also have books.",
+   "title": "What the Lewis chessmen look like",
+   "level": "everyone",
+   "say": [
+    [
+     "The knights are mounted",
+     "The Lewis chessmen were carved in the 12th century, most of them from walrus ivory. The knights are mounted"
+    ]
+   ]
+  },
+  {
+   "begins": "When found, the hoard contained 93 objects",
+   "ends": "one chess piece is owned privately.",
+   "title": "The Lewis chessmen: found on an island in 1831",
+   "level": "everyone",
+   "say": [
+    [
+     "When found, the hoard",
+     "The Lewis chessmen, carved in the 12th century, were found on the Isle of Lewis in Scotland in 1831. When found, the hoard"
+    ]
+   ]
+  },
+  {
+   "begins": "When the chessmen were uncovered in 1831",
+   "ends": "by an undisclosed buyer.",
+   "title": "A lost Lewis chessman sold for 735,000 pounds",
+   "level": "everyone",
+   "say": [
+    [
+     "When the chessmen were",
+     "When the Lewis chessmen were"
+    ]
+   ]
+  },
+  {
+   "begins": "Some pieces bore traces of red stain",
+   "ends": "used in modern chess.",
+   "title": "Red and white instead of black and white",
+   "level": "everyone",
+   "say": [
+    [
+     "Some pieces bore",
+     "Some of the Lewis chessmen, of the 12th century, bore"
+    ]
+   ]
+  }
+ ],
+ "wiki-1972": [
+  {
+   "begins": "For some time, it seemed as though the match",
+   "ends": "National Security Advisor).",
+   "title": "How the match of 1972 nearly did not happen",
+   "level": "everyone",
+   "say": [
+    [
+     "the match might",
+     "the world championship match of 1972 between Bobby Fischer and Boris Spassky might"
+    ]
+   ]
+  },
+  {
+   "begins": "Before the match, Fischer had felt",
+   "ends": "forfeit.",
+   "title": "Why Fischer never defended his title",
+   "level": "everyone",
+   "say": [
+    [
+     "Before the match, Fischer",
+     "Before his match with Spassky in 1972, Fischer"
+    ],
+    [
+     "the 1975 candidates tournament",
+     "the candidates matches"
+    ]
+   ]
+  }
+ ],
+ "wiki-regence": [
+  {
+   "begins": "In 1742, the celebrated French",
+   "ends": "on 28 August 1844.",
+   "title": "Rousseau, Diderot, Marx and Engels at the chess café",
+   "level": "everyone",
+   "say": [
+    [
+     "In 1742, the celebrated",
+     "The Café de la Régence in Paris was the home of chess in the 18th and 19th centuries. In 1742, the celebrated"
+    ],
+    [
+     "\n*Karl",
+     "\nKarl"
+    ]
+   ]
+  }
+ ],
+ "wiki-history": [
+  {
+   "begins": "In 1861 the first time limits, using sandglasses",
+   "ends": "in the 1980s.",
+   "title": "From sandglass to digital clock",
+   "level": "everyone"
+  },
+  {
+   "begins": "Another problem that arose in competitive chess",
+   "ends": "the players resume.",
+   "title": "What a sealed move was",
+   "level": "everyone"
+  },
+  {
+   "begins": "The queen and bishop remained relatively weak",
+   "ends": "won in fewer moves.",
+   "title": "When the queen became strong",
+   "level": "everyone",
+   "say": [
+    [
+     "remained relatively weak until between 1475 AD and 1500 AD, in Spain (in the Kingdom of Valencia), the",
+     "remained relatively weak until the years between 1475 and 1500, when in Spain (in the Kingdom of Valencia) the"
+    ]
+   ]
+  }
+ ],
+ "mason-principles": [
+  {
+   "begins": "Great skill in Chess cannot",
+   "ends": "worth a vast deal of the indifferent.",
+   "title": "Think for yourself, and practise well rather than much",
+   "level": "improver"
+  },
+  {
+   "begins": "Emulation and imitation are not",
+   "ends": "as much as possible.",
+   "title": "Know three openings well, not thirty by heart",
+   "level": "improver"
+  },
+  {
+   "begins": "A comparatively short game (as to moves)",
+   "ends": "and often prevailed.",
+   "title": "Before chess clocks, as James Mason tells it: Morphy, Paulsen and a game of fifteen hours",
+   "level": "everyone",
+   "say": [
+    [
+     "A comparatively short game (as to moves)",
+     "Formerly there was no time limit. A comparatively short game (as to moves)"
+    ],
+    [
+     "Bevelling",
+     "Revelling"
+    ],
+    [
+     "In short, Sitzfieisch was the ultima ratio, and often prevailed.",
+     "In short, the power to stay seated was the last argument, and often prevailed."
+    ],
+    [
+     " on that particular occasion",
+     ""
+    ],
+    [
+     "\" sit out \"",
+     "\"sit out\""
+    ]
+   ]
+  },
+  {
+   "begins": "Because a player has plenty of time",
+   "ends": "caught exhausted by the unexpected.",
+   "title": "You need not use all your time, but keep some in hand",
+   "level": "improver",
+   "say": []
+  },
+  {
+   "begins": "The power of desultory thought",
+   "ends": "time itself is pressing.",
+   "title": "Rest your attention during a game",
+   "level": "improver"
+  },
+  {
+   "begins": "The player .should always have a plan",
+   "ends": "overruled by emergency.",
+   "title": "Always have a plan: almost any plan is better than none",
+   "level": "improver",
+   "say": [
+    [
+     "player .should",
+     "player should"
+    ],
+    [
+     "contingences",
+     "contingencies"
+    ]
+   ]
+  },
+  {
+   "begins": "In Chess many things fall out unforeseen",
+   "ends": "pi-esently be false.",
+   "title": "Test your plan again after every move",
+   "level": "improver",
+   "say": [
+    [
+     "pi-esently",
+     "presently"
+    ]
+   ]
+  },
+  {
+   "begins": "When winning is possible it is best",
+   "ends": "blunders to come.",
+   "title": "Win in the simplest way, and draw when you cannot win",
+   "level": "improver",
+   "say": [
+    [
+     "This is not \" chivalry,\" it may be; but",
+     "This is not chivalry, it may be; but"
+    ],
+    [
+     "It you cannot",
+     "If you cannot"
+    ],
+    [
+     "draw as\nAttack — Defence. 123 soon",
+     "draw as soon"
+    ]
+   ]
+  },
+  {
+   "begins": "Always make your move deliberately",
+   "ends": "goes to the wall.",
+   "title": "Do not waver: decide, then move",
+   "level": "improver",
+   "say": [
+    [
+     "bad though it be:",
+     "bad though it be,"
+    ]
+   ]
+  },
+  {
+   "begins": "The attack is easier than the defence",
+   "ends": "Your attack must fail.",
+   "title": "An attack needs an advantage first",
+   "level": "improver"
+  },
+  {
+   "begins": "Concentration of superior force upon",
+   "ends": "fortifying your defence.",
+   "title": "Bring more force to the decisive point, and look at your own king first",
+   "level": "club",
+   "say": [
+    [
+     "on your part\n((Attack — (Defence. 125 for his defence. This sort",
+     "on your part. This sort"
+    ]
+   ]
+  },
+  {
+   "begins": "Reaction is a constant consequence",
+   "ends": "\" a won game.\"",
+   "title": "After you win a pawn, expect the enemy to strike back",
+   "level": "improver",
+   "say": [
+    [
+     "\" a won game.\"",
+     "\"a won game.\""
+    ],
+    [
+     "generally: or",
+     "generally; or"
+    ]
+   ]
+  },
+  {
+   "begins": "There is generally what may be called a vital force",
+   "ends": "and your game is gone.",
+   "title": "Defending: remove the piece the attack lives on, and bring your queen home",
+   "level": "improver"
+  },
+  {
+   "begins": "The meaning of all this is that the player",
+   "ends": "and proceed accordingly.",
+   "title": "Play both sides of the board in your head",
+   "level": "improver",
+   "say": [
+    [
+     "The meaning of all this is that the player should",
+     "The player should"
+    ]
+   ]
+  },
+  {
+   "begins": "First of all the safety of the King",
+   "ends": "otherwise attainable.",
+   "title": "The king: hidden while the big pieces are on, bold in the ending",
+   "level": "improver",
+   "say": [
+    [
+     "Towai'ds",
+     "Towards"
+    ],
+    [
+     "it is then\n(Maxims. 127 the power",
+     "it is then the power"
+    ],
+    [
+     "'.'ueen",
+     "Queen"
+    ],
+    [
+     "say. three",
+     "say, three"
+    ]
+   ]
+  },
+  {
+   "begins": "The safety of the Queen is only less",
+   "ends": "remain in the field.",
+   "title": "What the queen should do, and what she should not",
+   "level": "improver",
+   "say": [
+    [
+     "not even , in",
+     "not even in"
+    ],
+    [
+     "(i.e. the King)",
+     "(the King)"
+    ]
+   ]
+  },
+  {
+   "begins": "The Rook is easy to handle",
+   "ends": "the provocation is great.",
+   "title": "Rooks: hard to bring out, strong behind the enemy pawns",
+   "level": "improver",
+   "say": [
+    [
+     "doubled\n1 28 (General principles.\nare",
+     "doubled are"
+    ],
+    [
+     "two Books",
+     "two Rooks"
+    ]
+   ]
+  },
+  {
+   "begins": "The Knights are easily moved about",
+   "ends": "they command more ground.",
+   "title": "What knights like, and what they fear",
+   "level": "improver",
+   "say": [
+    [
+     "Book Pawn",
+     "Rook Pawn"
+    ],
+    [
+     " for other Pieces, because in mere exchange there can be no loss.",
+     " for other Pieces."
+    ]
+   ]
+  },
+  {
+   "begins": "The Bishop acts strongly",
+   "ends": "if bearing on the King's position. Two Bishops are stronger than two Knights in open positions",
+   "title": "What bishops do well, alone and together",
+   "level": "improver",
+   "say": [
+    [
+     "open positions",
+     "open positions."
+    ]
+   ]
+  },
+  {
+   "begins": "When a Pawn cannot be advanced",
+   "ends": "fairly avoided.",
+   "title": "Leave a pawn alone unless it has something to do",
+   "level": "improver",
+   "say": [
+    [
+     "its own\nK\nI3° (General principles.\nground",
+     "its own ground"
+    ]
+   ]
+  },
+  {
+   "begins": "A Pawn penetrating the enemy's lines",
+   "ends": "Do not forget this.",
+   "title": "A pawn deep in enemy country needs a friend",
+   "level": "improver"
+  },
+  {
+   "begins": "Nor is it always well to take a Pawn",
+   "ends": "against you.",
+   "title": "When taking a pawn opens the door to your own king",
+   "level": "improver",
+   "say": [
+    [
+     "Nor is it always well",
+     "It is not always well"
+    ]
+   ]
+  },
+  {
+   "begins": "It is a common failing of the inexperienced",
+   "ends": "upon the adversary.",
+   "title": "Do not start a combination just because something must be done",
+   "level": "improver",
+   "say": [
+    [
+     "and. as likely as not. finds",
+     "and, as likely as not, finds"
+    ]
+   ]
+  },
+  {
+   "begins": "Though first in point of time, logically the opening",
+   "ends": "fully known to the student.",
+   "title": "Study the opening last, not first",
+   "level": "improver"
+  },
+  {
+   "begins": "Aside from actual play with a really strong player",
+   "ends": "player to decide.",
+   "title": "The best way to learn an opening: play through good games with notes",
+   "level": "improver",
+   "say": [
+    [
+     "be expended\n(Opening. 185 on",
+     "be expended on"
+    ],
+    [
+     "an \" analysis \" of",
+     "an \"analysis\" of"
+    ],
+    [
+     "defective \" Gambit,\" as",
+     "defective \"Gambit,\" as"
+    ],
+    [
+     "its \" inventor \" in",
+     "its \"inventor\" in"
+    ]
+   ]
+  }
+ ],
+ "mason-art": [
+  {
+   "begins": "When capturing with the Pawn",
+   "ends": "a close finish.",
+   "title": "Which pawn should take? Usually towards the centre",
+   "level": "improver",
+   "say": [
+    [
+     "&c.",
+     "and so on"
+    ]
+   ]
+  },
+  {
+   "begins": "Unless it is evident that your adversary must Castle",
+   "ends": "Castle not at all.",
+   "title": "Do not throw pawns at a king that has not castled yet",
+   "level": "improver",
+   "say": [
+    [
+     "do not\nI advance",
+     "do not advance"
+    ]
+   ]
+  },
+  {
+   "begins": "A threat or menace of exchange",
+   "ends": "interests of your position.",
+   "title": "The threat is stronger than its execution",
+   "level": "club",
+   "say": [
+    [
+     "occupation\n$he (Qpening.\nof some",
+     "occupation of some"
+    ],
+    [
+     " For example, in the Ruy Lopez (p. 343) impending B X Kt causes the defender much uneasiness. He is,",
+     " The defender is,"
+    ]
+   ]
+  },
+  {
+   "begins": "With superior force in hand",
+   "ends": "mating force in the end.",
+   "title": "Ahead in pieces or pawns: give a little back, and make it simple",
+   "level": "improver",
+   "say": [
+    [
+     "simplicity Let",
+     "simplicity. Let"
+    ],
+    [
+     "&c., below",
+     "and so on, below"
+    ]
+   ]
+  },
+  {
+   "begins": "A well supported passed Pawn",
+   "ends": "certain victory.",
+   "title": "Do not rush a strong passed pawn",
+   "level": "improver"
+  },
+  {
+   "begins": "Chiefly in avoidance of oversights",
+   "ends": "your play will depend.",
+   "title": "Three questions to ask before every move",
+   "level": "improver",
+   "say": [
+    [
+     "Chiefly in avoidance of oversights, question yourself",
+     "To avoid oversights, question yourself"
+    ],
+    [
+     "1. Object, what? or what",
+     "First, object, what? or what"
+    ],
+    [
+     "2. Can I",
+     "Second, can I"
+    ],
+    [
+     "3. What will",
+     "Third, what will"
+    ],
+    [
+     "take -anything",
+     "take anything"
+    ]
+   ]
+  },
+  {
+   "begins": "Remember the Opening is not everything.",
+   "ends": "drifting into a losing game.",
+   "title": "A good position that cannot get better is in danger",
+   "level": "club"
+  },
+  {
+   "begins": "If you emerge from the Opening",
+   "ends": "of the Chess-player.",
+   "title": "A bad opening: aim for the draw, and keep your courage",
+   "level": "improver",
+   "say": [
+    [
+     "lesistance;",
+     "resistance;"
+    ],
+    [
+     "twro o’clock",
+     "two o'clock"
+    ]
+   ]
+  },
+  {
+   "begins": "Hence, involved and obscured",
+   "ends": "in the bag or the box?",
+   "title": "Playing with two pieces while the others sleep",
+   "level": "improver",
+   "say": [
+    [
+     "Hence, involved and obscured as it commonly is, by other, and, for the time, more important issues, the business",
+     "The business"
+    ],
+    [
+     "pai tial",
+     "partial"
+    ],
+    [
+     "which, for\n(£he (Qpening.\nall",
+     "which, for all"
+    ]
+   ]
+  },
+  {
+   "begins": "What is wanted, not only in chess study",
+   "ends": "what about thirty-two?",
+   "title": "If you cannot play with three pieces, what about thirty-two?",
+   "level": "improver",
+   "say": []
+  },
+  {
+   "begins": "The business in the opening is to prepare",
+   "ends": "averting, the catastrophe.",
+   "title": "The opening serves the middlegame, and the middlegame serves the ending",
+   "level": "club",
+   "say": [
+    [
+     "jmacticable",
+     "practicable"
+    ]
+   ]
+  },
+  {
+   "begins": "But you may hear someone say",
+   "ends": "steady or consistent course.",
+   "title": "\"I am always lost in the opening\": why more opening study may not help",
+   "level": "improver",
+   "say": [
+    [
+     "But you may",
+     "You may"
+    ]
+   ]
+  },
+  {
+   "begins": "The ending Queen v. Rook is best understood",
+   "ends": "of course soon following.",
+   "title": "Queen against rook: learn the few winning positions",
+   "level": "club",
+   "say": [
+    [
+     "The very great number of variations to which the play is liable, from almost any given position, is in itself no small difficulty, to writer as well as to reader, and anything like a complete account of them would make no small nor easy volume. And then, after all, most probably, it would be a work of supererogation. ",
+     ""
+    ],
+    [
+     "Queen v. Rook",
+     "Queen against Rook"
+    ]
+   ]
+  },
+  {
+   "begins": "Then, having marked out his lines",
+   "ends": "over the others.",
+   "title": "Pick your openings and play them against everybody",
+   "level": "improver",
+   "say": [
+    [
+     "Then, having marked out his lines , selected",
+     "Having marked out his lines, selected"
+    ],
+    [
+     "defence , let him",
+     "defence, let the student"
+    ],
+    [
+     "study f playing",
+     "study, playing"
+    ],
+    [
+     "opponent , upon every occasion , as",
+     "opponent, upon every occasion, as"
+    ],
+    [
+     "great root. Openings",
+     "great root Openings"
+    ]
+   ]
+  }
+ ],
+ "steinitz-instructor": [
+  {
+   "begins": "One thing that we would especially urge",
+   "ends": "reference to the publication.",
+   "title": "Steinitz on training: an hour every day, and games from memory",
+   "level": "improver"
+  },
+  {
+   "begins": "the study of this beautiful branch",
+   "ends": "similar ideas in actual play.",
+   "title": "Steinitz: chess problems train exact calculation",
+   "level": "improver",
+   "say": [
+    [
+     "the study of this beautiful branch of our science is",
+     "The study of problems is"
+    ],
+    [
+     "like. Morphy",
+     "like Morphy"
+    ],
+    [
+     "Blackburne, etc. , have",
+     "Blackburne, have"
+    ]
+   ]
+  },
+  {
+   "begins": "The advice which we offer on the subject",
+   "ends": "to play correctly.",
+   "title": "Steinitz: play stronger opponents on even terms",
+   "level": "improver",
+   "say": [
+    [
+     "The advice which we offer on the subject is, in the first place, that a learner .ahould hould seek",
+     "A learner should seek"
+    ],
+    [
+     "ex- >erience",
+     "experience"
+    ],
+    [
+     "than y taking",
+     "than by taking"
+    ],
+    [
+     "•dds-receiver",
+     "odds-receiver"
+    ],
+    [
+     " le may",
+     " He may"
+    ],
+    [
+     "anyone of which would urely",
+     "any one of which would surely"
+    ],
+    [
+     "student ught",
+     "student ought"
+    ]
+   ]
+  },
+  {
+   "begins": "a steady development without any sacrifice",
+   "ends": "legitimate result.",
+   "title": "Steinitz and the modern school: collect small advantages first, the king comes last",
+   "level": "club",
+   "say": [
+    [
+     "a steady development",
+     "The modern school teaches a steady development"
+    ],
+    [
+     "sacrifice oj",
+     "sacrifice of"
+    ],
+    [
+     "parts oj",
+     "parts of"
+    ],
+    [
+     "thesis «of",
+     "thesis of"
+    ],
+    [
+     "_Among",
+     "Among"
+    ],
+    [
+     "masters ithe",
+     "masters the"
+    ],
+    [
+     "game .•and",
+     "game, and"
+    ]
+   ]
+  },
+  {
+   "begins": "Correctness of judg",
+   "ends": "first-class masters.",
+   "title": "Steinitz: soundness before brilliancy",
+   "level": "club",
+   "say": [
+    [
+     "judg| ment",
+     "judgment"
+    ],
+    [
+     "and w merely",
+     "and it merely"
+    ],
+    [
+     "style wheil",
+     "style when"
+    ],
+    [
+     "never bjj lost",
+     "never be lost"
+    ],
+    [
+     "the 'brilliant",
+     "the brilliant"
+    ],
+    [
+     "side hatjl\n• committed",
+     "side has committed"
+    ],
+    [
+     "therefore,)) only",
+     "therefore, only"
+    ]
+   ]
+  }
+ ],
+ "franklin-morals": [
+  {
+   "begins": "By playing at chess, then, we may learn:",
+   "ends": "its consequences against him.",
+   "title": "Benjamin Franklin: chess teaches foresight and circumspection",
+   "level": "everyone",
+   "say": [
+    [
+     "1. Foresight",
+     "Foresight"
+    ],
+    [
+     "2. Circumspection",
+     "Circumspection"
+    ],
+    [
+     "By playing at chess, then, we",
+     "By playing at chess we"
+    ]
+   ]
+  },
+  {
+   "begins": "not to make our moves too hastily.",
+   "ends": "all the consequences of your rashness.",
+   "title": "Benjamin Franklin: touch a piece, move it",
+   "level": "everyone",
+   "say": [
+    [
+     "not to make our",
+     "Chess teaches caution, not to make our"
+    ]
+   ]
+  },
+  {
+   "begins": "we learn by chess the habit of not being discouraged",
+   "ends": "in the pursuit of it.",
+   "title": "Benjamin Franklin: do not give up, and do not grow careless",
+   "level": "everyone",
+   "say": [
+    [
+     "we learn",
+     "We learn"
+    ],
+    [
+     " by our own skill, or, at least, of giving a stalemate, by the negligence of our adversary",
+     " by our own skill"
+    ]
+   ]
+  },
+  {
+   "begins": "If your adversary is long in playing",
+   "ends": "not skill in the game.",
+   "title": "Benjamin Franklin on manners: no whistling, no pretending",
+   "level": "everyone",
+   "say": [
+    [
+     "\n5. You",
+     "\nYou"
+    ]
+   ]
+  },
+  {
+   "begins": "You must not, when you have gained a victory",
+   "ends": "in my favour.\"",
+   "title": "Benjamin Franklin on winning: be kind to the one who lost",
+   "level": "everyone",
+   "say": [
+    [
+     "such as, You",
+     "such as, \"You"
+    ],
+    [
+     "inattentive; or, You play too fast; or, You",
+     "inattentive\"; or, \"You play too fast\"; or, \"You"
+    ]
+   ]
+  },
+  {
+   "begins": "If you are a spectator",
+   "ends": "the play of others.",
+   "title": "Benjamin Franklin on watching: keep silent",
+   "level": "everyone",
+   "say": [
+    [
+     ".—If you do, you are unworthy to be a spectator.—If",
+     ". If you do, you are unworthy to be a spectator. If"
+    ]
+   ]
+  },
+  {
+   "begins": "moderate your desire of victory",
+   "ends": "impartial spectators.",
+   "title": "Benjamin Franklin on friendly games: win a friend rather than the game",
+   "level": "everyone",
+   "say": [
+    [
+     "moderate your",
+     "If the game is not to be played rigorously, moderate your"
+    ],
+    [
+     "&c. By",
+     "and so on. By"
+    ]
+   ]
+  }
+ ]
+}

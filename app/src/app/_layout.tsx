@@ -6,6 +6,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { ChatProvider } from '@/features/chat/ChatProvider';
 import { PracticeProvider } from '@/features/practice/PracticeProvider';
+import { SignInGate } from '@/features/signin/SignInGate';
 import { WorkspaceProvider } from '@/features/workspace/WorkspaceProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { FONT_FAMILY } from '@/theme/typography';
@@ -15,13 +16,15 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <KeyboardProvider>
         <ThemeProvider>
-          <ChatProvider>
-            <PracticeProvider>
-              <WorkspaceProvider>
-                <ThemedStack />
-              </WorkspaceProvider>
-            </PracticeProvider>
-          </ChatProvider>
+          <SignInGate>
+            <ChatProvider>
+              <PracticeProvider>
+                <WorkspaceProvider>
+                  <ThemedStack />
+                </WorkspaceProvider>
+              </PracticeProvider>
+            </ChatProvider>
+          </SignInGate>
         </ThemeProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>
@@ -56,7 +59,7 @@ function ThemedStack() {
           contentStyle: { backgroundColor: colors.screen },
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'Chess Coach' }} />
+        <Stack.Screen name="index" options={{ title: 'ChessBrain' }} />
         <Stack.Screen name="sets" options={{ title: 'Puzzle sets' }} />
       </Stack>
     </NavigationThemeProvider>

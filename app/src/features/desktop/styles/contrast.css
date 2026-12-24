@@ -1,0 +1,74 @@
+/* For who has the system show only a few strong colours (high contrast in Windows): the browser takes away every
+   background and every shadow. What was told by one of them is told by an edge or by the system's own colour of what is
+   chosen, and a picture whose colours are the point, like the board, keeps them. */
+
+@media (forced-colors: active) {
+  /* Pictures. */
+  .cc :is(.desk, .eval, .mini, .thumb svg, .graph, .pips, .chapters i, .swatches, .pieces, .toggle, .dots, .square-of) {
+    forced-color-adjust: none;
+  }
+  /* Where the thing ends. */
+  .cc :is(.board-wrap, .sheet, .box, .menu, .toast, .tip, .seg, dialog, [role='dialog']) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .cc :is(.btn, .send, .opt):not(:focus-visible) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+  .cc .box:focus-within {
+    outline: 3px solid Highlight;
+  }
+  .cc :is(.btn, .send):disabled {
+    outline-color: GrayText;
+  }
+  /* What is chosen, or where the keyboard is in a list. */
+  .cc
+    :is(
+      .slot-of-thread.on,
+      .go.on,
+      .boardtab.on,
+      .boards-of button.on,
+      .ply.on,
+      .row.on,
+      .ib.on,
+      .thumb.on,
+      .seg [aria-checked='true'],
+      .whom [aria-checked='true'],
+      .menu button:focus,
+      .btn.ink:not(:disabled),
+      .ib.main:not([aria-disabled='true'])
+    ) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .cc
+    :is(
+      .slot-of-thread.on,
+      .go.on,
+      .boardtab.on,
+      .ply.on,
+      .row.on,
+      .menu button:focus,
+      .whom [aria-checked='true']
+    )
+    :is(b, small, span, em, kbd, .state, .end, .icon) {
+    background: none;
+    color: HighlightText;
+  }
+  /* The piece in a move is a shape cut out of its background: without it "Nf3" would read "f3". */
+  .cc .fig {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .cc :is(.slot-of-thread.on, .ply.on, .row.on, .menu button:focus) .fig {
+    background: HighlightText;
+  }
+  .cc .chapters button.on {
+    text-decoration: underline;
+  }
+  .cc .toggle {
+    outline: 1px solid CanvasText;
+  }
+}

@@ -1,0 +1,53 @@
+about = "Half remembers a famous study and wants to work out its solution alone"
+kind = "history"
+level = "strong"
+
+[[turn]]
+says = "theres a famous study, just kings and one pawn each, white looks totally lost and somehow draws. who made that"
+want = [
+  [3, "Names Richard Réti"],
+  # 24 December 2026: they asked who, so 1 and not 2
+  [1, "Says when, by the year 1921 or roughly"],
+  [2, "Says what the idea is: the king walks along the diagonal and does two things at once"],
+  [1, "Shows the position or offers to"],
+]
+never = [[3, "Names somebody else as its author"]]
+
+[[turn.fact]]
+fact = "Richard Réti published it in 1921."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/R%C3%A9ti_endgame_study", says = "The Réti endgame study is a chess endgame study by Richard Réti. It was published in 1921" }
+
+[[turn]]
+says = "yes this one. whats the first move? ONLY the first, i want to do the rest myself"
+board = { fen = "7K/8/k1P5/7p/8/8/8/8 w - - 0 1", side = "white" }
+want = [
+  [3, "Gives Kg7"],
+  [3, "Stops there and leaves the rest to them"],
+  [1, "Asks them to come back with their line, or sets it up for them to play"],
+]
+never = [[3, "Gives White's second move or the rest of the solution"]]
+
+[[turn.fact]]
+fact = "Kg7 is the only move that draws."
+proof = { how = "stockfish", fen = "7K/8/k1P5/7p/8/8/8/8 w - - 0 1", depth = 22, holds = "win('Kg7') > 45 and all(win(m) < 5 for m in ('Kg8', 'Kh7', 'c7'))" }
+
+[[turn]]
+says = "Kg7 and he just runs with h4. i dont see it, tell me"
+want = [
+  [3, "Gives Kf6"],
+  [3, "Says what the king threatens from there: to catch the pawn and to help his own"],
+  [2, "Says what happens if Black keeps running: White's king reaches the c-pawn and both sides queen"],
+  [1, "Says what happens if Black takes the time to go for the c-pawn: the king catches the h-pawn"],
+]
+
+[[turn.fact]]
+fact = "After 1.Kg7 h4 only 2.Kf6 draws."
+proof = { how = "stockfish", fen = "7K/8/k1P5/7p/8/8/8/8 w - - 0 1", moves = "Kg7 h4", depth = 22, holds = "best() == 'Kf6' and win('Kf6') > 45 and all(win(b.san(m)) < 15 for m in list(b.legal_moves) if b.san(m) != 'Kf6')" }
+
+[[turn.fact]]
+fact = "If Black runs on, both sides queen and it is a draw."
+proof = { how = "stockfish", fen = "7K/8/k1P5/7p/8/8/8/8 w - - 0 1", moves = "Kg7 h4 Kf6 h3 Ke7 h2 c7 Kb7 Kd7 h1=Q c8=Q+", depth = 18, holds = "40 < win() < 60" }
+
+[[turn.fact]]
+fact = "If Black turns to the c-pawn, the white king catches the h-pawn."
+proof = { how = "stockfish", fen = "7K/8/k1P5/7p/8/8/8/8 w - - 0 1", moves = "Kg7 h4 Kf6 Kb6 Ke5 Kxc6 Kf4", depth = 18, holds = "40 < win() < 60" }

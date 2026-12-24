@@ -1,0 +1,32 @@
+import { draw, press, type Drawn } from '../../../../dev/fake-page';
+
+import { TextBox } from './TextBox';
+
+let page: Drawn;
+afterEach(() => page.end());
+
+function written(value: string) {
+  const onSend = jest.fn();
+  const nothing = () => undefined;
+  page = draw(<TextBox value={value} placeholder="Ask the coach" state="ready" menu={[]} onWrite={nothing} onSend={onSend} onLater={nothing} onStop={nothing} onPaste={() => false} />);
+  page.box.querySelector('textarea')!.focus();
+  return onSend;
+}
+
+test('Enter sends what is written, and with Shift it begins a new line', () => {
+  const onSend = written('Why is the bishop better here?');
+  expect(press('Enter', { shiftKey: true })).toBe(true);
+  expect(onSend).not.toHaveBeenCalled();
+  expect(press('Enter')).toBe(false);
+  expect(onSend).toHaveBeenCalledTimes(1);
+});
+
+test('the Enter that ends a word of a Japanese keyboard sends nothing, in Safari too', () => {
+  const onSend = written('こんにち');
+  expect(press('Enter', { isComposing: true, keyCode: 229 })).toBe(true);
+  // Safari: the word is done already, and only the key code says what the Enter was for.
+  expect(press('Enter', { isComposing: false, keyCode: 229 })).toBe(true);
+  expect(onSend).not.toHaveBeenCalled();
+  expect(press('Enter', { keyCode: 13 })).toBe(false);
+  expect(onSend).toHaveBeenCalledTimes(1);
+});
