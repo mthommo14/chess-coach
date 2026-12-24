@@ -15,7 +15,9 @@ export type KeyAct =
   | 'end'
   | 'pause'
   | 'press'
+  /** To the text box, and there with the letter that was pressed. */
   | 'type'
+  | 'write'
   | 'turn'
   | 'leave'
   | 'undo'
@@ -38,6 +40,7 @@ export interface Key {
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
   readonly altKey: boolean;
+  readonly shiftKey: boolean;
   readonly repeat: boolean;
 }
 
@@ -88,8 +91,9 @@ export function actOf(key: Key, where: Where): KeyAct | null {
 
 /** The keys that move in a text, and in an empty field of the page along the moves. */
 const STEPS = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+const LETTER = /^\p{L}$/u;
 
-function meaning({ key, code, ctrlKey, metaKey, altKey }: Key, { over, typing, empty, onButton, onNothing, plays }: Where): KeyAct | null {
+function meaning({ key, code, ctrlKey, metaKey, altKey, shiftKey }: Key, { over, typing, empty, onButton, onNothing, plays }: Where): KeyAct | null {
   // The Alt Gr key is Ctrl and Alt together, and writes a letter.
   if ((ctrlKey || metaKey) && altKey) return null;
   if (ctrlKey || metaKey) {
@@ -109,5 +113,8 @@ function meaning({ key, code, ctrlKey, metaKey, altKey }: Key, { over, typing, e
   if (typing && !(empty && (STEPS.includes(key) || key === ' ' || key === 'Enter'))) return null;
   if (key === 'Enter') return onNothing || empty ? 'press' : null;
   if (key === ' ') return plays && !onButton ? 'pause' : null;
+  // Somebody begins to write and thinks that the cursor is in the text box. The page's own letters are all pressed small, or
+  // "What about f5?" would lose its first three to them and arrive as "t about f5?".
+  if (LETTER.test(key) && (shiftKey || !(key.toLowerCase() in PLAIN))) return 'write';
   return PLAIN[key.length === 1 ? key.toLowerCase() : key] ?? null;
 }

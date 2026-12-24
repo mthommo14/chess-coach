@@ -7,7 +7,7 @@ import { menu } from './fold/menu';
 import { actOf, isComposing, type KeyAct } from './keymap';
 
 /** Everything but what only the page itself can do. */
-export type KeyActs = Readonly<Record<Exclude<KeyAct, 'press' | 'pause' | 'blur' | 'undo'>, () => void>>;
+export type KeyActs = Readonly<Record<Exclude<KeyAct, 'press' | 'pause' | 'blur' | 'undo' | 'write'>, () => void>>;
 
 const usable = (button: string) => document.querySelector<HTMLButtonElement>(`.pill ${button}:not(:disabled, [aria-disabled="true"])`);
 /** The button that goes on: "Next puzzle", "Back to the game", "Play again". There is one at most in the pill. */
@@ -30,6 +30,8 @@ export function usePageKeys(acts: KeyActs) {
     });
     // What was done last can be taken back while the page says so.
     if (act === null || (act === 'undo' && !canUndo(toastNow()))) return;
+    // The browser writes the letter where the cursor is after this.
+    if (act === 'write') return acts.type();
     // A lesson that waits has only the round one to go on with, and a new thread the one on its page, unless another page lies over it.
     if (act === 'press') (theInkButton() ?? theRoundButton() ?? document.querySelector<HTMLElement>('[data-goes-on]:not(:disabled, [inert] *)'))?.click();
     else if (act === 'pause') theRoundButton()?.click();

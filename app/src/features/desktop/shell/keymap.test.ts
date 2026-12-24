@@ -3,11 +3,22 @@ import { PLACE_KEYS } from './places';
 
 const NOWHERE: Where = { over: false, typing: false, empty: false, onButton: false, onNothing: true, plays: false };
 const press = (key: string, held: Partial<Key> = {}, where: Partial<Where> = {}) =>
-  actOf({ key, code: '', ctrlKey: false, metaKey: false, altKey: false, repeat: false, ...held }, { ...NOWHERE, ...where });
+  actOf({ key, code: '', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, ...held }, { ...NOWHERE, ...where });
 
 test('the keys of the page', () => {
   expect(['ArrowLeft', 'ArrowRight', 'Home', 'End', 'a', 'f', 'F', 'Enter', 'Escape'].map((key) => press(key))).toEqual(['back', 'on', 'start', 'end', 'type', 'turn', 'turn', 'press', 'leave']);
-  expect(['q', 'Tab', 'Shift', 'ArrowUp'].map((key) => press(key))).toEqual([null, null, null, null]);
+  expect(['1', 'Tab', 'Shift', 'ArrowUp'].map((key) => press(key))).toEqual([null, null, null, null]);
+});
+
+test('whoever begins to write while the cursor is nowhere writes in the text box, from the first letter on', () => {
+  expect(['w', 'h', 'c', 'n', 'ü', 'W'].map((key) => press(key))).toEqual(['write', 'write', 'write', 'write', 'write', 'write']);
+  // A sentence and a move of a piece begin large, also with a letter that the page has a use for when it is small.
+  expect(['I', 'S', 'B'].map((key) => press(key, { shiftKey: true }))).toEqual(['write', 'write', 'write']);
+  // With Caps Lock on, it is still the key of the page.
+  expect(press('B')).toBe('boards');
+  expect(press('?', { shiftKey: true })).toBe('keys');
+  expect(press('w', {}, { over: true })).toBeNull();
+  expect(press('w', {}, { typing: true, empty: true, onNothing: false })).toBeNull();
 });
 
 test('each place has a letter, and no two keys of the page are one', () => {

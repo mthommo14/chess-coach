@@ -32,7 +32,8 @@ export const ALL_KEYS: readonly KeyGroup[] = [
   {
     title: 'The coach',
     rows: [
-      row('A', 'Ask', 'type'),
+      // Whoever just begins to write gets there too, and nobody has to know that.
+      row('A', 'Ask', 'type', 'write'),
       row(['1 to 5', 'Alt 1 to 5'], 'Choose an answer'),
       row('Alt N', 'New thread', 'new'),
       row(['Alt ↑', 'Alt ↓'], 'Thread before, after', 'threadBefore', 'threadAfter'),

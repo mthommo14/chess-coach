@@ -1,7 +1,7 @@
 import { ALL_KEYS } from './allKeys';
 import { actOf, type Key, type KeyAct } from './keymap';
 
-const PLAIN: Key = { key: '', code: '', ctrlKey: false, metaKey: false, altKey: false, repeat: false };
+const PLAIN: Key = { key: '', code: '', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false };
 const ARROWS: Readonly<Record<string, string>> = { '←': 'ArrowLeft', '→': 'ArrowRight', '↑': 'ArrowUp', '↓': 'ArrowDown', Space: ' ', Esc: 'Escape' };
 
 /** "Alt N" as the page hears it. */

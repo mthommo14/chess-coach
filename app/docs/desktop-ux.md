@@ -593,6 +593,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | P, G, U, L, E, R, I, Y | Play, Games, Puzzles, Lessons, the Encyclopedia, Progress, AI games and You, when nobody types |
 | S, B | Where a new thread begins, and all the boards from one step back |
 | A | To the text box |
+| Any other letter, and any with Shift | To the text box, and it stands there: "What about f5?" can be written while the cursor is nowhere |
 | `?` | A sheet with all of these (`shell/allKeys.ts`, which a test holds to `shell/keymap.ts`) |
 | Alt Up, Alt Down | The thread before, the thread after, but not from a field with something in it |
 | Alt N | A new thread, but not from a field with something in it |
