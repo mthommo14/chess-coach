@@ -105,7 +105,8 @@
   outline: 0;
 }
 .card:focus-visible > :is(.lip, .whole-name) {
-  outline: 2px solid var(--focus);
+  /* On the wood of its lip, whatever the table is made of. */
+  outline: 2px solid var(--lamp);
   outline-offset: -3px;
 }
 .card:is(.on, .lies):focus-visible > .lip {
