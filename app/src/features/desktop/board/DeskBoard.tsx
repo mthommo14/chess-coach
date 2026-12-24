@@ -29,6 +29,8 @@ const SLACK = { mouse: 3, touch: 8 } as const;
 export interface DeskBoardProps {
   /** Null while it is being fetched: the empty board keeps its size, and shows no position that is not so. */
   readonly fen: string | null;
+  /** Its name, where two lie beside each other. */
+  readonly name?: string | null;
   readonly orientation: Color;
   readonly size: number;
   readonly lastMove?: { readonly from: string; readonly to: string } | null;
@@ -522,7 +524,7 @@ export function DeskBoard(props: DeskBoardProps) {
         <SquareGrid
           about="P says where the pieces are"
           orientation={orientation}
-          label={fen ? `Chessboard, ${turn} to move` : 'Chessboard, still empty'}
+          label={[...(props.name ? [props.name, 'chessboard'] : ['Chessboard']), fen ? `${turn === 'white' ? 'White' : 'Black'} to move` : 'still empty'].join(', ')}
           readOnly={!mover}
           pieces={at}
           selected={inHand}

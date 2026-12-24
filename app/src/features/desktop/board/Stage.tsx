@@ -31,8 +31,8 @@ import { SideLine } from './SideLine';
 import { listenForTouch } from './sound';
 import { Turned } from './Turned';
 
-/** `names` is where both sides stand at the board, because the scoresheet does not have them. */
-export function Stage({ size, names }: { readonly size: number; readonly names: Plan['names'] }) {
+/** `names` is where both sides stand at the board, because the scoresheet does not have them. `name` is the board's own, where two lie beside each other. */
+export function Stage({ size, names, name }: { readonly size: number; readonly names: Plan['names']; readonly name: string | null }) {
   const orientation = useBoard().orientation;
   const settingUp = usePick(isSettingUp);
   useEffect(listenForTouch, []);
@@ -41,7 +41,7 @@ export function Stage({ size, names }: { readonly size: number; readonly names: 
     <div className="on-stage" data-names={names ?? undefined}>
       {names ? <SideLine side={other(orientation)} /> : null}
       <Ranks orientation={orientation} />
-      <Position size={size} />
+      <Position size={size} name={name} />
       <Weighed orientation={orientation} />
       {names ? <SideLine side={orientation} /> : null}
       <Heard />
@@ -73,7 +73,7 @@ function useBest(board: Board, wanted: boolean): string {
 }
 
 /** The board itself, with what is drawn on it. */
-function Position({ size }: { readonly size: number }) {
+function Position({ size, name }: { readonly size: number; readonly name: string | null }) {
   const board = useBoard();
   const { data: review } = useReview(board);
   const { data: ai } = useAiGame(board);
@@ -96,6 +96,7 @@ function Position({ size }: { readonly size: number }) {
     <DeskBoard
       // Each board has its own selection and marks, and one does not glide into another.
       key={board.id}
+      name={name}
       fen={isLoading(board) && !isToCome(board) ? null : fen}
       orientation={board.orientation}
       size={size}
