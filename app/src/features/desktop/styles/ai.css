@@ -170,13 +170,11 @@
   width: 64px;
   height: 40px;
   padding: 0 var(--s-2);
-  border-top: 1px solid var(--line);
   font-weight: inherit;
   text-align: right;
 }
 .standings thead th {
   height: 28px;
-  border: 0;
   color: var(--ink-3);
   font: var(--t-small);
 }
