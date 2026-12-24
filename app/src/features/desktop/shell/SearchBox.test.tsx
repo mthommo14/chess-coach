@@ -33,7 +33,7 @@ afterEach(() => {
 function open(games?: Searches['games']) {
   const server = slowServer();
   const went: Goal[] = [];
-  page = draw(<SearchBox known={KNOWN} searches={{ ...server.searches, ...(games ? { games } : {}) }} onGo={(goal) => went.push(goal)} onClose={() => undefined} />);
+  page = draw(<SearchBox known={KNOWN} searches={{ ...server.searches, ...(games ? { games } : {}) }} onGo={(goal) => went.push(goal)} />);
   const field = page.box.querySelector('input')!;
   const rows = () => [...page.box.querySelectorAll('[role=option]')].map((row) => row.querySelector('b')!.textContent);
   const click = (title: string) => doing(() => [...page.box.querySelectorAll<HTMLElement>('[role=option]')].find((row) => row.textContent!.includes(title))!.click());

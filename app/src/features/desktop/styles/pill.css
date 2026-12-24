@@ -1,4 +1,5 @@
-/* The pill at the foot of the table (shell/Pill.tsx). Its place is as wide as the board, and it stands in the middle of it. */
+/* The pill at the foot of the table (shell/Pill.tsx). Its place is as wide as the board, and it stands in the middle of it, as
+   long as what it says. */
 
 .pill-place {
   display: flex;
@@ -7,55 +8,131 @@
   pointer-events: none;
 }
 .pill {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: min(100%, 400px);
+  position: relative;
+  /* `BAR` in shell/fold/measure.ts has the same. */
+  min-width: min(100%, 452px);
   max-width: 100%;
   height: 52px;
-  padding: 4px;
   border-radius: var(--r-pill);
-  box-shadow: var(--shadow-pill);
+  background: none;
   font: var(--t-ui);
   pointer-events: auto;
 }
-.pill > * {
-  flex: none;
+/* Its ground goes to another length by itself, and what stands on it is cut to that (shell/fold/grow.ts). */
+.pill > .ground {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  background: var(--ebony);
+  box-shadow: var(--shadow-pill);
+}
+.pill > .bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+  padding: 4px;
 }
 /* The menu at one end, the last thing at the other, and the board's own buttons in the middle. */
-.pill > .menu-of {
-  margin-right: auto;
+.pill .mid,
+.pill .ends {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
-.pill > :last-child {
-  margin-left: auto;
+.pill .mid {
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
 }
-.pill > .ib {
+.pill .ends {
+  flex: none;
+}
+.pill :is(.mid, .ends) > * {
+  flex: none;
+}
+.pill .ib {
+  flex: none;
   width: 44px;
   height: 44px;
   border-radius: 22px;
 }
-.pill > .ib:not(.main) {
+.pill .ib:not(.main) {
   color: var(--ink);
 }
-.pill > .ib.main {
+.pill .ib.main {
   margin: 0 2px;
 }
-.pill > .btn {
+.pill .btn {
   height: 44px;
   padding: 0 16px;
   border-radius: 22px;
 }
-.pill > .btn[aria-disabled='true'] {
+.pill .btn[aria-disabled='true'] {
   opacity: 0.4;
 }
-.pill > .btn:is(.quiet, .bare) {
+.pill .btn:is(.quiet, .bare) {
   background: none;
   color: var(--ink);
 }
 
+/* ---------- the menu ---------- */
+
+/* What the bar says makes room for the field of the menu, which stands where it stood. */
+.pill :is(.mid, .ends) {
+  transition: opacity var(--tap) linear;
+}
+.pill[data-open] :is(.mid, .ends) {
+  opacity: 0;
+}
+.burger {
+  position: relative;
+  width: 20px;
+  height: 20px;
+}
+.burger > i {
+  position: absolute;
+  top: 9px;
+  left: 1px;
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transition:
+    transform var(--unfold-time) var(--out),
+    opacity var(--tap) linear;
+}
+.burger > i:first-child {
+  transform: translateY(-5px);
+}
+.burger > i:last-child {
+  transform: translateY(5px);
+}
+.pill[data-open] .burger > i:first-child {
+  transform: rotate(45deg);
+}
+.pill[data-open] .burger > i:nth-child(2) {
+  opacity: 0;
+}
+.pill[data-open] .burger > i:last-child {
+  transform: rotate(-45deg);
+}
+.pill .find-of {
+  flex: 1;
+  height: 44px;
+  overflow: hidden;
+  padding: 0 0 0 6px;
+  color: var(--ink-3);
+  font: var(--t-body);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---------- what goes on, between the steps ---------- */
 
-.pill > .told {
+.pill .told {
   display: flex;
   flex: 0 1 auto;
   justify-content: center;
@@ -63,7 +140,7 @@
   padding: 0 10px;
 }
 /* As wide as nearly any move, so that the steps beside it stay where they are. */
-.pill > .told.move {
+.pill .told.move {
   flex: none;
   min-width: 96px;
   padding: 0;
@@ -74,28 +151,33 @@
 }
 
 /* A finger has no right button, so there is a pencil where there is room for it. In use it can always be put away. */
-.pill > .pencil:not([aria-pressed='true']) {
+.pill .pencil:not([aria-pressed='true']) {
   display: none;
 }
 @media (pointer: coarse) {
   @container (min-width: 440px) {
-    .pill > .pencil:not([aria-pressed='true']) {
+    .pill .pencil:not([aria-pressed='true']) {
       display: grid;
     }
+  }
+}
+@media (hover: hover) {
+  .pill .find-of:hover {
+    color: var(--ink);
   }
 }
 
 /* Too narrow for words on every button: those with a sign show only that, and what goes on next keeps its words. */
 @container (max-width: 560px) {
-  .pill > .far,
-  .pill.has-steps:has(> .to-board) > .turn {
+  .pill .far,
+  .pill.has-steps:has(.to-board) .turn {
     display: none;
   }
-  .pill:has(> .to-board) > .btn:not(.ink):has(> .icon:first-child) {
+  .pill:has(.to-board) .btn:not(.ink):has(> .icon:first-child) {
     width: 44px;
     padding: 0;
   }
-  .pill:has(> .to-board) > .btn:not(.ink):has(> .icon:first-child) > span {
+  .pill:has(.to-board) .btn:not(.ink):has(> .icon:first-child) > span {
     display: none;
   }
 }
@@ -104,39 +186,41 @@
     width: 100%;
     min-width: 0;
   }
-  .pill > .btn {
+  .pill .btn {
     padding: 0 14px;
   }
-  .pill > .btn:not(.ink):has(> .icon:first-child) {
+  .pill .btn:not(.ink):has(> .icon:first-child) {
     width: 44px;
     padding: 0;
   }
-  .pill > .btn:not(.ink):has(> .icon:first-child) > span,
-  .pill > .btn.ink > .icon,
+  .pill .btn:not(.ink):has(> .icon:first-child) > span,
+  .pill .btn.ink > .icon,
   .pill kbd {
     display: none;
   }
-  .pill > .told.move {
+  .pill .told.move {
     min-width: 80px;
   }
   /* The menu of the text box can turn the board too. */
-  .pill.has-steps > .turn,
-  .pill.has-next.has-steps > .to-ask {
+  .pill.has-steps .turn,
+  .pill.has-next.has-steps .to-ask {
     display: none;
   }
 }
 @container (max-width: 330px) {
-  .pill {
+  .pill > .bar,
+  .pill .mid,
+  .pill .ends {
     gap: 0;
   }
-  .pill > .ib {
+  .pill .ib {
     width: 38px;
     border-radius: 19px;
   }
-  .pill > .ib.main {
+  .pill .ib.main {
     height: 38px;
   }
-  .pill > .told.move {
+  .pill .told.move {
     min-width: 72px;
     margin-left: 4px;
   }

@@ -133,9 +133,22 @@ test('the sounds and the theme say how they are now, and a game is only copied w
 
 // ---------- what is found ----------
 
-test('with nothing typed it offers what can be done and the threads used last', () => {
-  expect(titles('')).toEqual(['New thread', 'Play a new game', 'Turn the board', 'Set up a position', 'Paste a game or a position', 'Look for new games', 'The Vienna Gambit']);
-  expect(titles('', { fetches: false })).not.toContain('Look for new games');
+test('with nothing typed there are the places with their letters, and none of them is meant yet', () => {
+  const rows = find('', known);
+  expect(rows.map(({ title, hotkey }) => `${hotkey} ${title}`)).toEqual(['P Play', 'G Games', 'U Puzzles', 'L Lessons', 'E Encyclopedia', 'R Progress', 'I AI games']);
+  expect(bestOf('', rows)).toBe(-1);
+  expect(bestOf('  ', rows)).toBe(-1);
+});
+
+test('new games are looked for only where there is an account', () => {
+  expect(titles('refresh')).toContain('Look for new games');
+  expect(titles('refresh', { fetches: false })).not.toContain('Look for new games');
+});
+
+test('an opening has the board that its moves lead to, as the side sees it that made the last of them', () => {
+  const rows = find('vienna', { ...known, found: viennas }, { now });
+  const row = rows.find(({ title }) => title === 'Teach me the Vienna Gambit')!;
+  expect(row).toMatchObject({ fen: expect.stringMatching(/^rnbqkb1r\/pppp1ppp\/5n2\/4p3\/4PP2\/2N5\/PPPP2PP\/R1BQKBNR b/), flip: false });
 });
 
 test('an opening can be taught or played, and what is there already is found with it', () => {
@@ -187,7 +200,6 @@ test('Enter takes what was found, and asks the coach only what is a question or 
     return found[bestOf(typed, found)]!.title;
   };
   expect(best('puz')).toBe('Puzzles');
-  expect(best('')).toBe('New thread');
   expect(best('zzz')).toBe('Ask the coach about it');
   expect(best('is the vienna gambit good?')).toBe('Ask the coach: is the vienna gambit good?');
 });

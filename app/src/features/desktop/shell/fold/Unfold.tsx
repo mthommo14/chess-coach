@@ -1,0 +1,58 @@
+// The three layers of the one shape that grows out of the pill: the shadow of a page, the ebony ground of the menu, and the
+// words on it. They are always there, so that nothing has to be made when it opens, and fold.ts moves them.
+import { useEffect, useEffectEvent, type ReactNode } from 'react';
+
+import type { Plan } from '../../geometry';
+import { isComposing } from '../keymap';
+import { ebonyRef, shadowRef, wordsRef } from './fold';
+import { menuBox } from './measure';
+import { menu, useDrawnMenu, useMenu, type MenuNow } from './menu';
+
+/** The bar with the button that opens it, and what has grown out of it. */
+const isInside = (target: EventTarget | null) => target instanceof Element && target.closest('.pill, .unfold') !== null;
+const field = () => document.querySelector<HTMLInputElement>('.unfold input');
+
+/** `children` draws what is in the menu, and is asked for as long as anything of it is seen. */
+export function Unfold({ plan, children }: { readonly plan: Plan; readonly children: (now: MenuNow, width: number) => ReactNode }) {
+  const now = useMenu();
+  const drawn = useDrawnMenu();
+  const box = drawn && menuBox(plan, drawn);
+  return (
+    <>
+      <i ref={shadowRef} className="page-shadow" aria-hidden />
+      <i ref={ebonyRef} className="ebony" data-open={now ? '' : undefined} aria-hidden />
+      <div ref={wordsRef} className="unfold" data-ground="ebony" inert={!now}>
+        {box ? (
+          <div className="panel" role="dialog" aria-label={drawn.what === 'keys' ? 'All keys' : 'Menu and search'} data-hold={plan.hold} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+            {children(drawn, box.w)}
+          </div>
+        ) : null}
+      </div>
+      {now && !now.held ? <Leaving what={now.what} /> : null}
+    </>
+  );
+}
+
+/** What closes it without anything being chosen: Escape, a press beside it, and the focus going somewhere else. */
+function Leaving({ what }: { readonly what: MenuNow['what'] }) {
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || isComposing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Escape' || (event.key === '?' && what === 'keys')) {
+      event.preventDefault();
+      menu.leave();
+      return;
+    }
+    // Whoever begins to type means the field, wherever the focus is. It is there before the letter is.
+    if (event.key.length === 1 && event.key !== ' ' && !(event.target instanceof Element && event.target.matches('input, textarea'))) field()?.focus({ preventScroll: true });
+  });
+  useEffect(() => {
+    const quit = new AbortController();
+    const { signal } = quit;
+    document.addEventListener('keydown', (event) => onKeyDown(event), { signal });
+    // The press goes through to what it was on, and is not lost.
+    document.addEventListener('pointerdown', ({ target }) => isInside(target) || menu.close(), { capture: true, signal });
+    document.addEventListener('focusin', ({ target }) => isInside(target) || menu.close(), { signal });
+    return () => quit.abort();
+  }, []);
+  return null;
+}

@@ -233,6 +233,16 @@ test('the keyboard of a phone leaves the words and the text box, and the board a
   expect(low.talk).toMatchObject({ y: 8, h: 224 });
 });
 
+test('a keyboard that came up for the menu of the pill lifts the pill, and leaves the rest where it lies', () => {
+  for (const [width, height, finding] of [[390, 844, 508], [844, 390, 200], [820, 1180, 800]] as const) {
+    const [low, lifted] = [at(width, height).things, at(width, height, { finding }).things];
+    expect(lifted.pill).toEqual({ ...low.pill, y: finding - 62 });
+    expect({ ...lifted, pill: null }).toEqual({ ...low, pill: null });
+  }
+  // A small window of a computer has no such keyboard.
+  expect(at(1100, 800, { finding: 500 })).toEqual(at(1100, 800));
+});
+
 test('between two plans a thing is as far along as the finger', () => {
   const [low, up] = [at(390, 844).things.board!, at(390, 844, { up: true }).things.board!];
   expect(between(low, up, 0)).toEqual({ x: low.x, y: low.y, w: low.w, h: low.h });

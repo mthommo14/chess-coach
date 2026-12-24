@@ -1,8 +1,11 @@
-// What a key means for the whole page. Pure; shell/keys.ts listens and does it.
+// What a key means for the whole page. Pure; shell/pageKeys.ts listens and does it.
 // A part that uses the arrow keys itself, such as the board or a list, keeps them.
+import { PLACE_KEYS, type Goes } from './places';
 
 export type KeyAct =
+  /** The menu with the cursor in its field, and the sheet of all keys. */
   | 'search'
+  | 'keys'
   | 'new'
   | 'threadBefore'
   | 'threadAfter'
@@ -17,11 +20,16 @@ export type KeyAct =
   | 'leave'
   | 'undo'
   | 'blur'
+  /** Where a new thread begins, and all the boards. */
+  | 'home'
+  | 'boards'
   /** The sheets on the table: the list, the talk, the scoresheet, and the board alone. */
   | 'list'
   | 'talk'
   | 'score'
-  | 'alone';
+  | 'alone'
+  /** The places of the menu. */
+  | Goes;
 
 export interface Key {
   readonly key: string;
@@ -58,13 +66,15 @@ const PLAIN: Readonly<Record<string, KeyAct>> = {
   ArrowRight: 'on',
   Home: 'start',
   End: 'end',
-  '/': 'type',
+  '/': 'search',
+  '?': 'keys',
+  a: 'type',
   f: 'turn',
-  F: 'turn',
   t: 'talk',
-  T: 'talk',
   m: 'score',
-  M: 'score',
+  s: 'home',
+  b: 'boards',
+  ...Object.fromEntries(Object.entries(PLACE_KEYS).map(([goes, letter]) => [letter.toLowerCase(), goes as Goes])),
 };
 /** With Ctrl or Cmd, and from a text too: none of them writes anything there. */
 const WITH_CTRL: Readonly<Record<string, KeyAct>> = { b: 'list', j: 'alone' };
@@ -94,10 +104,10 @@ function meaning({ key, code, ctrlKey, metaKey, altKey }: Key, { over, typing, e
     return key === 'ArrowUp' ? 'threadBefore' : key === 'ArrowDown' ? 'threadAfter' : code === 'KeyN' ? 'new' : null;
   }
   if (key === 'Escape') return typing ? 'blur' : 'leave';
-  // Whoever was told that this key leads to the text box may be there already.
-  if (key === '/' && empty) return 'type';
+  // No question to the coach begins with this one, and on a table the focus is in the empty text box most of the time.
+  if (key === '/' && empty) return 'search';
   if (typing && !(empty && (STEPS.includes(key) || key === ' ' || key === 'Enter'))) return null;
   if (key === 'Enter') return onNothing || empty ? 'press' : null;
   if (key === ' ') return plays && !onButton ? 'pause' : null;
-  return PLAIN[key] ?? null;
+  return PLAIN[key.length === 1 ? key.toLowerCase() : key] ?? null;
 }

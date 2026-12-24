@@ -3,7 +3,7 @@ import { isChatEvent } from '@/api/shapes';
 import shared from '../../../../../docs/shared.json';
 
 import { LIBRARIES } from '../store/persist';
-import { sidePlaces } from './places';
+import { MENU_PLACES, sidePlaces } from './places';
 
 const facts = (given: Partial<Parameters<typeof sidePlaces>[0]>) => sidePlaces({ name: null, games: null, due: null, live: false, ...given }).map((one) => [one.label, one.fact]);
 
@@ -14,6 +14,12 @@ test('the pages are those the server knows, by the names it has for them, and a 
   const opens = (place: string) => isChatEvent({ event: 'choices', data: { prompt: null, options: [{ label: 'Go there', message: 'Go there', open: place }] } });
   for (const place of [...Object.keys(pages), ...windows]) expect([place, opens(place)]).toEqual([place, true]);
   expect(opens('settings')).toBe(false);
+});
+
+test('the menu has every page once, with the name it has in the list, and the one about the player below them', () => {
+  const listed = Object.fromEntries(sidePlaces({ name: null, games: null, due: null, live: false }).map(({ view, label }) => [view, label]));
+  expect(Object.fromEntries(MENU_PLACES.map(({ goes, label }) => [goes, label]))).toEqual(Object.fromEntries(Object.entries(listed).filter(([view]) => view !== 'you')));
+  expect(new Set(MENU_PLACES.map(({ goes }) => goes)).size).toBe(MENU_PLACES.length);
 });
 
 test('somebody without a name yet is called You', () => {

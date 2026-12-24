@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 
 import type { EncyclopediaFound, GameSummary } from '@/api/types';
 
-import { askedAbout, find, type Goal, type Group, type Known } from './find';
-import { Finder } from './Finder';
+import { askedAbout, find, type Found, type Goal, type Group, type Known } from './find';
+import { Finder, type AtRest } from './Finder';
 import { latest, type Answer } from './latest';
 
 /** The two searches of the server. Each is shown as soon as it answers: looking through years of games takes longer. */
@@ -30,11 +30,13 @@ function useFound<T>(ask: (words: string, signal: AbortSignal) => Promise<T>) {
 const NONE: ReadonlySet<Group> = new Set();
 
 /** Mounted while it is open. */
-export function SearchBox({ known, searches, onGo, onClose }: {
+export function SearchBox({ known, searches, typing, rest, onMean, onGo }: {
   readonly known: Omit<Known, 'games' | 'found'>;
   readonly searches: Searches;
-  readonly onGo: (goal: Goal) => void;
-  readonly onClose: () => void;
+  readonly typing?: boolean;
+  readonly rest?: AtRest;
+  readonly onMean?: (row: Found | null, byKey: boolean) => void;
+  readonly onGo: (goal: Goal, byKey: boolean) => void;
 }) {
   const [typed, setTyped] = useState('');
   /** The kinds of which everything is listed, for the words that are typed. */
@@ -56,5 +58,5 @@ export function SearchBox({ known, searches, onGo, onClose }: {
   // The answer before stays until the next is here, so that the list does not jump with each letter.
   const found = find(typed, { ...known, games: games.answer, found: library.answer }, { open });
   const onMore = (group: Group) => setOpen((now) => new Set([...now, group]));
-  return <Finder typed={typed} found={found} searching={games.waiting || library.waiting} onType={onType} onMore={onMore} onGo={onGo} onClose={onClose} />;
+  return <Finder typed={typed} found={found} searching={games.waiting || library.waiting} typing={typing} rest={rest} onType={onType} onMore={onMore} onMean={onMean} onGo={onGo} />;
 }

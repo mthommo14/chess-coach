@@ -1,0 +1,276 @@
+/* What the pill unfolds into: the places with the search, and the sheet of all keys (shell/fold/Unfold.tsx). Its ground is
+   an empty box of ebony, and the words lie over it at their full size and are cut to it, so that nothing in them moves.
+   shell/fold/ alone writes how large the two are, how much of them is seen, and `data-seen`. */
+
+.ebony,
+.unfold {
+  visibility: hidden;
+}
+:is(.ebony, .unfold)[data-seen] {
+  visibility: visible;
+}
+.ebony {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 38;
+  background: var(--ebony);
+  pointer-events: none;
+}
+/* The bar has the shadow of a bar. This is how much higher the menu lies. */
+.ebony::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-held);
+  opacity: 0;
+  transition: opacity var(--move) linear;
+}
+.ebony[data-open]::after {
+  opacity: 1;
+}
+/* Over the bar, whose own words have gone. */
+.unfold {
+  position: absolute;
+  inset: 0;
+  z-index: 41;
+  background: none;
+  pointer-events: none;
+}
+.unfold > .panel {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 0;
+}
+/* It takes every press but one at the corner of its foot, where the button of the bar shows through. */
+.panel::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 52px;
+  z-index: -1;
+  pointer-events: auto;
+}
+.panel > * {
+  pointer-events: auto;
+}
+
+/* ---------- the field, where the bar was ---------- */
+
+/* It comes first for the keyboard and stands last, beside the button of the bar. */
+.unfold .field {
+  display: flex;
+  order: 9;
+  flex: none;
+  align-items: center;
+  height: 52px;
+  margin: 0 -14px 0 36px;
+  padding: 4px 4px 4px 0;
+}
+.cc .unfold .field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 6px;
+  color: var(--ink);
+  font: var(--t-body);
+  text-overflow: ellipsis;
+  /* The one field of a box that is there for it: its caret is ring enough. */
+  outline: 0;
+}
+.unfold .field input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+.unfold .field .ib {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  color: var(--ink-3);
+}
+
+/* ---------- the places ---------- */
+
+.menu-places {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 152px;
+  gap: 16px;
+  min-height: 0;
+}
+.place {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 42px;
+  padding: 0 10px 0 14px;
+  border-radius: var(--r-control);
+  font: var(--t-place);
+}
+.place.on {
+  background: var(--ebony-2);
+}
+.place:active {
+  background: var(--ebony-3);
+}
+.place > kbd {
+  color: var(--ink-3);
+}
+.picture {
+  padding-top: 4px;
+}
+.picture > p {
+  margin-top: 14px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+
+/* ---------- under them ---------- */
+
+.menu-foot {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  align-items: center;
+  height: 44px;
+}
+.menu-foot > i {
+  flex: 1;
+}
+.menu-foot > button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--r-control);
+  color: var(--ink-3);
+  font: var(--t-ui);
+}
+.menu-foot > .only {
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+}
+.menu-foot > button:active {
+  background: var(--ebony-3);
+}
+.menu-foot > button[aria-current] {
+  color: var(--ink);
+}
+
+/* ---------- what was found ---------- */
+
+/* The last row fades where more of them lie under the field. */
+.finds {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -6px;
+  padding-bottom: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
+}
+.finds h2 {
+  padding: 12px 10px 4px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.finds > :first-child > h2 {
+  padding-top: 0;
+}
+.finds .row {
+  min-height: 52px;
+  padding: 6px 10px;
+}
+.finds .sign {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  color: var(--ink-3);
+}
+/* "3 more" is no answer itself, so it is quieter than one. */
+.finds .row.rest {
+  min-height: 44px;
+}
+.finds .row.rest b {
+  color: var(--ink-3);
+}
+.finds kbd {
+  color: var(--ink-3);
+}
+.finds > .nothing {
+  padding: 0 10px 8px;
+  color: var(--ink-3);
+}
+
+/* ---------- all keys ---------- */
+
+.all-keys {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0 32px;
+  align-content: start;
+  min-height: 0;
+  margin-bottom: 52px;
+  padding: 6px 10px 0;
+  overflow-y: auto;
+  outline: 0;
+  font: var(--t-ui);
+}
+.all-keys section {
+  padding-bottom: 16px;
+}
+.all-keys h2 {
+  margin-bottom: 4px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.all-keys dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 26px;
+}
+.all-keys dd {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin: 0;
+}
+
+/* ---------- pointed at ---------- */
+
+@media (hover: hover) {
+  .menu-foot > button:hover,
+  .unfold .field .ib:hover {
+    background: var(--ebony-2);
+    color: var(--ink);
+  }
+}
+
+/* ---------- in a hand ---------- */
+
+.panel:not([data-hold='table']) .place {
+  height: 48px;
+}
+.panel:not([data-hold='table']) .menu-foot {
+  height: 48px;
+}
+.panel:not([data-hold='table']) .menu-foot > button {
+  min-width: 44px;
+  height: 44px;
+}
+/* A phone on its side is not high enough for one place under another. */
+.panel[data-hold='side'] .menu-places {
+  grid-template-columns: minmax(0, 1fr) 120px;
+}
+.panel[data-hold='side'] [role='listbox']:not(.finds) {
+  columns: 2;
+  column-gap: 4px;
+}

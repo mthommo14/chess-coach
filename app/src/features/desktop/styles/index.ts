@@ -9,6 +9,7 @@ import './contrast.css';
 import './page.css';
 import './rail.css';
 import './pill.css';
+import './menu.css';
 import './leaf.css';
 import './side.css';
 import './sheet.css';

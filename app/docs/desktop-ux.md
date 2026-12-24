@@ -20,7 +20,7 @@ Where the code and this page disagree, one of them has a mistake.
 | The scoresheet | The yellow copy: the two sides, the moves between them, Stockfish, and how the game went | `coach/Scoresheet.tsx` |
 | The coach's sheet | White paper: the talk and the text box | `coach/Coach.tsx` |
 | The rail | The boards of the thread and the threads used last, hanging from the far edge | `shell/Rail.tsx`, `shell/boards/` |
-| The pill | The one bar, under the board: the menu, the board's buttons with the move between them, and at its end the one thing to do next | `shell/Pill.tsx` |
+| The pill | The one bar, under the board: the menu, the board's buttons with the move between them, and at its end the one thing to do next. The menu, the search and every page grow out of it | `shell/Pill.tsx`, `shell/fold/` |
 | The list | Every thread and the places of the library | `shell/Side.tsx` |
 | The leaf | A page of the library, over the two sheets | `shell/Leaf.tsx` |
 
@@ -77,6 +77,7 @@ A board is a base line and at most one layer over it.
   A conversation that the server no longer had is deleted with nothing to undo, and an Undo ends when the same thread is deleted again.
 - A page of the library is a leaf that lies over the two sheets, with its own board on it.
   A move made on that board starts a thread with it.
+  Each page is a leaf of its own, and one that is left stays on the table, without doing anything, for as long as it folds.
 
 `store/model.ts` has the shapes, and every change is a pure function in `store/`, with tests.
 
@@ -190,6 +191,10 @@ At most one thing at a time, and only on the board on show: a demonstration, the
 - A question belongs to the position it was asked about, whatever the player does next.
 - What is sent while the coach still answers stays in the text box, says that it waits, and goes out by itself after the answer.
 - What can be pressed to answer the coach sits on top of the text box, one to five answers with number keys.
+  What the app offers by itself is three at most, in one quiet row with the same keys (`coach/offers.ts`).
+- Beside the send button a small board shows the position that the question goes with (`coach/TextBox.tsx`).
+- A move that is typed goes on the board and not to the coach.
+  Before it is sent the button says "Play Nf3" and the small board shows where it leads.
 - Under an answer stands "Did this help?", and a no can have one line of the player's own words (`coach/Judge.tsx`).
   Its line is there from the first word on, so nothing moves, and under older answers it shows only under the pointer or the focus.
 - A message that could not be sent stays, and is sent by itself when the server is back.
@@ -257,6 +262,21 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - What is loading has the shape of what comes, so that nothing moves when it is here.
 - How many things stand beside one another is decided by the width of the page and not by that of the window.
 
+### Games
+
+- All games are one table: the result, against whom, the opening, how it went, the accuracy and the day.
+  Below 600 px of page a game has two lines, and a button for the order takes the place of the heads.
+- The table is as high as all its games, and only the rows in sight are drawn and asked for, fifty at a time (`library/games/GameTable.tsx`).
+  Rows that fly past are not asked for until the page has stood still for 90 ms, and until then they are grey lines in the places of the words.
+- The arrow keys, Page Up, Page Down, Home and End go down the table from wherever nothing else has the focus, and out of the field for searching.
+  The board beside the page follows at most every 120 ms and shows where the game turned, and under the board stands how it ended, what turned it and what goes through it.
+- How it went is a small picture in the colours of the two sides, with the player's own rising from the foot and a red line where it turned (`library/games/Went.tsx`).
+  A game nobody has looked at has a thin line there and no accuracy, and under the board "Look at it now".
+- What narrows the table stays at the top, and the sentence under the name says in words what is in the table now.
+- A press on a head sorts by it, and a second press turns the order round.
+  Games without an accuracy come last either way.
+- The way back leads to the same row of the same list.
+
 ### Puzzles
 
 - The page begins with the set at hand, puzzle by puzzle, each with a mark for how it went.
@@ -268,10 +288,28 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - A motif is shown by the position that explains it in the encyclopedia, and says how many of its puzzles were right the first time.
 - Nothing on the page tells the answer of a puzzle that is not solved: a missed move is named by its game, never by the move.
 
-## The search
+## The menu, the search and the pages are one shape
 
-Ctrl or Cmd K looks through everything: things to do, places, threads, lessons, the encyclopedia, openings, puzzles and games.
+The bar grows into the menu, the menu into a page, and both fold back the same way (`shell/fold/`).
 
+- The menu stands on the foot of the bar and is as wide as that, so nothing under the hand goes to a side.
+  Its field is where the bar was, with the same words in the same place.
+- Its ground is an empty box, and the words over it lie there in their full size from the first frame and are only cut to it.
+  Nothing in it moves, and nothing is laid out again on the way.
+- On the way from the menu to a page both have the same edge and the ebony goes, so there is one shape in every frame.
+- React says what is open, and `fold.ts` takes the shape there from wherever it is seen.
+  So it can be turned round at any moment, and the browser's Back does the same as the button.
+- By key everything is there at once.
+- The menu has the places with their letters, and beside them a picture of where the one that is meant leads, with one sentence that is true (`shell/glances.ts`): the last game where it turned, the puzzle that comes next, the next lesson.
+  All of it is read as soon as somebody points at the button that opens the menu.
+- A mouse opens it when it goes down, and can go on to a place and be let go there.
+- A press beside it closes it and is not lost: it does what it was made on.
+
+### Looking for something
+
+What is typed in the menu takes the place of the places, and looks through everything: things to do, places, threads, lessons, the encyclopedia, openings, puzzles and games.
+
+- What has a position shows it as a small board, and the board on the table shows the one that is meant for as long as it is.
 - Something called exactly what was typed comes first, then a name that begins so, then a whole word inside a name, then the start of a word, and last what is only written about a thing (`shell/match.ts`).
   A slip in a long word is forgiven, and counts as the last of these.
 - The kind with the best row stands first, and within a kind the best row does (`shell/find.ts`).
@@ -373,8 +411,11 @@ On a table it is as high as the window less 44 for the rail, 78 for the pill and
 | Space | Pauses what plays, and goes on |
 | Enter | The light button at the end of the pill, when the focus is on nothing, and on a new thread the button that goes on |
 | 1 to 5 | Chooses an answer; with Alt while typing |
-| `/` | To the text box |
-| Ctrl or Cmd K | Search |
+| `/`, Ctrl or Cmd K | The menu, with the cursor in the field that searches |
+| P, G, U, L, E, R, I, Y | Play, Games, Puzzles, Lessons, the Encyclopedia, Progress, AI games and You, when nobody types |
+| S, B | Where a new thread begins, and all the boards |
+| A | To the text box |
+| `?` | A sheet with all of these (`shell/allKeys.ts`, which a test holds to `shell/keymap.ts`) |
 | Alt Up, Alt Down | The thread before, the thread after, but not from a field with something in it |
 | Alt N | A new thread, but not from a field with something in it |
 | F | Turns the board round |
@@ -401,7 +442,7 @@ What the coach says is read out once it is whole.
 | `board/` | The board with its front edge, the table of the buttons that belong to it, and in `play/` what a game has besides its moves: what is wanted of the next one, the clocks, and the board a position is set up on. |
 | `coach/` | The talk, the text box, the answers to press and the scoresheet. |
 | `library/` | Play, Games, Puzzles, Lessons, AI games, Encyclopedia, Progress and You. |
-| `shell/` | The table with the rail, the pill, the list and the leaf, the search, the keys and the first visit. `shell/table/` moves what lies on the table. |
+| `shell/` | The table with the rail, the pill, the list and the leaf, the search, the keys and the first visit. `shell/table/` moves what lies on the table, and `shell/fold/` the one shape of the pill. |
 | `take/` | Copying the game and the position, and the picture of the board. |
 | `styles/` | The stylesheets. `index.ts` imports them all, in the order that counts, and no other file imports one. |
 

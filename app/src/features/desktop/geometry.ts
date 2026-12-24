@@ -57,6 +57,8 @@ export interface Lying {
   readonly list?: boolean;
   /** The height that the keyboard of a phone leaves; null while there is none. */
   readonly typing?: number | null;
+  /** The same while it is up for the menu of the pill, which then stands on it with everything else left where it lies. */
+  readonly finding?: number | null;
 }
 
 /** `side` is a phone that lies on its side: the board at the left, and the sheet and the pill beside it. */
@@ -138,7 +140,7 @@ const PHONE = {
   beside: 132,
   /** The least that the talk has while the keyboard is up. */
   typed: 150,
-  /** The board on a page. */
+  /** The board on a page, and what is left of the page under one that is worked on. */
   onPage: 104,
   underLarge: 200,
 } as const;
@@ -162,7 +164,12 @@ export function holdOf({ width, height }: Frame): Hold {
 
 export function planOf(frame: Frame, lying: Lying = {}, moved: Moved = UNMOVED): Plan {
   const plan = seatedAt(frame, lying, moved);
-  return lying.back ? steppedBack(plan, lying.back) : plan;
+  if (lying.back) return steppedBack(plan, lying.back);
+  return lying.finding == null || plan.hold === 'table' ? plan : overKeyboard(plan, lying.finding);
+}
+
+function overKeyboard({ things, ...plan }: Plan, height: number): Plan {
+  return { ...plan, things: { ...things, pill: things.pill && { ...things.pill, y: height - PHONE.margin - PILL } } };
 }
 
 function seatedAt(frame: Frame, lying: Lying, moved: Moved): Plan {
@@ -306,7 +313,8 @@ function withLeaf({ width: W, height: H }: Frame, plan: Plan, moved: Moved): Pla
       gripList: plan.things.gripList,
       talk: talk && off(talk, moved.talk.side, W),
       score: score && off(score, plan.stacked ? moved.talk.side : moved.score.side, W),
-      pill: { x: Math.round(board.x + (b - span) / 2), y: H - 12 - PILL - 6, w: span, h: PILL },
+      // Under the smallest boards it is wider than they are, and still lies on the page.
+      pill: { x: Math.max(leaf.x + 12, Math.round(board.x + (b - span) / 2)), y: H - 12 - PILL - 6, w: span, h: PILL },
     },
   };
 }

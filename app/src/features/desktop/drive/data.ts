@@ -152,6 +152,14 @@ function aheadOfPage(view: LibraryView) {
   if (level !== undefined) prefetch(startsKey(level), () => api.trainingStarts(level));
 }
 
+/** What the menu of the pill draws its pictures from, and what the search in it knows. */
+const MENU: readonly List[] = ['sets:training', 'brilliant', 'sets', 'walks', 'lessons', 'path', 'encyclopedia', 'progress', 'ai-games', 'player'];
+
+function aheadOfMenu() {
+  for (const key of MENU) prefetch<unknown>(key, LISTS[key]);
+  aheadOfGames('games');
+}
+
 /** Everything that is read one by one, by its kind. */
 const ONES: Record<string, (id: string) => Promise<unknown>> = {
   game: (id) => api.game(id),
@@ -164,9 +172,11 @@ const ONES: Record<string, (id: string) => Promise<unknown>> = {
 
 /**
  * Reads what a thing on the page leads to, before it is pressed. `name` is what it has in `data-ahead`: a page
- * ("page:games"), a thread ("thread:t_1"), or one thing by the name it is kept under ("game:g_1").
+ * ("page:games"), a thread ("thread:t_1"), the menu of the pill ("menu"), or one thing by the name it is kept under
+ * ("game:g_1").
  */
 export function readAhead(name: string) {
+  if (name === 'menu') return aheadOfMenu();
   const kind = name.slice(0, name.indexOf(':'));
   const id = name.slice(kind.length + 1);
   if (kind === 'page') return aheadOfPage(id as LibraryView);

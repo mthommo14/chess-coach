@@ -22,3 +22,23 @@ export const sidePlaces = ({ name, games, due, live }: PlaceFacts): readonly { r
   { view: 'progress', label: 'Progress', icon: 'trending-up', fact: null },
   { view: 'you', label: name || 'You', icon: 'user', fact: null },
 ];
+
+/** Where the menu of the pill leads. */
+export type Goes = LibraryView;
+
+/** What stands for each place in a list of hits, where a row about something else has its board. */
+export const PLACE_ICONS = Object.fromEntries(sidePlaces({ name: null, games: null, due: null, live: false }).map(({ view, icon }) => [view, icon])) as Readonly<Record<Goes, IconName>>;
+
+/** The letter that leads there when nobody types. No other key of the page has one of them: `keymap.test.ts` holds that. */
+export const PLACE_KEYS: Readonly<Record<Goes, string>> = { play: 'P', games: 'G', puzzles: 'U', lessons: 'L', encyclopedia: 'E', progress: 'R', ai: 'I', you: 'Y' };
+
+/** The places in the menu, in its order. The page about the player stands below them, with the switches. */
+export const MENU_PLACES: readonly { readonly goes: Goes; readonly label: string }[] = [
+  { goes: 'play', label: 'Play' },
+  { goes: 'games', label: 'Games' },
+  { goes: 'puzzles', label: 'Puzzles' },
+  { goes: 'lessons', label: 'Lessons' },
+  { goes: 'encyclopedia', label: 'Encyclopedia' },
+  { goes: 'progress', label: 'Progress' },
+  { goes: 'ai', label: 'AI games' },
+];

@@ -1,82 +1,112 @@
-// The search as it looks: one field and one list. Search.tsx gives it what was found.
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 'react';
+// The menu of the pill as it looks: one field, and over it the places, or what was found for the words in it. Search.tsx
+// gives it both.
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import { Icon } from '../Icon';
-import { Mini } from '../Mini';
-import { bestOf, isSentence, type Found, type Goal, type Group } from './find';
+import { SmallBoard } from '../Mini';
+import { bestOf, isSentence, signOf, type Found, type Goal, type Group } from './find';
 import { isComposing } from './keymap';
-import { closeOver, Over } from './Over';
+import type { Goes } from './places';
 
-export function Finder({ typed, found, searching, onType, onMore, onGo, onClose }: {
+/** What stands beside the places and under them, before anything is typed. */
+export interface AtRest {
+  /** The place that is open. */
+  readonly here: Goes | null;
+  /** A picture of where a place leads. */
+  readonly picture: (goes: Goes) => ReactNode;
+  readonly foot: ReactNode;
+}
+
+export function Finder({ typed, found, searching, typing = true, rest, onType, onMore, onMean, onGo }: {
   readonly typed: string;
   readonly found: readonly Found[];
   /** The server has not answered yet. */
   readonly searching: boolean;
+  /** The cursor stands in the field from the beginning. */
+  readonly typing?: boolean;
+  readonly rest?: AtRest;
   readonly onType: (typed: string) => void;
   /** Everything of one kind is to be listed. */
   readonly onMore: (group: Group) => void;
-  readonly onGo: (goal: Goal) => void;
-  readonly onClose: () => void;
+  /** This one is pointed at, or stands first for the words that are typed. */
+  readonly onMean?: (row: Found | null, byKey: boolean) => void;
+  readonly onGo: (goal: Goal, byKey: boolean) => void;
 }) {
   /** The row that was chosen. It stays chosen when the server's answer puts others above it. */
-  const [chosen, setChosen] = useState<string | null>(null);
-  const at = found.findIndex((one) => one.id === chosen);
+  const [chosen, setChosen] = useState<{ readonly id: string; readonly byKey: boolean } | null>(null);
+  const at = found.findIndex((one) => one.id === chosen?.id);
   const on = at < 0 ? bestOf(typed, found) : at;
-  const nothing = typed.trim() !== '' && !searching && found.every((one) => one.goal.do === 'ask');
+  const best = found[on];
+  const empty = typed.trim() === '';
+  const nothing = !empty && !searching && found.every((one) => one.goal.do === 'ask');
   const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (typing) field.current?.focus({ preventScroll: true });
+  }, [typing]);
   /** Enter was pressed with no row chosen, while the best one was still of the words before. The best one is taken when both searches have answered what is typed now. */
   const early = useRef(false);
-  const go = (row: Found | undefined, from: Element | null) => {
-    if (!row || !from) return;
-    if (row.goal.do === 'more') {
-      // The first of the rest is in the place of the row that was pressed, and the hand is still there.
-      setChosen(row.goal.next);
-      onMore(row.goal.group);
-      field.current?.focus();
-      return;
-    }
-    closeOver({ currentTarget: from });
-    onGo(row.goal);
+
+  const go = (row: Found | undefined, byKey: boolean) => {
+    if (!row) return;
+    if (row.goal.do !== 'more') return onGo(row.goal, byKey);
+    // The first of the rest is in the place of the row that was pressed, and the hand is still there.
+    setChosen({ id: row.goal.next, byKey: false });
+    onMore(row.goal.group);
+    if (byKey || typing) field.current?.focus({ preventScroll: true });
   };
-  const best = found[on];
   /** Nobody else knows the words yet, and they are no question: what the server finds goes before asking the coach. */
   const unsure = searching && best?.goal.do === 'ask' && !isSentence(typed.trim());
   const arrived = useEffectEvent(() => {
     if (!early.current || searching || best?.old) return;
     early.current = false;
-    go(best, field.current);
+    go(best, true);
   });
   useEffect(() => arrived(), [found, searching]);
+  const meant = useEffectEvent(() => onMean?.(best ?? null, chosen?.byKey ?? true));
+  useEffect(() => meant(), [best?.id]);
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (isComposing(event.nativeEvent)) return;
-    // The field is the only stop in here: the arrow keys move through what was found.
-    const to = { ArrowDown: on + 1, ArrowUp: on - 1 }[event.key];
+    // The field is the only stop among them: the arrow keys move through what was found.
+    const to = { ArrowDown: on + 1, ArrowUp: on < 0 ? -1 : on - 1 }[event.key];
     if (event.key === 'Enter') {
       // Once for each press: held down, it would go on in whatever has the focus when this has closed.
       if (event.repeat) return event.preventDefault();
       // A row that was chosen is taken for what it says. Without a choice, Enter waits for the answer to what is typed.
       if (at < 0 && (best?.old || unsure)) early.current = true;
-      else go(best, event.currentTarget);
+      else go(best, true);
     } else if (to !== undefined && found.length > 0) {
       const next = (to + found.length) % found.length;
-      setChosen(found[next]!.id);
+      setChosen({ id: found[next]!.id, byKey: true });
       document.getElementById(`found-${next}`)?.scrollIntoView({ block: 'nearest' });
-    } else if (event.key !== 'Tab') return;
+    } else return;
     event.preventDefault();
   };
+  const option = (row: Found, index: number) => ({
+    id: `found-${index}`,
+    role: 'option',
+    'aria-selected': index === on,
+    tabIndex: -1,
+    // A list that changes under a pointer that rests was not pointed at, and a finger points at nothing before it presses.
+    onPointerMove: ({ pointerType, movementX, movementY }: PointerEvent) => {
+      if (row.id !== chosen?.id && pointerType !== 'touch' && (movementX !== 0 || movementY !== 0)) setChosen({ id: row.id, byKey: false });
+    },
+    onClick: () => go(row, false),
+  });
+  const placeOf = ({ goal }: Found): Goes | null => (goal.do === 'visit' ? goal.view : goal.do === 'begin' ? 'play' : null);
+  const pictured = (empty && best && placeOf(best)) || (rest?.here && rest.here !== 'you' ? rest.here : 'games');
+
   return (
-    <Over label="Search" className="finder" onClose={onClose}>
-      <div className="ask-for">
-        <Icon name="search" size={18} />
+    <>
+      <div className="field">
         <input
           type="text"
           role="combobox"
-          aria-expanded={found.length > 0}
+          aria-expanded
           aria-controls="found"
-          aria-activedescendant={found.length > 0 ? `found-${on}` : undefined}
-          aria-label="Search"
-          placeholder="Search, or say what to do"
-          autoFocus
+          aria-activedescendant={on >= 0 ? `found-${on}` : undefined}
+          aria-label="Go anywhere, or find something"
+          placeholder="Go anywhere, or find something"
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="go"
@@ -89,44 +119,56 @@ export function Finder({ typed, found, searching, onType, onMore, onGo, onClose 
           }}
           onKeyDown={onKeyDown}
         />
-        <kbd>Esc</kbd>
-        <button type="button" className="ib" aria-label="Close" onClick={closeOver}>
-          <Icon name="x" size={18} />
-        </button>
+        {empty ? null : (
+          <button type="button" className="ib" aria-label="Clear" data-tip="Clear" onClick={() => {
+            onType('');
+            setChosen(null);
+            field.current?.focus();
+          }}>
+            <Icon name="x" />
+          </button>
+        )}
       </div>
-      {nothing ? <p className="nothing" role="status">Nothing by that name.</p> : null}
-      <div id="found" className="finds" role="listbox" aria-label="Found" aria-busy={searching}>
-        {/* The kinds stand in the order in which they were found, so that the best row is the first. */}
-        {[...new Set(found.map(({ group }) => group))].map((group) => {
-          const rows = found.map((row, index) => ({ row, index })).filter(({ row }) => row.group === group);
-          return (
+      {empty ? (
+        <div className="menu-places">
+          <div id="found" role="listbox" aria-label="Places">
+            {found.map((row, index) => (
+              <button key={row.id} type="button" className={`place${index === on ? ' on' : ''}`} aria-current={(rest?.here && placeOf(row) === rest.here) || undefined} {...option(row, index)}>
+                <span>{row.title}</span>
+                {row.hotkey ? <kbd aria-hidden>{row.hotkey}</kbd> : null}
+              </button>
+            ))}
+          </div>
+          {rest?.picture(pictured)}
+        </div>
+      ) : (
+        <div id="found" className="finds" role="listbox" aria-label="Found" aria-busy={searching}>
+          {nothing ? <p className="nothing" role="status">Nothing by that name.</p> : null}
+          {/* The kinds stand in the order in which they were found, so that the best row is the first. */}
+          {[...new Set(found.map(({ group }) => group))].map((group) => (
             <div key={group} role="group" aria-label={group}>
               <h2 aria-hidden>{group}</h2>
-              {rows.map(({ row, index }) => (
-                <button
-                  key={row.id}
-                  type="button"
-                  id={`found-${index}`}
-                  role="option"
-                  className={`row${index === on ? ' on' : ''}${row.goal.do === 'more' ? ' rest' : ''}`}
-                  aria-selected={index === on}
-                  tabIndex={-1}
-                  data-thread={row.color}
-                  onPointerMove={() => index !== on && setChosen(row.id)}
-                  onClick={(event) => go(row, event.currentTarget)}
-                >
-                  {row.fen ? <Mini fen={row.fen} flip={row.flip} grey={!row.color} /> : null}
-                  <span className="grow">
-                    <b className="clip">{row.title}</b>
-                    {row.detail ? <small className="clip">{row.detail}</small> : null}
-                  </span>
-                  {row.hotkey ? <kbd>{row.hotkey}</kbd> : index === on ? <kbd>Enter</kbd> : null}
-                </button>
-              ))}
+              {found.map((row, index) => (row.group === group ? <Hit key={row.id} row={row} on={index === on} option={option(row, index)} /> : null))}
             </div>
-          );
-        })}
-      </div>
-    </Over>
+          ))}
+        </div>
+      )}
+      {empty ? rest?.foot : null}
+    </>
+  );
+}
+
+/** Each has something at the left, so that all the words begin in one line. */
+function Hit({ row, on, option }: { readonly row: Found; readonly on: boolean; readonly option: object }) {
+  const more = row.goal.do === 'more';
+  return (
+    <button type="button" className={`row${on ? ' on' : ''}${more ? ' rest' : ''}`} data-thread={row.color ?? undefined} {...option}>
+      {row.fen ? <SmallBoard size={40} fen={row.fen} flip={row.flip} /> : <span className="sign">{more ? null : <Icon name={signOf(row)} />}</span>}
+      <span className="grow">
+        <b className="clip">{row.title}</b>
+        {row.detail ? <small className="clip">{row.detail}</small> : null}
+      </span>
+      {row.hotkey ? <kbd>{row.hotkey}</kbd> : on ? <kbd>Enter</kbd> : null}
+    </button>
   );
 }

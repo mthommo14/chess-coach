@@ -3,18 +3,21 @@
 import type { Color, EncyclopediaFound, GameSummary, LessonSummary, NoteSummary, PuzzleSetSummary, WalkSummary } from '@/api/types';
 
 import { dayText, gameTitle } from '../format';
+import type { IconName } from '../Icon';
 import type { Scheme } from '../scheme';
 import { THEMES } from '../themes';
-import type { LibraryView } from '../store/model';
+import { fenAt, lineFrom } from '../store/line';
+import { START_FEN, turnOf, type LibraryView } from '../store/model';
 import type { ThreadColor } from '../threads';
 import type { Answer } from './latest';
 import { fit, FIT } from './match';
+import { MENU_PLACES, PLACE_ICONS, PLACE_KEYS } from './places';
 
 type Opening = EncyclopediaFound['openings'][number];
 
 /** Where a row leads. The search only says it, and shell/lead.ts goes there. */
 export type Goal =
-  | { readonly do: 'new' | 'turn' | 'paste' | 'refresh' | 'begin' | 'two' | 'setup' | 'copyGame' | 'copyPosition' | 'picture' }
+  | { readonly do: 'new' | 'turn' | 'paste' | 'refresh' | 'begin' | 'two' | 'setup' | 'copyGame' | 'copyPosition' | 'picture' | 'keys' }
   /** At once, at the player's own level and without a clock. */
   | { readonly do: 'against'; readonly color: Color }
   | { readonly do: 'theme'; readonly theme: Scheme }
@@ -44,6 +47,8 @@ export interface Found {
   readonly fen?: string | null;
   readonly flip?: boolean;
   readonly color?: ThreadColor;
+  /** What stands there where it has none, when the sign of its group says too little. */
+  readonly icon?: IconName;
   /** The server found it for other words than those typed now. It stays until the next answer is here, and Enter does not take it unless it was chosen. */
   readonly old?: boolean;
   /** `more` shows the rest of a group, which begins with the row `next`. */
@@ -69,12 +74,18 @@ export interface Known {
   readonly sounds: boolean;
   /** The board on show has a game that can be copied. */
   readonly game: boolean;
+  /** Nobody has a keyboard here. */
+  readonly touch?: boolean;
 }
 
 /** So many of each kind, and the rest when it is asked for. */
 const MOST = 2;
-/** With nothing typed: what can be done, and the threads used last. */
-const NEWEST = 5;
+
+const SIGNS: Readonly<Record<Group, IconName>> = {
+  Do: 'play', 'Go to': 'arrow-right-to-line', Threads: 'message-square', Lessons: PLACE_ICONS.lessons, Encyclopedia: PLACE_ICONS.encyclopedia, Openings: 'book-open', Puzzles: PLACE_ICONS.puzzles, Games: PLACE_ICONS.games, Coach: 'message-square',
+};
+/** What stands in front of a row that has no board. */
+export const signOf = ({ icon, group }: Found): IconName => icon ?? SIGNS[group];
 
 /** The position the server gives a row of any list, for the small board beside it. */
 const shown = (one: { readonly id: string; readonly board?: { readonly fen: string; readonly orientation: 'white' | 'black' } | null }) => ({ fen: one.board?.fen, flip: one.board?.orientation === 'black' });
@@ -100,41 +111,57 @@ export function openingName(whole: string): { readonly short: string; readonly f
 
 interface Command {
   readonly title: string;
+  readonly icon: IconName;
   /** What else somebody calls it. */
   readonly names: readonly string[];
   readonly detail?: string;
   readonly hotkey?: string;
-  /** Offered before anything is typed. */
-  readonly first?: boolean;
   readonly goal: Goal;
 }
 
 const against = (color: Color, name: string): Command => ({
   title: `Play ${name} against Stockfish`,
+  icon: 'play',
   names: [name, `play as ${name}`, `${name} pieces`, `new game as ${name}`],
   detail: 'Near your level, without a clock',
   goal: { do: 'against', color },
 });
 
-function commandsFor({ fetches, dark, sounds, game }: Known): readonly Command[] {
+function commandsFor({ fetches, dark, sounds, game, touch = false }: Known): readonly Command[] {
   const now = (on: boolean) => (on ? 'It is on now' : undefined);
   return [
-    { title: 'New thread', names: ['new chat', 'new board', 'new conversation'], hotkey: 'Alt N', first: true, goal: { do: 'new' } },
-    { title: 'Play a new game', names: ['play', 'play stockfish', 'play computer', 'play against stockfish', 'stockfish', 'clock', 'timer', 'blitz', 'rapid', 'bullet'], first: true, goal: { do: 'begin' } },
+    { title: 'New thread', icon: 'plus', names: ['new chat', 'new board', 'new conversation'], hotkey: 'Alt N', goal: { do: 'new' } },
+    { title: 'Play a new game', icon: 'play', names: ['play', 'play stockfish', 'play computer', 'play against stockfish', 'stockfish', 'clock', 'timer', 'blitz', 'rapid', 'bullet'], goal: { do: 'begin' } },
     against('white', 'White'),
     against('black', 'Black'),
-    { title: 'Play a person here', names: ['play friend', 'friend', 'two players', 'game for two', 'person'], detail: 'Two of you at one board', goal: { do: 'two' } },
-    { title: 'Turn the board', names: ['flip', 'flip board', 'rotate board', 'other side'], hotkey: 'F', first: true, goal: { do: 'turn' } },
-    { title: 'Set up a position', names: ['board editor', 'edit position', 'place pieces', 'empty board'], first: true, goal: { do: 'setup' } },
-    { title: 'Paste a game or a position', names: ['pgn', 'fen', 'import', 'add game', 'upload'], first: true, goal: { do: 'paste' } },
-    ...(fetches ? [{ title: 'Look for new games', names: ['refresh', 'fetch', 'sync', 'update games', 'chess.com', 'lichess'], first: true, goal: { do: 'refresh' } } as const] : []),
-    ...(game ? [{ title: 'Copy the game', names: ['copy pgn', 'export', 'pgn', 'download game'], goal: { do: 'copyGame' } } as const] : []),
-    { title: 'Copy the position', names: ['copy fen', 'fen'], goal: { do: 'copyPosition' } },
-    { title: 'Save a picture of the board', names: ['picture', 'image', 'screenshot', 'share', 'png'], goal: { do: 'picture' } },
-    { title: 'Dark theme', names: ['dark', 'dark mode', 'night', 'theme'], detail: now(dark), goal: { do: 'theme', theme: 'dark' } },
-    { title: 'Light theme', names: ['light', 'light mode', 'day', 'theme'], detail: now(!dark), goal: { do: 'theme', theme: 'light' } },
-    { title: sounds ? 'Turn the sounds off' : 'Turn the sounds on', names: ['sound', 'mute', 'volume'], goal: { do: 'sounds', on: !sounds } },
+    { title: 'Play a person here', icon: 'users', names: ['play friend', 'friend', 'two players', 'game for two', 'person'], detail: 'Two of you at one board', goal: { do: 'two' } },
+    { title: 'Turn the board', icon: 'arrow-down-up', names: ['flip', 'flip board', 'rotate board', 'other side'], hotkey: 'F', goal: { do: 'turn' } },
+    { title: 'Set up a position', icon: 'board', names: ['board editor', 'edit position', 'place pieces', 'empty board'], goal: { do: 'setup' } },
+    { title: 'Paste a game or a position', icon: 'clipboard-paste', names: ['pgn', 'fen', 'import', 'add game', 'upload'], goal: { do: 'paste' } },
+    ...(fetches ? [{ title: 'Look for new games', icon: 'refresh-cw', names: ['refresh', 'fetch', 'sync', 'update games', 'chess.com', 'lichess'], goal: { do: 'refresh' } } as const] : []),
+    ...(game ? [{ title: 'Copy the game', icon: 'copy', names: ['copy pgn', 'export', 'pgn', 'download game'], goal: { do: 'copyGame' } } as const] : []),
+    { title: 'Copy the position', icon: 'copy', names: ['copy fen', 'fen'], goal: { do: 'copyPosition' } },
+    { title: 'Save a picture of the board', icon: 'image', names: ['picture', 'image', 'screenshot', 'share', 'png'], goal: { do: 'picture' } },
+    { title: 'Dark theme', icon: 'moon', names: ['dark', 'dark mode', 'night', 'theme'], detail: now(dark), goal: { do: 'theme', theme: 'dark' } },
+    { title: 'Light theme', icon: 'sun', names: ['light', 'light mode', 'day', 'theme'], detail: now(!dark), goal: { do: 'theme', theme: 'light' } },
+    { title: sounds ? 'Turn the sounds off' : 'Turn the sounds on', icon: sounds ? 'volume-x' : 'volume-2', names: ['sound', 'mute', 'volume'], goal: { do: 'sounds', on: !sounds } },
+    ...(touch ? [] : [{ title: 'All keys', icon: 'keyboard', names: ['keyboard', 'shortcuts', 'hotkeys', 'help'], hotkey: '?', goal: { do: 'keys' } } as const]),
   ];
+}
+
+/** Before anything is typed there are the places, in their own order. */
+const PLACES: readonly Found[] = MENU_PLACES.map(({ goes, label }) => ({ id: `place:${goes}`, group: 'Go to', title: label, icon: PLACE_ICONS[goes], hotkey: PLACE_KEYS[goes], goal: { do: goes === 'play' ? 'begin' : 'visit', view: goes } as Goal }));
+
+const ends = new WeakMap<Opening, { readonly fen: string; readonly flip: boolean }>();
+/** Where the moves of an opening lead, from the side that it belongs to: the one that made its last move. */
+function endOf(opening: Opening) {
+  let end = ends.get(opening);
+  if (!end) {
+    const line = lineFrom(START_FEN, opening.moves, 'engine');
+    const fen = fenAt({ ...line, cursor: line.moves.length });
+    ends.set(opening, (end = { fen, flip: turnOf(fen) === 'white' }));
+  }
+  return end;
 }
 
 /** Other words for the places of the library. */
@@ -157,8 +184,14 @@ const themeNames = (theme: string, title: string) => [title, theme.replace(/([a-
 /** What was typed as a sentence is meant for the coach, so then asking comes first. */
 export const isSentence = (words: string): boolean => /\?$/.test(words) || words.split(' ').length > 5;
 
-/** The row that Enter takes when no other was chosen. A name that is found is never sent to the coach by accident. */
-export const bestOf = (typed: string, found: readonly Found[]): number => (isSentence(typed.trim()) ? 0 : Math.max(0, found.findIndex((one) => one.goal.do !== 'ask')));
+/**
+ * The row that Enter takes when no other was chosen. A name that is found is never sent to the coach by accident, and before
+ * anything is typed none of the places is meant more than another.
+ */
+export function bestOf(typed: string, found: readonly Found[]): number {
+  const words = typed.trim();
+  return words === '' ? -1 : isSentence(words) ? 0 : Math.max(0, found.findIndex((one) => one.goal.do !== 'ask'));
+}
 
 interface Ranked {
   readonly row: Found;
@@ -186,10 +219,9 @@ const NONE: ReadonlySet<Group> = new Set();
 /** `open` are the groups of which everything is shown. */
 export function find(typed: string, known: Known, { open = NONE, now = new Date() }: { readonly open?: ReadonlySet<Group>; readonly now?: Date } = {}): readonly Found[] {
   const words = typed.trim();
-  const commands = commandsFor(known);
-  const doing = (one: Command): Found => ({ id: one.title, group: 'Do', title: one.title, detail: one.detail, hotkey: one.hotkey, goal: one.goal });
+  if (words === '') return PLACES;
+  const doing = (one: Command): Found => ({ id: one.title, group: 'Do', title: one.title, detail: one.detail, icon: one.icon, hotkey: one.hotkey, goal: one.goal });
   const thread = (one: Known['threads'][number]): Found => ({ id: `thread:${one.id}`, group: 'Threads', title: one.title, detail: one.about, fen: one.fen, flip: one.flip, color: one.color, goal: { do: 'thread', id: one.id } });
-  if (words === '') return [...commands.filter(({ first }) => first).map(doing), ...known.threads.slice(0, NEWEST).map(thread)];
 
   const { verb, about } = meaningOf(words);
   // "Play" alone is about nothing yet.
@@ -198,11 +230,13 @@ export function find(typed: string, known: Known, { open = NONE, now = new Date(
   const either = (names: readonly string[]) => Math.max(fit(words, names), fit(subject, names));
   const fitting = (rows: readonly Ranked[]) => rows.filter((one) => one.fit > FIT.none);
 
-  const actions = fitting(commands.map((one) => ({ row: doing(one), fit: either([one.title, ...one.names]) })));
+  const actions = fitting(commandsFor(known).map((one) => ({ row: doing(one), fit: either([one.title, ...one.names]) })));
   const places = fitting(
-    known.places.map(({ view, label }) => {
+    // "Play a new game" leads to the page of that name already.
+    known.places.filter(({ view }) => view !== 'play').map(({ view, label }): Ranked => {
       const title = view === 'you' ? SETTINGS : label;
-      return { row: { id: `place:${view}`, group: 'Go to', title, detail: view === 'you' ? `${label === 'You' ? '' : `${label}: `}your level, the look and the sounds` : undefined, goal: { do: 'visit', view } }, fit: either([title, label, ...ALSO[view]]) };
+      const detail = view === 'you' ? `${label === 'You' ? '' : `${label}: `}your level, the look and the sounds` : undefined;
+      return { row: { id: `place:${view}`, group: 'Go to', title, detail, icon: PLACE_ICONS[view], hotkey: PLACE_KEYS[view], goal: { do: 'visit', view } }, fit: either([title, label, ...ALSO[view]]) };
     }),
   );
 
@@ -230,7 +264,7 @@ export function find(typed: string, known: Known, { open = NONE, now = new Date(
   const notes = [...read, ...known.notes.filter(({ id }) => !here.has(id))].flatMap((one): Ranked[] => {
     const named = fit(subject, [one.title]);
     const old = named === FIT.none ? age(known.found) : {};
-    return named > FIT.none || here.has(one.id) ? [{ row: { id: `note:${one.id}`, group: 'Encyclopedia', title: one.title, detail: one.about, ...old, goal: { do: 'note', id: one.id } }, fit: named }] : [];
+    return named > FIT.none || here.has(one.id) ? [{ row: { id: `note:${one.id}`, group: 'Encyclopedia', title: one.title, detail: one.about, ...shown(one), ...old, goal: { do: 'note', id: one.id } }, fit: named }] : [];
   });
 
   // The server forgives a slip in the name of an opening. Where the words mean something else here, it was no slip.
@@ -239,9 +273,9 @@ export function find(typed: string, known: Known, { open = NONE, now = new Date(
     const { short, family } = openingName(opening.name);
     const named = fit(subject, [short], opening.name);
     if (other && named === FIT.none) return [];
-    const teach: Found = { id: `teach:${opening.name}`, group: 'Openings', title: `Teach me the ${short}`, detail: family ? `A lesson on the ${family}` : 'A lesson with the coach', ...age(known.found), goal: { do: 'teach', opening } };
+    const teach: Found = { id: `teach:${opening.name}`, group: 'Openings', title: `Teach me the ${short}`, detail: family ? `A lesson on the ${family}` : 'A lesson with the coach', ...endOf(opening), ...age(known.found), goal: { do: 'teach', opening } };
     const move = Math.floor(opening.moves.length / 2) + 1;
-    const play: Found = { id: `play:${opening.name}`, group: 'Openings', title: `Play the ${short} against Stockfish`, detail: `From move ${move}`, ...age(known.found), goal: { do: 'play', opening } };
+    const play: Found = { id: `play:${opening.name}`, group: 'Openings', title: `Play the ${short} against Stockfish`, detail: `From move ${move}`, ...endOf(opening), ...age(known.found), goal: { do: 'play', opening } };
     // Who says what they want of it wants that before anything else that is called so.
     return (verb === 'teach' ? [teach] : verb === 'play' ? [play] : [teach, play]).map((row) => ({ row, fit: verb && about ? named + FIT.start : named }));
   });

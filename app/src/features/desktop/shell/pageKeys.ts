@@ -2,6 +2,7 @@
 import { useEffect, useEffectEvent } from 'react';
 
 import { canUndo, pressToast, toastNow } from '../toast';
+import { menu } from './fold/menu';
 import { actOf, isComposing, type KeyAct } from './keymap';
 
 /** Everything but what only the page itself can do. */
@@ -18,7 +19,7 @@ export function usePageKeys(acts: KeyActs) {
     if (event.defaultPrevented || isComposing(event)) return;
     const at = event.target instanceof Element ? event.target : document.body;
     const act = actOf(event, {
-      over: document.querySelector(':popover-open, dialog[open]') !== null,
+      over: menu.now() !== null || document.querySelector(':popover-open, dialog[open]') !== null,
       typing: at.matches('input:not([type=checkbox], [type=range]), textarea, select'),
       empty: at.matches('textarea') && (at as HTMLTextAreaElement).value === '',
       onButton: at.closest('button, a, input, summary, [role=slider]') !== null,

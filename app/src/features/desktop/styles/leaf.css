@@ -1,4 +1,5 @@
-/* A page of the library: one large sheet with the board on it at the left (shell/Leaf.tsx). `--b` is the side of the board. */
+/* A page of the library: one large sheet with the board on it at the left (shell/Leaf.tsx). `--b` is the side of the board. It
+   stands on the sheet itself, because one that folds back has to stay as it was while the next plan is on the table. */
 
 .leaf {
   display: flex;
@@ -15,6 +16,37 @@
   margin-left: calc(var(--b) + 26px + 14px);
 }
 
+/* ---------- while it grows out of the pill and folds back (shell/fold/) ---------- */
+
+/* The shape cuts the sheet, and its shadow with it, so another thing of the same size has that until the sheet is there. */
+.page-shadow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 14;
+  box-shadow: var(--shadow-sheet);
+  visibility: hidden;
+  pointer-events: none;
+}
+.page-shadow[data-seen] {
+  visibility: visible;
+}
+/* It takes on the ebony of the pill on its way there. Only fold.ts writes how much of it. */
+.dusk {
+  position: absolute;
+  inset: 0;
+  background: var(--ebony);
+  opacity: 0;
+  pointer-events: none;
+}
+/* Nobody can do anything on it any more, and nothing in it goes on. */
+.leaf[data-left],
+.leaf[data-left] * {
+  pointer-events: none;
+  animation: none;
+  transition: none;
+}
+
 /* ---------- a phone ---------- */
 
 .app:not([data-hold='table']) > .leaf {
@@ -28,7 +60,7 @@
   padding-bottom: 66px;
 }
 /* The board lies in the corner of the page, and the page begins under it. */
-.app[data-hold='phone']:has(> .stage:not([data-away])) .on-leaf {
+.app[data-hold='phone'] > .leaf[data-boarded] .on-leaf {
   padding-top: calc(var(--b) + 18px + 24px);
 }
 .app[data-hold='side'] > .leaf {

@@ -1,5 +1,4 @@
-/* The list of the threads and the library (shell/Side.tsx), and what opens over the page: the search and the box to paste
-   into. */
+/* The list of the threads and the library (shell/Side.tsx), and what opens over the page: the box to paste into. */
 
 .side > .head {
   padding-left: 18px;
@@ -226,59 +225,6 @@
 .over-all::backdrop {
   background: var(--veil);
 }
-.finder[open] {
-  display: flex;
-  flex-direction: column;
-  max-height: min(640px, calc(var(--seen, 100dvh) - min(14vh, 120px) - 16px));
-}
-.ask-for {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 10px;
-  height: 48px;
-  padding: 0 6px 0 12px;
-  color: var(--ink-3);
-}
-.cc .ask-for input {
-  flex: 1;
-  color: var(--ink);
-  font: 430 17px/24px var(--font);
-  text-overflow: ellipsis;
-  /* The one field of a box that is there for it: its caret is ring enough. */
-  outline: 0;
-}
-.ask-for .ib {
-  display: none;
-}
-.finds {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.finds h2 {
-  padding: 12px 10px 4px;
-  color: var(--ink-3);
-  font: var(--t-small);
-}
-.finds .row {
-  min-height: 48px;
-}
-/* "3 more" is no answer itself, so it is quieter than one. */
-.finds .row.rest {
-  min-height: 44px;
-}
-.finds .row.rest b {
-  color: var(--ink-2);
-}
-.finds kbd,
-.ask-for kbd {
-  color: var(--ink-2);
-}
-.nothing {
-  padding: 12px 10px 0;
-  color: var(--ink-2);
-}
 .paste {
   padding: 20px;
 }
@@ -324,14 +270,5 @@
 @media (max-width: 900px) {
   .over-all {
     margin-top: 8px;
-  }
-  .finder[open] {
-    max-height: calc(var(--seen, 100dvh) - 16px);
-  }
-  .ask-for {
-    padding-right: 0;
-  }
-  .ask-for .ib {
-    display: grid;
   }
 }

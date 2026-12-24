@@ -1,24 +1,34 @@
-// The search over everything: what this browser knows is given to it, and the server is asked for the rest.
+// The menu of the pill with what it knows: the places, and the search over everything. What this browser knows is given to
+// it, and the server is asked for the rest.
+import { useEffect, useRef } from 'react';
+
 import { api } from '@/api/client';
 import { useSite } from '@/api/site';
 import type { Move } from '@/api/types';
 
+import { AHEAD_MS } from '../ahead';
 import { setAppearance, useAppearance, wornColor } from '../appearance';
+import { glimpse } from '../board/glimpse';
 import { focusBoard, newGame, newGameForTwo, setUp } from '../board/play/open';
 import { ask, flip, newThread, openGame, openLesson, openSet, openThread, openWalk, playStockfish, teach, visit } from '../drive/actions';
-import { useEncyclopedia, useLessons, usePlayer, useRows, useSets, useWalks } from '../drive/data';
+import { readAhead, useEncyclopedia, useLessons, usePlayer, useRows, useSets, useWalks } from '../drive/data';
 import { messageOf } from '../drive/walks';
 import { refreshGames, useGames } from '../games';
 import { invalidate } from '../resource';
 import { useScheme } from '../scheme';
 import { fenAt, lineFrom } from '../store/line';
 import { other, START_FEN, turnOf, type LibraryView } from '../store/model';
-import { useBoard } from '../store/workspace';
+import { usePick } from '../store/pick';
+import { useBoard, workspace } from '../store/workspace';
 import { copyGame, copyPosition, savePicture } from '../take/away';
 import { hasGame } from '../take/take';
 import { showToast } from '../toast';
-import { lead, type Ways } from './lead';
+import { Foot, Picture } from './AtRest';
+import type { Found, Goal } from './find';
+import { menu } from './fold/menu';
+import { aheadOf, lead, type Ways } from './lead';
 import { SearchBox, type Searches } from './SearchBox';
+import { atOnce } from './table/pace';
 
 /** Two are listed at first, and these are there when more are asked for. */
 const MOST_GAMES = 12;
@@ -63,6 +73,7 @@ const WAYS: Omit<Ways, 'paste'> = {
   copyGame,
   copyPosition,
   savePicture: () => void savePicture(),
+  keys: () => menu.open('keys'),
   theme: (theme) => setAppearance({ theme }),
   sounds: (sounds) => setAppearance({ sounds }),
   practise: (theme) => void practise(theme),
@@ -78,13 +89,49 @@ const WAYS: Omit<Ways, 'paste'> = {
   openWalk,
 };
 
+/** Closes the menu, and then does what was chosen in it. Whoever has opened a page goes on in that with the keyboard. */
+function go(what: () => void) {
+  glimpse.end();
+  menu.leave();
+  const from = workspace.get().library;
+  what();
+  const to = workspace.get().library;
+  if (to !== null && to !== from) requestAnimationFrame(() => document.querySelector<HTMLElement>('.leaf:not([data-left]) .scroll')?.focus({ preventScroll: true }));
+}
+
+/** Reads what a row leads to, and has the board show it for as long as it is meant. */
+function useMeant(shows: boolean) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      glimpse.end();
+    },
+    [],
+  );
+  return (row: Found | null, byKey: boolean) => {
+    clearTimeout(timer.current);
+    const ahead = row && row.goal.do !== 'more' ? aheadOf(row.goal) : null;
+    if (ahead) timer.current = setTimeout(() => readAhead(ahead), AHEAD_MS);
+    if (shows && row?.fen) glimpse.at({ fen: row.fen, last: null }, byKey);
+    else glimpse.off();
+  };
+}
+
 /** Mounted while it is open. */
-export function Search({ places, onPaste, onClose }: {
+export function Search({ places, typing, touch, onPaste, onHome, onBoards }: {
   readonly places: readonly { readonly view: LibraryView; readonly label: string }[];
+  /** The cursor stands in the field from the beginning. */
+  readonly typing: boolean;
+  /** On a phone the menu lies over the board, and nobody sees what that shows. */
+  readonly touch: boolean;
   readonly onPaste: () => void;
-  readonly onClose: () => void;
+  readonly onHome: () => void;
+  readonly onBoards: () => void;
 }) {
   const look = useAppearance();
+  const here = usePick((space) => space.library);
+  const meant = useMeant(!touch);
   const { hosted } = useSite();
   const { data: player } = usePlayer();
   const threads = useRows().map(({ mini, ...row }) => ({ ...row, color: wornColor(look, row.color), fen: mini.fen, flip: mini.orientation === 'black' }));
@@ -100,6 +147,13 @@ export function Search({ places, onPaste, onClose }: {
     dark: useScheme() === 'dark',
     sounds: look.sounds,
     game: hasGame(useBoard()),
+    touch,
   };
-  return <SearchBox known={known} searches={SEARCHES} onGo={(goal) => lead(goal, { ...WAYS, paste: onPaste })} onClose={onClose} />;
+  // What was chosen with a key is there at once.
+  const onGo = (goal: Goal, byKey: boolean) => {
+    if (byKey) atOnce();
+    go(() => lead(goal, { ...WAYS, paste: onPaste }));
+  };
+  const foot = <Foot here={here} touch={touch} onGo={go} onHome={onHome} onBoards={onBoards} onYou={() => visit('you')} />;
+  return <SearchBox known={known} searches={SEARCHES} typing={typing} rest={{ here, picture: (goes) => <Picture goes={goes} />, foot }} onMean={meant} onGo={onGo} />;
 }

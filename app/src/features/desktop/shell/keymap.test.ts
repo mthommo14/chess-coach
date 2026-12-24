@@ -1,12 +1,31 @@
 import { actOf, isComposing, type Key, type Where } from './keymap';
+import { PLACE_KEYS } from './places';
 
 const NOWHERE: Where = { over: false, typing: false, empty: false, onButton: false, onNothing: true, plays: false };
 const press = (key: string, held: Partial<Key> = {}, where: Partial<Where> = {}) =>
   actOf({ key, code: '', ctrlKey: false, metaKey: false, altKey: false, repeat: false, ...held }, { ...NOWHERE, ...where });
 
 test('the keys of the page', () => {
-  expect(['ArrowLeft', 'ArrowRight', 'Home', 'End', '/', 'f', 'F', 'Enter', 'Escape'].map((key) => press(key))).toEqual(['back', 'on', 'start', 'end', 'type', 'turn', 'turn', 'press', 'leave']);
-  expect(['g', 'Tab', 'Shift', 'ArrowUp'].map((key) => press(key))).toEqual([null, null, null, null]);
+  expect(['ArrowLeft', 'ArrowRight', 'Home', 'End', 'a', 'f', 'F', 'Enter', 'Escape'].map((key) => press(key))).toEqual(['back', 'on', 'start', 'end', 'type', 'turn', 'turn', 'press', 'leave']);
+  expect(['q', 'Tab', 'Shift', 'ArrowUp'].map((key) => press(key))).toEqual([null, null, null, null]);
+});
+
+test('each place has a letter, and no two keys of the page are one', () => {
+  expect(['p', 'g', 'u', 'l', 'e', 'r', 'i', 'y'].map((key) => press(key))).toEqual(['play', 'games', 'puzzles', 'lessons', 'encyclopedia', 'progress', 'ai', 'you']);
+  expect(['P', 's', 'b'].map((key) => press(key))).toEqual(['play', 'home', 'boards']);
+  // A letter that two of them had would lead to one of them only.
+  const taken = ['a', 'f', 't', 'm', 's', 'b', ...Object.values(PLACE_KEYS).map((letter) => letter.toLowerCase())];
+  expect(new Set(taken).size).toBe(taken.length);
+  expect(['g', 's', 'b'].map((key) => press(key, {}, { typing: true, empty: true, onNothing: false }))).toEqual([null, null, null]);
+  expect(press('g', { repeat: true })).toBeNull();
+});
+
+test('the menu opens with a slash too, also from an empty text box, and the keys are listed with a question mark', () => {
+  expect(press('/')).toBe('search');
+  expect(press('/', {}, { typing: true, empty: true, onNothing: false })).toBe('search');
+  expect(press('?')).toBe('keys');
+  // That can begin a question to the coach.
+  expect(press('?', {}, { typing: true, empty: true, onNothing: false })).toBeNull();
 });
 
 test('search opens from everywhere, with Ctrl or Cmd', () => {
@@ -60,8 +79,6 @@ test('in an empty text box the keys along the moves still go along the moves', (
   const empty = { typing: true, empty: true, onNothing: false, plays: true };
   expect(['ArrowLeft', 'ArrowRight', 'Home', 'End', ' '].map((key) => press(key, {}, empty))).toEqual(['back', 'on', 'start', 'end', 'pause']);
   expect(['f', '1'].map((key) => press(key, {}, empty))).toEqual([null, null]);
-  // The key that leads there writes nothing for whoever is there already.
-  expect(press('/', {}, empty)).toBe('type');
   expect(press('ArrowLeft', {}, { ...empty, empty: false })).toBeNull();
 });
 

@@ -28,6 +28,7 @@ test.each<[Goal, unknown[]]>([
   [{ do: 'copyGame' }, ['copyGame']],
   [{ do: 'copyPosition' }, ['copyPosition']],
   [{ do: 'picture' }, ['savePicture']],
+  [{ do: 'keys' }, ['keys']],
   [{ do: 'theme', theme: 'dark' }, ['theme', 'dark']],
   [{ do: 'sounds', on: false }, ['sounds', false]],
   [{ do: 'practise', theme: 'fork' }, ['practise', 'fork']],

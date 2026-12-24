@@ -19,6 +19,8 @@ export interface Ways {
   readonly copyGame: () => void;
   readonly copyPosition: () => void;
   readonly savePicture: () => void;
+  /** The sheet of all keys. */
+  readonly keys: () => void;
   readonly theme: (theme: Scheme) => void;
   readonly sounds: (on: boolean) => void;
   /** Puzzles of one theme. */
@@ -32,6 +34,28 @@ export interface Ways {
   readonly openSet: (set: PuzzleSetSummary) => void;
   readonly openLesson: (lesson: LessonSummary) => void;
   readonly openWalk: (id: string, title: string) => void;
+}
+
+/** What a row leads to, by the name under which `readAhead` in drive/data.ts reads it. Null for what is not plainly read. */
+export function aheadOf(goal: Goal): string | null {
+  switch (goal.do) {
+    case 'visit':
+      return `page:${goal.view}`;
+    case 'begin':
+      return 'page:play';
+    case 'thread':
+    case 'walk':
+    case 'note':
+      return `${goal.do}:${goal.id}`;
+    case 'game':
+      return `game:${goal.game.id}`;
+    case 'set':
+      return `set:${goal.set.id}`;
+    case 'lesson':
+      return `lesson:${goal.lesson.id}`;
+    default:
+      return null;
+  }
 }
 
 export function lead(goal: Goal, ways: Ways): void {
@@ -58,6 +82,8 @@ export function lead(goal: Goal, ways: Ways): void {
       return ways.copyPosition();
     case 'picture':
       return ways.savePicture();
+    case 'keys':
+      return ways.keys();
     case 'theme':
       return ways.theme(goal.theme);
     case 'sounds':
