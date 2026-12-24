@@ -69,6 +69,9 @@
   padding: 0 16px;
   border-radius: 22px;
 }
+.pill .btn:has(> .icon:first-child) {
+  padding-left: 12px;
+}
 .pill .btn[aria-disabled='true'] {
   opacity: 0.4;
 }
@@ -147,6 +150,28 @@
   justify-content: center;
   min-width: 0;
   padding: 0 10px;
+  white-space: nowrap;
+}
+.pill .told > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* What goes away again comes softly, while the bar grows to the length of it (shell/fold/grow.ts). */
+.pill .told.passes,
+.pill .of-said {
+  animation: said var(--tap) linear;
+}
+@keyframes said {
+  from {
+    opacity: 0;
+  }
+}
+.pill .btn.of-said {
+  height: 36px;
+  margin-right: 4px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--ebony-3);
 }
 /* As wide as nearly any move, so that the steps beside it stay where they are. */
 .pill .told.move {
@@ -159,61 +184,49 @@
   color: var(--red);
 }
 
-/* A finger has no right button, so there is a pencil where there is room for it. In use it can always be put away. */
-.pill .pencil:not([aria-pressed='true']) {
-  display: none;
-}
-@media (pointer: coarse) {
-  @container (min-width: 440px) {
-    .pill .pencil:not([aria-pressed='true']) {
-      display: grid;
-    }
-  }
-}
 @media (hover: hover) {
   .pill .find-of:hover {
     color: var(--ink);
   }
 }
 
-/* Too narrow for words on every button: those with a sign show only that, and what goes on next keeps its words. */
-@container (max-width: 560px) {
-  .pill .far,
-  .pill.has-steps:has(.to-board) .turn {
-    display: none;
-  }
-  .pill:has(.to-board) .btn:not(.ink):has(> .icon:first-child) {
-    width: 44px;
-    padding: 0;
-  }
-  .pill:has(.to-board) .btn:not(.ink):has(> .icon:first-child) > span {
-    display: none;
-  }
+/* ---------- what is left out where there is no room for it (shell/pillFit.ts) ---------- */
+
+/* In use the pencil can always be put away, and the menu of the text box can turn the board too. */
+.pill[data-gives~='pencil'] .pencil:not([aria-pressed='true']),
+.pill[data-gives~='far'] .far,
+.pill[data-gives~='turn'] .flips,
+.pill[data-gives~='ask'] .to-ask,
+.pill[data-gives~='middle'] .mid > :not(.told, .of-said, .main),
+.pill[data-gives~='others'] .ends > :not(.main, .ink, .pencil, .flips, .to-board, .to-ask),
+.pill[data-gives~='lines'] .told.move,
+.pill[data-gives~='key'] :is(.btn.ink > .icon, .btn > kbd),
+.pill[data-gives~='words'] .btn:not(.ink):has(> .icon:first-child) > :not(.icon) {
+  display: none;
 }
+.pill[data-gives~='words'] .btn:not(.ink):has(> .icon:first-child) {
+  width: 44px;
+  padding: 0;
+}
+.pill[data-gives~='lines'] .told {
+  font: var(--t-small);
+  text-align: center;
+  white-space: normal;
+}
+.pill[data-gives~='lines'] .told > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-wrap: balance;
+}
+.app:not([data-hold='table']) .pill kbd {
+  display: none;
+}
+/* On a phone it is as wide as the board, whatever it says. */
 @container (max-width: 440px) {
   .pill {
     width: 100%;
     min-width: 0;
-  }
-  .pill .btn {
-    padding: 0 14px;
-  }
-  .pill .btn:not(.ink):has(> .icon:first-child) {
-    width: 44px;
-    padding: 0;
-  }
-  .pill .btn:not(.ink):has(> .icon:first-child) > span,
-  .pill .btn.ink > .icon,
-  .pill kbd {
-    display: none;
-  }
-  .pill .told.move {
-    min-width: 80px;
-  }
-  /* The menu of the text box can turn the board too. */
-  .pill.has-steps .turn,
-  .pill.has-next.has-steps .to-ask {
-    display: none;
   }
 }
 @container (max-width: 330px) {
@@ -222,29 +235,21 @@
   .pill .ends {
     gap: 0;
   }
-  .pill .ib {
+  .pill .ib,
+  .pill[data-gives~='words'] .btn:not(.ink):has(> .icon:first-child) {
     width: 38px;
+    padding: 0;
     border-radius: 19px;
   }
   .pill .ib.main {
     height: 38px;
+    margin: 0;
+  }
+  .pill .btn {
+    padding: 0 12px;
   }
   .pill .told.move {
     min-width: 72px;
     margin-left: 4px;
   }
-}
-
-/* ---------- the word over it ---------- */
-
-.pill-place > .toaster {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  left: 0;
-  display: flex;
-  justify-content: center;
-}
-.pill-place .toast {
-  pointer-events: auto;
 }

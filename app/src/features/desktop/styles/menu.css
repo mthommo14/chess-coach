@@ -270,6 +270,12 @@
   min-width: 44px;
   height: 44px;
 }
+/* The smallest phones have room for the words or for the signs. */
+@media (max-width: 350px) {
+  .menu-foot > :not(.only) > .icon {
+    display: none;
+  }
+}
 /* A phone on its side is not high enough for one place under another. */
 .panel[data-hold='side'] .menu-places {
   grid-template-columns: minmax(0, 1fr) 120px;

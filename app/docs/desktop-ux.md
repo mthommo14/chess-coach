@@ -204,7 +204,7 @@ At most one thing at a time, and only on the board on show: a demonstration, the
 - Against Stockfish without a clock, a piece that was just lost has one quiet line, with "Take it back", "Why?" and "Stop telling me" (`board/play/loss.ts`).
   The rules say what was taken, and Stockfish has to agree that it cost something, so a sacrifice is never called a loss.
   It goes with the next move, "Speaks up" under You turns it off, and who was warned before the piece was taken is not told again.
-- A message at the foot that is about one thread, such as "You gave up" with its Undo, is only seen in that thread, and Ctrl Z does nothing for it elsewhere (`toast.ts`).
+- A message in the pill that is about one thread, such as "You gave up" with its Undo, is only seen in that thread, and Ctrl Z does nothing for it elsewhere (`toast.ts`).
 - How strong Stockfish plays is said by how often it blunders, as measured in `engine/README.md`, and never by the number of a step alone.
 
 The talk is set like a page of a chess book (`styles/talk.css`).
@@ -248,6 +248,15 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 - A position is set up on the big board itself, on the same page (`board/play/SetBoard.tsx`), and the pieces to take lie under it.
   They are dragged, or pressed and put down as often as wanted; the right button takes one away, and every key of the board works.
   A phone has the board at its full width meanwhile, and the pieces stay under it while the rest of the page is scrolled.
+
+### The first visit and signing in
+
+- There is a board, one line under it and one sheet with one question at a time (`shell/First.tsx`, `features/signin/`), on the same table as later, so the app comes up around a board that stays.
+- The board can be played on before any question is answered, with a pawn in the hand already to show how.
+- Each answer to the first question has a small board of what it leads to.
+  A phone has a piece there instead, so that all four answers are in sight without scrolling.
+- The name of the app stands at the head of the sheet, where a thread will have its own, and on a phone over the board.
+- No step is a dead end: each has a way back that keeps what was typed, and every trouble has words and a way on (`shell/first/visit.ts`).
 
 ### The end of a game
 
@@ -351,6 +360,21 @@ The bar grows into the menu, the menu into a page, and both fold back the same w
   All of it is read as soon as somebody points at the button that opens the menu.
 - A mouse opens it when it goes down, and can go on to a place and be let go there.
 - A press beside it closes it and is not lost: it does what it was made on.
+
+### What the bar says
+
+One thing at a time, and what matters most first (`shell/sayings.ts`): why a piece went back, then what was just done with its "Undo", then a piece that was just lost with "Take it back", and otherwise how the board stands.
+
+- There is no other message over the board.
+  Only over the text box of a phone, whose keyboard hides the bar, and on the pages of a first visit a message has a place of its own (`shell/Toaster.tsx`).
+- The time of a message begins when it can be read: not while the menu lies over it or something else is said, and not while the pointer or the focus is on it.
+- The bar grows to the length of the words from its middle and shrinks back, in 180 ms, and no word in it is moved or cut on the way (`shell/fold/grow.ts`).
+- How wide everything in it is, is known before it is drawn, so what has no room is left out in one order (`shell/pillFit.ts`).
+  How the board stands never takes the place of a button, and a message that goes away again does.
+  The light button and the round one always stay, because Enter and Space press them.
+- On a phone the words about the board stand at the head of the sheet, and the bar has the move, the messages and the refusals.
+  A page of a phone has no board in sight, so the board's buttons are not there either.
+- It is read out once: the bar reads its messages, the board says why a piece went back, and the talk says that a piece was lost, or the bar does where the talk is put away.
 
 ### Looking for something
 

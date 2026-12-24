@@ -1,40 +1,58 @@
 // The one bar of the app, at the foot under the board: the menu, the buttons of the board with what goes on there between
 // them, and at the right the light button, which is the one thing to do next. It is a part of its own around the board, so it
 // stays where it is while a page or another thread comes, and the menu and the pages grow out of it (shell/fold/).
-import { useLayoutEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
 
 import { isMeant, type Act, type Control } from '../board/controlTable';
 import { setPen, usePen } from '../board/pen';
+import { useLoss } from '../board/play/loss';
 import { act } from '../drive/acts';
 import { flip, leaveLibrary } from '../drive/actions';
 import { useAiGame } from '../drive/data';
 import { Icon } from '../Icon';
 import { GRADE_SYMBOL } from '../reviewModel';
-import { usePick } from '../store/pick';
-import { useBoard } from '../store/workspace';
+import { useBoard, useWorkspace } from '../store/workspace';
+import { holdToast, letToastGo, pressToast, toastAt, useToast } from '../toast';
 import { Btn, IconBtn, MenuBtn, Notation } from '../ui';
 import { useGrowing } from './fold/grow';
 import { menu, useDrawnMenu, useMenu } from './fold/menu';
-import type { PillWords } from './pillWords';
+import { givesFor, SHORT_HOME, type Bar } from './pillFit';
+import { fieldWords } from './places';
+import { sayingOf, type Saying } from './sayings';
 import { toBoard } from './Skips';
 import { thing } from './table/things';
-import { Toaster } from './Toaster';
+import { textWidth } from './textWidth';
 import { useSays } from './useSays';
+
+const HOME = 'Back to the board';
 
 type Names = { readonly white: string; readonly black: string };
 
-export function Pill({ phone, away, onAsk }: {
+/** A finger has no right button to draw with, so there is a pencil where there is room for it. */
+const isFinger = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
+export function Pill({ phone, room, boarded, away, heard, onAsk }: {
   readonly phone: boolean;
+  /** How wide its place is. */
+  readonly room: number;
+  /** The board is in sight. A page of a phone has no room for it, and its buttons would do something that nobody sees. */
+  readonly boarded: boolean;
   /** It is under the keyboard of a phone. */
   readonly away: boolean;
+  /** The talk is in sight and says for itself that a piece was lost. */
+  readonly heard: boolean;
   /** Brings the text box, where there is none in sight. */
   readonly onAsk: (() => void) | null;
 }) {
-  const onPage = usePick((space) => space.library !== null);
+  const { library, active } = useWorkspace();
+  const onPage = library !== null;
   const board = useBoard();
   const ai = useAiGame(board).data;
   const pen = usePen();
-  const { words, refused, row } = useSays();
+  const { words, refused, row: buttons } = useSays();
+  const row = boarded ? buttons : null;
+  const toast = useToast();
+  const loss = useLoss(board);
   const names: Names | null = ai && { white: ai.white.name, black: ai.black.name };
   const now = useMenu();
   const open = now !== null;
@@ -47,12 +65,34 @@ export function Pill({ phone, away, onAsk }: {
   const next = all.findLast(({ look }) => look === 'ink') ?? null;
   // A page has no use for buttons of which none does anything yet.
   const idle = onPage && all.every((one) => one === next || one.off);
-  const left = idle ? [] : (row?.left ?? []).filter((one) => one !== next);
-  const right = idle ? [] : (row?.right ?? []).filter((one) => one !== next);
+  // A phone says at the head of its sheet how the board stands, and a page has its own words for what it shows.
+  const stands = row === null || idle || ((phone || onPage) && words.kind !== 'move') ? null : words;
+  const saying = sayingOf({ refused, toast, loss, words: stands });
+  // The button beside the words takes the move back, and there is no second one for that.
+  const stays = (one: Control) => one !== next && !(saying?.what === 'lost' && one.act === 'takeBack');
+  const left = idle ? [] : (row?.left ?? []).filter(stays);
+  const right = idle ? [] : (row?.right ?? []).filter(stays);
   const at = left.findIndex(({ act }) => act === 'on');
   const [before, after] = at < 0 ? [left, []] : [left.slice(0, at), left.slice(at)];
-  // A phone says at the head of its sheet what is no move, and a page has its own words for what it shows.
-  const told: PillWords | null = refused !== null && !phone ? { kind: 'words', text: refused } : row === null || idle || ((phone || onPage) && words.kind !== 'move') || (phone && onPage) ? null : words;
+
+  const pencil = row === null ? null : pen ? 'on' : isFinger() ? 'off' : null;
+  const finds = saying || left.length + right.length > 0 ? null : fieldWords(phone);
+  const bar: Bar = { left, right, next, saying, finds, pencil, turn: row !== null, home: onPage ? HOME : null, ask: onAsk !== null && !onPage, keys: !phone };
+  const gives = givesFor(bar, room, textWidth);
+
+  // Before anything is drawn, so that what was said of one thread is never seen in another.
+  const place = library ?? active;
+  useLayoutEffect(() => toastAt(place), [place]);
+  // It cannot be read while something else is said or the menu lies over it, and its time only begins after that.
+  const waits = toast !== null && (open || saying?.what !== 'toast');
+  const id = toast?.id;
+  useEffect(() => {
+    if (!waits) return undefined;
+    holdToast();
+    return letToastGo;
+  }, [waits, id]);
+  const aloud = saying?.words.kind === 'words' && (saying.what === 'toast' || (saying.what === 'lost' && !heard)) ? saying.words.text : '';
+  const held = saying?.what === 'toast' ? { onPointerEnter: holdToast, onPointerLeave: letToastGo, onFocus: holdToast, onBlur: letToastGo } : {};
 
   const root = useGrowing();
   const focused = useRef<Element | null>(null);
@@ -65,22 +105,23 @@ export function Pill({ phone, away, onAsk }: {
   });
   return (
     <footer ref={thing('pill')} className="pill-place" inert={away}>
-      <Toaster />
-      <div ref={root} className={`pill${next ? ' has-next' : ''}${left.length > 0 ? ' has-steps' : ''}`} data-ground="ebony" data-open={open ? '' : undefined} role="group" aria-label="The board" style={{ width }} onFocus={(event) => (focused.current = event.target)} onBlur={() => (focused.current = null)}>
+      {/* Why a piece went back is said at the board, and how the board stands in the talk. */}
+      <span className="sr-only" role={toast?.tone === 'error' ? 'alert' : 'status'}>{aloud}</span>
+      <div ref={root} className="pill" data-ground="ebony" data-open={open ? '' : undefined} data-gives={[...gives].join(' ')} role="group" aria-label="The board" style={{ width }} onFocus={(event) => (focused.current = event.target)} onBlur={() => (focused.current = null)}>
         <i className="ground" aria-hidden />
         <div className="bar">
           <Burger open={open} />
-          <div className="mid" inert={open}>
+          <div className="mid" inert={open} {...held}>
             {before.map((control) => <One key={keyOf(control)} control={control} />)}
-            {told ? <Told words={told} /> : null}
+            {saying ? <Told key={saying.what === 'toast' ? id : saying.what} saying={saying} /> : null}
             {after.map((control) => <One key={keyOf(control)} control={control} />)}
-            {!told && left.length === 0 ? <Finds phone={phone} /> : null}
+            {finds === null ? null : <Finds words={finds} />}
           </div>
           <div className="ends" data-end="r" inert={open}>
             {right.map((control) => <One key={keyOf(control)} control={control} names={names} />)}
-            {row ? <IconBtn className="pencil" icon="pencil" label="Draw with your finger" on={pen} onClick={() => setPen(!pen)} /> : null}
-            {row ? <IconBtn className="turn" icon="arrow-down-up" label="Turn the board" hotkey="F" onClick={flip} /> : null}
-            {onPage ? <Btn className="to-board" look={next ? 'bare' : 'ink'} icon={phone ? undefined : 'undo-2'} aria-label="Back to the board" onClick={leaveLibrary}>{phone ? 'Board' : 'Back to the board'}</Btn> : null}
+            {pencil ? <IconBtn className="pencil" icon="pencil" label="Draw with your finger" on={pen} onClick={() => setPen(!pen)} /> : null}
+            {row ? <IconBtn className="flips" icon="arrow-down-up" label="Turn the board" hotkey="F" onClick={flip} /> : null}
+            {onPage ? <Btn className="to-board" look={next ? 'bare' : 'ink'} icon="undo-2" aria-label={HOME} onClick={leaveLibrary}>{gives.has('home') ? SHORT_HOME : HOME}</Btn> : null}
             {next ? <One key="next" control={next} /> : null}
             {onAsk && !onPage ? <Btn className="to-ask" look={next ? 'bare' : 'ink'} icon="message-square" data-key="A" onClick={onAsk}>Ask</Btn> : null}
           </div>
@@ -131,16 +172,27 @@ function Burger({ open }: { readonly open: boolean }) {
 }
 
 /** Where the bar has nothing to say it is the field of the menu already, with the same words in the same place. */
-function Finds({ phone }: { readonly phone: boolean }) {
+function Finds({ words }: { readonly words: string }) {
   const opens = useOpens();
-  return <button type="button" className="find-of" tabIndex={-1} data-ahead="menu" {...opens}>{phone ? 'Find anything' : 'Go anywhere, or find something'}</button>;
+  return <button type="button" className="find-of" tabIndex={-1} data-ahead="menu" {...opens}>{words}</button>;
 }
 
 // ---------- the board ----------
 
+/** What a button beside the words does. What was just done is undone, or shown, and a lost piece is taken back. */
+const pressSaid = ({ what }: Saying) => (what === 'toast' ? pressToast() : act('takeBack'));
+
 /** What stands between the steps. Moves have one width, so that no button goes anywhere while one steps. */
-function Told({ words }: { readonly words: PillWords }) {
-  if (words.kind === 'words') return <span className="told"><span className="clip">{words.text}</span></span>;
+function Told({ saying }: { readonly saying: Saying }) {
+  const { what, words, button } = saying;
+  if (words.kind === 'words') {
+    return (
+      <>
+        <span className={`told${what === 'state' ? '' : ' passes'}`} data-tip={what === 'state' ? undefined : words.text}><span>{words.text}</span></span>
+        {button ? <Btn className="of-said" look="quiet" hotkey={button.hotkey} onClick={() => pressSaid(saying)}>{button.label}</Btn> : null}
+      </>
+    );
+  }
   const { number, san, grade, bad } = words;
   return (
     <span className={`told move${bad ? ' bad' : ''}`}>

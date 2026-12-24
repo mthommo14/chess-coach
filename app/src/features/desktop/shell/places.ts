@@ -23,6 +23,9 @@ export const sidePlaces = ({ name, games, due, live }: PlaceFacts): readonly { r
   { view: 'you', label: name || 'You', icon: 'user', fact: null },
 ];
 
+/** What the field of the menu says while it is empty, and the pill itself where it has nothing else to say. A phone has no room for more. */
+export const fieldWords = (touch: boolean): string => (touch ? 'Find anything' : 'Go anywhere, or find something');
+
 /** Where the menu of the pill leads. */
 export type Goes = LibraryView;
 

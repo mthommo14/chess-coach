@@ -6,6 +6,7 @@ import type { EncyclopediaFound, GameSummary } from '@/api/types';
 import { askedAbout, find, type Found, type Goal, type Group, type Known } from './find';
 import { Finder, type AtRest } from './Finder';
 import { latest, type Answer } from './latest';
+import { fieldWords } from './places';
 
 /** The two searches of the server. Each is shown as soon as it answers: looking through years of games takes longer. */
 export interface Searches {
@@ -58,5 +59,5 @@ export function SearchBox({ known, searches, typing, rest, onMean, onGo }: {
   // The answer before stays until the next is here, so that the list does not jump with each letter.
   const found = find(typed, { ...known, games: games.answer, found: library.answer }, { open });
   const onMore = (group: Group) => setOpen((now) => new Set([...now, group]));
-  return <Finder typed={typed} found={found} searching={games.waiting || library.waiting} typing={typing} rest={rest} onType={onType} onMore={onMore} onMean={onMean} onGo={onGo} />;
+  return <Finder typed={typed} words={fieldWords(known.touch ?? false)} found={found} searching={games.waiting || library.waiting} typing={typing} rest={rest} onType={onType} onMore={onMore} onMean={onMean} onGo={onGo} />;
 }

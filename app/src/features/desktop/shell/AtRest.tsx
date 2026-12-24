@@ -61,7 +61,8 @@ export function Foot({ here, touch, onGo, onHome, onBoards, onYou }: {
   return (
     <div className="menu-foot">
       {word('house', 'Start', 'S', onHome)}
-      {word('layout-grid', 'All boards', 'B', onBoards)}
+      {/* Five of them stand in one line on a phone. */}
+      {word('layout-grid', touch ? 'Boards' : 'All boards', 'B', onBoards)}
       <i />
       {only(dark ? 'sun' : 'moon', dark ? 'Light' : 'Dark', () => setAppearance({ theme: dark ? 'light' : 'dark' }))}
       {only(sounds ? 'volume-2' : 'volume-x', sounds ? 'Sounds off' : 'Sounds on', () => setAppearance({ sounds: !sounds }))}

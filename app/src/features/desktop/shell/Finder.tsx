@@ -6,7 +6,7 @@ import { Icon } from '../Icon';
 import { SmallBoard } from '../Mini';
 import { bestOf, isSentence, signOf, type Found, type Goal, type Group } from './find';
 import { isComposing } from './keymap';
-import type { Goes } from './places';
+import { fieldWords, type Goes } from './places';
 
 /** What stands beside the places and under them, before anything is typed. */
 export interface AtRest {
@@ -17,8 +17,10 @@ export interface AtRest {
   readonly foot: ReactNode;
 }
 
-export function Finder({ typed, found, searching, typing = true, rest, onType, onMore, onMean, onGo }: {
+export function Finder({ typed, words = fieldWords(false), found, searching, typing = true, rest, onType, onMore, onMean, onGo }: {
   readonly typed: string;
+  /** What the field says while it is empty. */
+  readonly words?: string;
   readonly found: readonly Found[];
   /** The server has not answered yet. */
   readonly searching: boolean;
@@ -105,8 +107,8 @@ export function Finder({ typed, found, searching, typing = true, rest, onType, o
           aria-expanded
           aria-controls="found"
           aria-activedescendant={on >= 0 ? `found-${on}` : undefined}
-          aria-label="Go anywhere, or find something"
-          placeholder="Go anywhere, or find something"
+          aria-label={words}
+          placeholder={words}
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="go"

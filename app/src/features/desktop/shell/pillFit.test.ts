@@ -1,0 +1,58 @@
+import type { Control } from '../board/controlTable';
+import { givesFor, lengthOf, partsOf, type Bar } from './pillFit';
+
+/** A letter is 8 wide, so that the sums can be checked by hand. */
+const eight = (text: string) => text.length * 8;
+const hint: Control = { act: 'hint', look: 'quiet', label: 'Hint', icon: 'lightbulb' };
+const back: Control = { act: 'takeBack', look: 'bare', label: 'Take back', icon: 'undo-2' };
+const resign: Control = { act: 'resign', look: 'bare', label: 'Resign', icon: 'flag' };
+const next: Control = { act: 'next', look: 'ink', label: 'Next puzzle', hotkey: 'Enter' };
+const step = (far = false): Control => ({ act: 'back', look: 'step', label: 'Back one move', icon: 'chevron-left', far });
+const pause: Control = { act: 'pause', look: 'main', label: 'Pause', icon: 'pause' };
+
+const BAR: Bar = { left: [], right: [], next: null, saying: null, finds: null, pencil: null, turn: true, home: null, ask: false, keys: true };
+const says = (text: string, what: 'state' | 'toast' = 'state', label?: string): Bar['saying'] => ({ what, words: { kind: 'words', text }, button: label ? { label } : null });
+const gives = (bar: Partial<Bar>, room: number) => [...givesFor({ ...BAR, ...bar }, room, eight)];
+
+test('where there is room for everything nothing is left out', () => {
+  expect(gives({ left: [hint, back], right: [resign], saying: says('Your move') }, 640)).toEqual([]);
+});
+
+test('on a phone the buttons with a sign lose their words, and what goes on next keeps its own', () => {
+  const game = { left: [hint, back], right: [resign], ask: true };
+  expect(gives(game, 370)).toEqual(['words']);
+  const solved = { left: [], right: [{ ...hint, act: 'again', label: 'Try it again' } as Control], next, ask: true };
+  expect(gives(solved, 300)).toContain('words');
+  expect(lengthOf(partsOf({ ...BAR, ...solved }, 300, eight), new Set(gives(solved, 300) as never))).toBeLessThanOrEqual(300);
+});
+
+test('what was just done has the room first, and the round button stays, because Space presses it', () => {
+  const plays = { left: [step(true), step(), pause, step(), step(true)] };
+  const said = gives({ ...plays, saying: says('The coach no longer speaks up by itself.', 'toast', 'Undo') }, 560);
+  expect(said).toEqual(['middle']);
+  const parts = partsOf({ ...BAR, ...plays }, 500, eight);
+  expect(lengthOf(parts, new Set(['middle']))).toBeGreaterThan(lengthOf(partsOf(BAR, 500, eight), new Set()));
+  // How the board stands never pushes away the buttons that belong to it.
+  expect(gives({ ...plays, saying: says('A name that is much too long to be read here at all') }, 300)).not.toContain('middle');
+});
+
+test('something that was left out is there again when there is room for it after all', () => {
+  // Without their words the buttons leave room for turning the board, which was given up before them.
+  const game = { left: [hint, back], right: [resign], saying: says('Your move') };
+  expect(gives(game, 330)).toEqual(['words']);
+});
+
+test.each([300, 370, 440, 516, 560, 640])('at %i nothing is longer than its place, whatever is said', (room) => {
+  const bars: readonly Partial<Bar>[] = [
+    { left: [step(true), step(), pause, step(), step(true)], saying: { what: 'state', words: { kind: 'move', number: '12.', san: 'Be2', grade: null, bad: false }, button: null }, home: 'Back to the board' },
+    { left: [hint, back], right: [resign], ask: true, saying: says('Your queen was taken', 'toast', 'Take it back') },
+    { left: [hint], next, ask: true, pencil: 'off' },
+    { left: [hint], next, home: 'Back to the board', pencil: 'off' },
+    { finds: 'Go anywhere, or find something', home: 'Back to the board' },
+  ];
+  for (const bar of bars) {
+    const all = { ...BAR, ...bar };
+    const least = lengthOf(partsOf(all, room, eight), givesFor(all, room, eight));
+    expect(least).toBeLessThanOrEqual(room);
+  }
+});
