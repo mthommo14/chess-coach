@@ -11,7 +11,7 @@ import { inSentence, lineToDrill, nextOf, stepNow } from '../library/lessons/she
 import { gradeOf, hasBetter, isBad, isBest, momentsOf } from '../reviewModel';
 import { fenAt } from '../store/line';
 import type { Board, Choice, Choices, GameSubject, LessonSubject, PuzzlesSubject, Thread } from '../store/model';
-import { isAgainst, isGame, playEnding } from '../store/play';
+import { isAgainst, isGame, owesMove, playEnding } from '../store/play';
 import { missOf } from '../store/subjects';
 import { walkOf, walkQuestion } from '../store/walk';
 import { aiOffers, type AiOffer } from './aiTalk';
@@ -51,6 +51,8 @@ export type Act =
   | { readonly kind: 'newSet' }
   /** A move that loses a piece: taken back, left as it is, or left and nothing said of the next one. */
   | { readonly kind: 'takeBack' | 'letStand' | 'noWarnings' }
+  /** Stockfish, which did not start. */
+  | { readonly kind: 'start' }
   /** What the last try runs into, on the board. */
   | { readonly kind: 'happens' }
   /** What happens when the piece is taken, and when it is not. */
@@ -82,6 +84,9 @@ const does = (label: string, act: Act): Offer => ({ ...say(label), act });
 
 /** Whether the player has asked this about this position already. */
 const wasAsked = (items: readonly TranscriptItem[], fen: string, words: string) => items.some((item) => item.kind === 'user' && item.text === words && item.board?.fen === fen);
+
+/** For the talk of a phone, which says at its head that Stockfish did not start. Elsewhere the button is on the scoresheet beside it. */
+export const startOffers = (board: Board, down: boolean): Offers | null => (down && owesMove(board) ? { prompt: null, options: [does('Try again', { kind: 'start' })] } : null);
 
 const HAPPENS = does('Show me what happens', { kind: 'happens' });
 const WHY_BRILLIANT = 'Why is it brilliant?';

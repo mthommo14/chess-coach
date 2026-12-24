@@ -209,6 +209,7 @@ It is the same build that analyses the games on the server.
 - A new position stops the search for the old one, and a result is only shown for the position it belongs to.
 - It rests while the page is hidden.
 - When it did not start, its place on the scoresheet says "Stockfish did not start" with "Try again" under it, and in a game against it the words of the pill say it too.
+  On a phone the talk says it at its head, and has the same button over the text box while a move of Stockfish is waited for.
   "Hint" is pale then, because in a game it is Stockfish that gives the hints.
   It is started again by itself when the tab is looked at again, the browser is online again or the server is back.
 - A game that was analysed on the server shows those numbers, so the review, the scoresheet and the edge of the board agree.

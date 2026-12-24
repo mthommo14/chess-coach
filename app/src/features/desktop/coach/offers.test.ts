@@ -5,7 +5,7 @@ import { startDrill } from '../drill';
 import { lineFrom } from '../store/line';
 import { freeBoard, newBoard, PLAY, START_FEN, type Board, type GameSubject, type Subject, type WalkSubject } from '../store/model';
 import { gameFrom, positionBoard, resign } from '../store/play';
-import { offersOf, questionsAbout } from './offers';
+import { offersOf, questionsAbout, startOffers } from './offers';
 import type { Known } from './told';
 
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 0 };
@@ -104,6 +104,13 @@ test('a sacrifice is asked about with the move that led to it', () => {
   const played = { ...review, moves: [move(1, { uci: 'e2e4', fen_before: START_FEN }), move(2, { mark: 'brilliant', uci: 'c7c6', fen_before: LINE.moves[0]!.fen })] } as GameReview;
   const offers = offersOf(at(2), { ...KNOWN, review: { ...played, moments: [{ ply: 2 }] } as unknown as GameReview }, inThread(at(2)))!;
   expect(offers.options[0]).toMatchObject({ label: 'Why is it brilliant?', act: { kind: 'brilliant', move: { fen: LINE.moves[0]!.fen, uci: 'c7c6', before: { lead_in: 'e2e4', fen_before_lead_in: START_FEN } } } });
+});
+
+test('a Stockfish that did not start can be started where its move is waited for', () => {
+  const game = gameFrom('b', {});
+  const waits = { ...game, line: lineFrom(START_FEN, [{ uci: 'e2e4' }], 'me') };
+  expect(startOffers(waits, true)!.options).toMatchObject([{ label: 'Try again', act: { kind: 'start' } }]);
+  expect([startOffers(waits, false), startOffers(game, true), startOffers(resign(waits), true)]).toEqual([null, null, null]);
 });
 
 test('a game against Stockfish that is over can be asked about once', () => {

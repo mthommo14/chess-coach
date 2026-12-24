@@ -9,6 +9,7 @@ import { choose, drillLine, endAiGame, goOn, goTo, leaveIt, noWarnings, playStoc
 import { keepPasted } from '../drive/keep';
 import { begin } from '../drive/path';
 import { messageOf, tell } from '../drive/walks';
+import { engine } from '../engine/engine';
 import { startJob } from '../jobs';
 import { invalidate } from '../resource';
 import { boardForCoach } from '../store/forCoach';
@@ -109,6 +110,7 @@ function act(one: Act, words: string) {
     case 'takeBack': return takeBack();
     case 'letStand': return leaveIt();
     case 'noWarnings': return noWarnings();
+    case 'start': return engine.retry();
     case 'happens': return happens(board);
     case 'brilliant': return void whyBrilliant(thread, board, words, one.move);
     case 'board': return showBoard(one.id);

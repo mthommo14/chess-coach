@@ -7,6 +7,7 @@ import { warningOffers } from '../board/play/warning';
 import { setPen } from '../board/pen';
 import { ask, askNext, flip, pasteBoard, playOnBoard, stop, write } from '../drive/actions';
 import { useDraft } from '../drive/data';
+import { useIsDown } from '../engine/engine';
 import { AskName } from '../shell/first/AskName';
 import { Paste } from '../shell/Paste';
 import { useViewport } from '../shell/viewport';
@@ -20,7 +21,7 @@ import type { MenuItem } from '../ui';
 import { Choices } from './Choices';
 import { press } from './doing';
 import { useKnown } from './known';
-import { offersOf, type Offer, type Offers } from './offers';
+import { offersOf, startOffers, type Offer, type Offers } from './offers';
 import { withLesson } from './pieces';
 import { placeholderOf } from './placeholder';
 import { ServerLine } from './ServerLine';
@@ -48,7 +49,9 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
   const choices = library === null && talk ? choicesNow(thread) : null;
   const asked = choices && withLesson(choices, thread.chat.items);
-  const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? asked ?? (talk && status === 'idle' && thread.choices === null ? byItself : null));
+  // The game stands still until it runs, so this waits for nothing.
+  const starts = startOffers(board, useIsDown() && phone && talk);
+  const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? starts ?? asked ?? (talk && status === 'idle' && thread.choices === null ? byItself : null));
   const choose = (offer: Offer, typed: boolean) => {
     if (typed) write('');
     press(offer);
@@ -114,7 +117,7 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
         <Choices
           key={library ?? thread.id}
           choices={offers}
-          own={offers !== null && offers === byItself}
+          own={offers !== null && (offers === byItself || offers === starts)}
           question={asked && offers === asked ? questionIn(thread.chat.items) : null}
           waits={asked !== null && offers === asked && (board.subject.kind === 'walk' || board.line.moves.length === 0)}
           onChoose={choose}
