@@ -134,7 +134,18 @@ function giveWay(): () => void {
     end();
     firstScreen.give();
   };
-  const isSame = () => writePicture(app) === firstScreen.drawn;
+  /** How far down a page of the library was. The app opens it at its top, and one that is only loaded again stays there. */
+  const down = Number(document.querySelector<HTMLElement>('#first-screen .leaf .scroll')?.dataset.top ?? 0);
+  const goDown = () => {
+    const page = app.querySelector('.leaf .scroll');
+    // Until all of it is there it is not long enough, and once somebody has touched it, it is theirs. Its parts find their
+    // size after they are there, and the browser goes along with them, so it is done as often as it is looked at.
+    if (down > 0 && page && !page.querySelector('.skeleton') && window.firstScreen === firstScreen) page.scrollTop = down;
+  };
+  const isSame = () => {
+    goDown();
+    return writePicture(app) === firstScreen.drawn;
+  };
   /** An answer is still to come, or a move that the app plays by itself. */
   const isComing = () => {
     const phase = sessionOf(boardOnShow(workspace.get()))?.puzzle?.phase;

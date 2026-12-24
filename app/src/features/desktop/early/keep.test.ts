@@ -2,7 +2,7 @@
 import '../../../../dev/fake-page';
 
 import { keepFirstScreen } from './keep';
-import { writePicture } from './picture';
+import { drawPicture, writePicture } from './picture';
 
 const LEFT = '<div class="leaf"><h1>Games</h1><ol><li>One</li><li>Two</li></ol></div>';
 const COMING = '<div class="leaf"><h1>Games</h1><i class="skeleton"></i></div>';
@@ -67,6 +67,53 @@ test('when something is otherwise than it was, that is seen a moment after it ha
   expect(given).toBe(0);
   await pass(60);
   expect(given).toBe(1);
+});
+
+describe('a page that was scrolled', () => {
+  const page = (inside: string) => `<section class="leaf"><div class="on-leaf"><div class="scroll">${inside}</div></div></section>`;
+  const WHOLE = '<h1>Progress</h1><p>Your first moves</p>';
+  const scroll = () => app.querySelector('.scroll')!;
+  /** The picture lies over the app, as far down as the page was. */
+  const beginDown = (inside: string) => {
+    app.innerHTML = page(WHOLE);
+    scroll().scrollTop = 700;
+    const drawn = writePicture(app)!;
+    const over = document.createElement('div');
+    over.id = 'first-screen';
+    over.append(drawPicture(drawn));
+    document.body.append(over);
+    window.firstScreen = { drawn, give: () => ((given += 1), delete window.firstScreen) };
+    app.innerHTML = page(inside);
+    end = keepFirstScreen();
+  };
+
+  test('is where it was when it is loaded again, as soon as all of it is there', async () => {
+    beginDown('<h1>Progress</h1><i class="skeleton"></i>');
+    await pass(500);
+    expect([scroll().scrollTop, given]).toEqual([0, 0]);
+    scroll().innerHTML = '<h1>Progress</h1><p>Your first</p>';
+    await pass(50);
+    expect([scroll().scrollTop, given]).toEqual([700, 0]);
+    // What is over the place finds its size, and the browser goes along with it.
+    scroll().scrollTop = 668;
+    scroll().innerHTML = WHOLE;
+    await pass(50);
+    expect([scroll().scrollTop, given]).toEqual([700, 1]);
+    // From then on it is for whoever reads it.
+    scroll().scrollTop = 0;
+    scroll().insertAdjacentHTML('beforeend', '<p>More</p>');
+    await pass(500);
+    expect(scroll().scrollTop).toBe(0);
+  });
+
+  test('stays at its top for somebody who has begun to use it before that', async () => {
+    beginDown('<h1>Progress</h1><i class="skeleton"></i>');
+    await pass(100);
+    window.firstScreen!.give();
+    scroll().innerHTML = WHOLE;
+    await pass(500);
+    expect(scroll().scrollTop).toBe(0);
+  });
 });
 
 test('the app that is gone again looks at nothing any more', async () => {
