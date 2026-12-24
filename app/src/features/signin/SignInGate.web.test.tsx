@@ -29,12 +29,12 @@ let answers!: (health: Health) => void;
 let page: Drawn;
 
 /** Opens the hosted copy in a browser that has threads, with this date of its session. */
-function open(ends: string | null, { threads = true } = {}) {
+function open(ends: string | null) {
   window.localStorage.clear();
   if (ends !== null) window.localStorage.setItem(SESSION, ends);
   keepAnswer('path', PATH, { now: 'rook' }, false);
   keepAnswer('path', `${PATH}@p2`, { now: 'pawn' }, false);
-  jest.spyOn(workspace, 'isKept').mockReturnValue(threads);
+  jest.spyOn(workspace, 'isKept').mockReturnValue(true);
   jest.spyOn(api, 'health').mockReturnValue(new Promise<Health>((done) => (answers = done)));
   setSite({ hosted: true, access: 'checking', players: null });
   page = draw(<SignInGate><p>The app</p></SignInGate>);
@@ -58,9 +58,9 @@ test('it opens before the server has answered while the session holds, and stays
   expect(window.localStorage.getItem(`${PATH}@p2`)).toBeNull();
 });
 
-test('it waits when the session has run out, when there never was one, and when there is nothing to show', async () => {
-  for (const [ends, threads] of [[before, true], [null, true], ['nonsense', true], [soon, false]] as const) {
-    open(ends, { threads });
+test('it waits when the session has run out, and when there never was one', async () => {
+  for (const ends of [before, null, 'nonsense']) {
+    open(ends);
     expect(page.box.textContent).toBe('');
     page.end();
   }

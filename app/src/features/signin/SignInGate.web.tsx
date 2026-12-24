@@ -6,7 +6,7 @@ import { api, ApiError } from '@/api/client';
 import { choosePlayer, chosenPlayer, isNewcomer, KEY as PLAYER_KEY, NOBODY } from '@/api/player';
 import { setSite, useSite } from '@/api/site';
 import type { Health } from '@/api/types';
-import { forgetAnswers, keepOnlyOf } from '@/features/desktop/answers';
+import { forgetAnswers, keepOnlyOf, keptAnswer } from '@/features/desktop/answers';
 import { KEY as APPEARANCE_KEY } from '@/features/desktop/appearance';
 import { serverText } from '@/features/desktop/coach/trouble';
 import { useOnline } from '@/features/desktop/online';
@@ -48,10 +48,11 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const [zone, setZone] = useState(timeZone);
   /**
-   * What this browser has kept can be shown before the server has said who is here. On the hosted copy that is for as long
-   * as the session holds by its own date. If it was ended somewhere else, the sign-in takes the place of the app.
+   * Somebody who was here before is shown what this browser has kept, before the server has said who is here. On the hosted
+   * copy that is for as long as the session holds by its own date. If it was ended somewhere else, the sign-in takes the
+   * place of the app.
    */
-  const [early] = useState(() => chosenPlayer() !== NOBODY && workspace.isKept() && (!hosted || (invite === null && sessionHolds())));
+  const [early] = useState(() => chosenPlayer() !== NOBODY && (hosted ? invite === null && sessionHolds() : workspace.isKept() || keptAnswer('player') !== null));
   const check = useCallback(
     (open = early) =>
       api.health().then(
