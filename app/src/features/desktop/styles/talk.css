@@ -741,8 +741,9 @@
   & .talk {
     padding: 12px 16px 20px;
   }
+  /* As much as stands over a question at the top (follow.ts), so that nothing of the row before it is in sight there. */
   & .talk > li + li[data-starts] {
-    margin-top: 22px;
+    margin-top: 24px;
   }
   & .foot {
     padding: 0 8px 8px;
