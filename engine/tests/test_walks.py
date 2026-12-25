@@ -363,10 +363,12 @@ def test_a_move_that_holds_as_well_is_not_called_wrong(stockfish):
 @pytest.mark.parametrize(
     ("comment", "says"),
     [
-        ("Loses nothing at once, but it is not strong enough. It would be -6.1.", "After it the game is lost."),
-        ("Allows mate in 3. It would be -99.", "After it the game is lost. It allows mate in 3. It would be -99."),
+        ("Loses nothing at once, but it is not strong enough. Your win chance would be 10%.",
+         "After it the game is lost."),
+        ("Allows mate in 3. Your win chance would be 0%.",
+         "After it the game is lost. It allows mate in 3. Your win chance would be 0%."),
     ],
-)
+)  # fmt: skip
 def test_a_lost_ending_is_not_said_to_have_lost_nothing(stockfish, monkeypatch, comment, says):
     found = {"win_before": 50.0, "win_after": 0.0, "comment": comment, "line": []}
     monkeypatch.setattr(walks, "_runs_into", lambda b, move: found)

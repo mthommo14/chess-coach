@@ -190,9 +190,12 @@ def _fixed(monkeypatch, fen: str, before: tuple[int, list[str]], after: tuple[in
     monkeypatch.setattr(verdict, "evaluate", evaluate)
 
 
-@pytest.mark.parametrize("said, change", [("club", "Your win chance would be 8%."), ("strong", "It would be +6.5.")])
+@pytest.mark.parametrize("said, change", [
+    ("new", "the pawn on f3 guarded e4."), ("club", "Your win chance would be 8%."),
+    ("strong", "Your win chance would be 8%."),
+])  # fmt: skip
 def test_a_wrong_answer_in_an_ending_is_looked_at_deeper(data_dir, monkeypatch, said, change):
-    """53...e4+ is only +1.0 for White at depth 18, and is lost. Who reads scores in pawns is told this one in pawns."""
+    """53...e4+ is only +1.0 for White at depth 18, and is lost. Whoever reads numbers is told this one as a chance."""
     fen, depths = "8/8/8/2k1p1pp/p1P2p2/P2K1P1P/6P1/8 b - - 0 53", []
 
     def search(b, depth):
@@ -224,7 +227,7 @@ def test_the_better_move_is_not_given_away_a_move_later(monkeypatch):
     """The knight can still take the queen after a waiting move, and Stockfish's line would say so."""
     fen = "3q2k1/5ppp/4N3/8/8/8/5PPP/6K1 w - - 0 1"
     _fixed(monkeypatch, fen, (600, ["Nxd8"]), (100, ["h6", "Nxd8"]))
-    monkeypatch.setattr(verdict.commentary, "runs_into", lambda rows, i, by_number: ("Lets them win something.", 5))
+    monkeypatch.setattr(verdict.commentary, "runs_into", lambda rows, i, numbers: ("Lets them win something.", 5))
     assert [m["san"] for m in verdict.runs_into(fen, "h3")["line"]] == ["h3", "h6"]
 
 

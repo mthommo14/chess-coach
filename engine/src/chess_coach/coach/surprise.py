@@ -1,4 +1,4 @@
-"""Three ideas for a surprise in the opening, each with Stockfish's score and what the other side has to know.
+"""Three ideas for a surprise in the opening, each with White's chance and what the other side has to know.
 
 A model names the one surprise that everybody knows. The opening book has hundreds of side lines, so here they are
 picked by what makes one work for a single game: the player is the one who leaves the usual path, the other side only
@@ -99,8 +99,8 @@ def _gap(us: chess.Color, answers: list[dict]) -> int:
     return _for(us, answers[1]) - _for(us, answers[0]) if len(answers) > 1 else MATE_CP
 
 
-def _score(found: dict) -> str:
-    return practice.score_text(found["score"].white().score(mate_score=MATE_CP))
+def _chance(found: dict) -> str:
+    return practice.chance_text(found["score"].white().score(mate_score=MATE_CP))
 
 
 def _told(opening: openings.Opening, answers: list[dict], gap: int) -> dict:
@@ -111,10 +111,10 @@ def _told(opening: openings.Opening, answers: list[dict], gap: int) -> dict:
         knows = f"{them} has to find {line}."
         if len(answers) > 1:
             other = openings.numbered_san(_san(board, answers[1]["pv"][:1]), len(opening.uci))
-            knows += f" The next best, {other}, gives {_score(answers[1])}."
+            knows += f" The next best, {other}, gives {_chance(answers[1])}."
     else:
         knows = f"The best for {them} is {line}."
-    return {"name": opening.name, "line": opening.numbered(), "san": list(opening.san), "score": _score(answers[0]),
+    return {"name": opening.name, "line": opening.numbered(), "san": list(opening.san), "chance": _chance(answers[0]),
             "depth": answers[0].get("depth"), "what_they_have_to_know": knows}  # fmt: skip
 
 
@@ -137,7 +137,7 @@ def told(args: dict, session_id: str | None) -> dict:
     if not ideas:
         raise SurpriseError("The opening book has no sound side line there. Give fewer moves.")
     where = f" after {openings.numbered_san(sans)}" if sans else ""
-    rows = [f"{n}. **{i['name']}**, {i['line']}: {i['score']}. {i['what_they_have_to_know']}"
+    rows = [f"{n}. **{i['name']}**, {i['line']}: {i['chance']}. {i['what_they_have_to_know']}"
             for n, i in enumerate(ideas, start=1)]  # fmt: skip
     best = ideas[0]
     practice.remember(session_id, [chess.Board()])
@@ -149,4 +149,5 @@ def told(args: dict, session_id: str | None) -> dict:
     says = "\n".join((f"Side lines for {side}{where}:\n", *rows))
     return {"ideas": ideas, "says": says, "summary": f"Found {len(ideas)} ideas",
             "app": {"board": shown["board"], "next": "The first idea is on the board. Give all of them, one line each: "
-                    "the name with its moves, the score, and what the other side has to know."}}  # fmt: skip
+                    "the name with its moves, the chance and whose it is, and what the other side has to know."},
+            }  # fmt: skip

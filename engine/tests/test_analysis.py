@@ -2,10 +2,11 @@ import contextlib
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+import chess
 import pytest
 
 from chess_coach import analyse, config, kpis, queries
-from chess_coach.stockfish import win_pct
+from chess_coach.stockfish import MATE_CP, chance, told_from, whole, win_pct
 
 
 def test_data_dir_override(data_dir):
@@ -24,6 +25,19 @@ def test_win_pct():
     assert win_pct(10_000) == pytest.approx(100, abs=1e-6)
     assert win_pct(200) == pytest.approx(67.6, abs=0.1)
     assert win_pct(-200) == pytest.approx(100 - win_pct(200))
+
+
+def test_only_a_mate_is_told_as_100_and_0():
+    assert [chance(cp) for cp in (0, 13, 136, -136, 1300, 8000, -8000)] == [50, 51, 62, 38, 99, 99, 1]
+    assert [chance(sign * (MATE_CP - n)) for n in (0, 3, 40) for sign in (1, -1)] == [100, 0] * 3
+    assert all(chance(cp) + chance(-cp) == 100 for cp in range(3000))
+    assert [whole(win) for win in (100.0, 0.0, 99.7, 0.3, 62.4, 100 - 1e-13)] == [100, 0, 99, 1, 62, 100]
+
+
+def test_a_game_is_told_from_50_and_50():
+    after = chess.Board()
+    after.push_san("e4")
+    assert (told_from(chess.Board(), 26), told_from(after, 39)) == (0, 39)
 
 
 @pytest.mark.parametrize(

@@ -15,9 +15,8 @@ import chess
 
 from chess_coach import events, exchange, passed, tagger, words
 from chess_coach.classify import LOSING, WINNING
-from chess_coach.stockfish import MATE_CP
+from chess_coach.stockfish import MATE_CP, MATE_FROM, chance, told_from
 
-MATE_FROM = MATE_CP - 1000
 BAD = ("Inaccuracy", "Mistake", "Blunder")
 SHOWN_PLIES = 5  # how much of a line the review plays out, or more when the sentence is about something later
 SOON = 6  # plies: a quiet move only gets the credit for what is won about at once
@@ -353,7 +352,7 @@ def _how_bad(row: dict, own: str) -> str | None:
 def _bad(m: _Move) -> str:
     row, board, sides = m.row, m.board, m.sides
     whose = f"{sides.own[0].upper()}{sides.own[1:]}"
-    change = f"{whose} win chance went from {round(row['mover_win_before'])}% to {round(row['mover_win_after'])}%."
+    change = f"{whose} win chance went from {chance(told_from(board, m.cp_before))}% to {chance(m.cp_after)}%."
     # Winning back what the trade has just cost is not a win, and giving back what it has just won is not a loss.
     then = m.missed.last + min(m.run, 0) if m.missed.ply else 0
     now = m.played.last + max(m.run, 0) if m.played.ply else 0
@@ -401,10 +400,10 @@ NOT_ENOUGH = "Loses nothing at once, but it is not strong enough."
 ONLY_HOW_BAD = (NOT_ENOUGH, "Gives your advantage away.", "Turns a ")
 
 
-def runs_into(rows: list[dict], i: int, *, by_number: bool | None = False) -> tuple[str, int]:
+def runs_into(rows: list[dict], i: int, *, numbers: bool = True) -> tuple[str, int]:
     """What a wrong answer allows, for a player who is still looking for the right one: nothing about that, except that
     there was a mate. The number is how many moves of the line, the answer included, it takes to see what is said.
-    `by_number` is for a player who reads scores in pawns, and None for one who is new and reads no number at all."""
+    `numbers` is False for a player who is new and reads none."""
     m = _Move(rows, i)
     row = m.row
     if m.after.is_checkmate():
@@ -412,11 +411,7 @@ def runs_into(rows: list[dict], i: int, *, by_number: bool | None = False) -> tu
     if m.after.is_stalemate():
         return "Stalemate: there is no legal move, so the game is drawn.", 1
     # Only where it would end: what it was tells how much there is to find.
-    change = "" if by_number is None else f"Your win chance would be {round(row['mover_win_after'])}%."
-    if by_number:
-        tenths = round(row["eval_after_cp"] / 10)
-        change = f"It would be {tenths / 10:+.1f}." if tenths else "It would be 0.0."
-        change = "" if abs(row["eval_after_cp"]) >= MATE_FROM else change  # how many moves the mate takes is the number
+    change = f"Your win chance would be {chance(m.cp_after)}%." if numbers else ""
     if missed := _missed_mate(m):
         damage = _damage(m, change)
         if damage and damage[0].startswith("Takes "):  # what it takes is said there

@@ -411,7 +411,7 @@ def test_stockfish_labels_the_coachs_line_before_it_is_a_lesson(stockfish):
     said = refused("teach", loses | {"how": "watch"}, "s1")  # the stand-in Stockfish calls 4.Nxe5 lost
     assert said.startswith("Stockfish calls 4.Nxe5 a blunder") and "show_line" in said
     theirs = use("teach", loses | {"side": "black"})  # a lesson may show the mistake of the other side
-    assert theirs["moves"][-1] == {"move": "4.Nxe5", "label": "Blunder", "eval_after": "-5.00 (White's view)"}
+    assert theirs["moves"][-1] == {"move": "4.Nxe5", "label": "Blunder", "eval_after": "14% for White"}
 
 
 def test_saying_how_well_you_play_is_kept_and_reaches_the_app(stockfish):

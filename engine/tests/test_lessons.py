@@ -162,9 +162,11 @@ def test_the_intro_is_held_to_the_lines(gave_a_bishop):
         said(gave_a_bishop, "The king is in the open.", intro="In this line you are winning.")
 
 
-def test_a_strong_player_is_told_by_their_own_scale(gave_a_bishop, monkeypatch):
-    monkeypatch.setattr(lessons.level, "reads_scores", lambda: True)
-    assert said(gave_a_bishop, "They are clearly better.")
+def test_a_word_for_a_chance_is_the_same_for_a_strong_player(gave_a_bishop, monkeypatch):
+    monkeypatch.setattr(lessons.level, "reads_numbers", lambda: True)
+    assert said(gave_a_bishop, "They are a little better.")
+    with pytest.raises(lessons.LessonError, match="they are a little better"):
+        said(gave_a_bishop, "They are clearly better.")
 
 
 def test_the_coach_puts_a_stored_lesson_right(gave_a_bishop, data_dir):

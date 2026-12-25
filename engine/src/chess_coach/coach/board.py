@@ -32,7 +32,7 @@ from chess_coach.puzzles import (
     SAFE_WITHIN,
     clearly_best,
 )
-from chess_coach.stockfish import MATE_CP, win_pct
+from chess_coach.stockfish import MATE_CP, MATE_FROM, chance, told_from, win_pct
 from chess_coach.words import numbered, short
 
 MAX_CAPTION = 120
@@ -292,11 +292,12 @@ def _moves_text(start: chess.Board, moves: list[tuple[chess.Move, str]]) -> str:
     return ", ".join(out)
 
 
-def score_text(cp: int) -> str:
-    if abs(cp) >= MATE_CP - 1000:
+def chance_text(cp: int) -> str:
+    """Stockfish's score for a tool to say, always as White's chance: "62% for White"."""
+    if abs(cp) >= MATE_FROM:
         n = MATE_CP - abs(cp)
         return f"White mates in {n}" if cp > 0 else f"Black mates in {n}"
-    return f"{cp / 100:+.2f} (White's view)"
+    return f"{chance(cp)}% for White"
 
 
 def _after_move(board: chess.Board, move: chess.Move) -> str:
@@ -309,7 +310,7 @@ def _after_move(board: chess.Board, move: chess.Move) -> str:
     cp = info["score"].white().score(mate_score=MATE_CP)
     pv = info.get("pv", [])[:4]
     line = f" and expects {numbered(after.fen(), [m.uci() for m in pv])}" if pv else ""
-    return f"After it Stockfish gives {score_text(cp)}{line}."
+    return f"After it Stockfish gives {chance_text(cp)}{line}."
 
 
 def _game_line(at: dict | None) -> str | None:
@@ -456,8 +457,8 @@ def _puzzle_block(p: dict, parsed: BoardState) -> list[str]:
         "solved": "the player solved it",
         "failed": "the player did not solve it and the solution was shown",
         "skipped": "the player skipped it",
-    }.get(status, status)
         "good": "the player ended it with a good move, which is not the answer: there is a better one",
+    }.get(status, status)
     extra = []
     if p.get("hints"):
         extra.append(f"{p['hints']} hint{'s' if p['hints'] != 1 else ''}")
@@ -721,7 +722,7 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     path, beneath = parsed.path(), seat(parsed, session_id)
     of_others = _of_others(parsed)
     mine, theirs = ("White", "Black") if parsed.orientation == "white" else ("Black", "White")
-    voice = facts.Voice(None if of_others else parsed.orientation == "white", by_number=level.reads_scores())
+    voice = facts.Voice(None if of_others else parsed.orientation == "white", by_number=level.reads_numbers())
     puzzle = parsed.puzzle if parsed.mode == "puzzle" else None
     lines = [
         "[The Practice board, as the app sent it with this message. "
@@ -1014,7 +1015,7 @@ def _engine_view(board: chess.Board, depth: int) -> dict:
     info = engine.analyse(board, chess.engine.Limit(depth=depth))
     cp = info["score"].white().score(mate_score=MATE_CP)
     pv = [m.uci() for m in info.get("pv", [])[:6]]
-    return {"eval": score_text(cp), "best_line": numbered(board.fen(), pv) if pv else None}
+    return {"eval": chance_text(told_from(board, cp)), "best_line": numbered(board.fen(), pv) if pv else None}
 
 
 def show_position(args: dict, session_id: str | None) -> dict:
@@ -1111,7 +1112,7 @@ def _label_line(boards: list[chess.Board], moves: list[dict]) -> list[dict]:
         best = before.get("pv", [None])[0]
         loss = max(0.0, (win_before - win_after) / 100)
         label = classify(loss, boards[i + 1].is_checkmate() or (best is not None and best.uci() == m["uci"]))
-        out.append({"move": text, "label": label} | ({"eval_after": score_text(cp_after)} if cp_after is not None
+        out.append({"move": text, "label": label} | ({"eval_after": chance_text(cp_after)} if cp_after is not None
                                                      else {"result": boards[i + 1].result()}))  # fmt: skip
     return out
 

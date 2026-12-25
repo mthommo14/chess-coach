@@ -91,7 +91,7 @@ def test_a_strong_player_is_told_what_was_looked_at_deep_enough(data_dir, monkey
 
 @pytest.mark.parametrize("said", ["club", "strong"])
 def test_a_line_stops_before_a_move_that_makes_its_score_wrong(data_dir, monkeypatch, said):
-    """Told with +0.6, and White is winning after 8...c6 9.Nxd5: a search at depth 22 had little left for its end."""
+    """Told as 55% for White, and White is winning after 8...c6 9.Nxd5: a deep search had little left for its end."""
     before = ["d4", "Nf6", "c4", "e6", "g3", "d5", "Bg2", "dxc4", "Nf3", "a6", "O-O"]
     looked = []
 

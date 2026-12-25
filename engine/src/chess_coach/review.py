@@ -12,6 +12,7 @@ import chess.pgn
 from chess_coach import brilliant_games, classify, commentary, config, db, jobs, openings, queries, quick, state
 from chess_coach.config import STUDY, coach_db
 from chess_coach.lazy import pl
+from chess_coach.stockfish import whole
 
 GAME_URL = re.compile(r"chess\.com/(?:[a-z]{2}/)?(?:game/|analysis/game/)?(?:live|daily)?/?(?:game/)?(\d{6,})", re.I)
 LICHESS_GAME = re.compile(
@@ -417,7 +418,8 @@ def examples(themes: tuple[str, ...], patterns: tuple[str, ...], limit: int = 2)
         "costliest": [
             {"game_id": r["game_id"], "ply": r["ply"], "opponent": r["opp_username"], "you_played":
              classify.numbered(r), "better": r["best_san"],
-             "win_chance": f"{r['win_before']:.0f} to {r['win_after']:.0f}"} for r in rows[:limit]
+             "win_chance": f"yours went from {whole(r['win_before'])}% to {whole(r['win_after'])}%"}
+            for r in rows[:limit]
         ],
     }  # fmt: skip
 

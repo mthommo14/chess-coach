@@ -1,7 +1,7 @@
 """Writes a PGN from a start and its lines, because a model that writes one by hand puts a line beside the wrong move.
 
 Each line is told whole, from the start or from the move of the main line it stands in the place of. Here they are
-played on one board, carried on with Stockfish when that was asked for, given Stockfish's score at the end, and written
+played on one board, carried on with Stockfish when that was asked for, given White's chance at the end, and written
 and read back by python-chess.
 """
 
@@ -36,11 +36,11 @@ class Line:
     """The nodes a line goes through, from the first move of its own to its last."""
 
     nodes: list[chess.pgn.GameNode] = field(default_factory=list)
-    ends: str = ""  # the score at its end, as it stands in the PGN
+    ends: str = ""  # White's chance at its end, as it stands in the PGN
 
 
 def write(args: dict) -> tuple[str, list[str]]:
-    """The PGN, and its lines in words with the score at the end of each."""
+    """The PGN, and its lines in words with White's chance at the end of each."""
     game = _start(args)
     main = game.end()
     lines = [_line(game, main, one) for one in args.get("lines") or []]
@@ -136,7 +136,7 @@ def _named(nodes: list, move: str, where: str) -> chess.pgn.ChildNode:
 
 
 def _carry_on(line: Line, to_move: int | None) -> None:
-    """Stockfish's best moves up to `to_move`, a few at a time, and its score where the line ends."""
+    """Stockfish's best moves up to `to_move`, a few at a time, and White's chance where the line ends."""
     node = line.nodes[-1]
     while True:
         b = node.board()
@@ -151,8 +151,8 @@ def _carry_on(line: Line, to_move: int | None) -> None:
                 break
             node = node.variation(move) if node.has_variation(move) else node.add_variation(move)
             line.nodes.append(node)
-    score = practice.score_text(found["score"].white().score(mate_score=MATE_CP))
-    line.ends = f"{score}, Stockfish at depth {found.get('depth', DEPTH)}"
+    stands = practice.chance_text(found["score"].white().score(mate_score=MATE_CP))
+    line.ends = f"{stands}, Stockfish at depth {found.get('depth', DEPTH)}"
     node.comment = f"{node.comment} {line.ends}".strip()
 
 
@@ -180,7 +180,7 @@ def told(args: dict) -> dict:
     return {
         "lines": lines, "summary": "Wrote the PGN",
         "app": {"under": {"text": f"```pgn\n{text}\n```"},
-                "next": "The PGN stands under your answer by itself, with every line and score, to be copied. Do not "
+                "next": "The PGN stands under your answer by itself, with every line and chance, to be copied. Do not "
                         "write it out or repeat its moves. Say in one sentence what is in it."},
         "text": {"pgn": text, "next": "Give them this PGN in a code block, letter for letter."},
     }  # fmt: skip

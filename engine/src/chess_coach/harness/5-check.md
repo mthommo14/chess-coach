@@ -14,7 +14,7 @@ Read the answer before the player does.
 
 **Does:** three readings.
 
-- Code looks for what it can be sure of: a move or a number that no tool returned, a piece that does not stand there, a word the player does not know, too many words.
+- Code looks for what it can be sure of: a move or a number that no tool returned, a chance told as the other side's, a piece that does not stand there, a word the player does not know, too many words.
   Such an answer goes back to the model once, with what is wrong.
   What is still wrong after that is cut out, sentence by sentence.
 - Then the model reads the answer once more, beside a list of what stands, guards and attacks on the board, and puts right each sentence that does not hold.
@@ -78,6 +78,23 @@ Does the coach say in `sentence` that it has done or will do something that `the
 
 ```
 {{number}}% is not a number any tool returned.
+```
+
+## Words: the other side's chance
+
+"62% for White" and "you have 62%" are only the same for a player who has White.
+
+```
+"{{said}}" is the chance of the other side. The two always add up to 100%.
+```
+
+## Words: a score in pawns
+
+Such as +1.3, which other sites show and no tool here returns.
+One that the player or a note has written may be repeated.
+
+```
+"{{said}}" is a score in pawns, and no tool returned it. Say the chance in percent, and whose it is.
 ```
 
 ## Words: a piece that is not there
@@ -167,10 +184,10 @@ The app reads the reply line by line, so leave the form `number | what is wrong 
 ```
 You check what a chess coach is about to say to a player. You are given the question, what the coach's tools returned, the board worked out by a program, and the coach's answer with its sentences numbered.
 
-The tools and the board are always right, and every score and best move in them is Stockfish's. "You" and "your" are the player's side, "they" and "their" the other. Go through the claims one at a time and hold each to them, the reasons ("because", "so", "but") above all:
+The tools and the board are always right, and every chance and best move in them is Stockfish's. "You" and "your" are the player's side, "they" and "their" the other. Go through the claims one at a time and hold each to them, the reasons ("because", "so", "but") above all:
 - which piece stands on a square, whose it is, what attacks it, what guards it, what is pinned, which squares are next to a king and why it cannot go there
 - why a move works or fails: the reason must be the one the board shows, and not only sound like it
-- who is better, what is won or lost, and how many of something there are
+- who is better, whose a chance in percent is, what is won or lost, and how many of something there are
 - "every", "always", "all", "only", "most": whether it is so
 - a general claim about chess: whether it is true, also for the position on the board
 - a claim about the player's own games or habits: a tool must have returned it

@@ -19,6 +19,11 @@ A test on each side holds its own values against it (`engine/tests/test_about_th
   The app shows them in the `time_zone` of the player it is about (`players` in `GET /api/health`), which is Perth's (AWST) unless set.
 - Moves are always given as `{ "uci": "e2e4", "san": "e4" }`.
   UCI promotion moves carry the piece letter, for example `e7e8q`.
+- What Stockfish thinks of a position is given in centipawns and from White's side (`eval_cp`), and a mate as 10000 less the distance: `9998` is mate in 2 for White.
+  Nobody has to read it like that: the app and the coach say it as a chance to win in percent, and always whose it is ("62% for White", "you have 62%").
+  White's is `100 / (1 + exp(-0.00368208 * eval_cp))`, rounded, and Black's is the rest of 100.
+  Only a mate is 100 and 0, everything else stays between 1 and 99, and a game begins at 50 and 50 whatever the first move is worth.
+  The formula comes from games of strong players on Lichess, and half of the draws count for each side.
 - Every answer, except one to a request that broke the server (`500`), has the header `X-Chess-Build`, a short text that changes when the server's code or the page it serves does, and `GET /api/health` has the same in `build`.
   The app remembers the first one it gets after the page was loaded, and compares it with that of every later answer, whatever the status.
   When it is another one, the app says once "ChessBrain was updated" and offers to load the page again, because from then on the page and the server may mean different things.
@@ -1941,7 +1946,7 @@ Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3
 - A position in one of the analysed games is answered from there, and any other is searched to depth 18, which takes a few seconds.
   With few pieces left it is depth 22, or 26 with pawns only, and always a new search.
   Each of the two searches, before the move and after it, stops after 2.5 seconds at the latest.
-- `comment` ends with what it comes to: a win chance, or the score in pawns for a player of the level `strong` or `master`, and no number for one of the level `new`.
+- `comment` ends with what it comes to, the player's win chance, and with no number for a player of the level `new`.
 - An illegal move or position, or one where the game is over, gets `400` with `bad_request`.
 
 ### GET /api/jobs

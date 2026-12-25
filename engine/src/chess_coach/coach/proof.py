@@ -38,6 +38,15 @@ TAKES_WITH = re.compile(
     rf"(?:\d+\.+\s?)?{_SAN}", re.I
 )  # fmt: skip
 FALL = re.compile(r"\bfrom (\d+)\s?% (?:down )?to (\d+)\s?%")
+# "You have 62%", "38% for Black", "your win chance falls from 62% to 7%": how likely who is to win.
+CHANCE = re.compile(
+    r"\b(?P<has>you|they|white|black)(?:'ve| have| has| had)(?: a| an| about| around| roughly| only| just| still| now)*"
+    r" (?P<n>\d+)\s?%(?! of\b| accura)"
+    r"|\b(?P<m>\d+)\s?%(?: (?:win(?:ning)? )?chance)? for (?P<gets>you|them|white|black)\b"
+    r"|\b(?P<whose>your|their|white's|black's) (?:win(?:ning)? )?chances?\b[^.\d]*(?P<k>\d+)\s?%"
+    r"(?: to (?P<to>\d+)\s?%)?", re.I
+)  # fmt: skip
+IN_PAWNS = re.compile(r"(?<![\w.,])[+\u2212-]\d{1,2}\.\d{1,2}(?![\d%]|\.\d)")  # "+1.3", as other sites have it
 INSIDE = re.compile(r"\b(FEN|centipawns?|ply|cluster|game_id|puzzle_id|expected points|tool|the block)\b")
 OFFER = re.compile(
     r"\b(want me to|let me know|shall i|would you like|do you want me|if you(?:'d| would)? (?:like|want),? i)\b", re.I
@@ -96,6 +105,8 @@ TOO_LONG = CHECK.words("too long", "words", "fewer")
 # What is wrong with an answer, a sentence for each fault. `said` is what the answer says.
 NO_SUCH_MOVE = CHECK.words("a move from nowhere", "move")
 NO_SUCH_NUMBER = CHECK.words("a percentage from nowhere", "number")
+NOT_THEIRS = CHECK.words("the other side's chance", "said")
+NOT_IN_PAWNS = CHECK.words("a score in pawns", "said")
 NOT_THERE = CHECK.words("a piece that is not there", "said")
 TAKES_ITS_OWN = CHECK.words("a side takes its own piece", "said")
 TAKES_ANOTHER = CHECK.words("a move takes something else", "said", "move", "piece")
@@ -188,9 +199,19 @@ def _owner(word: str, side: chess.Color | None) -> chess.Color | None:
     word = word.lower()
     if word.startswith(("white", "black")):
         return word.startswith("white")
-    if side is None or word not in ("your", "their"):
+    if side is None or not word.startswith(("you", "the")):
         return None
-    return side if word == "your" else not side
+    return side if word.startswith("you") else not side
+
+
+def _chances(text: str, side: chess.Color | None) -> set[tuple[chess.Color, int]]:
+    """Whose chance is told, and how much it is: (White, 62) for "62% for White"."""
+    out = set()
+    for m in CHANCE.finditer(text):
+        owner = _owner(m["has"] or m["gets"] or m["whose"], side)
+        if owner is not None:
+            out |= {(owner, int(n)) for n in (m["n"], m["m"], m["k"], m["to"]) if n}
+    return out
 
 
 def _claims(text: str) -> set[tuple[str, int]]:
@@ -314,6 +335,14 @@ def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
     for p in dict.fromkeys(PERCENT.findall(text)):
         if round(float(p)) not in allowed:
             out.append((p, harness.fill(NO_SUCH_NUMBER, number=p)))
+    told = _chances(seen.text, seen.side)
+    told |= {(not owner, 100 - n) for owner, n in told}
+    for m in CHANCE.finditer(text):
+        if any((owner, n) not in told and (not owner, n) in told for owner, n in _chances(m[0], seen.side)):
+            out.append((m[0], harness.fill(NOT_THEIRS, said=m[0])))
+    for m in IN_PAWNS.finditer(text):
+        if m[0] not in seen.text:
+            out.append((m[0], harness.fill(NOT_IN_PAWNS, said=m[0])))
     if seen.boards:
         for m in PIECE_ON.finditer(_AIMED.sub("", text)):
             owner, kind = _owner(m[1], seen.side), chess.PIECE_NAMES.index(m[2].lower())

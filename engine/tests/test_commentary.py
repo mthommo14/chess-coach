@@ -257,8 +257,8 @@ def test_a_wrong_answer_that_misses_a_mate_hears_of_the_mate_first():
     mates = row(fen, "a5e1", 9999, 10000, "Qxe1#")
     assert commentary.runs_into([mates], 0)[0] == "Checkmate."
     walks_in = row("r5k1/5ppp/8/8/8/8/1R3PPP/6K1 w - - 0 1", "b2b7", 0, -9999, "h3")
-    for by_number, said in ((True, "Allows mate in 1."), (False, "Allows mate in 1. Your win chance would be 0%.")):
-        assert commentary.runs_into([walks_in, after(walks_in, "Ra1#")], 0, by_number=by_number)[0] == said
+    for numbers, said in ((False, "Allows mate in 1."), (True, "Allows mate in 1. Your win chance would be 0%.")):
+        assert commentary.runs_into([walks_in, after(walks_in, "Ra1#")], 0, numbers=numbers)[0] == said
     assert words.ideas(["hangingPiece", "mate", "mateIn1", "oneMove"]) is None
     assert words.ideas(["hangingPiece", "mate", "backRankMate"]) == "a back-rank mate"
 
@@ -381,9 +381,18 @@ def test_a_piece_given_for_less_and_rightly_gets_a_word():
     assert not declined["comment"].startswith("Gives")
 
 
+def test_a_chance_is_told_as_the_bar_shows_it():
+    """100 is a mate and nothing else, and a game begins at 50 and 50 whatever Stockfish thinks of the first move."""
+    thrown = row(HANGS, "c3e4", 1500, -1500, "Nxd5 Kd7 Kd2")
+    said = say(thrown, None, after(thrown, "dxe4 Kd2 Ke7"))["comment"]
+    assert said.endswith("Your win chance went from 99% to 1%.")
+    first = row(chess.STARTING_FEN, "g2g4", 26, -120, "e4")
+    assert say(first, None, after(first, "d5"))["comment"].endswith("Your win chance went from 50% to 39%.")
+
+
 def test_somebody_new_reads_no_number():
     slip = row(HANGS, "c3e4", 300, -300, "Nxd5 Kd7 Kd2")
-    said = commentary.runs_into([slip, after(slip, "dxe4 Kd2 Ke7")], 0, by_number=None)[0]
+    said = commentary.runs_into([slip, after(slip, "dxe4 Kd2 Ke7")], 0, numbers=False)[0]
     assert said == "Lets them win a knight: the pawn on d5 guarded e4."
 
 

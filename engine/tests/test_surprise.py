@@ -58,8 +58,8 @@ def test_a_grandmaster_gets_ideas_with_what_white_has_to_know(book, scores):
     ]  # fmt: skip
     assert found["board"]["caption"] == "Benoni Defense: Vulture Defense" and found["board"]["orientation"] == "black"
     first, last = found["ideas"][0], found["ideas"][-1]
-    assert first["line"] == "1.d4 Nf6 2.c4 c5 3.d5 Ne4" and "+0.70" in first["score"]
-    assert first["what_they_have_to_know"].startswith("White has to find 4.") and "+0.10" in str(first)
+    assert first["line"] == "1.d4 Nf6 2.c4 c5 3.d5 Ne4" and first["chance"] == "56% for White"
+    assert first["what_they_have_to_know"].startswith("White has to find 4.") and "gives 51% for White." in str(first)
     assert last["what_they_have_to_know"].startswith("The best for White is 3.")
     assert "Englund" not in str(found) and "Polish" not in str(found)  # not sound
 

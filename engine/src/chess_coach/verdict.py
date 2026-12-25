@@ -84,8 +84,7 @@ def runs_into(fen: str, text: str) -> dict:
     best, after = evaluate(start, depth), evaluate(b, depth)
     row = analyse.move_rows(g := _as_game(b, not b.turn), *analyse.read_positions(g), [best, after], [DEPTH] * 2)[0]
     reply = {"fen_before": b.fen(), "best_line": b.variation_san(after[2]) if after[2] else None, "san": ""}
-    by_number = None if level.current().name == "new" else level.reads_scores()
-    comment, enough = commentary.runs_into([row, reply], 0, by_number=by_number)
+    comment, enough = commentary.runs_into([row, reply], 0, numbers=level.current().name != "new")
     # The puzzle was checked with another search, so close to its limit this one can like a move that it refuses.
     # The puzzle's word counts: the move gets no good label, and nothing is played as if it were bad.
     bad = row["cls"] in commentary.BAD
