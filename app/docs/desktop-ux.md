@@ -40,7 +40,7 @@ Where the code and this page disagree, one of them has a mistake.
   To step back through it is no try and no mistake, and "Back to the puzzle" leads to the question again.
   What came after the question in the game is not there.
   Over and under the moves are the two sides with what they took, and beside the count "Queens are off" where that is so, because nobody has seen how it went (`board/sides.ts`).
-  On a phone they are in the sheet with the moves and not at the board, which would be smaller for them.
+  A phone has only the moves and those words, because the board would be smaller for the names.
   For a lesson it has the parts, with how far along each is.
   At its head is the name of the set or the lesson, on two lines where it is narrow, and for a game it says "Scoresheet".
 - How everything lies is kept in the browser (`shell/table/kept.ts`), and is the same for every thread.
