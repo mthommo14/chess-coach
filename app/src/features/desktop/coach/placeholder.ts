@@ -30,8 +30,9 @@ export function placeholderOf(library: LibraryView | null, board: Board, choices
     case 'puzzles': {
       const puzzle = subject.session?.puzzle;
       if (!puzzle) return 'Ask anything';
-      if (isBeforeQuestion(board)) return 'Ask about this position';
-      return isFinished(puzzle) ? 'Ask why it works' : 'Ask, or type a move';
+      if (isFinished(puzzle)) return 'Ask why it works';
+      // On an earlier position no move can be made, and neither while the player is asked how to go on.
+      return isBeforeQuestion(board) || puzzle.phase === 'choosing' ? 'Ask about this position' : 'Ask, or type a move';
     }
     case 'walk': return subject.walk?.board.kind === 'find_move' ? 'Ask, or type a move' : 'Ask anything';
     case 'play': return isGame(board) && playEnding(board) === null ? 'Ask, or type a move' : 'Ask anything';
