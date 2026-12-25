@@ -82,11 +82,11 @@ def test_a_strong_player_gets_the_number_first_and_the_word_that_follows_from_it
 
     assert said(300, YOU_WHITE) == "you are clearly better"
     assert [said(cp, white) for cp in (15, 120, -300, 9997, -9999)] == [
-        "you have 51%, about level", "you have 61%, and you are a little better",
-        "you have 25%, and they are clearly better", "you have mate in 3, and you are winning",
-        "they have mate in 1, and they are winning"]  # fmt: skip
+        "you have 51%, about level", "you have 61% and are a little better",
+        "you have 25%, and they are clearly better", "you have mate in 3 and are winning",
+        "they have mate in 1 and are winning"]  # fmt: skip
     assert [said(cp, black) for cp in (15, -300)] == [
-        "you have 49%, about level", "you have 75%, and you are clearly better"]  # fmt: skip
+        "you have 49%, about level", "you have 75% and are clearly better"]  # fmt: skip
     assert [said(cp, nobody) for cp in (15, -300, -9998)] == [
         "it is 51% for White, about level", "it is 25% for White, and Black is clearly better",
         "it is mate in 2 for Black, and Black is winning"]  # fmt: skip
@@ -97,12 +97,10 @@ def test_a_strong_player_gets_the_number_first_and_the_word_that_follows_from_it
 def test_the_number_goes_with_the_word_before_the_move_and_after_it():
     reads, nobody = facts.Voice(chess.WHITE, by_number=True), facts.Voice(None, by_number=True)
     fell = told(numbers=("you have 72%", "you have 49%"))
-    assert "You had 72%, and you were clearly better before it; now you have 49%, about level." in facts.answer(
-        fell, reads
-    )
+    assert "You had 72% and were clearly better before it; now you have 49%, about level." in facts.answer(fell, reads)
     assert facts.now(fell, reads) == "You have 49%, about level."
     same = told(numbers=("you have 72%", "you have 72%"), after="you are clearly better")
-    assert "You still have 72%, and you are still clearly better." in facts.answer(same, reads)
+    assert "You still have 72% and are clearly better." in facts.answer(same, reads)
     of_others = told(numbers=("it is 72% for White", "it is 49% for White"), before="White is clearly better")
     assert (
         "It was 72% for White, and White was clearly better before it; now it is 49% for White, about level."

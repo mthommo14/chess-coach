@@ -217,7 +217,7 @@ def test_a_strong_player_reads_the_chance_before_the_word_for_it(built):
     before, now = out["win_chance_before"], out["win_chance_after"]
     assert out["verdict"] == f"Blunder. 3.Qxe5+ takes your win chance from {before}% to {now}%: they are winning."
     assert out["who_is_better"].startswith(f"You have {now}%, and they are winning")
-    assert f"You had {before}%, about level before it; now you have {now}%, and they are winning" in out["answer"]
+    assert f"You had {before}%, about level, before it; now you have {now}%, and they are winning" in out["answer"]
     spec = next(s for s in tools.specs("app") if s.name == "analyse_position")
     lines = tools.call(spec, {"fen": HANGS}, "s1", board=True)[0]["lines"]
     assert all(re.fullmatch(r"\d+% for White: (it is about level|\w+ is [a-z ]+)", line["eval"]) for line in lines)

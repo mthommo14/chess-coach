@@ -186,10 +186,14 @@ def number(cp: int, voice: Voice, *, about: bool = False) -> str:
 
 
 def with_number(number: str, stands: str) -> str:
-    """The number first and the word after it: "you have 72%, and you are clearly better"."""
+    """The number first and the word after it: "you have 72% and are clearly better", "you have 9%, and they are
+    winning", "you have 52%, about level"."""
     if not number:
         return stands
-    return f"{number}, {stands.removeprefix('it is ')}" if stands == LEVEL else f"{number}, and {stands}"
+    if stands == LEVEL:
+        return f"{number}, {stands.removeprefix('it is ')}"
+    same = f"{number.partition(' ')[0]} are "
+    return f"{number} and are {stands.removeprefix(same)}" if stands.startswith(same) else f"{number}, and {stands}"
 
 
 # ---------- why ----------
@@ -550,8 +554,11 @@ _STILL = {"are": "are still", "is": "is still", "have": "still have"}
 def answer(t: Told, voice: Voice) -> str:
     """Why a move is good or bad, whole and right as it stands."""
     before, after = with_number(t.numbers[0], t.before), with_number(t.numbers[1], t.after)
-    stands = _VERB_OF.sub(lambda m: _STILL[m[0]], after) if after == before else (
-        f"{_VERB_OF.sub(lambda m: _WAS[m[0]], before)} before it; now {after}")  # fmt: skip
+    if after == before:
+        stands = _VERB_OF.sub(lambda m: _STILL[m[0]], after, count=1)
+    else:
+        comma = "," if t.numbers[0] and t.before == LEVEL else ""
+        stands = f"{_VERB_OF.sub(lambda m: _WAS[m[0]], before)}{comma} before it; now {after}"
     said = reason(t, voice)
     out = [said, t.gave_up, f"{capital(stands)}{_at_the_end(t, voice)}."]
     if t.mated:  # who is better, and the count, say nothing any more

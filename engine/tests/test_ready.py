@@ -89,7 +89,7 @@ def test_a_move_that_the_model_looked_up_is_told_as_it_was_found(asked):
 
 
 def test_a_move_they_think_of_playing_gets_a_no_first():
-    lost = TAKEN | {"answer": "9.Bh6 lets them win a bishop. You had 61%, and you were a little better before "
+    lost = TAKEN | {"answer": "9.Bh6 lets them win a bishop. You had 61% and were a little better before "
                     "it; now you have 24%, and they are clearly better. 9.c3 was better: it protects your pawn on "
                     "d4."}  # fmt: skip
     assert ready.verdict("is Bh6 a serious idea", [lost]) == (

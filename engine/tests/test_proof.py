@@ -79,7 +79,7 @@ def test_a_true_number_or_piece_has_to_belong_to_its_move(said, wrong):
     assert [w for w, _ in proof.wrong(said, s)] == wrong
 
 
-FOR_BLACK = "Stockfish on that position: you have 62%, and you are a little better."
+FOR_BLACK = "Stockfish on that position: you have 62% and are a little better."
 
 
 @pytest.mark.parametrize(
