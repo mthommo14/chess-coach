@@ -193,7 +193,8 @@ _LIVE = re.compile(
     r"|\b(?:he|she|they|opponent)(?:'?s| is|'?re| are) waiting\b"
     r"|\bit'?s (?:a |my )?(?:\w+ )?(?:rated|ranked|online|blitz|bullet|rapid) (?:game|match)\b", re.I
 )  # fmt: skip
-ON_THE_BOARD = ("explain_move", "explain_brilliant_move")  # what says how good a move is
+# What says how good a move is, or shows it: the last two run for a drawing.
+ON_THE_BOARD = ("explain_move", "explain_brilliant_move", "show_line", "show_position")
 # What the notes do not answer: their own games and settings, what is on the board, and what they want done.
 _NOT_GENERAL = re.compile(
     r"\b(?:my|our) (?:\w+ ){0,2}(?:games?|rating|record|accuracy|stats|results?|profile|set|goal|note)\b"
@@ -470,7 +471,7 @@ def calls(message: str, parsed: practice.BoardState | None, seen: Collection[str
     if taken := _taking(message, parsed):
         return [taken]
     if drawn.meant(message, parsed):
-        return [_explain(_Place(parsed.screen, {"fen": parsed.screen.fen()}), m) for m in drawn.to_check(parsed)[:1]]
+        return [First(tool, args) for tool, args in drawn.looks(parsed)]
     here = not _NOT_THE_BOARD.search(message)
     asked = here and (_JUST_PLAYED.search(message) or _BETTER.search(message))
     if parsed.mode == "free" and asked and (last := _last_own(parsed)):
@@ -539,7 +540,7 @@ def _may_be_known(message: str, parsed: practice.BoardState | None, found: Seque
         return False
     if parsed and (parsed.mode == "lesson" or (parsed.puzzle and parsed.puzzle.get("status") == "solving")):
         return False
-    if _OWN_NUMBERS.search(message):
+    if _OWN_NUMBERS.search(message) or (parsed and drawn.meant(message, parsed)):
         return False
     if len(notesearch.moves_in(message)[0]) > 1:  # "1.e4 c5 2.b4, any good?" is about that line
         return False

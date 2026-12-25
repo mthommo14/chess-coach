@@ -14,7 +14,7 @@ export function questionAbout({ fen, strokes }: Drawn): string {
   const marks = strokes.filter(({ from, to }) => from === to);
   const crosses = marks.filter(({ tone }) => tone === 'bad');
   if ((arrows.length > 0 && marks.length > 0) || (crosses.length > 0 && crosses.length < marks.length)) return 'What do you think of this?';
-  if (arrows.length > 1) return 'What do you think of this plan?';
+  if (arrows.length > 1) return arrows.every(({ from }) => from === arrows[0]!.from) ? 'Which of these is better?' : 'What do you think of this plan?';
   if (arrows.length === 1) return sense(fen, [])(arrows[0]!.from, arrows[0]!.to) ? 'What about this move?' : 'What about this?';
   if (crosses.length > 0) {
     const gone = placementFromFen(fen).filter(({ square }) => crosses.some(({ from }) => from === square));

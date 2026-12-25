@@ -659,9 +659,14 @@ The Practice board as the app sends it with a chat message.
   At most 20 arrows and 20 squares are taken; when there are more, the app sends the newest.
   A square that does not exist, or an arrow from a square to itself, gets `400`.
   An arrow need not be a legal move: the coach is told which move it would be, or what it points from and to when it is none.
-  "This", "here" and "why not this?" then mean the drawing, the newest arrow first.
-  Stockfish checks the newest two arrows that are legal moves before the coach answers, as it does for a move the player names.
-  Where the player has a move to find (a puzzle, a `find_move`, a question in a lesson), an arrow is not checked, because that could give the move away: the coach asks them to try it on the board.
+  "This", "here" and "why not this?" then mean the drawing.
+  One arrow is a move that Stockfish checks before the coach answers, as it does for a move the player names.
+  An arrow for the side that is not to move is told as what it threatens, and one of the player's own while the other side is to move as their next move after the best reply.
+  Several arrows are played out as one plan: Stockfish gives the best reply between two moves of the same side, and the plan ends after four drawn moves, with the first mistake, or where an arrow can no longer be played.
+  Several arrows from the same piece ask which of those moves is better.
+  A marked square is told with who attacks and guards it and what is weak there, and a crossed out piece with what falls once it is gone and the best move that takes, attacks or trades it.
+  A question about the drawing is shown on the board before the coach says a word: the plan as a line, a single move with what follows it, and marked squares with what looks at them as arrows.
+  Where the player has a move to find (a puzzle, a `find_move`, a question in a lesson), nothing is checked, because that could give the move away: the coach is told only what was drawn, and asks them to try it on the board.
 - `orientation` is the player's own side: their colour in a game or against Stockfish, the side to solve for in a puzzle, the lesson's side, and `white` when nothing says otherwise.
   It is not the flipped view, because the coach reads it as who "you" is.
 - `answer` is `null` except on a turn the app starts by itself when he plays a move for a `find_move` event: `{ "event_id", "uci", "san" }`.

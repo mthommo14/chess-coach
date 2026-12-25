@@ -77,6 +77,11 @@ def _search(b: chess.Board, depth: int) -> dict:
     return _searched(b.fen(), depth)
 
 
+def extended(b: chess.Board) -> dict | None:
+    """What the search that carries on a line has found for this position already."""
+    return _search(b, EXTEND_DEPTH) if _searched.has(b.fen(), EXTEND_DEPTH) else None
+
+
 def deep_enough(b: chess.Board) -> int:
     return triage.depth_of(b, DEPTH)
 

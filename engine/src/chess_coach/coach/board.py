@@ -1091,8 +1091,12 @@ def labelled(fen: str, ucis: list[str]) -> list[dict]:
 
 
 def _label_line(boards: list[chess.Board], moves: list[dict]) -> list[dict]:
-    """Each move of a line with Chess.com's label and the score after it, so the coach describes it truly."""
-    infos = [None if b.is_game_over() else engine.analyse(b, chess.engine.Limit(depth=LINE_DEPTH)) for b in boards]
+    """Each move of a line with Chess.com's label and the score after it, so the coach describes it truly. A line that
+    was worked out from a drawing (`planned.py`) keeps the labels that the coach was told with it."""
+    from chess_coach.coach import explain
+
+    limit = chess.engine.Limit(depth=LINE_DEPTH)
+    infos = [None if b.is_game_over() else explain.extended(b) or engine.analyse(b, limit) for b in boards]
     out = []
     for i, m in enumerate(moves):
         before, after, mover = infos[i], infos[i + 1], boards[i].turn

@@ -45,7 +45,9 @@ _THEY_CAN = re.compile(
 )  # fmt: skip
 # Asks for something to be made, which is not answered with what the player gets wrong.
 _MAKE = re.compile(r"\bpuzzles?\b|\ba set\b|\b(?:make|give|build|set) me\b|\btrain me\b", re.I)
-_VERSUS = re.compile(r"\bbetter than\b|\bworse than\b|\bor\b|\bversus\b|\bvs\b|\bcompare", re.I)
+_VERSUS = re.compile(
+    r"\bbetter than\b|\bworse than\b|\bor\b|\bversus\b|\bvs\b|\bcompare|\bwhich (?:\w+ ){0,3}(?:better|best)\b", re.I
+)
 _LOOKED_FOR = re.compile(
     r"\blook(?:ed|ing)? for\b|\bshould i have seen\b|\bhow (?:could|should) i have (?:seen|spotted|known)\b"
     r"|\bhow (?:was|am) i (?:meant|supposed) to (?:see|spot|know|find)\b",

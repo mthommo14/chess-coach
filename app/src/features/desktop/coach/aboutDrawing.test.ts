@@ -13,6 +13,7 @@ test.each<[string, readonly Stroke[], string]>([
   ['the way a queen could go', [arrow('d1', 'd8')], 'What about this move?'],
   ['an arrow from an empty square', [arrow('e4', 'e5')], 'What about this?'],
   ['a plan', [arrow('g1', 'f3'), arrow('f3', 'e5')], 'What do you think of this plan?'],
+  ['two moves of one piece', [arrow('g1', 'f3'), arrow('g1', 'h3')], 'Which of these is better?'],
   ['a square', [mark('e4')], 'What about this square?'],
   ['squares', [mark('e4'), mark('d4')], 'What about these squares?'],
   ['a piece crossed out', [mark('g8', 'bad')], 'What about getting rid of this knight?'],

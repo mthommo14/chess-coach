@@ -1,15 +1,23 @@
-"""Arrows and squares the player draws, and the questions they ask with them."""
+"""Arrows, squares and crosses the player draws, and the questions they ask with them."""
 
 import chess
 import pytest
 
-from chess_coach.coach import board, chat, drawn, engine, first, plan, walks
+from chess_coach import state
+from chess_coach.coach import board, chat, drawn, engine, explain, facts, first, marked, plan, planned, ready, walks
 from tests import world
 from tests.chat_fakes import FakeClient, result, text_block_events
 
 # White's queen can take a pawn that a knight guards.
 HANGS = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
 PINNED = "4k3/8/8/8/4r3/8/4N3/4K3 w - - 0 1"
+ITALIAN = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
+# Every reply is forced: two checks, a queen given up, and mate by the knight.
+SMOTHERED = "r4rk1/5Npp/8/8/2Q5/8/5PPP/6K1 w - - 0 1"
+BACK_RANK = "6k1/3r1ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"
+# No pawn of Black's can come to guard d5, and none of White's d4.
+HOLES = "r1bq1rk1/pp3ppp/2np1n2/2p1p3/2P1P3/2NP1N2/PP3PPP/R1BQ1RK1 w - - 0 9"
+ALONE = "r2q1rk1/pp2bppp/2n1bn2/3p4/3N4/2N1B3/PPP1BPPP/R2Q1RK1 w - - 0 11"
 
 
 @pytest.fixture(autouse=True)
@@ -25,11 +33,12 @@ def stop_engine():
     engine.close()
 
 
-def sent(*arrows: str, squares=(), fen: str = HANGS, **changes) -> dict:
+def sent(*arrows: str, squares=(), crosses=(), fen: str = HANGS, **changes) -> dict:
     return {
         "mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
         "start_fen": fen, "moves": [], "fen": fen, "answer": None,
-        "drawn": {"arrows": [{"from": a[:2], "to": a[2:]} for a in arrows], "squares": list(squares)},
+        "drawn": {"arrows": [{"from": a[:2], "to": a[2:]} for a in arrows], "squares": list(squares),
+                  "crosses": list(crosses)},
     } | changes  # fmt: skip
 
 
@@ -58,19 +67,174 @@ def test_an_arrow_is_told_as_the_move_it_would_be_with_what_stockfish_says(built
 )  # fmt: skip
 def test_an_arrow_that_is_no_move_is_told_as_that(built, arrow, fen, said):
     text = told(arrow, fen=fen)
-    assert said in text and "Stockfish on 3." not in text
+    assert said in text and "\nStockfish on 3." not in text
 
 
-def test_the_newest_arrow_comes_first_and_only_two_are_checked(built, monkeypatch):
-    monkeypatch.setattr(drawn, "_checked", lambda b, move, session_id: f"checked {move}")
-    text = told("d2d4", "g1f3", "f1c4", "g1f3")
-    assert text.index("3.Nf3") < text.index("3.Bc4") < text.index("3.d4")
-    assert text.index("checked g1f3") < text.index("checked f1c4") and "checked d2d4" not in text
+def test_a_move_of_the_other_side_is_told_as_what_it_threatens(built):
+    text = told("c6e5", fen="r1bqkbnr/pppp1ppp/2n5/4N3/4P3/8/PPPP1PPP/RNBQKB1R w KQkq - 0 3")
+    assert "If they could move now: Stockfish on 3...Nxe5: " in text and "It wins a knight" in text
+    assert "If they could" not in told("e4e6")
 
 
 def test_a_pawn_drawn_to_the_last_rank_becomes_a_queen():
     at = board.parse_state(sent("a7a8", fen="4k3/P7/8/8/8/8/8/4K3 w - - 0 1"))
     assert drawn.moves(at) == [chess.Move.from_uci("a7a8q")]
+
+
+# ---------- several arrows: a plan ----------
+
+
+def shown(*arrows: str, message: str = "What do you think of this?", **rest) -> list[first.First]:
+    return first.calls(message, board.parse_state(sent(*arrows, **rest)))
+
+
+def test_several_arrows_are_a_plan_in_the_order_they_were_drawn(built):
+    text = told("f7h6", "c4g8", "h6f7", fen=SMOTHERED)
+    assert ("They are one plan, in the order they were drawn: 1. from f7 to h6 (Nh6); 2. from c4 to g8; 3. from h6 to "
+            "f7 (Nf7).") in text  # fmt: skip
+    assert "with the best reply to every move: 1.Nh6+ Kh8 2.Qg8+ Rxg8 3.Nf7#." in text
+    assert "The plan ends in checkmate. Your knight on f7 gives the check" in text and "goes wrong" not in text
+
+
+def test_a_plan_is_played_out_on_the_board_with_its_arrows(built):
+    [call] = shown("f7h6", "c4g8", "h6f7", fen=SMOTHERED)
+    assert call.tool == "show_line" and call.args["line"] == ["Nh6+", "Kh8", "Qg8+", "Rxg8", "Nf7#"]
+    assert call.args["notes"][3] == "Their rook takes your queen on g8."
+    assert call.args["arrows"][1] == {"from": "c4", "to": "g8", "tone": "good"}
+    board.seat(board.parse_state(sent(fen=SMOTHERED)), "s1")
+    event = board.show_line(call.args, "s1")["board"]
+    assert event["caption"] == "Your plan ends in checkmate." and event["orientation"] == "white"
+
+
+def test_a_plan_has_the_same_labels_on_the_board_as_in_words(built):
+    at = board.parse_state(sent("e1g1", "f1e1", fen=ITALIAN))
+    steps = planned.read(at.screen, at.arrows).steps
+    board.seat(at, "s1")
+    [call] = first.calls("What do you think of this plan?", at)
+    labels = [one["label"] for one in board.show_line(call.args, "s1")["moves"]]
+    assert [step.label for step in steps if step.label] == [labels[i] for i, step in enumerate(steps) if step.label]
+
+
+def test_a_plan_ends_where_it_goes_wrong(built):
+    text = told("h5e5", "e5c7")
+    assert "This is where the plan goes wrong, and what the answer is about: 3.Qxe5+ lets them win a queen" in text
+    assert "What was drawn after that was not looked at." in text
+    [call] = shown("h5e5", "e5c7")
+    assert call.args["line"][:2] == ["Qxe5+", "Nxe5"] and call.args["caption"] == "Your plan goes wrong with 3.Qxe5+."
+    assert call.args["arrows"] == [{"from": "h5", "to": "e5", "tone": "bad"}]
+
+
+def test_a_plan_ends_where_a_reply_makes_its_next_move_impossible(built):
+    text = told("a1a8", "a8e8", "e8e1", fen=BACK_RANK)
+    assert ("After 1...Rd8 the next move of the plan, Re8, cannot be played any more: their rook goes to d8. "
+            "The best move is then 2.Rxd8#.") in text  # fmt: skip
+    [call] = shown("a1a8", "a8e8", "e8e1", fen=BACK_RANK)
+    assert call.args["line"] == ["Ra8+", "Rd8"] and call.args["caption"] == "After 1...Rd8 there is no Re8 any more."
+
+
+def test_a_plan_drawn_while_they_are_to_move_starts_with_their_move(built):
+    text = told("d1d8", fen="3r2k1/5ppp/8/8/8/8/5PPP/3R2K1 b - - 0 1")
+    assert "They move first here, and the best move is 1...Rxd1#." in text
+    assert "1.Rxd8" not in text and "If you could move now" not in text
+
+
+def test_only_so_many_moves_of_a_plan_are_played_out(built, monkeypatch):
+    monkeypatch.setattr("chess_coach.coach.planned.MOST", 2)
+    text = told("f7h6", "c4g8", "h6f7", fen=SMOTHERED)
+    assert "1.Nh6+ Kh8 2.Qg8+." in text and "What was drawn after that was not looked at." in text
+
+
+def test_two_arrows_from_one_piece_ask_which_move_is_better(built):
+    text = told("h5e5", "h5f3")
+    assert "All of them are moves of the same piece, so they ask which one is best." in text
+    assert text.index("Stockfish on 3.Qf3: ") < text.index("Stockfish on 3.Qxe5+: ")
+    calls = shown("h5e5", "h5f3", message="Which of these is better?")
+    assert [c.args["move"] for c in calls] == ["Qxe5+", "Qf3"]
+    board.seat(board.parse_state(sent("h5e5", "h5f3")), "s1")
+    said = ready.answer("Which of these is better?", [explain.explain_move(c.args, "s1") for c in calls])
+    assert said and said.startswith("3.Qf3 is better.")
+
+
+def test_an_arrow_that_only_points_is_no_part_of_the_plan(built):
+    """The bishop looks at the king, and the queen gives mate."""
+    text = told("h5f7", "c4e8", fen=world.FEN)
+    assert "from c4 to e8, which is not a legal move for your bishop on c4" in text
+    assert "Stockfish on 4.Qxf7#: " in text and "one plan" not in text
+
+
+# ---------- marks and crosses ----------
+
+
+@pytest.mark.parametrize(
+    "square, fen, said",
+    [("e5", ITALIAN, "e5, their pawn: your knight on f3 attacks it, their knight on c6 guards it."),
+     ("d5", HOLES, "d5, empty: your pawn on c4, pawn on e4 and knight on c3 look at it, their knight on f6 looks at "
+                   "it, your knight on c3 can go there now, no pawn of theirs can guard it any more."),
+     ("d5", ALONE, "no pawn of theirs stands on the files beside it, so only pieces can guard it."),
+     ("d6", HOLES, "their pawns beside it have gone past it, so only pieces can guard it."),
+     ("e2", PINNED, "their rook on e4 attacks it, your king on e1 guards it, it is pinned to your king."),
+     ("e5", "4k3/8/8/4n3/8/8/4R3/4K3 w - - 0 1", "nothing guards it, by the count of takers and guards you can win it, "
+                                                 "it is pinned to their king."),
+     ("a5", "4k3/8/8/P7/8/8/8/4K3 w - - 0 1", "they do not attack it, nothing guards it, it is a passed pawn"),
+     ("g8", HOLES, "g8, their king: you do not look at any square beside it.")],
+)  # fmt: skip
+def test_a_marked_square_is_told_with_who_looks_at_it_and_what_is_weak(square, fen, said):
+    assert said in marked.about(chess.Board(fen), chess.parse_square(square), facts.Voice(chess.WHITE))
+
+
+@pytest.mark.parametrize(
+    "squares, said",
+    [(["f7", "g7", "h7"], "Together: all are beside their king."),
+     (["d4", "d6"], "Together: all are on the d file, which is closed: both sides have a pawn on it."),
+     (["d5", "e4", "c4"], "Together: all are light squares, and you have no bishop on that colour."),
+     (["a1", "h7"], "")],
+)  # fmt: skip
+def test_several_marked_squares_are_told_with_what_they_have_in_common(squares, said):
+    found = [chess.parse_square(s) for s in squares]
+    assert marked.together(chess.Board(HOLES), found, facts.Voice(chess.WHITE)) == said
+
+
+def test_marks_are_looked_at_for_the_coach(built):
+    text = told(squares=["d5", "d6"], crosses=["f6"], fen=HOLES)
+    assert "d5, empty: your pawn on c4" in text and "d6, their pawn: " in text and "f6, their knight: " in text
+    assert "Together: all are on the d file" in text and "The best move that" not in text  # for one square alone
+
+
+def test_what_looks_at_a_marked_square_is_shown_on_the_board(built):
+    [call] = shown(squares=["e5"], fen=ITALIAN, message="What about this square?")
+    assert call == first.First("show_position", {
+        "fen": ITALIAN, "caption": "What looks at e5: yours in green, theirs in red.", "highlights": ["e5"],
+        "arrows": [{"from": "f3", "to": "e5", "tone": "good"}, {"from": "c6", "to": "e5", "tone": "bad"}],
+        "orientation": "white",
+    })  # fmt: skip
+    board.seat(board.parse_state(sent(fen=ITALIAN)), "s1")
+    assert board.show_position(call.args, "s1")["board"]["highlights"] == ["e5"]
+    [many] = shown(squares=["d5", "d4", "e5"], fen=HOLES, message="And these squares?")
+    assert len(many.args["arrows"]) == board.MAX_ARROWS and many.args["caption"].startswith("Some of what looks at ")
+    [none] = shown(squares=["a8"], fen="4k3/8/8/8/8/8/8/4K3 w - - 0 1", message="And here?")
+    assert none.args["caption"] == "Nothing looks at a8."
+
+
+def test_a_red_cross_asks_what_happens_when_that_piece_goes(built):
+    text = told(crosses=["c6"], fen=ITALIAN)
+    assert "The player has crossed out in red c6 (their knight)." in text
+    assert "A red cross asks: what about getting rid of this?" in text
+    assert "Without it you could win their pawn on e5." in text
+    assert "The best move that takes it or attacks it is 4." in text and "Stockfish on 4." in text
+    [call] = shown(crosses=["c6"], fen=ITALIAN, message="What about getting rid of this knight?")
+    assert call.tool == "explain_move" and call.args["fen"] == ITALIAN
+    after = chess.Board(ITALIAN)
+    move = after.push_san(call.args["move"])
+    assert chess.C6 in after.attacks(move.to_square)
+
+
+def test_a_cross_on_a_piece_of_their_own_asks_for_a_trade(built):
+    offers = "4k3/1p6/8/p7/1b6/8/PP1B4/4K3 w - - 0 1"
+    assert "The best move that trades it is 1.Bxb4." in told(crosses=["d2"], fen=offers)
+    assert "No good move trades it now." in told(crosses=["a2"], fen="4k3/8/8/8/8/8/P7/4K3 w - - 0 1")
+
+
+# ---------- a move to find ----------
 
 
 def test_marked_squares_are_told_with_what_stands_on_them(built):
@@ -87,9 +251,30 @@ def test_nothing_is_checked_while_there_is_a_move_to_find(built):
         text = told("h5f7", **changes)
         assert "Ask the player to try it on the board" in text and "Stockfish on 4.Qxf7#" not in text
         assert first.calls("why not this?", board.parse_state(sent("h5f7", **changes))) == []
+        assert "#" not in text.partition("The player has drawn")[2]  # that the move is mate says that it is right
+        for drawing in ({"squares": ["f7"]}, {"crosses": ["f7"]}):
+            text = told(**drawing, **changes)
+            assert "f7 (their pawn)" in text and "Ask the player to try it on the board" in text
+            assert "attacks it" not in text and "guards it" not in text and "Stockfish on 4." not in text
+            assert shown(**drawing, **changes, message="What about this?") == []
+        text = told("h5e5", "e5c7", **changes)
+        assert "one plan" in text and "Stockfish has played" not in text
+        assert shown("h5e5", "e5c7", **changes) == []
     # Once it is found the board has moved on, and an arrow is a question again.
     after = {"mode": "find_move", "event_id": asked["id"], "fen": world.AFTER_E4}
     assert "Stockfish on 1...c5: " in told("c7c5", **after)
+
+
+def test_a_drawing_on_the_coachs_line_over_an_unsolved_puzzle_is_not_checked(built):
+    state.save_chat_session("s1", None)
+    puzzle = sent(mode="puzzle", puzzle=SOLVING | {"puzzle_id": "mine:1:7:missed_chance"}, fen=world.FEN)
+    state.end_chat_turn(state.add_chat_turn("s1", "Why is Qf3 wrong?", puzzle), "done", [])
+    over = {"mode": "line", "event_id": "board_01", "fen": world.FEN}
+    state.add_chat_turn("s1", "And this?", sent("h5f7", **over))
+    for drawing in ({"squares": ["f7"]}, {"crosses": ["f7"]}):
+        text = told(**drawing, **over)
+        assert "Ask the player to try it on the board" in text and "Qxf7" not in text and "attacks it" not in text
+    assert "Stockfish on 4.Qxf7" not in told("h5f7", **over)
 
 
 def test_nothing_is_checked_where_a_lesson_asks_for_a_move(stockfish):
@@ -108,13 +293,35 @@ def test_nothing_is_checked_where_a_lesson_asks_for_a_move(stockfish):
     ["what about this?", "why not?", "why not this instead", "is it any good?", "and here?", "does it work?"],
 )
 def test_a_question_with_an_arrow_is_about_its_move(message):
-    at = board.parse_state(sent("g1f3", "h5e5", "e4e6"))
+    at = board.parse_state(sent("h5e5", "e4e6"))
     assert first.calls(message, at) == [first.First("explain_move", {"fen": HANGS, "move": "Qxe5+"})]
 
 
 @pytest.mark.parametrize("message", ["Who invented chess?", "what is this opening called", "thanks"])
 def test_an_arrow_left_on_the_board_does_not_answer_other_questions(message):
     assert all(call.tool != "explain_move" for call in first.calls(message, board.parse_state(sent("h5e5"))))
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["What about this square?", "What about these squares?", "What about getting rid of this knight?",
+     "What about getting rid of these?", "What about this?", "What do you think of this?", "and here?", "Is this weak?",
+     "How do I use this square?", "What have I marked?", "Why is this pawn weak?"],
+)  # fmt: skip
+def test_a_question_with_marks_is_about_them(message):
+    """The first ones are what the app itself asks (`aboutDrawing.ts`)."""
+    marks = board.parse_state(sent(squares=["d5", "e5"]))
+    assert drawn.meant(message, marks) and drawn.meant(message, board.parse_state(sent(crosses=["c6"])))
+    assert not drawn.meant(message, board.parse_state(sent()))
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["What should I play here?", "Who is better here?", "What about this opening?", "thanks for that", "Who are you?",
+     "Is this position good for me?", "what is this opening called"],
+)  # fmt: skip
+def test_marks_left_on_the_board_do_not_answer_other_questions(message):
+    assert not drawn.meant(message, board.parse_state(sent(squares=["d5"], crosses=["c6"])))
 
 
 def test_a_move_in_the_message_comes_before_the_arrow():
