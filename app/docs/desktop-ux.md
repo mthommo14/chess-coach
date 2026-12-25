@@ -323,6 +323,8 @@ In a puzzle a move that is not the answer is no mistake as long as it keeps what
 - "Keep playing" ends the puzzle with the good move and goes on from there against Stockfish near the player's strength, on the same board and in the same thread.
   The set waits under the game (`after` in `store/model.ts`), so the thread keeps its name and "Next puzzle" is in the bar all the time.
   To leave the game for that can be undone.
+  The good move is the first of the game, so one can step back to it, and "Take back" and "Again" leave it where it is (`leadOf` in `store/play.ts`).
+  What each side has taken is counted from the beginning of a game, as it was beside the puzzle.
   "Play on from here" is offered over the text box after a solved puzzle too.
 - A puzzle that ended with a good move is neither solved nor missed: it is not right the first time, it does not come back as one that went wrong, and the numbers of a set and of the player's progress say it by itself.
   That stays so when it is solved in a later try, and only the words beside the board are then those of the later one: "Yes.", and why the answer works (`wentOf` in `coach/told.ts`).
@@ -388,6 +390,7 @@ The talk is set like a page of a chess book (`styles/talk.css`).
   While somebody points at one the board shows it, without a sound and without changing anything, and goes back when they leave it (`board/glimpse.ts`).
   A press keeps it there.
 - A chance to win ("you have 62%", "38% for Black") has the colour of good or bad news for the player, and says in words what it means when one points at it or touches it (`coach/scores.ts`).
+  In "from 78% to 57%" the second number has no colour where it is still a good chance, because a fall is no good news.
   A percentage of which it is not sure that it is a chance, and whose, stays a word.
   Older conversations have scores in pawns, such as +1.3: they have the colour too, and say the chance that they are.
 - What the coach looked at stands under its answer, beside "Did this help?", so that an answer begins with its words.

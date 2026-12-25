@@ -15,7 +15,7 @@ export interface Score {
   readonly text: string;
   /** "White is a little better". */
   readonly says: string;
-  /** Null while it is about level. */
+  /** Null while it is about level, and where the player has fallen to a chance that is still a good one. */
   readonly news: 'good' | 'bad' | null;
 }
 
@@ -42,6 +42,9 @@ const SOMETHING_ELSE = /\baccura|\bpuzzles\b|\bgames\b|\brates?\b|\bdraws\b/i;
 /** The dot of "9. Bh6" ends none. */
 const SENTENCE = /(?<!\d)[.!?]["'\u201d)\]]*\s|\n\n/;
 
+/** What stands between the two numbers of a change: "from 78% to about 57%", "78% before it; now you have 57%". */
+const TO = /^(?:\s[a-z]+){0,4}\sto(?:\s[a-z]+){0,4}\s$|\bbefore it; now\b/i;
+
 /** Who has the chance that stands between `before` and `after`, or null. */
 function whose(before: string, after: string, side: Color): Color | null {
   const sentence = before.split(SENTENCE).at(-1)!;
@@ -61,20 +64,28 @@ const newsOf = (white: number, side: Color): Score['news'] => (Math.abs(white - 
 export function scoresIn(text: string, side: Color, under = ''): readonly Score[] {
   const head = /\bchance/i.test(under) ? `${under}: ` : '';
   const found: Score[] = [];
+  let last: { readonly to: number; readonly mine: number } | null = null;
+  const add = (score: Omit<Score, 'news'>, white: number) => {
+    const mine = side === 'white' ? white : 100 - white;
+    const news = newsOf(white, side);
+    const fell = last !== null && mine < last.mine && TO.test(text.slice(last.to, score.from));
+    found.push({ ...score, news: fell && news === 'good' ? null : news });
+    last = { to: score.to, mine };
+  };
   for (const { index: from, 0: written, groups } of text.matchAll(NUMBER)) {
     const at = { from, to: from + written.length };
     if (groups!.pawns) {
       const cp = Math.round(Number(written.slice(1)) * 100) * (written[0] === '+' ? 1 : -1);
       const { white, black } = chanceOf(cp);
       const chance = white < black ? `${black}% for Black` : `${white}% for White`;
-      found.push({ ...at, text: written.replace('-', '\u2212'), says: `${evaluationWords(cp)}: ${chance}`, news: newsOf(barPercent(cp), side) });
+      add({ ...at, text: written.replace('-', '\u2212'), says: `${evaluationWords(cp)}: ${chance}` }, barPercent(cp));
       continue;
     }
     const percent = Number(groups!.percent);
     const has = percent > 100 ? null : whose(head + text.slice(0, from), text.slice(at.to), side);
     if (!has) continue;
     const white = has === 'white' ? percent : 100 - percent;
-    found.push({ ...at, text: written, says: standingWords(white), news: newsOf(white, side) });
+    add({ ...at, text: written, says: standingWords(white) }, white);
   }
   return found;
 }

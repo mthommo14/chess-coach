@@ -27,6 +27,19 @@ test('whose a chance is can be said in many ways', () => {
   expect(whose('It dropped you from about level at 53% to 15%, and they win a knight.')).toEqual(['53% null', '15% bad']);
 });
 
+test('a chance that the player has fallen to is no good news, also where it is still a good one', () => {
+  const how = (text: string, side: 'white' | 'black' = 'white') => scoresIn(text, side).map(({ text: written, news: one }) => `${written} ${one}`);
+  expect(how('That takes you from 78% to 57%. 18.Ra2 loses a pawn.')).toEqual(['78% good', '57% null']);
+  expect(how('9.Bh6 takes your win chance from 90% all the way down to about 62%.')).toEqual(['90% good', '62% null']);
+  expect(how('You had 78% and were clearly better before it; now you have 57% and are a little better.')).toEqual(['78% good', '57% null']);
+  expect(how('It takes their chance from 22% to 43%.')).toEqual(['22% good', '43% null']);
+  expect(how('It went from +2.9 to +1.2.')).toEqual(['+2.9 good', '+1.2 null']);
+  // What rises is good news, and so are two chances that are only compared.
+  expect(how('That takes you from 57% to 78%.')).toEqual(['57% good', '78% good']);
+  expect(how('You have 78% with 14.Nf3, and you have 57% after 14.Nd5.')).toEqual(['78% good', '57% good']);
+  expect(how('That takes you from 57% to 78%.', 'black')).toEqual(['57% good', '78% good']);
+});
+
 test('in a table the head of the column can say whose the chances are', () => {
   expect(news('24%', 'white', 'Your win chance')).toEqual([['24%', 'Black is better', 'bad']]);
   expect(news('24%', 'black', 'Chance for White')).toEqual([['24%', 'Black is better', 'good']]);
