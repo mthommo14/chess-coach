@@ -4,9 +4,10 @@ import { sessionAt } from '@/features/puzzle/session';
 import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import { boardForCoach } from '../store/forCoach';
-import { lineFrom } from '../store/line';
+import { lineFrom, step } from '../store/line';
 import { newBoard, START_FEN, type Stroke } from '../store/model';
 import { positionBoard } from '../store/play';
+import { actOnPuzzle, setBoard, withPuzzle } from '../store/subjects';
 import { drewWith, pressFor, questionAbout, withDrawing } from './aboutDrawing';
 
 const mark = (from: string, tone: Stroke['tone'] = 'neutral'): Stroke => ({ from, to: from, tone });
@@ -54,4 +55,14 @@ test('in a puzzle the press plays the first move that was drawn, says nothing of
   expect(withDrawing(null, true, press(arrow('d1', 'd8'))!).prompt).toBe('Is that it? Play it and see');
   expect(press(arrow('g8', 'f8'))).toBeNull();
   expect(press(mark('g8'))).toBeNull();
+});
+
+test('on an earlier position of a puzzle there is no press that would play nothing', () => {
+  const asks = '6k1/5ppp/8/8/8/P7/5PPP/3R2K1 w - - 0 2';
+  const before = '7k/5ppp/8/8/8/P7/5PPP/3R2K1 b - - 0 1';
+  const puzzle = { id: 'a', kind: 'tactic', fen: asks, orientation: 'white', lead_in: { uci: 'h8g8', san: 'Kg8' }, fen_before_lead_in: before, solution: [{ uci: 'd1d8', san: 'Rd8#' }], acceptable: [], themes: [], explanation: '' };
+  const opened = withPuzzle(setBoard('p', 's'), sessionAt({ set: { id: 's', puzzles: [puzzle] } as unknown as PuzzleSet, progress: EMPTY_PROGRESS }, 0, 0));
+  const board = actOnPuzzle(opened, { type: 'lead_in_played', now: 1 });
+  expect(pressFor(board, { fen: asks, strokes: [arrow('d1', 'd8')] })?.label).toBe('Play Rd8');
+  expect(pressFor(step(board, -1), { fen: before, strokes: [arrow('h8', 'g8')] })).toBeNull();
 });

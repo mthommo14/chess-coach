@@ -353,6 +353,7 @@ At most one thing at a time, and only on the board on show, or on the one of two
 - Beside the send button a small board shows the position that the question goes with (`coach/TextBox.tsx`).
 - A move that is typed goes on the board and not to the coach.
   Before it is sent the button says "Play Nf3" and the small board shows where it leads.
+  On an earlier position of a puzzle nothing is offered to play, and a move typed there stays in the box with "This is an earlier move. Go back to the puzzle to play." (`coach/typed.ts`).
 - Under an answer stands "Did this help?", and a no can have one line of the player's own words (`coach/Judge.tsx`).
   Its line is there from the first word on, so nothing moves, and under older answers it shows only under the pointer or the focus.
 - A message that could not be sent stays, and is sent by itself when the server is back.

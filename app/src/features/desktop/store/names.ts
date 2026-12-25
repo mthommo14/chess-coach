@@ -8,8 +8,9 @@ import { withoutFen } from './fen';
 import { isAsked } from './layers';
 import { nameAt, placeIn, shownFen, showName } from './line';
 import { colorName, START_FEN, turnOf, type Board, type Thread, type Workspace } from './model';
+import { canMove } from './moves';
 import { AGAINST, hasBegun, isAgainst, isGame, isTwo, playFen, resultOf, winnerOf } from './play';
-import { drillOf, isUnsolved, sessionOf, setOf } from './subjects';
+import { drillOf, isUnsolved, setOf } from './subjects';
 import { boardOf } from './threads';
 import { phaseOf } from './walk';
 
@@ -224,7 +225,8 @@ export function isMyMove(board: Board): boolean {
     case 'play':
       return isAgainst(board) && isGame(board) && turnOf(playFen(board)) === board.side;
     case 'puzzles':
-      return sessionOf(board) ? isUnsolved(board) : subject.count > 0 && subject.done < subject.count;
+      // On an earlier position, or while an answer is played, a move would go nowhere.
+      return isUnsolved(board) && canMove(board);
     case 'lesson': {
       const drill = drillOf(board);
       return drill !== null && drillTurn(drill) === 'you';
