@@ -7,7 +7,7 @@ import json
 import httpx
 import pytest
 
-from loops import verdict
+from loops import book, verdict
 from loops.measures import coach
 from loops.talks import marks, paid, spent, standin
 from loops.talks.ask import Stand
@@ -205,3 +205,13 @@ def test_only_what_the_change_touched_is_asked_again(tmp_path):
             (stand.talks / f"{name}.2.json").write_text(json.dumps(talk), encoding="utf-8")
             (stand.home / "rows" / f"{name}.2.json").write_text('{"asked": 3, "shared": 3}', encoding="utf-8")
     assert coach.touched(a, b, [("same", 2), ("other", 2)]) == {"other"}
+
+
+def test_the_page_of_the_loop_gives_tools_and_code_and_keeps_the_rules_for_truth_out():
+    may = book.loop("coach").may
+    source = "engine/src/chess_coach/coach"
+    assert book.allowed(f"{source}/tools.py", may)
+    assert book.allowed(f"{source}/playbook/jobs/move.md", may)
+    assert not book.allowed(f"{source}/playbook/rules/facts.md", may)
+    assert not book.allowed(f"{source}/openrouter.py", may)
+    assert not book.allowed("engine/src/chess_coach/harness/7-mark.md", may)
