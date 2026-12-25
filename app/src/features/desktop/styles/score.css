@@ -510,6 +510,15 @@
     gap: 8px;
   }
 }
+/* The list of a set of five stays whole beside the moves of a whole game. */
+@container score (min-width: 320px) and (max-height: 391px) {
+  .score-in.from-game > .moves {
+    --more: 1;
+  }
+  .score-in.from-game > .side-line {
+    height: 28px;
+  }
+}
 /* A low one keeps the moves before everything else. Once a game is over how it went comes before what could be played next. */
 @container score (max-height: 330px) {
   .score-in:not(.finished) > .course,
