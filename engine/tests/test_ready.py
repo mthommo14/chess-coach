@@ -89,11 +89,12 @@ def test_a_move_that_the_model_looked_up_is_told_as_it_was_found(asked):
 
 
 def test_a_move_they_think_of_playing_gets_a_no_first():
-    lost = TAKEN | {"answer": "9.Bh6 lets them win a bishop. You were a little better before it; now it is -3.1, and "
-                    "they are winning. 9.c3 was better: it protects your pawn on d4."}  # fmt: skip
+    lost = TAKEN | {"answer": "9.Bh6 lets them win a bishop. You had 61%, and you were a little better before "
+                    "it; now you have 24%, and they are clearly better. 9.c3 was better: it protects your pawn on "
+                    "d4."}  # fmt: skip
     assert ready.verdict("is Bh6 a serious idea", [lost]) == (
-        "No. 9.Bh6 lets them win a bishop. Then it is -3.1, and they are winning. 9.c3 is better: it protects your "
-        f"pawn on d4. {TOLD['next_time']}"
+        "No. 9.Bh6 lets them win a bishop. Then you have 24%, and they are clearly better. 9.c3 is better: it protects "
+        f"your pawn on d4. {TOLD['next_time']}"
     )
 
 
@@ -187,6 +188,21 @@ def test_the_best_move_is_called_that():
 
 def test_who_is_better_is_said_of_the_position_when_the_best_move_was_looked_up():
     assert ready.answer("who is better here", [TOLD | {"label": "Best"}]) == TOLD["who_is_better"]
+
+
+@pytest.mark.parametrize("asked", ["What are my chances here?", "how are my winning chances in this ending", "odds?"])
+def test_the_chances_are_said_of_the_position_too(asked):
+    best = TOLD | {"label": "Best"}
+    assert ready.answer(asked, [best]) == (None if asked == "odds?" else TOLD["who_is_better"])
+
+
+def test_two_moves_are_compared_in_chances_for_somebody_who_is_told_them():
+    a, b = (TOLD | {"who_is_better": f"You have {n}%, about level."} for n in (54, 53))
+    said = ready.answer("9.Bg5 or 9.Bh6?", [b | {"move": "9.Bh6"}, a])
+    assert said.startswith("There is little between them. You have 54% after 9.Bg5, and 53% after 9.Bh6. ")
+    lost = b | {"move": "9.Bh6", "win_chance_after": 0, "who_is_better": "They have mate in 3, and they are winning."}
+    said = ready.answer("9.Bg5 or 9.Bh6?", [lost, a])
+    assert "You have 54% after 9.Bg5, and they have mate in 3 after 9.Bh6. " in said
 
 
 def test_two_moves_are_compared():

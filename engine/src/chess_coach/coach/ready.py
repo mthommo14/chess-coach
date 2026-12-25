@@ -13,7 +13,7 @@ import chess
 from chess_coach import events, exchange
 from chess_coach.coach import facts
 from chess_coach.coach.facts import look_for
-from chess_coach.coach.first import CLUE, LINE, in_trouble
+from chess_coach.coach.first import CHANCES, CLUE, LINE, in_trouble
 
 LONGEST = 30  # words: a longer question asks for more than one thing
 
@@ -66,7 +66,7 @@ _WANTS_MORE = re.compile(
     r"|\bhow (?:do|can|would|does|should) i\b|\bstop\b|\bresign\b|\boffer\b|\bgames\b|\bkeep\b", re.I
 )  # fmt: skip
 _TWO = re.compile(r"\b(?:better|worse) than\b|\bor\b|\bcompare", re.I)
-_STOOD = re.compile(r"\b(?:It|You|They|White|Black) (?:was|were) [^.]*(?:\.\d[^.]*)* before it; now ")
+_STOOD = re.compile(r"\b(?:It|You|They|White|Black) (?:was|were|had) [^.]*(?:\.\d[^.]*)* before it; now ")
 
 _WORST = re.compile(r"\b(?:worst|mistakes?|wrong|cost|bad)\b", re.I)
 _BACK = re.compile(r"\b(?:take|capture|win) (?:it |that )?back\b|\brecapture\b", re.I)
@@ -240,7 +240,7 @@ def _how_to_see_it(question: str, told: dict) -> str | None:
 
 def _field(question: str, told: dict) -> str | None:
     """A question about the move just explained, answered by the field that holds it."""
-    if _WHO.search(question):
+    if _WHO.search(question) or CHANCES.search(question):
         who = told["who_is_better"]
         if told["label"] == "Best":
             return who  # the best move changes nothing about it, and they may not have asked about one
@@ -367,6 +367,18 @@ def _is_better(other: dict, wrong: dict) -> bool:
     return wrong["position"] == other["position"] and isinstance(better, dict) and better["move"] == other["move"]
 
 
+_HAS = re.compile(r"(?:(?:You|They) have|It is) (?:\d+%|mate in \d+)(?: for \w+)?")
+
+
+def _leaves(asked: dict, other: dict) -> str:
+    """`You have 54% after 6.d4, and 41% after 6.Bxc6.` for somebody who is told numbers, and "" for everybody else."""
+    a, b = (_HAS.match(told["who_is_better"]) for told in (asked, other))
+    if a is None or b is None:
+        return ""
+    then = b[0].removeprefix("You have ") if a[0][:8] == b[0][:8] == "You have" else f"{b[0][0].lower()}{b[0][1:]}"
+    return f"{a[0]} after {asked['move']}, and {then} after {other['move']}."
+
+
 def _versus(question: str, asked: dict, other: dict) -> str | None:
     if not _VERSUS.search(question) or asked["position"] != other["position"]:
         return None
@@ -377,12 +389,12 @@ def _versus(question: str, asked: dict, other: dict) -> str | None:
         out = [f"Yes, {asked['move']} is better." if a > b else f"No, {asked['move']} is worse."]
     else:
         out = [f"{(asked if a > b else other)['move']} is better."]
-    out += [asked["in_short"], other["in_short"]]
+    out += [_leaves(asked, other), asked["in_short"], other["in_short"]]
     better = [b for b in (asked.get("better"), other.get("better")) if isinstance(b, dict)]
     best = next((b for b in better if b["why"]), better[0] if better else None)
     if best and best["move"] not in (asked["move"], other["move"]):
         out.append(best["in_short"].replace(" was better:", " was better than both:", 1))
-    return " ".join(out)
+    return " ".join(part for part in out if part)
 
 
 def _played_on(question: str, fresh: list[dict], opening: str) -> str:

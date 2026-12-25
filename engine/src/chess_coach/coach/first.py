@@ -131,6 +131,14 @@ _STANDS = re.compile(
     rf"|\bevaluate (?:this|it|the position|the board|my position|here)(?: position| board)?{_NOW}"
     rf"|\b(?:the|your) evaluation(?: of (?:this|it|the position|this position))?{_NOW}", re.I
 )  # fmt: skip
+# "What are my chances in this ending?", which is how the board says it too. `ready.py` answers it by the same rule.
+CHANCES = re.compile(
+    r"\b(?:what(?:'?s| is| are)?|how(?:(?: \w+)? (?:is|are))?) (?:my|our|his|her|their|white'?s|black'?s|the)"
+    r" (?:\w+ )?(?:chances?|odds)(?: to win| of winning)?"
+    rf"(?:{_NOW}| in (?:this|the) (?:ending|endgame|position|game)\b)"
+    r"|\bdo (?:i|we|they) (?:still )?(?:have|stand) (?:a|any) (?:\w+ )?chances?"
+    rf"(?:{_NOW}| in (?:this|the) (?:ending|endgame|position|game)\b)", re.I
+)  # fmt: skip
 _IS_GOOD = re.compile(
     r"\b(?:is|was) (?:this|that|it)(?: move)? (?:a |any |the |really |still |actually )*"
     r"(?:(?:good|ok(?:ay)?|bad|fine|sound)(?: move| idea)?|right (?:move|idea|plan))(?: for (?:me|us|white|black))?"
@@ -367,7 +375,8 @@ def _about_the_position(message: str, parsed: practice.BoardState, seen: Collect
     good?" the player's own move that led to it. `seen` are the positions of the line the last answer put on the board:
     how one of those stands was told with it. "What do I play then?" over the line that punishes their move is asked
     about the position before it. Nothing while they are to find a move themselves."""
-    comes_next, stands, good = (rule.search(message) for rule in (_COMES_NEXT, _STANDS, _IS_GOOD))
+    comes_next, good = _COMES_NEXT.search(message), _IS_GOOD.search(message)
+    stands = _STANDS.search(message) or CHANCES.search(message)
     to_play, better = _TO_PLAY.search(message), _BETTER.search(message)
     instead = (
         (to_play or better) and not comes_next and (practice.shows_a_mistake(parsed) or _not_to_move(to_play, parsed))
