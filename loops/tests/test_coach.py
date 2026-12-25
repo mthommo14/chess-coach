@@ -7,7 +7,10 @@ import json
 import httpx
 import pytest
 
-from loops.talks import marks, spent, standin
+from loops import verdict
+from loops.measures import coach
+from loops.talks import marks, paid, spent, standin
+from loops.talks.ask import Stand
 from loops.talks.standin import Replies, Reply, StandIn
 
 JOB_A, JOB_B = "job_01MAQJ71EP2B5F9PZGNN1KJPFV", "job_01MAQJAVDX2B5F9PZGNN1KJPFV"
@@ -132,3 +135,73 @@ def test_tokens_are_counted_from_a_moment_on(tmp_path):
     file.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     assert spent.since([file, tmp_path / "none"], 5)["m"]["calls"] == 2
     assert spent.since([file], 5)["m"]["written"] == 8
+
+
+# ---------- the paid model ----------
+
+
+@pytest.fixture
+def nothing_runs(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(paid, "WORD", tmp_path / "PAID")
+    monkeypatch.setattr(paid.subprocess, "run", lambda *a, **_: started.append(a))
+    monkeypatch.delenv(paid.KEY, raising=False)
+    return started
+
+
+@pytest.mark.parametrize(("word", "key"), [(None, "x"), ("a lot", "x"), ("5", "x"), ("0", "x"), ("1", None)])
+def test_the_paid_model_is_off_without_the_word_of_the_owner(tmp_path, monkeypatch, nothing_runs, word, key):
+    if word:
+        (tmp_path / "PAID").write_text(word, encoding="utf-8")
+    if key:
+        monkeypatch.setenv(paid.KEY, key)
+    monkeypatch.setattr("sys.argv", ["paid", str(tmp_path), str(tmp_path)])
+    with pytest.raises(paid.OffError):
+        paid.main()
+    assert nothing_runs == []
+
+
+def test_a_paid_run_has_the_budget_that_the_owner_wrote(tmp_path, monkeypatch, nothing_runs):
+    (tmp_path / "PAID").write_text("4.4\n", encoding="utf-8")
+    monkeypatch.setenv(paid.KEY, "x")
+    asked = paid.command("a-run", paid.budget())
+    assert asked[asked.index("--budget") + 1] == "4.4"
+
+
+# ---------- what decides ----------
+
+
+def test_a_round_never_reads_what_decides():
+    about = coach.kinds()
+    read, first, second = coach.shown(about), coach.apart(about), coach.apart(about, coach.AGAIN)
+    assert not set(read) & {*first, *second}
+    assert not set(first) & set(second)
+    assert {name for name, _ in first} == set(about)
+    assert all(n % 2 == 0 for name, n in first if about[name] in coach.TRY_ON)  # only in other words
+
+
+def test_one_pair_is_one_conversation_however_often_it_was_asked():
+    asks = [("a", 1), ("a", 2), ("b", 2)]
+    marks_ = {("a", 1): 0.4, ("a", 2): 0.8, ("b", 2): 0.5}
+    assert coach.by_name(asks, marks_.get) == {"a": pytest.approx(0.6), "b": 0.5}
+
+
+def test_a_change_that_helps_one_conversation_is_not_called_better():
+    was = {f"t{n}": 0.5 for n in range(54)}
+    one, five = was | {"t0": 1.0}, was | {f"t{n}": 0.8 for n in range(5)}
+    say = lambda now: verdict.compare(coach.paired(was, now, "more", "goal", real=coach.REAL, absolute=True))["said"]  # noqa: E731
+    assert say(was) == "same"
+    assert say(one) == "same"
+    assert say(five) == "better"
+
+
+def test_only_what_the_change_touched_is_asked_again(tmp_path):
+    a, b = Stand(tmp_path, tmp_path / "a"), Stand(tmp_path, tmp_path / "b")
+    for stand, said in ((a, "one"), (b, "two")):
+        for name, words in (("same", "one"), ("other", said)):
+            for part in ("talks", "rows"):
+                (stand.home / part).mkdir(parents=True, exist_ok=True)
+            talk = {"turns": [{"said": words, "shown": [], "seconds": len(said)}]}
+            (stand.talks / f"{name}.2.json").write_text(json.dumps(talk), encoding="utf-8")
+            (stand.home / "rows" / f"{name}.2.json").write_text('{"asked": 3, "shared": 3}', encoding="utf-8")
+    assert coach.touched(a, b, [("same", 2), ("other", 2)]) == {"other"}

@@ -11,11 +11,18 @@ Both versions get the same conversations through the app's own chat, with Claude
 - It asks once with every wording. Without a gain it stops there. With one it asks again as often, and all of it is
   counted together: nobody stops at a lucky moment.
 - The base is asked once a day for each state of its code, and afresh after every change that landed.
+
+    python -m loops.measures.coach try <name> [...]   the coach of this checkout as it lies there, beside the one that
+                                                      was asked last: only conversations that a round may read
+    python -m loops.measures.coach held-out           the sealed conversations, with their mean mark and nothing else
 """
 
+import argparse
 import hashlib
 import json
 import statistics
+import sys
+import time
 from collections.abc import Callable, Iterable
 from datetime import date
 from pathlib import Path
@@ -122,9 +129,9 @@ def touched(a: Stand, b: Stand, asks: Iterable[Ask]) -> set[str]:
 
 
 def _both(a: Stand, b: Stand, asks: list[Ask]) -> tuple[dict[Ask, dict], dict[Ask, dict]]:
-    with heavy.slots(1):
-        ask(a, asks)
-        ask(b, asks, against=a)
+    for stand, against in ((a, None), (b, a)):
+        with heavy.slots(1):
+            ask(stand, asks, against=against)
     return marks.mark(a, asks), marks.mark(b, asks)
 
 
@@ -178,3 +185,54 @@ def run(a: Path, b: Path, work: Path) -> dict:
         found = _seconds(base, new, sorted(about)[:: max(1, len(about) // TIMED)][:TIMED], mine)
         out["seconds of the code"] = found | {"better": "less", "role": "guard", "real": 0.15, "unit": "s an answer"}
     return out
+
+
+# ---------- by hand ----------
+
+
+def _last_shown() -> Stand | None:
+    """The answers that a round reads, as the coach of `loops` gave them last."""
+    folders = sorted((places.HOME / "coach").glob("*/shown/marks"), key=lambda f: f.stat().st_mtime)
+    return Stand(places.BASE, folders[-1].parent) if folders else None
+
+
+def _try(names: list[str]) -> str:
+    """A quick look for the one who mends, with no more than a hint of a number: one answer is mostly luck."""
+    may = dict(shown(kinds()))
+    if odd := [n for n in names if n not in may]:
+        raise SystemExit(f"Not to be read or tried by a round: {', '.join(odd)}. These are: {', '.join(sorted(may))}")
+    asks = [(name, AS_WRITTEN) for name in names]
+    before, now = _last_shown(), Stand(places.BASE, places.HOME / "work" / f"try-{time.strftime('%m%d-%H%M%S')}")
+    ask(now, asks, against=before, workers=3)
+    found, out = marks.mark(now, asks), [f"The answers are in {now.talks}"]
+    for one, m in found.items():
+        had = marks.file(before, one) if before else None
+        was = f"{json.loads(had.read_text(encoding='utf-8'))['mark']:.2f} before, " if had and had.exists() else ""
+        out += [f"{one[0]}: {was}{m['mark']:.2f} now", *(f"  - {p['text']}" for p in m["points"] if not p["met"])]
+        out += [f"  - FALSE: {w['quote']}: {w['why']}" for w in m["false"]]
+    return "\n".join(out)
+
+
+def _held_out() -> str:
+    """For whoever decides what goes live, once. It says one number, because more would teach the test."""
+    folder = places.BASE / "engine" / "evals" / "threads" / "held_out"
+    asks = [(f.stem, AS_WRITTEN) for f in sorted(folder.glob("*.toml"))]
+    stand = Stand(places.BASE, places.HOME / "coach" / key(places.BASE) / "sealed")
+    with heavy.slots(1):
+        ask(stand, asks)
+    found = [m["mark"] for m in marks.mark(stand, asks).values()]
+    return f"{statistics.fmean(found):.3f} over {len(found)} sealed conversations"
+
+
+def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="what", required=True)
+    sub.add_parser("try").add_argument("names", nargs="+")
+    sub.add_parser("held-out")
+    args = ap.parse_args()
+    print(_try(args.names) if args.what == "try" else _held_out())
+
+
+if __name__ == "__main__":
+    main()
