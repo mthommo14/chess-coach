@@ -50,6 +50,8 @@ export const ICONS = {
   'volume-x': '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>',
   // Drawn for ChessBrain, in the same manner.
   user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  chances: '<rect width="10" height="20" x="7" y="2" rx="2"/><path fill="currentColor" stroke="none" d="M7 12h10v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/>',
+  'chances-off': '<path d="M7 11v9a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1"/><path d="M17 13V4a2 2 0 0 0-2-2H9a2 2 0 0 0-1.7 1"/><path d="m3 3 18 18"/>',
   menu: '<path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/>',
   board: '<rect x="3" y="3" height="18" width="18" rx="2"/><path fill="currentColor" stroke="none" d="M3 12h9V3H4Zm9 0v9h8l1-9Z"/>',
 } as const;

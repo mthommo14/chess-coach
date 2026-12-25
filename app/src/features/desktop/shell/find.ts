@@ -139,7 +139,7 @@ function commandsFor({ fetches, dark, sounds, engine, game, touch = false }: Kno
     against('black', 'Black'),
     { title: 'Play a person here', icon: 'users', names: ['play friend', 'friend', 'two players', 'game for two', 'person'], detail: 'Two of you at one board', goal: { do: 'two' } },
     { title: 'Turn the board', icon: 'arrow-down-up', names: ['flip', 'flip board', 'rotate board', 'other side'], hotkey: 'F', goal: { do: 'turn' } },
-    { title: engine ? 'Turn the engine off' : 'Turn the engine on', icon: 'contrast', names: ['engine', 'evaluation', 'eval bar', 'chances', 'win chance', 'analysis'], detail: 'Each side\'s chance to win, beside the board', hotkey: 'V', goal: { do: 'engine', on: !engine } },
+    { title: engine ? 'Turn the engine off' : 'Turn the engine on', icon: engine ? 'chances' : 'chances-off', names: ['engine', 'evaluation', 'eval bar', 'chances', 'win chance', 'analysis'], detail: 'Each side\'s chance to win, beside the board', hotkey: 'V', goal: { do: 'engine', on: !engine } },
     { title: 'Set up a position', icon: 'board', names: ['board editor', 'edit position', 'place pieces', 'empty board'], goal: { do: 'setup' } },
     { title: 'Paste a game or a position', icon: 'clipboard-paste', names: ['pgn', 'fen', 'import', 'add game', 'upload'], goal: { do: 'paste' } },
     ...(fetches ? [{ title: 'Look for new games', icon: 'refresh-cw', names: ['refresh', 'fetch', 'sync', 'update games', 'chess.com', 'lichess'], goal: { do: 'refresh' } } as const] : []),

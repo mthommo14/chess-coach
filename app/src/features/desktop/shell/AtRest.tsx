@@ -1,6 +1,6 @@
 // What stands around the places in the menu of the pill: a picture of where the one that is meant leads, and under them the
 // way to a new thread, to all boards, and the switches that everybody looks for.
-import { setAppearance, useAppearance, wornColor } from '../appearance';
+import { setAppearance, turnEngine, useAppearance, wornColor } from '../appearance';
 import { useAiGames, useBrilliant, useEncyclopedia, usePath, useProgress, useSets, useTraining, useWalks } from '../drive/data';
 import { useGames } from '../games';
 import { Icon, type IconName } from '../Icon';
@@ -45,7 +45,7 @@ export function Foot({ here, touch, onGo, onHome, onBoards, onYou }: {
   readonly onBoards: () => void;
   readonly onYou: () => void;
 }) {
-  const { sounds } = useAppearance();
+  const { sounds, engine } = useAppearance();
   const dark = useScheme() === 'dark';
   const word = (icon: IconName, label: string, letter: string, what: () => void, current = false) => (
     <button type="button" data-tip={label} data-key={touch ? undefined : letter} aria-current={current || undefined} onClick={() => onGo(what)}>
@@ -61,9 +61,10 @@ export function Foot({ here, touch, onGo, onHome, onBoards, onYou }: {
   return (
     <div className="menu-foot">
       {word('house', 'Start', 'S', onHome)}
-      {/* Five of them stand in one line on a phone. */}
+      {/* Six of them stand in one line on a phone. */}
       {word('layout-grid', touch ? 'Boards' : 'All boards', 'B', onBoards)}
       <i />
+      {only(engine ? 'chances' : 'chances-off', engine ? 'Engine off' : 'Engine on', turnEngine)}
       {only(dark ? 'sun' : 'moon', dark ? 'Light' : 'Dark', () => setAppearance({ theme: dark ? 'light' : 'dark' }))}
       {only(sounds ? 'volume-2' : 'volume-x', sounds ? 'Sounds off' : 'Sounds on', () => setAppearance({ sounds: !sounds }))}
       {word('user', 'You', PLACE_KEYS.you, onYou, here === 'you')}
