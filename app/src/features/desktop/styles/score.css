@@ -353,21 +353,25 @@
 }
 .score-in > .the-set ~ .moves {
   --kept: 3;
-  flex: 1 0 calc(var(--kept) * var(--row) + 12px);
+  flex: 1 0 calc((var(--kept) + var(--more, 0)) * var(--row) + 12px);
 }
-/* What is said of the position has a line under this one where the sheet is narrow, and that is not seen: nothing below may
-   move while a puzzle is solved. */
+/* Somebody steps back through the game that a puzzle is from, and sees where in it they are. */
+.score-in.from-game > .moves {
+  --more: 2;
+}
 .the-set > .count {
   display: flex;
   flex: none;
   flex-wrap: wrap;
   justify-content: space-between;
   column-gap: 12px;
-  height: calc(1lh + 2px);
   padding: 2px var(--in) 0;
-  overflow: hidden;
   color: var(--ink-2);
   font: var(--t-small);
+}
+/* An earlier position still has what the question has not. */
+.count > .not-yet {
+  visibility: hidden;
 }
 .tally {
   flex: 0 1 auto;
@@ -455,6 +459,12 @@
     padding-left: 19px;
   }
 }
+/* Always on a line of its own there, because the count gets longer when a puzzle is over and nothing under it may move. */
+@container score (max-width: 319px) {
+  .count > :not(:first-child) {
+    flex-basis: 100%;
+  }
+}
 @container score (max-width: 189px) {
   .side-line .at-step {
     display: none;
@@ -508,6 +518,20 @@
   }
   .score-in > .the-set ~ .moves {
     --kept: 1;
+  }
+  .score-in.from-game > .moves {
+    --more: 1;
+  }
+}
+@container score (min-width: 300px) and (max-height: 330px) {
+  .score-in > .the-set ~ .side-line {
+    height: 28px;
+  }
+}
+/* Less than one whole puzzle of the list would be left. */
+@container score (max-height: 253px) {
+  .score-in.from-game > .the-set > .tally {
+    display: none;
   }
 }
 @container score (max-height: 230px) {

@@ -1,5 +1,5 @@
 // What the scoresheet has besides the moves, by what the board is about: Chapters, Graph or Tally.
-import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import type { Color } from '@/api/types';
 
@@ -108,8 +108,8 @@ function Shape({ shares, total, flip }: { readonly shares: readonly number[]; re
 const WENT = { yes: ', solved first time', no: ', not solved first time', skipped: ', skipped' };
 
 /** The puzzles of a set, one row each, with how they went. Pressing one opens it again. */
-/** `about` is said of the position beside the count, where there is room for both. */
-export function Tally({ rows, now, count, about: position, onOpen }: Tallied & { readonly about?: string | null; readonly onOpen: (index: number) => void }) {
+/** What it has in it is said of the position, and stands beside the count. */
+export function Tally({ rows, now, count, children, onOpen }: Tallied & { readonly children?: ReactNode; readonly onOpen: (index: number) => void }) {
   const root = useRef<HTMLOListElement>(null);
   const opened = useRef(false);
   const { list, stop } = useStops(rows.filter(({ reached }) => reached).length, now);
@@ -119,7 +119,7 @@ export function Tally({ rows, now, count, about: position, onOpen }: Tallied & {
   }, [now]);
   return (
     <div className="the-set">
-      <p className="count"><span>{count}</span>{position ? <span>{position}</span> : null}</p>
+      <p className="count"><span>{count}</span>{children}</p>
       {rows.length > 0 ? (
         <ol ref={root} className="tally" aria-label="Puzzles of the set" {...list}>
           {rows.map(({ number, about, went, reached }, index) => (

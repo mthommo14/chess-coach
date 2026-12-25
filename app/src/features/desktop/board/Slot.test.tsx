@@ -48,7 +48,7 @@ test('each puzzle of a set says what it is and how it went, and the one on the b
 });
 
 test('beside the count stands what is to be said of the position', () => {
-  page = draw(<Tally rows={ROWS} now={3} count="Puzzle 4 of 5" about="Queens are off" onOpen={() => undefined} />);
+  page = draw(<Tally rows={ROWS} now={3} count="Puzzle 4 of 5" onOpen={() => undefined}><span>Queens are off</span></Tally>);
   expect([...page.box.querySelectorAll('.count > span')].map((one) => one.textContent)).toEqual(['Puzzle 4 of 5', 'Queens are off']);
 });
 
