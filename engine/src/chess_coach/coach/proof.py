@@ -67,7 +67,7 @@ _THINGS = rf"(?P<{{}}>{_THING}(?: and {_THING})?)"
 _WAY = r"(?:down|up|ahead|behind)"
 # "a knight and a pawn down", "up a rook": who has more, told in pieces.
 AHEAD_BY = re.compile(
-    rf"\b{_THINGS.format('before')} {_WAY}\b(?! to)"
+    rf"(?<!bring )(?<!move )(?<!push )(?<!line )(?<!set )\b{_THINGS.format('before')} {_WAY}\b(?! to)"
     rf"|(?<!gave )(?<!give )(?<!gives )(?<!given )(?<!giving )\b{_WAY} {_THINGS.format('after')}\b", re.I
 )  # fmt: skip
 _ONE_THING = re.compile(rf"({_N}) (?:extra )?({'|'.join(_VALUES)})", re.I)

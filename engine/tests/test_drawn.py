@@ -171,7 +171,8 @@ def test_an_arrow_that_only_points_is_no_part_of_the_plan(built):
     "square, fen, said",
     [("e5", ITALIAN, "Your knight on f3 attacks their pawn on e5, and their knight on c6 guards it."),
      ("d5", HOLES, "Your pawns on c4 and e4 and knight on c3 look at d5, and so does their knight on f6. Your knight "
-                   "on c3 can go to d5 now. No pawn of theirs can guard d5 any more."),
+                   "on c3 can go to d5 now. No pawn of theirs can guard d5 any more, so none can chase a piece away "
+                   "from there."),
      ("a8", "4k3/8/8/8/8/8/8/4K3 w - - 0 1", "Nothing looks at a8."),
      ("e4", chess.STARTING_FEN, "Nothing looks at e4. Your pawn on e2 can go to e4 now."),
      ("d5", ALONE, "No pawn of theirs is on the c or e file, so only pieces can guard d5."),
@@ -275,7 +276,8 @@ def test_a_drawn_threat_has_its_answer_in_ready_words(built):
 
 @pytest.mark.parametrize(
     "marks, fen, said",
-    [({"squares": ["d5"]}, HOLES, "No pawn of theirs can guard d5 any more. The best move that goes there is 9."),
+    [({"squares": ["d5"]}, HOLES, "so none can chase a piece away from there. The best move that goes there is 9.Nd5."),
+     ({"squares": ["f7"]}, ITALIAN, "4...Kxf7: their king on e8 guarded f7. 4."),
      ({"squares": ["d5", "e5"]}, ITALIAN, "Your knight on f3 attacks their pawn on e5, and their knight on c6 guards "
                                           "it."),
      ({"squares": ["f7", "g7", "h7"]}, HOLES, "Of these squares, you look at none, and they look at all. All of them "
@@ -286,6 +288,26 @@ def test_a_drawn_threat_has_its_answer_in_ready_words(built):
 )  # fmt: skip
 def test_marks_and_a_cross_have_their_answer_in_ready_words(built, marks, fen, said):
     assert said in answered(**marks, fen=fen, message="What about this?")
+
+
+@pytest.mark.parametrize(
+    "played, answers, told, said",
+    [("Nd5", ["Nxd5", "cxd5"], "", ["Their knight on f6 can take there with 9...Nxd5, and your pawn on c4 takes back "
+                                    "with 10.cxd5."]),
+     ("Nd5", ["Nxd5", "h3"], "", ["Their knight on f6 can take there with 9...Nxd5."]),
+     ("Bg5", ["h6", "Be3"], "", ["The best answer to it is 9...h6: their pawn goes to h6 and attacks your bishop on "
+                                 "g5."]),
+     ("Bg5", ["h6", "Be3"], "9.Bg5 is met by 9...h6.", []),
+     ("b3", ["Ne8", "h3"], "", [])],
+)  # fmt: skip
+def test_what_does_something_about_a_square_is_told_with_its_best_answer(monkeypatch, played, answers, told, said):
+    screen = chess.Board(HOLES)
+    b, line = screen.copy(), []
+    move = b.push_san(played)
+    for san in answers:
+        line.append(b.push_san(san))
+    monkeypatch.setattr(explain, "_search", lambda *_: {"pv": line})
+    assert drawn._then(screen, move, told, facts.Voice(chess.WHITE)) == said
 
 
 @pytest.mark.parametrize(

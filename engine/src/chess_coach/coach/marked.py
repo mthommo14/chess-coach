@@ -60,7 +60,8 @@ def _weak(board: chess.Board, square: chess.Square, voice: facts.Voice) -> list[
     piece, name, said = board.piece_at(square), chess.square_name(square), []
     if piece is None:
         # A hole is only worth a word where a side would want its pawns to guard it: its own half, in front of them.
-        return [f"No pawn of {_whom(voice, c)} can guard {name} any more." for c in chess.COLORS
+        return [f"No pawn of {_whom(voice, c)} can guard {name} any more, so none can chase a piece away from there."
+                for c in chess.COLORS
                 if 2 <= _rank(square, c) <= 4 and not _pawn_could_guard(board, square, c)]  # fmt: skip
     if piece.piece_type == chess.KING:
         return []

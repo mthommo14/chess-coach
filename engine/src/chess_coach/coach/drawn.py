@@ -155,7 +155,7 @@ def _answer(parsed: practice.BoardState, voice: facts.Voice, session_id: str | N
         return [*said, f"No move {_what_for(parsed)} now."] if parsed.crosses else said
     named = numbered(screen.fen(), [move.uci()])
     why = facts.about_it(_explained(screen, move, session_id), named)
-    return [*said, f"The best move that {_what_for(parsed)} is {named}. {why}"]
+    return [*said, f"The best move that {_what_for(parsed)} is {named}. {why}", *_then(screen, move, why, voice)]
 
 
 def _of_a_mark(parsed: practice.BoardState, square: chess.Square, voice: facts.Voice) -> str:
@@ -215,7 +215,7 @@ def _looked_at(
     for square in parsed.crosses[: marked.MOST]:
         yield " ".join(filter(None, (marked.about(screen, square, voice), marked.without(screen, square, voice))))
     if not parsed.arrows and len(parsed.squares) + len(parsed.crosses) == 1:
-        yield from _safely(partial(_way, parsed, session_id))
+        yield from _safely(partial(_way, parsed, voice, session_id))
 
 
 def _safely(look: Callable[[], list[str]]) -> list[str]:
@@ -226,14 +226,40 @@ def _safely(look: Callable[[], list[str]]) -> list[str]:
         return []
 
 
-def _way(parsed: practice.BoardState, session_id: str | None) -> list[str]:
+def _way(parsed: practice.BoardState, voice: facts.Voice, session_id: str | None) -> list[str]:
     """The move that does something about the one square that is marked, with what Stockfish says of it."""
     [square], what = [*parsed.squares, *parsed.crosses], _what_for(parsed)
     move = marked.way(parsed.screen, square, gone=bool(parsed.crosses))
     if move is None:
         return [f"No move {what} now."] if parsed.crosses else []
-    named = numbered(parsed.screen.fen(), [move.uci()])
-    return [f"The best move that {what} is {named}.", *_checked(parsed.screen, move, session_id)]
+    named, checked = numbered(parsed.screen.fen(), [move.uci()]), _checked(parsed.screen, move, session_id)
+    return [f"The best move that {what} is {named}.", *checked, *_then(parsed.screen, move, checked[0], voice)]
+
+
+def _then(board: chess.Board, move: chess.Move, told: str, voice: facts.Voice) -> list[str]:
+    """The best answer to that move, unless it is told already, and who takes back."""
+    b = planned.after(board, move)
+    if b.is_game_over():
+        return []
+    reply, *follows = explain._search(b, explain.EXTEND_DEPTH)["pv"][:2]
+    named = numbered(b.fen(), [reply.uci()])
+    if named in told:
+        return []
+    if reply.to_square != move.to_square:
+        does = facts.move(b, reply, voice)
+        # "Their knight goes to e8" is what the move says already.
+        return [] if does.endswith(f"goes to {chess.square_name(reply.to_square)}") else [
+            f"The best answer to it is {named}: {does}."
+        ]  # fmt: skip
+    said, b = f"{facts.capital(_from(b, reply, voice))} can take there with {named}", planned.after(b, reply)
+    if follows and follows[0].to_square == move.to_square:
+        said += f", and {_from(b, follows[0], voice)} takes back with {numbered(b.fen(), [follows[0].uci()])}"
+    return [f"{said}."]
+
+
+def _from(board: chess.Board, move: chess.Move, voice: facts.Voice) -> str:
+    """`their knight on f6`: the piece that moves."""
+    return f"{facts.piece_on(board, move.from_square, voice)} on {chess.square_name(move.from_square)}"
 
 
 def _what_for(parsed: practice.BoardState) -> str:
