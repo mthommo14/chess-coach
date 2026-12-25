@@ -9,7 +9,9 @@ from chess_coach import state
 from chess_coach.coach import board, direct, engine, tools, unsolved
 from chess_coach.coach.sse import Translator
 from tests import world
+from tests.chat_fakes import parse_stream
 from tests.test_board import board_json, state_puzzles
+from tests.test_openrouter import server, stream  # noqa: F401
 
 CLUE = "Look at every check you have."
 
@@ -90,6 +92,21 @@ def test_who_has_found_the_move_is_told_to_play_it():
     assert said("Is Rxe8 mate?", "Yes, Rxe8 is mate.").startswith("Play it on the board and see")
 
 
+def test_who_has_found_the_move_is_not_sent_to_a_board_that_takes_none(server, built):  # noqa: F811
+    client, replies, _ = server
+    asks = json_on_the_board()
+    earlier = {"start_fen": world.BEFORE, "moves": [{"uci": "g8f6", "by": "puzzle"}], "fen": world.BEFORE}
+    for sent, begins in (
+        (asks, "Play it on the board and see: while"),
+        (asks | earlier, "This is an earlier move. Go back to the puzzle to play. While"),
+    ):
+        replies.append(stream({"content": "Yes, 4.Qxf7 is mate."}))
+        body = {"message": "Would Qxf7 have been mate?", "board": sent}
+        events = parse_stream(client.post("/api/chat", json=body).text)
+        said_to_them = "".join(data["text"] for name, data in events if name == "text_delta")
+        assert said_to_them == f"{begins} you are solving I say of no move whether it is right."
+
+
 def test_an_answer_about_a_wrong_move_goes_out_sentence_by_sentence():
     tr = Translator()
     tr.guard = unsolved.Guard(MATE, "Why not h3?")
@@ -99,10 +116,14 @@ def test_an_answer_about_a_wrong_move_goes_out_sentence_by_sentence():
     assert "".join(d["text"] for _, d in rest) == "Their rook on e8 comes in first."
 
 
-def _on_the_board(**more) -> board.BoardState:
+def json_on_the_board(**more) -> dict:
     s = state.create_set("Mates", "Because.", [*state_puzzles("mine:1:7:missed_chance")], "s1")
     puzzle = {"set_id": s["id"], "puzzle_id": "mine:1:7:missed_chance", "index": 0, "status": "solving"} | more
-    return board.parse_state(board_json(mode="puzzle", puzzle=puzzle, start_fen=world.FEN, fen=world.FEN))
+    return board_json(mode="puzzle", puzzle=puzzle, start_fen=world.FEN, fen=world.FEN)
+
+
+def _on_the_board(**more) -> board.BoardState:
+    return board.parse_state(json_on_the_board(**more))
 
 
 def test_no_tool_tells_the_coach_the_move(built, monkeypatch):

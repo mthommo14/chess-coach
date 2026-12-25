@@ -417,6 +417,35 @@ def test_nothing_is_checked_while_there_is_a_move_to_find(built):
     assert "Stockfish on 1...c5: " in told("c7c5", **after)
 
 
+def test_nobody_is_sent_to_play_where_the_puzzle_takes_no_move(built):
+    """At a move before the question, and while the app asks how to go on after a good move."""
+    good, lead = {"fen": world.FEN, "uci": "d2d3"}, {"uci": "g8f6", "by": "puzzle"}
+    puzzle = SOLVING | {"puzzle_id": "mine:1:7:missed_chance"}
+    asks = {"mode": "puzzle", "puzzle": puzzle, "start_fen": world.BEFORE, "moves": [lead], "fen": world.FEN}
+    after = chess.Board(world.FEN)
+    after.push_san("d3")
+    chooses = {"puzzle": puzzle | {"good_move": good}, "moves": [lead, {"uci": "d2d3", "by": "me"}]}
+    earlier = "This is an earlier move. Go back to the puzzle to play."
+    choose = "Choose first how to go on."
+    for changes, first_do in (
+        (asks | {"fen": world.BEFORE}, earlier),
+        (asks | chooses | {"fen": after.fen()}, choose),
+        (asks | chooses, earlier),  # they have stepped back from the good move
+    ):
+        assert answered("f8c5", **changes) == f"{first_do} While you are solving I say of no move whether it is right."
+        for drawing in ({"squares": ["f7"]}, {"crosses": ["f7"]}):
+            assert answered(**drawing, **changes) == (
+                f"{first_do} While you are solving I say nothing about what goes on there."
+            )
+        text = told("f8c5", **changes).partition("The player has drawn")[2]
+        assert f'so say this: "{first_do}" Do not say whether it is right' in text
+        assert "try it on the board" not in text and "Stockfish on " not in text
+    # The board takes a move again at the question, and when they look for the better one.
+    for changes in (asks, asks | {"puzzle": chooses["puzzle"]}):
+        assert answered("h5f7", **changes) == TRY_IT and answered(squares=["f7"], **changes) == drawn._TRY_MARKS
+        assert "Ask the player to try it on the board." in told("h5f7", **changes)
+
+
 def test_a_drawing_on_the_coachs_line_over_an_unsolved_puzzle_is_not_checked(built):
     state.save_chat_session("s1", None)
     puzzle = sent(mode="puzzle", puzzle=SOLVING | {"puzzle_id": "mine:1:7:missed_chance"}, fen=world.FEN)

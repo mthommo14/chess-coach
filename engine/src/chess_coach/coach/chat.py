@@ -580,7 +580,7 @@ class ChatManager:
             await client.connect()
             prompt, ready, ran = await preparing
             if parsed is not None and (kept := board.unsolved_of(turn.session_id)):
-                tr.guard = unsolved.Guard(kept, message)
+                tr.guard = unsolved.Guard(kept, message, board.to_do_first(parsed))
             if turn.stopped.is_set():
                 return
             turn.client = client

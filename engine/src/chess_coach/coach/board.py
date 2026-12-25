@@ -22,7 +22,7 @@ import chess.engine
 from chess_coach import aigame, db, level, queries, review, state
 from chess_coach.analyse import classify, read_positions
 from chess_coach.coach import engine, facts
-from chess_coach.coach.unsolved import SHOW, Unsolved
+from chess_coach.coach.unsolved import CHOOSE, EARLIER, SHOW, Unsolved
 from chess_coach.puzzles import (
     MAX_SAFE_SHARE,
     REFINE_DEPTH,
@@ -609,6 +609,22 @@ def asks_for_a_move(parsed: BoardState) -> bool:
     elif parsed.mode == "find_move" and (event := state.get_board_event(parsed.event_id or "")):
         asked = chess.Board(event["fen"])
     return asked is not None and key(asked) == key(parsed.screen)
+
+
+def to_do_first(parsed: BoardState) -> str:
+    """What the player has to do before the board of a puzzle takes a move again, in words for them. It takes one only
+    at the end of its moves, and none while the app asks how to go on after a good one. Empty where it takes one."""
+    if parsed.mode != "puzzle":
+        return ""
+    *before, end = map(key, parsed.path())
+    if key(parsed.screen) != end:
+        return EARLIER if key(parsed.screen) in before else ""
+    if parsed.good:
+        at, move = parsed.good
+        after = at.copy(stack=False)
+        after.push(move)
+        return CHOOSE if key(after) == end else ""
+    return ""
 
 
 def _took_part(parsed: BoardState) -> bool:

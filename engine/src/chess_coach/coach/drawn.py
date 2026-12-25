@@ -15,7 +15,7 @@ import chess
 from chess_coach import level
 from chess_coach.coach import board as practice
 from chess_coach.coach import explain, facts, marked, planned, stands
-from chess_coach.coach.unsolved import TRY_IT
+from chess_coach.coach.unsolved import TRY_IT, try_it
 from chess_coach.words import numbered
 
 log = logging.getLogger(__name__)
@@ -58,9 +58,8 @@ _IS_IT_RIGHT = re.compile(
     r"\b(?:is|was|does|would|will|can|could|should|did) (?:this|that|it|these|those|i|my|the)\b"
     r"|\b(?:better|best|right|correct|wrong|good|win(?:s|ning)?|works?|close)\b", re.I
 )  # fmt: skip
-_TRY_MARKS = (
-    "While you are solving I say nothing about what goes on there. Try your idea on the board, or ask me for a clue."
-)
+_NOT_THE_MARKS = "While you are solving I say nothing about what goes on there."
+_TRY_MARKS = f"{_NOT_THE_MARKS} Try your idea on the board, or ask me for a clue."
 
 
 def meant(message: str, parsed: practice.BoardState) -> bool:
@@ -115,9 +114,15 @@ def describe(
     found = [] if kept else list(_looked_at(parsed, plan, voice, session_id))
     unsolved = practice.unsolved_of(session_id)
     if kept or (unsolved and unsolved.told_by(found)):  # the puzzle may wait beneath the board they drew on
-        return [*out, "There is a move to find here, so nothing was checked for what they drew. Ask the player to try "
-                      "it on the board. Do not say whether it is right or whether it is the right piece, not in a clue "
-                      "either, and nothing about what could be taken, attacked or won there."]  # fmt: skip
+        first = practice.to_do_first(parsed)
+        do = (
+            f'The board takes no move now, so say this: "{first}"'
+            if first
+            else "Ask the player to try it on the board."
+        )
+        return [*out, f"There is a move to find here, so nothing was checked for what they drew. {do} Do not say "
+                      "whether it is right or whether it is the right piece, not in a clue either, and nothing about "
+                      "what could be taken, attacked or won there."]  # fmt: skip
     return [*out, *found]
 
 
@@ -130,7 +135,10 @@ def answer(message: str, parsed: practice.BoardState, session_id: str | None) ->
     if practice.asks_for_a_move(parsed) or practice.is_solving(session_id, parsed.screen):
         if not plainly and not (meant(message, parsed) and _IS_IT_RIGHT.search(message)):
             return ""
-        return TRY_IT if parsed.arrows else _TRY_MARKS
+        first = practice.to_do_first(parsed)
+        if parsed.arrows:
+            return try_it(first)
+        return f"{first} {_NOT_THE_MARKS}" if first else _TRY_MARKS
     if not plainly:
         return ""
     voice = facts.Voice(practice.player_side(session_id), by_number=level.reads_numbers())

@@ -17,6 +17,9 @@ from chess_coach.coach import proof
 
 SHOW = "Show me the answer"
 TRY_IT = "Play it on the board and see: while you are solving I say of no move whether it is right."
+# Where the board of a puzzle takes no move, what to do first, in the words that the app has for a move typed there.
+EARLIER = "This is an earlier move. Go back to the puzzle to play."
+CHOOSE = "Choose first how to go on."
 SENTENCE = re.compile(r"[.!?\u2026][\"')*\]]*\s+|\n")
 # The tools that are asked about a position. Another one has the move in what it found: in the review of the game that
 # the puzzle is from, or in a list of moves that were missed.
@@ -106,6 +109,11 @@ class Unsolved:
         }  # fmt: skip
 
 
+def try_it(first: str = "") -> str:
+    """What to say of a move that they ask about, with what they have to do `first` where the board takes none."""
+    return f"{first} While you are solving I say of no move whether it is right." if first else TRY_IT
+
+
 def _place(fen: str) -> str:
     return " ".join(fen.split()[:2])
 
@@ -148,15 +156,15 @@ def _strings(value: Any) -> Iterator[str]:
 
 class Guard:
     """Reads an answer sentence by sentence on its way to the player. The one that names the move, and all after it,
-    gives way to a clue."""
+    gives way to a clue. `first` is for `try_it`."""
 
-    def __init__(self, unsolved: Unsolved, message: str) -> None:
+    def __init__(self, unsolved: Unsolved, message: str, first: str = "") -> None:
         self.unsolved = unsolved
         self._held = ""
         self._stopped = False
         asked = {m[1].rstrip("+#") for m in proof.MOVE.finditer(message)}
         self._instead = (  # who has named it is told nothing new, and who names three is
-            TRY_IT
+            try_it(first)
             if unsolved.named_in(message) and len(asked) < 2
             else f"That would give the puzzle away, so I keep it back. {unsolved.clue} When you want to see the move, "
                  f'say "{SHOW.lower()}".'
