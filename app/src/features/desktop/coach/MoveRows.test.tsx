@@ -1,3 +1,7 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 
 import * as format from '../format';
@@ -22,6 +26,24 @@ let page: Drawn;
 const rows = (cursor: number, branch: Laid | null = null, moves = GAME.moves) => (
   <MoveRows line={{ start: START_FEN, moves, cursor }} branch={branch} gradeAt={gradeAt} tried={none} sentence="No moves yet" onGo={went} onTried={tried} />
 );
+/** Draws and looks while the page can be told that the sheet has found its size, or another one. */
+function whenSized(looks: (finds: () => void) => void) {
+  const before = globalThis.ResizeObserver;
+  let found = () => {};
+  globalThis.ResizeObserver = class {
+    constructor(callback: () => void) {
+      found = callback;
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  try {
+    looks(() => found());
+  } finally {
+    globalThis.ResizeObserver = before;
+  }
+}
 beforeEach(() => {
   went.mockClear();
   tried.mockClear();
@@ -85,6 +107,25 @@ test('a row fades at an end that has moves out of sight behind it, and at no oth
   expect(at(0, 300)).toEqual([false, false]);
 });
 
+test('a list with room for one row or two says so, and then the one with the move on the board does not fade', () => {
+  whenSized((finds) => {
+    page = draw(rows(5));
+    const list = page.box.querySelector<HTMLElement>('[data-moves]')!;
+    for (const row of list.children) Object.defineProperty(row, 'offsetHeight', { value: 28 });
+    // 12 of the height is over the first row and under the last.
+    const few = (clientHeight: number) => {
+      Object.defineProperty(list, 'clientHeight', { value: clientHeight, configurable: true });
+      finds();
+      return list.hasAttribute('data-few');
+    };
+    expect([40, 68, 95, 96, 300].map(few)).toEqual([true, true, true, false, false]);
+  });
+  const css = readFileSync(join(__dirname, '../styles/score.css'), 'utf8');
+  const rule = /\.moves\[data-few\] \{[\s\S]*?\n\}/.exec(css)![0];
+  expect(rule).toContain('scroll-padding: 6px 0');
+  expect([...rule.matchAll(/--(above|below): (\d+)px/g)].map(([, , px]) => px)).toEqual(['4', '4']);
+});
+
 test('in what is tried a press and the keys go along that, and the game has no move on the board', () => {
   page = draw(rows(7, TRIED));
   expect(current()).toBe('4... pawn d6');
@@ -99,23 +140,11 @@ test('in what is tried a press and the keys go along that, and the game has no m
 });
 
 test('a sheet with only a line that is shown, and no move of its own, can find another size', () => {
-  let finds = () => {};
-  const before = globalThis.ResizeObserver;
-  globalThis.ResizeObserver = class {
-    constructor(callback: () => void) {
-      finds = callback;
-    }
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  } as unknown as typeof ResizeObserver;
-  try {
+  whenSized((finds) => {
     page = draw(rows(0, { ...TRIED, from: 0 }, []));
     expect(finds).not.toThrow();
     expect(current()).toContain('pawn d6');
-  } finally {
-    globalThis.ResizeObserver = before;
-  }
+  });
 });
 
 test('a grade is said and marked', () => {

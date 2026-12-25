@@ -14,6 +14,9 @@ import { rowsOf, type Cell, type SheetRow } from './sheetRows';
 /** Over the first row and under the last. `score.css` has the same. */
 const PADDING = 6;
 
+/** With room for fewer rows than this the one with the move on the board has no other on both sides of it, and may be the only one. */
+const FEW = 3;
+
 /** At an end with moves out of sight behind it the last row fades, and at one with nothing behind it no row does. */
 function fade(root: HTMLElement) {
   const { scrollTop, scrollHeight, clientHeight } = root;
@@ -63,7 +66,9 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
     const observer = new ResizeObserver(() => {
       // There is no row while only a line that the coach shows is on the sheet.
       const row = root.querySelector<HTMLElement>('li:not(.branch)')?.offsetHeight;
-      root.style.setProperty('--rest', `${row ? Math.max(0, root.clientHeight - 2 * PADDING) % row : 0}px`);
+      const room = Math.max(0, root.clientHeight - 2 * PADDING);
+      root.style.setProperty('--rest', `${row ? room % row : 0}px`);
+      root.toggleAttribute('data-few', row !== undefined && room < FEW * row);
       showInArea(root.querySelector('[aria-current]'), 'nearest');
       fade(root);
     });

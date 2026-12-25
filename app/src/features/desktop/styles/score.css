@@ -75,6 +75,17 @@
 .score-in > .moves[data-below] {
   --below: var(--row);
 }
+/* Of one or two rows one is always that of the move on the board, so none of them fades as a whole, and it needs no other
+   row in sight before it and after it. */
+.score-in > .moves[data-few] {
+  scroll-padding: 6px 0 calc(6px + var(--rest, 0px));
+  &[data-above] {
+    --above: 4px;
+  }
+  &[data-below] {
+    --below: 4px;
+  }
+}
 .moves > li {
   display: grid;
   grid-template-columns: var(--num) minmax(0, 1fr) minmax(0, 1fr);
@@ -530,13 +541,6 @@
   }
   .score-in.from-game > .moves {
     --more: 1;
-  }
-  /* Of two rows one is always that of the move on the board, so neither of them fades as a whole. */
-  .score-in.from-game > .moves[data-above] {
-    --above: 4px;
-  }
-  .score-in.from-game > .moves[data-below] {
-    --below: 4px;
   }
 }
 @container score (min-width: 300px) and (max-height: 330px) {
