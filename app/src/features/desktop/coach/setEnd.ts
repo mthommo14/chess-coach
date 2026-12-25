@@ -2,7 +2,7 @@
 import type { PuzzleSession } from '@/features/puzzle/session';
 import { formatDay } from '@/lib/time';
 
-import { countWord } from '../format';
+import { countWord, upperFirst } from '../format';
 
 const DAY_MS = 86_400_000;
 /** The day it is for the player at a time, as the midnight in UTC that it begins with. */
@@ -18,11 +18,15 @@ function backWords(one: boolean, last: number, afterDays: number | null, now: nu
   return days === 1 ? `${comes} tomorrow` : `${comes} on ${new Date(dayOf(due)).toLocaleDateString('en', { weekday: 'long', timeZone: 'UTC' })}`;
 }
 
-/** ", one with another good move, and two skipped" */
-function besides(good: number, skipped: number): string {
-  const all = [...(good > 0 ? [`${countWord(good)} with another good move`] : []), ...(skipped > 0 ? [`${countWord(skipped)} skipped`] : [])];
-  const last = all.pop();
-  return last ? [...all, `and ${last}`].map((one) => `, ${one}`).join('') : '';
+/** "7 of 10 the first time, one with another good move, and two skipped." Neither of these was right or wrong. */
+function countWords(right: number, judged: number, good: number, skipped: number): string {
+  const all = [
+    ...(judged > 0 ? [`${right} of ${judged} the first time`] : []),
+    ...(good > 0 ? [`${countWord(good)} with another good move`] : []),
+    ...(skipped > 0 ? [`${countWord(skipped)} skipped`] : []),
+  ];
+  const last = all.pop() ?? '';
+  return `${upperFirst(all.length > 0 ? `${all.join(', ')}, and ${last}` : last)}.`;
 }
 
 /** "7 of 10 the first time. The three that got away come back on Friday." Null while the set goes on. */
@@ -32,15 +36,17 @@ export function scoreWords({ set, index, progress }: Pick<PuzzleSession, 'set' |
   const results = set.puzzles.flatMap(({ id }) => progress.results[id] ?? []);
   const tried = results.filter(({ result }) => result !== 'skipped');
   // On another computer only the server knows how it went.
-  if (results.length === 0) return `${set.solved_first_try} of ${all} the first time${besides(set.good ?? 0, 0)}.`;
-  if (tried.length === 0) return 'You went past all of them. They are still here when you like.';
+  const elsewhere = results.length === 0;
+  if (!elsewhere && tried.length === 0) return 'You went past all of them. They are still here when you like.';
   // Not the answer, and no mistake: such a puzzle does not come back.
-  const good = tried.filter(({ result }) => result === 'good').length;
+  const good = elsewhere ? (set.good ?? 0) : tried.filter(({ result }) => result === 'good').length;
   if (good === all) return `A good move in ${all === 1 ? 'it' : `all ${countWord(all)}`}, and a better one to find.`;
+  if (elsewhere) return countWords(set.solved_first_try, all - good, good, 0);
   const missed = tried.filter(({ firstTry, result }) => !firstTry && result !== 'good');
   const skipped = results.length - tried.length;
-  const right = tried.length - missed.length - good;
-  const score = right === all ? `All ${countWord(all)} the first time.` : `${right} of ${tried.length} the first time${besides(good, skipped)}.`;
+  const judged = tried.length - good;
+  const right = judged - missed.length;
+  const score = right === all ? `All ${countWord(all)} the first time.` : countWords(right, judged, good, skipped);
   if (missed.length === 0) return score;
   const one = missed.length === 1;
   return `${score} The ${one ? 'one' : countWord(missed.length)} that got away ${backWords(one, Math.max(...missed.map(({ at }) => at ?? NaN)), afterDays, now)}.`;

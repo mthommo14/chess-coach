@@ -185,7 +185,10 @@ describe('the puzzles of a set', () => {
   test('the set is over', () => expect(tallyOf(session(null, 4))).toMatchObject({ now: -1, count: '1 of 2 solved first time' }));
   test('a set that was solved on another computer has its number, and no puzzle of it looks open', () => {
     const over = session(null, 4);
-    expect(tallyOf({ ...over, set: { ...over.set, solved_first_try: 2 }, progress: { results: {} } as never })).toEqual({ rows: [], now: -1, count: '2 of 4 solved first time' });
+    const elsewhere = (counts: object) => tallyOf({ ...over, set: { ...over.set, ...counts }, progress: { results: {} } as never });
+    expect(elsewhere({ solved_first_try: 2 })).toEqual({ rows: [], now: -1, count: '2 of 4 solved first time' });
+    expect(elsewhere({ solved_first_try: 2, good: 1 }).count).toBe('2 of 3 solved first time');
+    expect(elsewhere({ solved_first_try: 0, good: 4 }).count).toBe('A good move in all of them');
   });
 });
 

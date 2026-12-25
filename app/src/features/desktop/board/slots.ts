@@ -213,7 +213,10 @@ export function tallyOf(session: Pick<PuzzleSession, 'set' | 'index' | 'progress
     };
   });
   // On another computer only the server knows how a set went, and not which of its puzzles went wrong.
-  if (index >= rows.length && rows.every(({ went }) => went === null)) return { rows: [], now: -1, count: `${set.solved_first_try} of ${rows.length} solved first time` };
+  if (index >= rows.length && rows.every(({ went }) => went === null)) {
+    const judged = rows.length - (set.good ?? 0);
+    return { rows: [], now: -1, count: judged > 0 ? `${set.solved_first_try} of ${judged} solved first time` : 'A good move in all of them' };
+  }
   const first = rows.filter(({ went }) => went === 'yes').length;
   // Skipped is neither solved nor missed, and neither is one that ended with another good move.
   const done = first + rows.filter(({ went }) => went === 'no').length;

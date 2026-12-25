@@ -115,13 +115,14 @@ export const howOften = ({ count, games }: Pick<ProgressMistake, 'count' | 'game
 
 // ---------- the player's sets ----------
 
-/** "3 of 10 done", "7 of 10 the first time", "12 done", or how many there are. */
+/** "3 of 10 done", "7 of 9 the first time, and 1 with another good move", "12 done", or how many there are. */
 export function setWords({ count, attempted, solved_first_try: first, good = 0, endless }: Pick<PuzzleSetSummary, 'count' | 'attempted' | 'solved_first_try' | 'good' | 'endless'>): string {
   if (endless) return attempted > 0 ? `${attempted} done, no end` : 'No end';
   if (attempted === 0) return count === 1 ? '1 puzzle' : `${count} puzzles`;
   if (attempted < count) return `${attempted} of ${count} done`;
   if (count === 1) return first === 1 ? 'Solved the first time' : good === 1 ? 'Ended with a good move' : 'Done';
-  return `${first} of ${count} the first time`;
+  if (good === count) return 'A good move in all of them';
+  return `${first} of ${count - good} the first time${good > 0 ? `, and ${good} with another good move` : ''}`;
 }
 
 /** What pressing it does. */
