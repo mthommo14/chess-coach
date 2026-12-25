@@ -20,6 +20,12 @@ function puzzleStatus(puzzle: PuzzleState | null): BoardPuzzle['status'] {
   return puzzle.phase === 'revealing' ? 'failed' : 'solving';
 }
 
+/** The move that the board has called good, while it asks how to go on and once the player looks for the better one. */
+function goodMove(puzzle: PuzzleState | null): WrongMove | null {
+  const { phase, other } = puzzle ?? {};
+  return other && (phase === 'choosing' || phase === 'solving') ? { fen: other.fen, uci: other.uci, san: other.san } : null;
+}
+
 /** The first wrong try at each move of a drill, with the position it was tried in. */
 function slipsOf(drill: Drill): WrongMove[] {
   const { moves } = lineFrom(START_FEN, drill.line.moves, 'lesson');
@@ -70,6 +76,7 @@ export function boardForCoach(board: Board, around: Around | null = null, answer
     const { puzzle } = session;
     const id = puzzle?.puzzle.id ?? null;
     const at = isInGameBefore(board) ? line : ownLine(board);
+    const good = goodMove(puzzle);
     const said = around?.watch.said.filter((one) => one.set === session.set.id && one.puzzle === id).map((one) => one.text) ?? [];
     return {
       ...base,
@@ -82,6 +89,7 @@ export function boardForCoach(board: Board, around: Around | null = null, answer
         wrong_moves: puzzle?.wrongMoves ?? [],
         hints: puzzle?.hints ?? 0,
         revealed: puzzle?.revealed ?? false,
+        ...(good ? { good_move: good } : {}),
         ...(said.length > 0 ? { said } : {}),
       },
       // The moves before the puzzle are only told where one of them is on the board, and the question is about that.

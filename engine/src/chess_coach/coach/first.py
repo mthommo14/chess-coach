@@ -94,6 +94,7 @@ _JUST_PLAYED = re.compile(
     r"|draw|los\w+|win\w*|brilliant|good|best|better|worse)\b)"
     r"|\bwhy (?:is|was) (?:it|that|this) (?:so |such )?(?:a )?(?:bad|blunder|mistake|inaccuracy|draw|losing|lost)\b"
     r"|\b(?:wrong|mistake|blunder|no good|not good)\b.*\bwhy\b"
+    r"|\bwhy (?:(?:is|was)n'?t (?:it|that|this)|(?:is|was) (?:it|that|this) not) (?:the |a )?(?:best|right|good)\b"
     r"|\bi (?:just )?(?:took|take|lost|drew)\b.*(?:\bwhy\b|\?\?)", re.I
 )  # fmt: skip
 
@@ -318,14 +319,40 @@ def _taking(message: str, parsed: practice.BoardState) -> First | None:
 
 
 def _instead(message: str, told: First, parsed: practice.BoardState) -> list[First]:
-    """What was wrong with a move, and on the board what was better when that is what they ask."""
-    if not _BETTER.search(message) or practice.asks_for_a_move(parsed):
+    """What was wrong with a move, and on the board what was better when that is what they ask, or when nothing was
+    wrong with the move and there only was a better one."""
+    if not (_BETTER.search(message) or _ended_with(told, parsed)) or practice.asks_for_a_move(parsed):
         return [told]
     return [replace(told, shown=False), First(told.tool, told.args | {"move": explain.BEST})]
 
 
+def _ended_well(parsed: practice.BoardState) -> bool:
+    """Whether the puzzle on the board is over with a good move that was not the answer."""
+    return parsed.mode == "puzzle" and (parsed.puzzle or {}).get("status") == "good"
+
+
+def _ended_with(told: First, parsed: practice.BoardState) -> bool:
+    """Whether this is about that good move."""
+    last = _last_own(parsed) if _ended_well(parsed) else None
+    return last is not None and last.args == told.args
+
+
+def _called_good(found: Sequence[First], parsed: practice.BoardState | None) -> str:
+    """What the app has said of the good move that ended the puzzle, when that is the move they ask about. The answer
+    begins with it, because what Stockfish makes of the same move can be called a mistake."""
+    if parsed is None or len(found) != 2 or found[1].args.get("move") != explain.BEST:
+        return ""
+    if not _ended_with(found[0], parsed):
+        return ""
+    b = chess.Board(found[0].args["fen"])
+    named = numbered(b.fen(), [b.parse_san(found[0].args["move"]).uci()])
+    return f"{named} was a good move, and there was a better one."
+
+
 def _last_own(parsed: practice.BoardState) -> First | None:
-    """The player's last move on a free board, which may have had its reply."""
+    """The player's last move on a free board, which may have had its reply, and the good one that ended a puzzle."""
+    if parsed.mode != "free" and not _ended_well(parsed):
+        return None
     boards = parsed.path()
     for i in range(len(parsed.moves) - 1, max(-1, len(parsed.moves) - 3), -1):
         if boards[i].turn == (parsed.orientation == "white"):
@@ -366,8 +393,8 @@ def _about_the_position(message: str, parsed: practice.BoardState, seen: Collect
         return []
     if parsed.mode == "puzzle" and re.search(r"\b(?:next|now)\b", message, re.I):
         return []  # they are done with it, and mean the next one
-    if good and parsed.mode == "free" and (last := _last_own(parsed)):
-        return [last]
+    if good and (last := _last_own(parsed)):
+        return _instead(message, last, parsed)
     at = practice.key(here)
     if (how or good) and at in seen:
         return []
@@ -436,6 +463,8 @@ def calls(message: str, parsed: practice.BoardState | None, seen: Collection[str
     named = _named(LINE.sub(" ", message), _places(parsed))
     if named:
         place, move = named[0]
+        if parsed.good and move == parsed.good[1] and practice.key(place.board) == practice.key(parsed.good[0]):
+            return []  # the app has said all there is to say of it before the puzzle is solved
         if _SACRIFICE.search(message) and brilliant.look(place.board, move):
             told = _explain(place, move)
             return [First("explain_brilliant_move", told.args), told]
@@ -449,11 +478,13 @@ def calls(message: str, parsed: practice.BoardState | None, seen: Collection[str
         return [First(tool, args) for tool, args in drawn.looks(parsed)]
     here = not _NOT_THE_BOARD.search(message)
     asked = here and (_JUST_PLAYED.search(message) or _BETTER.search(message))
-    if parsed.mode == "free" and asked and (last := _last_own(parsed)):
+    if asked and (last := _last_own(parsed)):
         return _instead(message, last, parsed)
     if parsed.puzzle and parsed.puzzle.get("status") == "solving":
-        # "Who is better?" is about the puzzle on the board, and no try of theirs is on it.
-        wrong = parsed.wrong[-1:] if _WHY.search(message) and not stands.of_the_position(message) else []
+        # "Who is better?" is about the puzzle on the board, and no try of theirs is on it. After a good move "was
+        # that good?" is about that one, and not about the wrong one before it.
+        tries = _WHY.search(message) and not stands.of_the_position(message) and not parsed.good
+        wrong = parsed.wrong[-1:] if tries else []
         return [_explain(_Place(b, {"fen": b.fen()}), move) for b, move in wrong]
     return [*(_about_the_position(message, parsed, seen) if here else ()), *_note(message)]
 
@@ -537,7 +568,8 @@ def _may_be_known(message: str, parsed: practice.BoardState | None, found: Seque
 
 def ready_for(message: str, parsed: practice.BoardState | None, seen: Collection[str] = ()) -> dict:
     """All that `openrouter.Client.query` takes besides the prompt. Runs Stockfish for a game that was played on."""
-    found, told = calls(message, parsed, seen), opening(message, parsed)
+    found = calls(message, parsed, seen)
+    told = opening(message, parsed) or _called_good(found, parsed)
     if alone := only_stands(message, parsed, found):
         found = []
     general = not alone and _may_be_known(message, parsed, found, told)

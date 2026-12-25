@@ -118,6 +118,30 @@ def test_the_coach_is_not_told_the_answer_of_a_puzzle_in_progress(built):
     assert "4.Qxf7#" in board.describe(board.parse_state(shown), "s1") and board.unsolved_of("s1") is None
 
 
+def test_the_coach_knows_which_move_the_app_has_called_good(built):
+    """Told only that they were still solving, it could be coy about what stands on the board beside it."""
+    s = state.create_set("Mates", "Because.", [*state_puzzles("mine:1:7:missed_chance")], "s1")
+    good = {"fen": world.FEN, "uci": "d2d3", "san": "d3"}
+    puzzle = {"set_id": s["id"], "puzzle_id": "mine:1:7:missed_chance", "index": 0, "status": "solving"}
+    end = chess.Board(world.FEN)
+    end.push_uci("d2d3")
+    choosing = board_json(mode="puzzle", puzzle=puzzle | {"good_move": good}, start_fen=world.FEN,
+                          moves=moves(("d2d3", "me")), fen=end.fen())  # fmt: skip
+    looking = board_json(mode="puzzle", puzzle=puzzle | {"good_move": good}, start_fen=world.FEN, fen=world.FEN)
+    said = "The app has told them that 4.d3 is a good move and that there is a better one."
+    for sent in (choosing, looking):
+        text = board.describe(board.parse_state(sent), "s1")
+        assert f"{said} Of this move you may say so too. Do not say which one is better." in text and "Qxf7" not in text
+        assert said not in board.describe(board.parse_state(sent | {"puzzle": puzzle}), "s1")
+        ended = sent["puzzle"] | {"status": "good"}
+        assert said not in board.describe(board.parse_state(sent | {"puzzle": ended}), "s1")
+    seen = choosing | {"puzzle": choosing["puzzle"] | {"revealed": True}}
+    assert f"{said}\n" in board.describe(board.parse_state(seen), "s1")
+    for bad in ({"uci": "d2d5"}, {"uci": "zz"}, {"fen": "8/8/8/8/8/8/8/8 w - - 0 1"}):
+        with pytest.raises(board.BoardError):
+            board.parse_state(choosing | {"puzzle": puzzle | {"good_move": good | bad}})
+
+
 def test_the_coach_knows_that_a_good_move_ended_the_puzzle(built):
     s = state.create_set("Mates", "Because.", [*state_puzzles("mine:1:7:missed_chance")], "s1")
     puzzle = {"set_id": s["id"], "puzzle_id": "mine:1:7:missed_chance", "index": 0, "status": "good"}

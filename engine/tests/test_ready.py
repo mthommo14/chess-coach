@@ -315,6 +315,17 @@ def test_how_a_played_on_game_went():
     )
 
 
+def test_a_move_that_the_app_called_good_is_not_called_anything_else():
+    said = "9.Bg5 was a good move, and there was a better one."
+    best = TOLD | {"move": "9.c3", "label": "Best", "answer": "9.c3 is the best move."}
+    fine = TOLD | {"label": "Good", "answer": "9.Bg5 is fine. It is still about level."}
+    slip = TOLD | {"answer": "9.Bg5 is a mistake. It was about level. 9.c3 was better: it protects your pawn on d4."}
+    for told, rest in ((fine, "It is still about level."), (slip, "It was about level.")):
+        whole = f"{said} {rest} 9.c3 was better: it protects your pawn on d4."
+        assert ready.answer("Was that a good move?", [told, best], opening=said) == whole
+    assert ready.answer("Was that a good move?", [best, best], opening=said) == said
+
+
 def test_a_bishop_that_was_taken_can_be_taken_back_only_when_something_can():
     assert ready.answer("cant i take back?", [], [TAKEN]) == "Nothing of yours can take back."
     back = TAKEN | {"what_follows": [*TAKEN["what_follows"], "10.Qxh6: your queen takes their pawn on h6"]}

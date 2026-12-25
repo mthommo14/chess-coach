@@ -470,6 +470,8 @@ export interface BoardPuzzle {
   readonly wrong_moves: readonly WrongMove[];
   readonly hints: number;
   readonly revealed: boolean;
+  /** The move that the player was told is a good one, while they choose how to go on from it or look for the better one. */
+  readonly good_move?: WrongMove | null;
   /** The remarks the coach made by itself during this puzzle. */
   readonly said?: readonly string[];
 }

@@ -188,6 +188,7 @@ class BoardState:
     answer: chess.Move | None = None
     answer_event: dict | None = None
     wrong: list[tuple[chess.Board, chess.Move]] = field(default_factory=list)
+    good: tuple[chess.Board, chess.Move] | None = None  # not the answer to the puzzle, and the app has called it good
     lesson: dict | None = None
     game: dict | None = None  # the reviewed game the question was asked from
     walk: str | None = None  # the lesson on the board, on show or waiting under something else
@@ -212,6 +213,17 @@ def _drawn_square(name: str) -> chess.Square:
         raise BoardError(f"Not a square: {name}.") from err
 
 
+def _tried(sent: dict) -> tuple[chess.Board, chess.Move]:
+    at = _legal_fen(sent["fen"])
+    try:
+        move = chess.Move.from_uci(sent["uci"])
+    except ValueError as err:
+        raise BoardError(f"Not a move: {sent['uci']}.") from err
+    if move not in at.legal_moves:
+        raise BoardError(f"The move {sent['uci']} is not legal in {at.fen()}.")
+    return at, move
+
+
 def parse_state(data: dict) -> BoardState:
     """Check a BoardState from the app (already shaped by the router) against the rules of chess."""
     start = _legal_fen(data["start_fen"])
@@ -229,17 +241,8 @@ def parse_state(data: dict) -> BoardState:
     screen = _legal_fen(data["fen"])
     puzzle = data.get("puzzle")
     lesson = data.get("lesson") if data["mode"] == "lesson" else None
-    wrong = []
-    for holder in (puzzle, lesson):
-        for w in (holder or {}).get("wrong_moves") or []:
-            at = _legal_fen(w["fen"])
-            try:
-                move = chess.Move.from_uci(w["uci"])
-            except ValueError as err:
-                raise BoardError(f"Not a move: {w['uci']}.") from err
-            if move not in at.legal_moves:
-                raise BoardError(f"The move {w['uci']} is not legal in {at.fen()}.")
-            wrong.append((at, move))
+    wrong = [_tried(w) for holder in (puzzle, lesson) for w in (holder or {}).get("wrong_moves") or []]
+    good = (puzzle or {}).get("good_move")
     drawn = data.get("drawn") or {}
     arrows = [(_drawn_square(a["from"]), _drawn_square(a["to"])) for a in drawn.get("arrows") or []]
     if any(start == end for start, end in arrows):
@@ -253,6 +256,7 @@ def parse_state(data: dict) -> BoardState:
         moves=moves,
         screen=screen,
         wrong=wrong,
+        good=_tried(good) if good else None,
         lesson=lesson,
         game=data.get("game"),
         walk=(data.get("walk") or {}).get("id"),
@@ -469,8 +473,15 @@ def _puzzle_block(p: dict, parsed: BoardState) -> list[str]:
         + (f" ({', '.join(extra)})" if extra else "")
         + f". Its puzzle_id is {puzzle_id}."
     )
+    solving = status == "solving" and not p.get("revealed")
     if puzzle := stored_puzzle(p):
-        lines += _puzzle_text(puzzle, parsed if status == "solving" and not p.get("revealed") else None)
+        lines += _puzzle_text(puzzle, parsed if solving else None)
+    if parsed.good and status == "solving":
+        at, move = parsed.good
+        lines.append(
+            f"The app has told them that {numbered(at.fen(), [move.uci()])} is a good move and that there is a better "
+            f"one.{' Of this move you may say so too. Do not say which one is better.' if solving else ''}"
+        )
     return lines
 
 

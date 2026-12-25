@@ -174,6 +174,61 @@ def test_who_asks_what_was_better_sees_that_and_not_the_mistake(built, message):
     assert (better.args, better.shown) == (wrong.args | {"move": explain.BEST}, True)
 
 
+def with_a_good_move(status: str, **puzzle) -> dict:
+    """The puzzle with a move on it that is not the answer, after a wrong try."""
+    end = chess.Board(world.FEN)
+    end.push_san("d3")
+    sent = solving("h5e5")
+    sent["puzzle"] |= {"status": status} | puzzle
+    return sent | {"moves": [{"uci": "d2d3", "by": "me"}], "fen": end.fen()}
+
+
+@pytest.mark.parametrize("message", [
+    "Was that a good move?", "Why was that not the best move?", "why wasn't that the best move", "is this good",
+    "what did i do wrong",
+])  # fmt: skip
+def test_the_good_move_that_ended_a_puzzle_is_the_one_they_ask_about(built, message):
+    """The best move of the other side was the answer, because "that" meant a move of theirs on a free board only."""
+    mine, better = first.calls(message, board.parse_state(with_a_good_move("good")))
+    assert (mine.args, mine.shown) == ({"fen": world.FEN, "move": "d3"}, False)
+    assert (better.args, better.shown) == ({"fen": world.FEN, "move": explain.BEST}, True)
+    ready = first.ready_for(message, board.parse_state(with_a_good_move("good")))
+    assert ready["opening"] == "4.d3 was a good move, and there was a better one."
+
+
+def test_before_the_puzzle_is_over_a_good_move_is_not_looked_up(built):
+    """What there is to say of it is in the board that the coach is told of. The wrong try before it is not meant."""
+    sent = with_a_good_move("solving", good_move={"fen": world.FEN, "uci": "d2d3"})
+    for message in ("Was that a good move?", "why is there a better one", "was d3 good?"):
+        assert first.calls(message, board.parse_state(sent)) == []
+        assert not first.ready_for(message, board.parse_state(sent))["opening"]
+    assert first.calls("Was that a good move?", board.parse_state(solving("h5e5")))[0].args["move"] == "Qxe5+"
+    named = first.calls("Why is Qxe5+ wrong?", board.parse_state(sent))
+    assert [one.args["move"] for one in named] == ["Qxe5+"]
+
+
+def test_the_coach_does_not_call_a_mistake_what_the_app_called_good(server, built):  # noqa: F811
+    """By what it loses it is one for `explain_move`. The better move is on the board, and named."""
+    client, _, asked = server
+    fork = {
+        "id": "made:1", "source": "mine", "kind": "tactic", "orientation": "white", "themes": [], "acceptable": [],
+        "fen": "r1q2rk1/pp3ppp/3p1n2/3Np3/4P1b1/3P1N2/PPP2PPP/R2Q1RK1 w - - 4 11", "explanation": "A fork.",
+        "solution": [{"uci": "d5e7", "san": "Ne7+"}, {"uci": "g8h8", "san": "Kh8"}, {"uci": "e7c8", "san": "Nxc8"}],
+    }  # fmt: skip
+    made = state.create_set("Forks", "Because.", [fork], "s1")
+    for took in ("Nxf6+", "Ne3"):
+        end = chess.Board(fork["fen"])
+        moves = [{"uci": end.push_san(took).uci(), "by": "me"}]
+        puzzle = {"set_id": made["id"], "puzzle_id": "made:1", "index": 0, "status": "good", "wrong_moves": []}
+        sent = board_json(mode="puzzle", puzzle=puzzle, start_fen=fork["fen"], moves=moves, fen=end.fen())
+        events = chat(client, "Was that a good move?", sent)
+        said = "".join(data["text"] for name, data in events if name == "text_delta")
+        assert said.startswith(f"11.{took} was a good move, and there was a better one. It misses a way to win a queen")
+        assert " 11.Ne7+ was better: it forks the king and the queen" in said
+        assert "mistake" not in said and line(the(events, "board"))[0] == "Ne7+"
+    assert asked == []
+
+
 def against_stockfish(moves: str) -> board.BoardState:
     sent = after(moves)
     for i, move in enumerate(sent["moves"]):

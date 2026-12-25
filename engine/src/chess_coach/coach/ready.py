@@ -88,8 +88,8 @@ def answer(
     """The whole answer in ready words, or None when the question is one for the model.
 
     `fresh` are the moves explained for this question, `earlier` those explained before it, and `opening` is how a
-    played-on game went or a clue to the puzzle on the board (`first.opening`). `here` is the position they see, for
-    whom that is known: an earlier move says nothing of how another position stands."""
+    played-on game went, what the app said of the move that ended the puzzle on the board, or a clue to it (`first.py`).
+    `here` is the position they see, where that is known: an earlier move says nothing of how another one stands."""
     if in_trouble(question):
         return CARE
     question = LINE.sub(" ", question)
@@ -407,7 +407,11 @@ def _played_on(question: str, fresh: list[dict], opening: str) -> str:
     if not fresh:
         opening = opening.removeprefix("You did well: ") if _WORST.search(question) else opening
         return f"{opening[0].upper()}{opening[1:]}{' There was nothing you had to spot.' if looked else ''}"
-    told = fresh[-1]
-    said = re.sub(rf"^{re.escape(told['move'])} is an? \w+\. ", "", told["answer"])  # that it was bad is said
+    told, *best = fresh
+    if best and best[0]["move"] == told["move"]:
+        return opening  # Stockfish finds nothing better this time, and that would only confuse
+    said = re.sub(rf"^{re.escape(told['move'])} is (?:an? \w+|fine)\. ", "", told["answer"])  # how good it was is said
     said = re.sub(rf"^{re.escape(told['move'])} ", "It ", said)
+    if best and best[0]["move"] not in said:
+        said += f" {told['better']['in_short']}"
     return f"{opening} {said} {look_for(told)}" if looked else f"{opening} {said}"
