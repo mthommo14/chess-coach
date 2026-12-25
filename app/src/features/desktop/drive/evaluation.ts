@@ -5,11 +5,12 @@ import { playUci } from '@/features/puzzle/puzzleMachine';
 
 import type { Appearance } from '../appearance';
 import { analysisOf, FULL_DEPTH, REMEMBERED, scoreAt, STEP_DEPTH, type EngineState, type Look } from '../engine/engine';
+import { chanceOf, scoreFor } from '../format';
 import { endingOf, isOver, shownFen, showStep } from '../store/line';
 import { START_FEN, turnOf, type Board } from '../store/model';
 import { isAgainst, isGame, isTwo, playEnding } from '../store/play';
 import { isLoading } from '../store/status';
-import { toWeigh } from './weigh';
+import { toldOf, toWeigh } from './weigh';
 
 const MATED = 10_000;
 /** Enough for a line that is 36 high. */
@@ -72,7 +73,11 @@ export function evaluationOf(board: Board, engine: EngineState, review: GameRevi
   if (isEmpty(board)) return { fen, cp: null, lines: [], depth: null, status: 'none' };
   if (isOver(fen)) return { fen, cp: finalScore(fen), lines: [], depth: null, status: 'over' };
   const now = scoreOf(board, fen, engine, review, lines);
-  return fen === START_FEN ? { ...now, cp: 0 } : now;
+  if (fen === START_FEN) return { ...now, cp: 0 };
+  const told = toldOf(board, fen);
+  if (told === null || (now.cp !== null && chanceOf(now.cp).white === told)) return now;
+  const cp = scoreFor(told);
+  return { ...now, cp, lines: now.lines.map((line, at) => (at === 0 ? { ...line, cp } : line)), status: 'ready' };
 }
 
 function scoreOf(board: Board, fen: string, engine: EngineState, review: GameReview | null, lines: number): Evaluation {

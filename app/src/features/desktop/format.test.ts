@@ -1,4 +1,4 @@
-import { barPercent, chanceOf, chanceWords, dayText, evaluationWords, firstSentences, lowerFirst, onDay, outcomeText, plainName, plyName, sayMove, upperFirst, winChance } from './format';
+import { barPercent, chanceOf, chanceWords, dayText, evaluationWords, firstSentences, lowerFirst, onDay, outcomeText, plainName, plyName, sayMove, scoreFor, upperFirst, winChance } from './format';
 
 test('the bar and the graph fill by the chance to win, and only a mate fills them whole', () => {
   expect(barPercent(0)).toBe(50);
@@ -15,6 +15,8 @@ test('the chances of both sides come to 100, by the formula of the server, and o
   expect([0, 13, 14, 136, -136, 1300, -8999, 9997, -9998, 10000, -10000].map((cp) => Object.values(chanceOf(cp)))).toEqual([
     [50, 50], [51, 49], [51, 49], [62, 38], [38, 62], [99, 1], [1, 99], [100, 0], [0, 100], [100, 0], [0, 100],
   ]);
+  const all = Array.from({ length: 99 }, (_, at) => at + 1);
+  expect(all.map((white) => chanceOf(scoreFor(white)).white)).toEqual(all);
 });
 
 test('names lose what turns the words around them and what is no letter, and keep every script', () => {

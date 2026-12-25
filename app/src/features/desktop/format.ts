@@ -48,6 +48,9 @@ export function chanceOf(cp: number): Chance {
   return { white, black: 100 - white };
 }
 
+/** A score that is told as this chance of White's. Not for 100 and 0, which are mates and say in how many moves. */
+export const scoreFor = (white: number): number => Math.round(Math.log(white / (100 - white)) / 0.00368208);
+
 /** White's chance in percent as somebody says it: "White is a little better". */
 export function standingWords(white: number): string {
   const side = white > 50 ? 'White' : 'Black';

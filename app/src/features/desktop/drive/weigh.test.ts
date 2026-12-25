@@ -6,9 +6,10 @@ import fixtures from '../../../../dev/fixtures/puzzles.json';
 import { FULL_DEPTH, type Analysis, type EngineState } from '../engine/engine';
 import { chanceOf } from '../format';
 import { startTrial } from '../store/layers';
+import { step } from '../store/line';
 import { move } from '../store/moves';
-import { actOnPuzzle, sessionOf, setBoard, setLoaded } from '../store/subjects';
-import { looksFor } from './evaluation';
+import { actOnPuzzle, playOn, sessionOf, setBoard, setLoaded } from '../store/subjects';
+import { evaluationOf, looksFor } from './evaluation';
 import { isWeighing, toWeigh, weigh } from './weigh';
 
 const FORK = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!; // White: Ne7+ Kh8 Nxc8
@@ -18,9 +19,12 @@ const tried = () => move(opened(), 'd5f6', 0);
 const stateOf = (board: ReturnType<typeof opened>) => sessionOf(board)!.puzzle!;
 
 /** What Stockfish has seen: White's score in pawns, and how deep it has looked. It has finished what it looked at in full. */
-const seen = (...all: readonly (readonly [fen: string, pawns: number, depth?: number, best?: string])[]): EngineState => ({
+const seen = (...all: readonly (readonly [fen: string, pawns: number, depth?: number])[]): EngineState => ({
   status: 'ready',
-  found: new Map(all.map(([fen, pawns, depth = FULL_DEPTH, best = 'g7f6']): [string, Analysis] => [`1 ${fen}`, { fen, cp: pawns * 100, depth, finished: depth === FULL_DEPTH ? depth : 0, lines: [{ cp: pawns * 100, moves: [best] }] }])),
+  found: new Map(all.map(([fen, pawns, depth = FULL_DEPTH]): [string, Analysis] => {
+    const cp = Math.round(pawns * 100);
+    return [`1 ${fen}`, { fen, cp, depth, finished: depth === FULL_DEPTH ? depth : 0, lines: [{ cp, moves: ['g7f6'] }] }];
+  })),
 });
 const [BEFORE, QUESTION] = [FORK.fen_before_lead_in!, FORK.fen];
 const AFTER = stateOf(tried()).fen;
@@ -53,6 +57,25 @@ test('the chances are those that the board tells, for the side that solves', () 
   const result = stateOf(weigh(other, seen([black.fen, -3], [stateOf(other).fen, 0.4]), 1, 600, 9)).wrongMoves[0]!.chances!;
   // Without a move that led there, it is the puzzle itself that the player had.
   expect(result).toEqual({ before: chanceOf(-300).black, best: chanceOf(-300).black, after: chanceOf(40).black });
+});
+
+test('the bar beside the board says the same number as the words, whatever Stockfish comes to after that', () => {
+  const weighed = weigh(tried(), seen([BEFORE, 0.2], [QUESTION, 5], [AFTER, 1.5]), 1, 600, 9);
+  const white = (board: ReturnType<typeof opened>, engine: EngineState) => chanceOf(evaluationOf(board, engine, null, 1).cp!).white;
+  const deeper = seen([BEFORE, 0.4], [QUESTION, 4.7], [AFTER, 1.8]);
+  expect(stateOf(weighed).other!.chances!.after).toBe(63);
+  expect([white(weighed, deeper), white(weighed, seen())]).toEqual([63, 63]);
+  // Also in the game that goes on from there, and in the question once the move is taken back.
+  expect(white(playOn(actOnPuzzle(weighed, { type: 'keep', now: 9 }), 'g'), deeper)).toBe(63);
+  const again = actOnPuzzle(weighed, { type: 'better' });
+  expect(white(again, deeper)).toBe(86);
+  expect(white(step(again, -1), deeper)).toBe(52);
+  // Another move is another position, and has its own.
+  const other = move(again, 'd5c7', 0);
+  expect(white(other, seen([stateOf(other).fen, -3]))).toBe(chanceOf(-300).white);
+  // A mate has its own words.
+  const mate = seen([BEFORE, 0], [QUESTION, 5], [AFTER, 99.97]);
+  expect(evaluationOf(weigh(tried(), mate, 1, 600, 9), mate, null, 1).cp).toBe(9997);
 });
 
 test('what comes of it: as good as the answer, good enough, or bad', () => {

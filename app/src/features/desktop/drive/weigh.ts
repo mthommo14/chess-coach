@@ -1,13 +1,13 @@
 // What a move in a puzzle is worth that is not the answer, as the browser's Stockfish sees it. The puzzle and the position
 // before it are looked at while the player thinks, so that only their move is left. Pure.
-import { isFinished, type PuzzleState } from '@/features/puzzle/puzzleMachine';
+import { isFinished, playUci, type PuzzleState } from '@/features/puzzle/puzzleMachine';
 import type { Chances } from '@/features/puzzle/worth';
 
 import { analysisOf, FULL_DEPTH, type EngineState } from '../engine/engine';
 import { chanceOf } from '../format';
 import { isOver } from '../store/line';
 import { START_FEN, turnOf, type Board } from '../store/model';
-import { actOnPuzzle } from '../store/subjects';
+import { actOnPuzzle, sessionOf } from '../store/subjects';
 
 /** The move is seen to arrive before anything is said of it. */
 const LEAST_MS = 500;
@@ -26,6 +26,20 @@ export function toWeigh(board: Board): readonly string[] {
   const { phase, fen, startFen, other } = puzzle;
   if (phase === 'weighing') return [fen, other!.fen, startFen];
   return phase === 'solving' || phase === 'replying' ? [fen, startFen] : [];
+}
+
+/**
+ * White's chance in a position as the words about the last move in the puzzle say it, whatever Stockfish comes to later or on
+ * another device. Null where they say nothing of it, or that it is mate, which the board says in its own words.
+ */
+export function toldOf(board: Board, fen: string): number | null {
+  const puzzle = sessionOf(board)?.puzzle;
+  const last = puzzle?.other ?? puzzle?.wrongMoves.at(-1);
+  if (!last?.chances) return null;
+  const { before, best, after } = last.chances;
+  const chance = fen === last.fen ? best : fen === puzzle!.startFen ? before : fen === playUci(last.fen, last.uci)?.fen ? after : null;
+  if (chance === null || chance === 100 || chance === 0) return null;
+  return turnOf(last.fen) === 'white' ? chance : 100 - chance;
 }
 
 interface Seen {
