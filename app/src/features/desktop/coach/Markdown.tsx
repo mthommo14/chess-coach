@@ -38,7 +38,7 @@ function plainWords(text: string, at: number, scores: readonly Score[]): ReactNo
   let done = 0;
   for (const { from, to, text: printed, says, news } of scores) {
     if (from < at || to > at + text.length) continue;
-    drawn.push(text.slice(done, from - at), <span key={from} className={news ? `score-of ${news}` : 'score-of'} data-tip={says}>{printed}</span>);
+    drawn.push(text.slice(done, from - at), <span key={from} className={news ? `score-of ${news}` : 'score-of'} data-tip={says} data-explains="">{printed}</span>);
     done = to - at;
   }
   return [...drawn, text.slice(done)];

@@ -28,10 +28,10 @@ test('a move is a button that says itself, also where the words are bold', () =>
   expect(drawn.replace(/<[^>]+>/g, '')).toBe('First 1.e4 e5, then 2.Nf3. The square f7 is weak.');
 });
 
-test('a chance has its colour also in bold, after a move, word by word and in a table', () => {
+test('a chance has its colour and tells a finger what it means, also in bold, after a move, word by word and in a table', () => {
   const chances = (text: string, arriving = false) => {
     const drawn = renderToStaticMarkup(<Markdown arriving={arriving} text={text} moves={{ lines: [], at: null, onMove: () => undefined, side: 'black' }} />);
-    return [...drawn.matchAll(/<span class="(score-of[^"]*)" data-tip="([^"]+)">([^<]+)<\/span>/g)].map(([, news, says, printed]) => [printed, news, says]);
+    return [...drawn.matchAll(/<span class="(score-of[^"]*)" data-tip="([^"]+)" data-explains="">([^<]+)<\/span>/g)].map(([, news, says, printed]) => [printed, news, says]);
   };
   const said = 'After **1.e4** e5 you have **48%**. Later 2.Nf3 was -1.3, and you had\n**82%**, or 18% for White.';
   const told = [['48%', 'score-of', 'Level'], ['\u22121.3', 'score-of good', 'Black is a little better: 62% for Black'], ['82%', 'score-of good', 'Black is better'], ['18%', 'score-of good', 'Black is better']];
