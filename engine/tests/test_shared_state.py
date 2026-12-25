@@ -54,7 +54,7 @@ def _use_everything() -> dict:
         "set": state.get_set_summary(made["id"]), "sets": state.list_sets(), "items": state.get_set_items(made["id"]),
         "attempts": state.attempts(), "mistakes": state.puzzle_mistakes(made["id"], "lichess:a"),
         "tried": sorted(state.attempted_ids()), "solved": sorted(state.solved_ids()),
-        "days": len(state.active_at()),
+        "days": len({at[:10] for at in state.active_at()}),
         "chat": state.get_chat_session("s1"), "messages": state.chat_messages("s1"),
         "event": state.get_board_event("b1"),
         "lessons": state.list_lessons(), "lesson": state.get_lesson("les_1"), "drills": state.lesson_drills(),
