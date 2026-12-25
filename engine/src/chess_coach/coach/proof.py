@@ -334,6 +334,15 @@ def _legal(board: chess.Board, san: str) -> chess.Move | None:
         return None
 
 
+def _comes(boards: list[chess.Board], owner: chess.Color, kind: int, to: chess.Square, known: set[str]) -> bool:
+    """Whether a move that was told brings such a piece there: "put your knight on d5" after a word about Nd5."""
+    return any(
+        b.san(move).rstrip("+#") in known
+        for b in boards if b.turn == owner
+        for move in b.generate_legal_moves(b.pieces_mask(kind, owner), chess.BB_SQUARES[to])
+    )  # fmt: skip
+
+
 def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
     """What in `text` cannot be right: the words, and what is wrong with them in a line for the model."""
     out: list[tuple[str, str]] = []
@@ -361,7 +370,7 @@ def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
             owner, kind = _owner(m[1], seen.side), chess.PIECE_NAMES.index(m[2].lower())
             at = chess.parse_square(m[3].lower())
             there = {(p.color, p.piece_type) for b in seen.boards if (p := b.piece_at(at))}
-            if owner is not None and (owner, kind) not in there:
+            if owner is not None and (owner, kind) not in there and not _comes(seen.boards, owner, kind, at, known):
                 out.append((m[0], harness.fill(NOT_THERE, said=m[0])))
     if seen.boards and seen.side is not None:
         for m in TAKES.finditer(text):

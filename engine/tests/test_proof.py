@@ -226,6 +226,14 @@ def test_a_line_on_the_board_may_be_told_like_any_other():
     assert [words for words, _ in proof.wrong("You are a rook down.", seen)] == ["a rook down"]
 
 
+def test_a_piece_may_be_told_where_a_move_that_was_told_brings_it():
+    seen = proof.Seen(side=chess.WHITE)
+    seen.add(f"On screen: {HANGS}. The best move that goes there is 3.Qf3.")
+    assert proof.wrong("Put your queen on f3, and it looks at f7.", seen) == []
+    assert [words for words, _ in proof.wrong("Your queen on g4 looks at d7.", seen)] == ["Your queen on g4"]
+    assert [words for words, _ in proof.wrong("Your knight on f3 looks at e5.", seen)] == ["Your knight on f3"]
+
+
 def test_a_trade_has_to_be_the_one_a_tool_told_of():
     seen = proof.Seen()
     seen.add("Lets them win a rook for a bishop, starting with 19.Bxh8.")
