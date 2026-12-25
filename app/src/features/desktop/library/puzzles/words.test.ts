@@ -93,7 +93,7 @@ describe('a set', () => {
     expect([words(10, 0), words(1, 0), words(10, 3), words(10, 10, 7)]).toEqual(['10 puzzles', '1 puzzle', '3 of 10 done', '7 of 10 the first time']);
     expect([words(1, 1, 1), words(1, 1)]).toEqual(['Solved the first time', 'Done']);
     expect(setWords({ count: 1, attempted: 1, solved_first_try: 0, good: 1 })).toBe('Ended with a good move');
-    expect(setWords({ count: 10, attempted: 10, solved_first_try: 7, good: 1 })).toBe('7 of 9 the first time, and 1 with another good move');
+    expect(setWords({ count: 10, attempted: 10, solved_first_try: 7, good: 1 })).toBe('7 the first time, a good move in 1 more, 10 in all');
     expect(setWords({ count: 3, attempted: 3, solved_first_try: 0, good: 3 })).toBe('A good move in all of them');
   });
   test('or that it has no end', () => expect([words(1, 0, 0, true), words(8, 7, 5, true)]).toEqual(['No end', '7 done, no end']));

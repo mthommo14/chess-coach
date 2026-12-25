@@ -91,9 +91,9 @@ export function costWords(mistake: Pick<ProgressMistake, 'games' | 'share_of_los
   return `${oftenWords(mistake, analysed)}${share >= 1 ? `, ${share}% of what you gave away` : ''}`;
 }
 
-/** "14 of 20 the first time, and 2 with another good move" */
+/** "14 of 20 the first time, and a good move in 2 more" */
 export function ratesWords({ rate, tried, first_try: first, good = 0 }: ProgressReport['puzzles']): string {
-  const others = good > 0 ? `, and ${good} with another good move` : '';
+  const others = good > 0 ? `, and a good move in ${good} more` : '';
   return `${rate === null ? `${plural(tried, 'puzzle')} so far` : `${first} of ${tried} the first time`}${others}`;
 }
 

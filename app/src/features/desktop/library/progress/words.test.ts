@@ -191,6 +191,6 @@ test('days in a row are looked back on from two', () => {
 test('puzzles that ended with another good move are counted beside the others', () => {
   const some = { tried: 20, first_try: 14, rate: 0.7, enough: 10, themes: [] };
   expect(ratesWords(some)).toBe('14 of 20 the first time');
-  expect(ratesWords({ ...some, good: 2 })).toBe('14 of 20 the first time, and 2 with another good move');
-  expect(ratesWords({ ...some, tried: 4, rate: null, good: 1 })).toBe('4 puzzles so far, and 1 with another good move');
+  expect(ratesWords({ ...some, good: 2 })).toBe('14 of 20 the first time, and a good move in 2 more');
+  expect(ratesWords({ ...some, tried: 4, rate: null, good: 1 })).toBe('4 puzzles so far, and a good move in 1 more');
 });
