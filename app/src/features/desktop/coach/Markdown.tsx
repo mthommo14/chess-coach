@@ -9,7 +9,7 @@ import { ends } from '../store/line';
 import { Code } from './Code';
 import { endOfLine, readMoves, tied, type KnownLine, type Tied } from './moves';
 import { SaidMove } from './SaidMove';
-import { gradeIn, scoresIn } from './scores';
+import { gradeIn, scoresIn, type Score } from './scores';
 
 export interface Moves {
   /** What the words can be about, the likeliest first. */
@@ -18,7 +18,7 @@ export interface Moves {
   readonly at: { readonly line: KnownLine; readonly length: number } | null;
   /** Shows the end of a line on the board. */
   readonly onMove: (line: KnownLine) => void;
-  /** The player's side, which says whether a number is good news. White's while nobody plays. */
+  /** The player's side, which says who "you" is and whether a number is good news. White's while nobody plays. */
   readonly side?: Color;
 }
 
@@ -32,14 +32,23 @@ export function Markdown({ text, moves, arriving = false }: { readonly text: str
   return <div className="words">{draw(text, moves, came)}</div>;
 }
 
-/** Words, with what Stockfish's numbers mean behind each of them. */
-const plainWords = (text: string, side: Color): ReactNode =>
-  scoresIn(text, side).map((one, index) =>
-    typeof one === 'string' ? <Fragment key={index}>{one}</Fragment> : <span key={index} className={one.news ? `score-of ${one.news}` : 'score-of'} data-tip={one.says}>{one.text}</span>,
-  );
+/** Words that begin at `at` of what is said, with what the chances and scores in them mean behind each. */
+function plainWords(text: string, at: number, scores: readonly Score[]): ReactNode {
+  const drawn: ReactNode[] = [];
+  let done = 0;
+  for (const { from, to, text: printed, says, news } of scores) {
+    if (from < at || to > at + text.length) continue;
+    drawn.push(text.slice(done, from - at), <span key={from} className={news ? `score-of ${news}` : 'score-of'} data-tip={says}>{printed}</span>);
+    done = to - at;
+  }
+  return [...drawn, text.slice(done)];
+}
 
 /** A word with the space before it, by where it begins, which never changes while more words come after it. */
-const wordsOf = (text: string, side: Color): ReactNode => [...text.matchAll(/\s*\S+|\s+$/g)].map((word) => <span key={word.index} className="fresh">{plainWords(word[0], side)}</span>);
+const wordsOf = (text: string, at: number, scores: readonly Score[]): ReactNode =>
+  [...text.matchAll(/\s*\S+|\s+$/g)].map((word) => <span key={word.index} className="fresh">{plainWords(word[0], at + word.index, scores)}</span>);
+
+const written = (piece: Tied): string => (piece.kind === 'words' ? piece.text : `${piece.before}${piece.number}${piece.san}${piece.after}`);
 
 const ENTITIES: Readonly<Record<string, string>> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
 const decode = (text: string) => text.replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => ENTITIES[entity]!);
@@ -50,33 +59,49 @@ const WEB_ADDRESS = /^(?:https?|mailto):/i;
 function draw(source: string, moves: Moves | undefined, apart: boolean): ReactNode {
   const tokens = lexer(source);
   const texts: string[] = [];
-  drawn(tokens, (text) => {
+  // What is said in one go, as a paragraph or a cell. Whose a chance is can stand before the bold print it is in.
+  const runs: { readonly begins: number; readonly under?: string }[] = [];
+  const note = (text: string) => {
     texts.push(decode(text));
     return null;
-  });
+  };
+  drawn(tokens, note, (under) => runs.push({ begins: texts.length, under }));
   const pieces: readonly (readonly Tied[])[] = moves ? tied(readMoves(texts, moves.lines, moves.at).pieces) : texts.map((text) => [{ kind: 'words', text }]);
   const side = moves?.side ?? 'white';
-  let next = 0;
-  return drawn(tokens, () =>
-    pieces[next++]!.map((piece, index) =>
-      piece.kind === 'words' ? (
-        <Fragment key={index}>{apart ? wordsOf(piece.text, side) : plainWords(piece.text, side)}</Fragment>
+  const scores = runs.map(({ begins, under }, index) => scoresIn(pieces.slice(begins, runs[index + 1]?.begins).flat().map(written).join(''), side, under));
+  let [next, run, at] = [0, -1, 0];
+  const say = () =>
+    pieces[next++]!.map((piece, index) => {
+      const from = at;
+      at += written(piece).length;
+      return piece.kind === 'words' ? (
+        <Fragment key={index}>{(apart ? wordsOf : plainWords)(piece.text, from, scores[run]!)}</Fragment>
       ) : (
         <span key={index} className="tied">
           {piece.before}
           <SaidMove number={piece.number} san={piece.san.replaceAll('0', 'O')} fen={endOfLine(piece.line)} last={ends(piece.line.moves.at(-1)!.uci)} onPress={() => moves!.onMove(piece.line)} />
           {piece.after}
         </span>
-      ),
-    ),
-  );
+      );
+    });
+  return drawn(tokens, say, () => {
+    run += 1;
+    at = 0;
+  });
 }
 
-/** The blocks as elements. `plain` draws a text without anything in it, and is called for one after another as they stand. */
-function drawn(source: readonly Token[], plain: (text: string) => ReactNode): ReactNode {
+/**
+ * The blocks as elements. `plain` draws a text without anything in it, and is called for one after another as they stand.
+ * `begin` is called before the first of those that belong together, with the head of the column for a cell of a table.
+ */
+function drawn(source: readonly Token[], plain: (text: string) => ReactNode, begin: (under?: string) => void): ReactNode {
   const blocks = (tokens: readonly Token[]): ReactNode => tokens.map((token, index) => <Fragment key={index}>{block(token)}</Fragment>);
   const inline = (tokens: readonly Token[] | undefined, text: string): ReactNode =>
     tokens ? tokens.map((token, index) => <Fragment key={index}>{phrase(token)}</Fragment>) : plain(text);
+  const whole = (tokens: readonly Token[] | undefined, text: string, under?: string): ReactNode => {
+    begin(under);
+    return inline(tokens, text);
+  };
 
   function block(token: Token): ReactNode {
     switch (token.type) {
@@ -85,13 +110,13 @@ function drawn(source: readonly Token[], plain: (text: string) => ReactNode): Re
         return null;
       case 'heading': {
         const { tokens, text } = token as Tokens.Heading;
-        return <h3 className="heading">{inline(tokens, text)}</h3>;
+        return <h3 className="heading">{whole(tokens, text)}</h3>;
       }
       case 'list': {
         const { ordered, start, items } = token as Tokens.List;
         const rows = items.map((item, index) => (
           <li key={index}>
-            {item.tokens.map((one, at) => (one.type === 'text' ? <span key={at}>{inline((one as Tokens.Text).tokens, one.text)}</span> : <Fragment key={at}>{block(one)}</Fragment>))}
+            {item.tokens.map((one, at) => (one.type === 'text' ? <span key={at}>{whole((one as Tokens.Text).tokens, one.text)}</span> : <Fragment key={at}>{block(one)}</Fragment>))}
           </li>
         ));
         return ordered ? <ol start={Number(start) || 1}>{rows}</ol> : <ul>{rows}</ul>;
@@ -108,12 +133,12 @@ function drawn(source: readonly Token[], plain: (text: string) => ReactNode): Re
           <div className="table" tabIndex={0}>
             <table>
               <thead>
-                <tr>{header.map((cell, index) => <th key={index}>{inline(cell.tokens, cell.text)}</th>)}</tr>
+                <tr>{header.map((cell, index) => <th key={index}>{whole(cell.tokens, cell.text)}</th>)}</tr>
               </thead>
               <tbody>
                 {rows.map((row, at) => (
                   <tr key={at}>
-                    {row.map((cell, index) => <td key={index} data-grade={gradeIn(cell.text) ?? undefined}>{inline(cell.tokens, cell.text)}</td>)}
+                    {row.map((cell, index) => <td key={index} data-grade={gradeIn(cell.text) ?? undefined}>{whole(cell.tokens, cell.text, header[index]?.text)}</td>)}
                   </tr>
                 ))}
               </tbody>
@@ -123,7 +148,7 @@ function drawn(source: readonly Token[], plain: (text: string) => ReactNode): Re
       }
       default: {
         const { tokens, text = '' } = token as Tokens.Paragraph;
-        return <p>{inline(tokens, text)}</p>;
+        return <p>{whole(tokens, text)}</p>;
       }
     }
   }

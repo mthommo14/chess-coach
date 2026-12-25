@@ -27,3 +27,15 @@ test('a move is a button that says itself, also where the words are bold', () =>
   expect([...drawn.matchAll(/aria-label="([^"]+)"/g)].map((match) => match[1])).toEqual(['1. pawn e4', 'pawn e5', '2. knight f3']);
   expect(drawn.replace(/<[^>]+>/g, '')).toBe('First 1.e4 e5, then 2.Nf3. The square f7 is weak.');
 });
+
+test('a chance has its colour also in bold, after a move, word by word and in a table', () => {
+  const chances = (text: string, arriving = false) => {
+    const drawn = renderToStaticMarkup(<Markdown arriving={arriving} text={text} moves={{ lines: [], at: null, onMove: () => undefined, side: 'black' }} />);
+    return [...drawn.matchAll(/<span class="(score-of[^"]*)" data-tip="([^"]+)">([^<]+)<\/span>/g)].map(([, news, says, printed]) => [printed, news, says]);
+  };
+  const said = 'After **1.e4** e5 you have **48%**. Later 2.Nf3 was -1.3, and you had\n**82%**, or 18% for White.';
+  const told = [['48%', 'score-of', 'Level'], ['\u22121.3', 'score-of good', 'Black is a little better: 62% for Black'], ['82%', 'score-of good', 'Black is better'], ['18%', 'score-of good', 'Black is better']];
+  expect(chances(said)).toEqual(told);
+  expect(chances(said, true)).toEqual(told);
+  expect(chances('| Move | Your chance |\n| --- | --- |\n| Qh4 | **24%** |\n\n30% is a number of its own.')).toEqual([['24%', 'score-of bad', 'White is better']]);
+});
