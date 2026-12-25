@@ -48,6 +48,9 @@ export function chanceOf(cp: number): Chance {
   return { white, black: 100 - white };
 }
 
+/** A chance as the bar and what stands for it write it. A side that mates does not win so often, it wins: 100 and 0 have no percent sign. */
+export const chanceText = (percent: number): string => (percent === 100 || percent === 0 ? `${percent}` : `${percent}%`);
+
 /** A score that is told as this chance of White's. Not for 100 and 0, which are mates and say in how many moves. */
 export const scoreFor = (white: number): number => Math.round(Math.log(white / (100 - white)) / 0.00368208);
 

@@ -50,8 +50,8 @@ test('while Stockfish looks at a new position there is no number of the old one,
   expect(all('.dots')).toHaveLength(0);
 });
 
-test('the words say the chances of both, who is better, and how soon it is mate', () => {
-  expect([0, 133, -9998].map(chancesInWords)).toEqual(['White 50%, Black 50%. Level.', 'White 62%, Black 38%. White is a little better.', 'White 0%, Black 100%. Black mates in 2.']);
+test('the words say the chances of both, who is better, and how soon it is mate, where 100 and 0 have no percent sign as on the bar', () => {
+  expect([0, 133, 5000, 10_000, -9998].map(chancesInWords)).toEqual(['White 50%, Black 50%. Level.', 'White 62%, Black 38%. White is a little better.', 'White 99%, Black 1%. White is winning.', 'White 100, Black 0. Checkmate.', 'White 0, Black 100. Black mates in 2.']);
 });
 
 test('one switch takes the bar away and brings it back, stays where it is, and is kept', () => {

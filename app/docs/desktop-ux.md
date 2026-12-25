@@ -286,6 +286,7 @@ Nobody has to know what a pawn is worth: a score is said as how likely each side
   A press on the bar or its switch leaves the keyboard where it was, so Enter still goes on.
 - White's is rounded and Black's is what is left of 100.
   A mate is 100 and 0, and nothing else is: everything else ends at 99 and 1.
+  Those two have no percent sign, on the bar, in its words and in those of a graph (`chanceText`), and every other number has one.
   A game begins at 50 and 50, whatever the first move is worth.
 - White has White's part of the bar and Black has Black's, each with its number at its own end, and the side at the bottom of the board is at the bottom of the bar.
   It turns with the board.

@@ -3,6 +3,7 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNod
 
 import type { Color } from '@/api/types';
 
+import { chanceText } from '../format';
 import { Icon } from '../Icon';
 import { showInArea } from '../showInArea';
 import { useStops } from '../ui';
@@ -56,7 +57,7 @@ export function Graph({ course, orientation, ply, onSeek }: { readonly course: C
   };
   const moment = moments.find((one) => one.ply === ply);
   /** The move, or what it was, with White's chance after it. */
-  const said = (at: number, name: string) => (course.shares[at] === undefined ? name : `${name}, White ${Math.round(course.shares[at])}%`);
+  const said = (at: number, name: string) => (course.shares[at] === undefined ? name : `${name}, White ${chanceText(Math.round(course.shares[at]))}`);
   return (
     <div
       ref={root}

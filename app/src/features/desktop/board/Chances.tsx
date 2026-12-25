@@ -6,7 +6,7 @@ import type { Color } from '@/api/types';
 
 import { turnEngine, useAppearance } from '../appearance';
 import { useEvaluation } from '../drive/useEvaluation';
-import { barPercent, chanceOf, evaluationWords, mateIn } from '../format';
+import { barPercent, chanceOf, chanceText, evaluationWords, mateIn } from '../format';
 import { NO_STOCKFISH } from '../store/status';
 import { other } from '../store/model';
 import { Dots } from '../ui';
@@ -16,7 +16,7 @@ const MEANS = 'That is how often each side wins from positions like this in game
 /** "White 62%, Black 38%. White is a little better." */
 export function chancesInWords(cp: number): string {
   const { white, black } = chanceOf(cp);
-  return `White ${white}%, Black ${black}%. ${evaluationWords(cp)}.`;
+  return `White ${chanceText(white)}, Black ${chanceText(black)}. ${evaluationWords(cp)}.`;
 }
 
 /** The bar by itself. `near` is the side at its foot, or at its left where it lies `across`. */

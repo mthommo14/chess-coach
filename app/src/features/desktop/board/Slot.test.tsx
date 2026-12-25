@@ -41,6 +41,11 @@ test('the graph says the move at which it is, what it was, and the chance that W
   expect(says()).toBe('2.Qh5');
 });
 
+test('the graph says a mate as the bar does, without a percent sign', () => {
+  page = draw(<Graph course={{ shares: [50, 100, 0], total: 2, moments: [], names: ['1.e4', '1...e5'] }} orientation="white" ply={1} onSeek={() => undefined} />);
+  expect(page.box.querySelector('[role=slider]')!.getAttribute('aria-valuetext')).toBe('1.e4, White 100');
+});
+
 test('each puzzle of a set says what it is and how it went, and the one on the board is marked', () => {
   page = draw(<Tally rows={ROWS} now={3} count="Puzzle 4 of 5" onOpen={() => undefined} />);
   expect(page.box.querySelector('.count')?.textContent).toBe('Puzzle 4 of 5');
