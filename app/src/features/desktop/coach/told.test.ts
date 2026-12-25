@@ -152,6 +152,9 @@ describe('puzzles', () => {
     const bad = other(24);
     expect(standsOf(bad, NOTHING)).toMatchObject({ parts: ['That takes you from 80% to 24%.'], tried: { puzzle: 'a', count: 1 } });
     expect(standsOf(bad, { ...NOTHING, miss })!.parts).toEqual(['That takes you from 80% to 24%. 1.d4 lets them win a pawn.']);
+    // The server says what it comes to as well, from a search of its own, and one number is enough.
+    const numbered = { ...miss, comment: `${miss.comment} Your win chance would be 22%.` };
+    expect(standsOf(bad, { ...NOTHING, miss: numbered })!.parts).toEqual(['That takes you from 80% to 24%. 1.d4 lets them win a pawn.']);
     // And it is still there when the piece has gone back.
     expect(standsOf(actOnPuzzle(bad, { type: 'taken_back' }), { ...NOTHING, miss })!.parts).toEqual(['That takes you from 80% to 24%. 1.d4 lets them win a pawn.']);
   });
