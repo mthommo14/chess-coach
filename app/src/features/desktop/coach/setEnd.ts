@@ -18,11 +18,26 @@ function backWords(one: boolean, last: number, afterDays: number | null, now: nu
   return days === 1 ? `${comes} tomorrow` : `${comes} on ${new Date(dayOf(due)).toLocaleDateString('en', { weekday: 'long', timeZone: 'UTC' })}`;
 }
 
-/** "7 of 10 the first time, one with another good move, and two skipped." Neither of these was right or wrong. */
-function countWords(right: number, judged: number, good: number, skipped: number): string {
+interface Counts {
+  readonly right: number;
+  /** Right or wrong. A good move is neither, and nor is one that was skipped. */
+  readonly judged: number;
+  readonly good: number;
+  readonly skipped: number;
+  /** Nothing is said after this of those that went wrong. */
+  readonly alone: boolean;
+}
+
+/**
+ * "7 of 10 the first time, and two skipped." With a good move among them the first number would be of fewer than the set has, so
+ * there each kind is counted by itself: "Two right the first time, and a good move in one more."
+ */
+function countWords({ right, judged, good, skipped, alone }: Counts): string {
+  const wrong = judged - right;
+  const judgedWords = good === 0 ? [`${right} of ${judged} the first time`] : [`${right > 0 ? countWord(right) : 'none'} right the first time`, ...(alone && right > 0 && wrong > 0 ? [`${countWord(wrong)} not`] : [])];
   const all = [
-    ...(judged > 0 ? [`${right} of ${judged} the first time`] : []),
-    ...(good > 0 ? [`${countWord(good)} with another good move`] : []),
+    ...(judged > 0 ? judgedWords : []),
+    ...(good > 0 ? [`a good move in ${countWord(good)}${right > 0 ? ' more' : ''}`] : []),
     ...(skipped > 0 ? [`${countWord(skipped)} skipped`] : []),
   ];
   const last = all.pop() ?? '';
@@ -41,12 +56,12 @@ export function scoreWords({ set, index, progress }: Pick<PuzzleSession, 'set' |
   // Not the answer, and no mistake: such a puzzle does not come back.
   const good = elsewhere ? (set.good ?? 0) : tried.filter(({ result }) => result === 'good').length;
   if (good === all) return `A good move in ${all === 1 ? 'it' : `all ${countWord(all)}`}, and a better one to find.`;
-  if (elsewhere) return countWords(set.solved_first_try, all - good, good, 0);
+  if (elsewhere) return countWords({ right: set.solved_first_try, judged: all - good, good, skipped: 0, alone: true });
   const missed = tried.filter(({ firstTry, result }) => !firstTry && result !== 'good');
   const skipped = results.length - tried.length;
   const judged = tried.length - good;
   const right = judged - missed.length;
-  const score = right === all ? `All ${countWord(all)} the first time.` : countWords(right, judged, good, skipped);
+  const score = right === all ? `All ${countWord(all)} the first time.` : countWords({ right, judged, good, skipped, alone: false });
   if (missed.length === 0) return score;
   const one = missed.length === 1;
   return `${score} The ${one ? 'one' : countWord(missed.length)} that got away ${backWords(one, Math.max(...missed.map(({ at }) => at ?? NaN)), afterDays, now)}.`;

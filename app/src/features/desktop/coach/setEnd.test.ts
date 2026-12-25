@@ -55,14 +55,17 @@ test('a skipped one is neither solved nor missed', () => {
 
 test('one that ended with another good move is neither right the first time nor one that got away', () => {
   const good: LocalResult = { ...NO, result: 'good' };
-  expect(words([YES, good, NO])).toBe('1 of 2 the first time, and one with another good move. The one that got away comes back on Friday.');
-  expect(words([YES, good, good, PAST])).toBe('1 of 1 the first time, two with another good move, and one skipped.');
-  expect(words([good, PAST, PAST])).toBe('One with another good move, and two skipped.');
+  // Five of them, and every one is accounted for.
+  expect(words([YES, YES, good, NO, NO])).toBe('Two right the first time, and a good move in one more. The two that got away come back on Friday.');
+  expect(words([YES, good, good, PAST])).toBe('One right the first time, a good move in two more, and one skipped.');
+  expect(words([good, NO, NO])).toBe('None right the first time, and a good move in one. The two that got away come back on Friday.');
+  expect(words([good, PAST, PAST])).toBe('A good move in one, and two skipped.');
   expect(words([good, good, good])).toBe('A good move in all three, and a better one to find.');
 });
 
 test('played on another computer it says what the server counted, and without an end it says nothing', () => {
   expect(words([], { count: 10, solved_first_try: 7 })).toBe('7 of 10 the first time.');
-  expect(words([], { count: 10, solved_first_try: 7, good: 1 })).toBe('7 of 9 the first time, and one with another good move.');
+  expect(words([], { count: 10, solved_first_try: 7, good: 1 })).toBe('Seven right the first time, two not, and a good move in one more.');
+  expect(words([], { count: 10, solved_first_try: 9, good: 1 })).toBe('Nine right the first time, and a good move in one more.');
   expect(words([YES, NO], { endless: true })).toBeNull();
 });
