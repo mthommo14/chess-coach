@@ -384,17 +384,19 @@ def _versus(question: str, asked: dict, other: dict) -> str | None:
     if not _VERSUS.search(question) or asked["position"] != other["position"]:
         return None
     a, b = asked["win_chance_after"], other["win_chance_after"]
+    # The numbers told after it are the player's own, and a better move of the other side leaves them less.
+    whom = " for them" if "opponent" in asked["by"] else ""
     if abs(a - b) < 3:
         out = ["There is little between them."]
     elif re.search(r"\bbetter than\b", question, re.I):
-        out = [f"Yes, {asked['move']} is better." if a > b else f"No, {asked['move']} is worse."]
+        out = [f"Yes, {asked['move']} is better{whom}." if a > b else f"No, {asked['move']} is worse{whom}."]
     else:
-        out = [f"{(asked if a > b else other)['move']} is better."]
+        out = [f"{(asked if a > b else other)['move']} is better{whom}."]
     out += [_leaves(asked, other), asked["in_short"], other["in_short"]]
     better = [b for b in (asked.get("better"), other.get("better")) if isinstance(b, dict)]
     best = next((b for b in better if b["why"]), better[0] if better else None)
     if best and best["move"] not in (asked["move"], other["move"]):
-        out.append(best["in_short"].replace(" was better:", " was better than both:", 1))
+        out.append(best["in_short"].replace(" was better:", f" was better{whom} than both:", 1))
     return " ".join(part for part in out if part)
 
 

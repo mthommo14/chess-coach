@@ -216,6 +216,19 @@ def test_two_moves_are_compared():
     assert ready.answer("9.Bg5 or 9.Bh6?", [TAKEN | {"position": "another"}, TOLD]) is None
 
 
+def test_the_better_of_two_moves_of_the_other_side_is_better_for_them():
+    """The number after each is the player's, so without that word the lower one was called the better."""
+    theirs = [
+        told | {"by": "Black, the opponent", "who_is_better": f"You have {n}%, about level."}
+        for told, n in ((TOLD, 51), (TAKEN, 61))
+    ]
+    said = ready.answer("which is better, 9.Bg5 or 9.Bh6?", theirs)
+    assert said.startswith("9.Bg5 is better for them. You have 61% after 9.Bh6, and 51% after 9.Bg5. ")
+    assert said.endswith("9.c3 was better for them than both: it protects your pawn on d4.")
+    assert ready.answer("is 9.Bh6 better than 9.Bg5?", theirs).startswith("No, 9.Bh6 is worse for them. ")
+    assert ready.answer("is 9.Bg5 better than 9.Bh6?", theirs[::-1]).startswith("Yes, 9.Bg5 is better for them. ")
+
+
 def test_the_better_move_that_is_only_shown_on_the_board_is_not_compared():
     best = TOLD | {"move": "9.c3", "label": "Best", "answer": "9.c3 is the best move."}
     said = ready.answer("what should i have played", [TOLD, best])
