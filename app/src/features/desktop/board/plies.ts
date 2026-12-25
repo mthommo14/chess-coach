@@ -4,7 +4,7 @@ import type { GameReview } from '@/api/types';
 import { gradeOf, worthMarking, type Grade } from '../reviewModel';
 import { START_FEN, type Board, type Line } from '../store/model';
 import { isGame, owesMove } from '../store/play';
-import { brilliantAt } from '../store/subjects';
+import { brilliantAt, goodMoveAt } from '../store/subjects';
 import { chaptersOf } from './slots';
 
 export interface Ply {
@@ -28,8 +28,8 @@ export function pliesOf(line: Pick<Line, 'start' | 'moves'>, gradeAt: (index: nu
   });
 }
 
-/** What is known about how good each move of the line on show was. */
-export function gradesFor(board: Board, review: GameReview | null, labels: readonly (Grade | null)[] = []): (index: number) => Grade | null {
+/** What is known about how good each move of the line on show was. A good move of a puzzle that is not its answer has no grade. */
+export function gradesFor(board: Board, review: GameReview | null, labels: readonly (Grade | null)[] = []): (index: number) => Grade | 'good-move' | null {
   const { subject, trial, show } = board;
   if (show) return () => null;
   if (trial) return (index) => (index === trial.lead && trial.judged ? gradeOf(trial.judged) : null);
@@ -40,7 +40,8 @@ export function gradesFor(board: Board, review: GameReview | null, labels: reado
     };
   }
   const brilliant = brilliantAt(board);
-  return (index) => (index + 1 === brilliant ? 'brilliant' : (labels[index] ?? null));
+  const good = goodMoveAt(board);
+  return (index) => (index + 1 === brilliant ? 'brilliant' : index + 1 === good ? 'good-move' : (labels[index] ?? null));
 }
 
 const ON_ITS_WAY = 'The first move is on its way.';

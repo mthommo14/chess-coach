@@ -1,5 +1,5 @@
-import { newBoard, type Subject } from '../store/model';
-import { sentenceFor } from './plies';
+import { newBoard, START_FEN, type Subject } from '../store/model';
+import { gradesFor, sentenceFor } from './plies';
 
 const says = (subject: object) => sentenceFor(newBoard('b', subject as Subject));
 
@@ -23,4 +23,15 @@ describe('the sentence in place of the moves', () => {
     expect(says({ kind: 'note', answer: null, question: null, text: 'White is a pawn up.' })).toBe('White is a pawn up.');
     expect(says({ kind: 'note', answer: null, question: null, text: '' })).toBeNull();
   });
+});
+
+test('the good move of a puzzle that is not its answer has a mark in the list of moves, while the puzzle stands at it and after it has ended with it', () => {
+  const at = (phase: string) => {
+    const subject = { kind: 'puzzles', id: 's', session: { puzzle: { phase, puzzle: { solution: [] } } } } as unknown as Subject;
+    const marks = gradesFor(newBoard('b', subject, { line: { start: START_FEN, moves: Array(3).fill({ san: 'e4', uci: 'e2e4' }) as never[], cursor: 3 } }), null);
+    return [0, 1, 2].map(marks);
+  };
+  expect(at('choosing')).toEqual([null, null, 'good-move']);
+  expect(at('good')).toEqual([null, null, 'good-move']);
+  for (const phase of ['solving', 'weighing', 'refuted', 'solved']) expect(at(phase)).toEqual([null, null, null]);
 });

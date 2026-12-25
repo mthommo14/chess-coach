@@ -1,5 +1,6 @@
 import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 
+import { ICONS, type IconName } from '../icons';
 import { Graph, Tally } from './Slot';
 import type { TallyRow } from './slots';
 
@@ -45,6 +46,17 @@ test('each puzzle of a set says what it is and how it went, and the one on the b
   expect(page.box.querySelector('.count')?.textContent).toBe('Puzzle 4 of 5');
   expect(rows().map((one) => one.getAttribute('aria-label'))).toEqual(['Puzzle 1, rated 1450, solved first time', 'Puzzle 2, your game, not solved first time', 'Puzzle 3, rated 1520, skipped', 'Puzzle 4', 'Puzzle 5, rated 1600']);
   expect(rows().map((one) => one.getAttribute('aria-current'))).toEqual([null, null, null, 'true', null]);
+});
+
+test('one that ended with another good move has a sign of its own, and no tick', () => {
+  const rows = (['yes', 'good', 'no', 'skipped'] as const).map((went, index) => ({ number: index + 1, about: '1500', went, reached: true }));
+  page = draw(<Tally rows={rows} now={3} count="" onOpen={() => undefined} />);
+  const signOf = (row: Element) => {
+    const path = row.querySelector('svg path')?.getAttribute('d');
+    return path && (Object.keys(ICONS) as IconName[]).find((name) => ICONS[name].includes(path));
+  };
+  expect([...page.box.querySelectorAll('button')].map(signOf)).toEqual(['check', 'thumbs-up', 'x', undefined]);
+  expect(page.box.querySelectorAll('button')[1]!.getAttribute('aria-label')).toBe('Puzzle 2, rated 1500, ended with another good move');
 });
 
 test('beside the count stands what is to be said of the position', () => {

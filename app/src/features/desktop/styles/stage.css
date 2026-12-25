@@ -16,6 +16,7 @@
   /* A badge and a warning are the same deep colours in both themes, because the board hardly changes. */
   --deep-brilliant: #02717a;
   --deep-good: #27713d;
+  --deep-good-move: #47617a;
   --deep-book: #5a5a5a;
   --deep-inaccuracy: #88640d;
   --deep-mistake: #a7520e;
@@ -380,6 +381,9 @@
 .badge.good {
   background: var(--deep-good);
 }
+.badge.good-move {
+  background: var(--deep-good-move);
+}
 .badge.book {
   background: var(--deep-book);
 }
@@ -396,12 +400,8 @@
   width: 100%;
   fill: none;
   stroke: #fff;
-  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-.badge.book svg {
-  stroke-width: 1.4;
 }
 .badge text {
   font: 700 11px var(--font);

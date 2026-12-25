@@ -50,6 +50,8 @@ export function pillWords(board: Board, strip: Strip, controls: readonly Control
   if (live || !goesAlong(board, controls)) return says(strip.left, show || trial ? [] : saidInPuzzle(board));
   if (!move) return line.moves.length > 0 && (subject.kind === 'game' || subject.kind === 'ai' || subject.kind === 'puzzles') ? { kind: 'start' } : says(strip.left);
   const labels = (ai?.moves ?? []).map(({ label }): Grade | null => (label ? gradeOf({ label, mark: null }) : null));
-  const grade = gradesFor(board, review, labels)(line.cursor - 1);
+  const mark = gradesFor(board, review, labels)(line.cursor - 1);
+  // The good move of a puzzle is its last one, and there the words are those of the puzzle.
+  const grade = mark === 'good-move' ? null : mark;
   return { kind: 'move', number: nameAt(line, line.cursor)!.slice(0, -move.san.length), san: move.san, grade: grade && worthMarking(grade) ? grade : null, bad: grade !== null && isColoured(grade) };
 }

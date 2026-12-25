@@ -5,6 +5,7 @@ import type { AiGame, GameReview } from '@/api/types';
 
 import { setAppearance } from '../appearance';
 import { arrowShape } from '../board/arrows';
+import { ON_BADGE } from '../board/GradeMark';
 import { engine } from '../engine/engine';
 import { provide } from '../resource';
 import { go, lineFrom, shownFen } from '../store/line';
@@ -13,7 +14,7 @@ import { positionBoard } from '../store/play';
 import { aiBoard, gameBoard, setBoard } from '../store/subjects';
 import { pictureOf } from './picture';
 
-const PAINTS = ['--better', '--threat', '--look', '--deep-blunder', '--deep-good'];
+const PAINTS = ['--better', '--threat', '--look', '--deep-blunder', '--deep-good', '--deep-good-move'];
 
 /** What was painted on the last canvas: the paths with their colour, the words, and the discs with where they begin. */
 let painted: { readonly paths: [string, string][]; readonly words: string[]; readonly discs: string[]; readonly places: [number, number][] };
@@ -91,6 +92,16 @@ test('a game between AIs has the badge of the move on the board', async () => {
   expect(painted.words).toContain('??');
   await pictureOf(go(board, 2));
   expect(painted.discs).toEqual([]);
+});
+
+test('a good move of a puzzle has the thumb that it has on the board', async () => {
+  const puzzle = { id: 'p1', fen: START_FEN, orientation: 'white', lead_in: null, solution: [{ uci: 'd2d4', san: 'd4' }] };
+  const session = { set: { id: 's1', title: 'Mixed', puzzles: [puzzle] }, index: 0, progress: { results: {} }, puzzle: { puzzle, startFen: START_FEN, played: [], wrongMoves: [], phase: 'choosing', hintSquare: null } };
+  const board = setBoard('b', { id: 's1', title: 'Mixed', count: 1 } as never);
+  await pictureOf({ ...board, subject: { ...board.subject, session } as never, line: { ...LINE, moves: LINE.moves.slice(0, 1), cursor: 1 } });
+  expect(painted.discs).toContain('deep-good-move');
+  const thumb = ON_BADGE['good-move'];
+  expect(painted.paths).toContainEqual(['#fff', 'lines' in thumb ? thumb.lines : null]);
 });
 
 test('a badge in the corner of the board is whole', async () => {

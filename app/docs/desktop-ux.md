@@ -33,7 +33,7 @@ Where the code and this page disagree, one of them has a mistake.
 - Without the scoresheet the two sides stand at the board, with what they took and their clocks: in a column beside it where there is room, so that the board stays as large as it was, and over and under it elsewhere.
 - One that is pushed over the edge of the window, pulled very narrow, or put away with its button leaves a tongue there, and a press on that brings it back, or a hand that pulls it in.
   As long as a hand has it, it comes back with a hand that turns round.
-- For a set of puzzles the scoresheet has their list over the moves: the number, the rating, and a tick, a cross, "Good" for one that ended with another good move, or "Skipped".
+- For a set of puzzles the scoresheet has their list over the moves: the number, the rating, and a tick, a cross, a thumb up for one that ended with another good move, or "Skipped".
   A press opens one again, and those after the one where the player is now cannot be opened yet.
   Who has picked one of the set on the page of puzzles can open them all here too.
   The moves of the puzzle stand right under the list, which does not move while one is solved.
@@ -320,6 +320,8 @@ In a puzzle a move that is not the answer is no mistake as long as it keeps what
   Where the best one is a mate the words are "There is a mate.", and never which move it is.
   A move that is a little under what the player had is "Good enough" instead.
   Both buttons keep their words where there is little room, and everything else goes first (`CHOOSES` in `shell/pillFit.ts`).
+- A good move wears a thumb up: on the board, in the list of moves and in the list of the set, where it is also said.
+  The tick is of the answer alone, so the two are told apart by their shape as well (`goodMoveAt` in `store/subjects.ts`).
 - "Find the better one" takes the move back, and that is no mistake.
 - "Keep playing" ends the puzzle with the good move and goes on from there against Stockfish near the player's strength, on the same board and in the same thread.
   The set waits under the game (`after` in `store/model.ts`), so the thread keeps its name and "Next puzzle" is in the bar all the time.

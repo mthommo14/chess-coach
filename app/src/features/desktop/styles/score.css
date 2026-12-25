@@ -423,12 +423,16 @@
   stroke-width: 2.6;
   transform: scale(0);
 }
-.tally .icon:is(.yes, .no) {
+.tally .icon:is(.yes, .good, .no) {
   transform: none;
   transition: transform var(--pop-time) var(--pop) var(--mark-wait);
 }
 .tally .yes {
   color: var(--ok);
+}
+.tally .good {
+  color: var(--ink-2);
+  stroke-width: 2.2;
 }
 .tally .no {
   color: var(--red);

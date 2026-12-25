@@ -304,12 +304,12 @@ export function Boards({ label, boards, inOrder = false, onPoint }: { readonly l
   );
 }
 
-/** A good move that was not the answer has the tick without its green. */
+/** A good move that was not the answer has a thumb, as on the board, and no tick. */
 const CAME = { right: 'Right', good: 'A good move', wrong: 'Wrong' } as const;
 
 const Came = ({ how }: { readonly how: keyof typeof CAME }) => (
   <span className={`came ${how}`}>
-    <Icon name={how === 'wrong' ? 'x' : 'check'} size={14} />
+    <Icon name={how === 'wrong' ? 'x' : how === 'good' ? 'thumbs-up' : 'check'} size={14} />
     <span className="sr-only">{CAME[how]}</span>
   </span>
 );

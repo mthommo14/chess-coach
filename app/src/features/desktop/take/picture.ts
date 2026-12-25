@@ -184,7 +184,7 @@ export async function pictureOf(board: Board): Promise<Blob> {
     }
     if ('lines' in on) {
       pen.strokeStyle = '#fff';
-      pen.lineWidth = badge === 'book' ? 1.4 : 2;
+      pen.lineWidth = on.width;
       pen.lineCap = 'round';
       pen.lineJoin = 'round';
       pen.stroke(new Path2D(on.lines));

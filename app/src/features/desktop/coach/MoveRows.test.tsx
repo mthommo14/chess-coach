@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 
 import * as format from '../format';
+import { ICONS } from '../icons';
 import type { Grade } from '../reviewModel';
 import { extend } from '../store/line';
 import { START_FEN, type Line } from '../store/model';
@@ -154,6 +155,15 @@ test('a grade is said and marked', () => {
   expect(bad.querySelector('em')!.textContent).toBe('??');
   // The name of its grade brings its colour, which is the same on the board and on the graph.
   expect(bad.classList.contains('blunder')).toBe(true);
+});
+
+test('a good move of a puzzle has a sign that is read without its colour, and is said', () => {
+  const moves = GAME.moves.slice(0, 3);
+  page = draw(<MoveRows line={{ start: START_FEN, moves, cursor: 3 }} branch={null} gradeAt={(index) => (index === 2 ? 'good-move' : null)} tried={none} sentence={null} onGo={went} onTried={tried} />);
+  expect(current()).toBe('2. knight f3, good move');
+  const [move] = [...page.box.querySelectorAll('.ply em')].map((mark) => mark.closest('.ply')!);
+  expect(ICONS['thumbs-up']).toContain(move!.querySelector('em svg path')!.getAttribute('d'));
+  expect(move!.classList.contains('bad')).toBe(false);
 });
 
 test('a step draws the row that it leaves and the one that it comes to, and no other', () => {

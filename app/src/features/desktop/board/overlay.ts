@@ -6,7 +6,7 @@ import { gradeOf, isBad, isMarked, tellsBetter, worthMarking, type Grade } from 
 import { isAsked } from '../store/layers';
 import { moveName } from '../store/line';
 import type { Board } from '../store/model';
-import { brilliantAt, missOf, sessionOf } from '../store/subjects';
+import { brilliantAt, goodMoveAt, missOf, sessionOf } from '../store/subjects';
 import type { Marked } from './GradeMark';
 import { solvedOf } from './onShow';
 
@@ -92,11 +92,10 @@ function own(board: Board, { fen, review, label, miss }: Known): Overlay {
       const missed = now && aboutMiss(board, miss);
       if (missed) return missed;
       // The square is one of the question, and says nothing of a position before it.
-      const { phase, hintSquare } = subject.session?.puzzle ?? {};
-      const square = now && hintSquare;
+      const square = now && subject.session?.puzzle?.hintSquare;
       // The move that solved it. One that was shown or skipped has nothing to be proud of.
-      const solved = !now ? null : solvedOf(board) ? 'best' : phase === 'choosing' || phase === 'good' ? 'good' : null;
-      return { ...NOTHING, grade: line.cursor === brilliantAt(board) ? 'brilliant' : solved, squares: square ? [square] : [] };
+      const solved = now && solvedOf(board) ? 'best' : null;
+      return { ...NOTHING, grade: line.cursor === brilliantAt(board) ? 'brilliant' : line.cursor === goodMoveAt(board) ? 'good-move' : solved, squares: square ? [square] : [] };
     }
     case 'lesson': {
       const hint = subject.drill && drillHint(subject.drill);

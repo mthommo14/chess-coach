@@ -190,6 +190,12 @@ export function brilliantAt(board: Board): number | null {
   return board.line.moves[at]?.uci === state.puzzle.solution[0]?.uci ? at + 1 : null;
 }
 
+/** The same of a move that is good enough and not the answer, while the puzzle stands at it and once it has ended with it. */
+export function goodMoveAt({ subject, line }: Board): number | null {
+  const phase = subject.kind === 'puzzles' ? subject.session?.puzzle?.phase : undefined;
+  return phase === 'choosing' || phase === 'good' ? line.moves.length : null;
+}
+
 /** The puzzle on the board from its beginning. The first result stays the one that counts. */
 export function puzzleAgain(board: Board, now: number): Board {
   const session = sessionOf(board);

@@ -1,6 +1,7 @@
 import type { GameReview, WrongMoveAnswer } from '@/api/types';
 
 import { newBoard, START_FEN, type Board, type Subject } from '../store/model';
+import { BADGE, ON_BADGE } from './GradeMark';
 import { overlayOf, type Known } from './overlay';
 
 const known: Known = { fen: START_FEN, review: null, label: null, engine: [] };
@@ -104,9 +105,12 @@ describe('a try at a puzzle that was not the answer', () => {
     expect(overlayOf(puzzle('solving'), { ...known, miss }).arrows).toEqual([arrow('g2', 'g4'), { ...arrow('d7', 'd5'), tone: 'bad' }]);
     expect(overlayOf(puzzle('solving'), { ...known, miss: { ...miss, uci: 'a2a3' } }).arrows).toEqual([arrow('g2', 'g4'), reply]);
   });
-  test('a good one wears the mark of a good move', () => {
-    expect(overlayOf(puzzle('choosing', { wrongMoves: [] }), known)).toMatchObject({ grade: 'good', arrows: [] });
-    expect(overlayOf(puzzle('good', { wrongMoves: [] }), known).grade).toBe('good');
+  test('a good one wears a mark of its own, and not the one of the answer', () => {
+    expect(overlayOf(puzzle('choosing', { wrongMoves: [] }), known)).toMatchObject({ grade: 'good-move', arrows: [] });
+    expect(overlayOf(puzzle('good', { wrongMoves: [] }), known).grade).toBe('good-move');
+    // Not the badge of the move that solves it, in its shape or its colour.
+    expect(BADGE['good-move']).not.toBe(BADGE.best);
+    expect(ON_BADGE[BADGE['good-move']]).not.toEqual(ON_BADGE[BADGE.best]);
     expect(overlayOf(puzzle('weighing', { wrongMoves: [] }), known).grade).toBeNull();
   });
 });

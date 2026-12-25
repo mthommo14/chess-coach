@@ -4,6 +4,7 @@
 import { memo, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { sayMove } from '../format';
+import { Icon } from '../Icon';
 import { gradeName, GRADE_SYMBOL, isColoured, type Grade } from '../reviewModel';
 import { showInArea } from '../showInArea';
 import type { Line } from '../store/model';
@@ -25,7 +26,7 @@ function fade(root: HTMLElement) {
 }
 
 /** The grades of a row, as one word each, so that a row knows that nothing has changed. */
-type Graded = Grade | null;
+type Graded = Grade | 'good-move' | null;
 
 export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried }: {
   /** `point`: the move that the coach shows it for, by its place from 1. */
@@ -161,14 +162,16 @@ function Move({ cell, number = '', said = number && `${number} `, grade, on, sto
   readonly point?: boolean;
   readonly onPress: (ply: number) => void;
 }) {
-  const symbol = grade ? GRADE_SYMBOL[grade] : undefined;
+  const graded = grade === 'good-move' ? null : grade;
+  // The good move of a puzzle has the thumb that it has on the board and in the list of the set.
+  const symbol = grade === 'good-move' ? <Icon name="thumbs-up" size={14} /> : grade ? GRADE_SYMBOL[grade] : undefined;
   return (
     <>
       {number ? <span className="num" aria-hidden>{number}</span> : null}
       <button
         type="button"
-        className={`ply${symbol ? ` ${grade}` : ''}${on ? ' on' : ''}${grade && isColoured(grade) ? ' bad' : ''}${point ? ' point' : ''}`}
-        aria-label={`${said}${sayMove(cell.san)}${grade && symbol ? `, ${gradeName(grade).toLowerCase()}` : ''}${point ? ', the point of the line' : ''}`}
+        className={`ply${symbol ? ` ${grade}` : ''}${on ? ' on' : ''}${graded && isColoured(graded) ? ' bad' : ''}${point ? ' point' : ''}`}
+        aria-label={`${said}${sayMove(cell.san)}${symbol ? `, ${graded ? gradeName(graded).toLowerCase() : 'good move'}` : ''}${point ? ', the point of the line' : ''}`}
         aria-current={on || undefined}
         tabIndex={stop ? 0 : -1}
         onClick={() => onPress(cell.ply)}
