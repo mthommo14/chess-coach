@@ -3,7 +3,7 @@ import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import fixtures from '../../../../dev/fixtures/puzzles.json';
 
-import { FULL_DEPTH, type Analysis, type EngineState } from '../engine/engine';
+import { FULL_DEPTH, STEP_DEPTH, type Analysis, type EngineState } from '../engine/engine';
 import { chanceOf } from '../format';
 import { startTrial } from '../store/layers';
 import { step } from '../store/line';
@@ -36,10 +36,16 @@ test('the puzzle and the position before it are looked at while the player think
   expect(toWeigh(tried())).toEqual([AFTER, QUESTION, BEFORE]);
   expect(isWeighing(opened())).toBe(false);
   expect(isWeighing(tried())).toBe(true);
-  const asked = looksFor([{ board: opened(), review: null }], { engine: true, lines: 1 }).map(({ fen }) => fen);
-  expect(asked).toEqual(expect.arrayContaining([QUESTION, BEFORE]));
+  // A short look at each of them comes before a deep one at any.
+  const asked = (board: ReturnType<typeof opened>, engine: boolean) => {
+    const all = looksFor([{ board, review: null }], { engine, lines: 1 }).map(({ fen, depth }) => `${depth} ${fen}`);
+    return all.filter((one, at) => all.indexOf(one) === at);
+  };
+  const [short, deep] = [STEP_DEPTH, FULL_DEPTH].map((depth) => (fen: string) => `${depth} ${fen}`) as [(fen: string) => string, (fen: string) => string];
+  expect(asked(opened(), true)).toEqual([QUESTION, BEFORE].map(short).concat([QUESTION, BEFORE].map(deep)));
+  expect(asked(tried(), true)).toEqual([AFTER, QUESTION, BEFORE].map(short).concat([AFTER, QUESTION, BEFORE].map(deep)));
   // It is there for the rules, so also for who does not want to see what Stockfish thinks.
-  expect(looksFor([{ board: opened(), review: null }], { engine: false, lines: 1 }).map(({ fen }) => fen)).toEqual(expect.arrayContaining([QUESTION, BEFORE]));
+  expect(asked(opened(), false)).toEqual(asked(opened(), true));
 });
 
 test('nothing is looked at for a puzzle that is over, or whose answer is told', () => {
@@ -84,13 +90,18 @@ test('what comes of it: as good as the answer, good enough, or bad', () => {
   expect(settled(seen([BEFORE, 0], [QUESTION, 5], [AFTER, -2])).phase).toBe('refuted');
 });
 
-test('it waits until the move is seen to arrive, and then for as much as Stockfish can say, but not for long', () => {
+test('it waits until the move is seen to arrive, and then no longer than the answer can still change', () => {
   const all = seen([BEFORE, 0], [QUESTION, 5], [AFTER, 1]);
   expect(settled(all, 100).phase).toBe('weighing');
   expect(settled(all, 500).phase).toBe('choosing');
-  const half = seen([BEFORE, 0], [QUESTION, 5], [AFTER, 1, 13]);
-  expect(settled(half, 2000).phase).toBe('weighing');
-  expect(settled(half, 2500).phase).toBe('choosing');
+  // 59%, far from the 50% it was and from the 86% it could be.
+  expect(settled(seen([BEFORE, 0], [QUESTION, 5], [AFTER, 1, 14]), 500).phase).toBe('choosing');
+  expect(settled(seen([BEFORE, 0, 14], [QUESTION, 5, 14], [AFTER, -4, 14]), 500).phase).toBe('refuted');
+  // 46% is good and 43% is not, and that it is as good as the answer is only said for sure.
+  for (const [pawns, phase] of [[-0.4, 'choosing'], [-0.8, 'refuted'], [4.9, 'solved']] as const) {
+    const near = seen([BEFORE, 0], [QUESTION, 5], [AFTER, pawns, 14]);
+    expect([500, 2400, 2500].map((waited) => settled(near, waited).phase)).toEqual(['weighing', 'weighing', phase]);
+  }
   const little = seen([BEFORE, 0], [QUESTION, 5], [AFTER, 1, 10]);
   expect(settled(little, 7900).phase).toBe('weighing');
   expect(settled(little, 8000).phase).toBe('choosing');

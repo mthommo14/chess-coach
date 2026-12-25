@@ -156,11 +156,13 @@ function wantedOn({ board, review }: OnTable, { engine, lines }: Wish, most: num
     const looks = order.filter((index) => known[index] === null && !isOver(ahead[index]!)).map((index) => ({ fen: ahead[index]!, lines: 1, depth: STEP_DEPTH }));
     return { here: looks.slice(0, 1), around: looks.slice(1) };
   }
-  const around = [...coursePositions(board, most), ...toWeigh(board).map((one) => ({ fen: one, lines, depth: FULL_DEPTH }))];
+  // Of these there is a short look at each first, and the position on the board is one of them.
+  const weighed = toWeigh(board);
+  const around = [...coursePositions(board, most), ...[STEP_DEPTH, FULL_DEPTH].flatMap((depth) => weighed.map((one) => ({ fen: one, lines, depth })))];
   if (isOver(fen) || isEmpty(board) || !(engine || (isGame(board) && isAgainst(board)))) return { here: [], around };
   const stored = storedFor(board, review);
   if (stored && stored.line.length > 0 && lines === 1) return { here: [], around: [] };
-  return { here: [{ fen, lines, depth: FULL_DEPTH }], around, ended: wasPlayed(board) && line.cursor === line.moves.length };
+  return { here: [{ fen, lines, depth: weighed.includes(fen) ? STEP_DEPTH : FULL_DEPTH }], around, ended: wasPlayed(board) && line.cursor === line.moves.length };
 }
 
 /** Deals out so many places, one to each in turn for as long as they want one, so that what one does not need is for the others. */

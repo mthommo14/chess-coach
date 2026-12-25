@@ -1,9 +1,10 @@
 // What a move in a puzzle is worth that is not the answer, as the browser's Stockfish sees it. The puzzle and the position
-// before it are looked at while the player thinks, so that only their move is left. Pure.
+// before it are looked at while the player thinks, so that only their move is left, and a short look is enough where a
+// deeper one would come to the same. Pure.
 import { isFinished, playUci, type PuzzleState } from '@/features/puzzle/puzzleMachine';
-import type { Chances } from '@/features/puzzle/worth';
+import { worthOf, type Chances } from '@/features/puzzle/worth';
 
-import { analysisOf, FULL_DEPTH, type EngineState } from '../engine/engine';
+import { analysisOf, FULL_DEPTH, STEP_DEPTH, type EngineState } from '../engine/engine';
 import { chanceOf } from '../format';
 import { isOver } from '../store/line';
 import { START_FEN, turnOf, type Board } from '../store/model';
@@ -11,9 +12,10 @@ import { actOnPuzzle, sessionOf } from '../store/subjects';
 
 /** The move is seen to arrive before anything is said of it. */
 const LEAST_MS = 500;
-/** So long it waits for all that Stockfish can say. After that a shorter look is enough. */
+/** So long it waits for the whole look where the short one leaves a doubt. */
 const PATIENT_MS = 2500;
-const ENOUGH_DEPTH = 13;
+/** So far a short look can be off. */
+const OFF_BY = 5;
 /** After that only the answer counts. */
 const LONGEST_MS = 8000;
 
@@ -45,18 +47,26 @@ export function toldOf(board: Board, fen: string): number | null {
 interface Seen {
   /** White's score as the board tells it. */
   readonly cp: number;
+  /** How deep it was looked at, or for how deep a look its time was over. */
   readonly depth: number;
-  readonly finished: boolean;
   /** The best move from there. */
   readonly best: string | null;
 }
 
 function seenIn(engine: EngineState, fen: string, lines: number): Seen | null {
   // The move did not mate, or it would have been right, so the game is drawn.
-  if (isOver(fen)) return { cp: 0, depth: FULL_DEPTH, finished: true, best: null };
+  if (isOver(fen)) return { cp: 0, depth: FULL_DEPTH, best: null };
   const found = analysisOf(engine, fen, lines) ?? analysisOf(engine, fen);
   if (!found?.lines[0]) return null;
-  return { cp: fen === START_FEN ? 0 : found.cp, depth: found.depth, finished: found.finished >= FULL_DEPTH, best: found.lines[0].moves[0] ?? null };
+  return { cp: fen === START_FEN ? 0 : found.cp, depth: Math.max(found.depth, found.finished), best: found.lines[0].moves[0] ?? null };
+}
+
+/** Whether a deeper look would come to the same. That a move is as good as the answer is never said on a short one. */
+function isClear(chances: Chances, puzzle: PuzzleState['puzzle']): boolean {
+  const { after } = chances;
+  const worth = worthOf(chances, puzzle);
+  const others = after === 0 || after === 100 ? [] : [after - OFF_BY, after + OFF_BY].map((one) => Math.min(99, Math.max(1, one)));
+  return worth !== 'right' && others.every((one) => worthOf({ ...chances, after: one }, puzzle) === worth);
 }
 
 /** Whether a move on this board waits to be looked at. */
@@ -73,13 +83,14 @@ export function weigh(board: Board, engine: EngineState, lines: number, waited: 
   if (waited < LEAST_MS) return board;
   const { fen, startFen, other } = puzzle;
   const [after, best, before] = [fen, other!.fen, startFen].map((one) => seenIn(engine, one, lines)) as [Seen | null, Seen | null, Seen | null];
-  const enough = (one: Seen | null) => one !== null && (one.finished || (waited >= PATIENT_MS && one.depth >= ENOUGH_DEPTH));
+  const looked = (depth: number) => [after, best, before].every((one) => one !== null && one.depth >= depth);
   const late = waited >= LONGEST_MS;
-  if (!late && ![after, best, before].every(enough)) return board;
+  if (!late && !looked(STEP_DEPTH)) return board;
   if (!after || !best) return actOnPuzzle(board, { type: 'weighed', chances: null, now });
   const side = turnOf(other!.fen);
   const of = ({ cp }: Seen) => chanceOf(cp)[side];
   // Without the position before it, the puzzle itself is what the player had.
   const chances: Chances = { before: of(before ?? best), best: of(best), after: of(after) };
+  if (waited < PATIENT_MS && !looked(FULL_DEPTH) && !isClear(chances, puzzle.puzzle)) return board;
   return actOnPuzzle(board, { type: 'weighed', chances, reply: after.best, now });
 }
