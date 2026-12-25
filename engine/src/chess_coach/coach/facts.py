@@ -549,6 +549,7 @@ def reason(t: Told, voice: Voice) -> str:
 _VERB_OF = re.compile(r"\b(?:are|is|have)\b")
 _WAS = {"are": "were", "is": "was", "have": "had"}
 _STILL = {"are": "are still", "is": "is still", "have": "still have"}
+_WOULD = {"are": "would be", "is": "would be", "have": "would have"}
 
 
 def answer(t: Told, voice: Voice) -> str:
@@ -617,6 +618,16 @@ _STOOD = re.compile(r"\b(?:It|You|They|White|Black) (?:was|were|had) [^.]*(?:\.\
 def not_yet(said: str) -> str:
     """The answer about a move they have not played and only think of: what "was better" is better still."""
     return _STOOD.sub("Then ", said).replace(" was better: ", " is better: ")
+
+
+def supposed(said: str, stands: str) -> str:
+    """The answer about a move that a side could play if it were its turn now. How the game stands (`now`) is told as
+    what would be then: "you still have 40%" goes by a position in which nobody has moved, and not by the one that the
+    player sees."""
+    still = _VERB_OF.sub(lambda m: _STILL[m[0]], stands, count=1)
+    after = f"{stands[0].lower()}{stands[1:]}"
+    would = f"Then {_VERB_OF.sub(lambda m: _WOULD[m[0]], after)}"
+    return not_yet(said).replace(still, would).replace(f"Then {after}", would)
 
 
 def about_it(said: str, named: str) -> str:

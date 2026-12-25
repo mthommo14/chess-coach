@@ -144,7 +144,7 @@ def _answer(parsed: practice.BoardState, voice: facts.Voice, session_id: str | N
         best = explain._search(screen, explain.EXTEND_DEPTH)["pv"][0]
         turn = "It is your move" if screen.turn == voice.player else f"It is {practice.side(screen)}'s move"
         return [f"{turn}, and {numbered(screen.fen(), [best.uci()])} is the best one. If {voice.who(threat[0].turn)} "
-                f"could move now: {_explained(*threat, session_id)}"]  # fmt: skip
+                f"could move now: {_explained(*threat, session_id, supposed=True)}"]  # fmt: skip
     if parsed.arrows:
         return []
     if len(marks) > 2:
@@ -346,9 +346,13 @@ def _arrow(board: chess.Board, start: chess.Square, end: chess.Square, voice: fa
 
 
 def _checked(board: chess.Board, move: chess.Move, session_id: str | None, before: str = "") -> list[str]:
-    """Stockfish's check of a drawn move, in the words the coach gets for a move the player names."""
-    return [f"{before}Stockfish on {numbered(board.fen(), [move.uci()])}: {_explained(board, move, session_id)}"]
+    """Stockfish's check of a drawn move, in the words the coach gets for a move the player names. What it depends on
+    comes `before` it."""
+    said = _explained(board, move, session_id, supposed=bool(before))
+    return [f"{before}Stockfish on {numbered(board.fen(), [move.uci()])}: {said}"]
 
 
-def _explained(board: chess.Board, move: chess.Move, session_id: str | None) -> str:
-    return facts.not_yet(explain.explain_move({"fen": board.fen(), "move": move.uci()}, session_id)["answer"])
+def _explained(board: chess.Board, move: chess.Move, session_id: str | None, *, supposed: bool = False) -> str:
+    """`supposed` is for a move of the side that is not to move."""
+    told = explain.explain_move({"fen": board.fen(), "move": move.uci()}, session_id)
+    return facts.supposed(told["answer"], told["now"]) if supposed else facts.not_yet(told["answer"])

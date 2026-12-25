@@ -1,9 +1,11 @@
 """Arrows, squares and crosses the player draws, and the questions they ask with them."""
 
+import re
+
 import chess
 import pytest
 
-from chess_coach import state
+from chess_coach import level, state
 from chess_coach.coach import board, chat, drawn, engine, explain, facts, first, marked, plan, planned, ready, walks
 from chess_coach.coach.unsolved import TRY_IT
 from tests import world
@@ -272,6 +274,34 @@ def test_a_drawn_threat_has_its_answer_in_ready_words(built):
         "c6e5", fen="r1bqkbnr/pppp1ppp/2n5/4N3/4P3/8/PPPP1PPP/RNBQKB1R w KQkq - 0 3", message="What about this?"
     )
     assert said.startswith("It is your move, and 3.Nxc6 is the best one. If they could move now: 3...Nxe5 ")
+
+
+@pytest.mark.parametrize(
+    "plays, stands",
+    [("club", r" It wins a pawn\. Then you would have 4\d%, and they would be a little better, and at the end of the "
+              r"line you would be 1 point behind\."),
+     ("beginner", r" It wins a pawn\. Then they would be a little better, and at the end of the line you would be 1 "
+                  r"point behind\.")],
+)  # fmt: skip
+def test_how_it_stands_after_a_threat_is_told_as_what_would_be(built, plays, stands):
+    """The board says 52%, so "you still have 40%" read as a wrong number of it."""
+    level.say(plays)
+    said = answered("f6e4", fen=ITALIAN, message="What about this?")
+    assert re.search(rf"If they could move now: 4\.\.\.Nxe4 is their best move\.{stands}$", said), said
+    assert re.search(stands, told("f6e4", fen=ITALIAN))
+
+
+@pytest.mark.parametrize(
+    "answer, now, said",
+    [("3...h6 is fine. It is still about level.", "It is about level.", "3...h6 is fine. Then it would be about level."),
+     ("3...h6 loses. They had 60% and were a little better before it; now you have 62% and are a little better. 3...a6 "
+      "was better: they stay a little better.", "You have 62% and are a little better.",
+      "3...h6 loses. Then you would have 62% and would be a little better. 3...a6 is better: they stay a little "
+      "better."),
+     ("3...Qh4 is checkmate.", "They have mate, and they are winning.", "3...Qh4 is checkmate.")],
+)  # fmt: skip
+def test_a_supposed_move_is_told_as_what_would_be(answer, now, said):
+    assert facts.supposed(answer, now) == said
 
 
 @pytest.mark.parametrize(
