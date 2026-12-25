@@ -7,7 +7,9 @@ import {
   createPuzzleState,
   expectedMove,
   isFirstTry,
+  ledTo,
   ownOf,
+  playUci,
   puzzleReducer,
   restoreFinished,
   type PuzzleAction,
@@ -48,6 +50,19 @@ describe('puzzle state machine', () => {
     expect(intro.fen).toBe(FORK.fen_before_lead_in);
     const solving = puzzleReducer(intro, { type: 'lead_in_played', now: 1500 });
     expect(solving).toMatchObject({ phase: 'solving', fen: FORK.fen, lastMove: { from: 'd8', to: 'c8' }, startedAt: 1500 });
+  });
+
+  it('knows which move of the other side each question came from', () => {
+    const first = opened(FORK);
+    const lead = { lead_in: FORK.lead_in!.uci, fen_before_lead_in: FORK.fen_before_lead_in };
+    expect(ledTo(first, FORK.fen)).toEqual(lead);
+    // Also while a wrong move stands on the board, and for the question after their reply.
+    const refuted = run(first, [{ type: 'move', uci: 'd5f6', now: 2000, weigh: true }, { type: 'weighed', chances: { before: 90, best: 90, after: 20 }, now: 2100 }]);
+    expect(refuted.phase).toBe('refuted');
+    expect(ledTo(refuted, FORK.fen)).toEqual(lead);
+    const later = run(first, [{ type: 'move', uci: 'd5e7', now: 3000 }, { type: 'auto_move_played', now: 3400 }]);
+    expect(ledTo(later, later.fen)).toEqual({ lead_in: 'g8h8', fen_before_lead_in: playUci(FORK.fen, 'd5e7')!.fen });
+    expect(ledTo(opened(TWO_MATES), TWO_MATES.fen)).toBeNull();
   });
 
   it('plays a multi-move tactic: correct move, opponent reply, final move', () => {

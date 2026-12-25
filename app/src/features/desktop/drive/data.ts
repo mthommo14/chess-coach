@@ -2,6 +2,7 @@
 import { api } from '@/api/client';
 import type { Kept, LevelName, PlayerDetails, StockfishStep, Strength, WrongMove } from '@/api/types';
 import { settleAttempts } from '@/features/puzzle/attemptQueue';
+import { ledTo } from '@/features/puzzle/puzzleMachine';
 
 import { aheadOfGames } from '../games';
 import { setAtHand } from '../library/puzzles/words';
@@ -9,7 +10,7 @@ import { peek, prefetch, reload, useResource } from '../resource';
 import type { Board, LibraryView, Subject } from '../store/model';
 import { rowsOf } from '../store/names';
 import { failedOf, isGone } from '../store/status';
-import { missOf, setOf, wantsMore } from '../store/subjects';
+import { missOf, sessionOf, setOf, wantsMore } from '../store/subjects';
 import { activeThread, boardOf } from '../store/threads';
 import { waitingOf } from '../store/waiting';
 import { useWorkspace, workspace } from '../store/workspace';
@@ -56,7 +57,8 @@ export const missKey = ({ fen, uci }: Pick<WrongMove, 'fen' | 'uci'>) => `miss:$
 /** What is wrong with the last try at the puzzle on the board. */
 export function useMiss(board: Board) {
   const miss = missOf(board);
-  return useResource(miss && missKey(miss), () => api.wrongMove(miss?.fen ?? '', miss?.uci ?? ''));
+  const puzzle = sessionOf(board)?.puzzle;
+  return useResource(miss && missKey(miss), () => api.wrongMove(miss?.fen ?? '', miss?.uci ?? '', miss && puzzle ? ledTo(puzzle, miss.fen) : null));
 }
 
 /** The next puzzle of a practice without an end. The server chooses it by how the ones before it went, so those go first. */

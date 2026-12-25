@@ -149,13 +149,16 @@ describe('puzzles', () => {
   };
 
   test('a bad move says first what it did to the chance, and why as soon as the server has said it', () => {
-    const miss = { uci: 'd2d4', san: 'd4', comment: 'Lets them win a pawn.', line: [] } as unknown as WrongMoveAnswer;
+    // The server says what it comes to as well, from a search of its own, and one number is enough.
+    const miss = { uci: 'd2d4', san: 'd4', comment: 'Lets them win a pawn. Your win chance would be 22%.', why: 'Lets them win a pawn.', line: [] } as unknown as WrongMoveAnswer;
     const bad = other(24);
     expect(standsOf(bad, NOTHING)).toMatchObject({ parts: ['That takes you from 80% to 24%.'], tried: { puzzle: 'a', count: 1 } });
     expect(standsOf(bad, { ...NOTHING, miss })!.parts).toEqual(['That takes you from 80% to 24%. 1.d4 lets them win a pawn.']);
-    // The server says what it comes to as well, from a search of its own, and one number is enough.
-    const numbered = { ...miss, comment: `${miss.comment} Your win chance would be 22%.` };
-    expect(standsOf(bad, { ...NOTHING, miss: numbered })!.parts).toEqual(['That takes you from 80% to 24%. 1.d4 lets them win a pawn.']);
+    // Where there is no reason to give, how bad it is has been said with the chances.
+    const bare = { ...miss, comment: 'Turns a won game into a bad one. Your win chance would be 22%.', why: null };
+    expect(standsOf(bad, { ...NOTHING, miss: bare })!.parts).toEqual(['That takes you from 80% to 24%.']);
+    const left = { ...miss, comment: 'There was a piece to win. Your win chance would be 22%.', why: 'There was a piece to win.' };
+    expect(standsOf(bad, { ...NOTHING, miss: left })!.parts).toEqual(['That takes you from 80% to 24%. Instead of 1.d4 there was a piece to win.']);
     // And it is still there when the piece has gone back.
     expect(standsOf(actOnPuzzle(bad, { type: 'taken_back' }), { ...NOTHING, miss })!.parts).toEqual(['That takes you from 80% to 24%. 1.d4 lets them win a pawn.']);
   });
@@ -173,7 +176,7 @@ describe('puzzles', () => {
 
   test('somebody who is new to chess gets no number for a try, as from the server', () => {
     const fresh: Known = { ...NOTHING, level: 'new' };
-    const miss = { uci: 'd2d4', san: 'd4', comment: 'Lets them win a pawn.', line: [] } as unknown as WrongMoveAnswer;
+    const miss = { uci: 'd2d4', san: 'd4', comment: 'Lets them win a pawn.', why: 'Lets them win a pawn.', line: [] } as unknown as WrongMoveAnswer;
     expect(standsOf(other(71), fresh)!.parts).toEqual(['Good move. There is a better one.']);
     expect(words(toldOf(actOnPuzzle(other(71), { type: 'keep', now: 3 }), fresh)).at(-1)).toBe('Good move. There was a better one.');
     expect(standsOf(other(24), { ...fresh, miss })!.parts).toEqual(['That makes your position worse. 1.d4 lets them win a pawn.']);

@@ -335,6 +335,8 @@ In a puzzle a move that is not the answer is no mistake as long as it keeps what
 - A puzzle that ended with a good move is neither solved nor missed: it is not right the first time, it does not come back as one that went wrong, and the numbers of a set and of the player's progress say it by itself.
   That stays so when it is solved in a later try, and only the words beside the board are then those of the later one: "Yes.", and why the answer works (`wentOf` in `coach/told.ts`).
 - A bad move says "That takes you from 52% to 24%.", from what the bar said before it, and why.
+  Why is the reason for the fall, counted from before the other side's last move: "12...Kh8 leaves you a knight down." where a knight has just been taken.
+  Where the server has no reason to give (`why` of `POST /api/wrong-move`), the two numbers stand alone.
   Somebody who is new to chess reads no numbers in these sentences, as in those of the server.
   The reply that punishes it is an arrow, which stays with the player's own move until they try another, and "Show me why" plays it out.
   It is the first button also where the coach has offered a clue, with three at most (`withWhy` in `coach/offers.ts`).

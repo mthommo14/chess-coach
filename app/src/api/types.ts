@@ -741,8 +741,17 @@ export interface WrongMoveAnswer extends Move {
   readonly label: MoveLabel | null;
   readonly win_before: number;
   readonly win_after: number;
+  /** Why it is bad, or how bad where there is no reason to give, and what it comes to. */
   readonly comment: string;
+  /** The reason alone, for who has been told the chances already. */
+  readonly why: string | null;
   readonly line: readonly ToldMove[];
+}
+
+/** The other side's last move before a position, and the position it was played in: to take back is not the same as to take. */
+export interface LastMoveBefore {
+  readonly lead_in: string;
+  readonly fen_before_lead_in: string;
 }
 
 /** What a move's label does not say: it is still in the opening book, a sound move that offers material, or a mate missed or allowed in a game already won or lost. */

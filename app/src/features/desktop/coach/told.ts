@@ -311,9 +311,6 @@ export function standsOf(board: Board, known: Known): Told | null {
   }
 }
 
-/** The server's own number for a try. This browser's stands first, and two searches seldom agree to the percent. */
-const ITS_CHANCE = /\s*Your win chance would be \d+%\.$/;
-
 /**
  * What the last try at the puzzle did: a good one for as long as the player is asked how to go on, and a bad one for as long
  * as the puzzle waits for another. What Stockfish in the browser says of it is there first, and why comes from the server.
@@ -327,6 +324,8 @@ function aboutTry(board: Board, known: Known): Told | null {
   const row = (parts: readonly (string | null | undefined)[]): Told => ({ id: 'stands', spot: null, parts: [parts.filter(Boolean).join(' ')], tried });
   if (phase === 'choosing' && other?.chances) return { ...row([goodWords(other.chances, puzzle, { ...telling(known), over: false, later: ply > 0 })]), ended: fen };
   const last = missOf(board);
-  const why = last && miss?.uci === last.uci ? aboutMove(moveName(last.fen, last.san), last.chances ? miss.comment.replace(ITS_CHANCE, '') : miss.comment) : null;
+  // Who has been told what it did to the chance hears the reason after it, and nothing more where there is none.
+  const said = last && miss?.uci === last.uci ? (last.chances ? miss.why : miss.comment) : null;
+  const why = last && said && aboutMove(moveName(last.fen, last.san), said);
   return last && (last.chances || why) ? row([last.chances && badWords(last.chances, telling(known)), why]) : null;
 }

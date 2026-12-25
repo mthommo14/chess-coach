@@ -12,7 +12,7 @@
 // leaves the solver the choice to play on or to look for the better one, and a bad one is wrong.
 import { Chess } from 'chess.js';
 
-import type { AttemptRequest, AttemptResult, Move, MoveBy, Puzzle, WrongMove } from '@/api/types';
+import type { AttemptRequest, AttemptResult, LastMoveBefore, Move, MoveBy, Puzzle, WrongMove } from '@/api/types';
 import { fields, text } from '@/lib/check';
 
 import { worthOf, type Chances } from './worth';
@@ -149,6 +149,12 @@ export type Counted = Pick<PuzzleState, 'mistakes' | 'hints' | 'revealed' | 'goo
 
 /** A puzzle opened again keeps what already counted in it; the position starts afresh. */
 export const carryOn = (state: PuzzleState, { mistakes, hints, revealed, good, wrongMoves }: Counted): PuzzleState => ({ ...state, mistakes, hints, revealed, good, wrongMoves });
+
+/** How a position of the puzzle came about. Null for one that it begins with. */
+export function ledTo({ startFen, played }: Pick<PuzzleState, 'startFen' | 'played'>, fen: string): LastMoveBefore | null {
+  const at = played.findIndex((move) => move.fen === fen);
+  return at < 0 ? null : { lead_in: played[at]!.uci, fen_before_lead_in: played[at - 1]?.fen ?? startFen };
+}
 
 /** The move the solver is expected to play next, for hints and reveals. */
 export function expectedMove(state: PuzzleState): Move | null {
