@@ -338,6 +338,8 @@ def test_nothing_is_checked_while_there_is_a_move_to_find(built):
             assert shown(**drawing, **changes, message="What about this?") == []
             assert answered(**drawing, **changes) == drawn._TRY_MARKS
         assert answered("h5f7", **changes) == answered("h5e5", "e5c7", **changes) == TRY_IT
+        assert answered("h5f7", **changes, message="Does this win something, or is there a better one?") == TRY_IT
+        assert answered("h5f7", **changes, message="Give me a clue") == ""
         text = told("h5e5", "e5c7", **changes)
         assert "one plan" in text and "Stockfish has played" not in text
         assert shown("h5e5", "e5c7", **changes) == []

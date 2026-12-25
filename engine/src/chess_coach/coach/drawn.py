@@ -53,6 +53,11 @@ _PLAINLY = re.compile(
     rf"|(?:does|would|will|can) {_IT}{_KIND} work|(?:{_IT}|here){_KIND}|why not(?: {_IT})?{_KIND}"
     r"|(?:a )?good (?:plan|idea|move))(?:\W+(?:then|here|now|instead|coach))*\W*", re.I
 )  # fmt: skip
+# Asks of a move they have to find whether it is the one, in whatever words.
+_IS_IT_RIGHT = re.compile(
+    r"\b(?:is|was|does|would|will|can|could|should|did) (?:this|that|it|these|those|i|my|the)\b"
+    r"|\b(?:better|best|right|correct|wrong|good|win(?:s|ning)?|works?|close)\b", re.I
+)  # fmt: skip
 _TRY_MARKS = (
     "While you are solving I say nothing about what goes on there. Try your idea on the board, or ask me for a clue."
 )
@@ -106,19 +111,23 @@ def describe(parsed: practice.BoardState, voice: facts.Voice, session_id: str | 
     unsolved = practice.unsolved_of(session_id)
     if kept or (unsolved and unsolved.told_by(found)):  # the puzzle may wait beneath the board they drew on
         return [*out, "There is a move to find here, so nothing was checked for what they drew. Ask the player to try "
-                      "it on the board. Do not say whether it is right, and nothing about what could be taken, "
-                      "attacked or won there."]  # fmt: skip
+                      "it on the board. Do not say whether it is right or whether it is the right piece, not in a clue "
+                      "either, and nothing about what could be taken, attacked or won there."]  # fmt: skip
     return [*out, *found]
 
 
 def answer(message: str, parsed: practice.BoardState, session_id: str | None) -> str:
     """The whole answer in ready words, for a model that would add a wrong reason of its own (`ready.py`). Empty when
     they ask for more than what to think of it, and for a single move, which `ready.py` answers itself."""
-    if not (parsed.arrows or parsed.squares or parsed.crosses) or not _PLAINLY.fullmatch(message):
+    if not (parsed.arrows or parsed.squares or parsed.crosses):
         return ""
-    unsolved = practice.unsolved_of(session_id)
+    plainly, unsolved = _PLAINLY.fullmatch(message), practice.unsolved_of(session_id)
     if practice.asks_for_a_move(parsed) or practice.is_solving(session_id, parsed.screen):
+        if not plainly and not (meant(message, parsed) and _IS_IT_RIGHT.search(message)):
+            return ""
         return TRY_IT if parsed.arrows else _TRY_MARKS
+    if not plainly:
+        return ""
     voice = facts.Voice(practice.player_side(session_id), by_number=level.reads_numbers())
     said = " ".join(_safely(partial(_answer, parsed, voice, session_id)))
     return TRY_IT if unsolved and unsolved.told_by(said) else said
