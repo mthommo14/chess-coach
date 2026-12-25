@@ -23,6 +23,7 @@ export interface Ways {
   readonly keys: () => void;
   readonly theme: (theme: Scheme) => void;
   readonly sounds: (on: boolean) => void;
+  readonly engine: (on: boolean) => void;
   /** Puzzles of one theme. */
   readonly practise: (theme: string) => void;
   readonly visit: (view: LibraryView, at?: string) => void;
@@ -88,6 +89,8 @@ export function lead(goal: Exclude<Goal, { readonly do: 'teach' }>, ways: Ways):
       return ways.theme(goal.theme);
     case 'sounds':
       return ways.sounds(goal.on);
+    case 'engine':
+      return ways.engine(goal.on);
     case 'practise':
       return ways.practise(goal.theme);
     case 'visit':

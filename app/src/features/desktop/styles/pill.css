@@ -224,7 +224,7 @@
 .pill[data-gives~='turn'] .flips,
 .pill[data-gives~='ask'] .to-ask,
 .pill[data-gives~='middle'] .mid > :not(.told, .of-said, .main),
-.pill[data-gives~='others'] .ends > :not(.main, .ink, .pencil, .flips, .to-board, .to-ask),
+.pill[data-gives~='others'] .ends > :not(.main, .ink, .pencil, .rubs, .flips, .to-board, .to-ask),
 .pill[data-gives~='lines'] :is(.told.move, .unsaid),
 .pill[data-gives~='key'] :is(.btn.ink > .icon, .btn > kbd),
 .pill[data-gives~='words'] .btn:not(.ink) > .icon:first-child ~ :not(.icon) {

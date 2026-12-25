@@ -19,6 +19,11 @@ A test on each side holds its own values against it (`engine/tests/test_about_th
   The app shows them in the `time_zone` of the player it is about (`players` in `GET /api/health`), which is Perth's (AWST) unless set.
 - Moves are always given as `{ "uci": "e2e4", "san": "e4" }`.
   UCI promotion moves carry the piece letter, for example `e7e8q`.
+- What Stockfish thinks of a position is given in centipawns and from White's side (`eval_cp`), and a mate as 10000 less the distance: `9998` is mate in 2 for White.
+  Nobody has to read it like that: the app and the coach say it as a chance to win in percent, and always whose it is ("62% for White", "you have 62%").
+  White's is `100 / (1 + exp(-0.00368208 * eval_cp))`, rounded, and Black's is the rest of 100.
+  Only a mate is 100 and 0, everything else stays between 1 and 99, and a game begins at 50 and 50 whatever the first move is worth.
+  The formula comes from games of strong players on Lichess, and half of the draws count for each side.
 - Every answer, except one to a request that broke the server (`500`), has the header `X-Chess-Build`, a short text that changes when the server's code or the page it serves does, and `GET /api/health` has the same in `build`.
   The app remembers the first one it gets after the page was loaded, and compares it with that of every later answer, whatever the status.
   When it is another one, the app says once "ChessBrain was updated" and offers to load the page again, because from then on the page and the server may mean different things.
@@ -195,6 +200,7 @@ A `Player` plus:
   "orientation": "white",
   "lead_in": { "uci": "h6g7", "san": "Bg7" },
   "fen_before_lead_in": "r1bq1rk1/pp2pp1p/2np1npb/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R b KQ - 0 8",
+  "game_so_far": { "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "moves": ["e2e4", "c7c5", "..."] },
   "solution": [
     { "uci": "d4c6", "san": "Nxc6" },
     { "uci": "b7c6", "san": "bxc6" },
@@ -241,6 +247,11 @@ Field rules:
 - `lead_in` is the move that produced `fen`, and `fen_before_lead_in` is the position before it.
   The app animates the lead-in so the solver sees what just happened.
   Both are `null` when unknown.
+- `game_so_far` is how that position came about: the moves of the player's own game from its first one up to `fen_before_lead_in`, in UCI.
+  The app lets the solver step back through them.
+  What was played afterwards is not in it, because that can be the answer.
+  It is `null` for a library puzzle, and for one whose game is not known from its first move to that very position.
+  Only `GET /api/puzzle-sets/{id}` and `POST /api/puzzle-sets/{id}/more` give it.
 - `acceptable` lists every accepted first move for `safe_move` puzzles as `{ "uci", "san", "win" }`, where `win` is the mover's win chance from 0 to 100 after that move at depth 18.
   A move is accepted when the engine puts it within 5 points of win chance of the best; `engine/README.md` gives the full rule.
   It is sorted best first and is empty for `tactic`.
@@ -359,6 +370,7 @@ A brilliant move from one of the player's own games: one that they played, or on
   "mine": 4,
   "attempted": 3,
   "solved_first_try": 2,
+  "good": 1,
   "first_fen": "3r2k1/rb3p2/p3p1p1/1p2P2q/1P4N1/P2B1P1Q/7P/3R1K2 w - - 1 35",
   "orientation": "white",
   "endless": false
@@ -370,7 +382,9 @@ A brilliant move from one of the player's own games: one that they played, or on
 - `attempted` is how many of the set's puzzles have at least one recorded attempt in the set, so it never exceeds `count`.
 - `first_fen` and `orientation` are those of the set's first puzzle, for a small board beside it, and `null` for a set without puzzles.
 - `solved_first_try` is how many of the set's puzzles were solved first try on their first recorded attempt in the set.
-- Playing a set again records more attempts but changes neither number; the app tracks a replay on the device.
+- `good` is how many of them ended with a good move that is not the answer on their first recorded attempt in the set.
+  They are neither right nor wrong, and the app says so where it counts the set.
+- Playing a set again records more attempts but changes none of these numbers; the app tracks a replay on the device.
 
 ### PuzzleSet
 
@@ -601,7 +615,7 @@ The Practice board as the app sends it with a chat message.
     { "uci": "d4c6", "san": "Nxc6", "by": "puzzle" }
   ],
   "fen": "r1bq1rk1/pp2ppbp/2Np1np1/8/4P3/2N1BP2/PPPQ2PP/R3KB1R b KQ - 0 9",
-  "drawn": { "arrows": [{ "from": "b7", "to": "c6" }], "squares": ["d5"] },
+  "drawn": { "arrows": [{ "from": "b7", "to": "c6" }], "squares": ["d5"], "crosses": [] },
   "answer": null
 }
 ```
@@ -610,10 +624,14 @@ The Practice board as the app sends it with a chat message.
 - `event_id` is the id of the coach's `BoardEvent` for `position`, `line` and `find_move`, and `null` otherwise.
 - `puzzle` is filled for `puzzle` and `null` otherwise.
   `index` is the puzzle's place in the set from 0, and `puzzle_id` is `null` once the set is finished and its summary shows.
-  `status` is `solving`, `solved`, `failed` (the solution was shown), `skipped` or `summary`.
+  `status` is `solving`, `solved`, `good` (a good move that is not the answer ended it), `failed` (the solution was shown), `skipped` or `summary`.
+  It stays `solving` while the player is asked whether to keep playing from a good move or to look for the better one, and that move is then the last of `moves`.
   While it is `solving`, the coach is not told the solution, its tools keep the move back, and an answer that names it is cut off there and gives a clue instead.
   "Show me the answer" is answered by the app itself, with the move on the board.
   `wrong_moves` are the moves he tried that were not the answer, in order, each with the position he tried it in; they never stay on the board.
+  `good_move` is the move, in the same form, that the app has called a good one with a better one to find, while it asks how to go on and once he looks for the better one.
+  The coach then says no less of that move than the app did, and still does not name the better one.
+  It is `null` or left out when there is none, and an older server ignores it.
   `said` are the remarks the coach made by itself during this puzzle (`POST /api/watch`), so that it knows what it said; it may be left out.
 - `walk` is `{ "id": "walk_01JFZ3M0XK" }` while a step of a lesson on the board is on show or waits under something else, whatever the `mode`, and `null` or missing otherwise.
   The coach then knows the step, and "next", "go back", "pause", "why?" and "carry on" mean the lesson.
@@ -630,20 +648,32 @@ The Practice board as the app sends it with a chat message.
   The coach can read a lesson's lines, so in `learn` the line's own moves count as seen and only the moves he plays off the line are sent.
   It is empty when nothing was played.
   A question about a game played on against Stockfish carries that whole game, on a `free` board: `start_fen` is where it started and `moves` are all its moves by `me` and `engine`, so the coach can say which of the player's moves cost the most.
+  A game that goes on from a puzzle's good move starts after that move, which the app has judged already, unless the player has stepped back to before it.
+  A question asked while the player looks back from a puzzle into the game it is from carries that game from its first move, by `puzzle`, and after it what was played in the puzzle.
+  With the question on the board the moves before the puzzle are left out.
 - A game on the board belongs to the board.
   A move typed there ("Nf3", "knight to f3") is played on the board by the app, or refused by it with the reason, and is never sent as a message: the coach in the app has no way to play a move for the player, so there is never a second game.
 - When the coach puts one of the open puzzle's own positions on the board before it is solved, the app keeps the puzzle where it was and offers the way back to it.
   `revealed` becomes true only when a line plays a move the player has still to find.
 - `fen` is the position on screen, which is not the end of `moves` when he has stepped back.
-- `drawn` is what the player has drawn on the position on screen (`fen`): arrows and marked squares, each list in the order they were drawn.
-  It is `null` or missing when nothing is drawn, and either list may be left out.
+- `drawn` is what the player has drawn on the position on screen (`fen`): arrows, marked squares, and squares crossed out in red, each list in the order they were drawn.
+  Several arrows are a plan in that order, and a cross asks what happens if the piece there goes.
+  It is `null` or missing when nothing is drawn, each list may be left out, and each has at most 20 entries, the newest.
   It holds only the player's own marks, never those of the coach, a lesson or the engine.
   At most 20 arrows and 20 squares are taken; when there are more, the app sends the newest.
   A square that does not exist, or an arrow from a square to itself, gets `400`.
   An arrow need not be a legal move: the coach is told which move it would be, or what it points from and to when it is none.
-  "This", "here" and "why not this?" then mean the drawing, the newest arrow first.
-  Stockfish checks the newest two arrows that are legal moves before the coach answers, as it does for a move the player names.
-  Where the player has a move to find (a puzzle, a `find_move`, a question in a lesson), an arrow is not checked, because that could give the move away: the coach asks them to try it on the board.
+  "This", "here" and "why not this?" then mean the drawing.
+  One arrow is a move that Stockfish checks before the coach answers, as it does for a move the player names.
+  An arrow for the side that is not to move is told as what it threatens, and one of the player's own while the other side is to move as their next move after the best reply.
+  Several arrows are played out as one plan: Stockfish gives the best reply between two moves of the same side, and the plan ends after four drawn moves, with the first mistake, or where an arrow can no longer be played.
+  Several arrows from the same piece ask which of those moves is better.
+  A marked square is told with who attacks and guards it and what is weak there, and a crossed out piece with what falls once it is gone and the best move that takes, attacks or trades it.
+  A question about the drawing is shown on the board before the coach says a word: the plan as a line, a single move with what follows it, and marked squares with what looks at them as arrows.
+  With an OpenRouter model, a question that asks only what to think of the drawing, such as "what about this square?", is answered by the server in ready words.
+  Where the player has a move to find (a puzzle, a `find_move`, a question in a lesson), nothing is checked, because that could give the move away: the coach is told only what was drawn, and asks them to try it on the board.
+  A puzzle takes no move while `fen` is one of the positions before the end of `moves`, or while the app asks how to go on after a `good_move`: the coach then tells them to go back to the puzzle, or to choose first.
+  Nothing is checked either for a player who says that they are in a game somewhere else at that moment.
 - `orientation` is the player's own side: their colour in a game or against Stockfish, the side to solve for in a puzzle, the lesson's side, and `white` when nothing says otherwise.
   It is not the flipped view, because the coach reads it as who "you" is.
 - `answer` is `null` except on a turn the app starts by itself when he plays a move for a `find_move` event: `{ "event_id", "uci", "san" }`.
@@ -1608,7 +1638,10 @@ Records one finished attempt at one puzzle.
 - `id` is chosen by the app, one for each attempt, up to 120 characters.
   An attempt sent again under the same `id` gets the same answer and is kept once, so the app can safely repeat one whose answer got lost.
   It may be left out or `null`, and then every request counts.
-- `result` is `solved`, `failed` (the solution was revealed), or `skipped`.
+- `result` is `solved`, `good`, `failed` (the solution was revealed), or `skipped`.
+  `good` is for a puzzle that the player ended with a move that is not the answer and still holds or improves their chances.
+  It counts as done and is never a failure: it does not come back like a puzzle that went wrong, it is not right the first time, and the rates leave it out.
+  It is stored as `skipped` with `good` set to 1, so that a version from before there was such a result passes over it.
 - `first_try` is true only when the puzzle was solved with no wrong move, no hint, and no reveal.
 - `set_id` may be `null` for a puzzle played outside a set.
 - `ms` is the time from the first position to the end, at most 86,400,000 (a day): the app sends that for a puzzle that stood on the board for longer, and more gets `400` with `bad_request`.
@@ -1898,6 +1931,8 @@ Body: `{ "ply": 48, "move": "h4g5" }`, where `move` is UCI or SAN and is played 
 
 What a wrong answer to a puzzle runs into, for a player who is still looking for the right one.
 Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3", "move": "h5e5" }`, where `fen` is the position the move was played in and `move` is UCI or SAN.
+`lead_in` (UCI) and `fen_before_lead_in` are optional and go together, as in `POST /api/brilliant/why`: the other side's last move, and the position before it.
+Send them whenever they are known, because a piece that was just taken and not taken back is only counted with them.
 
 ```json
 {
@@ -1908,6 +1943,7 @@ Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3
   "win_before": 46.8,
   "win_after": 5.2,
   "comment": "Lets them win a queen for a pawn: the knight on c6 guarded e5. Your win chance would be 5%.",
+  "why": "Lets them win a queen for a pawn: the knight on c6 guarded e5.",
   "line": [
     { "uci": "h5e5", "san": "Qxe5+", "says": "Your queen takes their pawn on e5, with check.", "attacks": [] },
     { "uci": "c6e5", "san": "Nxe5", "says": "They get a queen for their pawn.", "attacks": [] }
@@ -1916,8 +1952,19 @@ Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3
 ```
 
 - When there was a mate in five moves or less, `comment` says that first: "That takes a bishop. There was checkmate."
-- Nothing else in `comment` is about Stockfish's choice, and nothing names it: it says what the wrong move allows and what that leaves, and `line` stops before the player would play that choice a move later.
+- `why` is the reason for the fall alone, for an app that says the two chances itself, and `null` when there is none to give.
+  Then `comment` only says how bad the move is ("Turns a good game into a bad one.").
+- The reason is what weighs more: what the wrong move loses or allows, or what it leaves undone.
+  - "Lets them win a rook, starting with 13.Nxe4."
+  - "Leaves you a knight and a pawn down.", when their last move took something that the right move wins back.
+    It counts everything on the board at the end of the damage.
+    "Does not get your queen back." says it where such a count would tell of more than that piece.
+  - "Lets their bishop get away.", when more than one move could take such a piece, and otherwise "There was a piece to win." or "a pawn", "material" and "more".
+  - A pawn or two are no reason for a fall that is too large for them, unless there are few pieces left.
+  - Behind a fall of 20 points or more, what the reply attacks is a reason only when it threatens mate or attacks two pieces.
+- Nothing names Stockfish's choice, its square or its piece, and `line` stops before the player would play that choice a move later.
 - `line` starts with the move itself, from the position in the request, and goes on until the damage is done: to the mate when it is five moves away or less, to the last capture that matters, or only to the reply when nothing is lost at once.
+  Where the reason is what the move leaves undone, it is still the best that the other side has.
 - `fen` is the position after the move, `says` and `attacks` mean what they do on a `ReviewMove`, and the win chances are those of the side that moved.
 - `label` is `Inaccuracy`, `Mistake` or `Blunder`, and `null` for a move that is sound but is not the answer.
   A puzzle is checked with another search than this one, so close to its limit it can refuse a move that this one likes, and nothing that was refused is called good.
@@ -1925,7 +1972,7 @@ Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3
 - A position in one of the analysed games is answered from there, and any other is searched to depth 18, which takes a few seconds.
   With few pieces left it is depth 22, or 26 with pawns only, and always a new search.
   Each of the two searches, before the move and after it, stops after 2.5 seconds at the latest.
-- `comment` ends with what it comes to: a win chance, or the score in pawns for a player of the level `strong` or `master`, and no number for one of the level `new`.
+- `comment` ends with what it comes to, the player's win chance, and with no number for a player of the level `new`.
 - An illegal move or position, or one where the game is over, gets `400` with `bad_request`.
 
 ### GET /api/jobs
@@ -1975,6 +2022,7 @@ Request, every field optional:
 - A set goes from easier to harder, does not ask for the same idea twice in a row when it can help it, and leaves out the library puzzles the player has tried before.
 - A puzzle that went wrong comes back: it is due 2 days later, and then 7 and 21 days after each time it is solved first try.
   After the third time it is done with, and a wrong answer on the way starts it over.
+  A good move that is not the answer is not wrong; on a puzzle that was due it means the same wait again.
   Up to one in five puzzles of a set are due ones that fit what was asked for, and the `rationale` says how many.
 - A set can hold fewer puzzles than asked for when fewer fit; when none fit the answer is `400`.
 - `{ "game_id": "143211223344", "ply": 13 }` instead makes a set of the puzzles from that one move, and without `ply` of the puzzles from the whole game, or returns the one made before.
@@ -1990,6 +2038,7 @@ Request: `{ "have": 5 }`, how many of its puzzles the app has.
 Returns `{ "puzzles": [Puzzle] }` with those after them, and adds one to the set first when there are none.
 
 - Post the attempt at the last puzzle before asking, because the next one is chosen by how the ones before it went: 40 rating points harder after one that was solved at the first try, and 100 easier after one that went wrong.
+  After a good move that is not the answer it is as hard as the last one.
 - Every fifth puzzle is one that is due to come back, when there is one, and with the source `mix` every third is from the player's own games.
 - Asking twice for the same puzzle returns the same one, so two windows stay together.
 - A set that is not endless gets `404` with `not_found`, and `400` means that there is no other puzzle like that.
@@ -2060,9 +2109,9 @@ What the Brilliant section shows.
   Start a set with `POST /api/training-sets` and `{ "brilliant": "queen", "level": "club" }`.
 - `level` is the one to choose first for this player.
 - `today` is the brilliant move of the day at the player's level, in their time zone: a `Start`, as in `GET /api/training-starts`.
-  `set_id` is its set once it was started, and `result` is `solved`, `failed`, `skipped` or `null`, from their first try at it.
+  `set_id` is its set once it was started, and `result` is `solved`, `good`, `failed`, `skipped` or `null`, from their first try at it.
   It is `null` when the puzzle library is not installed.
-- `tried` and `solved_first_try` count the puzzles with a brilliant answer that the player has tried, each once, by the first try.
+- `tried` and `solved_first_try` count the puzzles with a brilliant answer that the player has tried, each once, by the first try, without those that ended with another good move.
 - `mine` has the newest 12 of each kind from the player's analysed games: `found` are brilliant moves they played, and `missed` ones they could have played.
   `to_solve` is what a set with `{ "brilliant": "any", "source": "mine", "count": 10 }` would have now: how many puzzles, and the one it begins with, or 0 and `null`.
   Not every missed move is a puzzle, and those that were solved are not asked again, so it is often less than `missed.count`.
@@ -2178,6 +2227,7 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
     "tried": 64,
     "first_try": 38,
     "rate": 0.59,
+    "good": 3,
     "enough": 10,
     "themes": [{ "theme": "fork", "title": "Fork", "tried": 12, "first_try": 5, "rate": 0.42 }]
   },
@@ -2202,6 +2252,7 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
   They count every game of the `time_class`, analysed or not, and `name` is `null` where the opening book has none.
 - `lost_in` says in which part of the game the analysed games that were lost were decided, by the move that turned them, and `newest` is that move in the newest of them.
 - `puzzles` counts each puzzle once, by its first attempt; skipped ones are left out.
+  `good` counts those that ended with a good move which is not the answer, and they are in none of the other numbers.
   `rate` is `null` below `enough` puzzles, for all of them and for each theme, and the app then shows the count alone.
   `themes` has the ones tried most, at most 12, and leaves out those that only say how long a puzzle is, how much the answer wins or where it comes from.
 - `lessons` is about the lines of the opening lessons.

@@ -62,7 +62,8 @@ describe('after a reload', () => {
     const puzzle = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!;
     const set = { id: 's1', title: '', count: 1, attempted: 0, puzzles: [puzzle] } as unknown as PuzzleSet;
     const opened = actOnPuzzle(setLoaded(setBoard('p', 's1'), set, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
-    const tried = move(opened, 'd5c7', 0);
+    const looked = actOnPuzzle(move(opened, 'd5c7', 0), { type: 'weighed', chances: { before: 50, best: 85, after: 20 }, now: 0 });
+    const tried = actOnPuzzle(looked, { type: 'taken_back' });
     // What counts against it is kept with the results of the set.
     const half = setLoaded(boardAgain(tried), set, sessionOf(tried)!.progress, 0);
     expect(half.line.moves).toEqual([]);
@@ -116,10 +117,10 @@ test('what a thread can hold has a number', () => {
   const { boards, ...thread } = written(keptThread(readThread({ ...keptThread(holding(game())), boards: all })!.thread)) as Record<string, unknown> & { boards: readonly { subject: { kind: string } }[] };
   const names = (one: object) => Object.keys(one).toSorted().join(' ');
   expect([FORMAT, names(thread), ...new Set(boards.map(names)), ...boards.map(({ subject }) => `${subject.kind}: ${names(subject)}`)]).toEqual([
-    2,
+    3,
     'acted active asked carried changed choices color cut draft error hangs id items name pair session turns unread unshared used version watch',
     'clue drawn id line name opponent orientation retry revealed runs show side subject trial',
-    'play: clock game goal kind label pasted people resigned takenTo warned warning',
+    'play: after clock game goal kind label pasted people resigned takenTo warned warning',
     'game: endedAt id kind moments opponent outcome players ready toSee',
     'puzzles: count done id kind resume session title waits',
     'lesson: branch count done drill id kind name',

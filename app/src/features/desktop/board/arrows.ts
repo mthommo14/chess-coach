@@ -61,3 +61,13 @@ export function arrowShape(from: string, to: string, orientation: Color): ArrowS
     barbs: path([corners[0], tip, corners[1]]),
   };
 }
+
+/** How far a cross goes from the middle of its square. */
+const CROSS = 0.3;
+
+/** The two lines over a square whose piece is to go. */
+export function crossShape(square: string, orientation: Color): string {
+  const { x, y } = centre(square, orientation);
+  const [left, right, top, bottom] = [x - CROSS, x + CROSS, y - CROSS, y + CROSS];
+  return path([{ x: left, y: top }, { x: right, y: bottom }]) + path([{ x: right, y: top }, { x: left, y: bottom }]);
+}

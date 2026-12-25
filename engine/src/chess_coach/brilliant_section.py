@@ -42,13 +42,14 @@ def section() -> dict:
 
 
 def _tried() -> tuple[int, int]:
-    """How many puzzles with a brilliant answer the player has tried, and solved the first time they saw them."""
+    """How many puzzles with a brilliant answer the player has tried, and solved the first time they saw them. One that
+    ended with another good move was neither right nor wrong."""
     first: dict[str, dict] = {}
     for one in state.attempts():
         if one["result"] != "skipped":
             first.setdefault(one["puzzle_id"], one)
     wanted = library.brilliant_among(list(first)) | set(brilliant_games.puzzle_ids())
-    tried = [one for puzzle, one in first.items() if puzzle in wanted]
+    tried = [one for puzzle, one in first.items() if puzzle in wanted and one["result"] != "good"]
     return len(tried), sum(_result(one) == "solved" for one in tried)
 
 

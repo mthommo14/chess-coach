@@ -5,6 +5,8 @@ import json
 import math
 import re
 
+import chess
+import chess.engine
 import pytest
 
 from chess_coach import state
@@ -209,6 +211,22 @@ def test_the_first_step_that_should_have_brought_it_is_to_blame(
     asyncio.run(blame._steps([one], {"one.1": talk}, [[PASSAGE]]))
     assert one.step == expected
     assert one.right == (["note:a#0"] if "right text" in texts.get("S1", "") else [])
+
+
+def test_the_facts_of_a_position_give_the_chance_the_answer_gives(monkeypatch):
+    """An answer says "62% for White", so whoever marks it must not get a pawn score to compare it with."""
+    from chess_coach.coach import engine
+
+    lines = [
+        {"score": chess.engine.PovScore(chess.engine.Cp(134), chess.WHITE), "pv": [chess.Move.from_uci("e2e4")]},
+        {"score": chess.engine.PovScore(chess.engine.Mate(3), chess.BLACK), "pv": [chess.Move.from_uci("g2g4")]},
+    ]
+    monkeypatch.setattr(engine, "analyse", lambda *_, **__: lines)
+    told = judge.position_facts(chess.STARTING_FEN, []).splitlines()[-2:]
+    assert told == [
+        f"Stockfish at depth {judge.DEPTH}: 62% for White: 1.e4",
+        f"Stockfish at depth {judge.DEPTH}: Black mates in 3: 1.g4",
+    ]
 
 
 def test_a_passage_that_went_in_is_not_put_down_to_the_search_or_to_jev():

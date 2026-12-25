@@ -7,6 +7,7 @@ import {
   carryOn,
   createPuzzleState,
   isFinished,
+  ownOf,
   playUci,
   puzzleReducer,
   restoreFinished,
@@ -35,15 +36,15 @@ export const samePlace = (a: string, b: string) => a.split(' ', 2).join(' ') ===
 /** Notes on the device what already counts in the puzzle on the board, so leaving it does not wipe it. */
 function noteStarted(progress: SetProgress, puzzle: PuzzleState): SetProgress {
   if (isFinished(puzzle)) return progress.started ? { ...progress, started: null } : progress;
-  const { mistakes, hints, revealed, wrongMoves } = puzzle;
-  if (mistakes === 0 && hints === 0 && !revealed) return progress;
-  return { ...progress, started: { id: puzzle.puzzle.id, mistakes, hints, revealed, wrongMoves } };
+  const { mistakes, hints, revealed, good, wrongMoves } = puzzle;
+  if (mistakes === 0 && hints === 0 && !revealed && !good) return progress;
+  return { ...progress, started: { id: puzzle.puzzle.id, mistakes, hints, revealed, good, wrongMoves } };
 }
 
-const withResult = (progress: SetProgress, puzzle: PuzzleState, { puzzle_id: id, result, first_try: firstTry, mistakes, hints }: AttemptRequest): SetProgress => ({
-  ...progress,
-  results: { ...progress.results, [id]: { result, firstTry, mistakes, hints, revealed: puzzle.revealed, at: puzzle.finishedAt! } },
-});
+function withResult(progress: SetProgress, puzzle: PuzzleState, { puzzle_id: id, result, first_try: firstTry, mistakes, hints }: AttemptRequest): SetProgress {
+  const own = ownOf(puzzle);
+  return { ...progress, results: { ...progress.results, [id]: { result, firstTry, mistakes, hints, revealed: puzzle.revealed, at: puzzle.finishedAt!, ...(own ? { own } : {}) } } };
+}
 
 /** The same with how a puzzle stands that was played on another device, where its results are noted. */
 export function noteElsewhere(progress: SetProgress, puzzle: PuzzleState, set: string): SetProgress {

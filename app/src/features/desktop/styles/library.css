@@ -60,7 +60,7 @@
   position: absolute;
   top: calc(26px + var(--b) + 18px + 20px);
   bottom: 70px;
-  left: 26px;
+  left: 66px;
   width: var(--b);
   overflow: hidden;
 }
@@ -185,6 +185,9 @@
   background: var(--ok);
   box-shadow: 0 0 0 2px var(--sheet);
   color: var(--sheet);
+}
+.thumb > .came.good {
+  background: var(--ink-2);
 }
 .thumb > .came.wrong {
   background: var(--red);

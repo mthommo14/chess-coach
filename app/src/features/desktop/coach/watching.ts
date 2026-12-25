@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { api } from '@/api/client';
 import type { BoardState, WatchAnswer } from '@/api/types';
 import { settleAttempts } from '@/features/puzzle/attemptQueue';
-import { isFinished } from '@/features/puzzle/puzzleMachine';
+import { isFinished, type PuzzleState } from '@/features/puzzle/puzzleMachine';
 
 import { useAppearance } from '../appearance';
 import { tellWords } from '../drive/walks';
@@ -20,7 +20,8 @@ import { useBoard, useThread, workspace } from '../store/workspace';
  * have a word about. Null where it has none: no puzzles, one that was passed over, or one whose moves are being played.
  */
 export function watchedAt(board: Board): string | null {
-  const session = sessionOf(board);
+  // In a game that goes on from a puzzle the set waits.
+  const session = board.subject.kind === 'puzzles' ? board.subject.session : null;
   if (!session) return null;
   const { set, puzzle } = session;
   // Practice without an end is never over: its next puzzle is on its way.
@@ -32,6 +33,28 @@ export function watchedAt(board: Board): string | null {
 
 /** From one such place to another somebody found a move, and not only missed one: help that was offered before it is late. */
 export const foundSince = (before: string, now: string): boolean => before.slice(0, before.lastIndexOf(' ')) !== now.slice(0, now.lastIndexOf(' '));
+
+/** Whether the coach can ask if a clue is wanted: only while a move is looked for, and not after one was given or the answer shown. */
+const wantsClue = ({ phase, hints, revealed }: PuzzleState): boolean => phase === 'solving' && hints === 0 && !revealed;
+
+/** What there is to say now, or null. The server does not know which question comes too late here. */
+export const sayable = (say: WatchAnswer['say'], puzzle: PuzzleState | null): WatchAnswer['say'] => (say?.reason === 'stuck' && !(puzzle && wantsClue(puzzle)) ? null : say);
+
+/**
+ * A thread without the question whether a clue is wanted, once a move has answered it, or a clue that came by another way. It
+ * goes with its buttons, and only while nothing was said after it: from then on it is part of the talk.
+ */
+export function withoutQuestion(thread: Thread): Thread {
+  const { boards, chat, choices, watch } = thread;
+  const asked = watch.said.at(-1);
+  const last = chat.items.at(-1);
+  if (asked?.reason !== 'stuck' || last?.kind !== 'assistant' || last.local === undefined || last.board?.puzzle?.puzzle_id !== asked.puzzle) return thread;
+  const board = boards.find((one) => sessionOf(one)?.set.id === asked.set);
+  if (!board) return thread;
+  const { puzzle } = sessionOf(board)!;
+  if (puzzle?.puzzle.id === asked.puzzle && wantsClue(puzzle) && puzzle.wrongMoves.length === last.board.puzzle.wrong_moves.length) return thread;
+  return { ...thread, chat: { ...chat, items: chat.items.slice(0, -1) }, choices: choices?.at === board.id ? null : choices };
+}
 
 /** Puts a remark into the talk, and notes that it was made: nothing is said twice. */
 function remark(thread: string, board: string, set: string, about: BoardState, { reason, text, choices }: NonNullable<WatchAnswer['say']>) {
@@ -53,6 +76,9 @@ export function useWatching() {
   const { id } = thread;
   const { id: boardId } = board;
   const last = useRef<{ readonly thread: string; readonly at: string } | null>(null);
+  useEffect(() => {
+    if (withoutQuestion(thread) !== thread) workspace.changeThread(withoutQuestion, id);
+  }, [thread, id]);
   useEffect(() => {
     if (at === null) return undefined;
     if (last.current?.thread === id && foundSince(last.current.at, at)) workspace.changeThread((now) => (now.choices ? { ...now, choices: null } : now), id);
@@ -76,7 +102,8 @@ export function useWatching() {
       const about = boardForCoach(now, home);
       const answer = await api.watch({ board: about, seconds: Math.round((Date.now() - since) / 1000), said: saidIn(home, session.set.id) }).catch(() => null);
       if (over || !answer) return;
-      if (answer.say) remark(id, boardId, session.set.id, about, answer.say);
+      const say = sayable(answer.say, sessionOf(workspace.board(boardId) ?? now)?.puzzle ?? null);
+      if (say) remark(id, boardId, session.set.id, about, say);
       else if (answer.again_s !== null) again(answer.again_s);
     };
     void ask();

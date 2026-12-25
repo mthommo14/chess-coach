@@ -3,15 +3,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import { useServer } from '@/api/server';
-import type { BoardEvent, Color, Heard, LessonSummary, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, BoardState, Color, Heard, LessonSummary, PuzzleSetSummary } from '@/api/types';
 import type { AssistantItem, ChatState, TurnError, UserItem } from '@/features/chat/chatReducer';
 
+import { strokesFrom } from '../board/hand';
 import { plural } from '../format';
 import { Icon } from '../Icon';
 import type { Choices } from '../store/model';
 import { activeThread, boardOf } from '../store/threads';
 import { workspace } from '../store/workspace';
 import { Btn, Dots, IconBtn, Notation, Row as MadeRow, San, SideSquare } from '../ui';
+import { drewWith } from './aboutDrawing';
 import { aboutByRow, type About } from './context';
 import { daysOf } from './days';
 import { useDrawn } from './drawn';
@@ -24,6 +26,7 @@ import { rowsLeft } from './places';
 import { Plate, Print } from './Plate';
 import { placeIn, printedOf } from './printed';
 import { useSeconds } from './seconds';
+import { SmallWithDrawing } from './SmallWithDrawing';
 import { spokenAnswer, spokenChoices, toldSince } from './spoken';
 import { troubleText } from './trouble';
 
@@ -57,7 +60,7 @@ interface Around {
 /** From so many messages on only those near the window are painted. See `data-long` in styles/talk.css. */
 const LONG = 60;
 
-export function Talk({ chat, read, entries, choices, answers, step, ...around }: Around & {
+export function Talk({ chat, read, entries, choices, answers, step, phone, ...around }: Around & {
   /** Whether all that was said in this thread is here. */
   readonly read: boolean;
   readonly chat: ChatState;
@@ -69,6 +72,8 @@ export function Talk({ chat, read, entries, choices, answers, step, ...around }:
   readonly step: string | null;
   /** The answers to press, which are read out after the words. */
   readonly choices: Choices | null;
+  /** It is in a sheet that has room for a few lines. */
+  readonly phone: boolean;
 }) {
   const { scroller, list, away, toEnd } = useFollowing(chat.turn.startedAt, chat.items.findLast((item) => item.kind === 'user')?.id ?? null, answers, step);
   const keys = useTalkKeys(list);
@@ -86,6 +91,7 @@ export function Talk({ chat, read, entries, choices, answers, step, ...around }:
   const now = nowOf(entries, around.onBoard);
   const abouts = aboutByRow(chat.items, around.lines);
   const days = daysOf(entries);
+  const drew = drewWith(chat.items);
   const from = useDrawn(entries, () => {
     const on = entries.findLast((entry) => (entry.kind === 'told' ? isNow(entry.row, now) : entry.item.kind === 'assistant' && answerOf(entry.item).rows.some((row) => isNow(row, now))));
     return [...rowsLeft(workspace.get().active), ...(on ? [on.kind === 'told' ? on.row.id : on.item.id] : [])];
@@ -98,11 +104,13 @@ export function Talk({ chat, read, entries, choices, answers, step, ...around }:
             if (entry.kind === 'told') return <Line key={entry.row.id} row={entry.row} starts now={isNow(entry.row, now)} about={{ lines: [...(entry.row.line ? [entry.row.line] : []), ...around.lines], at: whereOf(entry.row.spot, null) }} hands={around.hands} />;
             const { item } = entry;
             if (item.kind === 'notice') return <li key={item.id} className="aside" data-row={item.id} data-starts>{item.text}</li>;
-            if (item.kind === 'user') return <Mine key={item.id} item={item} day={days.get(item.id) ?? null} />;
+            if (item.kind === 'user') return <Mine key={item.id} item={item} day={days.get(item.id) ?? null} drew={drew.get(item.id) ?? null} />;
             const before = entries[from + index - 1];
             const question = before?.kind === 'item' && before.item.kind === 'user' ? before.item : null;
             const turn = chat.turn.assistantId === item.id ? chat.turn : null;
-            return <Said key={item.id} item={item} question={question} since={turn?.startedAt ?? null} stopping={turn?.status === 'stopping'} now={now} abouts={abouts} hands={around.hands} />;
+            // A clue stands under what the app has said of the try, and does not push that out of the small sheet of a phone.
+            const under = phone && before?.kind === 'told' && before.row.tried !== undefined;
+            return <Said key={item.id} item={item} question={question} starts={question === null && !under} since={turn?.startedAt ?? null} stopping={turn?.status === 'stopping'} now={now} abouts={abouts} hands={around.hands} />;
           })}
           {chat.error ? <Trouble error={chat.error} onAgain={around.hands.again} /> : null}
         </ol>
@@ -267,7 +275,7 @@ function useTalkKeys(list: RefObject<HTMLOListElement | null>) {
 const isLong = (text: string) => text.length > 500 || text.split('\n').length > 10;
 
 /** What the player has asked. `day` is a heading over it, where the talk goes on after a night. */
-function Mine({ item, day }: { readonly item: UserItem; readonly day: string | null }) {
+function Mine({ item, day, drew }: { readonly item: UserItem; readonly day: string | null; /** The board, when something is drawn on it that the question is about. */ readonly drew: BoardState | null }) {
   const [all, setAll] = useState(false);
   const { text, answer } = item;
   const [, number = '', san = ''] = /^(\d+\.(?:\.\.)?)(.+)$/.exec(answer?.move ?? '') ?? [];
@@ -277,6 +285,7 @@ function Mine({ item, day }: { readonly item: UserItem; readonly day: string | n
       {day ? <h2 className="day">{day}</h2> : null}
       <div className="asks">
         <span className="sr-only">You: </span>
+        {drew ? <SmallWithDrawing className="drew" size={64} fen={drew.fen} flip={drew.orientation === 'black'} strokes={strokesFrom(drew.drawn!)} /> : null}
         {san ? <San number={number} san={san} /> : cut ? <span className="long">{text}</span> : (answer?.move ?? text)}
         {cut ? <button type="button" onClick={() => setAll(true)}>Show all of it</button> : null}
       </div>
@@ -305,10 +314,12 @@ const Step = ({ children }: { readonly children: string }) => (
 );
 
 /** An answer: a row for each board in it. */
-function Said({ item, question, since, stopping, abouts, now, hands }: Pick<Around, 'hands'> & {
+function Said({ item, question, starts, since, stopping, abouts, now, hands }: Pick<Around, 'hands'> & {
   readonly item: AssistantItem;
-  /** What it answers, right over it. Without one it is where somebody starts to read. */
+  /** What it answers, right over it. */
   readonly question: UserItem | null;
+  /** It is where somebody starts to read. */
+  readonly starts: boolean;
   /** When it was asked, while it is being answered. */
   readonly since: string | null;
   readonly stopping: boolean;
@@ -324,7 +335,7 @@ function Said({ item, question, since, stopping, abouts, now, hands }: Pick<Arou
     <Line
       key={row.id}
       row={row}
-      starts={!question && index === 0}
+      starts={starts && index === 0}
       writing={item.status === 'streaming'}
       under={index === drawn.length - 1 ? end : null}
       now={isNow(row, now)}

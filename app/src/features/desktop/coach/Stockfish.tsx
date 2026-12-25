@@ -1,18 +1,18 @@
-// What Stockfish thinks of the position, on the scoresheet: a number with its best lines for who reads numbers, and words for
-// everybody else. Where it is kept from the player, or there is a fact to say instead, that stands here.
+// What Stockfish thinks of the position, on the scoresheet: the chance of the side that is ahead, and its best lines. Where
+// those are kept from the player, or there is a fact to say instead, that stands here.
 import type { CSSProperties, ReactNode } from 'react';
 
 import type { Move } from '@/api/types';
 
-import { evaluationFor, useAppearance } from '../appearance';
+import { useAppearance } from '../appearance';
 import { lasting } from '../board/onShow';
 import { pliesOf } from '../board/plies';
-import { useAiGame, useFailed, useGone, usePlayer, useReview } from '../drive/data';
+import { useAiGame, useFailed, useGone, useReview } from '../drive/data';
 import { useEvaluation } from '../drive/useEvaluation';
 import { engine, useIsDown } from '../engine/engine';
-import { evaluationNumber, evaluationWords, sayMove, upperFirst } from '../format';
+import { chanceOf, chanceWords, mateIn, sayMove, upperFirst } from '../format';
 import { usePick } from '../store/pick';
-import { conceals, isPicture, NO_STOCKFISH, stripOf, type Fact } from '../store/status';
+import { conceals, isKeptBack, isPicture, NO_STOCKFISH, stripOf, type Fact } from '../store/status';
 import { useBoard } from '../store/workspace';
 import { Btn, Notation } from '../ui';
 import { useSeconds } from './seconds';
@@ -26,12 +26,11 @@ export function Stockfish() {
   const ai = useAiGame(board).data;
   const down = useIsDown();
   const { right } = stripOf(board, { review, ai, gone: useGone(board), failed: useFailed(board), down, left: library === 'lessons' });
-  const shown = evaluationFor(useAppearance(), usePlayer().data?.level.name ?? null);
-  if (right === null) return <Foot />;
+  const { engine: on } = useAppearance();
+  if (right === null || (right !== 'engine' && !on && isKeptBack(right))) return <Foot />;
   if (right !== 'engine') return <Foot><Says fact={right} />{right === NO_STOCKFISH ? <Again /> : null}</Foot>;
-  // Somebody who is not told in numbers has a lesson to follow, and no use for who mates in 9.
-  if (shown === 'off' || conceals(board) || isPicture(board, library) || (shown === 'words' && board.subject.kind === 'walk')) return <Foot />;
-  return <Evaluated numbers={shown === 'numbers'} />;
+  if (!on || conceals(board) || isPicture(board, library)) return <Foot />;
+  return <Evaluated />;
 }
 
 /** Its place, which is there for as many lines as were asked for whether there is anything to say or not. */
@@ -42,22 +41,25 @@ function Foot({ tip, children }: { readonly tip?: string; readonly children?: Re
 
 const Again = () => <Btn look="quiet" onClick={startAgain}>Try again</Btn>;
 
-function Evaluated({ numbers }: { readonly numbers: boolean }) {
+/** The chance in a line, of the side that is ahead now, so that the lines can be told apart by one number. */
+const chanceIn = (line: number, now: number): string => (mateIn(line) !== null ? chanceWords(line) : `${now < 0 ? chanceOf(line).black : chanceOf(line).white}%`);
+
+function Evaluated() {
   const { cp, fen, lines, depth, status } = useEvaluation();
   const { lines: wanted } = useAppearance();
-  if (cp === null) return <Foot>{status === 'failed' ? <><p>{NO_STOCKFISH.says}</p><Again /></> : null}</Foot>;
-  if (!numbers) return <Foot><p>{evaluationWords(cp)}</p></Foot>;
+  if (status === 'failed') return <Foot><p>{NO_STOCKFISH.says}</p><Again /></Foot>;
+  if (cp === null) return <Foot />;
   const deep = depth === null ? null : `depth ${depth}`;
   // How deep it looked is for who asks, by resting on it, and for who cannot see how long it has thought.
   return (
     <Foot tip={deep ? `Stockfish, ${deep}` : undefined}>
       <header>
         <span>Stockfish</span>
-        <b>{evaluationNumber(cp)}</b>
+        <b>{chanceWords(cp)}</b>
         {deep ? <span className="sr-only">{deep}</span> : null}
       </header>
       {lines.slice(0, wanted).map((line, index) => (
-        <p key={index} className="best"><Best fen={fen} moves={line.moves} number={wanted > 1 ? evaluationNumber(line.cp) : null} /></p>
+        <p key={index} className="best"><Best fen={fen} moves={line.moves} number={wanted > 1 ? chanceIn(line.cp, cp) : null} /></p>
       ))}
     </Foot>
   );

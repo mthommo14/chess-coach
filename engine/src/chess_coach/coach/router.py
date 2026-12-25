@@ -25,7 +25,7 @@ class BoardMoveIn(BaseModel):
     by: Literal["me", "coach", "puzzle", "lesson", "engine"]
 
 
-class WrongMoveIn(BaseModel):
+class TriedMoveIn(BaseModel):
     fen: str = FEN
     uci: str = UCI
     san: str = SAN
@@ -35,8 +35,9 @@ class BoardPuzzleIn(BaseModel):
     set_id: str | None = Field(default=None, max_length=120)
     puzzle_id: str | None = Field(default=None, max_length=200)
     index: int = Field(default=0, ge=0, le=1000)
-    status: Literal["solving", "solved", "failed", "skipped", "summary"]
-    wrong_moves: list[WrongMoveIn] = Field(default_factory=list, max_length=50)
+    status: Literal["solving", "solved", "good", "failed", "skipped", "summary"]
+    wrong_moves: list[TriedMoveIn] = Field(default_factory=list, max_length=50)
+    good_move: TriedMoveIn | None = None
     hints: int = Field(default=0, ge=0, le=100)
     revealed: StrictBool = False
     said: list[str] = Field(default_factory=list, max_length=10)
@@ -47,7 +48,7 @@ class BoardLessonIn(BaseModel):
     line_id: str = Field(min_length=1, max_length=20)
     part: Literal["learn", "drill"]
     finished: StrictBool = False
-    wrong_moves: list[WrongMoveIn] = Field(default_factory=list, max_length=50)
+    wrong_moves: list[TriedMoveIn] = Field(default_factory=list, max_length=50)
 
 
 class BoardAnswerIn(BaseModel):
@@ -71,6 +72,7 @@ DrawnArrow = TypedDict("DrawnArrow", {"from": str, "to": str})  # `from` cannot 
 class BoardDrawnIn(BaseModel):
     arrows: list[DrawnArrow] = Field(default_factory=list, max_length=20)
     squares: list[str] = Field(default_factory=list, max_length=20)
+    crosses: list[str] = Field(default_factory=list, max_length=20)
 
 
 class BoardIn(BaseModel):

@@ -9,7 +9,7 @@ An engine tells you what the best move is, and not why, so it is a judge and not
 First go through the game yourself and write down what you thought.
 Then switch the engine on and look only at the moments where the number jumps.
 For each, find the reply that punishes the move, because that is the reason in most cases.
-Ignore differences of less than half a pawn.
+Ignore differences of less than 5 percent.
 Never use an engine during a game against another person: that is cheating.
 
 ## Asked
@@ -21,8 +21,8 @@ Never use an engine during a game against another person: that is cheating.
 - How do I use an engine to get better?
   Look at the game yourself first.
   Then switch it on and stop only where the number jumps, and find the reply that punishes the move.
-  Ignore differences under half a pawn.
+  Ignore differences of less than 5 percent.
 - Is the engine's best move any use to me if no human would play it?
   Often a simpler move that loses next to nothing is better for you.
-  If two moves are less than about half a pawn apart, take the one whose plan you understand.
+  If two moves are less than about 5 percent apart, take the one whose plan you understand.
   Use the engine to check your idea, not to replace it.

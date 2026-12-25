@@ -20,7 +20,7 @@ from chess_coach.analyse import classify
 from chess_coach.coach import board as practice
 from chess_coach.coach import engine, facts, mated, undid
 from chess_coach.config import coach_db
-from chess_coach.stockfish import MATE_CP, win_pct
+from chess_coach.stockfish import MATE_CP, MATE_FROM, chance, told_from, win_pct
 
 DEPTH = 18  # deeper in an ending (`deep_enough`)
 EXTEND_DEPTH = 14  # to carry on a line that Stockfish cut short
@@ -31,7 +31,6 @@ STANDING_SECONDS = 1.0  # for who is better, which needs no exact number
 AHEAD = 5  # moves by each side after the move
 SHORTEST = 3  # moves told, the one asked about included: it, the reply and the answer to that
 MAX_AHEAD = 7  # with the move itself this still fits on the board (practice.MAX_LINE)
-MATE_FROM = MATE_CP - 1000
 INACCURACY = 5  # points of win chance, about half a pawn in a level position
 BEST = "best"  # in the place of a move: the one that Stockfish would play
 
@@ -76,6 +75,11 @@ _searched = _Searches(512)
 
 def _search(b: chess.Board, depth: int) -> dict:
     return _searched(b.fen(), depth)
+
+
+def extended(b: chess.Board) -> dict | None:
+    """What the search that carries on a line has found for this position already."""
+    return _search(b, EXTEND_DEPTH) if _searched.has(b.fen(), EXTEND_DEPTH) else None
 
 
 def deep_enough(b: chess.Board) -> int:
@@ -209,12 +213,12 @@ def _voice(args: dict, start_side: str, session_id: str | None) -> facts.Voice:
         side = None if review.of_others(str(game)) else start_side == "white"
     else:
         side = practice.player_side(session_id)
-    return facts.Voice(side, by_number=level.reads_scores())
+    return facts.Voice(side, by_number=level.reads_numbers())
 
 
-def _stands(cp: int, voice: facts.Voice) -> str:
+def _stands(cp: int, voice: facts.Voice, *, about: bool = False) -> str:
     """Who is better, in the words that suit the player. `cp` is White's."""
-    return facts.scored(facts.score(cp, voice), facts.standing(win_pct(cp), voice, chess.WHITE))
+    return facts.with_number(facts.number(cp, voice, about=about), facts.standing(win_pct(cp), voice, chess.WHITE))
 
 
 def standing(b: chess.Board, voice: facts.Voice) -> str | None:
@@ -229,7 +233,7 @@ def standing(b: chess.Board, voice: facts.Voice) -> str | None:
         else:
             found = engine.analyse(b, chess.engine.Limit(depth=DEPTH, time=STANDING_SECONDS))
         cp = found["score"].white().score(mate_score=MATE_CP)
-    return _stands(cp, voice).replace("it is ", "it is about ", 1) if voice.by_number else _stands(cp, voice)
+    return _stands(told_from(b, cp), voice, about=True)
 
 
 def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> dict:
@@ -317,13 +321,15 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         played = _told(start, whole, asked=asked, quiet=not lost_by and not facts.wins_or_loses(because))
     line_boards = _boards(start, played)
     result = exchange.swing(start, played, mover)
-    scores = facts.score(sign * cp_before, voice), facts.score(sign * cp_after, voice)
+    # How it stood before the move, as they are told it, which `loss` is not about.
+    stood = told_from(start, cp_before)
+    numbers = facts.number(sign * stood, voice), facts.number(sign * cp_after, voice)
     out = {
         "answer": "",
         "in_short": "",
         "move": san,
         "by": voice.side(mover),
-        "verdict": _verdict(san, label, win_before, win_after, scores, voice, mover),
+        "verdict": _verdict(san, label, stood, cp_after, voice, mover),
         "why": because,
         "what_follows": facts.line(start, played, voice),
         "count": facts.change(start, line_boards[-1], voice),
@@ -348,12 +354,12 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
             out["what_it_gave_up"] = " ".join(x for x in gave_up if x)
     about = facts.Told(
         move=san, label=label, mover=mover, fine=label not in commentary.BAD, why=because,
-        before=facts.standing(win_before, voice, mover), after=facts.standing(win_after, voice, mover),
+        before=facts.standing(win_pct(stood), voice, mover), after=facts.standing(win_after, voice, mover),
         lead=(exchange.balance(start, first), exchange.balance(line_boards[-1], first)), follows=out["what_follows"],
         won=won,
         again=bool(because) and bool(re.search(rf"attacks .*\bon {chess.square_name(move.to_square)}\b", because))
         and played[2:3] != [] and played[2].startswith(chess.square_name(move.to_square)),
-        mate=abs(cp_after) >= MATE_FROM, scores=scores, mated=_mated(line_boards[-1], voice),
+        mate=abs(cp_after) >= MATE_FROM, numbers=numbers, mated=_mated(line_boards[-1], voice),
         gave_up=out.get("what_it_gave_up", ""),
     )  # fmt: skip
     practice.remember(session_id, line_boards)
@@ -381,17 +387,17 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         if (because or "").startswith("Misses a way to win") and not said:
             about = replace(about, better_takes=facts.then_takes(facts.line(start, line, voice)))
         out["better"] = _better(about, start, line, sign * cp_before, voice, session_id)
-        out["better"]["win_chance"] = f"stays at {round(win_before)}% with {about.better}"
-        if scores[0]:
-            out["better"]["score"] = scores[0]
+        out["better"]["win_chance"] = (
+            f"{voice.whose(mover)} win chance stays at {chance(cp_before)}% with {about.better}"
+        )
     out["in_short"] = facts.reason(about, voice)
     out["now"] = facts.now(about, voice)
     out["who_is_better"] = out["how_it_ends"] if after.is_game_over() else facts.who_is_better(about, voice)
     out["answer"] = facts.answer(about, voice)
     if label in commentary.BAD and voice.player == mover and (check := facts.look_for(out)):
         out["next_time"] = check
-    out |= {"position": start.fen(), "label": label, "win_chance_before": round(win_before),
-            "win_chance_after": round(win_after), "summary": f"Checked {san}"}  # fmt: skip
+    out |= {"position": start.fen(), "label": label, "win_chance_before": chance(stood),
+            "win_chance_after": chance(cp_after), "summary": f"Checked {san}"}  # fmt: skip
     if show:
         caption, tone = _caption(san, label, out["why"]), "bad" if label in commentary.BAD else "good"
         point = result.ply if result.last else None  # a line in which nothing is won has no such place
@@ -502,16 +508,13 @@ def _boards(start: chess.Board, ucis: list[str]) -> list[chess.Board]:
     return out
 
 
-def _verdict(san: str, label: str, before: float, after: float, scores: tuple[str, str], voice: facts.Voice,
-             mover: chess.Color) -> str:  # fmt: skip
+def _verdict(san: str, label: str, before: int, after: int, voice: facts.Voice, mover: chess.Color) -> str:
     """`Blunder. 12...Nxc3 takes your win chance from 62% to 7%: they are winning.` It names the move, so that the
-    fall cannot be told as if the better move had caused it."""
-    whose, stands = voice.whose(mover), facts.standing(after, voice, mover)
-    if voice.by_number:
-        return f"{label}. {san} takes it from {scores[0]} to {scores[1]}: {stands}."
-    text = f"{label}. {san} takes {whose} win chance from {round(before)}% to {round(after)}%"
-    if round(before) == round(after):
-        text = f"{label}. {san} keeps {whose} win chance at {round(after)}%"
+    fall cannot be told as if the better move had caused it. The scores are the mover's."""
+    whose, stands = voice.whose(mover), facts.standing(win_pct(after), voice, mover)
+    text = f"{label}. {san} takes {whose} win chance from {chance(before)}% to {chance(after)}%"
+    if chance(before) == chance(after):
+        text = f"{label}. {san} keeps {whose} win chance at {chance(after)}%"
     return f"{text}: {stands}."
 
 

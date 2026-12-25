@@ -33,7 +33,7 @@ Each material means one thing, and is used for nothing else.
 ## Type
 
 There is one typeface, Commissioner, and titles have the same letters with their ends cut, as on an old scoreboard.
-A talk is read at 16 pixels, and nothing but the letters on the edge of a board and the names of keys is under 13.
+A talk is read at 16 pixels, and nothing but the letters on the edge of a board, the percent signs of the bar beside it and the names of keys is under 13.
 Weight and space make the order of a page, not size: there are four sizes of title and no more.
 Figures that stand under each other are equally wide.
 
@@ -57,6 +57,7 @@ The borders and corners are the owner's own complaint; the rest is what the rede
 
 - The board is the biggest and most coloured thing.
 - The player can always tell whose move it is, and can always take the pieces.
+- The player can always see who is likelier to win, in percent and never in pawns, unless they have turned that off.
 - One idea at a time, and a piece moves within the first seconds.
 - Words come before numbers.
 - The app says what it does not know: "That can still be luck" is better than a sure claim from ten games.

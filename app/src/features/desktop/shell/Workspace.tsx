@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import { useAppearance, wornColor } from '../appearance';
+import { turnEngine, useAppearance, wornColor } from '../appearance';
 import { isSettingUp, newGame } from '../board/play/open';
 import { Table } from '../board/play/Table';
 import { hasSides } from '../board/sides';
@@ -80,7 +80,8 @@ export function Workspace() {
   const looking = usePick(isLooking);
   const opened = usePick((space) => space.library !== null && showsOne(space.library, space.at));
   const settingUp = usePick(isSettingUp);
-  const names = usePick((space) => hasSides(boardOnShow(space)));
+  // On a phone the board of a puzzle keeps the room that they would take.
+  const names = usePick((space) => hasSides(boardOnShow(space)) && !(phone && boardOnShow(space).subject.kind === 'puzzles'));
   const board = usePick((space) => boardOnShow(space).id);
   // Two boards of the thread can lie beside each other, and one of them is on show. A phone has room for that one only.
   const pair = usePickSame((space) => (space.library === null ? pairOf(activeThread(space)) : null));
@@ -174,6 +175,7 @@ export function Workspace() {
     end: toEnd,
     type,
     turn: flip,
+    engine: turnEngine,
     // Out of what was entered last: the list or the sheet over the board, what lies on the board, then the page, from a
     // place inside it to where it begins.
     leave: () => {

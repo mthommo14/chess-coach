@@ -357,7 +357,42 @@ def test_a_plain_question_about_a_move_never_reaches_the_model(server, built):
     follow_up = body | {"session_id": events[0][1]["session_id"], "message": "so whos better?"}
     events = parse_stream(client.post("/api/chat", json=follow_up).text)
     said = "".join(d["text"] for n, d in events if n == "text_delta")
-    assert said.startswith("After 3.Qxe5+, they are ") and "a queen for a pawn" in said and sent == []
+    assert re.match(r"After 3\.Qxe5\+, you have \d%, and they are winning: .*a queen for a pawn", said) and sent == []
+
+
+def _asked_with_a_drawing(client, message: str, drawn: dict, fen: str) -> list[tuple[str, dict]]:
+    board = {"mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
+             "start_fen": fen, "moves": [], "fen": fen, "answer": None, "drawn": drawn}  # fmt: skip
+    body = {"session_id": None, "message": message, "board": board}
+    return parse_stream(client.post("/api/chat", json=body).text)
+
+
+def test_a_plain_question_about_a_drawing_never_reaches_the_model(server, built):
+    client, _, sent = server
+    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    events = _asked_with_a_drawing(client, "What about this square?", {"arrows": [], "squares": ["e5"]}, fen)
+    said = "".join(d["text"] for n, d in events if n == "text_delta")
+    assert said.startswith("Your queen on h5 attacks their pawn on e5, and their knight on c6 guards it. ")
+    assert "board" in [n for n, _ in events] and sent == [] and state.spent_today() == 0
+
+
+def test_a_move_that_is_only_drawn_is_told_as_one_they_may_still_play(server, built):
+    client, _, sent = server
+    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    events = _asked_with_a_drawing(client, "What about this move?", {"arrows": [{"from": "h5", "to": "e5"}]}, fen)
+    said = "".join(d["text"] for n, d in events if n == "text_delta")
+    assert "lets them win a queen for a" in said and " is better: " in said and " was better" not in said and not sent
+
+
+def test_the_coach_may_speak_of_what_stands_there_in_the_middle_of_a_drawn_plan(server, built):
+    """The plan is on the board move by move, and the knight stands on g5 only after the first of them."""
+    client, replies, sent = server
+    right = "Your knight on g5 is fine, but after their d5 it cannot take on f7: Kxf7."
+    replies.append(stream({"content": right}))
+    plan = {"arrows": [{"from": "f3", "to": "g5"}, {"from": "g5", "to": "f7"}], "squares": []}
+    fen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
+    events = _asked_with_a_drawing(client, "Why does this plan not work?", plan, fen)
+    assert "".join(d["text"] for n, d in events if n == "text_delta") == right and len(sent) == 1
 
 
 def test_an_example_of_what_they_get_wrong_is_one_of_their_own_and_never_the_same_twice(server, monkeypatch):

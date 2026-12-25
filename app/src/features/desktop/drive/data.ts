@@ -2,6 +2,7 @@
 import { api } from '@/api/client';
 import type { Kept, LevelName, PlayerDetails, StockfishStep, Strength, WrongMove } from '@/api/types';
 import { settleAttempts } from '@/features/puzzle/attemptQueue';
+import { ledTo } from '@/features/puzzle/puzzleMachine';
 
 import { aheadOfGames } from '../games';
 import { setAtHand } from '../library/puzzles/words';
@@ -9,7 +10,7 @@ import { peek, prefetch, reload, useResource } from '../resource';
 import type { Board, LibraryView, Subject } from '../store/model';
 import { rowsOf } from '../store/names';
 import { failedOf, isGone } from '../store/status';
-import { missOf, wantsMore } from '../store/subjects';
+import { missOf, sessionOf, setOf, wantsMore } from '../store/subjects';
 import { activeThread, boardOf } from '../store/threads';
 import { waitingOf } from '../store/waiting';
 import { useWorkspace, workspace } from '../store/workspace';
@@ -26,7 +27,7 @@ export const useGame = (id: string | null) => useOne('game', id, api.game);
 export const useReview = (board: Board) => useGame(idOf(board, 'game'));
 export const useLesson = (board: Board) => useLessonOf(idOf(board, 'lesson'));
 /** One that waits for its first move has no set yet. */
-export const useSet = (board: Board) => useOne('set', waitingOf(board) ? null : idOf(board, 'puzzles'), api.puzzleSet);
+export const useSet = (board: Board) => useOne('set', waitingOf(board) ? null : (setOf(board)?.id ?? null), api.puzzleSet);
 export const useWalk = (board: Board) => useOne('walk', idOf(board, 'walk'), api.walk);
 export const useAiGame = (board: Board) => useOne('ai-game', idOf(board, 'ai'), api.aiGame);
 export const useNote = (id: string | null) => useOne('note', id, api.note);
@@ -53,10 +54,14 @@ export function readAgain({ subject }: Board) {
 }
 
 export const missKey = ({ fen, uci }: Pick<WrongMove, 'fen' | 'uci'>) => `miss:${fen} ${uci}`;
-/** What is wrong with the last try at the puzzle on the board. */
+/**
+ * What is wrong with the last try at the puzzle on the board. It is asked for while the try is weighed, so that the reason and
+ * the arrow are there when it turns out to be bad.
+ */
 export function useMiss(board: Board) {
-  const miss = missOf(board);
-  return useResource(miss && missKey(miss), () => api.wrongMove(miss?.fen ?? '', miss?.uci ?? ''));
+  const puzzle = sessionOf(board)?.puzzle;
+  const miss = missOf(board) ?? (puzzle?.phase === 'weighing' ? puzzle.other : null);
+  return useResource(miss && missKey(miss), () => api.wrongMove(miss?.fen ?? '', miss?.uci ?? '', miss && puzzle ? ledTo(puzzle, miss.fen) : null));
 }
 
 /** The next puzzle of a practice without an end. The server chooses it by how the ones before it went, so those go first. */

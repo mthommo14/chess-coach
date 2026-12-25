@@ -265,9 +265,28 @@ def test_a_wrong_move_and_the_lines_of_a_review_come_with_words(client, monkeypa
     out = client.post("/api/wrong-move", json={"fen": chess.STARTING_FEN, "move": "e2e4"}).json()
     told = {"uci": "e2e4", "san": "e4", "says": "You play your pawn to e4.", "attacks": []}
     assert out["san"] == "e4" and out["line"] == [told]
-    assert not {"best", "best_line", "solution"} & set(out)
+    assert out["why"] is None and not {"best", "best_line", "solution"} & set(out)
     _error(client.post("/api/wrong-move", json={"fen": chess.STARTING_FEN, "move": "e5"}), 400, "bad_request")
     _error(client.post("/api/wrong-move", json={"fen": "x", "move": "e4"}), 400, "bad_request")
+
+
+def test_a_wrong_move_is_judged_with_the_move_before_it(client, monkeypatch):
+    """A knight has just been taken, and the wrong move does not take back."""
+    before, lead = "7k/5ppp/5n2/3Np3/8/8/5PPP/6K1 w - - 0 1", "d5f6"
+    at = chess.Board(before)
+    at.push_uci(lead)
+    lines = {at.fen(): (0, ["g7f6", "g1f1", "h8g7", "f1e2", "g7g6", "e2e3", "f6f5"])}
+
+    def evaluate(b, depth=18, game_id=None):
+        cp, ucis = lines.get(b.fen(), (700, ["f6e4", "h8g8", "g1f1", "g8f8", "f1e2", "f8e7", "e2e3"]))
+        return cp, None, [chess.Move.from_uci(uci) for uci in ucis]
+
+    monkeypatch.setattr(verdict, "evaluate", evaluate)
+    asked = {"fen": at.fen(), "move": "h7h6", "lead_in": lead, "fen_before_lead_in": before}
+    out = client.post("/api/wrong-move", json=asked).json()
+    assert out["why"] == "Does not get your knight back." and out["comment"].startswith(f"{out['why']} Your")
+    for half in ("lead_in", "fen_before_lead_in"):
+        _error(client.post("/api/wrong-move", json=asked | {half: None}), 400, "bad_request")
 
 
 def test_a_practice_game_from_a_move_of_a_game(client, monkeypatch):

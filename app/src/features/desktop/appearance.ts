@@ -2,7 +2,6 @@
 // paint is already right.
 import { useSyncExternalStore } from 'react';
 
-import type { LevelName } from '@/api/types';
 import { fields, oneOf } from '@/lib/check';
 
 import type { Scheme } from './scheme';
@@ -16,8 +15,6 @@ export const TABLES = ['green', 'slate', 'oak', 'paper'] as const;
 export type Table = (typeof TABLES)[number];
 
 const BOARDS = ['threads', ...THREAD_COLORS] as const;
-const EVALUATIONS = ['numbers', 'words', 'off'] as const;
-export type Evaluation = (typeof EVALUATIONS)[number];
 const NOTATIONS = ['pieces', 'letters'] as const;
 const PACES = ['slow', 'normal', 'fast'] as const;
 export type Pace = (typeof PACES)[number];
@@ -30,8 +27,8 @@ export interface Appearance {
   /** A colour for each thread, or one for all of them. */
   readonly board: 'threads' | ThreadColor;
   readonly pieces: PieceSet;
-  /** What Stockfish thinks, beside the board. Null is what suits the player's level: see `evaluationFor`. */
-  readonly evaluation: Evaluation | null;
+  /** Whether Stockfish is asked, and each side's chance to win stands beside the board. */
+  readonly engine: boolean;
   /** Moves with little pieces, or with letters. */
   readonly notation: (typeof NOTATIONS)[number];
   /** How long the coach leaves each move on the board. */
@@ -55,7 +52,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   table: 'green',
   board: 'threads',
   pieces: 'chessnut',
-  evaluation: null,
+  engine: true,
   notation: 'pieces',
   pace: 'normal',
   speaksUp: true,
@@ -76,7 +73,8 @@ export function parseAppearance(value: unknown): Appearance {
     table: oneOf(stored.table, TABLES, base.table),
     board: version >= 3 ? oneOf(stored.board, BOARDS, base.board) : boardOfPair(fields(stored.board).dark),
     pieces: stored.pieces === begunWith ? base.pieces : oneOf(stored.pieces, PIECE_SETS, base.pieces),
-    evaluation: EVALUATIONS.find((one) => one === stored.evaluation) ?? null,
+    // Before it was on or off it was numbers, words or off, or what suited the player's level.
+    engine: typeof stored.engine === 'boolean' ? stored.engine : stored.evaluation !== 'off',
     notation: oneOf(stored.notation, NOTATIONS, base.notation),
     pace: oneOf(stored.pace, PACES, base.pace),
     speaksUp: typeof stored.speaksUp === 'boolean' ? stored.speaksUp : base.speaksUp,
@@ -126,10 +124,6 @@ function boardOfPair(dark: unknown): Appearance['board'] {
 /** The colour a thread wears: its own, or the one the player chose for all of them. */
 export const wornColor = ({ board }: Pick<Appearance, 'board'>, color: ThreadColor): ThreadColor => (board === 'threads' ? color : board);
 
-/** Words for who is new to the game, numbers from club level up, unless the player chose. */
-export const evaluationFor = ({ evaluation }: Pick<Appearance, 'evaluation'>, level: LevelName | null): Evaluation =>
-  evaluation ?? (level === 'new' || level === 'beginner' ? 'words' : 'numbers');
-
 // ---------- the store ----------
 
 let current: Appearance | null = null;
@@ -154,6 +148,8 @@ export function setAppearance(change: Partial<Appearance>) {
   }
   for (const listener of listeners) listener();
 }
+
+export const turnEngine = () => setAppearance({ engine: !read().engine });
 
 function subscribe(listener: () => void) {
   const onStorage = (event: StorageEvent) => {

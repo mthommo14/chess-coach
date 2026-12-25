@@ -69,6 +69,13 @@ def test_ordinary_words_are_no_game(message):
     assert typed.game(message) is None and typed.describe(message, "s1", check=True) == ""
 
 
+def test_a_score_of_another_site_comes_with_the_chance_that_it_is():
+    text = typed.describe("Another site says +0.6 here, and \u22121.3 after Rd1. Is +0.6 a lot?", "s1", check=True)
+    assert text.endswith("as a chance to win: +0.6 is 56% for White, \u22121.3 is 38% for White.]")
+    both = typed.describe(f"why is this -2.0? {HANGS}", "s1", check=False)
+    assert "pasted a position" in both and "-2.0 is 32% for White" in both
+
+
 def test_a_line_starts_where_the_moves_do():
     found = typed.game("What is the idea of 1.e4 c5 2.Nf3 d6 3.d4")
     assert found and found.asked == "What is the idea of" and len(found.board.move_stack) == 5

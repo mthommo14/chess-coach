@@ -16,16 +16,20 @@
   /* A badge and a warning are the same deep colours in both themes, because the board hardly changes. */
   --deep-brilliant: #02717a;
   --deep-good: #27713d;
+  --deep-good-move: #47617a;
   --deep-book: #5a5a5a;
   --deep-inaccuracy: #88640d;
   --deep-mistake: #a7520e;
   --deep-blunder: #b63039;
-  /* What the player draws is of no thread, so it is told from the coach's by its colour as well as by its shape. */
-  --drawn: #e88a00;
   /* How long until the piece that has just been played stands on its square: what follows from the move waits for it. */
   --glide: 0ms;
   --mark-at: max(var(--mark-wait), var(--glide));
   --arrow-at: var(--glide);
+}
+/* What the player draws is of no thread, so it is told from the coach's by its colour as well as by its shape. */
+.board-wrap,
+.small-drawn {
+  --drawn: #e88a00;
 }
 .board-wrap[data-way='press'] {
   --glide: var(--slide-press);
@@ -212,6 +216,11 @@
     opacity: 0;
   }
 }
+@keyframes stage-out {
+  to {
+    opacity: 0;
+  }
+}
 
 /* ---------- where it can go ---------- */
 
@@ -328,6 +337,10 @@
 .stroke.live {
   opacity: 0.75;
 }
+/* The line itself, which goes as its shape comes. */
+.stroke.by-hand.gone {
+  animation: stage-out var(--move) linear both;
+}
 
 /* ---------- badges ---------- */
 
@@ -344,6 +357,10 @@
   border-radius: 50%;
   box-shadow: 0 0 0 2px #fff;
   animation: stage-pop var(--pop-time) var(--pop) var(--mark-at) backwards;
+}
+/* The board of a phone reaches the edge of the window, which would cut it. */
+.app[data-hold='phone'] .at-badge[data-last] .badge {
+  right: 2px;
 }
 @keyframes stage-pop {
   from {
@@ -364,6 +381,9 @@
 .badge.good {
   background: var(--deep-good);
 }
+.badge.good-move {
+  background: var(--deep-good-move);
+}
 .badge.book {
   background: var(--deep-book);
 }
@@ -380,12 +400,8 @@
   width: 100%;
   fill: none;
   stroke: #fff;
-  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-.badge.book svg {
-  stroke-width: 1.4;
 }
 .badge text {
   font: 700 11px var(--font);
@@ -540,13 +556,9 @@
 .edge {
   position: relative;
   height: 18px;
-  overflow: hidden;
   border-radius: 0 0 var(--r-board) var(--r-board);
   background: var(--lip);
   color: var(--on-lip);
-}
-.edge:focus-visible {
-  outline-color: var(--lamp);
 }
 .files {
   position: absolute;
@@ -556,33 +568,6 @@
   font: var(--t-tiny);
   line-height: 18px;
   text-align: center;
-  transition: transform var(--quick) var(--out);
-}
-/* The letters make room for what is laid into the edge over them. */
-.weighed > .files {
-  transform: translateY(2px);
-}
-.weigh {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 5px;
-  background: var(--black-side);
-}
-.edge:not(.weighed) > .weigh {
-  display: none;
-}
-.weigh > i {
-  position: absolute;
-  inset: 0;
-  background: var(--white-side);
-  transform-origin: left;
-  transition: transform var(--bar) var(--steady);
-}
-.weigh::after {
-  content: '';
-  position: absolute;
-  inset: 0 calc(50% - 1px);
-  background: var(--threat);
 }
 
 /* The numbers stand beside the board, on the table. */
@@ -600,27 +585,305 @@
   font-weight: 600;
   text-align: center;
 }
+/* Between the board and the chances. The frame of a board that the coach shows something on has the room next to the board. */
+[data-bar='side'] > .ranks {
+  right: calc(100% + 4px);
+  width: 12px;
+}
 /* On a page they stand on that. */
 .app[data-page] .ranks {
   color: var(--ink-3);
 }
-/* In a hand there is no room for that, and they stand in the squares. */
-.app:is([data-hold='phone'], [data-hold='side']) .ranks {
+/* In a hand there is no room for that, and they stand in the squares. So do the letters where the chances lie in the front edge. */
+.app:is([data-hold='phone'], [data-hold='side']) .ranks,
+[data-bar='front'] > .ranks,
+[data-bar='front'] .files {
   z-index: 1;
-  right: auto;
-  left: 3px;
-  align-items: start;
-  width: auto;
-  padding-top: 2px;
   color: #000;
   font: var(--t-tiny);
   line-height: 12px;
   pointer-events: none;
 }
-.app:is([data-hold='phone'], [data-hold='side']) .ranks > i:nth-child(odd) {
+.app:is([data-hold='phone'], [data-hold='side']) .ranks,
+[data-bar='front'] > .ranks {
+  right: auto;
+  left: 3px;
+  align-items: start;
+  width: auto;
+  padding-top: 2px;
+}
+[data-bar='front'] > .ranks {
+  bottom: 20px;
+}
+[data-bar='front'] .files {
+  inset: auto 0 calc(100% + 2px);
+}
+[data-bar='front'] .files > i {
+  padding-right: 4px;
+  text-align: right;
+}
+.app:is([data-hold='phone'], [data-hold='side']) .ranks > i:nth-child(odd),
+[data-bar='front'] > .ranks > i:nth-child(odd),
+[data-bar='front'] .files > i:nth-child(even) {
   color: color-mix(in oklab, var(--mark) 85%, #000);
 }
-.app[data-hold='phone'][data-page] .ranks {
+.app[data-hold='phone'][data-page] :is(.ranks, .files) {
+  display: none;
+}
+
+/* ---------- the chances of both sides ----------
+   A bar of the wood of the board, as high as its squares, or its front edge itself. It is White's from White's side of the board
+   on. Under it, or at its end, stands the switch of the engine, which stays where it is when the bar is gone. */
+
+.chances {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 16px);
+  bottom: 0;
+  width: 32px;
+}
+/* As high as `EDGE` in geometry.ts. */
+.chances > .chance {
+  position: absolute;
+  inset: 0 0 18px;
+  padding: 1px;
+  border-radius: 6px;
+  background: var(--lip);
+  box-shadow: var(--shadow-small);
+}
+.chance:focus-visible {
+  outline-color: var(--table-focus);
+}
+.shares {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--black-side);
+  /* So much of it has each side at the least, so that its number stands on its own colour. Only a mate leaves nothing. */
+  --least: 24px;
+  font: var(--t-small);
+  font-variant-numeric: tabular-nums;
+}
+.shares > i {
+  position: absolute;
+  inset: 0;
+  background: var(--white-side);
+  transform: translateY(calc(100% - clamp(var(--least), var(--share), 100% - var(--least))));
+  transition:
+    transform var(--bar) var(--steady),
+    opacity var(--move);
+}
+.shares[data-near='black'] {
+  background: var(--white-side);
+}
+.shares[data-near='black'] > i {
+  background: var(--black-side);
+}
+/* The middle, where both have the same. */
+.shares::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 1px) 0;
+  background: var(--threat);
+}
+.shares > b {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-auto-flow: column;
+  place-content: center;
+  align-items: baseline;
+  height: var(--least);
+  color: var(--white-side);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.shares > b[data-side='white'] {
+  color: var(--black-side);
+}
+.shares > b > small {
+  font: var(--t-tiny);
+}
+.shares > b > .dots {
+  height: var(--least);
+  animation: stage-in var(--quick) linear 200ms backwards;
+}
+/* What it says is of a position that is gone. It takes a moment to say so: the next one is mostly there by then. */
+.shares.unknown > i {
+  opacity: 0.6;
+  transition-delay: 0ms, 200ms;
+}
+/* One side gives mate. */
+.shares[data-all] > i {
+  transform: translateY(calc(100% - var(--share)));
+}
+.shares[data-all='white'] > b {
+  color: var(--black-side);
+}
+.shares[data-all='black'] > b {
+  color: var(--white-side);
+}
+
+.shares.across {
+  flex-direction: row-reverse;
+  --least: 36px;
+}
+.shares.across > i {
+  transform: translateX(calc(clamp(var(--least), var(--share), 100% - var(--least)) - 100%));
+}
+.shares.across[data-all] > i {
+  transform: translateX(calc(var(--share) - 100%));
+}
+.shares.across::after {
+  inset: 0 calc(50% - 1px);
+}
+.shares.across > b {
+  width: var(--least);
+  height: 100%;
+}
+.shares.across > b > .dots {
+  height: auto;
+}
+
+/* Its place for a hand goes on under the board, with its name. */
+.engine {
+  position: absolute;
+  top: calc(100% - 18px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 58px;
+  height: 46px;
+  margin-left: -29px;
+  padding-top: 6px;
+  color: var(--on-table-2);
+}
+.engine > i {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 26px;
+  height: 14px;
+  border: 1.5px solid currentcolor;
+  border-radius: 7px;
+}
+.engine > i::before {
+  content: '';
+  position: absolute;
+  top: 1.5px;
+  left: 1.5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentcolor;
+  transition: translate var(--move) var(--out);
+}
+.engine[aria-checked='true'] > i {
+  background: currentcolor;
+}
+.engine[aria-checked='true'] > i::before {
+  background: var(--table);
+  translate: 12px 0;
+}
+.engine > span {
+  font: var(--t-small);
+}
+.engine:focus-visible {
+  outline-color: var(--table-focus);
+  outline-offset: -2px;
+}
+.app[data-page] .chances:not(.across) > .engine {
+  color: var(--ink-3);
+  &[aria-checked='true'] > i::before {
+    background: var(--sheet);
+  }
+  &:focus-visible {
+    outline-color: var(--focus);
+  }
+}
+@media (hover: hover) {
+  .engine:hover {
+    color: var(--on-table);
+  }
+  .app[data-page] .chances:not(.across) > .engine:hover {
+    color: var(--ink);
+  }
+}
+
+/* A phone that lies on its side has little under its board. */
+.app[data-hold='side'] .chances:not(.across) {
+  right: calc(100% + 6px);
+  & > .engine {
+    top: auto;
+    bottom: -8px;
+    flex-direction: column-reverse;
+    width: 48px;
+    height: auto;
+    margin-left: -24px;
+    padding: 6px 0;
+  }
+}
+/* Laid into the front edge, which is that much higher. As high as `EDGE_WITH_BAR` in geometry.ts. */
+[data-bar='front'] > .board-wrap {
+  --edge: 20px;
+}
+[data-bar='front'] > .edge {
+  height: 20px;
+}
+.chances.across {
+  inset: auto 0 0;
+  width: auto;
+  height: 20px;
+  & > .chance {
+    inset: 2px 38px 2px 2px;
+    padding: 0;
+    border-radius: 4px 4px 4px 8px;
+    background: none;
+    box-shadow: none;
+  }
+  & > .chance:focus-visible {
+    outline-color: var(--lamp);
+  }
+  & .shares {
+    border-radius: inherit;
+  }
+  & > .chance:last-child {
+    right: 2px;
+    border-bottom-right-radius: 8px;
+  }
+  & > .engine {
+    top: 0;
+    right: 0;
+    left: auto;
+    flex-direction: row-reverse;
+    align-items: start;
+    gap: 6px;
+    width: auto;
+    min-width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 3px 6px 0;
+    color: var(--on-lip);
+  }
+  & > .engine[aria-checked='true'] > i::before {
+    background: var(--lip);
+  }
+  & > .engine > span {
+    margin-top: -2px;
+  }
+  & > .engine:focus-visible {
+    outline-color: var(--lamp);
+  }
+}
+/* The bar beside it says what it is. */
+.app[data-hold='side'] .engine[aria-checked='true'] > span,
+.across > .engine[aria-checked='true'] > span {
   display: none;
 }
 
@@ -631,8 +894,11 @@
   inset: 0;
   border-radius: inherit;
 }
-.stage:has(> .lower) .ranks {
+.stage:has(> .lower) :is(.ranks, .files, .engine) {
   display: none;
+}
+.stage:has(> .lower) .chances.across > .chance {
+  right: 2px;
 }
 
 /* ---------- the two sides ----------
@@ -697,7 +963,7 @@
 }
 /* In a column beside it, each at its own end of the board, with what it has taken under its name. */
 .on-stage:is([data-names='l'], [data-names='r']) > .side-line {
-  right: calc(100% + 28px);
+  right: calc(100% + 64px);
   bottom: auto;
   left: auto;
   flex-wrap: wrap;

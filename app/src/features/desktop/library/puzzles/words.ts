@@ -44,6 +44,7 @@ export function leadOf({ today }: Pick<BrilliantPage, 'today'>, { due }: Pick<Tr
     const rated = today.rating === null ? '' : ` Rated ${today.rating}.`;
     if (today.set_id === null) return { lead: `${colorName(today.orientation)} gives something away here, and it works.`, about: `Today’s brilliant move, from a real game.${rated}` };
     if (today.result === 'solved') return { lead: 'You found today’s brilliant move.', about: 'There is another one tomorrow, and as many as you like now.' };
+    if (today.result === 'good') return { lead: 'You found a good move, and not yet the brilliant one.', about: 'There is another one tomorrow, and as many as you like now.' };
     if (today.result === null) return { lead: 'Today’s brilliant move is still open.', about: `It is from a real game.${rated}` };
     return { lead: 'Today’s brilliant move got away.', about: 'It comes back in a few days. There are others now.' };
   }
@@ -56,7 +57,9 @@ export const againWords = (due: number): string => (due === 1 ? 'It went wrong l
 // ---------- the puzzles of a set ----------
 
 /** What came of a puzzle, as its board shows it. One that was skipped has no mark. */
-export const cameOf = (result: LocalResult | undefined): 'right' | 'wrong' | undefined => (!result || result.result === 'skipped' ? undefined : result.result === 'solved' && result.firstTry ? 'right' : 'wrong');
+export const cameOf = (result: LocalResult | undefined): 'right' | 'good' | 'wrong' | undefined =>
+  !result || result.result === 'skipped' ? undefined : result.result === 'good' ? 'good' : result.result === 'solved' && result.firstTry ? 'right' : 'wrong';
+const CAME = { right: 'You found it the first time.', good: 'You found a good move, and there is a better one.', wrong: 'It did not work out the first time.' } as const;
 
 /** What a puzzle is called under its board: the game it comes from, or how hard it is. */
 export const puzzleName = ({ game, rating }: Pick<Puzzle, 'game' | 'rating'>, index: number): string => (game ? `Against ${game.opponent}` : rating === null ? `Puzzle ${index + 1}` : `Rated ${rating}`);
@@ -64,7 +67,7 @@ export const puzzleName = ({ game, rating }: Pick<Puzzle, 'game' | 'rating'>, in
 export function puzzleWords({ game, rating }: Pick<Puzzle, 'game' | 'rating'>, index: number, count: number, result: LocalResult | undefined): string {
   const which = `Number ${index + 1} of ${count}.`;
   const came = cameOf(result);
-  if (came) return `${which} ${came === 'right' ? 'You found it the first time.' : 'It did not work out the first time.'}`;
+  if (came) return `${which} ${CAME[came]}`;
   const from = game ? ` From your game against ${game.opponent}, move ${game.move_no}.` : rating === null ? '' : ` Rated ${rating}.`;
   return which + from + (result ? ' You skipped it.' : '');
 }
@@ -112,12 +115,14 @@ export const howOften = ({ count, games }: Pick<ProgressMistake, 'count' | 'game
 
 // ---------- the player's sets ----------
 
-/** "3 of 10 done", "7 of 10 the first time", "12 done", or how many there are. */
-export function setWords({ count, attempted, solved_first_try: first, endless }: Pick<PuzzleSetSummary, 'count' | 'attempted' | 'solved_first_try' | 'endless'>): string {
+/** "3 of 10 done", "7 the first time, a good move in 1 more, 10 in all", "12 done", or how many there are. */
+export function setWords({ count, attempted, solved_first_try: first, good = 0, endless }: Pick<PuzzleSetSummary, 'count' | 'attempted' | 'solved_first_try' | 'good' | 'endless'>): string {
   if (endless) return attempted > 0 ? `${attempted} done, no end` : 'No end';
   if (attempted === 0) return count === 1 ? '1 puzzle' : `${count} puzzles`;
   if (attempted < count) return `${attempted} of ${count} done`;
-  if (count === 1) return first === 1 ? 'Solved the first time' : 'Done';
+  if (count === 1) return first === 1 ? 'Solved the first time' : good === 1 ? 'Ended with a good move' : 'Done';
+  if (good === count) return 'A good move in all of them';
+  if (good > 0) return `${first} the first time, a good move in ${good} more, ${count} in all`;
   return `${first} of ${count} the first time`;
 }
 

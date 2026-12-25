@@ -143,13 +143,17 @@ def lost_in() -> dict:
 
 
 def puzzles() -> dict:
-    """Each puzzle once, by the first attempt that was not skipped."""
+    """Each puzzle once, by the first attempt that was not skipped. One that ended with a good move which is not the
+    answer was neither right nor wrong, and is counted by itself."""
     from chess_coach.training import theme_name
 
     first: dict[str, dict] = {}
     for attempt in state.attempts():
         if attempt["result"] != "skipped":
             first.setdefault(attempt["puzzle_id"], attempt)
+    good = [puzzle_id for puzzle_id, attempt in first.items() if attempt["result"] == "good"]
+    for puzzle_id in good:
+        del first[puzzle_id]
     known = queries.puzzles_of(list(first.values()))
     tried: dict[str, list[bool]] = defaultdict(list)
     for puzzle_id, attempt in first.items():
@@ -157,6 +161,7 @@ def puzzles() -> dict:
             tried[theme].append(bool(attempt["first_try"]))
     most = sorted(tried.items(), key=lambda t: (-len(t[1]), t[0]))[:MOST_THEMES]
     return _rate([bool(a["first_try"]) for a in first.values()]) | {
+        "good": len(good),
         "enough": ENOUGH,
         "themes": [{"theme": theme, "title": theme_name(theme)} | _rate(hits) for theme, hits in most],
     }

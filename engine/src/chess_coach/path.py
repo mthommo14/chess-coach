@@ -69,7 +69,7 @@ def skip(step_id: str, skipped: bool) -> None:
 
 @dataclass(frozen=True)
 class Try:
-    """The first attempt at a puzzle."""
+    """The first attempt at a puzzle, when it was right or wrong: a good move that is not the answer is neither."""
 
     on: date
     right: bool
@@ -97,7 +97,7 @@ class Record:
         return [
             Try(self.day(a["created_at"]), bool(a["first_try"]), frozenset(p["themes"]), p["rating"],
                 p["source"] == "mine")
-            for a in first.values() if (p := known.get(a["puzzle_id"]))
+            for a in first.values() if a["result"] != "good" and (p := known.get(a["puzzle_id"]))
         ]  # fmt: skip
 
     @cached_property

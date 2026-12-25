@@ -8,7 +8,7 @@ import chess
 import pytest
 
 from chess_coach import db, level, state
-from chess_coach.coach import board, engine, explain, facts, tools, typed
+from chess_coach.coach import board, engine, explain, facts, proof, tools, typed
 from chess_coach.coach.sse import Translator
 from tests import world
 from tests.chat_fakes import tool_call
@@ -45,7 +45,8 @@ def test_a_bad_move_comes_with_what_it_loses(built):
     assert out["move"] == "3.Qxe5+" and out["by"] == "White, you" and out["label"] == "Blunder"
     assert out["win_chance_after"] < out["win_chance_before"] - 20
     assert out["verdict"].startswith("Blunder. 3.Qxe5+ takes your win chance from ") and "they are" in out["verdict"]
-    assert out["better"]["win_chance"] == f"stays at {out['win_chance_before']}% with {out['better']['move']}"
+    stays = f"your win chance stays at {out['win_chance_before']}% with {out['better']['move']}"
+    assert out["better"]["win_chance"] == stays
     assert out["what_follows"][:2] == [
         "3.Qxe5+: your queen takes their pawn on e5, check", "3...Nxe5: their knight takes your queen on e5"
     ]  # fmt: skip
@@ -54,7 +55,7 @@ def test_a_bad_move_comes_with_what_it_loses(built):
     )
     assert "you are 8 points behind" in out["at_the_end"]
     assert out["how_it_ends"].startswith("The line stops here, ")
-    assert out["who_is_better"].startswith("They are ") and "points behind" in out["who_is_better"]
+    assert re.match(r"You have \d%, and they are winning: .* points behind", out["who_is_better"])
     assert out["better"]["move"] != out["move"] and out["better"]["what_follows"]
 
 
@@ -209,19 +210,36 @@ def test_what_a_quiet_move_wins_soon():
     assert explain._soon_wins(start, line[:4]) is None
 
 
-def test_a_strong_player_reads_the_score_before_the_word_for_it(built):
+def test_a_strong_player_reads_the_chance_before_the_word_for_it(built):
     level.say("master")
     seat(chess.WHITE)
     out = explain.explain_move({"fen": known(HANGS), "move": "Qxe5+"}, "s1")
-    score = r"-\d\.\d"
-    assert re.fullmatch(
-        rf"Blunder\. 3\.Qxe5\+ takes it from [+-]?\d\.\d to {score}: they are winning\.", out["verdict"]
-    )
-    assert re.match(rf"It is {score}, and they are winning", out["who_is_better"])
-    assert re.search(rf" now it is {score}, and they are winning", out["answer"])
+    before, now = out["win_chance_before"], out["win_chance_after"]
+    assert out["verdict"] == f"Blunder. 3.Qxe5+ takes your win chance from {before}% to {now}%: they are winning."
+    assert out["who_is_better"].startswith(f"You have {now}%, and they are winning")
+    assert f"You had {before}%, about level, before it; now you have {now}%, and they are winning" in out["answer"]
     spec = next(s for s in tools.specs("app") if s.name == "analyse_position")
     lines = tools.call(spec, {"fen": HANGS}, "s1", board=True)[0]["lines"]
-    assert all(re.search(r"\(White's view\): (it is about level|\w+ is [a-z ]+)$", line["eval"]) for line in lines)
+    assert all(re.fullmatch(r"\d+% for White: (it is about level|\w+ is [a-z ]+)", line["eval"]) for line in lines)
+
+
+@pytest.mark.parametrize("who", ["new", "club", "master"])
+def test_the_coach_is_given_no_score_in_pawns(built, who):
+    """What it has never read it cannot repeat."""
+    level.say(who)
+    seat(chess.BLACK)
+    fen = known(HANGS)
+    asked = {
+        "explain_move": {"fen": fen, "move": "Qxe5+"}, "analyse_position": {"fen": fen},
+        "show_position": {"fen": fen, "caption": "A queen in danger"},
+        "show_line": {"fen": fen, "line": ["Qxe5+", "Nxe5"], "caption": "Taking on e5"},
+        "write_pgn": {"lines": [{"moves": ["e4", "e5"]}]},
+    }  # fmt: skip
+    for name, args in asked.items():
+        spec = next(s for s in tools.specs("app") if s.name == name)
+        told, ok = tools.run(spec, args, "s1", board=True)
+        assert ok, told
+        assert not proof.IN_PAWNS.search(str(told)) and "%" in str(told), name
 
 
 def test_the_board_plays_the_move_they_asked_about_also_when_it_only_misses_another(built):

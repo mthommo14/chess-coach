@@ -15,6 +15,7 @@ import contextlib
 import re
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 import chess
 import chess.engine
@@ -22,7 +23,7 @@ import chess.engine
 from chess_coach import aigame, db, level, queries, review, state
 from chess_coach.analyse import classify, read_positions
 from chess_coach.coach import engine, facts
-from chess_coach.coach.unsolved import SHOW, Unsolved
+from chess_coach.coach.unsolved import CHOOSE, EARLIER, SHOW, Unsolved
 from chess_coach.puzzles import (
     MAX_SAFE_SHARE,
     REFINE_DEPTH,
@@ -32,7 +33,7 @@ from chess_coach.puzzles import (
     SAFE_WITHIN,
     clearly_best,
 )
-from chess_coach.stockfish import MATE_CP, win_pct
+from chess_coach.stockfish import MATE_CP, MATE_FROM, chance, told_from, win_pct
 from chess_coach.words import numbered, short
 
 MAX_CAPTION = 120
@@ -188,11 +189,13 @@ class BoardState:
     answer: chess.Move | None = None
     answer_event: dict | None = None
     wrong: list[tuple[chess.Board, chess.Move]] = field(default_factory=list)
+    good: tuple[chess.Board, chess.Move] | None = None  # not the answer to the puzzle, and the app has called it good
     lesson: dict | None = None
     game: dict | None = None  # the reviewed game the question was asked from
     walk: str | None = None  # the lesson on the board, on show or waiting under something else
     arrows: list[tuple[chess.Square, chess.Square]] = field(default_factory=list)  # drawn by the player, oldest first
     squares: list[chess.Square] = field(default_factory=list)  # marked by the player
+    crosses: list[chess.Square] = field(default_factory=list)  # crossed out in red by the player
 
     def path(self) -> list[chess.Board]:
         """The start and the position after every move."""
@@ -209,6 +212,17 @@ def _drawn_square(name: str) -> chess.Square:
         return chess.parse_square(name)
     except ValueError as err:
         raise BoardError(f"Not a square: {name}.") from err
+
+
+def _tried(sent: dict) -> tuple[chess.Board, chess.Move]:
+    at = _legal_fen(sent["fen"])
+    try:
+        move = chess.Move.from_uci(sent["uci"])
+    except ValueError as err:
+        raise BoardError(f"Not a move: {sent['uci']}.") from err
+    if move not in at.legal_moves:
+        raise BoardError(f"The move {sent['uci']} is not legal in {at.fen()}.")
+    return at, move
 
 
 def parse_state(data: dict) -> BoardState:
@@ -228,17 +242,8 @@ def parse_state(data: dict) -> BoardState:
     screen = _legal_fen(data["fen"])
     puzzle = data.get("puzzle")
     lesson = data.get("lesson") if data["mode"] == "lesson" else None
-    wrong = []
-    for holder in (puzzle, lesson):
-        for w in (holder or {}).get("wrong_moves") or []:
-            at = _legal_fen(w["fen"])
-            try:
-                move = chess.Move.from_uci(w["uci"])
-            except ValueError as err:
-                raise BoardError(f"Not a move: {w['uci']}.") from err
-            if move not in at.legal_moves:
-                raise BoardError(f"The move {w['uci']} is not legal in {at.fen()}.")
-            wrong.append((at, move))
+    wrong = [_tried(w) for holder in (puzzle, lesson) for w in (holder or {}).get("wrong_moves") or []]
+    good = (puzzle or {}).get("good_move")
     drawn = data.get("drawn") or {}
     arrows = [(_drawn_square(a["from"]), _drawn_square(a["to"])) for a in drawn.get("arrows") or []]
     if any(start == end for start, end in arrows):
@@ -252,11 +257,13 @@ def parse_state(data: dict) -> BoardState:
         moves=moves,
         screen=screen,
         wrong=wrong,
+        good=_tried(good) if good else None,
         lesson=lesson,
         game=data.get("game"),
         walk=(data.get("walk") or {}).get("id"),
         arrows=arrows,
         squares=[_drawn_square(name) for name in drawn.get("squares") or []],
+        crosses=[_drawn_square(name) for name in drawn.get("crosses") or []],
     )
     answer = data.get("answer")
     if answer:
@@ -290,11 +297,12 @@ def _moves_text(start: chess.Board, moves: list[tuple[chess.Move, str]]) -> str:
     return ", ".join(out)
 
 
-def score_text(cp: int) -> str:
-    if abs(cp) >= MATE_CP - 1000:
+def chance_text(cp: int) -> str:
+    """Stockfish's score for a tool to say, always as White's chance: "62% for White"."""
+    if abs(cp) >= MATE_FROM:
         n = MATE_CP - abs(cp)
         return f"White mates in {n}" if cp > 0 else f"Black mates in {n}"
-    return f"{cp / 100:+.2f} (White's view)"
+    return f"{chance(cp)}% for White"
 
 
 def _after_move(board: chess.Board, move: chess.Move) -> str:
@@ -307,7 +315,7 @@ def _after_move(board: chess.Board, move: chess.Move) -> str:
     cp = info["score"].white().score(mate_score=MATE_CP)
     pv = info.get("pv", [])[:4]
     line = f" and expects {numbered(after.fen(), [m.uci() for m in pv])}" if pv else ""
-    return f"After it Stockfish gives {score_text(cp)}{line}."
+    return f"After it Stockfish gives {chance_text(cp)}{line}."
 
 
 def _game_line(at: dict | None) -> str | None:
@@ -454,6 +462,7 @@ def _puzzle_block(p: dict, parsed: BoardState) -> list[str]:
         "solved": "the player solved it",
         "failed": "the player did not solve it and the solution was shown",
         "skipped": "the player skipped it",
+        "good": "the player ended it with a good move, which is not the answer: there is a better one",
     }.get(status, status)
     extra = []
     if p.get("hints"):
@@ -465,8 +474,15 @@ def _puzzle_block(p: dict, parsed: BoardState) -> list[str]:
         + (f" ({', '.join(extra)})" if extra else "")
         + f". Its puzzle_id is {puzzle_id}."
     )
+    solving = status == "solving" and not p.get("revealed")
     if puzzle := stored_puzzle(p):
-        lines += _puzzle_text(puzzle, parsed if status == "solving" and not p.get("revealed") else None)
+        lines += _puzzle_text(puzzle, parsed if solving else None)
+    if parsed.good and status == "solving":
+        at, move = parsed.good
+        lines.append(
+            f"The app has told them that {numbered(at.fen(), [move.uci()])} is a good move and that there is a better "
+            f"one.{' Of this move you may say so too. Do not say which one is better.' if solving else ''}"
+        )
     return lines
 
 
@@ -596,6 +612,22 @@ def asks_for_a_move(parsed: BoardState) -> bool:
     return asked is not None and key(asked) == key(parsed.screen)
 
 
+def to_do_first(parsed: BoardState) -> str:
+    """What the player has to do before the board of a puzzle takes a move again, in words for them. It takes one only
+    at the end of its moves, and none while the app asks how to go on after a good one. Empty where it takes one."""
+    if parsed.mode != "puzzle":
+        return ""
+    *before, end = map(key, parsed.path())
+    if key(parsed.screen) != end:
+        return EARLIER if key(parsed.screen) in before else ""
+    if parsed.good:
+        at, move = parsed.good
+        after = at.copy(stack=False)
+        after.push(move)
+        return CHOOSE if key(after) == end else ""
+    return ""
+
+
 def _took_part(parsed: BoardState) -> bool:
     """Whether the moves on the board are a game the player played on from a position, against Stockfish."""
     by = {by for _, by in parsed.moves}
@@ -668,12 +700,16 @@ def _played_on(parsed: BoardState, voice: facts.Voice) -> list[str]:
     return out
 
 
-def _wrong_try(at: chess.Board, move: chess.Move) -> str | None:
-    """What the last wrong try runs into, in the app's own words."""
+def _wrong_try(parsed: BoardState) -> str | None:
+    """What the last wrong try runs into, in the app's own words, which count what the move before it took."""
     from chess_coach import verdict
 
+    at, move = parsed.wrong[-1]
+    steps = zip(pairwise(parsed.path()), parsed.moves, strict=True)
+    lead = next(((led.uci(), b.fen()) for (b, after), (led, _) in steps if key(after) == key(at)), ())
     with contextlib.suppress(Exception):
-        return f"About {numbered(at.fen(), [move.uci()])}: {verdict.runs_into(at.fen(), move.uci())['comment']}"
+        found = verdict.runs_into(at.fen(), move.uci(), *lead)
+        return f"About {numbered(at.fen(), [move.uci()])}: {found['comment']}"
     return None
 
 
@@ -710,15 +746,15 @@ def _of_others(parsed: BoardState) -> str | None:
     return None if _took_part(parsed) or not parsed.game else review.of_others(parsed.game["game_id"])
 
 
-def describe(parsed: BoardState, session_id: str | None) -> str:
+def describe(parsed: BoardState, session_id: str | None, *, check: bool = True) -> str:
     """The board as the coach reads it at the start of its turn. Runs Stockfish for an answer, a wrong try or a drawn
-    move."""
+    move, and without `check` not for what is drawn: it may be a plan for a game they are playing somewhere else."""
     from chess_coach.coach import drawn
 
     path, beneath = parsed.path(), seat(parsed, session_id)
     of_others = _of_others(parsed)
     mine, theirs = ("White", "Black") if parsed.orientation == "white" else ("Black", "White")
-    voice = facts.Voice(None if of_others else parsed.orientation == "white", by_number=level.reads_scores())
+    voice = facts.Voice(None if of_others else parsed.orientation == "white", by_number=level.reads_numbers())
     puzzle = parsed.puzzle if parsed.mode == "puzzle" else None
     lines = [
         "[The Practice board, as the app sent it with this message. "
@@ -751,7 +787,7 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
             lines.append(f"The player's wrong moves in the drill, each followed by the lesson's move: {tries}.")
         else:
             lines.append(f"The player's wrong tries, which never stayed on the board: {tries}.")
-        if about := _wrong_try(*parsed.wrong[-1]):
+        if about := _wrong_try(parsed):
             lines.append(about)
     if parsed.moves and not _took_part(parsed):
         lines.append(f"Played since you last saw the board, from {parsed.start.fen()}: "
@@ -770,7 +806,7 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     if danger := _in_danger(parsed, voice):
         lines.append(f"In danger now: {danger}. Only when the question is about this position, warn the player, who "
                      "may have overlooked it.")  # fmt: skip
-    lines += drawn.describe(parsed, voice, session_id)
+    lines += drawn.describe(parsed, voice, session_id, check=check)
     if parsed.answer is not None and parsed.answer_event is not None:
         event = parsed.answer_event
         at = chess.Board(event["fen"])
@@ -1011,7 +1047,7 @@ def _engine_view(board: chess.Board, depth: int) -> dict:
     info = engine.analyse(board, chess.engine.Limit(depth=depth))
     cp = info["score"].white().score(mate_score=MATE_CP)
     pv = [m.uci() for m in info.get("pv", [])[:6]]
-    return {"eval": score_text(cp), "best_line": numbered(board.fen(), pv) if pv else None}
+    return {"eval": chance_text(told_from(board, cp)), "best_line": numbered(board.fen(), pv) if pv else None}
 
 
 def show_position(args: dict, session_id: str | None) -> dict:
@@ -1087,8 +1123,12 @@ def labelled(fen: str, ucis: list[str]) -> list[dict]:
 
 
 def _label_line(boards: list[chess.Board], moves: list[dict]) -> list[dict]:
-    """Each move of a line with Chess.com's label and the score after it, so the coach describes it truly."""
-    infos = [None if b.is_game_over() else engine.analyse(b, chess.engine.Limit(depth=LINE_DEPTH)) for b in boards]
+    """Each move of a line with Chess.com's label and the score after it, so the coach describes it truly. A line that
+    was worked out from a drawing (`planned.py`) keeps the labels that the coach was told with it."""
+    from chess_coach.coach import explain
+
+    limit = chess.engine.Limit(depth=LINE_DEPTH)
+    infos = [None if b.is_game_over() else explain.extended(b) or engine.analyse(b, limit) for b in boards]
     out = []
     for i, m in enumerate(moves):
         before, after, mover = infos[i], infos[i + 1], boards[i].turn
@@ -1108,7 +1148,7 @@ def _label_line(boards: list[chess.Board], moves: list[dict]) -> list[dict]:
         best = before.get("pv", [None])[0]
         loss = max(0.0, (win_before - win_after) / 100)
         label = classify(loss, boards[i + 1].is_checkmate() or (best is not None and best.uci() == m["uci"]))
-        out.append({"move": text, "label": label} | ({"eval_after": score_text(cp_after)} if cp_after is not None
+        out.append({"move": text, "label": label} | ({"eval_after": chance_text(cp_after)} if cp_after is not None
                                                      else {"result": boards[i + 1].result()}))  # fmt: skip
     return out
 

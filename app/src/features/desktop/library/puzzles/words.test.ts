@@ -30,15 +30,16 @@ describe('the set at hand', () => {
 describe('a puzzle of a set', () => {
   const own = { game: { opponent: 'example_friend', move_no: 21 }, rating: null } as Puzzle;
   const library = { game: null, rating: 1217 } as Puzzle;
-  const went = (result: 'solved' | 'failed' | 'skipped', firstTry: boolean) => ({ result, firstTry, mistakes: 0, hints: 0 });
+  const went = (result: 'solved' | 'good' | 'failed' | 'skipped', firstTry: boolean) => ({ result, firstTry, mistakes: 0, hints: 0 });
   test('is called after its game or how hard it is, and never by its answer', () => {
     expect([puzzleName(own, 0), puzzleName(library, 1), puzzleName({ game: null, rating: null }, 2)]).toEqual(['Against example_friend', 'Rated 1217', 'Puzzle 3']);
     expect(puzzleWords(own, 0, 10, undefined)).toBe('Number 1 of 10. From your game against example_friend, move 21.');
     expect(puzzleWords(library, 3, 10, undefined)).toBe('Number 4 of 10. Rated 1217.');
   });
   test('says how it went', () => {
-    expect([cameOf(undefined), cameOf(went('solved', true)), cameOf(went('solved', false)), cameOf(went('failed', false)), cameOf(went('skipped', false))]).toEqual([undefined, 'right', 'wrong', 'wrong', undefined]);
+    expect([cameOf(undefined), cameOf(went('solved', true)), cameOf(went('solved', false)), cameOf(went('failed', false)), cameOf(went('skipped', false)), cameOf(went('good', false))]).toEqual([undefined, 'right', 'wrong', 'wrong', undefined, 'good']);
     expect(puzzleWords(library, 3, 10, went('solved', true))).toBe('Number 4 of 10. You found it the first time.');
+    expect(puzzleWords(library, 3, 10, went('good', false))).toBe('Number 4 of 10. You found a good move, and there is a better one.');
     expect(puzzleWords(library, 3, 10, went('skipped', false))).toBe('Number 4 of 10. Rated 1217. You skipped it.');
   });
 });
@@ -51,6 +52,7 @@ describe('without a set the page begins with today', () => {
   test('and then how it went', () => {
     expect(leadOf(today({ set_id: 's' }), { due: 0 })).toEqual({ lead: 'Today’s brilliant move is still open.', about: 'It is from a real game. Rated 1650.' });
     expect(leadOf(today({ set_id: 's', result: 'solved' }), { due: 0 }).lead).toBe('You found today’s brilliant move.');
+    expect(leadOf(today({ set_id: 's', result: 'good' }), { due: 0 }).lead).toBe('You found a good move, and not yet the brilliant one.');
     expect(leadOf(today({ set_id: 's', result: 'failed' }), { due: 0 }).lead).toBe('Today’s brilliant move got away.');
   });
   test('without one it is what comes back, or a question', () => {
@@ -90,6 +92,9 @@ describe('a set', () => {
   test('says how far it is', () => {
     expect([words(10, 0), words(1, 0), words(10, 3), words(10, 10, 7)]).toEqual(['10 puzzles', '1 puzzle', '3 of 10 done', '7 of 10 the first time']);
     expect([words(1, 1, 1), words(1, 1)]).toEqual(['Solved the first time', 'Done']);
+    expect(setWords({ count: 1, attempted: 1, solved_first_try: 0, good: 1 })).toBe('Ended with a good move');
+    expect(setWords({ count: 10, attempted: 10, solved_first_try: 7, good: 1 })).toBe('7 the first time, a good move in 1 more, 10 in all');
+    expect(setWords({ count: 3, attempted: 3, solved_first_try: 0, good: 3 })).toBe('A good move in all of them');
   });
   test('or that it has no end', () => expect([words(1, 0, 0, true), words(8, 7, 5, true)]).toEqual(['No end', '7 done, no end']));
   test('and what pressing it does', () => {

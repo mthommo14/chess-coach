@@ -22,6 +22,7 @@ from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir
 from chess_coach.events import is_set_up, line_ucis, phase
 from chess_coach.kpis import MIN_GAMES
 from chess_coach.lazy import pl, schemas
+from chess_coach.stockfish import whole
 
 WINNING = 80.0  # win chance that counts as a winning position
 LOSING = 20.0
@@ -305,7 +306,7 @@ def verdict(name: str, outcome: str, moves: list[dict], *, neutral: bool = False
     turn = turning_point(outcome, moves)
     if turn is None:
         return f"{text}."
-    before, after = round(turn["mover_win_before"]), round(turn["mover_win_after"])
+    before, after = whole(turn["mover_win_before"]), whole(turn["mover_win_after"])
     who, side = ("you", "your") if turn["mine"] else ("they", "their")
     if neutral:
         who, side = ("White", "White's") if turn["color"] == "w" else ("Black", "Black's")

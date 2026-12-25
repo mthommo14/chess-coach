@@ -1,10 +1,12 @@
 /** The picture of a board has on it what the board has. */
 import '../../../../dev/fake-page';
 
-import type { AiGame, GameReview } from '@/api/types';
+import type { AiGame, GameReview, WrongMoveAnswer } from '@/api/types';
 
 import { setAppearance } from '../appearance';
 import { arrowShape } from '../board/arrows';
+import { ON_BADGE } from '../board/GradeMark';
+import { missKey } from '../drive/data';
 import { engine } from '../engine/engine';
 import { provide } from '../resource';
 import { go, lineFrom, shownFen } from '../store/line';
@@ -13,7 +15,7 @@ import { positionBoard } from '../store/play';
 import { aiBoard, gameBoard, setBoard } from '../store/subjects';
 import { pictureOf } from './picture';
 
-const PAINTS = ['--better', '--threat', '--look', '--deep-blunder', '--deep-good'];
+const PAINTS = ['--better', '--threat', '--look', '--deep-blunder', '--deep-good', '--deep-good-move'];
 
 /** What was painted on the last canvas: the paths with their colour, the words, and the discs with where they begin. */
 let painted: { readonly paths: [string, string][]; readonly words: string[]; readonly discs: string[]; readonly places: [number, number][] };
@@ -93,6 +95,30 @@ test('a game between AIs has the badge of the move on the board', async () => {
   expect(painted.discs).toEqual([]);
 });
 
+test('a good move of a puzzle has the thumb that it has on the board', async () => {
+  const puzzle = { id: 'p1', fen: START_FEN, orientation: 'white', lead_in: null, solution: [{ uci: 'd2d4', san: 'd4' }] };
+  const session = { set: { id: 's1', title: 'Mixed', puzzles: [puzzle] }, index: 0, progress: { results: {} }, puzzle: { puzzle, startFen: START_FEN, played: [], wrongMoves: [], phase: 'choosing', hintSquare: null } };
+  const board = setBoard('b', { id: 's1', title: 'Mixed', count: 1 } as never);
+  await pictureOf({ ...board, subject: { ...board.subject, session } as never, line: { ...LINE, moves: LINE.moves.slice(0, 1), cursor: 1 } });
+  expect(painted.discs).toContain('deep-good-move');
+  const thumb = ON_BADGE['good-move'];
+  expect(painted.paths).toContainEqual(['#fff', 'lines' in thumb ? thumb.lines : null]);
+});
+
+test('a wrong try at a puzzle has the answer to it that the board points at', async () => {
+  // White has a queen on h5, and has moved the pawn beside it.
+  const { fen } = LINE.moves[3]!;
+  const tried = { fen, uci: 'g2g4', san: 'g4', reply: 'f6g4', chances: { before: 60, best: 90, after: 20 } };
+  const session = { set: { id: 's1', title: 'Mixed', puzzles: [] }, index: 0, progress: { results: {} }, puzzle: { puzzle: { id: 'p1', fen, orientation: 'white', solution: [] }, startFen: fen, fen, played: [], wrongMoves: [tried], phase: 'solving', other: null, hintSquare: null } };
+  const empty = setBoard('b', { id: 's1', title: 'Mixed', count: 1 } as never);
+  const board = { ...empty, subject: { ...empty.subject, session } as never, line: { start: fen, moves: [], cursor: 0 } };
+  await pictureOf(board);
+  expect(arrowed('f6', 'g4')).toEqual([]);
+  provide(missKey(tried), { uci: 'g2g4', san: 'g4', comment: '', line: [{ uci: 'g2g4' }, { uci: 'f6h5' }] } as unknown as WrongMoveAnswer);
+  await pictureOf(board);
+  expect([arrowed('f6', 'g4'), arrowed('f6', 'h5')]).toEqual([[], ['threat']]);
+});
+
 test('a badge in the corner of the board is whole', async () => {
   const line = lineFrom(START_FEN, ['e2e4', 'e7e5', 'd1h5', 'g7g6', 'h5e5', 'd8e7', 'e5h8'].map((uci) => ({ uci })), 'me');
   provide('ai-game:a2', { id: 'a2', moves: line.moves.map(({ uci, san }) => ({ uci, san, label: 'Mistake' })) } as unknown as AiGame);
@@ -113,7 +139,7 @@ test('Stockfish’s arrows are there for who has them on the board, and nowhere 
   setAppearance({ arrows: true });
   await pictureOf(board);
   expect(arrowed('d2', 'd4')).toEqual(['better']);
-  const puzzle = { ...setBoard('b', 's'), subject: { ...setBoard('b', 's').subject, session: { puzzle: { phase: 'solving', puzzle: {} }, set: {} } } } as unknown as Board;
+  const puzzle = { ...setBoard('b', 's'), subject: { ...setBoard('b', 's').subject, session: { puzzle: { phase: 'solving', puzzle: {}, wrongMoves: [] }, set: {} } } } as unknown as Board;
   await pictureOf(puzzle);
   expect(arrowed('d2', 'd4')).toEqual([]);
 });

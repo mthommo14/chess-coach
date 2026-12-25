@@ -2,6 +2,7 @@ import type { GameReview } from '@/api/types';
 
 import { newBoard, PLAY, START_FEN, type Subject } from '../store/model';
 import { lineFrom } from '../store/line';
+import { AGAINST, positionBoard } from '../store/play';
 import { pliesOf, sentenceFor } from './plies';
 import { chaptersOf, courseOfAiGame, courseOfGame, courseOfPlay, hasCourse, passes, plyAt, plyByKey, slotOf, tallyOf, tallyToCome, type Tally } from './slots';
 
@@ -72,7 +73,7 @@ describe('the course of a game', () => {
   const course = courseOfGame(review);
 
   test('one share for every position, and the moments by name', () => {
-    expect(course.shares.map(Math.round)).toEqual([50, 52, 58, 57, 100, 100]);
+    expect(course.shares.map(Math.round)).toEqual([50, 53, 61, 60, 100, 100]);
     expect(course.total).toBe(5);
     expect(course.moments).toEqual([
       { ply: 2, grade: 'mistake', name: '1...f6, mistake' },
@@ -175,10 +176,19 @@ describe('the puzzles of a set', () => {
     expect(went(tally)).toEqual([...Array(13).fill('yes'), 'no', null]);
     expect(tally).toMatchObject({ now: 14, count: 'Puzzle 15' });
   });
+  test('one that ended with another good move is told apart from a solved one and from a missed one', () => {
+    const results = { a: { result: 'solved', firstTry: true }, b: { result: 'good', firstTry: false } };
+    const tally = tallyOf({ ...session('good', 1), progress: { results } as never });
+    expect(tally.rows.slice(0, 2).map(({ went }) => went)).toEqual(['yes', 'good']);
+    expect(tally.count).toBe('1 of 1 solved first time');
+  });
   test('the set is over', () => expect(tallyOf(session(null, 4))).toMatchObject({ now: -1, count: '1 of 2 solved first time' }));
   test('a set that was solved on another computer has its number, and no puzzle of it looks open', () => {
     const over = session(null, 4);
-    expect(tallyOf({ ...over, set: { ...over.set, solved_first_try: 2 }, progress: { results: {} } as never })).toEqual({ rows: [], now: -1, count: '2 of 4 solved first time' });
+    const elsewhere = (counts: object) => tallyOf({ ...over, set: { ...over.set, ...counts }, progress: { results: {} } as never });
+    expect(elsewhere({ solved_first_try: 2 })).toEqual({ rows: [], now: -1, count: '2 of 4 solved first time' });
+    expect(elsewhere({ solved_first_try: 2, good: 1 }).count).toBe('2 of 3 solved first time');
+    expect(elsewhere({ solved_first_try: 0, good: 4 }).count).toBe('A good move in all of them');
   });
 });
 
@@ -198,6 +208,9 @@ describe('the moves on one line', () => {
 
   test('before there are any it is a sentence, or nothing while they are on their way', () => {
     expect(sentenceFor(newBoard('b', PLAY))).toBe('Go on, move something. The board is always yours.');
+    // Stockfish begins, as in a game that goes on from a puzzle.
+    const theirs = positionBoard('b', '4k3/8/8/8/8/8/4P3/4K3 b - - 0 1', { side: 'white', opponent: 'near', subject: { ...PLAY, label: AGAINST } });
+    expect(sentenceFor(theirs)).toBe('The first move is on its way.');
     expect(sentenceFor(newBoard('b', { kind: 'game', ready: false } as Subject))).toBeNull();
     expect(sentenceFor(newBoard('b', { kind: 'puzzles' } as Subject))).toBeNull();
   });

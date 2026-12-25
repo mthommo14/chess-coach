@@ -1,6 +1,6 @@
 import type { ProgressMistake, ProgressReport, PuzzleStarts } from '@/api/types';
 
-import { accuracyWords, costWords, countedOnly, daysWords, factsOf, ideasOf, leadOf, lookWords, lostWords, oftenWords, scoreWords, wonShare } from './words';
+import { accuracyWords, costWords, countedOnly, daysWords, factsOf, ideasOf, leadOf, lookWords, lostWords, oftenWords, ratesWords, scoreWords, wonShare } from './words';
 
 const mistake = (pattern: string, title: string, set: Partial<ProgressMistake> = {}): ProgressMistake => ({
   pattern,
@@ -186,4 +186,11 @@ test('days in a row are looked back on from two', () => {
   expect(daysWords(0)).toBeNull();
   expect(daysWords(1)).toBeNull();
   expect(daysWords(4)).toBe('You have been here 4 days in a row.');
+});
+
+test('puzzles that ended with another good move are counted beside the others', () => {
+  const some = { tried: 20, first_try: 14, rate: 0.7, enough: 10, themes: [] };
+  expect(ratesWords(some)).toBe('14 of 20 the first time');
+  expect(ratesWords({ ...some, good: 2 })).toBe('14 of 20 the first time, and a good move in 2 more');
+  expect(ratesWords({ ...some, tried: 4, rate: null, good: 1 })).toBe('4 puzzles so far, and a good move in 1 more');
 });

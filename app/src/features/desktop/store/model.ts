@@ -71,6 +71,8 @@ export interface PlaySubject {
   readonly takenTo: number | null;
   /** The text of the game that was pasted on this board, until it is kept. */
   readonly pasted: string | null;
+  /** The set with the puzzle that this game goes on from. It waits under the game for its next puzzle. */
+  readonly after: PuzzlesSubject | null;
 }
 
 /** One of the player's games, or one that was pasted. */
@@ -242,10 +244,18 @@ export interface Marks {
   readonly squares: readonly string[];
 }
 
-/** What the player has drawn, on the position it was drawn on. A stroke that ends where it began is a marked square. */
+/** An arrow of the player's, or a marked square when it ends where it began. A red mark on a square is a cross. */
+export interface Stroke extends BoardArrow {
+  /** The same for all squares that one loop went round. */
+  readonly go?: number;
+}
+
+/** What the player has drawn, in that order, and on which position: it says nothing about any other. */
 export interface Drawn {
   readonly fen: string;
-  readonly strokes: readonly BoardArrow[];
+  readonly strokes: readonly Stroke[];
+  /** A question went to the coach with it. */
+  readonly asked?: boolean;
 }
 
 /** What a page of the library says of the board beside it, in place of what is said of a board by itself. */
@@ -454,7 +464,7 @@ export function newBoard(id: string, subject: Subject, set: Partial<Board> = {})
   };
 }
 
-export const PLAY: PlaySubject = { kind: 'play', label: null, goal: null, resigned: false, game: null, people: null, clock: null, warning: null, warned: null, takenTo: null, pasted: null };
+export const PLAY: PlaySubject = { kind: 'play', label: null, goal: null, resigned: false, game: null, people: null, clock: null, warning: null, warned: null, takenTo: null, pasted: null, after: null };
 
 /** A board with every piece at home, for whatever the player does with it. */
 export const freeBoard = (id: string, set: Partial<Board> = {}): Board => newBoard(id, PLAY, set);

@@ -73,7 +73,9 @@ The steps run when the file is first opened, so a new version needs no command, 
 
 - `puzzle_sets` (`id`, `title`, `rationale`, `created_at`, `session_id`).
 - `puzzle_set_items` (`set_id`, `position`, `puzzle_id`, `puzzle_json`): each set keeps a snapshot of its puzzles, so a set still opens even if a later pipeline run drops a puzzle.
-- `attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at`, `write_id`): `write_id` comes from the sender and is unique, so a result sent twice is kept once.
+- `attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at`, `write_id`, `good`): `write_id` comes from the sender and is unique, so a result sent twice is kept once.
+  `good` is 1 for a puzzle that a good move ended which is not the answer.
+  Its `result` in the table is `skipped`, so that an older version passes over it, and `state.attempts()` says `good`.
 - `chat_sessions` (`session_id`, `sdk_session_id`, `created_at`, `updated_at`).
 - `chat_history` (`session_id`, `message`, `board_json`, `status`, `events_json`, `created_at`, `verdict`, `remark`, `heard_at`): every turn as the app was told it, so a chat can be read back after the app was closed.
   The last three are what the player said about the answer: `helped`, `wrong` or `missed`, one line of their own, and when.
@@ -359,6 +361,7 @@ Its set is found again by its title.
 - **Where from**: a mix takes up to half from the player's own games, one from each game before a second, and the rest from the library.
 - **Coming back** (`comeback.py`): a puzzle that was not solved at the first try is due again after 2 days, then 7, then 21, and after that it is done with.
   A wrong answer starts again at 2 days, and solving it before it is due changes nothing.
+  A good move that is not the answer is not wrong: it brings nothing back, and one that was due waits as long again.
   Up to one puzzle in five of a set is one that is due.
   It is worked out from `attempts`, so there is no table for it.
 - **Different ideas**: at most a third of the library puzzles turn on the same idea, when there are enough others.
@@ -450,7 +453,7 @@ Two sides play a whole game while the player watches: Claude models on this mach
 
 `POST /api/chat` runs Claude through the Claude Agent SDK for Python (`claude-agent-sdk`), streaming server-sent events as `docs/api.md` describes.
 
-- Tools, defined in-process in `src/chess_coach/coach/tools.py`, each returning compact JSON: `get_profile`, `search_my_puzzles`, `search_library_puzzles`, `list_openings`, `create_puzzle_set`, `get_training_history`, `analyse_position` (Stockfish, depth 18 by default and 22 for a player who reads scores, up to 5 lines, each cut before the move after which its score is no longer right: `explain.that_hold` searches its last position once more), `query_data` (one read-only SQL query in the sandbox described under Storage, 200 rows, 10 seconds), `explain_move` (why one move is good or bad, see below), `find_thrown_games` (games the player was winning and did not win, with the move that did it), and the three board tools described under "The shared board".
+- Tools, defined in-process in `src/chess_coach/coach/tools.py`, each returning compact JSON: `get_profile`, `search_my_puzzles`, `search_library_puzzles`, `list_openings`, `create_puzzle_set`, `get_training_history`, `analyse_position` (Stockfish, depth 18 by default and 22 for a strong player, up to 5 lines, each cut before the move after which its score is no longer right: `explain.that_hold` searches its last position once more), `query_data` (one read-only SQL query in the sandbox described under Storage, 200 rows, 10 seconds), `explain_move` (why one move is good or bad, see below), `find_thrown_games` (games the player was winning and did not win, with the move that did it), and the three board tools described under "The shared board".
   The others are for games, training sets, brilliant moves, practice games, lessons, the path, the plan for the week, the notes and memory.
   [`docs/shared.json`](../docs/shared.json) names every tool with its label.
 - What the coach is told is in `src/chess_coach/coach/playbook/`, in small files whose [README](src/chess_coach/coach/playbook/README.md) explains the layers.
@@ -481,6 +484,7 @@ So everything that can be worked out is worked out by code, and the model is ask
   Plain means one of a few kinds: why a move is bad, which of two is better, whether they can just take, who is better, what is left, what comes next, how a game played on went, a clue to the puzzle on the board, what to work on, and the game that was thrown away.
   A small model asked to repeat those answers often added a wrong reason of its own.
   Anything longer or more open, such as a plan or "how do I stop doing this", goes to the model with the same facts.
+- `coach/stands.py` says how the position on the board stands, for "what are my chances?" where no such result is about that position: at the start of a game, at its end, or on another board than the one they talked about.
 - `coach/proof.py` reads the model's answer before the player does.
   A move, a percentage, a count, a claim about who is better or a piece on a square that no tool returned sends the answer back to the model once, with what is wrong.
   A sentence that is still wrong after that is cut, and when nothing is left the player gets the tool's own words.
@@ -510,7 +514,7 @@ From the coach to the board, three tools, each checked before the app sees anyth
 
 | Tool | What it does | Checks |
 |---|---|---|
-| `show_position` | A position, with up to 6 arrows (`good`, `bad` or `neutral`), up to 8 highlighted squares and a caption of at most 120 characters. | Legal position; arrows and squares real. Returns Stockfish's score and line at depth 16 to the coach. |
+| `show_position` | A position, with up to 6 arrows (`good`, `bad` or `neutral`), up to 8 highlighted squares and a caption of at most 120 characters. | Legal position; arrows and squares real. Returns White's chance and Stockfish's line at depth 16 to the coach. |
 | `show_line` | A line of 1 to 16 moves from a position, with an optional note of at most 80 characters per move. | Every move legal. Returns each move's Chess.com label from Stockfish at depth 12, so a bad move in the line is never described as good. |
 | `set_find_move` | A move for him to find, with a prompt of at most 100 characters. | The answers come from Stockfish by the puzzle rules: every mate in one if there is one; otherwise, at depth 18, one clearly best move (+2.00 or a mate and 35 points of win chance above the second best); otherwise every move within 5 points of the best (depth-12 scan, then depth 18 on the 16 nearest), refused when more than a quarter of the legal moves count. A position from a puzzle keeps the puzzle's answers. |
 
@@ -666,6 +670,7 @@ A new push puts everything in place of the old, and who searches meanwhile finds
 - Engine: Stockfish 19 lite, single-threaded (npm `stockfish@19.0.1`, the `stockfish-19-lite-single.js` build, the one Chess.com runs in the browser), run through Node, depth 18 for game analysis, with its memory cleared before every search.
 - Engine analysis is slow: about 1 second per position per worker, so analyse only the games you need.
 - Win chance uses Lichess's published logistic: `50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, with mates stored as +/-10000 centipawns.
+  `stockfish.chance` makes of it what people are told: whole percent, between 1 and 99 unless there is a mate, with White's rounded and Black's the rest of 100.
 - Per-move accuracy uses Lichess's published formula: `103.1668 * exp(-0.04354 * (win_before - win_after)) - 3.1669`, clamped to 0-100, from the mover's point of view.
   Accuracy will therefore not match Chess.com's exactly.
 - Move labels use Chess.com's published expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).

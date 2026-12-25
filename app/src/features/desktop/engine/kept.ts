@@ -23,10 +23,10 @@ export function keptFound(by: string): Found {
     const stored = fields(JSON.parse(localStorage.getItem(keyNow()) ?? 'null'));
     if (stored.by !== by) return found;
     for (const [key, value] of list(stored.found).map(list)) {
-      const { fen, depth, finished, lines } = fields(value);
+      const { fen, cp, depth, finished, lines } = fields(value);
       const all = list(lines).map(lineOf);
       if (typeof key === 'string' && typeof fen === 'string' && key.endsWith(` ${fen}`) && all.length > 0 && all.every((line) => line !== null)) {
-        found.set(key, { fen, depth: count(depth), finished: count(finished), lines: all });
+        found.set(key, { fen, cp: typeof cp === 'number' && Number.isFinite(cp) ? cp : all[0]!.cp, depth: count(depth), finished: count(finished), lines: all });
       }
     }
   } catch {

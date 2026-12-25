@@ -6,17 +6,27 @@
 // - safe_move: one move, correct if its uci is in `acceptable`.
 // A wrong move counts as a mistake and the solver tries again. Show solution plays the
 // rest out and the puzzle counts as failed.
+//
+// Where somebody can say what a move does to the solver's chances (`weigh`), one that is not
+// the answer stands on the board until they have. A right one solves the puzzle, a good one
+// leaves the solver the choice to play on or to look for the better one, and a bad one is wrong.
 import { Chess } from 'chess.js';
 
-import type { AttemptRequest, AttemptResult, Move, MoveBy, Puzzle, WrongMove } from '@/api/types';
+import type { AttemptRequest, AttemptResult, LastMoveBefore, Move, MoveBy, Puzzle, WrongMove } from '@/api/types';
 import { fields, text } from '@/lib/check';
+
+import { goodName, worthOf, type Chances } from './worth';
 
 export type PuzzlePhase =
   | 'intro' // showing fen_before_lead_in, about to play the lead-in
   | 'solving' // the solver to move
   | 'replying' // a correct move was played; the opponent's reply is pending
   | 'revealing' // Show solution is playing the moves out
+  | 'weighing' // another move than the answer is on the board, and is looked at
+  | 'choosing' // it is a good one: play on from here, or look for the better one
+  | 'refuted' // it is a bad one, and stands for a moment longer before it goes back
   | 'solved'
+  | 'good' // over with a good move that was not the answer
   | 'failed'
   | 'skipped';
 
@@ -32,6 +42,13 @@ export interface PlayedMove extends Move {
   readonly note: string | null;
 }
 
+/** A move that was not the answer, with the position it was tried in and what it did, where that is known. */
+export interface Tried extends WrongMove {
+  readonly chances?: Chances;
+  /** The best answer to it. */
+  readonly reply?: string;
+}
+
 export interface PuzzleState {
   readonly puzzle: Puzzle;
   readonly phase: PuzzlePhase;
@@ -40,7 +57,11 @@ export interface PuzzleState {
   /** Every move on the board since `startFen`: the lead-in, his moves, the replies, a shown solution. */
   readonly played: readonly PlayedMove[];
   /** The moves he tried that were not the answer, with the position he tried each in. */
-  readonly wrongMoves: readonly WrongMove[];
+  readonly wrongMoves: readonly Tried[];
+  /** The move that is on the board in place of the answer, and after that the last one that was good or as right as the answer. */
+  readonly other: Tried | null;
+  /** The solver has found a good move, so whatever comes after it, this puzzle did not fail. */
+  readonly good: boolean;
   readonly fen: string;
   readonly lastMove: LastMove | null;
   /** How many solution moves have been played. The solver is to move when it is even. */
@@ -62,7 +83,15 @@ export interface PuzzleState {
 
 export type PuzzleAction =
   | { readonly type: 'lead_in_played'; readonly now: number }
-  | { readonly type: 'move'; readonly uci: string; readonly now: number }
+  /** With `weigh` a move that is not the answer waits for `weighed`. */
+  | { readonly type: 'move'; readonly uci: string; readonly now: number; readonly weigh?: boolean }
+  /** What the move on the board does. Null when nobody could find out, and then only the answer counts. */
+  | { readonly type: 'weighed'; readonly chances: Chances | null; readonly reply?: string | null; readonly now: number }
+  /** The numbers of the full look for a good move that a short one has settled. What it is worth and called stays. */
+  | { readonly type: 'numbered'; readonly chances: Chances }
+  | { readonly type: 'keep'; readonly now: number }
+  | { readonly type: 'better' }
+  | { readonly type: 'taken_back' }
   | { readonly type: 'auto_move_played'; readonly now: number }
   | { readonly type: 'clue' }
   | { readonly type: 'hint' }
@@ -99,6 +128,8 @@ export function createPuzzleState(puzzle: Puzzle, now: number): PuzzleState {
     startFen,
     played: [],
     wrongMoves: [],
+    other: null,
+    good: false,
     fen: startFen,
     lastMove: null,
     ply: 0,
@@ -115,9 +146,16 @@ export function createPuzzleState(puzzle: Puzzle, now: number): PuzzleState {
   };
 }
 
-/** A puzzle opened again keeps what already counted against it; the position starts afresh. */
-export function carryOn(state: PuzzleState, left: Pick<PuzzleState, 'mistakes' | 'hints' | 'revealed' | 'wrongMoves'>): PuzzleState {
-  return { ...state, mistakes: left.mistakes, hints: left.hints, revealed: left.revealed, wrongMoves: left.wrongMoves };
+/** What counts in a puzzle whichever way it goes on. */
+export type Counted = Pick<PuzzleState, 'mistakes' | 'hints' | 'revealed' | 'good' | 'wrongMoves'>;
+
+/** A puzzle opened again keeps what already counted in it; the position starts afresh. */
+export const carryOn = (state: PuzzleState, { mistakes, hints, revealed, good, wrongMoves }: Counted): PuzzleState => ({ ...state, mistakes, hints, revealed, good, wrongMoves });
+
+/** How a position of the puzzle came about. Null for one that it begins with. */
+export function ledTo({ startFen, played }: Pick<PuzzleState, 'startFen' | 'played'>, fen: string): LastMoveBefore | null {
+  const at = played.findIndex((move) => move.fen === fen);
+  return at < 0 ? null : { lead_in: played[at]!.uci, fen_before_lead_in: played[at - 1]?.fen ?? startFen };
 }
 
 /** The move the solver is expected to play next, for hints and reveals. */
@@ -127,7 +165,18 @@ export function expectedMove(state: PuzzleState): Move | null {
 }
 
 export function isFinished(state: Pick<PuzzleState, 'phase'>): boolean {
-  return state.phase === 'solved' || state.phase === 'failed' || state.phase === 'skipped';
+  return state.phase === 'solved' || state.phase === 'good' || state.phase === 'failed' || state.phase === 'skipped';
+}
+
+/** A move that is not the answer stands on the board, and it is not settled what comes of it. */
+export const isOnTrial = ({ phase }: Pick<PuzzleState, 'phase'>): boolean => phase === 'weighing' || phase === 'choosing' || phase === 'refuted';
+
+/** Back to the position the move was tried in. */
+function takenBack(state: PuzzleState): PuzzleState {
+  if (!isOnTrial(state)) return state;
+  const kept = state.played.slice(0, -1);
+  const last = kept.at(-1);
+  return { ...state, phase: 'solving', played: kept, fen: state.other!.fen, lastMove: last ? moveFromUci(last.uci) : null };
 }
 
 export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleState {
@@ -146,7 +195,33 @@ export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleS
     }
 
     case 'move':
-      return state.phase === 'solving' ? applySolverMove(state, action.uci, action.now) : state;
+      return state.phase === 'solving' ? applySolverMove(state, action.uci, action.now, action.weigh ?? false) : state;
+
+    case 'weighed': {
+      if (state.phase !== 'weighing') return state;
+      const { chances, reply, now } = action;
+      const worth = chances ? worthOf(chances, state.puzzle) : 'bad';
+      const other: Tried = { ...state.other!, ...(chances ? { chances } : {}), ...(reply ? { reply } : {}) };
+      if (worth === 'bad') return wrong({ ...state, phase: 'refuted', other }, other);
+      const found = { ...state, other, clued: false, hintSquare: null };
+      return worth === 'right' ? { ...found, phase: 'solved', finishedAt: now } : { ...found, phase: 'choosing', good: true };
+    }
+
+    case 'numbered': {
+      const { phase, other } = state;
+      if (phase !== 'choosing' || !other?.chances?.rough) return state;
+      return { ...state, other: { ...other, chances: { ...action.chances, called: goodName(other.chances) } } };
+    }
+
+    case 'keep':
+      return state.phase === 'choosing' ? { ...state, phase: 'good', finishedAt: action.now } : state;
+
+    // The move is no mistake, and is remembered until there is another.
+    case 'better':
+      return state.phase === 'choosing' ? takenBack(state) : state;
+
+    case 'taken_back':
+      return state.phase === 'refuted' ? { ...takenBack(state), other: null } : state;
 
     case 'auto_move_played': {
       const [next, ...rest] = state.queue;
@@ -184,15 +259,17 @@ export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleS
     }
 
     case 'reveal': {
-      if (state.phase !== 'solving' && state.phase !== 'replying') return state;
+      const from = takenBack(state);
+      if (from.phase !== 'solving' && from.phase !== 'replying') return state;
       const remaining =
         state.puzzle.kind === 'tactic'
           ? state.puzzle.solution.slice(state.ply)
           : state.puzzle.acceptable.slice(0, 1);
       return {
-        ...state,
+        ...from,
         phase: remaining.length > 0 ? 'revealing' : 'failed',
         revealed: true,
+        other: null,
         hintSquare: null,
         queue: remaining,
         startedAt: state.startedAt ?? action.now,
@@ -202,9 +279,12 @@ export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleS
 
     case 'skip':
       if (isFinished(state)) return state;
+      // Whoever goes on from a good move has left it at that.
+      if (state.phase === 'choosing') return puzzleReducer(state, { type: 'keep', now: action.now });
       return {
-        ...state,
+        ...takenBack(state),
         phase: 'skipped',
+        other: null,
         hintSquare: null,
         queue: [],
         startedAt: state.startedAt ?? action.now,
@@ -213,29 +293,28 @@ export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleS
   }
 }
 
-function applySolverMove(state: PuzzleState, uci: string, now: number): PuzzleState {
+const wrong = (state: PuzzleState, tried: Tried): PuzzleState => ({
+  ...state,
+  mistakes: state.mistakes + 1,
+  wrongCount: state.wrongCount + 1,
+  wrongMoves: [...state.wrongMoves, tried],
+});
+
+function applySolverMove(state: PuzzleState, uci: string, now: number, weigh: boolean): PuzzleState {
   const after = playUci(state.fen, uci);
   if (!after) return state; // Illegal moves never reach here from the board; ignore them.
   const { puzzle } = state;
-  const correct =
-    puzzle.kind === 'tactic'
-      ? puzzle.solution[state.ply]?.uci === uci || after.checkmate
-      : puzzle.acceptable.some((move) => move.uci === uci);
-  if (!correct) {
-    return {
-      ...state,
-      mistakes: state.mistakes + 1,
-      wrongCount: state.wrongCount + 1,
-      wrongMoves: [...state.wrongMoves, { fen: state.fen, uci, san: after.san }],
-    };
-  }
+  const correct = after.checkmate || (puzzle.kind === 'tactic' ? puzzle.solution[state.ply]?.uci === uci : puzzle.acceptable.some((move) => move.uci === uci));
+  const tried: Tried = { fen: state.fen, uci, san: after.san };
+  if (!correct && !weigh) return wrong({ ...state, other: null }, tried);
+
+  const onBoard = { ...state, played: [...state.played, played(uci, 'me', after)], fen: after.fen, lastMove: moveFromUci(uci) };
+  if (!correct) return { ...onBoard, phase: 'weighing', other: tried };
 
   const moved: PuzzleState = {
-    ...state,
-    played: [...state.played, played(uci, 'me', after)],
-    fen: after.fen,
-    lastMove: moveFromUci(uci),
+    ...onBoard,
     ply: state.ply + 1,
+    other: null,
     clued: false,
     hintSquare: null,
   };
@@ -244,10 +323,9 @@ function applySolverMove(state: PuzzleState, uci: string, now: number): PuzzleSt
   return { ...moved, phase: 'replying', queue: [puzzle.solution[moved.ply]!] };
 }
 
-export function attemptResult(state: PuzzleState): AttemptResult | null {
-  if (state.phase === 'solved') return 'solved';
-  if (state.phase === 'failed') return 'failed';
-  if (state.phase === 'skipped') return 'skipped';
+export function attemptResult({ phase, good }: PuzzleState): AttemptResult | null {
+  if (phase === 'solved' || phase === 'good') return phase;
+  if (phase === 'failed' || phase === 'skipped') return good ? 'good' : phase;
   return null;
 }
 
@@ -275,7 +353,7 @@ export function attemptPayload(state: PuzzleState, setId: string | null): Attemp
   };
 }
 
-const RESULTS: readonly unknown[] = ['solved', 'failed', 'skipped'] satisfies readonly AttemptResult[];
+const RESULTS: readonly unknown[] = ['solved', 'good', 'failed', 'skipped'] satisfies readonly AttemptResult[];
 export const isResult = (value: unknown): value is AttemptResult => RESULTS.includes(value);
 
 /** That body as it comes back out of storage, or null when it is none. The server checks the rest of it. */
@@ -284,36 +362,60 @@ export function readAttempt(value: unknown): AttemptRequest | null {
   return text(puzzle) !== null && isResult(result) ? (value as AttemptRequest) : null;
 }
 
+/** The solver's own move that ended a puzzle, where that was not the answer: after how many moves of it, and what it did. */
+export interface Own {
+  readonly ply: number;
+  readonly uci: string;
+  readonly chances?: Chances;
+}
+
+export function ownOf({ phase, ply, other }: PuzzleState): Own | null {
+  if ((phase !== 'solved' && phase !== 'good') || !other) return null;
+  return { ply, uci: other.uci, ...(other.chances ? { chances: other.chances } : {}) };
+}
+
+/** What is kept of a finished puzzle. */
+export interface Ended {
+  readonly result: AttemptResult;
+  readonly mistakes: number;
+  readonly hints: number;
+  /** The solution was shown, by the button or by the coach. */
+  readonly revealed?: boolean;
+  readonly own?: Own;
+}
+
 /**
  * A finished puzzle as it ended, rebuilt from the result kept on the device, for when the app
  * reopens on a puzzle he had already finished. His wrong tries are not kept, so none are shown.
  */
-export function restoreFinished(
-  puzzle: Puzzle,
-  result: { readonly result: AttemptResult; readonly mistakes: number; readonly hints: number; readonly revealed?: boolean },
-  now: number,
-): PuzzleState {
+export function restoreFinished(puzzle: Puzzle, result: Ended, now: number): PuzzleState {
   let state = createPuzzleState(puzzle, now);
   if (state.phase === 'intro') state = puzzleReducer(state, { type: 'lead_in_played', now });
-  if (result.result === 'skipped') return { ...state, phase: 'skipped', finishedAt: now, hints: result.hints };
-  const line: readonly Move[] = puzzle.kind === 'tactic' ? puzzle.solution : puzzle.acceptable.slice(0, 1);
-  const by: MoveBy = result.result === 'solved' ? 'me' : 'puzzle';
+  const { own } = result;
+  // One that was given up after a good move ends without a move of his own.
+  if (result.result === 'skipped' || (result.result === 'good' && !own)) return { ...state, phase: 'skipped', good: result.result === 'good', finishedAt: now, hints: result.hints };
+  const answer: readonly Move[] = puzzle.kind === 'tactic' ? puzzle.solution : puzzle.acceptable.slice(0, 1);
+  const line: readonly Pick<Move, 'uci'>[] = own ? [...answer.slice(0, own.ply), own] : answer;
+  const by: MoveBy = result.result === 'failed' ? 'puzzle' : 'me';
   for (let index = 0; index < line.length; index++) {
     const move = line[index]!;
     const after = playUci(state.fen, move.uci);
     if (!after) break;
     const mover: MoveBy = index % 2 === 0 ? by : 'puzzle';
+    const isOwn = own !== undefined && index === own.ply;
     state = {
       ...state,
+      ...(isOwn ? { other: { fen: state.fen, san: after.san, uci: own.uci, ...(own.chances ? { chances: own.chances } : {}) } } : {}),
       played: [...state.played, played(move.uci, mover, after)],
       fen: after.fen,
       lastMove: moveFromUci(move.uci),
-      ply: state.ply + 1,
+      ply: isOwn ? state.ply : state.ply + 1,
     };
   }
   return {
     ...state,
     phase: result.result,
+    good: result.result === 'good',
     mistakes: result.mistakes,
     hints: result.hints,
     revealed: result.revealed ?? result.result === 'failed',

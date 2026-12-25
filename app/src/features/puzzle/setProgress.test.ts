@@ -10,6 +10,7 @@ import {
   puzzlePrompt,
   puzzleSourceLabel,
   furthestIndex,
+  goesOnAfter,
   loadProgress,
   mergeProgress,
   restartedProgress,
@@ -64,6 +65,9 @@ describe('set progress', () => {
     expect(furthestIndex(SET, { ...picked, results: {} })).toBe(2);
     expect(resumeIndex(SET, { ...picked, results: { [second]: done, [third]: done } })).toBe(0);
     expect(resumeIndex(SET, { ...picked, results: { [first]: done, [second]: done, [third]: done } })).toBe(3);
+    // So the last one is not the end of the set while there is one of them.
+    expect([{ [third]: done }, { [second]: done, [third]: done }, { [first]: done, [second]: done }].map((results) => goesOnAfter(2, SET, { ...picked, results }))).toEqual([true, true, false]);
+    expect([goesOnAfter(1, SET, EMPTY_PROGRESS), goesOnAfter(2, SET, EMPTY_PROGRESS)]).toEqual([true, false]);
   });
 
   it('resumes a set that is being played again from this device only', () => {
@@ -124,7 +128,7 @@ describe('set progress', () => {
         [PUZZLES[2]!.id]: { result: 'skipped', firstTry: false, mistakes: 0, hints: 0 },
       },
     };
-    expect(summarise(SET.puzzles, progress)).toEqual({ total: 3, firstTry: 1, solvedWithHelp: 0, failed: 1, skipped: 1, earlier: 0 });
+    expect(summarise(SET.puzzles, progress)).toEqual({ total: 3, firstTry: 1, solvedWithHelp: 0, good: 0, failed: 1, skipped: 1, earlier: 0 });
     expect(coachSummaryMessage(SET, progress)).toBe(
       'Finished "Forks and traps": 1 of 3 first try, 1 failed and 1 skipped. What should I work on next?',
     );
@@ -205,7 +209,7 @@ describe('progress as the device kept it', () => {
   const KEY = 'chess-coach.set.set_1.v1';
   const [first, second, third] = PUZZLES.map((puzzle) => puzzle.id) as [string, string, string];
   const solved = { result: 'solved', firstTry: true, mistakes: 0, hints: 0, revealed: false, at: 5 } as const;
-  const started = { id: third, mistakes: 1, hints: 0, revealed: false, wrongMoves: [] };
+  const started = { id: third, mistakes: 1, hints: 0, revealed: false, good: false, wrongMoves: [] };
   const keep = (stored: unknown) => AsyncStorage.setItem(KEY, JSON.stringify(stored));
 
   it('comes back as it was', async () => {

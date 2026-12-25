@@ -1,6 +1,7 @@
-import type { GameReview } from '@/api/types';
+import type { GameReview, WrongMoveAnswer } from '@/api/types';
 
 import { newBoard, START_FEN, type Board, type Subject } from '../store/model';
+import { BADGE, ON_BADGE } from './GradeMark';
 import { overlayOf, type Known } from './overlay';
 
 const known: Known = { fen: START_FEN, review: null, label: null, engine: [] };
@@ -74,11 +75,51 @@ test('a clue belongs to its position', () => {
 });
 
 test('a puzzle that was solved wears a mark on the move that solved it, and one that was shown does not', () => {
-  const puzzle = (phase: string, cursor: number) => board({ kind: 'puzzles', session: { puzzle: { phase, puzzle: {} } } }, { line: line(3, cursor) });
+  const puzzle = (phase: string, cursor: number) => board({ kind: 'puzzles', session: { puzzle: { phase, puzzle: {}, wrongMoves: [], hintSquare: null } } }, { line: line(3, cursor) });
   expect(overlayOf(puzzle('solved', 3), known).grade).toBe('best');
   expect(overlayOf(puzzle('solved', 2), known).grade).toBeNull();
   expect(overlayOf(puzzle('failed', 3), known).grade).toBeNull();
   expect(overlayOf(puzzle('solving', 3), known).grade).toBeNull();
+});
+
+describe('a try at a puzzle that was not the answer', () => {
+  const tried = { fen: START_FEN, uci: 'g2g4', san: 'g4', chances: { before: 52, best: 60, after: 45 }, reply: 'e7e5' };
+  const puzzle = (phase: string, set: object = {}, last: object = tried) =>
+    board({ kind: 'puzzles', session: { puzzle: { phase, puzzle: {}, fen: START_FEN, other: null, wrongMoves: [last], hintSquare: null, ...set } } }, { line: line(2, 2) });
+  const reply = { ...arrow('e7', 'e5'), tone: 'bad' };
+
+  test('wears its mark while it stands, with the answer that punishes it', () => {
+    expect(overlayOf(puzzle('refuted'), known)).toMatchObject({ grade: 'mistake', arrows: [reply] });
+    expect(overlayOf(puzzle('refuted', {}, { ...tried, chances: { before: 52, best: 60, after: 40 } }), known).grade).toBe('blunder');
+    // Without Stockfish it is not the answer, and more is not known.
+    expect(overlayOf(puzzle('refuted', {}, { fen: START_FEN, uci: 'g2g4', san: 'g4' }), known)).toMatchObject({ grade: 'not-it', arrows: [] });
+  });
+  test('and when it has gone back, both are on the question until there is a hint or another try', () => {
+    expect(overlayOf(puzzle('solving'), known)).toMatchObject({ grade: null, arrows: [arrow('g2', 'g4'), reply] });
+    expect(overlayOf(puzzle('solving', { hintSquare: 'e2' }), known)).toMatchObject({ arrows: [], squares: ['e2'] });
+    expect(overlayOf(puzzle('solving', { fen: 'another' }), known).arrows).toEqual([]);
+    expect(overlayOf({ ...puzzle('solving'), line: line(2, 1) }, known).arrows).toEqual([]);
+  });
+  test('the answer is the one that "Show me why" plays, once that is known', () => {
+    const miss = { uci: 'g2g4', san: 'g4', comment: '', line: [{ uci: 'g2g4' }, { uci: 'd7d5' }] } as unknown as WrongMoveAnswer;
+    expect(overlayOf(puzzle('solving'), { ...known, miss }).arrows).toEqual([arrow('g2', 'g4'), { ...arrow('d7', 'd5'), tone: 'bad' }]);
+    expect(overlayOf(puzzle('solving'), { ...known, miss: { ...miss, uci: 'a2a3' } }).arrows).toEqual([arrow('g2', 'g4'), reply]);
+  });
+  test('while the server is still asked no other answer is pointed at, so that the arrow does not go from one piece to another', () => {
+    const waits = { ...known, missComes: true };
+    expect(overlayOf(puzzle('refuted'), waits)).toMatchObject({ grade: 'mistake', arrows: [] });
+    expect(overlayOf(puzzle('solving'), waits).arrows).toEqual([]);
+    const miss = { uci: 'g2g4', san: 'g4', comment: '', line: [{ uci: 'g2g4' }, { uci: 'd7d5' }] } as unknown as WrongMoveAnswer;
+    expect(overlayOf(puzzle('refuted'), { ...waits, miss }).arrows).toEqual([{ ...arrow('d7', 'd5'), tone: 'bad' }]);
+  });
+  test('a good one wears a mark of its own, and not the one of the answer', () => {
+    expect(overlayOf(puzzle('choosing', { wrongMoves: [] }), known)).toMatchObject({ grade: 'good-move', arrows: [] });
+    expect(overlayOf(puzzle('good', { wrongMoves: [] }), known).grade).toBe('good-move');
+    // Not the badge of the move that solves it, in its shape or its colour.
+    expect(BADGE['good-move']).not.toBe(BADGE.best);
+    expect(ON_BADGE[BADGE['good-move']]).not.toEqual(ON_BADGE[BADGE.best]);
+    expect(overlayOf(puzzle('weighing', { wrongMoves: [] }), known).grade).toBeNull();
+  });
 });
 
 test('an arrow of Stockfish is green, and is not drawn over one that is there', () => {

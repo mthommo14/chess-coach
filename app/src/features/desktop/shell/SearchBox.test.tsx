@@ -10,7 +10,7 @@ import { SearchBox, type Searches } from './SearchBox';
 const opening = (name: string): EncyclopediaFound['openings'][number] => ({ name, eco: 'C25', moves: [{ uci: 'e2e4', san: 'e4' }] });
 const VIENNA = opening('Vienna Game');
 const LONDON = opening('London System');
-const KNOWN = { threads: [], places: [{ view: 'puzzles', label: 'Puzzles' }], sets: [], lessons: [], walks: [], notes: [], last: null, fetches: false, dark: false, sounds: true, game: false } as const;
+const KNOWN = { threads: [], places: [{ view: 'puzzles', label: 'Puzzles' }], sets: [], lessons: [], walks: [], notes: [], last: null, fetches: false, dark: false, sounds: true, engine: true, game: false } as const;
 
 /** A server that answers when it is told to. It has no games. */
 function slowServer() {

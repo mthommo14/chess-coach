@@ -28,9 +28,9 @@ const isThinking = ({ right }: Strip) => right !== null && right !== 'engine' &&
 /** What stays whole where there is little room for it: each sentence, and the "White" of "White to move", which says the same alone. */
 export const wholesOf = (text: string): readonly string[] => text.match(/\b(?:White|Black)(?= to (?:move|play)\b)|\S.*?(?:[.?!](?=\s)|$)/g) ?? [];
 
-/** Boards whose moves are gone along by hand, with nothing asked and nothing shown on them. */
-const goesAlong = ({ subject, show, trial, retry, caption }: Board, controls: readonly Control[]) =>
-  !show && !trial && !caption && retry === null && subject.kind !== 'walk' && subject.kind !== 'puzzles' && controls.some(({ act }) => act === 'back');
+/** Boards whose moves are gone along by hand, with nothing asked and nothing shown on them. A puzzle is one while somebody looks back from it. */
+const goesAlong = ({ subject, line, show, trial, retry, caption }: Board, controls: readonly Control[]) =>
+  !show && !trial && !caption && retry === null && subject.kind !== 'walk' && (subject.kind !== 'puzzles' || line.cursor < line.moves.length) && controls.some(({ act }) => act === 'on');
 
 /** `asked` is whether the question about a piece that can be taken is in sight, with its answers: then it is not said here too. */
 export function pillWords(board: Board, strip: Strip, controls: readonly Control[], { review = null, ai = null, asked = false }: { readonly review?: GameReview | null; readonly ai?: AiGame | null; readonly asked?: boolean } = {}): PillWords {
@@ -48,8 +48,10 @@ export function pillWords(board: Board, strip: Strip, controls: readonly Control
   const live = last && subject.kind === 'ai' && subject.status !== 'done';
   const move = line.moves[line.cursor - 1];
   if (live || !goesAlong(board, controls)) return says(strip.left, show || trial ? [] : saidInPuzzle(board));
-  if (!move) return line.moves.length > 0 && (subject.kind === 'game' || subject.kind === 'ai') ? { kind: 'start' } : says(strip.left);
+  if (!move) return line.moves.length > 0 && (subject.kind === 'game' || subject.kind === 'ai' || subject.kind === 'puzzles') ? { kind: 'start' } : says(strip.left);
   const labels = (ai?.moves ?? []).map(({ label }): Grade | null => (label ? gradeOf({ label, mark: null }) : null));
-  const grade = gradesFor(board, review, labels)(line.cursor - 1);
+  const mark = gradesFor(board, review, labels)(line.cursor - 1);
+  // The good move of a puzzle is its last one, and there the words are those of the puzzle.
+  const grade = mark === 'good-move' ? null : mark;
   return { kind: 'move', number: nameAt(line, line.cursor)!.slice(0, -move.san.length), san: move.san, grade: grade && worthMarking(grade) ? grade : null, bad: grade !== null && isColoured(grade) };
 }

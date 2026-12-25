@@ -56,11 +56,11 @@ A small lead in development counts for little in a closed position and a lot in 
   Break the rule when a bishop move is clearly good.
 - Does White really have an advantage from moving first?
   A small one.
-  Over many games White scores between 52 and 56 percent, and Stockfish gives White about a quarter of a pawn at the start.
+  Over many games White scores between 52 and 56 percent, and Stockfish finds the first move worth about as little.
   With good play it should still be a draw.
   Among beginners the first move hardly matters.
 - What is the worst first move in chess?
-  By Stockfish it is 1.g4, the Grob: it weakens your own king and leaves White about a pawn worse.
+  By Stockfish it is 1.g4, the Grob: it weakens your own king and leaves White with a chance of about 40 percent.
   The pawn to f3 and the knight to a3 are poor as well.
   None of them loses by force.
 - When is the opening over?

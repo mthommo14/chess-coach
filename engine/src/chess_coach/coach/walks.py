@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 
 import chess
 
-from chess_coach import commentary, exchange, knowledge, level, openings, path, pictures, state, words
+from chess_coach import exchange, knowledge, level, openings, path, pictures, state, words
 from chess_coach.coach import board as practice
 from chess_coach.coach import facts, first_steps, ideas, plan
 from chess_coach.coach.plan import Step
@@ -359,7 +359,7 @@ def attempt(walk_id: str, text: str) -> dict:
     says = f"{_san(b, move)} is not it."
     if keeps:  # the tablebase knows it, also where Stockfish would have to look very far
         says += " After it the win is gone." if goal == "win" else " After it the game is lost."
-    if seen and not (keeps and found["comment"].startswith(commentary.ONLY_HOW_BAD)):
+    if seen and (found["why"] or not keeps):
         says += f" {facts.sentence(found['comment'])}"
     if place["tries"] > 1:
         says += f" {_with_clue(here, more=True)}"
@@ -581,7 +581,7 @@ def _prompt(here: _Here) -> str:
 
 
 def _closes(here: _Here) -> list[str]:
-    part, voice = here.part, facts.Voice(here.me, by_number=level.reads_scores())
+    part, voice = here.part, facts.Voice(here.me, by_number=level.reads_numbers())
     if part["id"] == "moves" and here.plan["opening"]:
         return [f"That is {_the(here.plan['title'])}.", _verdict(here.plan["win"], voice)]
     if part["id"] == "next":

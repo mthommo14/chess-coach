@@ -16,8 +16,8 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  /* The board, the room around it, and what there is between it and the words. */
-  margin-left: calc(var(--b) + 26px + 14px);
+  /* The board, the room at its left with the chances in it, which is `ON_LEAF` in geometry.ts, and what there is between it and the words. */
+  margin-left: calc(66px + var(--b) + 14px);
 }
 
 /* ---------- while it grows out of the pill and folds back (shell/fold/) ---------- */

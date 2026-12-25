@@ -24,7 +24,8 @@ log = logging.getLogger("chess_coach.stockfish")
 
 ENGINE_JS = ENGINE_ROOT / "node_modules" / "stockfish" / "bin" / "stockfish-19-lite-single.js"
 ENGINE_NAME = "stockfish@19.0.1 lite-single"
-MATE_CP = 10_000  # mate scores are stored as +/-10000 centipawns
+MATE_CP = 10_000  # mate scores are stored as +/-10000 centipawns, less the moves until it
+MATE_FROM = MATE_CP - 1000  # no other score comes near this
 HASH_MB = 128
 # What decides an answer: the program, the size of its memory, and that a search starts with nothing in it. An answer is
 # kept under this name, so one that was found in another way is never given for it.
@@ -40,6 +41,24 @@ BROUGHT_ALONG = ENGINE_ROOT.parent / "stockfish"
 def win_pct(cp: int) -> float:
     """White's win chance (0-100) from centipawns, Lichess's published logistic."""
     return 50 + 50 * (2 / (1 + math.exp(-0.00368208 * cp)) - 1)
+
+
+def chance(cp: int) -> int:
+    """The same as a person is told it, in whole percent. The other side has what is left of 100, and only a mate is 100
+    or 0. The app has the same (`chanceOf` in format.ts)."""
+    if abs(cp) >= MATE_FROM:
+        return 100 if cp > 0 else 0
+    return min(99, max(1, round(win_pct(cp))))
+
+
+def whole(win: float) -> int:
+    """`chance` of a win chance that is stored already, as 0 to 100 with a decimal or two."""
+    return round(win) if win < 0.005 or win > 99.995 else min(99, max(1, round(win)))
+
+
+def told_from(board: chess.Board, cp: int) -> int:
+    """A score as people are told it: a game begins at 50 and 50, whatever the first move is worth."""
+    return 0 if board.fen() == chess.STARTING_FEN else cp
 
 
 def command() -> list[str]:

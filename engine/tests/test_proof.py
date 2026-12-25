@@ -79,6 +79,36 @@ def test_a_true_number_or_piece_has_to_belong_to_its_move(said, wrong):
     assert [w for w, _ in proof.wrong(said, s)] == wrong
 
 
+FOR_BLACK = "Stockfish on that position: you have 62% and are a little better."
+
+
+@pytest.mark.parametrize(
+    "said, wrong",
+    [
+        ("You have 62% here.", []),
+        ("It is 62% for Black, and White has 38%.", []),
+        ("They have about 38%.", []),
+        ("Your win chance is 62%, their chances are 38%.", []),
+        ("It is 62% for White.", ["62% for White"]),
+        ("You have a 38% chance.", ["You have a 38%"]),
+        ("Your chances are only 38%.", ["Your chances are only 38%"]),
+        ("You had 38% of the clock left.", []),  # no chance at all
+    ],
+)
+def test_a_chance_is_told_as_the_side_whose_it_is(said, wrong):
+    s = proof.Seen(side=chess.BLACK)
+    s.add(FOR_BLACK)
+    assert [w for w, _ in proof.wrong(said, s)] == wrong
+
+
+def test_a_score_in_pawns_is_only_repeated():
+    """The tools speak in percent. A player may have read +1.5 on another site, and asks what it means."""
+    s = proof.Seen(side=chess.WHITE)
+    s.add("what does +1.5 mean")
+    assert proof.wrong("+1.5 means White is better by a pawn and a half.", s) == []
+    assert [w for w, _ in proof.wrong("It is +1.3 now, and was \u22120.4.", s)] == ["+1.3", "\u22120.4"]
+
+
 def test_a_piece_that_is_pointed_at_a_square_need_not_stand_there(seen):
     assert proof.wrong("Point your bishop at f7, which only the king guards.", seen) == []
     assert [w for w, _ in proof.wrong("Your bishop at f7 is safe.", seen)] == ["Your bishop at f7"]
@@ -159,6 +189,7 @@ UP_FOUR = "It is about 4k3/8/8/8/8/8/4PN2/4K3 w - - 0 1. You are 4 points ahead.
         ("A rook is worth 3 points.", ["3 points"]),
         ("You gave up a rook for it.", []),
         ("You are a rook up.", ["a rook up"]),
+        ("Bring a piece up before you attack.", []),
         ("They are down two pawns.", ["down two pawns"]),
         ("Neither side has more material.", ["Neither side has more"]),
         ("It slipped by about 3 points.", ["3 points"]),
@@ -183,6 +214,24 @@ def test_who_has_more_has_to_be_the_count_at_the_end_of_a_line(said, wrong):
 )  # fmt: skip
 def test_talk_about_the_board_they_are_looking_at_goes(said, shown):
     assert proof.without_offer(said) == shown
+
+
+def test_a_line_on_the_board_may_be_told_like_any_other():
+    """The model does not get the board, so it is known from what `show_line` was asked."""
+    seen = proof.Seen(side=chess.WHITE)
+    seen.add(json.dumps({"fen": HANGS, "line": ["Qxe5+", "Nxe5", "d4"]}))
+    assert proof.wrong("Your queen on e5 goes to their knight on c6, and you are 8 points behind.", seen) == []
+    assert proof.wrong("Then their knight on e5 looks at your pawn on d4.", seen) == []
+    assert [words for words, _ in proof.wrong("Your bishop on g5 is attacked.", seen)] == ["Your bishop on g5"]
+    assert [words for words, _ in proof.wrong("You are a rook down.", seen)] == ["a rook down"]
+
+
+def test_a_piece_may_be_told_where_a_move_that_was_told_brings_it():
+    seen = proof.Seen(side=chess.WHITE)
+    seen.add(f"On screen: {HANGS}. The best move that goes there is 3.Qf3.")
+    assert proof.wrong("Put your queen on f3, and it looks at f7.", seen) == []
+    assert [words for words, _ in proof.wrong("Your queen on g4 looks at d7.", seen)] == ["Your queen on g4"]
+    assert [words for words, _ in proof.wrong("Your knight on f3 looks at e5.", seen)] == ["Your knight on f3"]
 
 
 def test_a_trade_has_to_be_the_one_a_tool_told_of():

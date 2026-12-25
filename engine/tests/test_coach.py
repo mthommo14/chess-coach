@@ -311,6 +311,9 @@ def test_exclusions(built):
     assert tools.search_library_puzzles({"themes": ["mateIn1"], "exclude_attempted": False})["matches"] == 2
     hist = tools.get_training_history({})
     assert hist["attempts"] == 2 and hist["first_try_rate"] == 0.5
+    state.record_attempt("lichess:tst02", "good", False, 0, 0, 100, None)
+    hist = tools.get_training_history({})
+    assert (hist["attempts"], hist["good_move"], hist["first_try_rate"]) == (3, 1, 0.5)
 
 
 def test_list_openings(built):

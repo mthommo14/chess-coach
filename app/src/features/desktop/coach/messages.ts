@@ -37,7 +37,7 @@ export interface Told extends Row {
   readonly line?: KnownLine;
   /** The wrong try it is about: the puzzle, and how many there were with it. What was said after that try stands after it. */
   readonly tried?: { readonly puzzle: string; readonly count: number };
-  /** The position a game ended in. What was asked about that stands after the end. */
+  /** The position it is about, where a game has ended in it or a good move in a puzzle has led there. What was asked about that stands after it. */
   readonly ended?: string;
   /** The set it begins. What led to the set, up to the answer that made it, stands before it. */
   readonly begins?: string;
@@ -139,12 +139,16 @@ export function answerOf(item: AssistantItem, asked: Asked = {}): Answer {
 /**
  * After which of the rows about the board something stands that was asked, or said without being asked: the move or the
  * puzzle it was about. A puzzle's own row is there only once it is over, so what was said while it was being solved comes
- * before it. Null when it does not say.
+ * before it, and -1 is before the first of them. Null when it does not say.
  */
 function placeOf({ board }: UserItem | AssistantItem, told: readonly Told[]): number | null {
   if (!board) return null;
   const { fen, game, puzzle } = board;
-  const upTo = (ply: number) => Math.max(0, told.findLastIndex((row) => row.spot?.kind === 'ply' && row.spot.ply <= ply));
+  const upTo = (ply: number) => {
+    const last = told.findLastIndex((row) => row.spot?.kind === 'ply' && row.spot.ply <= ply);
+    // What is said of the whole comes first, and not only what is said of a later move or puzzle.
+    return last === -1 && told[0]?.spot?.kind !== 'ply' ? 0 : last;
+  };
   if (puzzle) return upTo(puzzle.status === 'solving' ? puzzle.index - 1 : puzzle.index);
   const same = told.findLastIndex((row) => row.spot?.kind === 'ply' && row.spot.fen === fen);
   if (same !== -1) return same;
@@ -158,8 +162,10 @@ function placeOf({ board }: UserItem | AssistantItem, told: readonly Told[]): nu
  * stays over what is said of it.
  */
 export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[], stands: Told | null = null): readonly Entry[] {
+  const before: Entry[] = [];
   const after: Entry[][] = told.map(() => []);
   const rest: Entry[] = [];
+  const at = (place: number) => (told.length === 0 ? rest : (after[place] ?? before));
   const { begins: set, board } = told[0] ?? {};
   const led = set !== undefined ? items.findLastIndex((item) => made(item, set)) + 1 : board ? cameAt(items, board) : 0;
   let place = told.length - 1;
@@ -169,12 +175,12 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
     // What nobody asked for and is about no board, such as news of the player's games, stands where the talk has got to.
     if (item.kind === 'notice') {
       news.add(item);
-      (after[place] ?? rest).push({ kind: 'item', item });
+      at(place).push({ kind: 'item', item });
       continue;
     }
     // Only what was found is news: how far the reading is stays where it began, or it would push every puzzle out of sight.
     if (item.id === READING) {
-      (after[0] ?? rest).push({ kind: 'item', item });
+      at(0).push({ kind: 'item', item });
       continue;
     }
     const about = placeOf(item, told);
@@ -184,20 +190,29 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
     const elsewhere = item.kind === 'user' && item.board !== null;
     place = about ?? (remark || elsewhere ? told.length - 1 : place);
     asked = item.kind === 'user';
-    const here = after[place] ?? rest;
+    const here = at(place);
     // A word on a puzzle stays with what was said of it, and the news stands under both.
-    const at = remark && about !== null ? here.findLastIndex((entry) => entry.kind !== 'item' || !news.has(entry.item)) + 1 : here.length;
-    here.splice(at, 0, { kind: 'item', item });
+    const spot = remark && about !== null ? here.findLastIndex((entry) => entry.kind !== 'item' || !news.has(entry.item)) + 1 : here.length;
+    here.splice(spot, 0, { kind: 'item', item });
   }
-  const said = [...items.slice(0, led).map((item): Entry => ({ kind: 'item', item })), ...told.flatMap((row, index): Entry[] => [{ kind: 'told', row }, ...after[index]!]), ...rest];
+  const said = [...items.slice(0, led).map((item): Entry => ({ kind: 'item', item })), ...before, ...told.flatMap((row, index): Entry[] => [{ kind: 'told', row }, ...after[index]!]), ...rest];
   if (!stands) return said;
   const since = said.findIndex((entry) => entry.kind === 'item' && isAfter(entry.item, stands));
-  const at = since === -1 ? said.length : since;
-  return [...said.slice(0, at), { kind: 'told', row: stands }, ...said.slice(at)];
+  const now = since === -1 ? said.length : since;
+  return [...said.slice(0, now), { kind: 'told', row: stands }, ...said.slice(now)];
 }
 
 /** Whether the set was made or opened in this answer. */
 const made = (item: TranscriptItem, set: string): boolean => item.kind === 'assistant' && item.parts.some((part) => part.kind === 'puzzle_set' && part.set.id === set);
+
+/** Whether the coach has said what is in the set, after it made it, or is still at it. Then nobody has to say it once more. */
+export const saysOfSet = (items: readonly TranscriptItem[], set: string): boolean =>
+  items.some((item) => {
+    if (item.kind !== 'assistant' || !made(item, set)) return false;
+    const { parts, status } = item;
+    const at = parts.findIndex((part) => part.kind === 'puzzle_set' && part.set.id === set);
+    return status === 'streaming' || parts.slice(at + 1).some((part) => part.kind === 'text' && part.text.trim() !== '');
+  });
 
 /** Before which of them a board came: the first question about it, or none yet. Without a question about something else it was there from the start. */
 function cameAt(items: readonly TranscriptItem[], { start, first }: NonNullable<Told['board']>): number {
@@ -210,8 +225,8 @@ function cameAt(items: readonly TranscriptItem[], { start, first }: NonNullable<
 function isAfter(item: TranscriptItem, { tried, ended }: Told): boolean {
   const board = item.kind === 'notice' ? null : item.board;
   if (!board) return false;
-  if (tried) return board.puzzle?.puzzle_id === tried.puzzle && board.puzzle.wrong_moves.length >= tried.count;
-  return ended !== undefined && board.fen === ended;
+  if (ended !== undefined) return board.fen === ended;
+  return tried !== undefined && board.puzzle?.puzzle_id === tried.puzzle && board.puzzle.wrong_moves.length >= tried.count;
 }
 
 // ---------- the position a row is about ----------

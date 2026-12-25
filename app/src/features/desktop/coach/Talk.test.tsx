@@ -18,7 +18,7 @@ const nothing = () => undefined;
 const HANDS = { show: nothing, play: nothing, stand: nothing, replay: nothing, side: 'white', openSet: nothing, openLesson: nothing, again: nothing, hear: nothing } as const;
 
 const talk = (chat: ChatState, choices: Choices | null = null) => (
-  <Talk chat={chat} read entries={entriesOf(chat.items, [])} choices={choices} answers={null} step={null} lines={[]} onBoard={() => false} hands={HANDS} />
+  <Talk phone={false} chat={chat} read entries={entriesOf(chat.items, [])} choices={choices} answers={null} step={null} lines={[]} onBoard={() => false} hands={HANDS} />
 );
 
 /** Whoever listens hears a text that is new, and nothing when one goes away. */
@@ -65,6 +65,19 @@ afterEach(() => {
   stop();
   page.end();
   jest.useRealTimers();
+});
+
+test('on a phone a clue does not take the place of what was said of the try above it, and a word by itself is where to read', () => {
+  const chat = on(INITIAL_CHAT_STATE, step('Look at the king.', 'clue'));
+  const starts = (phone: boolean, tried?: { puzzle: string; count: number }) => {
+    const told = { id: 'stands', spot: null, parts: ['That takes you from 81% to 23%.'], tried };
+    page.again(<Talk phone={phone} chat={chat} read entries={[{ kind: 'told', row: told }, ...entriesOf(chat.items, [])]} choices={null} answers={null} step={null} lines={[]} onBoard={() => false} hands={HANDS} />);
+    return [...page.box.querySelectorAll('[data-starts]')].map((one) => one.textContent);
+  };
+  const both = ['That takes you from 81% to 23%.', 'Look at the king.'];
+  expect(starts(true, { puzzle: 'a', count: 2 })).toEqual(both.slice(0, 1));
+  expect(starts(true)).toEqual(both);
+  expect(starts(false, { puzzle: 'a', count: 2 })).toEqual(both);
 });
 
 test('the words of a step are read out when it begins, and when it is over only what can be pressed', async () => {

@@ -10,14 +10,14 @@ import re
 from dataclasses import dataclass
 from functools import cached_property
 from itertools import pairwise
+from typing import NamedTuple
 
 import chess
 
 from chess_coach import events, exchange, passed, tagger, words
 from chess_coach.classify import LOSING, WINNING
-from chess_coach.stockfish import MATE_CP
+from chess_coach.stockfish import MATE_CP, MATE_FROM, chance, told_from
 
-MATE_FROM = MATE_CP - 1000
 BAD = ("Inaccuracy", "Mistake", "Blunder")
 SHOWN_PLIES = 5  # how much of a line the review plays out, or more when the sentence is about something later
 SOON = 6  # plies: a quiet move only gets the credit for what is won about at once
@@ -27,9 +27,14 @@ FOR_LESS = 2  # pawns: a piece given for this much less is a sacrifice, and a ro
 A_PIECE = 3  # pawns
 GOOD_ONES = 2  # moments of a review that are no mistakes
 NEAR_MATE = 5  # a longer mate is a won game to a club player, not a mate to look for
+BIG_FALL = 0.20  # of the win chance: more than a move costs that loses nothing
+PER_PAWN = 400  # centipawns: a move that costs more than this for each pawn it loses is bad for another reason
+DECIDED = 1000  # centipawns: how much more than this a side is ahead makes no difference
+FEW = 10  # pawns' worth of pieces, of both sides: where there is no more than a rook each, a pawn can decide the game
 
 PIECES = {chess.PAWN: "pawn", chess.KNIGHT: "knight", chess.BISHOP: "bishop", chess.ROOK: "rook",
           chess.QUEEN: "queen", chess.KING: "king"}  # fmt: skip
+ONE_PIECE = tuple(f"a {name}" for name in ("knight", "bishop", "rook", "queen"))
 
 
 @dataclass(frozen=True)
@@ -353,7 +358,7 @@ def _how_bad(row: dict, own: str) -> str | None:
 def _bad(m: _Move) -> str:
     row, board, sides = m.row, m.board, m.sides
     whose = f"{sides.own[0].upper()}{sides.own[1:]}"
-    change = f"{whose} win chance went from {round(row['mover_win_before'])}% to {round(row['mover_win_after'])}%."
+    change = f"{whose} win chance went from {chance(told_from(board, m.cp_before))}% to {chance(m.cp_after)}%."
     # Winning back what the trade has just cost is not a win, and giving back what it has just won is not a loss.
     then = m.missed.last + min(m.run, 0) if m.missed.ply else 0
     now = m.played.last + max(m.run, 0) if m.played.ply else 0
@@ -395,44 +400,49 @@ def _bad(m: _Move) -> str:
     return f"There was {kind} that was better. {change}"
 
 
-# What a wrong answer is told when no mate and no piece can be named.
-NOT_ENOUGH = "Loses nothing at once, but it is not strong enough."
-# How a sentence begins that says how bad a move is, and nothing about why.
-ONLY_HOW_BAD = (NOT_ENOUGH, "Gives your advantage away.", "Turns a ")
+class RunsInto(NamedTuple):
+    """What there is to say about a wrong answer."""
+
+    comment: str
+    plies: int  # how many moves of the line, the answer included, it takes to see what is said
+    why: str | None  # the reason for the fall alone, without what it comes to. None when there is none to give
 
 
-def runs_into(rows: list[dict], i: int, *, by_number: bool | None = False) -> tuple[str, int]:
-    """What a wrong answer allows, for a player who is still looking for the right one: nothing about that, except that
-    there was a mate. The number is how many moves of the line, the answer included, it takes to see what is said.
-    `by_number` is for a player who reads scores in pawns, and None for one who is new and reads no number at all."""
+def runs_into(rows: list[dict], i: int, *, numbers: bool = True) -> RunsInto:
+    """What is wrong with a wrong answer, for a player who is still looking for the right one: what it allows or leaves
+    undone, and of the right one only that there was a mate or something to win. With the other side's last move before
+    it in `rows`, a piece that was taken and not taken back is counted too.
+    `numbers` is False for a player who is new and reads none."""
     m = _Move(rows, i)
     row = m.row
     if m.after.is_checkmate():
-        return "Checkmate.", 1
+        return RunsInto("Checkmate.", 1, "Checkmate.")
     if m.after.is_stalemate():
-        return "Stalemate: there is no legal move, so the game is drawn.", 1
+        drawn = "Stalemate: there is no legal move, so the game is drawn."
+        return RunsInto(drawn, 1, drawn)
     # Only where it would end: what it was tells how much there is to find.
-    change = "" if by_number is None else f"Your win chance would be {round(row['mover_win_after'])}%."
-    if by_number:
-        tenths = round(row["eval_after_cp"] / 10)
-        change = f"It would be {tenths / 10:+.1f}." if tenths else "It would be 0.0."
-        change = "" if abs(row["eval_after_cp"]) >= MATE_FROM else change  # how many moves the mate takes is the number
+    change = f" Your win chance would be {chance(m.cp_after)}%." if numbers else ""
     if missed := _missed_mate(m):
-        damage = _damage(m, change)
-        if damage and damage[0].startswith("Takes "):  # what it takes is said there
+        damage = _damage(m, A_PIECE)
+        if damage is None:
+            return RunsInto(missed, 2, missed)
+        if damage[0].startswith("Takes "):  # what it takes is said there
             missed = missed[missed.index("There was") :]
-        return (f"{missed} {damage[0]}", damage[1]) if damage else (missed, 2)
+        why = f"{missed} {damage[0]}"
+        return RunsInto(why + change, damage[1], why)
     if row["cls"] == "Best":
-        return "Stockfish likes this move as much as any, but it is not the answer here.", 2
+        return RunsInto("Stockfish likes this move as much as any, but it is not the answer here.", 2, None)
     if row["cls"] not in BAD:
-        return "Not a bad move, but there is a better one.", 2
-    if damage := _damage(m, change):
-        return damage
-    if m.reply and (threat := _new_threat(m)):
-        return f"{threat} {change}".strip(), 2
-    if turned := _how_bad(row, "your"):
-        return f"{turned} {change}".strip(), 2
-    return f"{NOT_ENOUGH} {change}".strip(), 2
+        return RunsInto("Not a bad move, but there is a better one.", 2, None)
+    if reason := _damage(m) or _allowed(m):
+        return RunsInto(reason[0] + change, reason[1], reason[0])
+    return RunsInto((_how_bad(row, "your") or _worse(row)) + change, 2, None)
+
+
+def _worse(row: dict) -> str:
+    """How bad a move is that has no reason to give and turns nothing around."""
+    small = row["loss"] < BIG_FALL
+    return "Loses nothing at once, but it is not strong enough." if small else "Leaves you much worse off."
 
 
 def _missed_mate(m: _Move) -> str | None:
@@ -445,19 +455,132 @@ def _missed_mate(m: _Move) -> str | None:
     return f"That takes {took}. {there}" if took else there
 
 
-def _damage(m: _Move, change: str) -> tuple[str, int] | None:
-    """The mate or the material a wrong answer costs, and how many moves of the line it takes to see it."""
+def _damage(m: _Move, least: int = 1) -> tuple[str, int] | None:
+    """The mate or the material that a wrong answer costs, and how many moves of the line it takes to see it. What it
+    loses counts from `least` pawns on, and what the right one would have won only without that."""
     if m.cp_after <= -MATE_FROM:
         n = MATE_CP + m.cp_after
-        return f"Allows mate in {n}. {change}".strip(), 1 + 2 * n
+        return f"Allows mate in {n}.", 1 + 2 * n
     if runs := _lets_a_pawn_run(m):
-        return f"{runs}. {change}".strip(), 2 * passed.NEAR + 2
-    lost = exchange.swing(m.board, [m.row["uci"], *m.reply][:CLEAR], m.me)
-    if not (lost.ply and lost.last <= -1) and m.played.last <= -2:
-        lost = m.played
-    if lost.ply and lost.last <= -1:
-        return f"{_lets(m, 'them', 'Lets', lost.ply)}. {change}".strip(), lost.ply
-    return None
+        return f"{runs}.", 2 * passed.NEAR + 2
+    soon = exchange.swing(m.board, [m.row["uci"], *m.reply][:CLEAR], m.me)
+    lost = m.played if soon.last > -1 and m.played.last <= -2 else soon
+    lost = lost if lost.ply else _taken_at_once(m)
+    loses, wins = -lost.last, max(m.missed.last, 0)
+    # Where the right move wins back what they just took, or gives something up, only what goes beyond that is lost.
+    more = loses > max(min(wins, -m.run), -m.missed.last)
+    # What a good move gives up is not lost, so all that this one loses counts.
+    points = wins + loses if m.cp_before > 0 else m.missed.last + loses
+    a_reason = _explains(m, points) or (loses >= FOR_LESS and _loses_a_piece(m, lost.ply))
+    # A piece is a reason of its own, and less than that only when the right move does not win more.
+    if more and a_reason and loses >= min(max(least, wins), A_PIECE):
+        return _taken(m, lost.ply)
+    if least > 1:
+        return None
+    if _explains(m, m.missed.last - soon.last) and (undone := _left_undone(m, soon)):
+        return undone
+    return _taken(m, lost.ply) if more and _explains(m, loses) else None
+
+
+def _taken(m: _Move, ply: int) -> tuple[str, int]:
+    return f"{_lets(m, 'them', 'Lets', ply)}.", ply
+
+
+def _taken_at_once(m: _Move) -> exchange.Swing:
+    """The piece that the reply takes, for a line that never comes to a quiet point."""
+    if not m.reply:
+        return exchange.Swing()
+    b, had = m.after.copy(stack=False), exchange.balance(m.board, m.me)
+    taken = exchange.gain(b, chess.parse_square(m.reply[0][2:4])) - exchange.balance(b, m.me) + had
+    for uci in m.reply[:2]:
+        b.push_uci(uci)
+    # The player's next move can take as much somewhere else.
+    if min(taken, had - exchange.balance(b, m.me)) < A_PIECE:
+        return exchange.Swing()
+    return exchange.Swing(last=-taken, ply=2)
+
+
+def _explains(m: _Move, points: int) -> bool:
+    """Whether losing so many pawns is what makes a move as bad as it is. A piece always does, and so does a pawn where
+    there are few pieces."""
+    if points <= 0 or points >= A_PIECE or m.row["non_pawn"] <= FEW:
+        return points > 0
+    return min(m.cp_before, DECIDED) - max(m.cp_after, -DECIDED) <= points * PER_PAWN
+
+
+def _loses_a_piece(m: _Move, ply: int) -> bool:
+    return not re.match(r"material|a pawn|\S+ pawns", m.haul([m.row["uci"], *m.reply], ply, not m.me, False))
+
+
+def _left_undone(m: _Move, tried: exchange.Swing) -> tuple[str, int] | None:
+    """What the right move would have won and a wrong one does not, without telling the move: neither its square nor its
+    piece, and not what it takes when nothing else could take that."""
+    line = [m.row["uci"], *m.reply]
+    if m.run < 0 and (behind := _still_behind(m, line[: tried.ply or 1])):
+        return behind, max(2, tried.ply)
+    if exchange.new_pieces(m.board, m.best[: m.missed.ply], m.me):
+        return None  # to say that a pawn can become a queen is to say which move it is
+    if tried.last > 0:
+        return "There was more to win.", 2
+    best = chess.Move.from_uci(m.best[0])
+    piece = m.board.piece_type_at(best.to_square)
+    if piece not in (None, chess.PAWN) and _stays(m, line[:CLEAR], best.to_square):
+        ways = [move for move in m.board.generate_legal_captures() if m.board.piece_type_at(move.to_square) == piece]
+        if len(ways) > 1 and exchange.gain(m.board.copy(stack=False), best.to_square) >= FOR_LESS:
+            return f"Lets their {PIECES[piece]} get away.", 2
+    won, _, paid = m.haul(m.best, m.missed.ply, m.me, False).partition(" for ")
+    what = won if won == "a pawn" else "a piece" if won in ONE_PIECE and paid in ("", "a pawn") else "material"
+    return f"There was {what} to win.", 2
+
+
+def _still_behind(m: _Move, line: list[str]) -> str | None:
+    """`Leaves you a knight down.` or `Does not get your knight back.` at the end of a line, when the other side's last
+    move took something that the right move wins back."""
+    if -m.run < min(A_PIECE, m.missed.last):
+        return None  # that is not what the right move is about
+    end = m.board.copy(stack=False)
+    for uci in line:
+        end.push_uci(uci)
+    if exchange.balance(end, m.me) >= 0:
+        return None  # it was a trade, or they had more before
+    took = chess.Move.from_uci(m.prev["uci"])
+    taken = PIECES[chess.Board(m.prev["fen_before"]).piece_type_at(took.to_square) or chess.PAWN]
+    # At the start of a game both sides have the same, so this is all that one has more of.
+    down, _, got = exchange.haul(chess.Board(), end, not m.me).partition(" for ")
+    if not got and down.startswith(f"a {taken}"):
+        return f"Leaves you {down} down."
+    back = exchange.balance(end, m.me) - exchange.balance(m.board, m.me)
+    if -m.run - back >= FOR_LESS and _stays(m, line, took.to_square):
+        return f"Does not get your {taken} back."
+    return None if down == "material" else f"Leaves you {down} down{f' for {got}' if got else ''}."
+
+
+def _stays(m: _Move, line: list[str], square: chess.Square) -> bool:
+    """Whether the piece of theirs on `square` is still there, or somewhere else, at the end of a line."""
+    b = m.board.copy(stack=False)
+    for uci in line:
+        move = chess.Move.from_uci(uci)
+        if b.turn == m.me and move.to_square == square:
+            return False
+        square = move.to_square if move.from_square == square else square
+        b.push(move)
+    return True
+
+
+def _allowed(m: _Move) -> tuple[str, int] | None:
+    """The reply that a wrong answer allows. One thing attacked can be saved, so behind a big fall it takes more: a
+    threat of mate or an attack on two pieces, by a piece that cannot be taken."""
+    threat = _new_threat(m) if m.reply else None
+    if threat is None:
+        return None
+    if m.row["loss"] >= BIG_FALL:
+        reply = chess.Move.from_uci(m.reply[0])
+        there = m.after.copy(stack=False)
+        there.push(reply)
+        serious = threat.endswith("threatens mate.") or (" and " in threat and "pawn" not in threat)
+        if not serious or exchange.gain(there, reply.to_square) > 0:
+            return None
+    return threat, 2
 
 
 def _lets(m: _Move, them: str, verb: str, ply: int | None = None) -> str:

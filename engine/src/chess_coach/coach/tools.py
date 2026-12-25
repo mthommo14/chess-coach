@@ -64,7 +64,7 @@ from chess_coach.coach import (
     walks,
 )
 from chess_coach.lazy import sdk
-from chess_coach.stockfish import MATE_CP, win_pct
+from chess_coach.stockfish import MATE_CP, whole, win_pct
 from chess_coach.words import numbered
 
 log = logging.getLogger("chess_coach.tools")
@@ -334,7 +334,8 @@ def _line_text(line: dict, voice: facts.Voice, before: list[dict]) -> dict:
     pos, lead, told = chess.Board(), facts.lead(chess.Board(), voice), 50.0
     for i, (m, (after, win)) in enumerate(zip(line["moves"], lessons.positions(line), strict=True)):
         seen = f"{round(m['popularity'] * m['games'])} of {m['games']} of your games" if m["games"] else "no games"
-        said = f"ply {i + 1}: {openings.move_number(i, m['san'])} ({m['by']}, {m['source']}, {seen}, win {win:.0f})"
+        about = f"{m['by']}, {m['source']}, {seen}, you have {whole(win)}%"
+        said = f"ply {i + 1}: {openings.move_number(i, m['san'])} ({about})"
         if does := commentary.what_it_does(pos, chess.Move.from_uci(m["uci"])):
             said += f" {does}"
         if (now := facts.lead(after, voice)) != lead:
@@ -348,11 +349,11 @@ def _line_text(line: dict, voice: facts.Voice, before: list[dict]) -> dict:
 
 
 def _choice_text(choice: dict, voice: facts.Voice) -> dict:
-    """The first place where the player has more than one good move, with the score of each."""
+    """The first place where the player has more than one good move, with the chance after each."""
     tries = []
     for uci, cp in choice["tries"].items():
         stands = facts.standing(win_pct(cp if voice.player == chess.WHITE else -cp), voice, voice.player)
-        tries.append(f"{numbered(choice['fen'], [uci])}: {facts.scored(facts.score(cp, voice), stands)}")
+        tries.append(f"{numbered(choice['fen'], [uci])}: {facts.with_number(facts.number(cp, voice), stands)}")
     return {"fen": choice["fen"], "after": numbered(chess.STARTING_FEN, choice["moves"]), "tries": tries}
 
 
@@ -416,7 +417,7 @@ def create_opening_lesson(args: dict, session_id: str | None) -> dict:
     choice = {}
     if found["choice"]:
         shown = _choice_text(found["choice"], lessons.voice_for(found["side"]))
-        choice = {"choice": shown, "say": "Name this place, then each of its moves with its score and what it is for. "
+        choice = {"choice": shown, "say": "Name this place, then each of its moves with its chance and what it is for. "
                                           "Say which one you would look at first and why."}  # fmt: skip
     return {
         "lesson": summary,
@@ -456,9 +457,9 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
     if pos.is_game_over():
         return {"fen": pos.fen(), "result": pos.result(), "summary": f"Game over: {pos.result()}"}
     lines = max(1, min(int(args.get("lines", 3)), 5))
-    voice = facts.Voice(None, by_number=level.reads_scores())
+    voice, strong = facts.Voice(None, by_number=level.reads_numbers()), level.is_strong()
     depth = max(10, min(int(args.get("depth") or explain.deep_enough(pos)), 26))
-    if voice.by_number:  # they check what they are told, and play the lines on their own board
+    if strong:  # they check what they are told, and play the lines on their own board
         depth = max(depth, 22)
     infos = engine.analyse(pos, chess.engine.Limit(depth=depth, time=SEARCH_SECONDS), multipv=lines)
     scores = [info["score"].white().score(mate_score=MATE_CP) for info in infos]
@@ -473,8 +474,7 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
         out.append(
             {
                 "line": pos.variation_san(pv),
-                "eval": f"{board.score_text(cp)}: {facts.standing(win_pct(cp), voice, chess.WHITE)}",
-                "white_win_chance": round(win_pct(cp), 1),
+                "eval": f"{board.chance_text(cp)}: {facts.standing(win_pct(cp), voice, chess.WHITE)}",
             }
         )
     board.remember(session_id, seen)
@@ -488,7 +488,7 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
                 "next": f"Say once that this is Stockfish at depth {infos[0].get('depth', depth)}. For what comes "
                 "after the last move of a line, and for a move that is not here, call this again with `moves`."
             }
-            if voice.by_number
+            if strong
             else {}
         ),
         "summary": f"Stockfish prefers {pos.san(infos[0]['pv'][0])}" if infos[0].get("pv") else "Stockfish has no line",
@@ -579,11 +579,11 @@ def _course(moves: list[dict]) -> dict:
 
     return {
         "after_your_move": [
-            {"move": name(m), "your_win_chance": round(m["win"]),
+            {"move": name(m), "your_win_chance": whole(m["win"]),
              "clock": _clock_text(m["clock_s"]) if m["clock_s"] is not None else None} for m in marks
         ],
         "your_longest_thinks": [f"{name(m)}: {round(m['spent_s'])} s, {m['label']}" for m in slow],
-        "at_the_end": {"your_win_chance": round(moves[-1]["win"]), "material": exchange.material(last)},
+        "at_the_end": {"your_win_chance": whole(moves[-1]["win"]), "material": exchange.material(last)},
     }  # fmt: skip
 
 
@@ -617,7 +617,7 @@ def _others_review(found: dict) -> dict:
             for m in found["moments"]
         ],
         "white_win_chance_after": [
-            f"{_numbered(m)[0]}{m['san']}: {round(m['win'] if white else 100 - m['win'])}%" for m in curve
+            f"{_numbered(m)[0]}{m['san']}: {whole(m['win'] if white else 100 - m['win'])}%" for m in curve
         ],
         "at_the_end": {"material": exchange.material(last)} if last else None,
         "depth": found["depth"], "game": _game_text(moves),
@@ -698,7 +698,8 @@ def find_thrown_games(args: dict, session_id: str | None, *, show: bool = False)
             "date": f"{_on_their_clock(r['end_time']):%d %B %Y}",
             "result": {"L": "you lost", "D": "you drew"}.get(r["outcome"], r["outcome"]),
             "the_move": f"{openings.move_number(r['ply'] - 1, r['san'])}: your win chance went from "
-                        f"{r['mover_win_before']:.0f}% to {r['mover_win_after']:.0f}%, after {spent} of thought{left}",
+                        f"{whole(r['mover_win_before'])}% to {whole(r['mover_win_after'])}%, after {spent} of thought"
+                        f"{left}",
         }  # fmt: skip
 
     worst = found[0]
@@ -902,7 +903,7 @@ def find_brilliant_moves(args: dict) -> dict:
             "game_id": m["game"]["id"], "ply": m["ply"], "fen": m["fen"], "puzzle_id": m["puzzle_id"],
             "in_the_game": f"against {m['game']['opponent']} on {_on_their_clock(m['game']['ended_at']):%Y-%m-%d}",
             "move": f"{numbered(m['fen'], [m['uci']])}{gives}", "kind": m["brilliant"]["title"],
-            "win_chance": f"{m['win_after']:.0f}% with it, {m['win_otherwise']:.0f}% with the next best move",
+            "your_win_chance": f"{whole(m['win_after'])}% with it, {whole(m['win_otherwise'])}% with the next best",
         } | ({} if played else {"played_instead": m["played"]["san"]})  # fmt: skip
 
     said_count = "1 brilliant move" if count == 1 else f"{count} brilliant moves"
@@ -1404,15 +1405,16 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "get_training_history",
-        "The player's puzzle attempts and first-try success rate by theme, cluster and day.",
+        "The player's puzzle attempts and first-try success rate by theme, cluster and day. `good_move` counts those "
+        "that ended with a good move which is not the answer: neither right nor wrong.",
         {"type": "object", "properties": {"days": {"type": "integer", "description": "default 30"}}},
         annotations=READ_ONLY,
         run=lambda args, _: get_training_history(args),
     ),
     Spec(
         "analyse_position",
-        "Stockfish evaluation and best lines for a FEN, or for the position after some moves. Read this instead of "
-        "calculating.",
+        "Stockfish's best lines for a FEN, or for the position after some moves, each with White's chance to win. Read "
+        "this instead of calculating.",
         {
             "type": "object",
             "properties": {
@@ -1449,8 +1451,8 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "find_surprises",
-        "Three side lines to surprise somebody with in one game: sound by Stockfish, with little theory, each with its "
-        "score and what the other side has to know. It shows the first one on the board.",
+        "Three side lines to surprise somebody with in one game: sound by Stockfish, with little theory, each with "
+        "White's chance and what the other side has to know. It shows the first one on the board.",
         {
             "type": "object",
             "properties": {
@@ -1466,7 +1468,7 @@ SPECS: list[Spec] = [
     Spec(
         "write_pgn",
         "Write lines or a game as a PGN, with side lines and comments. Use it whenever they ask for a PGN: never write "
-        "one by hand. The first line is the main line, unless a game is. Every line gets Stockfish's score at its end, "
+        "one by hand. The first line is the main line, unless a game is. Every line gets White's chance at its end, "
         "and `to_move` carries it on with Stockfish's best moves.",
         {
             "type": "object",
@@ -2196,8 +2198,8 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "show_board",
-        "Draw a position in text, with Stockfish's score and best line and a link to open it on a board. Name the "
-        "position in exactly one way: fen, game_id with ply, or puzzle_id.",
+        "Draw a position in text, with White's chance, Stockfish's best line and a link to open it on a board. Name "
+        "the position in exactly one way: fen, game_id with ply, or puzzle_id.",
         {
             "type": "object",
             "properties": {

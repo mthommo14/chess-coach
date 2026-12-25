@@ -32,6 +32,7 @@ test('of the puzzles, what is due comes first, then what was begun, then the one
   expect(at('puzzles', { training: training(0), sets, brilliant: brilliant(null) }).says).toBe('Pins: 4 of 10 done');
   expect(at('puzzles', { training: training(0), sets: [], brilliant: brilliant(null) }).says).toBe('A brilliant move to find today');
   expect(at('puzzles', { training: training(0), sets: [], brilliant: brilliant('solved') }).says).toBe('You found the brilliant move of today');
+  expect(at('puzzles', { training: training(0), sets: [], brilliant: brilliant('good') }).says).toBe('You found a good move, and not yet the brilliant one');
 });
 
 test('a lesson that was begun goes before the next step', () => {

@@ -26,8 +26,9 @@ test('the edge is where the hand is, also where everything stands in the middle 
 });
 
 test('a sheet keeps its least and its most, and goes when it is pulled far past the least', () => {
-  // The board has 400 at least, and the scoresheet its place.
-  expect(width(pull('talk', -2000, 0, UNMOVED).moved, 'talk')).toBe(TALK.most);
+  // The board has 400 at least, and the chances and the scoresheet their places.
+  const wide = { width: 1536, height: 864 };
+  expect(planOf(wide, {}, pull('talk', -2000, 0, UNMOVED, wide).moved).things.talk!.w).toBe(TALK.most);
   const at = (w: number) => pull('talk', width(UNMOVED, 'talk') - w, 0, UNMOVED);
   expect(at(TALK.least - 40)).toMatchObject({ gone: false, moved: { talk: { w: TALK.least } } });
   // It comes back as wide as is best, and not as narrow as it was when it went.

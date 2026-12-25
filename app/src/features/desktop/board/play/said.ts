@@ -7,7 +7,7 @@ import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { sayMove } from '../../format';
 import { colorName, other, turnOf, type Board } from '../../store/model';
-import { isAgainst, isGame, isTakenBack, isTwo, opponentStep, owesMove, playFen, warningOf } from '../../store/play';
+import { isAgainst, isGame, isTakenBack, isTwo, leadOf, opponentStep, owesMove, playFen, warningOf } from '../../store/play';
 import { howItEnded } from '../../store/status';
 import { pieceName } from '../pieces';
 import { riskWords } from './risk';
@@ -26,7 +26,7 @@ export function hintOf({ clue }: Board, fen: string): string | null {
 
 /** "A game against Stockfish, step 3. You are White. Your move." Empty once a move was made. */
 export function beginningOf(board: Board): string {
-  if (board.line.moves.length > 0 || !isGame(board)) return '';
+  if (board.line.moves.length > leadOf(board) || !isGame(board)) return '';
   const hint = hintOf(board, playFen(board));
   if (hint) return sentences([hint]);
   const turn = turnOf(playFen(board));
@@ -35,11 +35,15 @@ export function beginningOf(board: Board): string {
   return sentences([`A game against Stockfish${opponentStep(board)}`, `You are ${colorName(board.side)}`, turn === board.side ? 'Your move' : 'Stockfish begins']);
 }
 
-/** "Stockfish: knight f6. You are in check. Your move." Null when the newest move of a game is not what is on the board. */
+/**
+ * "Stockfish: knight f6. You are in check. Your move." Null when the newest move of a game is not what is on the board, and
+ * empty while there is only the move that it began with.
+ */
 export function saidInGame(board: Board): string | null {
   const { moves, cursor } = board.line;
   const last = moves.at(-1);
   if (!last || cursor < moves.length || board.trial || board.show || !(isAgainst(board) || isTwo(board))) return null;
+  if (moves.length === leadOf(board)) return '';
   const turn = turnOf(playFen(board));
   const who = isTwo(board) ? colorName(other(turn)) : last.by === 'engine' ? 'Stockfish' : 'You';
   // That it is check or mate is said in the next sentence.

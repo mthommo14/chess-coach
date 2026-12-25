@@ -370,6 +370,13 @@ def test_the_section_shows_kinds_levels_and_the_move_of_the_day(client):
     assert out["today"]["fen"] == first["first_fen"] and (out["tried"], out["solved_first_try"]) == (1, 0)
 
 
+def test_another_good_move_on_the_brilliant_day_is_neither_right_nor_wrong(client):
+    first = client.post("/api/brilliant/today").json()
+    state.record_attempt(state.get_set_items(first["id"])[0]["id"], "good", False, 0, 0, 0, first["id"])
+    out = client.get("/api/brilliant").json()
+    assert out["today"]["result"] == "good" and (out["tried"], out["solved_first_try"]) == (0, 0)
+
+
 def test_without_the_library_there_is_no_move_of_the_day(client):
     library.brilliant_db().unlink()
     assert client.get("/api/brilliant").json()["today"] is None

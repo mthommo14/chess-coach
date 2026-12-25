@@ -4,7 +4,7 @@ import type { PillWords } from './pillWords';
 import { sayingOf } from './sayings';
 
 const STATE: PillWords = { kind: 'words', text: 'Your move' };
-const toast = (set: Partial<Toast> = {}): Toast => ({ id: 1, text: 'Deleted.', tone: 'plain', action: { label: 'Undo', run: () => undefined }, of: null, ...set });
+const toast = (set: Partial<Toast> = {}): Toast => ({ id: 1, text: 'Deleted.', short: null, tone: 'plain', action: { label: 'Undo', run: () => undefined }, of: null, ...set });
 const loss = (set: Partial<Loss> = {}): Loss => ({ piece: 'q', square: 'f7', got: null, before: '', now: '', ...set });
 const NOTHING = { refused: null, toast: null, loss: null, words: STATE, near: false };
 
@@ -30,6 +30,11 @@ test('a lost piece says what was got for it', () => {
 test('on a phone the talk right over the bar says that a piece was lost, and the bar keeps its buttons', () => {
   expect(read({ loss: loss(), words: null, near: true })).toBeNull();
   expect(read({ loss: loss(), toast: toast(), near: true })).toEqual(['toast', 'Deleted.', 'Undo']);
+});
+
+test('a message about what the board had before has its short words with it', () => {
+  expect(sayingOf({ ...NOTHING, toast: toast({ text: 'You left your game.', short: 'Left your game' }) })!.words).toEqual({ kind: 'words', text: 'You left your game.', short: 'Left your game' });
+  expect(sayingOf({ ...NOTHING, toast: toast() })!.words).toEqual({ kind: 'words', text: 'Deleted.' });
 });
 
 test('only an Undo has a key, and a message without anything to do has no button', () => {

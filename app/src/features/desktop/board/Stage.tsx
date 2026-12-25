@@ -1,22 +1,22 @@
 // The board on show, with its front edge and what is drawn on it. What is said of it is on the pill, on the scoresheet and
 // in the talk. A step draws this again and little else, so each part takes only what it needs.
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import type { Color } from '@/api/types';
-
-import { evaluationFor, useAppearance } from '../appearance';
+import { useAppearance } from '../appearance';
 import { draw, pause, playOnBoard } from '../drive/actions';
-import { useAiGame, useFailed, useGone, usePlayer, useReview } from '../drive/data';
+import { missKey, useAiGame, useFailed, useGone, useMiss, useReview } from '../drive/data';
 import { useEvaluation } from '../drive/useEvaluation';
-import type { Plan } from '../geometry';
+import { SMALL, type Plan } from '../geometry';
 import { shownFen, shownMove } from '../store/line';
 import { other, type Board } from '../store/model';
 import { canMove } from '../store/moves';
 import { usePick } from '../store/pick';
-import { conceals, isLoading, isPicture, stripOf } from '../store/status';
+import { isLoading, stripOf } from '../store/status';
+import { missOf } from '../store/subjects';
 import { boardOnShow } from '../store/threads';
 import { isToCome } from '../store/walk';
 import { useBoard } from '../store/workspace';
+import { Chances } from './Chances';
 import { DeskBoard } from './DeskBoard';
 import { Edge, Ranks } from './Edge';
 import { useGlimpse } from './glimpse';
@@ -31,46 +31,51 @@ import { SideLine } from './SideLine';
 import { listenForTouch } from './sound';
 import { Turned } from './Turned';
 
-/** `names` is where both sides stand at the board, because the scoresheet does not have them. `name` is the board's own, where two lie beside each other. */
-export function Stage({ size, names, name }: { readonly size: number; readonly names: Plan['names']; readonly name: string | null }) {
+/**
+ * `names` is where both sides stand at the board, because the scoresheet does not have them, and `bar` where their chances do.
+ * `name` is the board's own, where two lie beside each other.
+ */
+export function Stage({ size, names, bar, name }: Pick<Plan, 'size' | 'names' | 'bar'> & { readonly name: string | null }) {
   const orientation = useBoard().orientation;
   const settingUp = usePick(isSettingUp);
   useEffect(listenForTouch, []);
-  if (settingUp) return <div className="on-stage"><Ranks orientation={orientation} /><SetBoard size={size} orientation={orientation} /><Turned /></div>;
+  if (settingUp) return <div className="on-stage" data-bar={bar ?? undefined}><Ranks orientation={orientation} /><SetBoard size={size} orientation={orientation} /><Turned /></div>;
   return (
-    <div className="on-stage" data-names={names ?? undefined}>
+    <div className="on-stage" data-names={names ?? undefined} data-bar={bar ?? undefined}>
       {names ? <SideLine side={other(orientation)} /> : null}
       <Ranks orientation={orientation} />
       <Position size={size} name={name} />
-      <Weighed orientation={orientation} />
+      <Edge orientation={orientation} />
       {names ? <SideLine side={orientation} /> : null}
+      {bar ? <Chances near={orientation} across={bar === 'front'} small={size < SMALL} /> : null}
       <Heard />
       <Turned />
     </div>
   );
 }
 
-/** What Stockfish thinks is kept from the player here. */
-const useHidden = (board: Board): boolean => {
-  const library = usePick((space) => space.library);
-  return conceals(board) || isPicture(board, library);
-};
-
-/** Stockfish says something new many times a second, and only this is drawn again with it. */
-function Weighed({ orientation }: { readonly orientation: Color }) {
-  const board = useBoard();
-  const hidden = useHidden(board);
-  const level = usePlayer().data?.level.name ?? null;
-  const shown = evaluationFor(useAppearance(), level);
-  const cp = useEvaluation((evaluation) => evaluation.cp);
-  return <Edge cp={hidden ? null : cp} orientation={orientation} hidden={hidden || shown === 'off' || isLoading(board)} numbers={shown === 'numbers'} />;
-}
-
 /** The best moves as one word: they are seldom another move, however often Stockfish speaks. */
 function useBest(board: Board): string {
   const library = usePick((space) => space.library);
-  const { arrows } = useAppearance();
-  return useEvaluation(({ lines }) => (arrows ? bestOn(board, library, lines).join(' ') : ''));
+  const { arrows, engine } = useAppearance();
+  return useEvaluation(({ lines }) => (engine && arrows ? bestOn(board, library, lines).join(' ') : ''));
+}
+
+/** So long the arrow of what punishes a try waits for the server, whose words say why. */
+const ANSWER_MS = 4000;
+
+/** What the server says of the last wrong try, and whether it is worth waiting for. */
+function useAnswer(board: Board) {
+  const { data, loading } = useMiss(board);
+  const last = missOf(board);
+  const awaited = last && !data && loading ? missKey(last) : null;
+  const [late, setLate] = useState<string | null>(null);
+  useEffect(() => {
+    if (awaited === null) return undefined;
+    const timer = setTimeout(() => setLate(awaited), ANSWER_MS);
+    return () => clearTimeout(timer);
+  }, [awaited]);
+  return { miss: data, missComes: awaited !== null && awaited !== late };
 }
 
 /** The board itself, with what is drawn on it. */
@@ -83,7 +88,8 @@ function Position({ size, name }: { readonly size: number; readonly name: string
   const best = useBest(board);
   const pen = usePen();
   const fen = shownFen(board);
-  const over = overlayOf(board, { fen, review, label: labelOn(board, ai), engine: best ? best.split(' ') : [] });
+  const answer = useAnswer(board);
+  const over = overlayOf(board, { fen, review, label: labelOn(board, ai), ...answer, engine: best ? best.split(' ') : [] });
   const ahead = aheadOf(board, ai);
   const meant = usePick((space) => boardOnShow(space).id) === board.id;
   const glimpse = useGlimpse();

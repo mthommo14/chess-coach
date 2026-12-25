@@ -75,24 +75,37 @@ def test_a_win_chance_in_words(win, said):
 
 
 def test_a_strong_player_gets_the_number_first_and_the_word_that_follows_from_it():
-    """+1.2 was called "a little better" to a grandmaster, who said that it is nearly lost."""
-    reads = facts.Voice(chess.WHITE, by_number=True)
+    white, black, nobody = (facts.Voice(side, by_number=True) for side in (chess.WHITE, chess.BLACK, None))
 
     def said(cp: int, voice: facts.Voice) -> str:
-        return facts.scored(facts.score(cp, voice), facts.standing(win_pct(cp), voice, chess.WHITE))
+        return facts.with_number(facts.number(cp, voice), facts.standing(win_pct(cp), voice, chess.WHITE))
 
-    assert said(120, YOU_WHITE) == "you are a little better"
-    assert [said(cp, reads) for cp in (15, -4, 55, 120, -160, 9997)] == [
-        "it is +0.2, about level", "it is 0.0, about level", "it is +0.6, and you are a little better",
-        "it is +1.2, and you are clearly better", "it is -1.6, and they are winning",
-        "it is mate in 3, and you are winning"]  # fmt: skip
-    scores = told(scores=("+1.2", "-0.1"))
-    assert "It was +1.2, and you were clearly better before it; now it is -0.1, about level." in facts.answer(
-        scores, reads
+    assert said(300, YOU_WHITE) == "you are clearly better"
+    assert [said(cp, white) for cp in (15, 120, -300, 9997, -9999)] == [
+        "you have 51%, about level", "you have 61% and are a little better",
+        "you have 25%, and they are clearly better", "you have mate in 3 and are winning",
+        "they have mate in 1 and are winning"]  # fmt: skip
+    assert [said(cp, black) for cp in (15, -300)] == [
+        "you have 49%, about level", "you have 75% and are clearly better"]  # fmt: skip
+    assert [said(cp, nobody) for cp in (15, -300, -9998)] == [
+        "it is 51% for White, about level", "it is 25% for White, and Black is clearly better",
+        "it is mate in 2 for Black, and Black is winning"]  # fmt: skip
+    assert facts.number(120, white, about=True) == "you have about 61%"
+    assert facts.number(120, nobody, about=True) == "it is about 61% for White"
+
+
+def test_the_number_goes_with_the_word_before_the_move_and_after_it():
+    reads, nobody = facts.Voice(chess.WHITE, by_number=True), facts.Voice(None, by_number=True)
+    fell = told(numbers=("you have 72%", "you have 49%"))
+    assert "You had 72% and were clearly better before it; now you have 49%, about level." in facts.answer(fell, reads)
+    assert facts.now(fell, reads) == "You have 49%, about level."
+    same = told(numbers=("you have 72%", "you have 72%"), after="you are clearly better")
+    assert "You still have 72% and are clearly better." in facts.answer(same, reads)
+    of_others = told(numbers=("it is 72% for White", "it is 49% for White"), before="White is clearly better")
+    assert (
+        "It was 72% for White, and White was clearly better before it; now it is 49% for White, about level."
+        in facts.answer(of_others, nobody)
     )
-    assert facts.now(scores, reads) == "It is -0.1, about level."
-    same = told(scores=("+1.2", "+1.2"), after="you are clearly better")
-    assert "It is still +1.2, and you are still clearly better." in facts.answer(same, reads)
 
 
 def told(**changes) -> facts.Told:
@@ -122,6 +135,7 @@ def test_a_whole_answer_to_why_a_move_is_bad():
         # It says what is won and how it starts, so what comes next is not said twice.
         ({"why": "Lets them win a knight, starting with 22...f6."}, "22.Qf3 lets them win a knight, starting with "
          "22...f6, which attacks your knight on e5."),
+        ({"why": "Leaves you a knight down.", "follows": []}, "22.Qf3 leaves you a knight down."),
         # The first move of it only prepares, so the capture it leads to is named as well.
         ({"why": "Lets them win a rook, starting with 22...Nb4.", "follows": [
             "22.Qf3: a", "22...Nb4: their knight goes to b4", "23.h3: b", "23...Nxc2+: their knight takes your pawn on "
@@ -189,6 +203,7 @@ def test_why_the_better_move_was_better(changes, said):
 @pytest.mark.parametrize(
     "said, turned",
     [("Lets them win a queen for a knight.", "Lets you win a queen for a knight."),
+     ("Leaves you a knight down.", "Leaves them a knight down."),
      ("You keep the advantage.", "They keep the advantage."),
      ("Your knight guarded f6, and they take it.", "Their knight guarded f6, and you take it."),
      ("Threatens your opponent's queen.", "Threatens your queen.")],

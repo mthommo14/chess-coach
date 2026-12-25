@@ -6,7 +6,7 @@ const press = (key: string, held: Partial<Key> = {}, where: Partial<Where> = {})
   actOf({ key, code: '', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, ...held }, { ...NOWHERE, ...where });
 
 test('the keys of the page', () => {
-  expect(['ArrowLeft', 'ArrowRight', 'Home', 'End', 'a', 'f', 'F', 'Enter', 'Escape'].map((key) => press(key))).toEqual(['back', 'on', 'start', 'end', 'type', 'turn', 'turn', 'press', 'leave']);
+  expect(['ArrowLeft', 'ArrowRight', 'Home', 'End', 'a', 'f', 'F', 'v', 'Enter', 'Escape'].map((key) => press(key))).toEqual(['back', 'on', 'start', 'end', 'type', 'turn', 'turn', 'engine', 'press', 'leave']);
   expect(['1', 'Tab', 'Shift', 'ArrowUp'].map((key) => press(key))).toEqual([null, null, null, null]);
 });
 
@@ -25,7 +25,7 @@ test('each place has a letter, and no two keys of the page are one', () => {
   expect(['p', 'g', 'u', 'l', 'e', 'r', 'i', 'y'].map((key) => press(key))).toEqual(['play', 'games', 'puzzles', 'lessons', 'encyclopedia', 'progress', 'ai', 'you']);
   expect(['P', 's', 'b'].map((key) => press(key))).toEqual(['play', 'home', 'boards']);
   // A letter that two of them had would lead to one of them only.
-  const taken = ['a', 'f', 't', 'm', 's', 'b', ...Object.values(PLACE_KEYS).map((letter) => letter.toLowerCase())];
+  const taken = ['a', 'f', 'v', 't', 'm', 's', 'b', ...Object.values(PLACE_KEYS).map((letter) => letter.toLowerCase())];
   expect(new Set(taken).size).toBe(taken.length);
   expect(['g', 's', 'b'].map((key) => press(key, {}, { typing: true, empty: true, onNothing: false }))).toEqual([null, null, null]);
   expect(press('g', { repeat: true })).toBeNull();

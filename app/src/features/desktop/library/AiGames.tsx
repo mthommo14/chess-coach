@@ -5,10 +5,11 @@ import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } fro
 import { api } from '@/api/client';
 import type { AiGame, AiGameRow } from '@/api/types';
 
-import { evaluationFor, useAppearance } from '../appearance';
+import { useAppearance } from '../appearance';
 import { lookAt, lookAway, openAiGame, tellAiGame } from '../drive/actions';
-import { useAiGames, useAiPlayers, usePlayer } from '../drive/data';
-import { analysisOf, useEngine } from '../engine/engine';
+import { useAiGames, useAiPlayers } from '../drive/data';
+import { scoresOf } from '../drive/evaluation';
+import { useEngine } from '../engine/engine';
 import { invalidate, peek, provide, reload, useResource } from '../resource';
 import type { Board } from '../store/model';
 import { aiBoard, aiLoaded, aiSide, aiTitle } from '../store/subjects';
@@ -219,34 +220,28 @@ function Acts({ game }: { readonly game: AiGameRow }) {
   );
 }
 
-/** How many moves back Stockfish's opinion still counts, while it has not looked at the newest one. */
+/** So many moves back a sentence about the game is still true, while Stockfish looks at the newest one. */
 const RECENT = 4;
-const DEEP_ENOUGH = 10;
 
-/** What Stockfish in this browser thinks of the game now. Null when the player is not to know. */
-function useJudged(game: AiGameRow): Judged | null {
-  const engine = useEngine();
-  const look = useAppearance();
-  const level = usePlayer().data?.level.name ?? null;
+/** What Stockfish in this browser thinks of the game: White's score now, and the last one there was. Null while it is off. */
+function useJudged(game: AiGameRow): { readonly now: Judged; readonly lately: number | null } | null {
+  const state = useEngine();
+  const { engine, lines } = useAppearance();
   const board = useWorkspace().look?.boards.find(({ subject }) => subject.kind === 'ai' && subject.id === game.id);
-  const shows = evaluationFor(look, level);
-  if (aiSide(game) || shows === 'off') return null;
-  const numbers = shows === 'numbers';
-  for (const { fen } of board?.line.moves.slice(-RECENT).reverse() ?? []) {
-    const found = analysisOf(engine, fen, look.lines) ?? analysisOf(engine, fen);
-    if (found && found.depth >= DEEP_ENOUGH && found.lines[0]) return { cp: found.lines[0].cp, numbers };
-  }
-  return { cp: null, numbers };
+  if (!engine) return null;
+  // A game begins level.
+  const scores = board ? [0, ...scoresOf(board, state, lines)].slice(-RECENT) : [];
+  return { now: { cp: scores.at(-1) ?? null }, lately: scores.filter((cp) => cp !== null).at(-1) ?? null };
 }
 
 /** The page with a game that is not over at its top. */
 function Going({ row, onPoint, children }: { readonly row: AiGameRow; readonly onPoint: () => void; readonly children: ReactNode }) {
   const { game, fresh } = useNow(row);
   const judged = useJudged(game);
-  const { lead, about } = leadOf(game, judged?.cp ?? null);
+  const { lead, about } = leadOf(game, judged?.lately ?? null);
   return (
     <Page name="AI games" lead={lead} about={about} begin={<Acts game={game} />}>
-      {fresh ? <Live game={fresh} judged={judged} onOpen={() => openAiGame(row.id, aiTitle(row))} onPoint={onPoint} /> : <Skeleton label="Loading the game" rows={2} />}
+      {fresh ? <Live game={fresh} judged={judged?.now ?? null} onOpen={() => openAiGame(row.id, aiTitle(row))} onPoint={onPoint} /> : <Skeleton label="Loading the game" rows={2} />}
       {children}
     </Page>
   );

@@ -89,11 +89,12 @@ def test_a_move_that_the_model_looked_up_is_told_as_it_was_found(asked):
 
 
 def test_a_move_they_think_of_playing_gets_a_no_first():
-    lost = TAKEN | {"answer": "9.Bh6 lets them win a bishop. You were a little better before it; now it is -3.1, and "
-                    "they are winning. 9.c3 was better: it protects your pawn on d4."}  # fmt: skip
+    lost = TAKEN | {"answer": "9.Bh6 lets them win a bishop. You had 61% and were a little better before "
+                    "it; now you have 24%, and they are clearly better. 9.c3 was better: it protects your pawn on "
+                    "d4."}  # fmt: skip
     assert ready.verdict("is Bh6 a serious idea", [lost]) == (
-        "No. 9.Bh6 lets them win a bishop. Then it is -3.1, and they are winning. 9.c3 is better: it protects your "
-        f"pawn on d4. {TOLD['next_time']}"
+        "No. 9.Bh6 lets them win a bishop. Then you have 24%, and they are clearly better. 9.c3 is better: it protects "
+        f"your pawn on d4. {TOLD['next_time']}"
     )
 
 
@@ -189,6 +190,21 @@ def test_who_is_better_is_said_of_the_position_when_the_best_move_was_looked_up(
     assert ready.answer("who is better here", [TOLD | {"label": "Best"}]) == TOLD["who_is_better"]
 
 
+@pytest.mark.parametrize("asked", ["What are my chances here?", "how are my winning chances in this ending", "odds?"])
+def test_the_chances_are_said_of_the_position_too(asked):
+    best = TOLD | {"label": "Best"}
+    assert ready.answer(asked, [best]) == (None if asked == "odds?" else TOLD["who_is_better"])
+
+
+def test_two_moves_are_compared_in_chances_for_somebody_who_is_told_them():
+    a, b = (TOLD | {"who_is_better": f"You have {n}%, about level."} for n in (54, 53))
+    said = ready.answer("9.Bg5 or 9.Bh6?", [b | {"move": "9.Bh6"}, a])
+    assert said.startswith("There is little between them. You have 54% after 9.Bg5, and 53% after 9.Bh6. ")
+    lost = b | {"move": "9.Bh6", "win_chance_after": 0, "who_is_better": "They have mate in 3, and they are winning."}
+    said = ready.answer("9.Bg5 or 9.Bh6?", [lost, a])
+    assert "You have 54% after 9.Bg5, and they have mate in 3 after 9.Bh6. " in said
+
+
 def test_two_moves_are_compared():
     said = "No, 9.Bh6 is worse. 9.Bh6 lets them win a bishop. 9.Bg5 allows 9...f6, which attacks your bishop on g5. " \
            "9.c3 was better than both: it protects your pawn on d4."  # fmt: skip
@@ -198,6 +214,19 @@ def test_two_moves_are_compared():
     level = TAKEN | {"win_chance_after": 35}
     assert ready.answer("9.Bg5 or 9.Bh6?", [level, TOLD]).startswith("There is little between them. ")
     assert ready.answer("9.Bg5 or 9.Bh6?", [TAKEN | {"position": "another"}, TOLD]) is None
+
+
+def test_the_better_of_two_moves_of_the_other_side_is_better_for_them():
+    """The number after each is the player's, so without that word the lower one was called the better."""
+    theirs = [
+        told | {"by": "Black, the opponent", "who_is_better": f"You have {n}%, about level."}
+        for told, n in ((TOLD, 51), (TAKEN, 61))
+    ]
+    said = ready.answer("which is better, 9.Bg5 or 9.Bh6?", theirs)
+    assert said.startswith("9.Bg5 is better for them. You have 61% after 9.Bh6, and 51% after 9.Bg5. ")
+    assert said.endswith("9.c3 was better for them than both: it protects your pawn on d4.")
+    assert ready.answer("is 9.Bh6 better than 9.Bg5?", theirs).startswith("No, 9.Bh6 is worse for them. ")
+    assert ready.answer("is 9.Bg5 better than 9.Bh6?", theirs[::-1]).startswith("Yes, 9.Bg5 is better for them. ")
 
 
 def test_the_better_move_that_is_only_shown_on_the_board_is_not_compared():
@@ -284,6 +313,17 @@ def test_how_a_played_on_game_went():
     assert ready.answer("how did i do, what should i have looked for", [], [], "You did well.") == (
         "You did well. There was nothing you had to spot."
     )
+
+
+def test_a_move_that_the_app_called_good_is_not_called_anything_else():
+    said = "9.Bg5 was a good move, and there was a better one."
+    best = TOLD | {"move": "9.c3", "label": "Best", "answer": "9.c3 is the best move."}
+    fine = TOLD | {"label": "Good", "answer": "9.Bg5 is fine. It is still about level."}
+    slip = TOLD | {"answer": "9.Bg5 is a mistake. It was about level. 9.c3 was better: it protects your pawn on d4."}
+    for told, rest in ((fine, "It is still about level."), (slip, "It was about level.")):
+        whole = f"{said} {rest} 9.c3 was better: it protects your pawn on d4."
+        assert ready.answer("Was that a good move?", [told, best], opening=said) == whole
+    assert ready.answer("Was that a good move?", [best, best], opening=said) == said
 
 
 def test_a_bishop_that_was_taken_can_be_taken_back_only_when_something_can():

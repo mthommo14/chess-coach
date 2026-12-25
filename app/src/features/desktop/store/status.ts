@@ -2,6 +2,7 @@
 import type { AiGame, Color, GameReview } from '@/api/types';
 import { checkSquare } from '@/features/board/pieces';
 import { isFinished, type PuzzleState } from '@/features/puzzle/puzzleMachine';
+import { goodName } from '@/features/puzzle/worth';
 
 import { endingWords, pauseWords, wonBy } from '../aiModel';
 import { riskTitle } from '../board/play/risk';
@@ -80,7 +81,7 @@ const WINS = /^(crushing|advantage|mate)/;
 const fact = (says: string, since: string | null = null): Fact => ({ says, since });
 const toMove = (fen: string) => `${colorName(turnOf(fen))} to move`;
 
-const NO_ENGINE = fact('Evaluation hidden until you solve it');
+const NO_ENGINE = fact('Best move hidden until you solve it');
 
 /** A set that says in its title what there is to find. */
 const MATE_IN_ONE = /\b(?:check)?mate in (?:one|1)\b/i;
@@ -88,33 +89,48 @@ const MATE_IN_ONE = /\b(?:check)?mate in (?:one|1)\b/i;
 const MISSED = 'Not that one. Your move';
 /** One move of the answer was found, and there are more. */
 const FOUND = 'Right. Your move';
+const LOOKING = 'Looking at your move';
+/** The good move was taken back to look for it. */
+const BETTER = 'Find the better one';
 
 /** What there is to find in a puzzle, in words that fit at the head of the sheet of a phone 360 wide. */
 function asksFor({ kind, acceptable, themes, orientation }: PuzzleState['puzzle'], set: string): string {
   const side = colorName(orientation);
-  if (kind === 'safe_move' && acceptable.length > 1) return `${side} has ${acceptable.length} good moves`;
+  if (kind === 'safe_move' && acceptable.length > 1) return `${side} has ${acceptable.length} right moves`;
   if (MATE_IN_ONE.test(set) && themes.includes('mateIn1')) return `${side} mates in one move`;
   return themes.some((theme) => WINS.test(theme)) ? `${side} to play and win` : `${side} to play`;
 }
 
-/** What is said beside the board from try to try, until the puzzle is over. */
+/** What is said beside the board from try to try, until the puzzle is over or a good move asks how to go on. */
 export function saidInPuzzle({ subject }: Board): readonly string[] {
   const { puzzle = null, set } = (subject.kind === 'puzzles' && subject.session) || {};
-  return puzzle && set && !isFinished(puzzle) ? [asksFor(puzzle.puzzle, set.title), MISSED, FOUND] : [];
+  return puzzle && set && puzzle.phase !== 'choosing' && !isFinished(puzzle) ? [asksFor(puzzle.puzzle, set.title), MISSED, FOUND, LOOKING, BETTER] : [];
 }
 
-function aboutPuzzle({ puzzle, phase, ply, revealed }: PuzzleState, missed: boolean, set: string): Pick<Strip, 'left' | 'right'> {
-  if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
+function aboutPuzzle(state: PuzzleState, missed: boolean, set: string): Pick<Strip, 'left' | 'right'> {
+  const { puzzle, phase, ply, revealed, other, good, fen } = state;
+  if (isFinished(state)) {
     const { game, rating } = puzzle;
     const from = game ? fact(`Your game against ${game.opponent}, move ${game.move_no}`) : rating ? fact(`Puzzle rating ${rating}, from a real game`) : null;
-    return { left: phase === 'solved' ? (puzzle.themes.some((theme) => theme.startsWith('mate')) ? 'Checkmate' : 'Solved') : 'The answer', right: from };
+    // Also where it was given up after a good move.
+    const over = phase === 'failed' ? 'The answer' : good && phase !== 'solved' ? goodName(other?.chances) : phase === 'skipped' ? 'Skipped' : isMated(fen) ? 'Checkmate' : 'Solved';
+    return { left: over, right: from };
   }
   const right = revealed ? 'engine' : NO_ENGINE;
-  if (phase === 'revealing') return { left: 'The answer', right };
-  return { left: missed ? MISSED : ply > 0 ? FOUND : asksFor(puzzle, set), right };
+  switch (phase) {
+    case 'revealing': return { left: 'The answer', right };
+    case 'weighing': return { left: LOOKING, right };
+    case 'choosing': return { left: goodName(other?.chances), right };
+    default: return { left: missed ? MISSED : other ? BETTER : ply > 0 ? FOUND : asksFor(puzzle, set), right };
+  }
 }
 
-const HIDDEN = fact('Evaluation hidden while you play');
+/** A puzzle about a mate can be solved by another way to win, and then nobody is mated yet. */
+const isMated = (fen: string): boolean => endingOf({ start: fen, moves: [], cursor: 0 }) === 'checkmate';
+
+const HIDDEN = fact('Best move hidden while you play');
+/** Whether it says that something of Stockfish's is kept back, which is no news to who has turned it off. */
+export const isKeptBack = (right: Fact): boolean => right === NO_ENGINE || right === HIDDEN;
 /** The browser's Stockfish is not there, so neither its move nor a hint can come until it is started again. */
 export const NO_STOCKFISH = fact('Stockfish did not start');
 
@@ -205,7 +221,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
       return strip(subject.players ?? review?.opponent ?? subject.opponent ?? 'Your game');
     case 'puzzles': {
       const { session, waits } = subject;
-      if (waits) return strip(`${colorName(board.side)} to play`, waits.tried ? fact('Looking at your move') : null);
+      if (waits) return strip(`${colorName(board.side)} to play`, waits.tried ? fact(LOOKING) : null);
       if (session?.set.endless && !session.puzzle) return strip('The next one is on its way', null);
       if (!session?.puzzle) return strip(session ? `${subject.done} of ${subject.count} done` : LOADING.puzzles, null);
       return { who, side: null, ...aboutPuzzle(session.puzzle, missOf(board) !== null, session.set.title) };
@@ -226,7 +242,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
         case 'asking':
           return strip(`Your move. ${walkQuestion(board)}`.trim(), null);
         case 'looking':
-          return strip('Looking at your move', null);
+          return strip(LOOKING, null);
         case 'paused':
           return strip(line.cursor === 0 ? 'Go on when you like.' : `We are at move ${Number(fenAt(line).split(' ')[5]) - (turnOf(fenAt(line)) === 'white' ? 1 : 0)}. Go on when you like.`);
         case 'done':
@@ -297,7 +313,7 @@ export function lookingAt(about: string | null): string {
 }
 
 /** Whether there is a move for the player to find, outside a puzzle: in place of a mistake, or one the coach asked for. */
-function isFinding(board: Board): boolean {
+export function isFinding(board: Board): boolean {
   if (isUnsolved(board)) return true;
   if (board.trial) return isAsked(board.trial);
   const phase = phaseOf(board);
@@ -308,13 +324,13 @@ function isFinding(board: Board): boolean {
   return board.retry !== null || (drill !== null && drillTurn(drill) !== 'done');
 }
 
-/** Whether the evaluation, the best line and the engine's arrows are kept from the player here. */
+/** Whether the best line and the engine's arrows are kept from the player here. The chance of each side never is. */
 export const conceals = (board: Board): boolean =>
-  // What the coach shows of a wrong try begins with the puzzle itself, whose score would tell what to look for.
+  // What the coach shows of a wrong try begins with the puzzle itself, whose best line is the answer.
   !board.revealed && (isUnsolved(board) || (!board.show && (isFinding(board) || (!board.trial && (isMyAiGame(board) || isGame(board))))));
 
 /**
- * A position beside the page of lessons, with nothing played on it yet. It can be one to find something in, so who is winning
+ * A position beside the page of lessons, with nothing played on it yet. It can be one to find something in, so the best move
  * is told as little as in the lesson itself.
  */
 export const isPicture = (board: Board, library: LibraryView | null): boolean =>

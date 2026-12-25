@@ -3,10 +3,11 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { sayMove } from '../format';
 import { Icon } from '../Icon';
-import { SmallBoard } from '../Mini';
 import { Notation } from '../San';
 import { isComposing } from '../shell/keymap';
+import type { Stroke } from '../store/model';
 import { MenuBtn, type MenuItem } from '../ui';
+import { SmallWithDrawing } from './SmallWithDrawing';
 
 const MOST_HEIGHT = 144;
 
@@ -30,8 +31,8 @@ export function backToText() {
 export function TextBox({ value, placeholder, position = null, move = null, state, menu, onWrite, onSend, onLater, onStop, onPaste, children }: {
   readonly value: string;
   readonly placeholder: string;
-  /** What goes with the words: the position on the board, or the one that a typed move leads to. */
-  readonly position?: { readonly fen: string; readonly flip: boolean } | null;
+  /** What goes with the words: the position on the board with what is drawn on it, or the one that a typed move leads to. */
+  readonly position?: { readonly fen: string; readonly flip: boolean; readonly strokes: readonly Stroke[] } | null;
   /** The move that these words are. Sending it plays it. */
   readonly move?: string | null;
   /** While the coach answers, sending gives way to stopping, and what is typed waits. */
@@ -102,9 +103,7 @@ export function TextBox({ value, placeholder, position = null, move = null, stat
             }}
           />
           {position ? (
-            <span className="goes" data-tip={move ? 'The board after it' : 'The coach sees this position'}>
-              <SmallBoard size={40} fen={position.fen} flip={position.flip} />
-            </span>
+            <SmallWithDrawing className="goes" tip={move ? 'The board after it' : position.strokes.length > 0 ? 'The coach sees this position and what you drew' : 'The coach sees this position'} size={40} {...position} />
           ) : null}
           {/* The focus stays in the text, so on a phone the keyboard stays up for what cannot be sent. */}
           {state === 'ready' && move ? (

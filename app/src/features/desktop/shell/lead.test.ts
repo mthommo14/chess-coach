@@ -32,6 +32,7 @@ test.each<[Goal, unknown[]]>([
   [{ do: 'keys' }, ['keys']],
   [{ do: 'theme', theme: 'dark' }, ['theme', 'dark']],
   [{ do: 'sounds', on: false }, ['sounds', false]],
+  [{ do: 'engine', on: false }, ['engine', false]],
   [{ do: 'practise', theme: 'fork' }, ['practise', 'fork']],
   [{ do: 'visit', view: 'puzzles' }, ['visit', 'puzzles']],
   [{ do: 'thread', id: 't1' }, ['openThread', 't1']],

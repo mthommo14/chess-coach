@@ -37,7 +37,7 @@ export function Alone({ board, under, foot, children }: {
       <main ref={thing('board')} className="stage" id="board" aria-label="Board">
         <Ranks orientation="white" />
         {board(plan.size)}
-        <Edge cp={null} orientation="white" hidden numbers={false} />
+        <Edge orientation="white" />
         <p className="under-it" data-ground="table" role="status">{under}</p>
       </main>
       <section ref={thing('talk')} className="sheet" data-ground="paper" data-hold={hold} aria-label="Coach">

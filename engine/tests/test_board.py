@@ -118,6 +118,37 @@ def test_the_coach_is_not_told_the_answer_of_a_puzzle_in_progress(built):
     assert "4.Qxf7#" in board.describe(board.parse_state(shown), "s1") and board.unsolved_of("s1") is None
 
 
+def test_the_coach_knows_which_move_the_app_has_called_good(built):
+    """Told only that they were still solving, it could be coy about what stands on the board beside it."""
+    s = state.create_set("Mates", "Because.", [*state_puzzles("mine:1:7:missed_chance")], "s1")
+    good = {"fen": world.FEN, "uci": "d2d3", "san": "d3"}
+    puzzle = {"set_id": s["id"], "puzzle_id": "mine:1:7:missed_chance", "index": 0, "status": "solving"}
+    end = chess.Board(world.FEN)
+    end.push_uci("d2d3")
+    choosing = board_json(mode="puzzle", puzzle=puzzle | {"good_move": good}, start_fen=world.FEN,
+                          moves=moves(("d2d3", "me")), fen=end.fen())  # fmt: skip
+    looking = board_json(mode="puzzle", puzzle=puzzle | {"good_move": good}, start_fen=world.FEN, fen=world.FEN)
+    said = "The app has told them that 4.d3 is a good move and that there is a better one."
+    for sent in (choosing, looking):
+        text = board.describe(board.parse_state(sent), "s1")
+        assert f"{said} Of this move you may say so too. Do not say which one is better." in text and "Qxf7" not in text
+        assert said not in board.describe(board.parse_state(sent | {"puzzle": puzzle}), "s1")
+        ended = sent["puzzle"] | {"status": "good"}
+        assert said not in board.describe(board.parse_state(sent | {"puzzle": ended}), "s1")
+    seen = choosing | {"puzzle": choosing["puzzle"] | {"revealed": True}}
+    assert f"{said}\n" in board.describe(board.parse_state(seen), "s1")
+    for bad in ({"uci": "d2d5"}, {"uci": "zz"}, {"fen": "8/8/8/8/8/8/8/8 w - - 0 1"}):
+        with pytest.raises(board.BoardError):
+            board.parse_state(choosing | {"puzzle": puzzle | {"good_move": good | bad}})
+
+
+def test_the_coach_knows_that_a_good_move_ended_the_puzzle(built):
+    s = state.create_set("Mates", "Because.", [*state_puzzles("mine:1:7:missed_chance")], "s1")
+    puzzle = {"set_id": s["id"], "puzzle_id": "mine:1:7:missed_chance", "index": 0, "status": "good"}
+    text = board.describe(board.parse_state(board_json(mode="puzzle", puzzle=puzzle, fen=world.FEN)), "s1")
+    assert "ended it with a good move, which is not the answer: there is a better one" in text and "4.Qxf7#" in text
+
+
 def test_describe_a_game_played_on_from_a_position(built):
     """Every move by its owner, and the one that cost the most, so nobody has to work out who played what."""
     level.say("club")
@@ -205,6 +236,25 @@ def test_describe_a_failed_puzzle_with_his_wrong_tries(built):
     assert "About 4.Qf3: " in text
     assert "3...Nf6 (the puzzle), 4.Qxf7# (the puzzle)" in text
     assert "the player stepped back to the position after 3...Nf6" in text
+
+
+def test_a_wrong_try_is_judged_with_the_move_before_it_as_the_app_judges_it(monkeypatch):
+    asked = []
+
+    def runs_into(*given):
+        asked.append(given)
+        return {"comment": "Leaves you a knight down."}
+
+    monkeypatch.setattr("chess_coach.verdict.runs_into", runs_into)
+    puzzle = {"set_id": None, "puzzle_id": None, "index": 0, "status": "solving",
+              "wrong_moves": [{"fen": world.FEN, "uci": "h5f3", "san": "Qf3"}]}  # fmt: skip
+    led = board_json(
+        mode="puzzle", puzzle=puzzle, start_fen=world.BEFORE, moves=moves(("g8f6", "puzzle")), fen=world.FEN
+    )
+    assert "About 4.Qf3: Leaves you a knight down." in board.describe(board.parse_state(led), "s1")
+    alone = board_json(mode="puzzle", puzzle=puzzle, start_fen=world.FEN, fen=world.FEN)
+    board.describe(board.parse_state(alone), "s1")
+    assert asked == [(world.FEN, "h5f3", "g8f6", world.BEFORE), (world.FEN, "h5f3")]
 
 
 def test_a_solved_puzzle_carries_the_words_the_app_shows_and_not_the_ones_stored_with_the_set(built):

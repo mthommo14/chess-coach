@@ -1,9 +1,13 @@
 import type { PuzzleSet } from '@/api/types';
+import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 import { sessionAt } from '@/features/puzzle/session';
 
-import { freeBoard, newBoard, START_FEN, type Board } from '../store/model';
-import { actOnPuzzle } from '../store/subjects';
-import { foundSince, watchedAt } from './watching';
+import { boardForCoach } from '../store/forCoach';
+import { freeBoard, newBoard, START_FEN, type Board, type Thread } from '../store/model';
+import { actOnPuzzle, playOn, sessionOf } from '../store/subjects';
+import { makeThread } from '../store/threads';
+import { asChoices, say, sayWords } from '../store/words';
+import { foundSince, sayable, watchedAt, withoutQuestion } from './watching';
 
 const puzzle = (id: string) => ({ id, kind: 'tactic', fen: START_FEN, orientation: 'white', lead_in: null, fen_before_lead_in: null, solution: [{ uci: 'e2e4', san: 'e4' }], acceptable: [], refutation: [], explanation: '' });
 const set = { id: 's', puzzles: [puzzle('a'), puzzle('b')] } as unknown as PuzzleSet;
@@ -28,6 +32,48 @@ test('help that was offered stays after a wrong move and goes with a right one',
   expect(foundSince('s a 0 1', 's b 0 0')).toBe(true);
 });
 
+const ASKS = { reason: 'stuck', text: 'Shall I give you a clue?', choices: { prompt: null, options: [{ label: 'Give me a clue', message: 'Give me a clue.', do: null }] } } as const;
+
+test('whether a clue is wanted is not asked once there was one in the puzzle, or a move is being looked at', () => {
+  const fresh = act(at(0), { type: 'lead_in_played', now: 0 });
+  const asked = (board: Board) => sayable(ASKS as never, sessionOf(board)!.puzzle);
+  const missed = act(fresh, { type: 'move', uci: 'a2a3', now: 1 });
+  expect([fresh, missed].map(asked)).toEqual([ASKS, ASKS]);
+  expect([act(fresh, { type: 'hint' }), act(fresh, { type: 'clue' }), act(fresh, { type: 'told' }), act(fresh, { type: 'move', uci: 'd2d4', now: 1, weigh: true })].map(asked)).toEqual([null, null, null, null]);
+  // Everything else is said as before.
+  const clue = { ...ASKS, reason: 'second_miss' };
+  expect(sayable(clue as never, sessionOf(act(missed, { type: 'hint' }))!.puzzle)).toBe(clue);
+});
+
+test('the question whether a clue is wanted goes with the next move, with its buttons', () => {
+  const fresh = act(at(0), { type: 'lead_in_played', now: 0 });
+  const thread = makeThread('t', 'teal', [fresh], { chat: { ...INITIAL_CHAT_STATE, items: [] } });
+  const said = { set: 's', puzzle: 'a', reason: 'stuck', text: ASKS.text } as const;
+  const asked: Thread = {
+    ...thread,
+    chat: say(thread, [{ ...sayWords('q', ASKS.text, ''), board: boardForCoach(fresh, thread) }]),
+    choices: asChoices(ASKS.choices as never, 'b'),
+    watch: { ...thread.watch, said: [said] },
+  };
+  expect(withoutQuestion(asked)).toBe(asked);
+  const on = (board: Board): Thread => ({ ...asked, boards: [board] });
+  const missed = act(fresh, { type: 'move', uci: 'a2a3', now: 1 });
+  // Also while the move is still being weighed, and after it was wrong.
+  for (const board of [act(fresh, { type: 'move', uci: 'a2a3', now: 1, weigh: true }), missed, act(fresh, { type: 'move', uci: 'e2e4', now: 1 }), act(fresh, { type: 'hint' }), at(1)]) {
+    const left = withoutQuestion(on(board));
+    expect([left.chat.items, left.choices]).toEqual([[], null]);
+    // It is not asked a second time.
+    expect(left.watch.said).toEqual([said]);
+  }
+  // Once it was answered it is part of the talk.
+  const mine = { kind: 'user', id: 'u', text: 'Give me a clue.', createdAt: '', local: 0 } as const;
+  const answered = { ...on(missed), chat: say(asked, [mine]) };
+  expect(withoutQuestion(answered)).toBe(answered);
+  // And a clue is no question.
+  const clue = { ...on(missed), watch: { ...asked.watch, said: [{ ...said, reason: 'second_miss' as const }] } };
+  expect(withoutQuestion(clue)).toBe(clue);
+});
+
 test('practice without an end has no end to speak about', () => {
   const endless = { ...set, endless: true } as PuzzleSet;
   const waits = newBoard('b', { kind: 'puzzles', id: 's', title: null, count: 0, done: 0, resume: null, waits: null, session: sessionAt({ set: endless, progress: { version: 1, results: {} } as never }, 2, 0) });
@@ -39,4 +85,10 @@ test('a hint or a drawn arrow is nothing to ask about, and neither is a puzzle t
   expect(watchedAt(act(fresh, { type: 'hint' }))).toBe(watchedAt(fresh));
   expect(watchedAt(act(fresh, { type: 'skip', now: 1 }))).toBeNull();
   expect(watchedAt(freeBoard('b'))).toBeNull();
+  // While a move is looked at, or the player is asked how to go on, and in the game that goes on from there.
+  const good = act(act(fresh, { type: 'move', uci: 'd2d4', now: 1, weigh: true }), { type: 'weighed', chances: { before: 50, best: 60, after: 50 }, now: 2 });
+  expect(watchedAt(good)).toBeNull();
+  const kept = act(good, { type: 'keep', now: 3 });
+  expect(watchedAt(kept)).toBe('s a good');
+  expect(watchedAt(playOn(kept, 'g'))).toBeNull();
 });

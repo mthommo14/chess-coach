@@ -1,12 +1,14 @@
 // The board as the coach is told about it with a message: `BoardState` in docs/api.md. Pure.
 // It is the whole truth of what is on the board, on the player's own side whichever way the board is turned.
 import type { BoardAnswer, BoardMove, BoardPuzzle, BoardState, WrongMove } from '@/api/types';
-import { playUci, type PuzzleState } from '@/features/puzzle/puzzleMachine';
+import { isFinished, playUci, type PuzzleState } from '@/features/puzzle/puzzleMachine';
 
 import { drawnOn } from '../board/hand';
 import { drillTurn, type Drill } from '../drill';
 import { lineFrom, shownFen } from './line';
 import { START_FEN, type Board, type Line, type Thread } from './model';
+import { leadOf } from './play';
+import { isInGameBefore, ownLine } from './soFar';
 import { drillOf, sessionOf } from './subjects';
 import { waitingOf } from './waiting';
 import { walkOf } from './walk';
@@ -15,8 +17,14 @@ const told = (moves: Line['moves']): BoardMove[] => moves.map(({ uci, san, by })
 
 function puzzleStatus(puzzle: PuzzleState | null): BoardPuzzle['status'] {
   if (!puzzle) return 'summary';
-  if (puzzle.phase === 'solved' || puzzle.phase === 'failed' || puzzle.phase === 'skipped') return puzzle.phase;
+  if (isFinished(puzzle)) return puzzle.phase as BoardPuzzle['status'];
   return puzzle.phase === 'revealing' ? 'failed' : 'solving';
+}
+
+/** The move that the board has called good, while it asks how to go on and once the player looks for the better one. */
+function goodMove(puzzle: PuzzleState | null): WrongMove | null {
+  const { phase, other } = puzzle ?? {};
+  return other && (phase === 'choosing' || phase === 'solving') ? { fen: other.fen, uci: other.uci, san: other.san } : null;
 }
 
 /** The first wrong try at each move of a drill, with the position it was tried in. */
@@ -63,10 +71,13 @@ export function boardForCoach(board: Board, around: Around | null = null, answer
     const puzzle = { set_id: null, puzzle_id: waits.puzzle, index: 0, status: 'solving', wrong_moves: [], hints: 0, revealed: false } as const;
     return { ...base, mode: 'puzzle', puzzle, ...(layer ?? { start_fen: line.start, moves: told(line.moves) }) };
   }
-  const session = sessionOf(board);
+  // A game that goes on from a puzzle is a game like any other.
+  const session = subject.kind === 'puzzles' ? sessionOf(board) : null;
   if (session) {
     const { puzzle } = session;
     const id = puzzle?.puzzle.id ?? null;
+    const at = isInGameBefore(board) ? line : ownLine(board);
+    const good = goodMove(puzzle);
     const said = around?.watch.said.filter((one) => one.set === session.set.id && one.puzzle === id).map((one) => one.text) ?? [];
     return {
       ...base,
@@ -79,9 +90,11 @@ export function boardForCoach(board: Board, around: Around | null = null, answer
         wrong_moves: puzzle?.wrongMoves ?? [],
         hints: puzzle?.hints ?? 0,
         revealed: puzzle?.revealed ?? false,
+        ...(good ? { good_move: good } : {}),
         ...(said.length > 0 ? { said } : {}),
       },
-      ...(layer ?? { start_fen: line.start, moves: told(line.moves) }),
+      // The moves before the puzzle are only told where one of them is on the board, and the question is about that.
+      ...(layer ?? { start_fen: at.start, moves: told(at.moves) }),
     };
   }
   if (subject.kind === 'lesson' && subject.branch) {
@@ -108,5 +121,6 @@ export function boardForCoach(board: Board, around: Around | null = null, answer
   // The server knows the lesson's step, and what a note's board shows is all there is to it.
   if (subject.kind === 'walk') return { ...base, mode: 'free', ...(layer ?? { start_fen: base.fen, moves: [] }) };
   if (subject.kind === 'note') return { ...base, mode: 'free', ...(layer ?? { start_fen: line.start, moves: told(line.moves.slice(0, line.cursor)) }) };
-  return { ...base, mode: 'free', ...(layer ?? { start_fen: line.start, moves: told(line.moves) }) };
+  const lead = line.cursor < leadOf(board) ? 0 : leadOf(board);
+  return { ...base, mode: 'free', ...(layer ?? { start_fen: line.moves[lead - 1]?.fen ?? line.start, moves: told(line.moves.slice(lead)) }) };
 }

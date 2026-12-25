@@ -19,7 +19,7 @@ const TOKENS = 'tokens.css';
 // ---------- the names ----------
 
 /** What only a script gives a value, on an element. The build reads that from the script itself. */
-const BY_SCRIPTS = ['--b', '--cell', '--w', '--x'];
+const BY_SCRIPTS = ['--b', '--cell', '--share', '--w', '--x'];
 
 /** The names that a sheet gives a value, and those that it asks for with nothing to take in their place, each with its rule. */
 function namesIn(css) {

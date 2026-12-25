@@ -5,7 +5,7 @@ import { squareToCell } from '@/features/board/geometry';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { useAppearance, type PieceSet } from './appearance';
-import { pieceUrl } from './board/pieces';
+import { PieceInPicture } from './board/pieces';
 import { stamp } from './board/stamps';
 
 export interface Placed {
@@ -153,7 +153,7 @@ export const SmallBoard = memo(function SmallBoard({ fen, flip = false, last = n
     <svg className={`small-board wide ${className}`} style={side ? { width: side } : undefined} viewBox={viewBox} aria-hidden>
       {squares}
       {placed.map((one) => (
-        <image key={`${one.file}${one.row}`} href={pieceUrl(pieces, one.code)} x={turn(one.file)} y={turn(one.row)} width="1" height="1" />
+        <PieceInPicture key={`${one.file}${one.row}`} code={one.code} x={turn(one.file)} y={turn(one.row)} />
       ))}
     </svg>
   );

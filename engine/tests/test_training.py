@@ -186,6 +186,10 @@ def _tries(*tries: tuple[float, str, bool]) -> list[dict]:
         ([(-3, "failed", False)], -1),
         ([(-3, "failed", False), (-3, "solved", True)], -1),  # again at once proves little
         ([(-3, "failed", False), (0, "skipped", False)], -1),
+        ([(-1, "good", False)], None),  # a good move that is not the answer is not wrong
+        ([(-3, "failed", False), (0, "good", False)], 2),  # the same wait again
+        ([(-13, "failed", False), (-10, "solved", True), (0, "good", False)], 7),
+        ([(-1, "failed", False), (0, "good", False)], 1),
         ([(-3, "failed", False), (0, "solved", True)], 7),
         ([(-13, "failed", False), (-10, "solved", True), (0, "solved", True)], 21),
         ([(-13, "failed", False), (-10, "solved", True), (0, "failed", False)], 2),  # starts over

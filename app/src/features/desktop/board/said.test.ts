@@ -22,10 +22,17 @@ const said = (board: Board) => {
 
 describe('a puzzle', () => {
   const begun = actOnPuzzle(setLoaded(setBoard('p', 's1'), SET, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
+  const weighed = (after: number) => actOnPuzzle(actOnPuzzle(begun, { type: 'move', uci: 'a2a3', now: 1, weigh: true }), { type: 'weighed', chances: { before: 52, best: 86, after }, now: 1 });
   const wrong = actOnPuzzle(begun, { type: 'move', uci: 'a2a3', now: 1 });
 
   test('begins with the move that led to it, whose turn it is and what is asked', () => expect(said(begun)).toMatch(/^Puzzle 1\. Black, .+\. White to play( and win)?\.$/));
   test('says of a wrong try only that', () => expect(said(wrong)).toBe('Not that one. Your move.'));
+  test('says a move of the player while it is looked at, and then that it was good', () => {
+    expect(said(actOnPuzzle(begun, { type: 'move', uci: 'a2a3', now: 1, weigh: true }))).toBe('White, pawn a3.');
+    expect(said(weighed(60))).toBe('White, pawn a3. Good move.');
+    // Nor does the puzzle begin again when the move is taken back for a better one.
+    expect(said(actOnPuzzle(weighed(60), { type: 'better' }))).toMatch(/^Black, .+\. Find the better one\.$/);
+  });
   test('names the piece that a clue marks', () => expect(said(actOnPuzzle(begun, { type: 'hint' }))).toMatch(/ Hint: the white knight on [a-h][1-8]\.$/));
   test('says only the move while the answer is on its way, and in the end how it went', () => {
     const first = actOnPuzzle(begun, { type: 'move', uci: FORK.solution[0]!.uci, now: 1 });

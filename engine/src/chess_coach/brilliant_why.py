@@ -9,47 +9,24 @@ import chess.engine
 from chess_coach import brilliant, exchange, verdict
 from chess_coach.coach import board as practice
 from chess_coach.coach import engine
-from chess_coach.stockfish import MATE_CP, score_cp, win_pct
+from chess_coach.stockfish import MATE_CP, chance, score_cp
 
 LIMIT = chess.engine.Limit(depth=brilliant.DEPTH, time=8.0)  # the player is waiting
 TAKES = 4  # ways to take that are shown
 SHOWN = 6  # moves of a line that does not come to a point sooner
 
 
-class WhyError(ValueError):
-    """A question that has no answer, in words the player can read."""
+WhyError = verdict.VerdictError  # a question that has no answer, in words the player can read
 
 
 def _search(board: chess.Board, multipv: int, **only) -> list[chess.engine.InfoDict]:
     return engine.analyse(board, LIMIT, multipv=multipv, **only)
 
 
-def _set_up(fen: str, lead_in: str | None, fen_before: str | None) -> tuple[chess.Board, brilliant.Lead]:
-    if (lead_in is None) != (fen_before is None):
-        raise WhyError("Give lead_in and fen_before_lead_in together.")
-    try:
-        board = chess.Board(fen)
-        before = chess.Board(fen_before) if fen_before else None
-        led = chess.Move.from_uci(lead_in) if lead_in else None
-    except ValueError as err:
-        raise WhyError(f"That is not a position or a move: {err}.") from err
-    if not board.is_valid():
-        raise WhyError("That position is not legal.")
-    if board.is_game_over():
-        raise WhyError("The game is over in that position.")
-    if before is None or led is None:
-        return board, None
-    if not before.is_valid() or led not in before.legal_moves:
-        raise WhyError("lead_in is not a legal move in fen_before_lead_in.")
-    before.push(led)
-    if before.epd() != board.epd():
-        raise WhyError("lead_in does not lead from fen_before_lead_in to fen.")
-    return before, (fen_before, lead_in)
-
-
 def why(fen: str, text: str, lead_in: str | None = None, fen_before: str | None = None) -> dict:
     """The answer of POST /api/brilliant/why. It takes Stockfish a few seconds."""
-    board, lead = _set_up(fen, lead_in, fen_before)
+    board, led = verdict.question(fen, lead_in, fen_before)
+    lead: brilliant.Lead = (fen_before, lead_in) if led else None
     try:
         move = practice.parse_move(board, text)
     except ValueError as err:
@@ -87,7 +64,7 @@ def _in_short(board: chess.Board, move: chess.Move, found: dict, can_refuse: boo
     piece = chess.piece_name(move.promotion)
     if after.is_stalemate():
         return f"{san} makes a {piece}, because a queen would be stalemate."
-    win = round(win_pct(score_cp(_search(after, 1)[0]["score"], board.turn))) if not after.is_game_over() else 100
+    win = 100 if after.is_game_over() else chance(score_cp(_search(after, 1)[0]["score"], board.turn))
     return f"{san} makes a {piece}, because with a queen your win chance would be {win}%."
 
 
@@ -111,7 +88,7 @@ def _answer(board: chess.Board, move: chess.Move, found: dict, info: chess.engin
 
 def _outcome(board: chess.Board, move: chess.Move, line: list[str], score: chess.engine.Score) -> tuple[str, int]:
     """What the line comes to, as the end of a sentence, and how many moves of it show that."""
-    me, win = board.turn, round(win_pct(score.score(mate_score=MATE_CP)))
+    me, win = board.turn, chance(score.score(mate_score=MATE_CP))
     mate = score.mate()
     if mate is not None and mate > 0:
         return f"you mate in {mate}", 2 * mate

@@ -125,17 +125,19 @@ def test_a_puzzle_counts_once_by_its_first_attempt(data_dir):
     solve("p0", False, made, "failed")
     solve("p0", True, made)  # the second time says nothing about how well they see it
     solve("p11", False, made, "skipped")
+    solve("p10", False, made, "good")  # not the answer, and not wrong
+    solve("p10", True, made)
     for i in range(1, 10):
         solve(f"p{i}", i > 4, made)
     found = progress.puzzles()
-    assert (found["tried"], found["first_try"], found["rate"]) == (10, 5, 0.5)
+    assert (found["tried"], found["first_try"], found["good"], found["rate"]) == (10, 5, 1, 0.5)
     fork, pin = found["themes"]
     assert (fork["theme"], fork["title"], fork["tried"], fork["rate"]) == ("fork", "Fork", 10, 0.5)
     assert (pin["tried"], pin["first_try"], pin["rate"]) == (4, 0, None)  # four are too few for a rate
 
 
 def test_no_puzzles_yet(data_dir):
-    assert progress.puzzles() == {"tried": 0, "first_try": 0, "rate": None, "enough": 10, "themes": []}
+    assert progress.puzzles() == {"tried": 0, "first_try": 0, "rate": None, "good": 0, "enough": 10, "themes": []}
 
 
 # ---------- lessons ----------
@@ -197,5 +199,5 @@ def test_what_counts_as_a_day(lesson):
     solve("p1", False, result="skipped")
     state.record_drill("les_1", "l1", 0, False)
     assert state.active_at() == []
-    solve("p1", True)
+    solve("p1", False, result="good")
     assert len(state.active_at()) == 1

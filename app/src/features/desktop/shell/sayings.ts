@@ -5,7 +5,7 @@ import { canUndo, type Toast } from '../toast';
 import type { PillWords } from './pillWords';
 
 export interface Saying {
-  /** Everything but how the board stands goes away again, so the buttons of the board make room for it. */
+  /** Everything but how the board stands goes away again, so the buttons of the board make room for it, unless it has short words. */
   readonly what: 'refused' | 'toast' | 'lost' | 'state';
   readonly words: PillWords;
   readonly button: { readonly label: string; readonly hotkey?: string } | null;
@@ -28,7 +28,7 @@ export function sayingOf({ refused, toast, loss, words, near }: {
   if (refused !== null) return { what: 'refused', words: { kind: 'words', text: refused }, button: null };
   if (toast) {
     const button = toast.action && { label: toast.action.label, ...(canUndo(toast) ? { hotkey: 'Ctrl Z' } : {}) };
-    return { what: 'toast', words: { kind: 'words', text: toast.text }, button };
+    return { what: 'toast', words: { kind: 'words', text: toast.text, ...(toast.short ? { short: toast.short } : {}) }, button };
   }
   if (loss && !near) return { what: 'lost', words: { kind: 'words', text: lostWords(loss) }, button: { label: 'Take it back' } };
   return words && { what: 'state', words, button: null };

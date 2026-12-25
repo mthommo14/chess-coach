@@ -1,7 +1,7 @@
 """Puzzles that went wrong come back after a while, and later again each time they are solved.
 
 This is spaced repetition kept simple: three waits, worked out from the recorded attempts, so there is nothing more to
-store. A puzzle is wrong when it was not solved at the first try.
+store. A puzzle is wrong when it was not solved at the first try. A good move that is not the answer is not wrong.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -11,16 +11,18 @@ WAITS = tuple(timedelta(days=days) for days in (2, 7, 21))  # after it went wron
 
 def schedule(attempts: list[dict]) -> dict[str, datetime]:
     """When each puzzle that went wrong comes back, from `state.attempts()`. One that was solved after every wait is
-    done with. Solving it before it is due proves little, so that changes nothing, and neither does skipping it."""
+    done with. Solving it before it is due proves little, so that changes nothing, and neither does skipping it. When
+    one that was due ended with a good move, it comes back after the same wait again."""
     back: dict[str, tuple[int, datetime]] = {}  # puzzle id: which wait it is in, and when that is over
     for one in attempts:
         puzzle, at = one["puzzle_id"], datetime.fromisoformat(one["created_at"])
         if one["result"] == "skipped":
             continue
-        if one["result"] == "failed" or not one["first_try"]:
+        is_due, good = puzzle in back and at >= back[puzzle][1], one["result"] == "good"
+        if not good and not one["first_try"]:
             back[puzzle] = (0, at + WAITS[0])
-        elif puzzle in back and at >= back[puzzle][1]:
-            wait = back.pop(puzzle)[0] + 1
+        elif is_due:
+            wait = back.pop(puzzle)[0] + (0 if good else 1)
             if wait < len(WAITS):
                 back[puzzle] = (wait, at + WAITS[wait])
     return {puzzle: due for puzzle, (_, due) in back.items()}

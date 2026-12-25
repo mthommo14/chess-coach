@@ -45,7 +45,7 @@ function puzzlesOf({ training, brilliant, sets }: Known): Glance {
   const begun = sets?.find(({ attempted, count, endless }) => !endless && attempted > 0 && attempted < count);
   if (begun) return glance(begun.first_fen ? { fen: begun.first_fen, orientation: begun.orientation ?? 'white' } : null, `${begun.title}: ${begun.attempted} of ${begun.count} done`);
   const today = brilliant?.today;
-  if (today) return glance(today, today.result === null ? 'A brilliant move to find today' : today.result === 'solved' ? 'You found the brilliant move of today' : 'The brilliant move of today, once more');
+  if (today) return glance(today, today.result === null ? 'A brilliant move to find today' : today.result === 'solved' ? 'You found the brilliant move of today' : today.result === 'good' ? 'You found a good move, and not yet the brilliant one' : 'The brilliant move of today, once more');
   return training && brilliant ? glance(null, 'Puzzles from your own games and from others') : NOTHING;
 }
 

@@ -3,6 +3,7 @@
 import { Fragment, useState } from 'react';
 
 import { useAppearance, wornColor } from '../appearance';
+import { isFinger, setPen } from '../board/pen';
 import { askAgain, deleteThread, goBack, goTo, hear, openLesson, openPuzzleAt, openSet, renameThread, showBoard, showEvent, showEventAt, showMoves } from '../drive/actions';
 import type { Hold, SideOf } from '../geometry';
 import { Icon } from '../Icon';
@@ -61,7 +62,7 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
   const { hold, side, away, up, onUp, typing, scored, moves, onMoves } = lies;
   const phone = hold !== 'table';
   const hands = usePulledWords(up, onUp);
-  const more = <More key={thread.id} thread={thread} onRename={() => setRenaming(thread.id)} />;
+  const more = <More key={thread.id} thread={thread} phone={phone} onRename={() => setRenaming(thread.id)} />;
   const name = renaming === thread.id ? (
     <Rename
       key={thread.id}
@@ -121,13 +122,15 @@ function Title({ thread, title }: { readonly thread: Thread; readonly title: str
   );
 }
 
-const More = ({ thread, onRename }: { readonly thread: Thread; readonly onRename: () => void }) => (
+export const More = ({ thread, phone, onRename }: { readonly thread: Thread; readonly phone: boolean; readonly onRename: () => void }) => (
   <MenuBtn
     title="Thread"
     label="More"
     className="ib"
     bare
     items={[
+      // The bar of a phone is often full, as in every puzzle, and has no pencil then.
+      ...(phone && isFinger() ? [{ id: 'draw', label: 'Draw on the board', run: () => setPen(true) }] : []),
       { id: 'rename', label: 'Rename', run: onRename },
       ...alongOf(boardOf(thread)),
       { id: 'delete', label: 'Delete', run: () => deleteThread(thread.id) },
@@ -166,6 +169,8 @@ function isOnBoard(board: Board, about: Board, spot: Spot): boolean {
   const { show, trial, line, retry } = board;
   if (spot.kind === 'event') return show ? show.event === spot.event.id : trial ? trial.find?.id === spot.event.id : lessonStep(board) === spot.event.id;
   if (board !== about || show || trial || retry !== null) return false;
+  // A game that goes on from a puzzle is not that puzzle, and a press leads back to it.
+  if (board.subject.kind === 'play') return false;
   const session = sessionOf(board);
   return session ? session.index === spot.ply : line.cursor === spot.ply && shownFen(board) === spot.fen;
 }
@@ -217,5 +222,5 @@ function Conversation({ thread, phone }: { readonly thread: Thread; readonly pho
   const entries = entriesOf(chat.items, toldOf(about, known, chat.items), stands);
   const step = about.subject.kind === 'walk' ? (chat.items.findLast((item) => item.local !== undefined)?.id ?? null) : null;
   if (entries.length === 0 && waits) return <div className="scroll"><div className="talk"><Skeleton label="Looking at it" /></div></div>;
-  return <Talk key={thread.id} chat={chat} read={words === 'here'} entries={entries} choices={choicesNow(thread)} answers={stands && (stands.tried || about.trial) ? stands.parts.join('\n') : null} step={step} lines={lines} onBoard={(spot) => isOnBoard(board, about, spot)} hands={hands} />;
+  return <Talk key={thread.id} phone={phone} chat={chat} read={words === 'here'} entries={entries} choices={choicesNow(thread)} answers={stands && (stands.tried || about.trial) ? stands.parts.join('\n') : null} step={step} lines={lines} onBoard={(spot) => isOnBoard(board, about, spot)} hands={hands} />;
 }

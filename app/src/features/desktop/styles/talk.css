@@ -70,6 +70,17 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 6;
 }
+/* What was drawn stands beside what was asked about it. */
+.asks:has(> .drew) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 8px;
+}
+.asks > .drew {
+  flex: none;
+  line-height: 0;
+}
 .asks > button {
   display: block;
   margin-top: 4px;
@@ -704,6 +715,27 @@
 .goes {
   flex: none;
   margin: -4px 6px -3px 0;
+}
+/* What the player drew on it, as wide as its squares. So small it has to be thicker. */
+.small-drawn {
+  position: relative;
+}
+.small-drawn > .over {
+  bottom: auto;
+  height: auto;
+  aspect-ratio: 1;
+}
+.small-drawn .stroke :is(path, circle) {
+  stroke-width: 0.17;
+}
+.small-drawn .stroke .case {
+  stroke-width: 0.3;
+}
+.goes.small-drawn .stroke :is(path, circle) {
+  stroke-width: 0.3;
+}
+.goes.small-drawn .stroke .case {
+  stroke-width: 0.55;
 }
 .send i {
   width: 12px;

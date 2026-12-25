@@ -38,6 +38,15 @@ TAKES_WITH = re.compile(
     rf"(?:\d+\.+\s?)?{_SAN}", re.I
 )  # fmt: skip
 FALL = re.compile(r"\bfrom (\d+)\s?% (?:down )?to (\d+)\s?%")
+# "You have 62%", "38% for Black", "your win chance falls from 62% to 7%": how likely who is to win.
+CHANCE = re.compile(
+    r"\b(?P<has>you|they|white|black)(?:'ve| have| has| had)(?: a| an| about| around| roughly| only| just| still| now)*"
+    r" (?P<n>\d+)\s?%(?! of\b| accura)"
+    r"|\b(?P<m>\d+)\s?%(?: (?:win(?:ning)? )?chance)? for (?P<gets>you|them|white|black)\b"
+    r"|\b(?P<whose>your|their|white's|black's) (?:win(?:ning)? )?chances?\b[^.\d]*(?P<k>\d+)\s?%"
+    r"(?: to (?P<to>\d+)\s?%)?", re.I
+)  # fmt: skip
+IN_PAWNS = re.compile(r"(?<![\w.,])[+\u2212-]\d{1,2}\.\d{1,2}(?![\d%]|\.\d)")  # "+1.3", as other sites have it
 INSIDE = re.compile(r"\b(FEN|centipawns?|ply|cluster|game_id|puzzle_id|expected points|tool|the block)\b")
 OFFER = re.compile(
     r"\b(want me to|let me know|shall i|would you like|do you want me|if you(?:'d| would)? (?:like|want),? i)\b", re.I
@@ -58,7 +67,7 @@ _THINGS = rf"(?P<{{}}>{_THING}(?: and {_THING})?)"
 _WAY = r"(?:down|up|ahead|behind)"
 # "a knight and a pawn down", "up a rook": who has more, told in pieces.
 AHEAD_BY = re.compile(
-    rf"\b{_THINGS.format('before')} {_WAY}\b(?! to)"
+    rf"(?<!bring )(?<!move )(?<!push )(?<!line )(?<!set )\b{_THINGS.format('before')} {_WAY}\b(?! to)"
     rf"|(?<!gave )(?<!give )(?<!gives )(?<!given )(?<!giving )\b{_WAY} {_THINGS.format('after')}\b", re.I
 )  # fmt: skip
 _ONE_THING = re.compile(rf"({_N}) (?:extra )?({'|'.join(_VALUES)})", re.I)
@@ -96,6 +105,8 @@ TOO_LONG = CHECK.words("too long", "words", "fewer")
 # What is wrong with an answer, a sentence for each fault. `said` is what the answer says.
 NO_SUCH_MOVE = CHECK.words("a move from nowhere", "move")
 NO_SUCH_NUMBER = CHECK.words("a percentage from nowhere", "number")
+NOT_THEIRS = CHECK.words("the other side's chance", "said")
+NOT_IN_PAWNS = CHECK.words("a score in pawns", "said")
 NOT_THERE = CHECK.words("a piece that is not there", "said")
 TAKES_ITS_OWN = CHECK.words("a side takes its own piece", "said")
 TAKES_ANOTHER = CHECK.words("a move takes something else", "said", "move", "piece")
@@ -158,7 +169,20 @@ def _lines(text: str) -> list[tuple[chess.Board, list[chess.Board]]]:
                 boards.append(b.copy(stack=False))
             if boards:
                 out.append((start, boards))
-    return out
+    return out + (_on_the_board(payload) if isinstance(payload, dict) else [])
+
+
+def _on_the_board(call: dict) -> list[tuple[chess.Board, list[chess.Board]]]:
+    """The line that `show_line` was asked to play on the board. It tells no more of it than the moves."""
+    if not isinstance(call.get("fen"), str) or not isinstance(call.get("line"), list):
+        return []
+    boards = []
+    with contextlib.suppress(ValueError):
+        b = chess.Board(call["fen"])
+        for move in call["line"]:
+            b.push_san(str(move))
+            boards.append(b.copy(stack=False))
+    return [(chess.Board(call["fen"]), boards)] if boards else []
 
 
 def _falls(text: str) -> list[tuple[str, int, int]]:
@@ -188,9 +212,19 @@ def _owner(word: str, side: chess.Color | None) -> chess.Color | None:
     word = word.lower()
     if word.startswith(("white", "black")):
         return word.startswith("white")
-    if side is None or word not in ("your", "their"):
+    if side is None or not word.startswith(("you", "the")):
         return None
-    return side if word == "your" else not side
+    return side if word.startswith("you") else not side
+
+
+def _chances(text: str, side: chess.Color | None) -> set[tuple[chess.Color, int]]:
+    """Whose chance is told, and how much it is: (White, 62) for "62% for White"."""
+    out = set()
+    for m in CHANCE.finditer(text):
+        owner = _owner(m["has"] or m["gets"] or m["whose"], side)
+        if owner is not None:
+            out |= {(owner, int(n)) for n in (m["n"], m["m"], m["k"], m["to"]) if n}
+    return out
 
 
 def _claims(text: str) -> set[tuple[str, int]]:
@@ -300,6 +334,15 @@ def _legal(board: chess.Board, san: str) -> chess.Move | None:
         return None
 
 
+def _comes(boards: list[chess.Board], owner: chess.Color, kind: int, to: chess.Square, known: set[str]) -> bool:
+    """Whether a move that was told brings such a piece there: "put your knight on d5" after a word about Nd5."""
+    return any(
+        b.san(move).rstrip("+#") in known
+        for b in boards if b.turn == owner
+        for move in b.generate_legal_moves(b.pieces_mask(kind, owner), chess.BB_SQUARES[to])
+    )  # fmt: skip
+
+
 def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
     """What in `text` cannot be right: the words, and what is wrong with them in a line for the model."""
     out: list[tuple[str, str]] = []
@@ -314,12 +357,20 @@ def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
     for p in dict.fromkeys(PERCENT.findall(text)):
         if round(float(p)) not in allowed:
             out.append((p, harness.fill(NO_SUCH_NUMBER, number=p)))
+    told = _chances(seen.text, seen.side)
+    told |= {(not owner, 100 - n) for owner, n in told}
+    for m in CHANCE.finditer(text):
+        if any((owner, n) not in told and (not owner, n) in told for owner, n in _chances(m[0], seen.side)):
+            out.append((m[0], harness.fill(NOT_THEIRS, said=m[0])))
+    for m in IN_PAWNS.finditer(text):
+        if m[0] not in seen.text:
+            out.append((m[0], harness.fill(NOT_IN_PAWNS, said=m[0])))
     if seen.boards:
         for m in PIECE_ON.finditer(_AIMED.sub("", text)):
             owner, kind = _owner(m[1], seen.side), chess.PIECE_NAMES.index(m[2].lower())
             at = chess.parse_square(m[3].lower())
             there = {(p.color, p.piece_type) for b in seen.boards if (p := b.piece_at(at))}
-            if owner is not None and (owner, kind) not in there:
+            if owner is not None and (owner, kind) not in there and not _comes(seen.boards, owner, kind, at, known):
                 out.append((m[0], harness.fill(NOT_THERE, said=m[0])))
     if seen.boards and seen.side is not None:
         for m in TAKES.finditer(text):

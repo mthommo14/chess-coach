@@ -26,6 +26,11 @@ def test_a_skipped_puzzle_and_a_second_go_change_nothing():
     assert practice.aim(1200, [result("a", "failed", False), result("a")]) == 1200 - practice.DOWN
 
 
+def test_after_a_good_move_that_is_not_the_answer_the_next_one_is_as_hard():
+    assert practice.aim(1200, [result("a", "good", False)]) == 1200
+    assert practice.aim(1200, [result("a", "good", False), result("a", "failed", False)]) == 1200  # the first counts
+
+
 def test_it_never_leaves_what_the_library_has():
     assert practice.aim(1200, [result(str(n), "failed", False) for n in range(99)]) == practice.LOWEST
     assert practice.aim(1200, [result(str(n)) for n in range(99)]) == practice.HIGHEST

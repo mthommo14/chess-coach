@@ -83,6 +83,15 @@ describe('two fingers on the table', () => {
     expect(did).toEqual(['let go', 'step back']);
   });
 
+  it('are not a pen that draws and the hand that rests beside it', () => {
+    const [stage, touches] = [on('.stage'), [{ clientX: 100, clientY: 0 }, { clientX: 100, clientY: 200, touchType: 'stylus' }]];
+    for (const [type, y] of [['touchstart', 200], ['touchmove', 80], ['touchend', 80]] as const) {
+      const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches: touches.map((one, index) => ({ ...one, clientY: index * y, target: stage })) });
+      doing(() => stage.dispatchEvent(event));
+    }
+    expect(did).toEqual([]);
+  });
+
   it('are the browser’s on a sheet, where they make the page larger', () => {
     expect(pinch(on('section'), 200, 100)).toBe(false);
     expect(did).toEqual([]);

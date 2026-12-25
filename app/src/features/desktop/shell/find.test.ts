@@ -27,6 +27,7 @@ const known: Known = {
   fetches: true,
   dark: false,
   sounds: true,
+  engine: true,
   game: false,
 };
 const now = new Date('2026-12-23T04:00:00Z');
@@ -81,6 +82,8 @@ test.each<[string, string]>([
   ['flip', 'Turn the board'],
   ['light', 'Light theme'],
   ['mute', 'Turn the sounds off'],
+  ['engine', 'Turn the engine off'],
+  ['win chance', 'Turn the engine off'],
   ['pgn', 'Paste a game or a position'],
   ['copy pgn', 'Copy the game'],
   ['copy fen', 'Copy the position'],
@@ -123,10 +126,11 @@ test('the rows of a kind stand together, whatever was typed', () => {
   }
 });
 
-test('the sounds and the theme say how they are now, and a game is only copied where there is one', () => {
+test('the sounds, the engine and the theme say how they are now, and a game is only copied where there is one', () => {
   const dark = find('theme', { ...known, dark: true }, { now });
   expect(dark.map(({ title, detail }) => [title, detail]).slice(0, 2)).toEqual([['Dark theme', 'It is on now'], ['Light theme', undefined]]);
   expect(titles('sound', { sounds: false })[0]).toBe('Turn the sounds on');
+  expect(titles('engine', { engine: false })[0]).toBe('Turn the engine on');
   expect(titles('copy')).not.toContain('Copy the game');
   expect(titles('copy', { game: true })).toContain('Copy the game');
 });

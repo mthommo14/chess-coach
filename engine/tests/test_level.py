@@ -27,6 +27,15 @@ def test_the_rating_decides_until_the_player_says_otherwise(data_dir):
     assert config.level().source == "rating"
 
 
+def test_chances_are_told_in_percent_from_club_level_up_and_more_lines_to_the_strong(data_dir):
+    told = {}
+    for name in level.STEPS:
+        level.say(name)
+        told[name] = (level.reads_numbers(), level.is_strong())
+    assert told == {"new": (False, False), "beginner": (False, False), "club": (True, False), "strong": (True, True),
+                    "master": (True, True)}  # fmt: skip
+
+
 def test_without_a_rating_or_a_word_it_is_a_beginner(data_dir):
     assert config.level() == level.Level("beginner", "unknown", 800, None)
     level.say("strong")

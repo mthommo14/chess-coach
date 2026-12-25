@@ -64,6 +64,8 @@ export interface Puzzle {
   readonly orientation: Color;
   readonly lead_in: Move | null;
   readonly fen_before_lead_in: string | null;
+  /** The player's own game from its first move up to `fen_before_lead_in`, in UCI. Only a set that is asked for by itself has it. */
+  readonly game_so_far?: { readonly start_fen: string; readonly moves: readonly string[] } | null;
   readonly solution: readonly Move[];
   readonly acceptable: readonly AcceptableMove[];
   readonly played: PlayedMove | null;
@@ -117,6 +119,8 @@ export interface PuzzleSetSummary {
   readonly mine?: number | null;
   readonly attempted: number;
   readonly solved_first_try: number;
+  /** How many ended with a good move that was not the answer. An older backend leaves it out. */
+  readonly good?: number;
   /** The set's first position, for a small board beside it. An older backend leaves both out. */
   readonly first_fen?: string | null;
   readonly orientation?: Color | null;
@@ -455,7 +459,7 @@ export interface WrongMove extends Move {
   readonly fen: string;
 }
 
-export type BoardPuzzleStatus = 'solving' | 'solved' | 'failed' | 'skipped' | 'summary';
+export type BoardPuzzleStatus = 'solving' | 'solved' | 'good' | 'failed' | 'skipped' | 'summary';
 
 export interface BoardPuzzle {
   /** Null while the puzzle is on the board of the library, before there is a set with it. */
@@ -466,6 +470,8 @@ export interface BoardPuzzle {
   readonly wrong_moves: readonly WrongMove[];
   readonly hints: number;
   readonly revealed: boolean;
+  /** The move that the player was told is a good one, while they choose how to go on from it or look for the better one. */
+  readonly good_move?: WrongMove | null;
   /** The remarks the coach made by itself during this puzzle. */
   readonly said?: readonly string[];
 }
@@ -500,8 +506,8 @@ export interface BoardState {
   readonly lesson?: BoardLesson | null;
   /** The lesson on the board that is on show, or waits under something else. */
   readonly walk?: { readonly id: string } | null;
-  /** The player's own arrows and squares on the position on screen. */
-  readonly drawn?: { readonly arrows: readonly { readonly from: string; readonly to: string }[]; readonly squares: readonly string[] } | null;
+  /** The player's own arrows and squares on the position on screen, in the order drawn. A question from before there were red crosses has none. */
+  readonly drawn?: { readonly arrows: readonly { readonly from: string; readonly to: string }[]; readonly squares: readonly string[]; readonly crosses?: readonly string[] } | null;
   readonly orientation: Color;
   readonly start_fen: string;
   readonly moves: readonly BoardMove[];
@@ -599,7 +605,8 @@ export interface KeptThreads {
   readonly more: boolean;
 }
 
-export type AttemptResult = 'solved' | 'failed' | 'skipped';
+/** `good` is a move that is not the answer and keeps the chances the player had. It is neither solved nor failed. */
+export type AttemptResult = 'solved' | 'good' | 'failed' | 'skipped';
 
 export interface AttemptRequest {
   /** The same each time this result is sent, so that a repeat counts once. */
@@ -734,8 +741,17 @@ export interface WrongMoveAnswer extends Move {
   readonly label: MoveLabel | null;
   readonly win_before: number;
   readonly win_after: number;
+  /** Why it is bad, or how bad where there is no reason to give, and what it comes to. */
   readonly comment: string;
+  /** The reason alone, for who has been told the chances already. */
+  readonly why: string | null;
   readonly line: readonly ToldMove[];
+}
+
+/** The other side's last move before a position, and the position it was played in: to take back is not the same as to take. */
+export interface LastMoveBefore {
+  readonly lead_in: string;
+  readonly fen_before_lead_in: string;
 }
 
 /** What a move's label does not say: it is still in the opening book, a sound move that offers material, or a mate missed or allowed in a game already won or lost. */
@@ -1039,7 +1055,9 @@ export interface ProgressReport {
   readonly beginnings: readonly Beginning[];
   readonly lost_in: { readonly games: number; readonly parts: readonly LostPart[] };
   readonly puzzles: {
+    /** Without those that ended with a good move, which `good` counts. An older backend leaves that out. */
     readonly tried: number;
+    readonly good?: number;
     readonly first_try: number;
     readonly rate: number | null;
     readonly enough: number;

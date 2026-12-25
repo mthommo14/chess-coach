@@ -2,30 +2,21 @@
 // resumed, and summarised at the end. The server only knows counts.
 import { useEffect, useSyncExternalStore } from 'react';
 
-import type { AttemptResult, Puzzle, PuzzleSet, PuzzleSetSummary, WrongMove } from '@/api/types';
+import type { Puzzle, PuzzleSet, PuzzleSetSummary } from '@/api/types';
 import { count, fields, flag, text } from '@/lib/check';
 import { readJson, writeJson } from '@/lib/storage';
 
-import { isResult } from './puzzleMachine';
+import { isResult, type Counted, type Ended } from './puzzleMachine';
 
-export interface LocalResult {
-  readonly result: AttemptResult;
+export interface LocalResult extends Ended {
   readonly firstTry: boolean;
-  readonly mistakes: number;
-  readonly hints: number;
-  /** The solution was shown, by the button or by the coach. */
-  readonly revealed?: boolean;
   /** When it was finished, in milliseconds. */
   readonly at?: number;
 }
 
 /** What has already happened in a puzzle that was left before it was finished. */
-export interface StartedPuzzle {
+export interface StartedPuzzle extends Counted {
   readonly id: string;
-  readonly mistakes: number;
-  readonly hints: number;
-  readonly revealed: boolean;
-  readonly wrongMoves: readonly WrongMove[];
 }
 
 export interface SetProgress {
@@ -64,9 +55,9 @@ function isLocalResult(value: unknown): boolean {
 }
 
 function readStarted(value: unknown): StartedPuzzle | null {
-  const { id, mistakes, hints, revealed, wrongMoves } = fields(value);
+  const { id, mistakes, hints, revealed, good, wrongMoves } = fields(value);
   const whole = text(id) !== null && Array.isArray(wrongMoves);
-  return whole ? { id: id as string, mistakes: count(mistakes), hints: count(hints), revealed: flag(revealed), wrongMoves } : null;
+  return whole ? { id: id as string, mistakes: count(mistakes), hints: count(hints), revealed: flag(revealed), good: flag(good), wrongMoves } : null;
 }
 
 /** Progress as it comes back out of storage. A result that cannot be read is left out, and the others count. */
@@ -129,6 +120,11 @@ export function resumeIndex(set: PuzzleSet, progress: SetProgress): number {
   return passed === -1 ? set.puzzles.length : passed;
 }
 
+/** Whether the set goes on after the puzzle at this place: to the one behind it, and from the last one to any that was passed over. */
+export function goesOnAfter(index: number, { puzzles }: Pick<PuzzleSet, 'puzzles'>, { picked, results }: SetProgress): boolean {
+  return index < puzzles.length - 1 || (picked === true && puzzles.some(({ id }, at) => at !== index && !results[id]));
+}
+
 /**
  * The furthest puzzle that can be opened: where the set goes on, or the one after the last that was finished. Once the
  * player has picked one, all of them.
@@ -168,6 +164,8 @@ export interface SetSummaryCounts {
   readonly total: number;
   readonly firstTry: number;
   readonly solvedWithHelp: number;
+  /** Ended with a good move that was not the answer. */
+  readonly good: number;
   readonly failed: number;
   readonly skipped: number;
   /** Puzzles counted as attempted by the server but with no result on this device. */
@@ -177,6 +175,7 @@ export interface SetSummaryCounts {
 export function summarise(puzzles: readonly Puzzle[], progress: SetProgress): SetSummaryCounts {
   let firstTry = 0;
   let solvedWithHelp = 0;
+  let good = 0;
   let failed = 0;
   let skipped = 0;
   let earlier = 0;
@@ -185,10 +184,11 @@ export function summarise(puzzles: readonly Puzzle[], progress: SetProgress): Se
     if (!result) earlier += 1;
     else if (result.result === 'solved' && result.firstTry) firstTry += 1;
     else if (result.result === 'solved') solvedWithHelp += 1;
+    else if (result.result === 'good') good += 1;
     else if (result.result === 'failed') failed += 1;
     else skipped += 1;
   }
-  return { total: puzzles.length, firstTry, solvedWithHelp, failed, skipped, earlier };
+  return { total: puzzles.length, firstTry, solvedWithHelp, good, failed, skipped, earlier };
 }
 
 /** The message "Tell the coach" sends, written the way the player would text it. The coach reads the
@@ -197,6 +197,7 @@ export function coachSummaryMessage(set: PuzzleSet, progress: SetProgress): stri
   const counts = summarise(set.puzzles, progress);
   const rest = [
     counts.solvedWithHelp > 0 ? `${counts.solvedWithHelp} with help` : null,
+    counts.good > 0 ? `${counts.good} with another good move` : null,
     counts.failed > 0 ? `${counts.failed} failed` : null,
     counts.skipped > 0 ? `${counts.skipped} skipped` : null,
   ].filter((part): part is string => part !== null);

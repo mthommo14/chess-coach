@@ -10,7 +10,7 @@ const next: Control = { act: 'next', look: 'ink', label: 'Next puzzle', hotkey: 
 const step = (far = false): Control => ({ act: 'back', look: 'step', label: 'Back one move', icon: 'chevron-left', far });
 const pause: Control = { act: 'pause', look: 'main', label: 'Pause', icon: 'pause' };
 
-const BAR: Bar = { left: [], right: [], next: null, saying: null, finds: null, pencil: null, turn: true, home: null, ask: false, keys: true };
+const BAR: Bar = { left: [], right: [], next: null, saying: null, finds: null, pencil: null, rubs: false, turn: true, home: null, ask: false, keys: true };
 const says = (text: string, what: 'state' | 'toast' = 'state', label?: string): Bar['saying'] => ({ what, words: { kind: 'words', text }, button: label ? { label } : null });
 const gives = (bar: Partial<Bar>, room: number) => [...givesFor({ ...BAR, ...bar }, room, eight)];
 
@@ -34,6 +34,21 @@ test('what was just done has the room first, and the round button stays, because
   expect(lengthOf(parts, new Set(['middle']))).toBeGreaterThan(lengthOf(partsOf(BAR, 500, eight), new Set()));
   // How the board stands never pushes away the buttons that belong to it.
   expect(gives({ ...plays, saying: says('A name that is much too long to be read here at all') }, 300)).not.toContain('middle');
+});
+
+test('a message about the game that was left leaves the next puzzle its buttons, on a phone as well', () => {
+  const show: Control = { act: 'show', look: 'quiet', label: 'Show me', icon: 'eye' };
+  const skip: Control = { act: 'skip', look: 'bare', label: 'Skip' };
+  const saying: Bar['saying'] = { what: 'toast', words: { kind: 'words', text: 'You left your game.', short: 'Left your game' }, button: { label: 'Undo', hotkey: 'Ctrl Z' } };
+  const table = { left: [step(), hint, show], right: [skip], saying, pencil: 'off' as const };
+  const phone = { ...table, ask: true, keys: false };
+  for (const [bar, room] of [[table, 640], [table, 560], [phone, 410], [phone, 380]] as const) {
+    const given = givesFor({ ...BAR, ...bar }, room, eight);
+    expect(given.has('middle')).toBe(false);
+    expect(lengthOf(partsOf({ ...BAR, ...bar }, room, eight), given)).toBeLessThanOrEqual(room);
+  }
+  // Beside a table they keep their words too.
+  expect(gives(table, 640)).not.toContain('words');
 });
 
 test('beside the small board of a page the steps go when they alone are too many, and the round button and the way back stay', () => {
@@ -70,6 +85,22 @@ test('the bar has one length for all that is said from move to move, and for a m
   expect(start).toBe(long({ what: 'state', words: { kind: 'move', number: '1.', san: 'e4', grade: null, bad: false }, button: null }));
 });
 
+test('of two things to choose between both can be read, on the smallest phone too', () => {
+  const better: Control = { act: 'better', look: 'quiet', label: 'Find the better one', short: 'Find it', icon: 'undo-2' };
+  const keep: Control = { act: 'keep', look: 'ink', label: 'Keep playing', hotkey: 'Enter' };
+  const chooses = { left: [step(true), better], next: keep };
+  const tablet = { ...chooses, saying: says('Good move'), pencil: 'off' as const };
+  expect(gives(tablet, 680)).toEqual([]);
+  for (const [bar, rooms] of [[tablet, [440, 500, 560, 640]], [{ ...chooses, ask: true, keys: false }, [300, 340, 370, 410]]] as const) {
+    for (const room of rooms) {
+      const given = givesFor({ ...BAR, ...bar }, room, eight);
+      expect(given.has('words')).toBe(false);
+      expect(lengthOf(partsOf({ ...BAR, ...bar }, room, eight), given)).toBeLessThanOrEqual(room);
+    }
+  }
+  expect(labelOf(better, BAR, givesFor({ ...BAR, ...chooses, ask: true, keys: false }, 340, eight))).toBe('Find it');
+});
+
 test('something that was left out is there again when there is room for it after all', () => {
   // Without their words the buttons leave room for turning the board, which was given up before them.
   const game = { left: [hint, back], right: [resign], saying: says('Your move') };
@@ -94,5 +125,15 @@ test.each([300, 370, 440, 516, 560, 640])('at %i nothing is longer than its plac
     const all = { ...BAR, ...bar };
     const least = lengthOf(partsOf(all, room, eight), givesFor(all, room, eight));
     expect(least).toBeLessThanOrEqual(room);
+  }
+});
+
+test('while something is drawn there is what takes it back, on the smallest phone too', () => {
+  const game = { left: [hint, back], right: [resign], ask: true };
+  for (const room of [300, 370, 640]) {
+    const long = (rubs: boolean, given: ReturnType<typeof givesFor>) => lengthOf(partsOf({ ...BAR, ...game, rubs }, room, eight), given);
+    const given = givesFor({ ...BAR, ...game, rubs: true }, room, eight);
+    expect(long(true, given)).toBeLessThanOrEqual(room);
+    expect(long(true, given)).toBeGreaterThan(long(false, given));
   }
 });

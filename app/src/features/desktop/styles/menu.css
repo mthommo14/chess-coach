@@ -309,13 +309,23 @@
 .panel:not([data-hold='table']) :is(.place, .finds) kbd {
   display: none;
 }
-/* Small phones, up to 360 wide, have room for the words or for the signs. */
+/* Under them a phone has room for the words or for the signs. */
+@container (max-width: 400px) {
+  .menu-foot > :not(.only) > .icon {
+    display: none;
+  }
+}
+/* Up to 360 wide. */
 @container (max-width: 340px) {
   .menu-places {
     grid-template-columns: minmax(0, 1fr) 104px;
   }
-  .menu-foot > :not(.only) > .icon {
-    display: none;
+  .menu-foot {
+    gap: 0;
+  }
+  .panel:not([data-hold='table']) .menu-foot > .only {
+    min-width: 36px;
+    width: 36px;
   }
 }
 /* A phone on its side is not high enough for one place under another. */

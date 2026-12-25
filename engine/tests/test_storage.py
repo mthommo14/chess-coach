@@ -114,6 +114,17 @@ def test_first_try_counts_only_the_first_attempt(data_dir):
     assert got["attempted"] == 2 and got["solved_first_try"] == 1
 
 
+def test_a_puzzle_that_ended_with_a_good_move_is_done_and_counted_by_itself(data_dir):
+    s = state.create_set("t", "r", [{"id": "a"}, {"id": "b"}, {"id": "c"}])
+    state.record_attempt("a", "good", False, 0, 0, 500, s["id"])
+    state.record_attempt("a", "solved", True, 0, 0, 500, s["id"])
+    state.record_attempt("b", "solved", True, 0, 0, 500, s["id"])
+    state.record_attempt("b", "good", False, 0, 0, 500, s["id"])
+    got = state.get_set_summary(s["id"])
+    assert (got["attempted"], got["solved_first_try"], got["good"]) == (2, 1, 1)
+    assert [a["result"] for a in state.attempts()] == ["good", "solved", "solved", "good"]
+
+
 def test_state_is_sqlite_with_expected_tables(data_dir):
     state.init()
     con = sqlite3.connect(config.state_db())

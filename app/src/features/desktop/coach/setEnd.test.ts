@@ -9,7 +9,7 @@ const NOW = Date.parse('2026-12-23T04:00:00Z');
 const YES: LocalResult = { result: 'solved', firstTry: true, mistakes: 0, hints: 0, at: NOW };
 const NO: LocalResult = { ...YES, result: 'failed', firstTry: false };
 const PAST: LocalResult = { ...NO, result: 'skipped' };
-const words = (results: readonly LocalResult[], { after = 2, now = NOW, ...set }: { after?: number | null; now?: number; endless?: boolean; solved_first_try?: number; count?: number } = {}) =>
+const words = (results: readonly LocalResult[], { after = 2, now = NOW, ...set }: { after?: number | null; now?: number; endless?: boolean; solved_first_try?: number; good?: number; count?: number } = {}) =>
   scoreWords(
     {
       set: { puzzles: Array.from({ length: set.count ?? results.length }, (_, index) => ({ id: `${index}` })), ...set } as never,
@@ -53,7 +53,19 @@ test('a skipped one is neither solved nor missed', () => {
   expect(words([PAST, PAST])).toBe('You went past all of them. They are still here when you like.');
 });
 
+test('one that ended with another good move is neither right the first time nor one that got away', () => {
+  const good: LocalResult = { ...NO, result: 'good' };
+  // Five of them, and every one is accounted for.
+  expect(words([YES, YES, good, NO, NO])).toBe('Two right the first time, and a good move in one more. The two that got away come back on Friday.');
+  expect(words([YES, good, good, PAST])).toBe('One right the first time, a good move in two more, and one skipped.');
+  expect(words([good, NO, NO])).toBe('None right the first time, and a good move in one. The two that got away come back on Friday.');
+  expect(words([good, PAST, PAST])).toBe('A good move in one, and two skipped.');
+  expect(words([good, good, good])).toBe('A good move in all three, and a better one to find.');
+});
+
 test('played on another computer it says what the server counted, and without an end it says nothing', () => {
   expect(words([], { count: 10, solved_first_try: 7 })).toBe('7 of 10 the first time.');
+  expect(words([], { count: 10, solved_first_try: 7, good: 1 })).toBe('Seven right the first time, two not, and a good move in one more.');
+  expect(words([], { count: 10, solved_first_try: 9, good: 1 })).toBe('Nine right the first time, and a good move in one more.');
   expect(words([YES, NO], { endless: true })).toBeNull();
 });

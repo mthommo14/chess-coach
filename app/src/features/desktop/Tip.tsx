@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 const WAIT_MS = 500;
 /** This soon after the last one, the next comes at once. */
@@ -10,7 +10,20 @@ function isRead(target: HTMLElement): boolean {
   return name.textContent === target.dataset.tip && !target.dataset.key && name.scrollWidth <= name.clientWidth && name.scrollHeight <= name.clientHeight + 1;
 }
 
-/** What a button does, and the key that does the same, a moment after the pointer or the focus rests on it. One for the whole page. */
+/** What it says can change while it is read. */
+function Says({ on }: { readonly on: HTMLElement }) {
+  const subscribe = useCallback((listener: () => void) => {
+    const watch = new MutationObserver(listener);
+    watch.observe(on, { attributeFilter: ['data-tip'] });
+    return () => watch.disconnect();
+  }, [on]);
+  return useSyncExternalStore(subscribe, () => on.dataset.tip);
+}
+
+/**
+ * What a button does, and the key that does the same, a moment after the pointer or the focus rests on it. One for the whole
+ * page. What only explains itself (`data-explains`) has a longer one, and tells it to a finger and a pen too, until the next touch.
+ */
 export function Tip() {
   const [on, setOn] = useState<HTMLElement | null>(null);
   const [place, setPlace] = useState<{ readonly left: number; readonly top: number } | null>(null);
@@ -22,11 +35,19 @@ export function Tip() {
     let left = -Infinity;
     /** What the last tip is about, or the one that is waited for. */
     let about: HTMLElement | null = null;
+    /** A finger or a pen asked for it. It is gone from there before anybody has read it. */
+    let touched = false;
     const hide = () => {
       clearTimeout(timer);
       if (showing) left = performance.now();
       showing = false;
+      touched = false;
       setOn(null);
+    };
+    /** Something was done, so the next tip waits again. */
+    const drop = () => {
+      hide();
+      left = -Infinity;
     };
     const show = (event: Event, after: number) => {
       const target = (event.target as Element | null)?.closest<HTMLElement>('[data-tip]') ?? null;
@@ -49,8 +70,17 @@ export function Tip() {
     };
     const onDown = (event: PointerEvent) => {
       pressed = placeOf(event);
+      // A pen can rest over a thing and show its tip like a mouse, and its press asks for it all the same.
+      const target = event.pointerType === 'mouse' ? null : (event.target as Element | null)?.closest<HTMLElement>('[data-explains]');
+      const again = touched && target === about;
+      drop();
+      if (!target?.dataset.tip || again) return;
+      about = target;
+      showing = touched = true;
+      setOn(target);
     };
     const onOut = (event: PointerEvent) => {
+      if (touched) return;
       const target = (event.target as Element | null)?.closest('[data-tip]');
       if (target && !(event.relatedTarget instanceof Node && target.contains(event.relatedTarget))) hide();
     };
@@ -65,12 +95,12 @@ export function Tip() {
     document.addEventListener('pointerover', onOver);
     document.addEventListener('pointerout', onOut);
     document.addEventListener('focusin', onFocus);
-    // Something was done, so the next tip waits again.
-    const drop = () => {
-      hide();
-      left = -Infinity;
+    // The press of a finger takes the focus from where it was.
+    const onLeave = () => {
+      if (!touched) drop();
     };
-    for (const name of ['focusout', 'pointerdown', 'keydown'] as const) document.addEventListener(name, drop, true);
+    document.addEventListener('focusout', onLeave, true);
+    document.addEventListener('keydown', drop, true);
     // What moves away takes its tip along. A list beside it may follow by itself what the pointer came to.
     const onScroll = (event: Event) => {
       if (about && (event.target as Node).contains(about)) drop();
@@ -82,7 +112,8 @@ export function Tip() {
       document.removeEventListener('pointerover', onOver);
       document.removeEventListener('pointerout', onOut);
       document.removeEventListener('focusin', onFocus);
-      for (const name of ['focusout', 'pointerdown', 'keydown'] as const) document.removeEventListener(name, drop, true);
+      document.removeEventListener('focusout', onLeave, true);
+      document.removeEventListener('keydown', drop, true);
       document.removeEventListener('scroll', onScroll, true);
     };
   }, []);
@@ -105,11 +136,11 @@ export function Tip() {
   }, [on]);
 
   if (!on) return null;
-  const { tip, key } = on.dataset;
+  const { key, explains } = on.dataset;
   return (
     // The button says the same to a screen reader by its name or description.
-    <div ref={box} className="tip" aria-hidden style={place ?? { left: 0, top: 0, visibility: 'hidden' }}>
-      {tip}
+    <div ref={box} className={`tip${explains === undefined ? '' : ' long'}`} aria-hidden style={place ?? { left: 0, top: 0, visibility: 'hidden' }}>
+      <Says on={on} />
       {key ? <kbd>{key}</kbd> : null}
     </div>
   );

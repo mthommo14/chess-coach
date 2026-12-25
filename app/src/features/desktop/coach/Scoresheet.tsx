@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import type { AiGame, GameReview } from '@/api/types';
 
-import { hasSides } from '../board/sides';
+import { hasSides, queensAreOff } from '../board/sides';
 import { SideLine } from '../board/SideLine';
 import { gradesFor, sentenceFor } from '../board/plies';
 import { Chapters, Graph, Tally } from '../board/Slot';
@@ -15,8 +15,9 @@ import { useAiGame, useReview } from '../drive/data';
 import { scoresOf, wasPlayed } from '../drive/evaluation';
 import { useEngine } from '../engine/engine';
 import { gradeOf, type Grade } from '../reviewModel';
+import { shownFen } from '../store/line';
 import { other, type Board } from '../store/model';
-import { conceals } from '../store/status';
+import { movesBefore } from '../store/soFar';
 import { useBoard } from '../store/workspace';
 import { branchOf, placeInOwn } from './branch';
 import { MoveRows } from './MoveRows';
@@ -35,7 +36,7 @@ export function Scoresheet() {
   const [seen, setSeen] = useState({ id: board.id, course, ended: false });
   if (seen.id !== board.id || seen.course !== course) setSeen({ id: board.id, course, ended: course && seen.id === board.id });
   return (
-    <div className={`score-in${over ? ' finished' : ''}${seen.ended ? ' ended' : ''}`}>
+    <div className={`score-in${over ? ' finished' : ''}${seen.ended ? ' ended' : ''}${movesBefore(board) > 0 ? ' from-game' : ''}`}>
       {slot === 'tally' || slot === 'chapters' ? <About board={board} /> : null}
       {sides ? <SideLine side={other(board.orientation)} /> : null}
       <Moves board={board} review={review} ai={ai} />
@@ -58,9 +59,11 @@ function About({ board }: { readonly board: Board }) {
   if (subject.kind === 'walk') return <div className="about-it">{subject.walk ? <Chapters chapters={chaptersOf(subject.walk)} onGo={goPart} /> : null}</div>;
   if (subject.kind !== 'puzzles') return null;
   const { session, count, resume } = subject;
+  // It goes with the question and keeps its place until the next one, so that nothing moves while somebody looks back.
+  const question = session?.puzzle?.puzzle.fen;
   // A set that is read again has its rows before it is here, so that nothing under them moves. Of one that was only named,
   // and of a practice without an end, nobody knows how many there are.
-  return session || count > 0 ? <Tally {...(session ? tallyOf(session) : tallyToCome(count, Math.min(resume?.index ?? 0, count - 1)))} onOpen={openPuzzleAt} /> : null;
+  return session || count > 0 ? <Tally {...(session ? tallyOf(session) : tallyToCome(count, Math.min(resume?.index ?? 0, count - 1)))} onOpen={openPuzzleAt}>{question && queensAreOff(question) ? <span className={queensAreOff(shownFen(board)) ? undefined : 'not-yet'}>Queens are off</span> : null}</Tally> : null;
 }
 
 /** Its place is there before the game is, so that nothing moves when that comes. */
@@ -75,7 +78,6 @@ function Course({ board, review, ai }: { readonly board: Board; readonly review:
 function FoundCourse({ board, ai }: { readonly board: Board; readonly ai: AiGame | null }) {
   const engine = useEngine();
   const { lines } = useAppearance();
-  // Who plays in it is not told how they stand.
-  const found = conceals(board) ? [] : scoresOf(board, engine, lines);
+  const found = scoresOf(board, engine, lines);
   return <Graph course={ai ? courseOfAiGame(ai, found) : courseOfPlay(board.line, found)} orientation={board.orientation} ply={board.line.cursor} onSeek={goTo} />;
 }

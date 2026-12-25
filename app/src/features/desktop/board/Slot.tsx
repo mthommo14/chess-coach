@@ -1,8 +1,9 @@
 // What the scoresheet has besides the moves, by what the board is about: Chapters, Graph or Tally.
-import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import type { Color } from '@/api/types';
 
+import { chanceText } from '../format';
 import { Icon } from '../Icon';
 import { showInArea } from '../showInArea';
 import { useStops } from '../ui';
@@ -55,6 +56,8 @@ export function Graph({ course, orientation, ply, onSeek }: { readonly course: C
     if (to !== ply) onSeek(to);
   };
   const moment = moments.find((one) => one.ply === ply);
+  /** The move, or what it was, with White's chance after it. */
+  const said = (at: number, name: string) => (course.shares[at] === undefined ? name : `${name}, White ${chanceText(Math.round(course.shares[at]))}`);
   return (
     <div
       ref={root}
@@ -65,7 +68,7 @@ export function Graph({ course, orientation, ply, onSeek }: { readonly course: C
       aria-valuemin={0}
       aria-valuemax={names.length}
       aria-valuenow={ply}
-      aria-valuetext={moment?.name ?? names[ply - 1] ?? 'The start'}
+      aria-valuetext={said(ply, moment?.name ?? names[ply - 1] ?? 'The start')}
       onKeyDown={onKeyDown}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
@@ -80,7 +83,7 @@ export function Graph({ course, orientation, ply, onSeek }: { readonly course: C
       <Shape shares={course.shares} total={total} flip={orientation === 'black'} />
       {isDrawn(course) ? <i className="here" style={{ transform: `translateX(${x(ply)}%)` }} /> : null}
       {moments.map((one) => (
-        <i key={one.ply} className={`moment ${one.grade}${one === moment ? ' on' : ''}`} data-tip={one.name} style={{ left: `${x(one.ply)}%`, top: `${y(course.shares[one.ply] ?? 50)}%` }} />
+        <i key={one.ply} className={`moment ${one.grade}${one === moment ? ' on' : ''}`} data-tip={said(one.ply, one.name)} style={{ left: `${x(one.ply)}%`, top: `${y(course.shares[one.ply] ?? 50)}%` }} />
       ))}
     </div>
   );
@@ -103,10 +106,11 @@ function Shape({ shares, total, flip }: { readonly shares: readonly number[]; re
 }
 
 /** How each of them went, in words. */
-const WENT = { yes: ', solved first time', no: ', not solved first time', skipped: ', skipped' };
+const WENT = { yes: ', solved first time', no: ', not solved first time', good: ', ended with another good move', skipped: ', skipped' };
 
 /** The puzzles of a set, one row each, with how they went. Pressing one opens it again. */
-export function Tally({ rows, now, count, onOpen }: Tallied & { readonly onOpen: (index: number) => void }) {
+/** What it has in it is said of the position, and stands beside the count. */
+export function Tally({ rows, now, count, children, onOpen }: Tallied & { readonly children?: ReactNode; readonly onOpen: (index: number) => void }) {
   const root = useRef<HTMLOListElement>(null);
   const opened = useRef(false);
   const { list, stop } = useStops(rows.filter(({ reached }) => reached).length, now);
@@ -116,7 +120,7 @@ export function Tally({ rows, now, count, onOpen }: Tallied & { readonly onOpen:
   }, [now]);
   return (
     <div className="the-set">
-      <p className="count">{count}</p>
+      <p className="count"><span>{count}</span>{children}</p>
       {rows.length > 0 ? (
         <ol ref={root} className="tally" aria-label="Puzzles of the set" {...list}>
           {rows.map(({ number, about, went, reached }, index) => (
@@ -132,7 +136,7 @@ export function Tally({ rows, now, count, onOpen }: Tallied & { readonly onOpen:
               >
                 <small>{number}</small>
                 <span className="clip">{about}</span>
-                {went === 'skipped' ? <small>Skipped</small> : <Icon name={went === 'no' ? 'x' : 'check'} size={18} className={went ?? ''} />}
+                {went === 'skipped' ? <small>Skipped</small> : <Icon name={went === 'no' ? 'x' : went === 'good' ? 'thumbs-up' : 'check'} size={18} className={went ?? ''} />}
               </button>
             </li>
           ))}

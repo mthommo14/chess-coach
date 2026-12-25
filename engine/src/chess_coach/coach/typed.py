@@ -13,10 +13,13 @@ import chess
 from chess_coach import config, level, pasted
 from chess_coach.coach import board as practice
 from chess_coach.coach import facts
+from chess_coach.coach.proof import IN_PAWNS
+from chess_coach.stockfish import chance, whole
 from chess_coach.words import numbered
 
 WORTH_A_LOOK = 10  # moves by both sides together: a shorter line has no move that cost the most
 MOST_POSITIONS = 2  # told with what Stockfish says, because the player is waiting
+MOST_SCORES = 3
 
 # The same as in the app (`store/fen.ts`): what comes after the pieces can be left out.
 _FEN = re.compile(
@@ -112,8 +115,8 @@ def costliest(played: Game) -> dict[str, dict]:
 
 
 def describe(message: str, session_id: str | None, *, check: bool) -> str:
-    """The position or game in the message as the coach reads it, or "" when it has none. Without `check` nothing is
-    said of who is better, for a game that may still be going on."""
+    """The position, the game or the scores in the message as the coach reads them, or "" when it has none. Without
+    `check` nothing is said of who is better, for a game that may still be going on."""
     try:
         played = game(message)
     except pasted.PastedError as err:
@@ -124,15 +127,25 @@ def describe(message: str, session_id: str | None, *, check: bool) -> str:
     found = positions(message)
     practice.remember(session_id, found)
     if not found:
-        return ""
+        return _as_chances(message)
     told = " ".join(_position(b, check) for b in found[:MOST_POSITIONS])
-    return f"[The player pasted a position. {told} `show_position` with that FEN puts it on their board.]"
+    return "\n\n".join(said for said in (
+        f"[The player pasted a position. {told} `show_position` with that FEN puts it on their board.]",
+        _as_chances(message),
+    ) if said)  # fmt: skip
+
+
+def _as_chances(message: str) -> str:
+    """What another site's scores come to here, because no model can work that out."""
+    scores = list(dict.fromkeys(IN_PAWNS.findall(message)))[:MOST_SCORES]
+    said = ", ".join(f"{s} is {chance(round(100 * float(s.replace('\u2212', '-'))))}% for White" for s in scores)
+    return f"[Other sites give White's score in pawns. This app says it as a chance to win: {said}.]" if said else ""
 
 
 def _position(b: chess.Board, check: bool) -> str:
     from chess_coach.coach import explain
 
-    voice = facts.Voice(None, by_number=level.reads_scores())
+    voice = facts.Voice(None, by_number=level.reads_numbers())
     better = explain.standing(b, voice) if check else None
     return f"{b.fen()}, {voice.turn(b)}. {facts.count(b, voice)}." + (f" Stockfish: {better}." if better else "")
 
@@ -146,8 +159,9 @@ def _game(played: Game, check: bool) -> str:
         f"It ends in {_position(played.board, check)}",
     ]
     for side, worst in (costliest(played) if check else {}).items():
-        said.append(f"{side.capitalize()}'s move that cost the most is {worst['move']}, {worst['label'].lower()}: from "
-                    f"{worst['win_before']:.0f}% to {worst['win_after']:.0f}% of their win chance. It was played in "
+        said.append(f"{side.capitalize()}'s move that cost the most is {worst['move']}, {worst['label'].lower()}: it "
+                    f"took {side.capitalize()}'s win chance from {whole(worst['win_before'])}% to "
+                    f"{whole(worst['win_after'])}%. It was played in "
                     f"{worst['fen']}.")  # fmt: skip
     begin = "`moves` from the start" if start.fen() == chess.STARTING_FEN else f"`fen` {start.fen()} and `moves`"
     said.append(f"Name a position of it by {begin} up to there. `show_position` puts it on their board.")

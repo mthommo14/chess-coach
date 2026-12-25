@@ -1,6 +1,7 @@
 // Joins the one text box to the thread on show, or to the page of the library over it.
 import { useState } from 'react';
 
+import { drawnNow } from '../board/hand';
 import { lossOffers } from '../board/play/loss';
 import { newGame, setUp } from '../board/play/open';
 import { warningOffers } from '../board/play/warning';
@@ -19,10 +20,11 @@ import { choicesHere, choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
 import { showToast } from '../toast';
 import type { MenuItem } from '../ui';
+import { pressFor, withDrawing } from './aboutDrawing';
 import { Choices } from './Choices';
 import { press } from './doing';
 import { useKnown } from './known';
-import { offersOf, startOffers, type Offer, type Offers } from './offers';
+import { offersOf, startOffers, withWhy, type Offer, type Offers } from './offers';
 import { withLesson } from './pieces';
 import { placeholderOf } from './placeholder';
 import { ServerLine } from './ServerLine';
@@ -49,10 +51,14 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   const byItself = lossOffers(known.lost, thread.chat.items, phone) ?? offersOf(board, known, thread);
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
   const choices = library === null && talk ? choicesNow(thread) : null;
-  const asked = choices && withLesson(choices, thread.chat.items);
+  const asked = choices && withWhy(withLesson(choices, thread.chat.items)!, board, known.miss);
   // The game stands still until it runs, so this waits for nothing.
   const starts = startOffers(board, useIsDown() && phone && talk);
-  const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? starts ?? asked ?? (talk && status === 'idle' && choicesHere(thread) === null ? byItself : null));
+  const offered: Offers | null = library !== null ? null : (warningOffers(board) ?? starts ?? asked ?? (talk && status === 'idle' && choicesHere(thread) === null ? byItself : null));
+  const own = offered === null || offered === byItself || offered === starts;
+  const drawn = library === null ? drawnNow(board) : null;
+  const about = drawn && !drawn.asked && status === 'idle' && draft === '' ? pressFor(board, drawn) : null;
+  const offers = about ? withDrawing(offered, own, about) : offered;
   const choose = (offer: Offer, at: Element, typed: boolean) => {
     if (typed) write('');
     press(offer, at);
@@ -101,9 +107,9 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
     <>
       <TextBox
         value={draft}
-        placeholder={placeholderOf(library, board, offers)}
+        placeholder={placeholderOf(library, board, offered)}
         // Every question goes with the position on the board. The one that all games begin with says nothing.
-        position={library === null && fen !== START_FEN ? { fen, flip: board.orientation === 'black' } : null}
+        position={library === null && (fen !== START_FEN || drawn) ? { fen, flip: board.orientation === 'black', strokes: (typed ? null : drawn)?.strokes ?? [] } : null}
         move={typed?.san}
         state={STATES[status]}
         menu={menu}
@@ -119,9 +125,9 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
         <Choices
           key={library ?? thread.id}
           choices={offers}
-          own={offers !== null && (offers === byItself || offers === starts)}
-          question={asked && offers === asked ? questionIn(thread.chat.items) : null}
-          waits={asked !== null && offers === asked && (board.subject.kind === 'walk' || board.line.moves.length === 0)}
+          own={own}
+          question={asked && offered === asked ? questionIn(thread.chat.items) : null}
+          waits={asked !== null && offered === asked && (board.subject.kind === 'walk' || board.line.moves.length === 0)}
           opens={({ act }) => (act?.kind === 'opening' || act?.kind === 'teach' ? HOW_MENU : undefined)}
           onChoose={choose}
         />

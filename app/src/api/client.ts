@@ -38,6 +38,7 @@ import type {
   JobRequest,
   Kept,
   KeepGame,
+  LastMoveBefore,
   KeptThread,
   KeptThreads,
   Lesson,
@@ -295,8 +296,7 @@ export const api = {
   moveInAiGame: (id: string, move: string, seen: number) => post<AiGame>(`${aiGamePath(id)}/moves`, { move, seen }),
   brilliant: () => requestJson<BrilliantPage>('/brilliant'),
   startBrilliantToday: () => post<PuzzleSetSummary>('/brilliant/today'),
-  /** `before` is the move that led to the position, when it is known: to take back is not the same as to take. */
-  whyBrilliant: (fen: string, move: string, before: { readonly lead_in: string; readonly fen_before_lead_in: string } | null = null) => post<BrilliantWhy>('/brilliant/why', { fen, move, ...before }),
+  whyBrilliant: (fen: string, move: string, before: LastMoveBefore | null = null) => post<BrilliantWhy>('/brilliant/why', { fen, move, ...before }),
   encyclopedia: () => requestJson<Encyclopedia>('/encyclopedia'),
   searchEncyclopedia: (words: string, signal?: AbortSignal) =>
     requestJson<EncyclopediaFound>(`/encyclopedia/search?q=${encodeURIComponent(words)}`, { signal }),
@@ -345,7 +345,7 @@ export const api = {
   trainingStarts: (level: LevelName | null) => requestJson<PuzzleStarts>(`/training-starts${level ? `?level=${level}` : ''}`),
   tryMove: (game: string, ply: number, move: string) =>
     requestJson<TriedMove>(`/games/${encodeURIComponent(game)}/try`, { method: 'POST', body: { ply, move } }),
-  wrongMove: (fen: string, move: string) => requestJson<WrongMoveAnswer>('/wrong-move', { method: 'POST', body: { fen, move } }),
+  wrongMove: (fen: string, move: string, before: LastMoveBefore | null) => post<WrongMoveAnswer>('/wrong-move', { fen, move, ...before }),
   makeTrainingSet: (request: TrainingSetRequest) =>
     requestJson<PuzzleSetSummary>('/training-sets', { method: 'POST', body: request }),
   lessons: async () => (await requestJson<{ lessons: LessonSummary[] }>('/lessons')).lessons,

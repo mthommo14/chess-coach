@@ -1,5 +1,5 @@
 import type { EnginePort } from './client';
-import { analysisOf, Engine, REMEMBERED } from './engine';
+import { analysisOf, Engine, REMEMBERED, scoreAt } from './engine';
 
 const A = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const B = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
@@ -47,15 +47,34 @@ afterEach(() => jest.useRealTimers());
 test('a score shows as it deepens, and stays when the search is over', () => {
   const { engine, port } = open();
   engine.look([look(A)]);
-  port().say(info(20, 4));
+  port().say(info(20, 9));
   expect(analysisOf(engine.get(), A)).toBeNull();
-  port().say(info(25, 9));
-  expect(analysisOf(engine.get(), A)).toMatchObject({ depth: 9, finished: 0, lines: [{ cp: 25 }] });
+  port().say(info(25, 10));
+  expect(analysisOf(engine.get(), A)).toMatchObject({ depth: 10, finished: 0, lines: [{ cp: 25 }] });
   port().say(info(31, 18));
   port().say('bestmove e2e4');
   expect(analysisOf(engine.get(), A)).toMatchObject({ depth: 18, finished: 18 });
   engine.look([look(A)]);
   expect(port().searches).toEqual([A]);
+});
+
+test('the score that is told holds still while Stockfish looks deeper, unless it was wrong, and ends as what was found', () => {
+  const { engine, port } = open();
+  const says = (score: string, depth: number) => {
+    port().say(`info depth ${depth} multipv 1 score ${score} pv e7e5 g1f3`);
+    return scoreAt(engine.get(), B, 1);
+  };
+  // Stockfish says it for the side to move.
+  const told = (cp: number, depth: number) => says(`cp ${-cp}`, depth);
+  engine.look([look(B)]);
+  // 53, 54, 52 and 54 percent for White, and then 59.
+  expect([told(30, 10), told(44, 11), told(21, 12), told(43, 13)]).toEqual([30, 30, 30, 30]);
+  expect([told(100, 14), told(80, 15)]).toEqual([100, 100]);
+  // How soon it is mate is told as it is found.
+  expect([says('mate -5', 15), says('mate -4', 16)]).toEqual([9995, 9996]);
+  expect([told(900, 17), told(910, 18)]).toEqual([900, 900]);
+  port().say('bestmove e2e4');
+  expect(scoreAt(engine.get(), B, 1)).toBe(910);
 });
 
 test('a second look that runs out of time leaves the deeper lines there are, and counts as finished', () => {
@@ -220,11 +239,11 @@ test('an engine that did not start is started again when the page reads everythi
 test('an engine that runs is left alone when the page reads everything again', () => {
   const { engine, ports, port } = open();
   engine.look([look(A)]);
-  port().say(info(25, 9));
+  port().say(info(25, 10));
   engine.wake();
   expect(ports).toHaveLength(1);
   expect(port().searches).toEqual([A]);
-  expect(analysisOf(engine.get(), A)).toMatchObject({ depth: 9 });
+  expect(analysisOf(engine.get(), A)).toMatchObject({ depth: 10 });
 });
 
 test('an engine that slept with the computer has time to answer when both are awake again', () => {

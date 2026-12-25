@@ -1,11 +1,15 @@
-import type { GameReview, Job, Lesson, LessonLine, Path, PathDo, ReviewMove } from '@/api/types';
+import type { GameReview, Job, Lesson, LessonLine, Path, PathDo, PuzzleSet, ReviewMove, WrongMoveAnswer } from '@/api/types';
 import { INITIAL_CHAT_STATE, type TranscriptItem } from '@/features/chat/chatReducer';
+import { sessionAt } from '@/features/puzzle/session';
+import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import { startDrill } from '../drill';
+import { tryMove } from '../store/layers';
 import { lineFrom } from '../store/line';
 import { freeBoard, newBoard, PLAY, START_FEN, type Board, type GameSubject, type Subject, type WalkSubject } from '../store/model';
 import { gameFrom, positionBoard, resign } from '../store/play';
-import { offersOf, questionsAbout, startOffers } from './offers';
+import { actOnPuzzle, answerWhole, playOn } from '../store/subjects';
+import { offersOf, questionsAbout, startOffers, withWhy } from './offers';
 import type { Known } from './told';
 
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 0 };
@@ -48,6 +52,54 @@ test('the better move of my own slip is told when I ask for it', () => {
   expect(labels(at(3), [], known)).toEqual(['Moment 2 of 2', 'What was better?', 'Why is it bad?', 'Show me moment 1']);
   expect(labels(at(3, { subject: { ...subject, told: [3] } }), [], known)).not.toContain('What was better?');
   expect(labels(at(2), [], known)).not.toContain('What was better?');
+});
+
+describe('a puzzle that is over', () => {
+  const puzzle = { id: 'a', kind: 'tactic', fen: START_FEN, orientation: 'white', lead_in: null, fen_before_lead_in: null, solution: [{ uci: 'e2e4', san: 'e4' }], acceptable: [], themes: [], explanation: '' };
+  const fresh = newBoard('p', { kind: 'puzzles', id: 's', title: null, count: 2, done: 0, resume: null, waits: null, session: sessionAt({ set: { id: 's', puzzles: [puzzle, { ...puzzle, id: 'b' }] } as unknown as PuzzleSet, progress: EMPTY_PROGRESS }, 0, 0) });
+  const tried = (after: number) => actOnPuzzle(actOnPuzzle(fresh, { type: 'move', uci: 'd2d4', now: 1, weigh: true }), { type: 'weighed', chances: { before: 52, best: 80, after }, now: 2 });
+  const miss = { uci: 'd2d4', san: 'd4', comment: '', line: [{ uci: 'd2d4' }, { uci: 'd7d5' }] } as unknown as WrongMoveAnswer;
+
+  test('can be played on from where it was solved', () => {
+    const solved = actOnPuzzle(fresh, { type: 'move', uci: 'e2e4', now: 1 });
+    expect(labels(solved)).toEqual([null, 'Why does it work?', 'Play on from here', 'Three more like it']);
+    expect(offersOf(solved, KNOWN, inThread(solved))!.options[1]!.act).toEqual({ kind: 'playOn' });
+    // Not from a move before its end, and not after the answer was shown.
+    expect(labels({ ...solved, line: { ...solved.line, cursor: 0 } })).toEqual([null, 'Why does it work?', 'Three more like it']);
+    const shown = answerWhole(actOnPuzzle(fresh, { type: 'reveal', now: 1 }), 2);
+    expect(labels(shown)).toEqual([null, 'Why does it work?', 'Three more like it']);
+  });
+
+  test('after a good move there is the better one to see', () => {
+    const good = tried(60);
+    // The two ways on are under the board.
+    expect(labels(good)).toBeNull();
+    expect(labels(actOnPuzzle(good, { type: 'better' }))).toBeNull();
+    const kept = actOnPuzzle(good, { type: 'keep', now: 3 });
+    expect(labels(kept)).toEqual([null, 'Show me the better one', 'Play on from here']);
+    expect(labels(playOn(kept, 'g'))).toBeNull();
+  });
+
+  test('a bad move can be asked why', () => {
+    expect(labels(tried(20), [], { ...KNOWN, miss })).toEqual([null, 'Show me why']);
+    expect(labels(tried(20))).toBeNull();
+  });
+
+  test('why comes first beside what the coach has offered as well, and three are the most', () => {
+    const option = (label: string) => ({ label, message: `${label}.`, detail: null, start: null });
+    const clue = { prompt: null, options: [option('Give me another clue'), option('Show me the answer')] };
+    const beside = (board: Board, known = miss, asked = clue) => withWhy(asked, board, known).options.map(({ label }) => label);
+    expect(beside(tried(20))).toEqual(['Show me why', 'Give me another clue', 'Show me the answer']);
+    expect(withWhy(clue, tried(20), miss).options[0]!.act).toEqual({ kind: 'happens' });
+    expect(beside(tried(20), miss, { ...clue, options: [...clue.options, option('Let me keep looking')] })).toHaveLength(3);
+    // With nothing to show for the try, or no try at all, the coach's own stay as they are.
+    expect(withWhy(clue, tried(20), { ...miss, line: miss.line.slice(0, 1) })).toBe(clue);
+    expect(withWhy(clue, tried(20), null)).toBe(clue);
+    expect(withWhy(clue, fresh, miss)).toBe(clue);
+    const back = actOnPuzzle(tried(20), { type: 'taken_back' });
+    expect(beside(back)[0]).toBe('Show me why');
+    expect(withWhy(clue, tryMove(back, 'g1f3'), miss)).toBe(clue);
+  });
 });
 
 test('after the last puzzle of a set there are more of them, and a set that waits already is the first thing to press', () => {

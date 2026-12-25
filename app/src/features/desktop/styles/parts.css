@@ -853,6 +853,14 @@ kbd {
   pointer-events: none;
   animation: arrive var(--quick) var(--out);
 }
+/* It explains something, in a sentence or two. */
+.tip.long {
+  display: block;
+  width: max-content;
+  max-width: min(320px, 100vw - 16px);
+  padding: 9px 13px 10px;
+  white-space: pre-line;
+}
 .tip > kbd {
   margin-right: -5px;
   color: var(--on-ebony-2);

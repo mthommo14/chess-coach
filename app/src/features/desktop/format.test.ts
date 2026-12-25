@@ -1,12 +1,22 @@
-import { barPercent, dayText, evaluationNumber, evaluationWords, firstSentences, lowerFirst, onDay, outcomeText, plainName, plyName, sayMove, upperFirst } from './format';
+import { barPercent, chanceOf, chanceWords, dayText, evaluationWords, firstSentences, lowerFirst, onDay, outcomeText, plainName, plyName, sayMove, scoreFor, upperFirst, winChance } from './format';
 
-test('the bar and the graph fill as the design has them, and only a mate fills them whole', () => {
+test('the bar and the graph fill by the chance to win, and only a mate fills them whole', () => {
   expect(barPercent(0)).toBe(50);
-  expect(barPercent(-586)).toBeCloseTo(17.0, 1);
-  expect(barPercent(586)).toBeCloseTo(83.0, 1);
-  expect(barPercent(5000)).toBe(98);
+  expect(barPercent(-431)).toBeCloseTo(17.0, 1);
+  expect(barPercent(431)).toBeCloseTo(83.0, 1);
+  expect(barPercent(5000)).toBe(99);
   expect(barPercent(9998)).toBe(100);
   expect(barPercent(-9998)).toBe(0);
+});
+
+test('the chances of both sides come to 100, by the formula of the server, and only a mate is 100 and 0', () => {
+  // stockfish.win_pct(100), of -100 and of 300.
+  expect([winChance(100), winChance(-100), winChance(300)].map((one) => one.toFixed(4))).toEqual(['59.1026', '40.8974', '75.1126']);
+  expect([0, 13, 14, 136, -136, 1300, -8999, 9997, -9998, 10000, -10000].map((cp) => Object.values(chanceOf(cp)))).toEqual([
+    [50, 50], [51, 49], [51, 49], [62, 38], [38, 62], [99, 1], [1, 99], [100, 0], [0, 100], [100, 0], [0, 100],
+  ]);
+  const all = Array.from({ length: 99 }, (_, at) => at + 1);
+  expect(all.map((white) => chanceOf(scoreFor(white)).white)).toEqual(all);
 });
 
 test('names lose what turns the words around them and what is no letter, and keep every script', () => {
@@ -38,14 +48,14 @@ test('the first sentences of a text are not cut at a move number', () => {
   expect(firstSentences('One sentence.', 2)).toBe('One sentence.');
 });
 
-test('an evaluation in words, by how full the bar is', () => {
-  expect([0, 74, -75, 229, -230, 512, 515, -9997, 10000].map(evaluationWords)).toEqual([
+test('an evaluation in words, from 55, 70 and 85 percent on, as on the server', () => {
+  expect([0, 54, -55, 230, -231, 471, 472, -9997, 10000].map(evaluationWords)).toEqual([
     'Level', 'Level', 'Black is a little better', 'White is a little better', 'Black is better', 'White is better', 'White is winning', 'Black mates in 3', 'Checkmate',
   ]);
 });
 
-test('an evaluation as a number has one decimal and a true minus sign', () => {
-  expect([42, -221, 4, -4, 0, 9997, -9998, -10000].map(evaluationNumber)).toEqual(['+0.4', '−2.2', '0.0', '0.0', '0.0', 'Mate in 3', 'Mate in 2', 'Checkmate']);
+test('an evaluation as a number is of the side that is ahead', () => {
+  expect([42, -221, 13, -13, 0, 9997, -9998, -10000].map(chanceWords)).toEqual(['White 54%', 'Black 69%', 'White 51%', 'Black 51%', '50% each', 'Mate in 3', 'Mate in 2', 'Checkmate']);
 });
 
 test('a day in the middle of a sentence', () => {

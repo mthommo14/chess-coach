@@ -24,8 +24,6 @@ export interface BoardNote {
   /** The two squares of the last move, and that of a king in check. */
   readonly last: readonly [string, string] | null;
   readonly check: string | null;
-  /** The front edge says how the two sides stand. */
-  readonly weighed: boolean;
 }
 
 export interface Note {
@@ -81,11 +79,11 @@ const squareOf = (value: unknown): string | null => (typeof value === 'string' &
 
 function boardOf(value: unknown): BoardNote | null {
   const stored = fields(value);
-  const { fen, turned, weighed } = stored;
+  const { fen, turned } = stored;
   if (fen !== null && !(typeof fen === 'string' && PLACEMENT.test(fen))) return null;
-  if (typeof turned !== 'boolean' || typeof weighed !== 'boolean') return null;
+  if (typeof turned !== 'boolean') return null;
   const [from, to] = list(stored.last).map(squareOf);
-  return { fen, turned, weighed, last: from && to ? [from, to] : null, check: squareOf(stored.check) };
+  return { fen, turned, last: from && to ? [from, to] : null, check: squareOf(stored.check) };
 }
 
 export function readNote(written: string | null): Note | null {

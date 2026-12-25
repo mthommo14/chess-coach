@@ -16,7 +16,8 @@ Where the code and this page disagree, one of them has a mistake.
 
 | Thing | What it is | Code |
 |---|---|---|
-| The board | With its front edge, which has the letters and, laid into it, who is better | `board/Stage.tsx`, `board/Edge.tsx` |
+| The board | With its front edge, which has the letters | `board/Stage.tsx`, `board/Edge.tsx` |
+| The chances | A bar beside the board, as high as its squares: how likely each side is to win, with the switch of the engine under it | `board/Chances.tsx` |
 | The scoresheet | The yellow copy: the two sides, the moves between them, Stockfish, and how the game went | `coach/Scoresheet.tsx` |
 | The coach's sheet | White paper: the talk and the text box | `coach/Coach.tsx` |
 | The rail | The boards of the thread and the threads used last, hanging from the far edge | `shell/Rail.tsx`, `shell/boards/` |
@@ -32,10 +33,15 @@ Where the code and this page disagree, one of them has a mistake.
 - Without the scoresheet the two sides stand at the board, with what they took and their clocks: in a column beside it where there is room, so that the board stays as large as it was, and over and under it elsewhere.
 - One that is pushed over the edge of the window, pulled very narrow, or put away with its button leaves a tongue there, and a press on that brings it back, or a hand that pulls it in.
   As long as a hand has it, it comes back with a hand that turns round.
-- For a set of puzzles the scoresheet has their list over the moves: the number, the rating, and a tick or a cross for how each went.
+- For a set of puzzles the scoresheet has their list over the moves: the number, the rating, and a tick, a cross, a thumb up for one that ended with another good move, or "Skipped".
   A press opens one again, and those after the one where the player is now cannot be opened yet.
   Who has picked one of the set on the page of puzzles can open them all here too.
   The moves of the puzzle stand right under the list, which does not move while one is solved.
+  A puzzle from the player's own game has that game before it, from its first move, so that they can see how the position came about (`store/soFar.ts`).
+  To step back through it is no try and no mistake, and "Back to the puzzle" leads to the question again.
+  What came after the question in the game is not there.
+  Over and under the moves are the two sides with what they took, and beside the count "Queens are off" where that is so, because nobody has seen how it went (`board/sides.ts`).
+  A phone has only the moves and those words, because the board would be smaller for the names.
   For a lesson it has the parts, with how far along each is.
   At its head is the name of the set or the lesson, on two lines where it is narrow, and for a game it says "Scoresheet".
 - How everything lies is kept in the browser (`shell/table/kept.ts`), and is the same for every thread.
@@ -211,8 +217,10 @@ The times are in `styles/tokens.css`, and `board/track.ts` says whose move it wa
 - The knock sounds 40 ms before the piece stands, and no two are quite alike.
   A phone that can shake answers the player's own moves, and the switch for sounds is the one for that too.
 - A mark comes when the piece stands, 120 ms after the move at the earliest, and the arrow of what punishes it 200 ms later.
-- A move that is not the answer goes to its square, stands there under a red cross, and comes back.
-  The next press ends that at once.
+- A move in a puzzle that was looked at and is bad stands for 1.1 seconds with its mark and the arrow of the reply to it, and then comes back.
+  One that nobody could look at has a red cross for a mark.
+  The arrow is the one that the words speak of, so the server is asked for it while the move is weighed, and there is none until it answers.
+  After four seconds the arrow is the answer of the Stockfish in the browser (`useAnswer` in `board/Stage.tsx`).
 - A puzzle that is solved has one moment of about half a second: an edge runs once round the square, a green mark appears, and two notes rise.
   Nothing waits for it.
 - One move can be lined up while the other side thinks.
@@ -223,6 +231,33 @@ The times are in `styles/tokens.css`, and `board/track.ts` says whose move it wa
 - The graph of a game stands the way the board does.
   Pulling along it runs the game under the finger, with a tick at each mistake.
 
+## Drawing on the board
+
+What the player draws is a question to the coach, so it is drawn as one would on paper and the page shows that the coach has it.
+
+- A pen draws as soon as it touches the board, and a finger moves the pieces.
+  A tap of the pen picks a piece up and puts it down like any other tap.
+  Where there is neither a pen nor a right button, the pencil in the bar lets a finger draw (`board/pen.ts`).
+  The bar of a phone has no room for it in a puzzle, so "Draw on the board" is in the menu of the sheet as well.
+- With the right button the arrows and squares are pulled as on other boards: Shift is green, Ctrl or Alt is red.
+- The side of the hand comes down with the pen, so a touch in the half second after the pen was over the board is not a finger, and one that is there already lets go of its piece.
+- The line is seen as it is drawn, and becomes the shape that was meant (`board/ink.ts` reads it, `board/inkHand.ts` draws it):
+  from square to square is an arrow, also with a point drawn at its end; a loop marks the squares inside it, or the one that it is drawn on; two lines across each other on a square cross it out in red.
+  An end that lies a little beside a square means that square when this makes a move of it.
+  A line that nobody could read goes away and leaves nothing.
+- The same shape once more takes itself away.
+  The eraser in the bar and Ctrl or Cmd Z take back what was drawn last, a loop with all its squares.
+  A press on the board beside the pieces wipes all of it.
+- A drawing belongs to its position, and is there again when the player comes back to that.
+  After a question about it the next line begins a new drawing, unless it is an arrow that goes on from where one of the old ends.
+- The small board beside the send button has the drawing on it, and so has the question in the talk.
+  With something drawn the first answer to press asks about it, in words that fit what it is: "What do you think of this plan?" for arrows that follow each other, "What about getting rid of this knight?" for a cross (`coach/aboutDrawing.ts`).
+- The coach plays a plan out with Stockfish's best replies and says where it goes wrong, and says of a square who looks at it and what is weak there.
+  It shows both on the board while it speaks.
+  Its arrows and frames take the place of the player's where both are the same, so a plan turns green up to the move that spoils it, which is red.
+- Where there is a move to find it says nothing about the drawing but "try it".
+  The press plays the first move that was drawn there, and there is none for a mark.
+
 ## Stockfish
 
 Stockfish runs in the browser, in a worker of its own (`engine/`), from `public/engine/<version>/`.
@@ -230,6 +265,7 @@ It is the same build that analyses the games on the server.
 
 - One place owns it, with a row of askers: the opponent's move goes before the look at the position on the board.
 - A new position stops the search for the old one, and a result is only shown for the position it belongs to.
+- While a move in a puzzle is weighed, what settles that goes before everything else, also when the player steps back meanwhile (`wantedOn` in `drive/evaluation.ts`).
 - It rests while the page is hidden, and when it has been through all that the boards on the table ask for.
   Two boards share what it remembers: the position on each has its place first, and what a short game does not need is for the long one (`looksFor` in `drive/evaluation.ts`).
   A graph without room for its end leaves that empty until the server has gone through the game.
@@ -237,13 +273,82 @@ It is the same build that analyses the games on the server.
   On a phone the talk says it at its head, and has the same button over the text box while a move of Stockfish is waited for.
   "Hint" is pale then, because in a game it is Stockfish that gives the hints.
   It is started again by itself when the tab is looked at again, the browser is online again or the server is back.
-- A game that was analysed on the server shows those numbers, so the review, the scoresheet and the edge of the board agree.
-- Scores are in pawns from White's side.
-  The edge of the board has White's share from the left, whichever way the board stands, and says the score in words to who points at it or comes to it with the keyboard.
-  The edge and the graph both use `100 / (1 + exp(-pawns / 3.7))`, kept between 2 and 98, with a mate at the very end.
-- In a puzzle that is not solved, while the coach waits for a move, and in a game against Stockfish, the score and the best line are hidden and their place is kept.
+- A game that was analysed on the server shows those numbers, so the review, the scoresheet and the bar beside the board agree.
+  In a try from it a position that the game had keeps its number.
+- With each depth a score goes up and down a little, and nobody can read a number that does.
+  So the first one that is told, from depth 10 on, stands until it is 3 percent off or a mate, and once more when Stockfish has finished (`steady` in `engine/engine.ts`).
+  Everything that shows the score of a position shows that one.
 - As the opponent it plays at one of the server's ten steps, or at the one nearest the player.
   The steps are read when the page opens, so a game goes on without the server.
+
+### The chance to win
+
+Nobody has to know what a pawn is worth: a score is said as how likely each side is to win, and in no other way.
+
+- It is `100 / (1 + exp(-0.00368208 * cp))` (`winChance` in `format.ts`), as on the server, so the coach, the app and the graphs all say the same.
+  That is how often each side wins from such positions in games of strong players on Lichess, with half of the draws counted for each, and the tip of the bar says so, to a finger and a pen as well.
+  A press on the bar or its switch leaves the keyboard where it was, so Enter still goes on.
+- White's is rounded and Black's is what is left of 100.
+  A mate is 100 and 0, and nothing else is: everything else ends at 99 and 1.
+  Those two have no percent sign, on the bar, in its words and in those of a graph (`chanceText`), and every other number has one.
+  A game begins at 50 and 50, whatever the first move is worth.
+- White has White's part of the bar and Black has Black's, each with its number at its own end, and the side at the bottom of the board is at the bottom of the bar.
+  It turns with the board.
+- Where a phone is held upright, and where two boards lie beside each other, nothing has room at the left of a board, so the bar lies in its front edge, which is 20 high then, and the letters stand in the squares (`bar` in `geometry.ts`).
+- While Stockfish looks at a new position there is no number: the bar stays where it was, pales, and has the three dots of something that is on its way.
+- It is there wherever the player has a board, in a puzzle that is not solved, in a question of a lesson and in a game against Stockfish as well.
+  The best line and the arrows are kept back there, and the scoresheet says so (`conceals` in `store/status.ts`).
+- One switch, "Engine", turns it off and on: under the bar, with `V`, at the foot of the menu, in the search and under You.
+  Off takes the bar, the lines and the arrows away, and nothing else moves: the switch stays where it is and the board as large as it was.
+  Stockfish then only looks at what something else needs: a game against it, in which it warns when a piece was lost, a try in a puzzle, and the graph of a game that is over or that AIs still play.
+
+### A good move is good enough
+
+In a puzzle a move that is not the answer is no mistake as long as it keeps what the player had, which is what counts in a game as well.
+
+| | When | What happens |
+|---|---|---|
+| Right | It is the answer, or its chance is within 5 points of the best move's | The puzzle is solved, or goes on |
+| Good | Its chance is no more than 5 points under what the player had before the other side's last move, and it leaves them level (45% or more) or with more than half of the best move's chance | It stays on the board, and the player is asked how to go on |
+| Bad | Everything else | It goes back, with what it did to the chance |
+
+- The rule is one pure function (`worthOf` in `features/puzzle/worth.ts`), and `puzzleMachine.ts` has a phase for each part of it: `weighing`, then `choosing` or `refuted`.
+  Where nobody says what a move does, as on the phone app, only the answer counts.
+- Where there is a mate in one move only that is right, and any other mate that cannot be stopped is good.
+  Being mated is never good, whatever the player had before.
+- Of an answer with several moves, what the player had stays the chance from the beginning.
+- Stockfish looks at the puzzle and at the position before it while the player thinks, first a short look at both and then a long one (`drive/weigh.ts`).
+  So a move is settled half a second after it stands, and within two and a half where a longer look could still change what comes of it.
+  Of a good move that settles only what it is worth and what it is called.
+  Until the long look at all three positions is done the talk says "Good move. There is a better one." without a number, and the bar beside the board goes with Stockfish (`giveNumbers` in `drive/weigh.ts`).
+  Then the numbers are told, and "Good move" stays "Good move" whatever they are.
+  When Stockfish did not start, only the answer counts.
+- After a good move the talk says "Good move: you keep 71%. The best one keeps 80%.", and the bar has "Find the better one" and "Keep playing".
+  The second number is the one that stood in the bar, and what the player had before is not named beside it (`coach/chanceWords.ts`).
+  Where the best one is a mate the words are "There is a mate.", and never which move it is.
+  A move that is a little under what the player had is "Good enough" instead.
+  Both buttons keep their words where there is little room, and everything else goes first (`CHOOSES` in `shell/pillFit.ts`).
+- A good move wears a thumb up: on the board, in the list of moves and in the list of the set, where it is also said.
+  The tick is of the answer alone, so the two are told apart by their shape as well (`goodMoveAt` in `store/subjects.ts`).
+- "Find the better one" takes the move back, and that is no mistake.
+- "Keep playing" ends the puzzle with the good move and goes on from there against Stockfish near the player's strength, on the same board and in the same thread.
+  The set waits under the game (`after` in `store/model.ts`), so the thread keeps its name and "Next puzzle" is in the bar all the time.
+  To leave the game for that can be undone.
+  The good move is the first of the game, so one can step back to it, and "Take back" and "Again" leave it where it is (`leadOf` in `store/play.ts`).
+  It has been judged already, so "Go through it" begins after it (`lookedThrough` in `board/play/kept.ts`).
+  What each side has taken is counted from the beginning of a game, as it was beside the puzzle.
+  "Play on from here" is offered over the text box after a solved puzzle too.
+- A puzzle that ended with a good move is neither solved nor missed: it is not right the first time, it does not come back as one that went wrong, and the numbers of a set and of the player's progress say it by itself.
+  That stays so when it is solved in a later try, and only the words beside the board are then those of the later one: "Yes.", and why the answer works (`wentOf` in `coach/told.ts`).
+- A bad move says "That takes you from 52% to 24%.", from what the bar said before it, and why.
+  Why is the reason for the fall, counted from before the other side's last move: "12...Kh8 leaves you a knight down." where a knight has just been taken.
+  Where the server has no reason to give (`why` of `POST /api/wrong-move`), the two numbers stand alone.
+  Somebody who is new to chess reads no numbers in these sentences, as in those of the server.
+  The reply that punishes it is an arrow, which stays with the player's own move until they try another, and "Show me why" plays it out.
+  It is the first button also where the coach has offered a clue, with three at most (`withWhy` in `coach/offers.ts`).
+- Whether a clue is wanted is asked once in a puzzle, and not after a clue was given in it.
+  The question goes with the next move, and its buttons with it (`withoutQuestion` in `coach/watching.ts`).
+- The bar tells the number that the words told, whatever a longer look or another device comes to (`toldOf` in `drive/weigh.ts`).
 
 ## What goes on by itself
 
@@ -272,6 +377,7 @@ At most one thing at a time, and only on the board on show, or on the one of two
 - Beside the send button a small board shows the position that the question goes with (`coach/TextBox.tsx`).
 - A move that is typed goes on the board and not to the coach.
   Before it is sent the button says "Play Nf3" and the small board shows where it leads.
+  On an earlier position of a puzzle nothing is offered to play, and a move typed there stays in the box with "This is an earlier move. Go back to the puzzle to play." (`coach/typed.ts`).
 - Under an answer stands "Did this help?", and a no can have one line of the player's own words (`coach/Judge.tsx`).
   Its line is there from the first word on, so nothing moves, and under older answers it shows only under the pointer or the focus.
 - A message that could not be sent stays, and is sent by itself when the server is back.
@@ -300,7 +406,10 @@ The talk is set like a page of a chess book (`styles/talk.css`).
 - Moves in the words are ballpoint blue, and the one on the board is filled.
   While somebody points at one the board shows it, without a sound and without changing anything, and goes back when they leave it (`board/glimpse.ts`).
   A press keeps it there.
-- A number of Stockfish's has the colour of good or bad news for the player, and says in words what it means when one points at it (`coach/scores.ts`).
+- A chance to win ("you have 62%", "38% for Black") has the colour of good or bad news for the player, and says in words what it means when one points at it or touches it (`coach/scores.ts`).
+  In "from 78% to 57%" the second number has no colour where it is still a good chance, because a fall is no good news.
+  A percentage of which it is not sure that it is a chance, and whose, stays a word.
+  Older conversations have scores in pawns, such as +1.3: they have the colour too, and say the chance that they are.
 - What the coach looked at stands under its answer, beside "Did this help?", so that an answer begins with its words.
 - Where a talk goes on after a night the day stands over the question (`coach/days.ts`).
 
@@ -308,6 +417,7 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 
 - What was sent stands near the top, and its answer grows under it.
   A long answer stops there, so that it is read from its beginning.
+- On a phone a clue comes under the sentence that says what a try did, and leaves that in sight.
 - Only the reader releases it: the wheel, a finger or a key that goes back up, the scroll bar, or marking words.
   It follows again once they come to the end, press "To the newest words", or go on with a lesson.
 - The place in each thread is kept until the page is closed.
@@ -417,9 +527,8 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 ### AI games
 
 - While a game is played, the page begins with it: a sentence about who is winning, and both sides with their last move, why it was played and how long it took (`library/ai/Live.tsx`).
-  The side that thinks counts its seconds, and between the two lies the opinion of Stockfish, in the way the player has chosen to see it.
+  The side that thinks counts its seconds, and between the two lies the bar with their chances, unless the player has turned the engine off.
 - What a side says has the same lines however long it is, so nothing on the page moves when a move comes.
-- In a game of the player's own there is no opinion, because it would tell them how they stand.
 - Whoever starts a game chooses both sides and how long a model thinks, and reads what it takes before the button (`planOf` in `library/ai/words.ts`).
   The minutes are those of the last games like it, once there are three.
 - "Who leads" is the table of a tournament over all finished games: a point for a win and a half for a draw.
@@ -433,6 +542,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
   Without one it begins with the brilliant move of the day.
 - Any puzzle of the set can be opened from there.
   Those that were passed over stay open, and the set comes back to them after the last one.
+  The button on the last one is "Next puzzle" until then, and "See how it went" when none is left.
 - After that come what the player's own games are good for, the motifs, the brilliant moves and the other sets.
 - A motif is shown by the position that explains it in the encyclopedia, and says how many of its puzzles were right the first time.
 - "Make a set" has the puzzle on the board that the set begins with, or the pieces at rest where only the server can say which it is.
@@ -523,6 +633,7 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
   What stands on it goes along, the further the nearer it is to an end, so that nothing in it lies over anything else on the way.
 - How wide everything in it is, is known before it is drawn, so what has no room is left out in one order (`shell/pillFit.ts`).
   How the board stands never takes the place of a button, and a message that goes away again does.
+  "You left your game" is about what the board had before, so it says less and leaves the next puzzle its buttons.
   The light button and the round one always stay, because Enter and Space press them.
   The steps beside the round one go only where the buttons alone are too many.
   Under one of two boards "Back to the game" becomes "Back" and "The coach is showing you" becomes "Showing you", before a sentence would stand in two lines.
@@ -536,7 +647,7 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
 - That a piece can be taken is asked over the text box, with its answers.
   The bar, and the head of a phone's sheet, only say "Stockfish waits" then, and the bar says it itself where the coach's sheet is put away.
 - In a game the bar has room for "Your move" and for "Stockfish is thinking" all the time (`among` in `shell/pillWords.ts`), so it does not grow and shrink with every move.
-  In a puzzle it has room for what there is to find, for "Not that one. Your move" and, where the answer has more than one move, for "Right. Your move".
+  In a puzzle it has room for all that is said from try to try, and its buttons are pale and in their places while a move is looked at.
 - On a phone the words about the board stand at the head of the sheet, and the bar has the move, the messages and the refusals.
   That a piece was lost is said by the talk right over the bar, with "Take it back", and the bar keeps "Hint" and "Ask"; it says it itself while the moves stand in place of the talk.
   A page of a phone has no board in sight, so the board's buttons are not there either.
@@ -642,7 +753,9 @@ What this asks of somebody who changes a component:
 
 ## Measures
 
-The board is worked out first, and its side is always a multiple of 8, with 18 for its front edge.
+The board is worked out first, and its side is always a multiple of 8, with 18 for its front edge, or 20 with the chances in it.
+At its left the numbers of the ranks and the chances take 44, whether the engine is on or off.
+They stand 4 further out than that, in the room between two things, which leaves the frame around a board that the coach shows something on its place beside the numbers.
 On a table it is as high as the window less 44 for the rail, 78 for the pill and its edge.
 Where the width allows less than that, it still begins at 44: what lies beside each other begins on one line, on the first visit as well.
 In a low window the pill is wider than the board, and goes aside for the talk and the list, which reach down to it.
@@ -662,6 +775,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 - What a hand has pulled stays between 300 and 760 for the talk, 168 and 420 for the scoresheet and 220 and 400 for the list, and each board keeps 400, also where two lie there.
 - The scoresheet goes by the room it has itself: from 320 it has two moves of each side in a row, and a low one keeps the moves before everything else.
   Where moves are out of sight, the last row that is seen fades, at the top and at the foot, and where none are no row does.
+  With room for only one row or two the move on the board stands in one of them, and that one is always whole.
   A game that Stockfish has not looked at keeps no place for a graph, and its moves have that (`hasCourse` in `board/slots.ts`).
   They make room for it when it comes, and the move on the board stays in sight.
 - The sheet under a phone's board follows the finger that pulls it up, and the board becomes smaller by the same measure, with the scoresheet beside it at the top.
@@ -718,9 +832,11 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | Alt Up, Alt Down | The thread before, the thread after, but not from a field with something in it |
 | Alt N | A new thread, but not from a field with something in it |
 | F | Turns the board round |
+| V | Turns the engine off and on, and with it the chances beside the board |
 | Ctrl or Cmd B | The list, and away with it |
 | T | The coach's sheet, and away with it |
 | M | The scoresheet, and away with it |
+| Ctrl or Cmd Z | Undoes what was just done, as long as the bar offers it, and otherwise the last thing drawn |
 | Ctrl or Cmd J | The board alone, and everything as it was |
 | F2, Delete | On a thread or a hanging board: a new name, and delete or close, once for each press |
 | Shift Left, Shift Right | On a hanging board: hangs it one place on |

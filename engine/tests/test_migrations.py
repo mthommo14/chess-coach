@@ -153,6 +153,13 @@ def test_an_older_program_still_works_on_newer_tables(database, monkeypatch):
     assert len(state.attempts()) == 1
 
 
+def test_the_program_before_passes_over_a_puzzle_that_ended_with_a_good_move(before):
+    """It knows three results, and the table lets no other one in: a good move must not look like a failure to it."""
+    state.record_attempt("lichess:a", "good", False, 1, 0, 1, None)
+    assert [a["result"] for a in state.attempts()][3:] == ["good"]
+    assert raw(before, "SELECT result, good FROM attempts ORDER BY id")[3:] == [("skipped", 1)]
+
+
 def test_programs_that_start_together_take_each_step_once(before):
     errors = []
 

@@ -3,6 +3,7 @@
 // pushes the moves down. Only the end of a game brings one, below the moves, and so does Stockfish when it begins to look at
 // one of the player's.
 import type { AiGame, GameReview, Walk } from '@/api/types';
+import { isFinished } from '@/features/puzzle/puzzleMachine';
 import type { PuzzleSession } from '@/features/puzzle/session';
 import { furthestIndex } from '@/features/puzzle/setProgress';
 
@@ -179,8 +180,8 @@ export interface TallyRow {
   readonly number: number;
   /** "1450", or "Your game" for one out of the player's own games, which has no rating. */
   readonly about: string;
-  /** Solved the first time, solved or shown after that, skipped, or not played on this device. */
-  readonly went: 'yes' | 'no' | 'skipped' | null;
+  /** Solved the first time, solved or shown after that, ended with a good move that was not the answer, skipped, or not played on this device. */
+  readonly went: 'yes' | 'no' | 'good' | 'skipped' | null;
   /** Whether it can be opened: one after another, up to where the player has come. */
   readonly reached: boolean;
 }
@@ -207,16 +208,19 @@ export function tallyOf(session: Pick<PuzzleSession, 'set' | 'index' | 'progress
     return {
       number: at + 1,
       about: one.rating === null ? (one.game ? 'Your game' : '') : String(one.rating),
-      went: !result ? null : result.result === 'skipped' ? 'skipped' : result.firstTry ? 'yes' : 'no',
+      went: !result ? null : result.result === 'skipped' || result.result === 'good' ? result.result : result.firstTry ? 'yes' : 'no',
       reached: at <= reached,
     };
   });
   // On another computer only the server knows how a set went, and not which of its puzzles went wrong.
-  if (index >= rows.length && rows.every(({ went }) => went === null)) return { rows: [], now: -1, count: `${set.solved_first_try} of ${rows.length} solved first time` };
+  if (index >= rows.length && rows.every(({ went }) => went === null)) {
+    const judged = rows.length - (set.good ?? 0);
+    return { rows: [], now: -1, count: judged > 0 ? `${set.solved_first_try} of ${judged} solved first time` : 'A good move in all of them' };
+  }
   const first = rows.filter(({ went }) => went === 'yes').length;
-  // Skipped is neither solved nor missed.
+  // Skipped is neither solved nor missed, and neither is one that ended with another good move.
   const done = first + rows.filter(({ went }) => went === 'no').length;
-  const over = !puzzle || puzzle.phase === 'solved' || puzzle.phase === 'failed' || puzzle.phase === 'skipped';
+  const over = !puzzle || isFinished(puzzle);
   const which = set.endless ? `${index + 1}` : `${Math.min(index + 1, rows.length)} of ${rows.length}`;
   return { rows, now: index < rows.length ? index : -1, count: over && done > 0 ? `${first} of ${done} solved first time` : `Puzzle ${which}` };
 }

@@ -1,13 +1,16 @@
 // What stands under the board: the table of SPEC section 10 as one function from a board to its buttons. Pure.
+import { goesOnAfter } from '@/features/puzzle/setProgress';
+
 import type { IconName } from '../Icon';
 import { fenAt, isOver } from '../store/line';
-import type { Board } from '../store/model';
+import type { Board, PuzzlesSubject } from '../store/model';
 import { canTakeBack } from '../store/play';
-import { isMyAiGame } from '../store/subjects';
+import { isBeforeQuestion } from '../store/soFar';
+import { isMyAiGame, setOf } from '../store/subjects';
 
 export type Act =
   | 'start' | 'back' | 'on' | 'end' | 'pause' | 'goOn' | 'play' | 'stop' | 'now'
-  | 'take' | 'leave' | 'hint' | 'show' | 'skip' | 'next' | 'again' | 'takeBack' | 'resign' | 'playAgain' | 'otherColour' | 'through'
+  | 'take' | 'leave' | 'hint' | 'show' | 'skip' | 'keep' | 'better' | 'next' | 'again' | 'takeBack' | 'resign' | 'playAgain' | 'otherColour' | 'through'
   | 'close' | 'white' | 'black' | 'others' | 'reload' | 'follow';
 
 /** `step` is an icon alone and `main` the round one between the steps. `sides` asks which side to take. */
@@ -15,6 +18,8 @@ export interface Control {
   readonly act: Exclude<Act, 'white' | 'black'> | 'sides';
   readonly look: 'step' | 'main' | 'quiet' | 'bare' | 'ink';
   readonly label: string;
+  /** What is written on it where there is little room. It is one half of a choice, so it keeps its words longer than the rest. */
+  readonly short?: string;
   readonly icon?: IconName;
   readonly hotkey?: string;
   /** Drawn at 40%, where it is. */
@@ -70,9 +75,11 @@ const NOW: Control = { act: 'now', look: 'quiet', label: 'Go to now', icon: 'ski
 
 const off = (control: Control, yes: boolean): Control => (yes ? { ...control, off: true } : control);
 
-const steps = ({ can }: Facts, main: Control | null): Control[] => [
+const stepBack = ({ can }: Facts): Control => off({ act: 'back', look: 'step', label: 'Back one move', icon: 'chevron-left', hotkey: '←' }, !can.back);
+
+const steps = (facts: Facts, main: Control | null, { can } = facts): Control[] => [
   off({ act: 'start', look: 'step', label: 'To the start', icon: 'skip-back', hotkey: 'Home', far: true }, !(can.start ?? can.back)),
-  off({ act: 'back', look: 'step', label: 'Back one move', icon: 'chevron-left', hotkey: '←' }, !can.back),
+  stepBack(facts),
   ...(main ? [main] : []),
   off({ act: 'on', look: 'step', label: 'On one move', icon: 'chevron-right', hotkey: '→' }, !can.on),
   off({ act: 'end', look: 'step', label: 'To the end', icon: 'skip-forward', hotkey: 'End', far: true }, !(can.end ?? can.on)),
@@ -84,7 +91,22 @@ const runs = ({ line }: Board, { playing }: Facts): Control => (playing ? STOP :
 /** Where there is more of what a board was about. */
 const OTHERS = { game: 'Other games', puzzles: 'Other puzzles', lesson: 'Other lessons', walk: 'Other lessons', ai: 'Other AI games', play: '', note: '' } as const;
 
+const THROUGH: Control = { act: 'through', look: 'bare', label: 'Go through it' };
+
+/** Out of the game that led to a puzzle. */
+const TO_PUZZLE: Control = { act: 'now', look: 'ink', label: 'Back to the puzzle', icon: 'undo-2', hotkey: 'Enter' };
 const NEXT: Control = { act: 'next', look: 'ink', label: 'Next puzzle', hotkey: 'Enter' };
+/** After a good move that was not the answer. */
+const KEEP: Control = { act: 'keep', look: 'ink', label: 'Keep playing', hotkey: 'Enter' };
+const BETTER: Control = { act: 'better', look: 'quiet', label: 'Find the better one', short: 'Find it', icon: 'undo-2' };
+
+/** What comes after the puzzle of a set that is on the board. Null for one by itself. */
+function nextIn({ session }: PuzzlesSubject): Control | null {
+  if (!session) return null;
+  const { set, index, progress } = session;
+  if (set.endless || goesOnAfter(index, set, progress)) return NEXT;
+  return set.puzzles.length === 1 ? null : { ...NEXT, label: 'See how it went' };
+}
 
 export function controlsOf(board: Board, facts: Facts): ControlRow {
   const { subject, line, show } = board;
@@ -127,17 +149,21 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       // The set has been played through.
       if (!phase && session.set.endless) return { left: [NEXT], right: [] };
       if (!phase) return { left: [{ act: 'again', look: 'ink', label: 'Once more', hotkey: 'Enter' }], right: [] };
-      // One by itself has none after it.
-      const single = !session.set.endless && session.set.puzzles.length === 1;
-      const last = !session.set.endless && session.index >= session.set.puzzles.length - 1;
-      const next = last ? { ...NEXT, label: 'See how it went' } : NEXT;
+      const next = nextIn(subject);
+      // How it came about can be looked at, which is no try and gives nothing away.
+      if (isBeforeQuestion(board)) return { left: steps(facts, null), right: [TO_PUZZLE] };
       // Nobody has to watch the answer to its end, and the way on is where it will be after it.
-      if (phase === 'revealing') return single ? { left: [PAUSE], right: [] } : { left: [next], right: [PAUSE] };
-      if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
-        if (single) return { left: [{ act: 'again', look: 'quiet', label: 'Try it again', icon: 'rotate-ccw' }], right: [] };
-        return { left: [next], right: [{ act: 'again', look: 'bare', label: 'Try it again', icon: 'rotate-ccw' }] };
+      if (phase === 'revealing') return next ? { left: [next], right: [PAUSE] } : { left: [PAUSE], right: [] };
+      // There is nothing to play on with where the move has ended the game.
+      if (phase === 'choosing') return { left: [{ ...stepBack(facts), far: true }, BETTER, isOver(fenAt(line)) ? { ...KEEP, label: 'Leave it at that' } : KEEP], right: [] };
+      if (phase === 'solved' || phase === 'good' || phase === 'failed' || phase === 'skipped') {
+        const goes = line.cursor < line.moves.length ? steps(facts, null) : [stepBack(facts)];
+        if (!next) return { left: [...goes, { act: 'again', look: 'quiet', label: 'Try it again', icon: 'rotate-ccw' }], right: [] };
+        return { left: [...goes, next], right: [{ act: 'again', look: 'bare', label: 'Try it again', icon: 'rotate-ccw' }] };
       }
-      return { left: [HINT, SHOW], right: single ? [] : [{ act: 'skip', look: 'bare', label: 'Skip' }] };
+      // Pale while a move is looked at, so that each is where it was when the move goes back.
+      const looking = phase === 'weighing' || phase === 'refuted';
+      return { left: [stepBack(facts), off(HINT, looking), off(SHOW, looking)], right: next ? [off({ act: 'skip', look: 'bare', label: 'Skip' }, looking)] : [] };
     }
 
     case 'lesson': {
@@ -152,21 +178,26 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       const back: Control = off({ act: 'takeBack', look: 'bare', label: 'Take back', icon: 'undo-2' }, looksBack || !canTakeBack(board));
       // Nobody answers: a line to walk along.
       const two = subject.people !== null;
+      // A game that goes on from a puzzle has the next one at hand, and that ends the game as well as giving up would.
+      const set = setOf(board);
+      const next = set && nextIn(set);
+      const onward: Control[] = next ? [{ act: 'next', look: 'bare', label: next.label, icon: 'puzzle' }] : [];
       if (board.opponent === null && !two) return { left: steps(facts, null), right: [back] };
       if (facts.over) {
         const again: Control = { act: 'playAgain', look: 'ink', label: 'Again', hotkey: 'Enter' };
         // Who goes through it needs the steps, and gets them where they always are.
-        if (looksBack) return { left: steps(facts, null), right: [again] };
+        if (looksBack) return { left: steps(facts, null), right: [next ?? again] };
+        if (next) return { left: [{ ...again, look: 'quiet', hotkey: undefined }, next], right: [THROUGH] };
         // Two people change places at the board by themselves.
         const swap: Control[] = two ? [] : [{ act: 'otherColour', look: 'bare', label: 'Other colour', icon: 'contrast' }];
-        return { left: [again], right: [{ act: 'through', look: 'bare', label: 'Go through it' }, ...swap] };
+        return { left: [again], right: [THROUGH, ...swap] };
       }
       if (looksBack) return { left: steps(facts, null), right: [NOW] };
       // Nothing to take back or to resign before the first move.
-      if (line.moves.length === 0) return { left: two ? [] : [off(HINT, facts.down)], right: [] };
+      if (line.moves.length === 0) return { left: two ? [] : [off(HINT, facts.down)], right: onward };
       return {
         left: two ? [back] : [off(HINT, subject.warning !== null || facts.down), back],
-        right: [{ act: 'resign', look: 'bare', label: 'Resign', icon: 'flag' }],
+        right: next ? onward : [{ act: 'resign', look: 'bare', label: 'Resign', icon: 'flag' }],
       };
     }
 
@@ -198,5 +229,7 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
  */
 export function onlyLooks({ subject, show }: Board, { left, right }: ControlRow): ControlRow {
   if (subject.kind === 'note' || show) return { left, right };
-  return { left: left.filter(({ act, look }) => look === 'step' || act === 'play' || act === 'stop'), right: [] };
+  // The one step of a puzzle leads away from its question, and the way back to it is among the others.
+  const goes = left.some(({ act }) => act === 'on');
+  return { left: left.filter(({ act, look }) => (goes && look === 'step') || act === 'play' || act === 'stop'), right: [] };
 }

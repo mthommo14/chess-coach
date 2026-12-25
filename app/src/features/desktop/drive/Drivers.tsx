@@ -28,7 +28,7 @@ import { hold } from '../store/line';
 import type { Board } from '../store/model';
 import { usePick } from '../store/pick';
 import { engineMove, owesMove, playFen } from '../store/play';
-import { actOnPuzzle, attemptSaved, drillAnswer, drillOf, gameLoaded, lessonLoaded, morePuzzles, sessionOf, setLoaded, wantsMore } from '../store/subjects';
+import { actOnPuzzle, attemptSaved, drillAnswer, drillOf, gameLoaded, lessonLoaded, morePuzzles, sessionOf, setLoaded, setOf, wantsMore } from '../store/subjects';
 import { isLooking } from '../store/threads';
 import { waitingOf } from '../store/waiting';
 import { OnBoard, useBoard, useThread, useWorkspace, workspace } from '../store/workspace';
@@ -39,6 +39,7 @@ import { carryOn, comeIn } from './carry';
 import { moreKey, readAhead, useLesson, useMorePuzzles, useReview, useSet, useSteps, useStrength, useWalk } from './data';
 import { looksFor } from './evaluation';
 import { useServerWatch } from './serverWatch';
+import { giveNumbers, isUnnumbered, isWeighing, weigh } from './weigh';
 import { beginWaiting } from './waiting';
 import { withoutWalk } from '../store/walk';
 import { goWalk, showWalk } from './walks';
@@ -68,6 +69,7 @@ function OneBoard({ level, goes }: { readonly level: Level; readonly goes: boole
   useGoing(board, goes);
   useBeginning(board);
   usePuzzle(board);
+  useWeighing(board);
   useNextOne(board);
   useDrill(board);
   useOpponent(board, level);
@@ -82,7 +84,7 @@ function useLoading(board: Board) {
   const review = useReview(board).data;
   const lesson = useLesson(board).data;
   const set = useSet(board).data;
-  const setWaits = subject.kind === 'puzzles' && subject.session === null;
+  const setWaits = setOf(board)?.session === null;
   const { data: walk, missing: walkGone } = useWalk(board);
   const walkWaits = subject.kind === 'walk' && subject.walk === null;
   // A page puts the moves of a game on its board itself, at the move that it speaks of.
@@ -109,10 +111,10 @@ function useLoading(board: Board) {
 
 /** At the two positions on the table first, and then at what is around each. */
 function useLooking(board: Board, beside: Board | null) {
-  const { lines } = useAppearance();
+  const look = useAppearance();
   const { data: review } = useReview(board);
   const { data: other } = useReview(beside ?? board);
-  const looks = looksFor([{ board, review }, ...(beside ? [{ board: beside, review: other }] : [])], lines);
+  const looks = looksFor([{ board, review }, ...(beside ? [{ board: beside, review: other }] : [])], look);
   const asked = JSON.stringify(looks);
   useEffect(() => engine.look(JSON.parse(asked)), [asked]);
 
@@ -203,7 +205,9 @@ function useBeginning(board: Board) {
   }, [due, id]);
 }
 
-const PUZZLE_MS = { intro: 500, replying: 400, revealing: 800 } as const;
+/** A bad move stands long enough for its mark and the answer to it to be seen. */
+const PUZZLE_MS = { intro: 500, replying: 400, revealing: 800, refuted: 1100 } as const;
+const PUZZLE_DOES = { intro: 'lead_in_played', replying: 'auto_move_played', revealing: 'auto_move_played', refuted: 'taken_back' } as const;
 
 function usePuzzle(board: Board) {
   const { id } = board;
@@ -211,14 +215,13 @@ function usePuzzle(board: Board) {
   const puzzle = session?.puzzle;
   const busy = board.show !== null || board.trial !== null;
   const phase = puzzle?.phase;
-  const wait = phase === 'intro' || phase === 'replying' || phase === 'revealing' ? PUZZLE_MS[phase] : null;
+  const goes = phase === 'intro' || phase === 'replying' || phase === 'revealing' || phase === 'refuted' ? phase : null;
   const ply = puzzle?.played.length;
   useEffect(() => {
-    if (wait === null || busy) return undefined;
-    const type = phase === 'intro' ? 'lead_in_played' : 'auto_move_played';
-    const timer = setTimeout(() => change((now) => actOnPuzzle(now, { type, now: Date.now() }), id), wait);
+    if (goes === null || busy) return undefined;
+    const timer = setTimeout(() => change((now) => actOnPuzzle(now, { type: PUZZLE_DOES[goes], now: Date.now() }), id), PUZZLE_MS[goes]);
     return () => clearTimeout(timer);
-  }, [wait, phase, ply, busy, id]);
+  }, [goes, ply, busy, id]);
 
   // What the coach offered was about the puzzle as it stood. "Why does it work?" would give the next one away.
   const stands = puzzle ? `${puzzle.puzzle.id} ${isFinished(puzzle)}` : null;
@@ -244,6 +247,27 @@ function usePuzzle(board: Board) {
     });
     change(attemptSaved, id);
   }, [attempt, id]);
+}
+
+const WEIGH_TICK_MS = 100;
+
+/** A move that is not the answer stands on the board until Stockfish has seen what it does. A good one may get its numbers after that. */
+function useWeighing(board: Board) {
+  const { id } = board;
+  const { lines } = useAppearance();
+  const weighs = isWeighing(board);
+  const unnumbered = isUnnumbered(board);
+  useEffect(() => {
+    if (!weighs && !unnumbered) return undefined;
+    let waited = 0;
+    const timer = setInterval(() => {
+      // Stockfish rests while nobody sees the page.
+      if (document.visibilityState === 'hidden') return;
+      waited += WEIGH_TICK_MS;
+      change((now) => (weighs ? weigh(now, engine.get(), lines, waited, Date.now()) : giveNumbers(now, engine.get(), lines)), id);
+    }, WEIGH_TICK_MS);
+    return () => clearInterval(timer);
+  }, [weighs, unnumbered, lines, id]);
 }
 
 /** A practice without an end gets its next puzzle while the last one is still looked at. */

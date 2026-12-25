@@ -59,6 +59,7 @@ const isSet = isWith<PuzzleSetSummary>({
   mine: isMaybe(isNumber),
   attempted: isNumber,
   solved_first_try: isNumber,
+  good: isMaybe(isNumber),
   first_fen: isMaybe(isFen),
   orientation: isMaybe(isColor),
   endless: isMaybe(isFlag),
@@ -126,12 +127,13 @@ export const isEventName = (name: string): boolean => CHECKS.has(name);
 /** Whether this is an event that the app knows, with all that belongs to it. */
 export const isChatEvent = (value: { readonly event: string; readonly data: unknown }): value is ChatEvent => CHECKS.get(value.event)?.(value.data) ?? false;
 
-const isWrongMoves = isListOf(isWith({ ...MOVE, fen: isText }));
+const isTried = isWith({ ...MOVE, fen: isText });
+const isWrongMoves = isListOf(isTried);
 const isState = isWith<BoardState>({
   mode: isText,
   event_id: isMaybe(isText),
   puzzle: isMaybe(
-    isWith<BoardPuzzle>({ set_id: isMaybe(isText), puzzle_id: isMaybe(isText), index: isNumber, status: isText, wrong_moves: isWrongMoves, hints: isNumber, revealed: isFlag, said: isMaybe(isListOf(isText)) }),
+    isWith<BoardPuzzle>({ set_id: isMaybe(isText), puzzle_id: isMaybe(isText), index: isNumber, status: isText, wrong_moves: isWrongMoves, hints: isNumber, revealed: isFlag, good_move: isMaybe(isTried), said: isMaybe(isListOf(isText)) }),
   ),
   game: isMaybe(isWith<BoardGame>({ game_id: isText, ply: isNumber })),
   // These only go to the server again, with the question they belong to.

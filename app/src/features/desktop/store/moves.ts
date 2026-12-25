@@ -1,5 +1,7 @@
 // What a move by the player means on the board it is made on. Pure. Nothing is ever locked: where a move is not an answer
 // to anything it is tried out over the board, and one press takes it back.
+import { isFinished } from '@/features/puzzle/puzzleMachine';
+
 import { drillTurn } from '../drill';
 import { tryMove } from './layers';
 import type { Board } from './model';
@@ -23,7 +25,7 @@ export function canMove(board: Board): boolean {
       if (subject.waits) return subject.waits.tried === null;
       const puzzle = subject.session?.puzzle;
       if (!puzzle) return false;
-      return puzzle.phase === 'solving' ? atEnd : puzzle.phase === 'solved' || puzzle.phase === 'failed' || puzzle.phase === 'skipped';
+      return puzzle.phase === 'solving' ? atEnd : isFinished(puzzle);
     }
     case 'lesson':
       return subject.branch !== null && (!subject.drill || (atEnd && drillTurn(subject.drill) !== 'opponent'));
@@ -46,7 +48,7 @@ export function move(board: Board, uci: string, now: number): Board {
   const atEnd = line.cursor === line.moves.length;
   if (isPlaying(board) && atEnd) return playMove(board, uci, now);
   if (waitingOf(board)) return waitingTry(board, uci);
-  if (sessionOf(board)?.puzzle?.phase === 'solving') return actOnPuzzle(board, { type: 'move', uci, now });
+  if (sessionOf(board)?.puzzle?.phase === 'solving') return actOnPuzzle(board, { type: 'move', uci, now, weigh: true });
   if (phaseOf(board) === 'asking') return walkTry(board, uci);
   if (isMyAiMove(board)) return aiMove(board, uci);
   if (subject.kind === 'note' && subject.answer && atEnd) return noteTry(board, uci);

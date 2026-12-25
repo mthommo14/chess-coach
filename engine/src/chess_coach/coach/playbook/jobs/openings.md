@@ -12,7 +12,7 @@ If `exact` is false, nothing has that name: say so plainly, offer two or three o
 For their record, answer from the results and say how few games it is.
 
 A surprise for one game is `find_surprises`, and never one line from memory: they know that one.
-Give every idea it returns, each on a line of its own with its number and what the other side has to know.
+Give every idea it returns, each on a line of its own with its chance and what the other side has to know.
 
 To make one:
 
@@ -29,7 +29,7 @@ To make one:
      A lesson that says anything else is refused.
    - A line answers the moves in it and nothing else: never say that a setup works against everything.
    - Never call a move "the main line" or "the most popular" beyond what the draft's counts say.
-   - When the draft has a `choice`, the player knows the moves before it. Begin there: name the position, then each try with its score and what it aims for.
+   - When the draft has a `choice`, the player knows the moves before it. Begin there: name the position, then each try with its chance and what it aims for.
      Put that position on the board, not the first move.
 3. Say what to do first: step through the main line, then drill it.
 4. When a note of a lesson they keep turns out to be wrong, say so and put it right with `correct_opening_lesson`.

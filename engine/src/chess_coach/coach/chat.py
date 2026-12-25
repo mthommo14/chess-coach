@@ -33,6 +33,7 @@ from chess_coach.coach import (
     again,
     board,
     direct,
+    drawn,
     first,
     jev,
     lines,
@@ -41,6 +42,7 @@ from chess_coach.coach import (
     openrouter,
     paid,
     recap,
+    stands,
     streams,
     tools,
     trace,
@@ -123,14 +125,15 @@ def _prompt(message: str, parsed: board.BoardState | None, session_id: str, reme
     `remembers` says whether Claude has its own record of the conversation."""
     # A model from OpenRouter has the whole conversation in the app's record already (`_by_itself`).
     parts = [] if openrouter.enabled() else [recap.missed(session_id, remembers)]
+    live = first.is_live(message) or _in_a_live_game(session_id)
     if parsed is not None:
         try:
-            parts.append(board.describe(parsed, session_id))
+            parts.append(board.describe(parsed, session_id, check=not live))
         except Exception as err:  # the message still goes through with the bare position
             log.warning("could not describe the board: %s", err)
             parts.append(f"[The Practice board: {parsed.screen.fen()} on screen, mode {parsed.mode}.]")
     try:
-        parts.append(typed.describe(message, session_id, check=not first.is_live(message)))
+        parts.append(typed.describe(message, session_id, check=not live))
     except Exception as err:
         log.warning("could not describe what was pasted: %s", err)
     if (rated := level.named(message)) and not level.is_kept(*rated):
@@ -150,6 +153,12 @@ def _ready(message: str, parsed: board.BoardState | None, session_id: str) -> di
             f for f in ready["first"]
             if not (live and f.tool in first.ON_THE_BOARD) and not _gives_away(f, parsed, session_id)
         ]  # fmt: skip
+        if openrouter.enabled() and parsed is not None and not live and not first.is_live(message):
+            ready["drawing"] = drawn.answer(message, parsed, session_id)
+            ready["only_drawn"] = bool(drawn.to_check(parsed)) and drawn.meant(message, parsed)
+            if first.only_stands(message, parsed, ready["first"]):
+                screen = ready["here"].screen
+                ready["here"] = stands.Here(screen, stands.told(screen, session_id))
         return ready
     except Exception:  # the coach has all the tools and can look by itself
         log.exception("could not tell what the question needs")
@@ -571,7 +580,7 @@ class ChatManager:
             await client.connect()
             prompt, ready, ran = await preparing
             if parsed is not None and (kept := board.unsolved_of(turn.session_id)):
-                tr.guard = unsolved.Guard(kept, message)
+                tr.guard = unsolved.Guard(kept, message, board.to_do_first(parsed))
             if turn.stopped.is_set():
                 return
             turn.client = client

@@ -250,15 +250,18 @@ def test_a_wrong_answer_that_misses_a_mate_hears_of_the_mate_first():
     """A mate in one was missed by taking a bishop, and the words were "Does nothing about 16.Bc4"."""
     fen = "r4Bk1/ppp2ppp/4b3/q7/5Qn1/8/PPP2PPP/2K1RB1R b - - 0 15"
     r = row(fen, "a8f8", 9999, -100, "Qxe1#")
-    assert commentary.runs_into([r, after(r, "Bc4 Bxc4")], 0) == ("That takes a bishop. There was checkmate.", 2)
+    assert commentary.runs_into([r, after(r, "Bc4 Bxc4")], 0) == (
+        "That takes a bishop. There was checkmate.", 2, "That takes a bishop. There was checkmate."
+    )  # fmt: skip
     worse = row("6k1/5ppp/8/8/8/8/1Q3PPP/R5K1 w - - 0 1", "b2g7", 9999, -300, "Ra8#")
-    said, plies = commentary.runs_into([worse, after(worse, "Kxg7 h3 h6")], 0)
+    said, plies, why = commentary.runs_into([worse, after(worse, "Kxg7 h3 h6")], 0)
     assert said.startswith("That takes a pawn. There was checkmate. Lets them win a queen for a pawn") and plies == 2
+    assert said == f"{why} Your win chance would be 25%."
     mates = row(fen, "a5e1", 9999, 10000, "Qxe1#")
     assert commentary.runs_into([mates], 0)[0] == "Checkmate."
     walks_in = row("r5k1/5ppp/8/8/8/8/1R3PPP/6K1 w - - 0 1", "b2b7", 0, -9999, "h3")
-    for by_number, said in ((True, "Allows mate in 1."), (False, "Allows mate in 1. Your win chance would be 0%.")):
-        assert commentary.runs_into([walks_in, after(walks_in, "Ra1#")], 0, by_number=by_number)[0] == said
+    for numbers, said in ((False, "Allows mate in 1."), (True, "Allows mate in 1. Your win chance would be 0%.")):
+        assert commentary.runs_into([walks_in, after(walks_in, "Ra1#")], 0, numbers=numbers)[0] == said
     assert words.ideas(["hangingPiece", "mate", "mateIn1", "oneMove"]) is None
     assert words.ideas(["hangingPiece", "mate", "backRankMate"]) == "a back-rank mate"
 
@@ -291,6 +294,117 @@ def test_the_best_move_says_what_it_would_have_done():
 def test_a_piece_that_falls_comes_with_the_reason(fen, uci, reply, said):
     r = row(fen, uci, 0, -400)
     assert commentary.runs_into([r, after(r, reply)], 0)[0].startswith(said)
+
+
+def runs_into(fen, uci, before, now, best, reply, lead=None, **more) -> commentary.RunsInto:
+    """What a wrong answer hears. `lead` is the other side's last move, played from `fen`."""
+    rows, board = [], chess.Board(fen)
+    if lead:
+        rows = [{"fen_before": fen, "uci": lead, "san": board.san_and_push(chess.Move.from_uci(lead))}]
+    r = row(board.fen(), uci, before, now, best) | more
+    return commentary.runs_into([*rows, r, after(r, reply)], len(rows))
+
+
+@pytest.mark.parametrize(
+    ("fen", "before", "now", "reply", "said"),
+    [
+        # A pawn goes too, and is not the reason: the knight that they took is still missing.
+        ("7k/5ppp/5n2/3Np3/8/8/5PPP/6K1 w - - 0 1", 0, -700, "Ng4 Kg8 Nxe5 Kf8", "Leaves you a knight down."),
+        # What is down is a pawn, and what was not taken back is a queen.
+        ("1n5k/5ppp/5q2/3N4/8/8/P4PPP/6K1 w - - 0 1", 200, -60, "Ne4 Nc6 Kf1", "Does not get your queen back."),
+        # They had one less before, so nothing is down.
+        ("7k/5ppp/5n2/3Np3/8/8/1n3PPP/6K1 w - - 0 1", 300, -20, "Ng4 Kg8 Kf1", "There was a piece to win."),
+    ],
+)  # fmt: skip
+def test_a_piece_that_is_not_taken_back_is_the_reason(fen, before, now, reply, said):
+    """12...Kh8 was told that it lets them win a pawn, at 89% to 9%: what it left was a knight."""
+    found = runs_into(fen, "h7h6", before, now, "gxf6 Kf1", reply, lead="d5f6")
+    assert found.why == said and found.comment.startswith(f"{said} Your win chance would be ")
+    unknown = chess.Board(fen)
+    unknown.push_uci("d5f6")  # a position alone does not tell that anything was taken
+    assert runs_into(unknown.fen(), "h7h6", before, now, "gxf6 Kf1", reply).why == "There was a piece to win."
+
+
+@pytest.mark.parametrize(
+    ("fen", "uci", "before", "now", "best", "reply", "said"),
+    [
+        # Two pieces can take the bishop, so to name it does not tell which move is the answer.
+        ("6k1/5pp1/8/3b4/8/2N5/5PPP/3R2K1 w - - 0 1", "h2h3", 500, 150, "Nxd5 Kf8 Kf1", "Bb7 Kf1 Kf8",
+         "Lets their bishop get away."),
+        ("6k1/5pp1/8/3b4/8/8/5PPP/3R2K1 w - - 0 1", "h2h3", 500, 0, "Rxd5 Kf8 Kf1", "Bb7 Kf1 Kf8",
+         "There was a piece to win."),
+        ("6k1/5pp1/8/p2b4/8/8/5PPP/R2R2K1 w - - 0 1", "a1a5", 700, 200, "Rxd5 Kf8 Kf1", "Bb7 Kf1 Kf8",
+         "There was more to win."),
+        # "There was a queen to win" would say which move it is.
+        ("6k1/8/1P6/8/8/8/6PP/6K1 w - - 0 1", "h2h3", 900, 0, "b7 Kf7 b8=Q Ke6", "Kf7 b7 Ke6 b8=Q", None),
+        # The bishop on d5 stays, and what it takes is a pawn: that is not worth ten.
+        ("r5k1/5pp1/8/3b4/8/1P6/5PPP/3R2K1 w - - 0 1", "d1e1", 500, -500, "Kf1 Kf8", "Bxb3 Kf1 Kf8", None),
+    ],
+)  # fmt: skip
+def test_what_the_right_move_would_have_won_is_a_reason_that_does_not_tell_it(fen, uci, before, now, best, reply, said):
+    assert runs_into(fen, uci, before, now, best, reply).why == said
+
+
+def test_the_right_move_can_give_a_pawn_up_and_the_wrong_one_still_loses_a_knight():
+    fen = "Qn2k1nr/p4ppp/4p3/1p6/2p5/1P6/3B1PPP/q2BK2R b Kk - 1 14"
+    found = runs_into(fen, "a7a6", 258, -826, "Qe5+ Be3 Nf6 O-O O-O bxc4 bxc4", "Qxb8+ Kd7 Qb7+ Kd8 O-O")
+    assert found.why == "Lets them take your knight on b8 for nothing with 15.Qxb8+."
+
+
+@pytest.mark.parametrize(("non_pawn", "why"), [
+    (6, "Lets them win a pawn, starting with 50.Kxd5: the king on c6 was guarding d5."), (40, None),
+])  # fmt: skip
+def test_a_pawn_is_the_reason_for_a_great_fall_where_there_are_few_pieces(non_pawn, why):
+    fen, best = "5b2/8/2k4p/p2p2p1/P2K2P1/4NP1P/8/8 b - - 6 49", "Bc5+ Kd3 Bxe3 Kxe3 Kc5 f4 d4+ Ke4"
+    assert runs_into(fen, "c6b6", 603, -452, best, "Kxd5 Kb7", non_pawn=non_pawn).why == why
+
+
+def test_a_queen_put_where_it_is_taken_is_named_though_the_line_never_comes_to_rest():
+    fen = "r4rk1/pp4bp/4q1p1/2p1p3/1P2Q3/P3P1PP/8/2KR1BR1 w - - 0 23"
+    best, reply = "Bc4 Qxc4+ Qxc4+ Kh8 Rd7 cxb4 Qxb4", "Rxf5 Bb5 cxb4 Rd2 Rc8+ Kd1"
+    assert runs_into(fen, "e4f5", 560, -1500, best, reply).why == (
+        "Lets them win a queen: the rook on f8 guarded f5."
+    )  # fmt: skip
+
+
+BISHOPS = "rn3Bk1/ppp4p/6p1/3pP1b1/3P2p1/2Pb4/P1P1N2P/R2K3R w - - 0 17"
+QUEENS = "1k5r/1q5P/1Q2p3/4Pp2/5n2/P1p5/2P3P1/2KR4 w - - 0 29"
+
+
+@pytest.mark.parametrize(("fen", "uci", "now", "best", "reply", "why"), [
+    # One piece that is attacked can be saved, so that does not take 80% to 37%.
+    (BISHOPS, "f8c5", -143, "cxd3 Kxf8 Rb1 b6 Rf1+ Ke7", "Be4 Rf1 Nc6 Ba3 Bh4 Rf4 Bf3", None),
+    (BISHOPS, "f8c5", 280, "cxd3 Kxf8 Rb1 b6 Rf1+ Ke7", "Be4 Rf1 Nc6 Ba3 Bh4 Rf4 Bf3",
+     "Does nothing about 17...Be4, which attacks the rook on h1."),
+    (QUEENS, "b6d6", -609, "Rd8+ Rxd8 Qxd8+ Ka7 Qa5+ Qa6 Qxa6+ Kxa6", "Ka8 Qb4 Qxb4 axb4 Rxh7 Rd8+ Kb7",
+     "Allows 29...Ka8, which threatens mate."),
+    ("r1b5/2R5/PP3k1p/KB1r1Pp1/3p4/6P1/7P/R7 b - - 2 48", "d5d8", -670, "Rxa6+ Kb4",
+     "b7 Bxb7 Rxb7 Kxf5 Rf1+ Ke5 Bd3 Rd5+ Kb4 Rxa6 Bxa6 d3 Bxd3 Rxd3 Rb5+ Kd4 Rb6",
+     "Does nothing about 49.b7, which attacks the rook on a8 and the bishop on c8."),
+    # The queen that threatens mate is taken by the pawn on c2.
+    (QUEENS, "b6b3", -650,
+     "Rd8+ Rxd8 Qxd8+ Ka7 Qa5+ Qa6 Qxa6+ Kxa6", "Qxb3 cxb3 Rxh7 Rd8+ Kc7 Ra8 Kb7", None),
+])  # fmt: skip
+def test_what_a_move_allows_is_the_reason_for_a_great_fall_only_when_it_is_serious(fen, uci, now, best, reply, why):
+    assert runs_into(fen, uci, 375, now, best, reply).why == why
+
+
+def test_a_pawn_about_to_queen_is_the_reason_when_it_is_taken():
+    """That it could queen is not told, and that it is gone is."""
+    fen, best = "8/4PR1p/8/1pk1r3/1p6/7P/P7/6K1 w - - 1 48", "Rf5 Rxf5 e8=Q Rd5 Qe7+ Kb6 Qxb4 Kc6"
+    found = runs_into(fen, "f7f8", 572, -338, best, "Rxe7 Kf1 Kc4 Rf5 Ra7 Rf2 Ra3", non_pawn=10)
+    assert found.why == "Lets them win a pawn, starting with 48...Rxe7: the rook on f7 was guarding e7."
+    assert runs_into(fen, "a2a4", 572, -511, best, "Kc4 Rf4+ Kc3 Rf3+ Kc2", non_pawn=10).why is None
+
+
+@pytest.mark.parametrize(("before", "now", "said"), [
+    (100, 40, "Loses nothing at once, but it is not strong enough. Your win chance would be 54%."),
+    (40, -400, "Leaves you much worse off. Your win chance would be 19%."),
+])  # fmt: skip
+def test_nothing_is_said_to_be_lost_only_where_little_is(before, now, said):
+    """The words were "Loses nothing at once, but it is not strong enough" for a move that took 61% to 10%."""
+    fen = "r5k1/5pp1/8/3b4/8/1P6/5PPP/3R2K1 w - - 0 1"
+    assert runs_into(fen, "h2h3", before, now, "Kf1 Kf8", "Kf8 Kf1") == (said, 2, None)
 
 
 ROOK_FOR_BISHOP = "r1bq1rk1/p1ppbpp1/2p2n1p/6B1/3Q4/2P2N2/PP3PPP/RN2R1K1 w - - 0 11"
@@ -381,9 +495,18 @@ def test_a_piece_given_for_less_and_rightly_gets_a_word():
     assert not declined["comment"].startswith("Gives")
 
 
+def test_a_chance_is_told_as_the_bar_shows_it():
+    """100 is a mate and nothing else, and a game begins at 50 and 50 whatever Stockfish thinks of the first move."""
+    thrown = row(HANGS, "c3e4", 1500, -1500, "Nxd5 Kd7 Kd2")
+    said = say(thrown, None, after(thrown, "dxe4 Kd2 Ke7"))["comment"]
+    assert said.endswith("Your win chance went from 99% to 1%.")
+    first = row(chess.STARTING_FEN, "g2g4", 26, -120, "e4")
+    assert say(first, None, after(first, "d5"))["comment"].endswith("Your win chance went from 50% to 39%.")
+
+
 def test_somebody_new_reads_no_number():
     slip = row(HANGS, "c3e4", 300, -300, "Nxd5 Kd7 Kd2")
-    said = commentary.runs_into([slip, after(slip, "dxe4 Kd2 Ke7")], 0, by_number=None)[0]
+    said = commentary.runs_into([slip, after(slip, "dxe4 Kd2 Ke7")], 0, numbers=False)[0]
     assert said == "Lets them win a knight: the pawn on d5 guarded e4."
 
 

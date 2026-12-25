@@ -13,7 +13,7 @@ import { inviteSecret } from '@/features/signin/signInText';
 import { fields, list } from '@/lib/check';
 
 import { KEY as LOOK, parseAppearance, wornColor } from '../appearance';
-import { holdOf, planAlone, planOf, type Lying, type Plan, type Thing } from '../geometry';
+import { holdOf, planAlone, planOf, SMALL, type Lying, type Plan, type Thing } from '../geometry';
 import { KEY as TABLE, parseMoved } from '../shell/table/kept';
 import { makeMover } from '../shell/table/mover';
 import { sideOf } from '../shell/table/moving';
@@ -131,7 +131,7 @@ function size(stage: Element, side: number) {
 }
 
 /** Puts a position on a drawn board, with pieces and marks like those that stand on it. */
-function put(stage: Element, { fen, turned, last, check, weighed }: BoardNote) {
+function put(stage: Element, { fen, turned, last, check }: BoardNote) {
   const side = turned ? 'black' : 'white';
   const at = (node: Element, square: string) => {
     const { col, row } = squareToCell(square, side);
@@ -169,7 +169,19 @@ function put(stage: Element, { fen, turned, last, check, weighed }: BoardNote) {
   if (fen) for (const square of last ?? []) mark('last', square);
   if (fen && check) mark('check', check);
   if (turned) for (const row of stage.querySelectorAll('.ranks, .files')) row.append(...[...row.children].reverse());
-  stage.querySelector('.edge')!.classList.toggle('weighed', weighed);
+}
+
+/** Has the bar of the chances where it is in this plan, or only the switch of an engine that is off. What they are nobody knows yet. */
+function weigh(stage: Element, { turned }: BoardNote, { bar, size: side }: Plan) {
+  const [chances, shares, engine] = ['.chances', '.shares', '.engine'].map((what) => stage.querySelector<HTMLElement>(what)!) as [HTMLElement, HTMLElement, HTMLElement];
+  stage.querySelector<HTMLElement>('.on-stage')!.dataset.bar = bar!;
+  for (const one of [chances, shares]) one.classList.toggle('across', bar === 'front');
+  shares.dataset.near = turned ? 'black' : 'white';
+  if (!looks().engine) {
+    engine.setAttribute('aria-checked', 'false');
+    shares.parentElement!.remove();
+  }
+  if (side < SMALL) engine.remove();
 }
 
 const FILE = /^\/pieces\/([a-z]+)\/([wb][PNBRQK])\.svg$/;
@@ -238,10 +250,12 @@ function drawApp({ lying, board, beside, table, color, view }: Note): HTMLElemen
     const second = main.cloneNode(true) as HTMLElement;
     second.dataset.thing = 'beside';
     put(second, beside);
+    weigh(second, beside, plan);
     size(second, plan.size);
     main.after(second);
   }
   put(main, board);
+  weigh(main, board, plan);
   size(main, plan.size);
   dress(app, looks().pieces);
   const leaf = app.querySelector<HTMLElement>('[data-thing="leaf"]')!;
@@ -261,7 +275,7 @@ function drawApp({ lying, board, beside, table, color, view }: Note): HTMLElemen
 /** A page of the library that the app has not been at: the sheet of it, and a board that nobody can say anything about yet. */
 function drawPage(view: string, color: ThreadColor): HTMLElement | null {
   const table = holdOf(viewportNow()) === 'table';
-  const empty: BoardNote = { fen: null, turned: false, last: null, check: null, weighed: false };
+  const empty: BoardNote = { fen: null, turned: false, last: null, check: null };
   return drawApp({ path: '', thread: '', sum: '', color, table, view, lying: { page: table ? 'board' : 'none', names: false, two: null }, board: empty, beside: null, picture: null });
 }
 
@@ -274,7 +288,7 @@ function drawAlone(kind: 'first' | 'signIn'): HTMLElement | null {
   if (kind === 'signIn') {
     const openings = told('openings') as readonly { readonly name: string; readonly fen: string; readonly last: readonly [string, string] }[];
     const { name, fen, last } = openings[dayOf(new Date()) % openings.length]!;
-    put(stage, { fen, last, turned: false, check: null, weighed: false });
+    put(stage, { fen, last, turned: false, check: null });
     app.querySelector('.under-it')!.textContent = name;
   }
   size(stage, plan.size);

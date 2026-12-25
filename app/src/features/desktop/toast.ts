@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react';
 export interface Toast {
   readonly id: number;
   readonly text: string;
+  /** The same in a few words, for one that speaks of what is no longer on the board: what is there now needs its buttons. */
+  readonly short: string | null;
   readonly tone: 'plain' | 'error';
   readonly action: { readonly label: string; readonly run: () => void } | null;
   /** The thread that it is about, for one that says nothing in any other: "You gave up. Undo" belongs to that game. */
@@ -27,8 +29,8 @@ function set(next: Toast | null) {
 }
 
 /** A newer one replaces it. */
-export function showToast(text: string, { tone = 'plain', action = null, of = null }: Partial<Pick<Toast, 'tone' | 'action' | 'of'>> = {}) {
-  set({ id: ++nextId, text, tone, action, of });
+export function showToast(text: string, { short = null, tone = 'plain', action = null, of = null }: Partial<Pick<Toast, 'short' | 'tone' | 'action' | 'of'>> = {}) {
+  set({ id: ++nextId, text, short, tone, action, of });
   letToastGo();
 }
 

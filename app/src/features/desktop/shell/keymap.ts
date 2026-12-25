@@ -19,6 +19,8 @@ export type KeyAct =
   | 'type'
   | 'write'
   | 'turn'
+  /** The engine, on and off. */
+  | 'engine'
   | 'leave'
   | 'undo'
   | 'blur'
@@ -52,7 +54,7 @@ export interface Where {
   readonly empty: boolean;
   /** The focus is on something that Enter and Space press or use. */
   readonly onButton: boolean;
-  /** The focus is on nothing, or on a square that had no use for the key. */
+  /** The focus is on nothing, or on a square or a move that had no use for the key. */
   readonly onNothing: boolean;
   /** Something plays, or was playing and can go on. */
   readonly plays: boolean;
@@ -73,6 +75,7 @@ const PLAIN: Readonly<Record<string, KeyAct>> = {
   '?': 'keys',
   a: 'type',
   f: 'turn',
+  v: 'engine',
   t: 'talk',
   m: 'score',
   s: 'home',

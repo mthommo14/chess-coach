@@ -11,7 +11,7 @@ from collections.abc import Sequence
 import chess
 
 from chess_coach import events, exchange
-from chess_coach.coach import facts
+from chess_coach.coach import facts, stands
 from chess_coach.coach.facts import look_for
 from chess_coach.coach.first import CLUE, LINE, in_trouble
 
@@ -45,7 +45,9 @@ _THEY_CAN = re.compile(
 )  # fmt: skip
 # Asks for something to be made, which is not answered with what the player gets wrong.
 _MAKE = re.compile(r"\bpuzzles?\b|\ba set\b|\b(?:make|give|build|set) me\b|\btrain me\b", re.I)
-_VERSUS = re.compile(r"\bbetter than\b|\bworse than\b|\bor\b|\bversus\b|\bvs\b|\bcompare", re.I)
+_VERSUS = re.compile(
+    r"\bbetter than\b|\bworse than\b|\bor\b|\bversus\b|\bvs\b|\bcompare|\bwhich (?:\w+ ){0,3}(?:better|best)\b", re.I
+)
 _LOOKED_FOR = re.compile(
     r"\blook(?:ed|ing)? for\b|\bshould i have seen\b|\bhow (?:could|should) i have (?:seen|spotted|known)\b"
     r"|\bhow (?:was|am) i (?:meant|supposed) to (?:see|spot|know|find)\b",
@@ -66,13 +68,9 @@ _WANTS_MORE = re.compile(
     r"|\bhow (?:do|can|would|does|should) i\b|\bstop\b|\bresign\b|\boffer\b|\bgames\b|\bkeep\b", re.I
 )  # fmt: skip
 _TWO = re.compile(r"\b(?:better|worse) than\b|\bor\b|\bcompare", re.I)
-_STOOD = re.compile(r"\b(?:It|You|They|White|Black) (?:was|were) [^.]*(?:\.\d[^.]*)* before it; now ")
 
 _WORST = re.compile(r"\b(?:worst|mistakes?|wrong|cost|bad)\b", re.I)
 _BACK = re.compile(r"\b(?:take|capture|win) (?:it |that )?back\b|\brecapture\b", re.I)
-_WHO = re.compile(
-    r"\bwho(?:'?s| is)? (?:\w+ )?(?:better|winning|ahead)\b|\bam i (?:\w+ )?(?:better|winning|losing|worse)\b", re.I
-)
 _LEFT = re.compile(
     r"\bwho has more\b|\bwhat'?s left\b|\bwhat (?:do|have) (?:i|they|we) (?:have|got) left\b|\bwho is up\b", re.I
 )
@@ -84,11 +82,14 @@ _BEST = re.compile(
 )
 
 
-def answer(question: str, fresh: list[dict], earlier: Sequence[dict] = (), opening: str = "") -> str | None:
+def answer(
+    question: str, fresh: list[dict], earlier: Sequence[dict] = (), opening: str = "", here: stands.Here | None = None
+) -> str | None:
     """The whole answer in ready words, or None when the question is one for the model.
 
     `fresh` are the moves explained for this question, `earlier` those explained before it, and `opening` is how a
-    played-on game went or a clue to the puzzle on the board (`first.opening`)."""
+    played-on game went, what the app said of the move that ended the puzzle on the board, or a clue to it (`first.py`).
+    `here` is the position they see, where that is known: an earlier move says nothing of how another one stands."""
     if in_trouble(question):
         return CARE
     question = LINE.sub(" ", question)
@@ -106,6 +107,8 @@ def answer(question: str, fresh: list[dict], earlier: Sequence[dict] = (), openi
             return _versus(question, other, wrong)
         fresh = [wrong]  # the better move is on the board, and the answer about the wrong one names it
     told = fresh[-1] if fresh else earlier[-1] if earlier else None
+    if here and not fresh and stands.asked(question) and not (told and stands.was_told(told, here.screen, question)):
+        return here.stands or None
     if told is None:
         return None
     if _BACK.search(question):
@@ -135,7 +138,7 @@ def verdict(question: str, fresh: Sequence[dict], earlier: Sequence[dict] = ()) 
     check = told.get("next_time") or ""
     check = f" {check}" if check and check not in _checks_told(earlier) else ""
     if not _WENT_WRONG.search(question) and _SHALL_I.search(question):
-        return f"No. {_STOOD.sub('Then ', told['answer']).replace(' was better: ', ' is better: ')}{check}"
+        return f"No. {facts.not_yet(told['answer'])}{check}"
     return told["answer"] + check if _WENT_WRONG.search(question) or "??" in question else None
 
 
@@ -240,7 +243,7 @@ def _how_to_see_it(question: str, told: dict) -> str | None:
 
 def _field(question: str, told: dict) -> str | None:
     """A question about the move just explained, answered by the field that holds it."""
-    if _WHO.search(question):
+    if stands.asked(question):
         who = told["who_is_better"]
         if told["label"] == "Best":
             return who  # the best move changes nothing about it, and they may not have asked about one
@@ -367,22 +370,36 @@ def _is_better(other: dict, wrong: dict) -> bool:
     return wrong["position"] == other["position"] and isinstance(better, dict) and better["move"] == other["move"]
 
 
+_HAS = re.compile(r"(?:(?:You|They) have|It is) (?:\d+%|mate in \d+)(?: for \w+)?")
+
+
+def _leaves(asked: dict, other: dict) -> str:
+    """`You have 54% after 6.d4, and 41% after 6.Bxc6.` for somebody who is told numbers, and "" for everybody else."""
+    a, b = (_HAS.match(told["who_is_better"]) for told in (asked, other))
+    if a is None or b is None:
+        return ""
+    then = b[0].removeprefix("You have ") if a[0][:8] == b[0][:8] == "You have" else f"{b[0][0].lower()}{b[0][1:]}"
+    return f"{a[0]} after {asked['move']}, and {then} after {other['move']}."
+
+
 def _versus(question: str, asked: dict, other: dict) -> str | None:
     if not _VERSUS.search(question) or asked["position"] != other["position"]:
         return None
     a, b = asked["win_chance_after"], other["win_chance_after"]
+    # The numbers told after it are the player's own, and a better move of the other side leaves them less.
+    whom = " for them" if "opponent" in asked["by"] else ""
     if abs(a - b) < 3:
         out = ["There is little between them."]
     elif re.search(r"\bbetter than\b", question, re.I):
-        out = [f"Yes, {asked['move']} is better." if a > b else f"No, {asked['move']} is worse."]
+        out = [f"Yes, {asked['move']} is better{whom}." if a > b else f"No, {asked['move']} is worse{whom}."]
     else:
-        out = [f"{(asked if a > b else other)['move']} is better."]
-    out += [asked["in_short"], other["in_short"]]
+        out = [f"{(asked if a > b else other)['move']} is better{whom}."]
+    out += [_leaves(asked, other), asked["in_short"], other["in_short"]]
     better = [b for b in (asked.get("better"), other.get("better")) if isinstance(b, dict)]
     best = next((b for b in better if b["why"]), better[0] if better else None)
     if best and best["move"] not in (asked["move"], other["move"]):
-        out.append(best["in_short"].replace(" was better:", " was better than both:", 1))
-    return " ".join(out)
+        out.append(best["in_short"].replace(" was better:", f" was better{whom} than both:", 1))
+    return " ".join(part for part in out if part)
 
 
 def _played_on(question: str, fresh: list[dict], opening: str) -> str:
@@ -390,7 +407,11 @@ def _played_on(question: str, fresh: list[dict], opening: str) -> str:
     if not fresh:
         opening = opening.removeprefix("You did well: ") if _WORST.search(question) else opening
         return f"{opening[0].upper()}{opening[1:]}{' There was nothing you had to spot.' if looked else ''}"
-    told = fresh[-1]
-    said = re.sub(rf"^{re.escape(told['move'])} is an? \w+\. ", "", told["answer"])  # that it was bad is said
+    told, *best = fresh
+    if best and best[0]["move"] == told["move"]:
+        return opening  # Stockfish finds nothing better this time, and that would only confuse
+    said = re.sub(rf"^{re.escape(told['move'])} is (?:an? \w+|fine)\. ", "", told["answer"])  # how good it was is said
     said = re.sub(rf"^{re.escape(told['move'])} ", "It ", said)
+    if best and best[0]["move"] not in said:
+        said += f" {told['better']['in_short']}"
     return f"{opening} {said} {look_for(told)}" if looked else f"{opening} {said}"

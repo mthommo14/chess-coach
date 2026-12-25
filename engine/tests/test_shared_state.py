@@ -21,6 +21,7 @@ def _use_everything() -> dict:
     state.record_attempt("lichess:a", "solved", True, 0, 1, 900, made["id"])
     for _ in range(2):
         state.record_attempt("lichess:a", "solved", True, 0, 0, 900, None, "att_1")
+    state.record_attempt("lichess:a", "good", False, 1, 0, 900, None)
     for _ in range(3):
         state.add_puzzle_mistake(made["id"], "lichess:a")
     state.save_chat_session("s1", None)
@@ -53,6 +54,7 @@ def _use_everything() -> dict:
         "set": state.get_set_summary(made["id"]), "sets": state.list_sets(), "items": state.get_set_items(made["id"]),
         "attempts": state.attempts(), "mistakes": state.puzzle_mistakes(made["id"], "lichess:a"),
         "tried": sorted(state.attempted_ids()), "solved": sorted(state.solved_ids()),
+        "days": len({at[:10] for at in state.active_at()}),
         "chat": state.get_chat_session("s1"), "messages": state.chat_messages("s1"),
         "event": state.get_board_event("b1"),
         "lessons": state.list_lessons(), "lesson": state.get_lesson("les_1"), "drills": state.lesson_drills(),
@@ -63,7 +65,7 @@ def _use_everything() -> dict:
         "walk": state.get_walk(lesson_on_the_board), "walks": state.list_walks(5), "counts": state.counts(),
     }  # fmt: skip
     assert same["id"] == job["id"]
-    assert (len(found["attempts"]), len(found["drills"])) == (4, 3)
+    assert (len(found["attempts"]), len(found["drills"])) == (5, 3)
     return _plain(found)
 
 

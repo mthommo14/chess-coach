@@ -3,7 +3,8 @@ import type { GameReview } from '@/api/types';
 
 import { gradeOf, worthMarking, type Grade } from '../reviewModel';
 import { START_FEN, type Board, type Line } from '../store/model';
-import { brilliantAt } from '../store/subjects';
+import { isGame, owesMove } from '../store/play';
+import { brilliantAt, goodMoveAt } from '../store/subjects';
 import { chaptersOf } from './slots';
 
 export interface Ply {
@@ -27,8 +28,8 @@ export function pliesOf(line: Pick<Line, 'start' | 'moves'>, gradeAt: (index: nu
   });
 }
 
-/** What is known about how good each move of the line on show was. */
-export function gradesFor(board: Board, review: GameReview | null, labels: readonly (Grade | null)[] = []): (index: number) => Grade | null {
+/** What is known about how good each move of the line on show was. A good move of a puzzle that is not its answer has no grade. */
+export function gradesFor(board: Board, review: GameReview | null, labels: readonly (Grade | null)[] = []): (index: number) => Grade | 'good-move' | null {
   const { subject, trial, show } = board;
   if (show) return () => null;
   if (trial) return (index) => (index === trial.lead && trial.judged ? gradeOf(trial.judged) : null);
@@ -39,8 +40,11 @@ export function gradesFor(board: Board, review: GameReview | null, labels: reado
     };
   }
   const brilliant = brilliantAt(board);
-  return (index) => (index + 1 === brilliant ? 'brilliant' : (labels[index] ?? null));
+  const good = goodMoveAt(board);
+  return (index) => (index + 1 === brilliant ? 'brilliant' : index + 1 === good ? 'good-move' : (labels[index] ?? null));
 }
+
+const ON_ITS_WAY = 'The first move is on its way.';
 
 /** Before anything has happened the line can be a sentence. It never says what is not so, and nothing while the moves are on their way. */
 export function sentenceFor(board: Board): string | null {
@@ -50,9 +54,9 @@ export function sentenceFor(board: Board): string | null {
   if (board.caption) return board.caption.under;
   switch (subject.kind) {
     case 'play':
-      return 'Go on, move something. The board is always yours.';
+      return isGame(board) && owesMove(board) ? ON_ITS_WAY : 'Go on, move something. The board is always yours.';
     case 'ai':
-      return subject.status === 'playing' ? 'The first move is on its way.' : null;
+      return subject.status === 'playing' ? ON_ITS_WAY : null;
     case 'game':
       // From another position than the first it is a picture of the game, and its moves are on their way.
       return subject.ready && board.line.start === START_FEN ? 'This game has no moves.' : null;

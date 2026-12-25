@@ -105,7 +105,8 @@ function useTurning(board: Board) {
 /** What was sent last of each game, so that nothing is sent twice. */
 const sent = new Map<string, string>();
 
-function keep(board: Board | null) {
+/** The server gets the game on a board, as far as it was played. */
+export function keep(board: Board | null) {
   const game = board && playedGame(board);
   if (!game) return;
   const [id, words] = [gameId(board), JSON.stringify(game)];

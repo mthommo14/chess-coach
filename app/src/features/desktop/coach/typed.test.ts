@@ -1,5 +1,12 @@
-import { freeBoard, START_FEN } from '../store/model';
+import type { Puzzle, PuzzleSet } from '@/api/types';
+import { sessionAt } from '@/features/puzzle/session';
+import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
+
+import { step } from '../store/line';
+import { freeBoard, START_FEN, type Board } from '../store/model';
+import { move } from '../store/moves';
 import { engineMove, playFen, playMove, positionBoard } from '../store/play';
+import { actOnPuzzle, setBoard, withPuzzle } from '../store/subjects';
 import type { Offer } from './offers';
 import { isAboutShown, moveTyped, offerTyped, playTyped, typedMove, whyNotTyped } from './typed';
 
@@ -70,6 +77,43 @@ test('while Stockfish is to move, a typed move waits for it', () => {
   expect(whyNotTyped(board, 'd4')).toBe('It is Stockfish’s move. Type yours once it has moved.');
   // On a board without a game it may well be a question.
   expect(whyNotTyped(freeBoard('b'), 'e5')).toBeNull();
+});
+
+/** A puzzle for White, with the move that led to it, before it is asked. */
+const puzzle = (): Board => {
+  const one = {
+    id: 'a', kind: 'tactic', orientation: 'white', themes: [], acceptable: [], explanation: '',
+    fen: '6k1/5ppp/8/8/8/P7/5PPP/3R2K1 w - - 0 2',
+    lead_in: { uci: 'h8g8', san: 'Kg8' },
+    fen_before_lead_in: '7k/5ppp/8/8/8/P7/5PPP/3R2K1 b - - 0 1',
+    solution: [{ uci: 'd1d8', san: 'Rd8#' }],
+  } as unknown as Puzzle;
+  return withPuzzle(setBoard('b', 's'), sessionAt({ set: { id: 's', puzzles: [one] } as unknown as PuzzleSet, progress: EMPTY_PROGRESS }, 0, 0));
+};
+
+test('on an earlier position of a puzzle a typed move is not swallowed: it is said where the puzzle waits', () => {
+  const asked = actOnPuzzle(puzzle(), { type: 'lead_in_played', now: 1 });
+  expect(playTyped(asked, 'Ra1')).toBe('d1a1');
+  const earlier = step(asked, -1);
+  expect(earlier.line.cursor).toBe(asked.line.cursor - 1);
+  // What can be played there and what cannot get the same answer, and neither goes to the coach as a question.
+  for (const text of ['Kg8', 'Rd8', 'O-O']) {
+    expect(playTyped(earlier, text)).toBeNull();
+    expect(typedMove(earlier, text)).toBeNull();
+    expect(whyNotTyped(earlier, text)).toBe('This is an earlier move. Go back to the puzzle to play.');
+  }
+  expect(whyNotTyped(earlier, 'why Kg8?')).toBeNull();
+  expect(playTyped(step(earlier, 1), 'Ra1')).toBe('d1a1');
+});
+
+test('while a try is weighed, or the player chooses how to go on, a typed move waits', () => {
+  expect(whyNotTyped(puzzle(), 'Ra1')).toBe('It is not your move yet. Type it in a moment.');
+  const weighed = move(actOnPuzzle(puzzle(), { type: 'lead_in_played', now: 1 }), 'd1a1', 2);
+  expect(playTyped(weighed, 'Kf8')).toBeNull();
+  expect(whyNotTyped(weighed, 'Kf8')).toBe('It is not your move yet. Type it in a moment.');
+  const choosing = actOnPuzzle(weighed, { type: 'weighed', chances: { before: 50, best: 90, after: 60 }, now: 3 });
+  expect(playTyped(choosing, 'Kf8')).toBeNull();
+  expect(whyNotTyped(choosing, 'Kf8')).toBe('Choose first how to go on.');
 });
 
 test('words, questions and moves that cannot be played are none', () => {

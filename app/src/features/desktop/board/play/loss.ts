@@ -9,7 +9,7 @@ import { useAppearance } from '../../appearance';
 import type { Offer, Offers } from '../../coach/offers';
 import { analysisOf, engine, type EngineState } from '../../engine/engine';
 import type { Board } from '../../store/model';
-import { isAgainst, playEnding } from '../../store/play';
+import { isAgainst, leadOf, playEnding } from '../../store/play';
 import { PIECE_NAMES, riskOf } from './risk';
 
 export interface Loss {
@@ -24,14 +24,14 @@ export interface Loss {
 
 /**
  * The piece that the last move of Stockfish took and that the player's move before had left there. Never by the clock,
- * where there is no time for it, and not when they were warned and left it.
+ * where there is no time for it, and not when they were warned and left it, or when it was the good move of a puzzle.
  */
 export function lossOf(board: Board): Loss | null {
   const { subject, line, trial, show } = board;
   const { moves, start, cursor } = line;
   const [mine, answer] = [moves.at(-2), moves.at(-1)];
   if (subject.kind !== 'play' || !isAgainst(board) || subject.clock || trial || show || cursor < moves.length) return null;
-  if (mine?.by !== 'me' || answer?.by !== 'engine' || subject.warned === moves.length - 1) return null;
+  if (mine?.by !== 'me' || answer?.by !== 'engine' || moves.length - 1 === leadOf(board) || subject.warned === moves.length - 1) return null;
   const square = answer.uci.slice(2, 4);
   const taken = new Chess(mine.fen).get(square as Square);
   if (!taken || taken.type === 'p' || playEnding(board) !== null) return null;

@@ -12,7 +12,7 @@ import { count, fields, known, list, oneOf, text } from '@/lib/check';
 import type { Drill } from '../drill';
 import { makeShow } from './layers';
 import { lineFrom } from './line';
-import type { Drawn, Line, Marks, PuzzlesSubject, Show, Subject, Trial } from './model';
+import type { Drawn, Line, Marks, PuzzlesSubject, Show, Stroke, Subject, Trial } from './model';
 
 export const COLORS: readonly Color[] = ['white', 'black'];
 export const OUTCOMES: readonly GameOutcome[] = ['won', 'lost', 'drew'];
@@ -103,8 +103,11 @@ export function readMarks(value: unknown): Marks | null {
 export function readDrawn(value: unknown): Drawn | null {
   const stored = fields(value);
   const fen = text(stored.fen);
-  const strokes = readArrows(stored.strokes);
-  return fen === null || strokes.length === 0 ? null : { fen, strokes };
+  const strokes = list(stored.strokes).flatMap((one) => {
+    const { go } = fields(one);
+    return readArrows([one]).map((stroke): Stroke => (typeof go === 'number' ? { ...stroke, go } : stroke));
+  });
+  return fen === null || strokes.length === 0 ? null : { fen, strokes, ...(stored.asked === true ? { asked: true } : {}) };
 }
 
 export function readDrill(value: unknown): Drill | null {
@@ -121,6 +124,9 @@ export function readDrill(value: unknown): Drill | null {
   };
 }
 
+/** What a puzzle does not say that was kept before a good move was enough in one. */
+const NO_GOOD_MOVE = { good: false, other: null } as const;
+
 /** Where the player was in a set, whose puzzles are fetched again. */
 export function readResume(value: unknown): PuzzlesSubject['resume'] {
   const stored = fields(value);
@@ -130,7 +136,7 @@ export function readResume(value: unknown): PuzzlesSubject['resume'] {
   const pending = fields(stored.pending);
   return {
     index: Math.max(0, stored.index),
-    puzzle: whole ? (stored.puzzle as NonNullable<PuzzlesSubject['resume']>['puzzle']) : null,
+    puzzle: whole ? { ...NO_GOOD_MOVE, ...(stored.puzzle as NonNullable<NonNullable<PuzzlesSubject['resume']>['puzzle']>) } : null,
     pending: text(pending.puzzle_id) && text(pending.result) ? (stored.pending as AttemptRequest) : null,
   };
 }

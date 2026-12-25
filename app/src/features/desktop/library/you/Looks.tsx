@@ -1,5 +1,5 @@
 // How the app looks and how the coach behaves. Every choice shows on the board beside it at once.
-import { evaluationFor, PIECE_SETS, setAppearance, TABLES, useAppearance, wornColor, type PieceSet, type Table } from '../../appearance';
+import { PIECE_SETS, setAppearance, TABLES, useAppearance, wornColor, type PieceSet, type Table } from '../../appearance';
 import { PieceImage } from '../../board/pieces';
 import { usePlayer } from '../../drive/data';
 import { upperFirst } from '../../format';
@@ -83,14 +83,7 @@ export function Looks() {
         </div>
       </Section>
       <Section title="On the page">
-        <Setting title="Evaluation" about="What Stockfish thinks, on the board's edge">
-          <Segment
-            label="Evaluation"
-            value={evaluationFor(look, level)}
-            options={[{ value: 'numbers', label: 'Numbers' }, { value: 'words', label: 'Words' }, { value: 'off', label: 'Off' }]}
-            onChange={(evaluation) => setAppearance({ evaluation })}
-          />
-        </Setting>
+
         <Setting title="Moves" about="Little pieces, or letters">
           <Segment
             label="Moves"
@@ -123,6 +116,9 @@ export function Looks() {
         </Setting>
       </Section>
       <Section title="Engine">
+        <Setting title="Chance to win" about="Of each side, beside the board">
+          <Toggle label="Engine" on={look.engine} onChange={(engine) => setAppearance({ engine })} />
+        </Setting>
         <Setting title="Lines shown">
           <Segment label="Lines shown" value={look.lines} options={([1, 2, 3] as const).map((value) => ({ value, label: value }))} onChange={(lines) => setAppearance({ lines })} />
         </Setting>
