@@ -1,5 +1,6 @@
 import type { AiGame, GameReview, Job, Lesson, LessonLine, Note, PuzzleSet, ReviewMove, Strength, Walk, WrongMoveAnswer } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
+import { createPuzzleState } from '@/features/puzzle/puzzleMachine';
 import { sessionAt } from '@/features/puzzle/session';
 import type { LocalResult } from '@/features/puzzle/setProgress';
 
@@ -7,7 +8,7 @@ import { startDrill } from '../drill';
 import { lineFrom } from '../store/line';
 import { freeBoard, newBoard, START_FEN, type GameSubject, type Subject } from '../store/model';
 import { gameForTwo, gameFrom, positionBoard, resign } from '../store/play';
-import { actOnPuzzle, playOn, sessionOf } from '../store/subjects';
+import { actOnPuzzle, playOn, sessionOf, withPuzzle } from '../store/subjects';
 import { whereOf } from './messages';
 import { readMoves } from './moves';
 import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
@@ -161,13 +162,40 @@ describe('puzzles', () => {
 
   test('a good move says what it did for as long as it is asked how to go on, and does not tell the better one', () => {
     const good = other(71);
-    expect(standsOf(good, NOTHING)).toMatchObject({ parts: ["Good move: 71%, up from 52% before Black's last move. There is a better one."] });
+    expect(standsOf(good, NOTHING)).toMatchObject({ parts: ['Good move: you keep 71%. The best one keeps 80%.'] });
     // What is asked about the position it led to stands after it.
     expect(standsOf(good, NOTHING)!.ended).toBe(sessionOf(good)!.puzzle!.fen);
     expect(standsOf(actOnPuzzle(good, { type: 'better' }), NOTHING)).toBeNull();
     const kept = actOnPuzzle(good, { type: 'keep', now: 3 });
     expect(standsOf(kept, NOTHING)).toBeNull();
-    expect(words(toldOf(kept, NOTHING)).at(-1)).toBe("Good move: 71%, up from 52% before Black's last move. There was a better one.");
+    expect(words(toldOf(kept, NOTHING)).at(-1)).toBe('Good move: you kept 71%. The best one would have kept 80%.');
+  });
+
+  test('somebody who is new to chess gets no number for a try, as from the server', () => {
+    const fresh: Known = { ...NOTHING, level: 'new' };
+    const miss = { uci: 'd2d4', san: 'd4', comment: 'Lets them win a pawn.', line: [] } as unknown as WrongMoveAnswer;
+    expect(standsOf(other(71), fresh)!.parts).toEqual(['Good move. There is a better one.']);
+    expect(words(toldOf(actOnPuzzle(other(71), { type: 'keep', now: 3 }), fresh)).at(-1)).toBe('Good move. There was a better one.');
+    expect(standsOf(other(24), { ...fresh, miss })!.parts).toEqual(['That makes your position worse. 1.d4 lets them win a pawn.']);
+  });
+
+  test('a puzzle that is tried once more says how it stands on the board, and what is kept of it stays', () => {
+    const own = { ply: 0, uci: 'd2d4', chances: { before: 52, best: 80, after: 71 } };
+    const kept = { a: { result: 'good', firstTry: false, mistakes: 0, hints: 0, own } } as unknown as Results;
+    const said = (one: ReturnType<typeof at>) => words(toldOf(one, NOTHING))[1];
+    expect(said(at(0, kept))).toBe('Good move: you kept 71%. The best one would have kept 80%.');
+    const again = withPuzzle(at(0, kept), { ...sessionOf(at(0, kept))!, puzzle: createPuzzleState(set.puzzles[0]!, 5) });
+    expect(said(again)).toBe('Good move: you kept 71%. The best one would have kept 80%.');
+    const solved = actOnPuzzle(again, { type: 'move', uci: 'e2e4', now: 6 });
+    expect(said(solved)).toBe('**Yes.** Why a works.');
+    // It counts as it went the first time, and that is what is said of it once another puzzle is on the board.
+    expect(sessionOf(solved)!.progress.results.a).toMatchObject({ result: 'good', own });
+    expect(sessionOf(solved)!.pendingAttempt).toBeNull();
+    // The other way round: solved the first time, and a good move now.
+    const first = { a: { result: 'solved', firstTry: true, mistakes: 0, hints: 0 } } as unknown as Results;
+    const looked = actOnPuzzle(withPuzzle(at(0, first), { ...sessionOf(at(0, first))!, puzzle: createPuzzleState(set.puzzles[0]!, 5) }), { type: 'move', uci: 'd2d4', now: 6, weigh: true });
+    const good = actOnPuzzle(actOnPuzzle(looked, { type: 'weighed', chances: own.chances, now: 7 }), { type: 'keep', now: 8 });
+    expect(said(good)).toBe('Good move: you kept 71%. The best one would have kept 80%.');
   });
 
   test('a move as good as the answer is right, and the answer is told with it', () => {

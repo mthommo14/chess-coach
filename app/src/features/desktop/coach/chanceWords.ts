@@ -4,31 +4,41 @@ import { goodName, type Chances } from '@/features/puzzle/worth';
 
 import { colorName, other } from '../store/model';
 
-/** Chances that are so near to each other are not told apart as better and worse. */
-const NEAR = 5;
 /** So far apart they are worth another look. */
 const FAR = 30;
 
-/** What the player had: before the other side's last move, or when the puzzle began, where more has been played since. */
-const before = ({ orientation }: Pick<Puzzle, 'orientation'>, later: boolean) => (later ? 'when the puzzle began' : `before ${colorName(other(orientation))}'s last move`);
-
-/**
- * "Good move: 71%, up from 52% before Black's last move." The bar beside the board has just gone down from what the best move
- * is worth, so it says what the number is up from. `later` is for a move that is not the first of the answer.
- */
-export function goodWords({ before: had, best, after }: Chances, puzzle: Pick<Puzzle, 'orientation'>, later: boolean): string {
-  const then = before(puzzle, later);
-  const now = `${goodName({ before: had, best, after })}: `;
-  if (after === had) return `${now}still ${after}%, as ${then}.`;
-  if (after > had) return `${now}${after}%, up from ${had}% ${then}.`;
-  return had - after <= NEAR ? `${now}${after}%, about as much as the ${had}% ${then}.` : `${now}${after}%.`;
+export interface Telling {
+  /** Somebody who is new to chess is told no numbers, by the server as little as here. */
+  readonly numbers: boolean;
 }
 
-/** That there is something better, in the words of a puzzle that goes on or is over. A mate in one move is worth its name. */
-export function betterWords({ best, after }: Chances, over: boolean): string {
+export interface TellingGood extends Telling {
+  /** The player has left it at that move. */
+  readonly over: boolean;
+  /** It is not the first move of the answer. */
+  readonly later: boolean;
+}
+
+/**
+ * "Good move: you keep 71%. The best one keeps 80%." The bar beside the board has just gone down from the second of the two to
+ * the first, so those are the numbers to name. A best one that mates is said to be a mate, and never which move it is.
+ *
+ * A longer look can come to other numbers once the move is called good. Where the best one is no better by them, the words say
+ * what the move is up from instead.
+ */
+export function goodWords(chances: Chances, { orientation, themes }: Pick<Puzzle, 'orientation' | 'themes'>, { numbers, over, later }: TellingGood): string {
+  const { before, best, after } = chances;
+  const name = goodName(chances);
   const there = over ? 'There was' : 'There is';
-  return after === 100 ? `${there} a mate in one move.` : `${there} a ${best - after >= FAR ? 'much ' : ''}better one.`;
+  const own = numbers ? `${name}: you ${over ? 'kept' : 'keep'} ${after}%.` : `${name}.`;
+  if (best === 100) {
+    if (after < 100) return `${own} ${there} a mate.`;
+    return `${name}: it ${over ? 'still led' : 'still leads'} to mate.${themes.includes('mateIn1') ? ` ${there} a mate in one move.` : ''}`;
+  }
+  if (after >= best) return numbers && after > before ? `${name}: ${after}%, up from ${before}% ${later ? 'when the puzzle began' : `before ${colorName(other(orientation))}'s last move`}.` : own;
+  if (numbers) return `${own} The best one ${over ? 'would have kept' : 'keeps'} ${best}%.`;
+  return `${own} ${there} a ${best - after >= FAR ? 'much ' : ''}better one.`;
 }
 
 /** What a bad move did, from what the bar said before it. */
-export const badWords = ({ best, after }: Chances): string => `That takes you from ${best}% to ${after}%.`;
+export const badWords = ({ best, after }: Chances, { numbers }: Telling): string => (numbers ? `That takes you from ${best}% to ${after}%.` : 'That makes your position worse.');

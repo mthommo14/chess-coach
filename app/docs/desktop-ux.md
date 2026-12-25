@@ -313,8 +313,10 @@ In a puzzle a move that is not the answer is no mistake as long as it keeps what
 - Stockfish looks at the puzzle and at the position before it while the player thinks, first a short look at both and then a long one (`drive/weigh.ts`).
   So a move is settled half a second after it stands, and within two and a half where a longer look could still change what comes of it.
   When Stockfish did not start, only the answer counts.
-- After a good move the talk says "Good move: 71%, up from 52% before Black's last move. There is a better one.", and the bar has "Find the better one" and "Keep playing".
-  One that is a little under what the player had is "Good enough" instead.
+- After a good move the talk says "Good move: you keep 71%. The best one keeps 80%.", and the bar has "Find the better one" and "Keep playing".
+  The second number is the one that stood in the bar, and what the player had before is not named beside it (`coach/chanceWords.ts`).
+  Where the best one is a mate the words are "There is a mate.", and never which move it is.
+  A move that is a little under what the player had is "Good enough" instead.
   Both buttons keep their words where there is little room, and everything else goes first (`CHOOSES` in `shell/pillFit.ts`).
 - "Find the better one" takes the move back, and that is no mistake.
 - "Keep playing" ends the puzzle with the good move and goes on from there against Stockfish near the player's strength, on the same board and in the same thread.
@@ -322,7 +324,9 @@ In a puzzle a move that is not the answer is no mistake as long as it keeps what
   To leave the game for that can be undone.
   "Play on from here" is offered over the text box after a solved puzzle too.
 - A puzzle that ended with a good move is neither solved nor missed: it is not right the first time, it does not come back as one that went wrong, and the numbers of a set and of the player's progress say it by itself.
+  That stays so when it is solved in a later try, and only the words beside the board are then those of the later one: "Yes.", and why the answer works (`wentOf` in `coach/told.ts`).
 - A bad move says "That takes you from 52% to 24%.", from what the bar said before it, and why.
+  Somebody who is new to chess reads no numbers in these sentences, as in those of the server.
   The reply that punishes it is an arrow, which stays with the player's own move until they try another, and "Show me why" plays it out.
 - The bar tells the number that the words told, whatever a longer look or another device comes to (`toldOf` in `drive/weigh.ts`).
 
