@@ -67,6 +67,8 @@ def _answers(url: str) -> bool:
 @contextlib.contextmanager
 def serving(folder: Path, port: int, data: Path | None = None, **env: str) -> Iterator[str]:
     """The address of a server of this checkout, and its end when the block ends."""
+    from chess_coach import fullspeed
+
     if port == 8000:
         raise ValueError("Port 8000 is the player's own.")
     url = f"http://127.0.0.1:{port}"
@@ -83,6 +85,7 @@ def serving(folder: Path, port: int, data: Path | None = None, **env: str) -> It
     server = subprocess.Popen([places.python(folder), "-c", SERVE, str(port)], cwd=folder / "engine", env=told,
                               stdout=log, stderr=subprocess.STDOUT, creationflags=places.QUIET)  # fmt: skip
     try:
+        fullspeed.ask(server.pid)  # it has no window, and Windows would leave it on the slow cores
         until = time.time() + 90
         while not _answers(url):
             if server.poll() is not None or time.time() > until:
