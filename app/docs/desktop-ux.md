@@ -16,7 +16,8 @@ Where the code and this page disagree, one of them has a mistake.
 
 | Thing | What it is | Code |
 |---|---|---|
-| The board | With its front edge, which has the letters and, laid into it, who is better | `board/Stage.tsx`, `board/Edge.tsx` |
+| The board | With its front edge, which has the letters | `board/Stage.tsx`, `board/Edge.tsx` |
+| The chances | A bar beside the board, as high as its squares: how likely each side is to win, with the switch of the engine under it | `board/Chances.tsx` |
 | The scoresheet | The yellow copy: the two sides, the moves between them, Stockfish, and how the game went | `coach/Scoresheet.tsx` |
 | The coach's sheet | White paper: the talk and the text box | `coach/Coach.tsx` |
 | The rail | The boards of the thread and the threads used last, hanging from the far edge | `shell/Rail.tsx`, `shell/boards/` |
@@ -242,13 +243,31 @@ It is the same build that analyses the games on the server.
   On a phone the talk says it at its head, and has the same button over the text box while a move of Stockfish is waited for.
   "Hint" is pale then, because in a game it is Stockfish that gives the hints.
   It is started again by itself when the tab is looked at again, the browser is online again or the server is back.
-- A game that was analysed on the server shows those numbers, so the review, the scoresheet and the edge of the board agree.
-- Scores are in pawns from White's side.
-  The edge of the board has White's share from the left, whichever way the board stands, and says the score in words to who points at it or comes to it with the keyboard.
-  The edge and the graph both use `100 / (1 + exp(-pawns / 3.7))`, kept between 2 and 98, with a mate at the very end.
-- In a puzzle that is not solved, while the coach waits for a move, and in a game against Stockfish, the score and the best line are hidden and their place is kept.
+- A game that was analysed on the server shows those numbers, so the review, the scoresheet and the bar beside the board agree.
+- With each depth a score goes up and down a little, and nobody can read a number that does.
+  So the first one that is told, from depth 10 on, stands until it is 3 percent off or a mate, and once more when Stockfish has finished (`steady` in `engine/engine.ts`).
+  Everything that shows the score of a position shows that one.
 - As the opponent it plays at one of the server's ten steps, or at the one nearest the player.
   The steps are read when the page opens, so a game goes on without the server.
+
+### The chance to win
+
+Nobody has to know what a pawn is worth: a score is said as how likely each side is to win, and in no other way.
+
+- It is `100 / (1 + exp(-0.00368208 * cp))` (`winChance` in `format.ts`), as on the server, so the coach, the app and the graphs all say the same.
+  That is how often each side wins from such positions in games of strong players on Lichess, with half of the draws counted for each, and the tip of the bar says so.
+- White's is rounded and Black's is what is left of 100.
+  A mate is 100 and 0, and nothing else is: everything else ends at 99 and 1.
+  A game begins at 50 and 50, whatever the first move is worth.
+- White has White's part of the bar and Black has Black's, each with its number at its own end, and the side at the bottom of the board is at the bottom of the bar.
+  It turns with the board.
+- Where a phone is held upright, and where two boards lie beside each other, nothing has room at the left of a board, so the bar lies in its front edge, which is 20 high then, and the letters stand in the squares (`bar` in `geometry.ts`).
+- While Stockfish looks at a new position there is no number: the bar stays where it was, pales, and has the three dots of something that is on its way.
+- It is there wherever the player has a board, in a puzzle that is not solved, in a question of a lesson and in a game against Stockfish as well.
+  The best line and the arrows are kept back there, and the scoresheet says so (`conceals` in `store/status.ts`).
+- One switch, "Engine", turns it off and on: under the bar, with `V`, at the foot of the menu, in the search and under You.
+  Off takes the bar, the lines and the arrows away, and nothing else moves: the switch stays where it is and the board as large as it was.
+  Stockfish then only looks at what something else needs: a game against it, in which it warns when a piece was lost, a try in a puzzle, and the graph of a game that is over.
 
 ## What goes on by itself
 
@@ -422,9 +441,8 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 ### AI games
 
 - While a game is played, the page begins with it: a sentence about who is winning, and both sides with their last move, why it was played and how long it took (`library/ai/Live.tsx`).
-  The side that thinks counts its seconds, and between the two lies the opinion of Stockfish, in the way the player has chosen to see it.
+  The side that thinks counts its seconds, and between the two lies the bar with their chances, unless the player has turned the engine off.
 - What a side says has the same lines however long it is, so nothing on the page moves when a move comes.
-- In a game of the player's own there is no opinion, because it would tell them how they stand.
 - Whoever starts a game chooses both sides and how long a model thinks, and reads what it takes before the button (`planOf` in `library/ai/words.ts`).
   The minutes are those of the last games like it, once there are three.
 - "Who leads" is the table of a tournament over all finished games: a point for a win and a half for a draw.
@@ -647,7 +665,8 @@ What this asks of somebody who changes a component:
 
 ## Measures
 
-The board is worked out first, and its side is always a multiple of 8, with 18 for its front edge.
+The board is worked out first, and its side is always a multiple of 8, with 18 for its front edge, or 20 with the chances in it.
+At its left the numbers of the ranks and the chances take 44, whether the engine is on or off.
 On a table it is as high as the window less 44 for the rail, 78 for the pill and its edge.
 Where the width allows less than that, it still begins at 44: what lies beside each other begins on one line, on the first visit as well.
 In a low window the pill is wider than the board, and goes aside for the talk and the list, which reach down to it.
@@ -723,6 +742,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | Alt Up, Alt Down | The thread before, the thread after, but not from a field with something in it |
 | Alt N | A new thread, but not from a field with something in it |
 | F | Turns the board round |
+| V | Turns the engine off and on, and with it the chances beside the board |
 | Ctrl or Cmd B | The list, and away with it |
 | T | The coach's sheet, and away with it |
 | M | The scoresheet, and away with it |
