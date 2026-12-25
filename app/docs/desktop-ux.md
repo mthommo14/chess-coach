@@ -281,7 +281,8 @@ It is the same build that analyses the games on the server.
 Nobody has to know what a pawn is worth: a score is said as how likely each side is to win, and in no other way.
 
 - It is `100 / (1 + exp(-0.00368208 * cp))` (`winChance` in `format.ts`), as on the server, so the coach, the app and the graphs all say the same.
-  That is how often each side wins from such positions in games of strong players on Lichess, with half of the draws counted for each, and the tip of the bar says so.
+  That is how often each side wins from such positions in games of strong players on Lichess, with half of the draws counted for each, and the tip of the bar says so, to a finger and a pen as well.
+  A press on the bar or its switch leaves the keyboard where it was, so Enter still goes on.
 - White's is rounded and Black's is what is left of 100.
   A mate is 100 and 0, and nothing else is: everything else ends at 99 and 1.
   A game begins at 50 and 50, whatever the first move is worth.
@@ -731,6 +732,7 @@ What this asks of somebody who changes a component:
 
 The board is worked out first, and its side is always a multiple of 8, with 18 for its front edge, or 20 with the chances in it.
 At its left the numbers of the ranks and the chances take 44, whether the engine is on or off.
+They stand 4 further out than that, in the room between two things, which leaves the frame around a board that the coach shows something on its place beside the numbers.
 On a table it is as high as the window less 44 for the rail, 78 for the pill and its edge.
 Where the width allows less than that, it still begins at 44: what lies beside each other begins on one line, on the first visit as well.
 In a low window the pill is wider than the board, and goes aside for the talk and the list, which reach down to it.

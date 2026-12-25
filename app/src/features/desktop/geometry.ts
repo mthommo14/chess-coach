@@ -115,7 +115,10 @@ const FOOT = 78;
 /** The front edge of the board, with its letters, and how high it is with the chances laid into it. `stage.css` has the same. */
 export const EDGE = 18;
 export const EDGE_WITH_BAR = 20;
-/** The chances at the left of the board and the numbers of the ranks between them and it. In a hand those are in the squares. */
+/**
+ * The chances at the left of the board and the numbers of the ranks between them and it. In a hand those are in the squares.
+ * `stage.css` puts both 4 further out, into the gap, where the frame of a board that the coach shows something on takes that.
+ */
 export const BAR = 44;
 const BAR_IN_HAND = 36;
 /** A smaller board is only looked at, and has no room for the switch of the engine beside its chances. */

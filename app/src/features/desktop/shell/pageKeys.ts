@@ -35,7 +35,7 @@ export function usePageKeys(acts: KeyActs) {
       typing: at.matches('input:not([type=checkbox], [type=range]), textarea, select'),
       empty: at.matches('textarea') && (at as HTMLTextAreaElement).value === '',
       onButton: !there && at.closest('button, a, input, summary, [role=slider]') !== null,
-      onNothing: there || at === document.body || at === document.documentElement || at.matches('main, section, [role=gridcell]'),
+      onNothing: there || at === document.body || at === document.documentElement || at.matches('main, section, [role=gridcell], [role=img]'),
       plays: theRoundButton() !== null,
     });
     if (act === null || (act === 'undo' && !undo())) return;

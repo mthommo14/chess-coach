@@ -50,7 +50,8 @@ export function Shares({ cp, looking, near, across = false }: {
 export function Chances({ near, across, small }: { readonly near: Color; readonly across: boolean; readonly small: boolean }) {
   const { engine } = useAppearance();
   return (
-    <div className={`chances${across ? ' across' : ''}`}>
+    // A press with the mouse leaves the keyboard where it was: the next Enter goes on with the puzzle, and a letter is the next move.
+    <div className={`chances${across ? ' across' : ''}`} onMouseDown={(event) => event.preventDefault()}>
       {engine ? <Bar near={near} across={across} /> : null}
       {small ? null : (
         <button type="button" role="switch" aria-checked={engine} aria-label="Engine" className="engine" data-tip={`Turn the engine ${engine ? 'off' : 'on'}`} data-key="V" onClick={turnEngine}>

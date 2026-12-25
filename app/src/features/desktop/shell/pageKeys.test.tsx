@@ -1,6 +1,7 @@
 /** Enter with the focus on nothing in particular: it goes on with what is in sight, and never with what lies under a page. */
 import { draw, press, type Drawn } from '../../../../dev/fake-page';
 
+import { Chances } from '../board/Chances';
 import { START_FEN } from '../store/model';
 import { positionBoard } from '../store/play';
 import { workspace } from '../store/workspace';
@@ -36,6 +37,13 @@ test('Enter on a move of the scoresheet goes to it, and once it is on the board 
   press('Enter');
   expect(went).not.toHaveBeenCalled();
   move.setAttribute('aria-current', 'true');
+  press('Enter');
+  expect(went).toHaveBeenCalledTimes(1);
+});
+
+test('Enter with the focus on the chances beside the board goes on too: there is nothing to press at them', () => {
+  page = draw(<><App covered={false} /><Chances near="white" across={false} small={false} /></>);
+  page.box.querySelector<HTMLElement>('.chance')!.focus();
   press('Enter');
   expect(went).toHaveBeenCalledTimes(1);
 });

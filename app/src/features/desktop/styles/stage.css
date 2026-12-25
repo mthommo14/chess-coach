@@ -585,8 +585,9 @@
   font-weight: 600;
   text-align: center;
 }
-/* Between the board and the chances. */
+/* Between the board and the chances. The frame of a board that the coach shows something on has the room next to the board. */
 [data-bar='side'] > .ranks {
+  right: calc(100% + 4px);
   width: 12px;
 }
 /* On a page they stand on that. */
@@ -637,7 +638,7 @@
 .chances {
   position: absolute;
   top: 0;
-  right: calc(100% + 12px);
+  right: calc(100% + 16px);
   bottom: 0;
   width: 32px;
 }
