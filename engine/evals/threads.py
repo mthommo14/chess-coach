@@ -9,11 +9,14 @@
     uv run python -m evals.threads from-traces             the last kept conversation as the draft of a file
 
 A conversation is one TOML file in `evals/threads/tuning/` or `evals/threads/held_out/`; `evals/README.md` says how to
-write one. `evals/threads/always.toml` holds what every answer is held to.
+write one. `evals/threads/always.toml` holds what every answer is held to, and `evals/threads/other_words/` the same
+questions as somebody else would type them, for the loops: a coach that only knows the words of the first file learned
+the test by heart.
 """
 
 import argparse
 import asyncio
+import dataclasses
 import json
 import sys
 import tomllib
@@ -34,6 +37,7 @@ from evals.teaching import free, the_lesson
 
 HERE = Path(__file__).with_name("threads")
 PARTS = {"threads": "tuning", "threads_held_out": "held_out"}  # as `evals.run --part` calls them, and their folder
+OTHER_WORDS = HERE / "other_words"
 KINDS = {
     "rule": "learning a rule",
     "opening": "learning an opening",
@@ -101,6 +105,13 @@ def read(path: Path) -> Thread:
 
 def load(folder: str) -> list[Thread]:
     return [read(path) for path in sorted((HERE / folder).glob("*.toml"))]
+
+
+def in_other_words(thread: Thread) -> Thread:
+    """The same conversation, with the same points, as somebody else would type it."""
+    says = tomllib.loads((OTHER_WORDS / f"{thread.name}.toml").read_text(encoding="utf-8"))["says"]
+    turns = (dataclasses.replace(turn, says=other) for turn, other in zip(thread.turns, says, strict=True))
+    return dataclasses.replace(thread, turns=tuple(turns))
 
 
 @cache
@@ -193,6 +204,11 @@ def check(folder: str, web: bool, only: str) -> list[str]:
             continue
         facts = [f for t in thread.turns for f in t.facts]
         wrong += [f"{path.stem}: {why}" for why in malformed(thread) + prove.disproved({"facts": facts}, web)]
+        if folder == PARTS["threads"]:
+            try:
+                in_other_words(thread)
+            except (OSError, ValueError, KeyError) as err:
+                wrong.append(f"{path.stem}: no other words for each of its turns in other_words/: {err}")
     asked = Counter(" / ".join(t.says.lower() for t in thread.turns) for thread in load(folder)) if not wrong else {}
     return wrong + [f"asked {n} times: {text[:80]}" for text, n in asked.items() if n > 1]
 
