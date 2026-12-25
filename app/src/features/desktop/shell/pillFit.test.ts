@@ -36,6 +36,21 @@ test('what was just done has the room first, and the round button stays, because
   expect(gives({ ...plays, saying: says('A name that is much too long to be read here at all') }, 300)).not.toContain('middle');
 });
 
+test('a message about the game that was left leaves the next puzzle its buttons, on a phone as well', () => {
+  const show: Control = { act: 'show', look: 'quiet', label: 'Show me', icon: 'eye' };
+  const skip: Control = { act: 'skip', look: 'bare', label: 'Skip' };
+  const saying: Bar['saying'] = { what: 'toast', words: { kind: 'words', text: 'You left your game.', short: 'Left your game' }, button: { label: 'Undo', hotkey: 'Ctrl Z' } };
+  const table = { left: [step(), hint, show], right: [skip], saying, pencil: 'off' as const };
+  const phone = { ...table, ask: true, keys: false };
+  for (const [bar, room] of [[table, 640], [table, 560], [phone, 410], [phone, 380]] as const) {
+    const given = givesFor({ ...BAR, ...bar }, room, eight);
+    expect(given.has('middle')).toBe(false);
+    expect(lengthOf(partsOf({ ...BAR, ...bar }, room, eight), given)).toBeLessThanOrEqual(room);
+  }
+  // Beside a table they keep their words too.
+  expect(gives(table, 640)).not.toContain('words');
+});
+
 test('beside the small board of a page the steps go when they alone are too many, and the round button and the way back stay', () => {
   const page = { left: [step(true), step(), pause, step(), step(true)], home: 'Back to the board', keys: false };
   const long = (room: number) => lengthOf(partsOf({ ...BAR, ...page }, room, eight), givesFor({ ...BAR, ...page }, room, eight));

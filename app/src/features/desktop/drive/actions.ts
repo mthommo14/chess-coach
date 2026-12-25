@@ -485,7 +485,7 @@ function toPuzzle(how: (board: Board) => Board) {
 function gameLeft(game: Board) {
   keep(game);
   if (!isGame(game) || !hasMoved(game)) return;
-  showToast('You left your game.', { of: workspace.active().id, action: { label: 'Undo', run: () => change((board) => backToGame(board, game), game.id) } });
+  showToast('You left your game.', { short: 'Left your game', of: workspace.active().id, action: { label: 'Undo', run: () => change((board) => backToGame(board, game), game.id) } });
 }
 export const openPuzzleAt = (index: number) => toPuzzle((board) => openPuzzle(board, index, now()));
 export function nextPuzzle() {

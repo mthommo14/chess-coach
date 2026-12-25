@@ -615,6 +615,7 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
   What stands on it goes along, the further the nearer it is to an end, so that nothing in it lies over anything else on the way.
 - How wide everything in it is, is known before it is drawn, so what has no room is left out in one order (`shell/pillFit.ts`).
   How the board stands never takes the place of a button, and a message that goes away again does.
+  "You left your game" is about what the board had before, so it says less and leaves the next puzzle its buttons.
   The light button and the round one always stay, because Enter and Space press them.
   The steps beside the round one go only where the buttons alone are too many.
   Under one of two boards "Back to the game" becomes "Back" and "The coach is showing you" becomes "Showing you", before a sentence would stand in two lines.
