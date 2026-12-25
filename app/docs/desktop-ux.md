@@ -324,7 +324,9 @@ The talk is set like a page of a chess book (`styles/talk.css`).
 - Moves in the words are ballpoint blue, and the one on the board is filled.
   While somebody points at one the board shows it, without a sound and without changing anything, and goes back when they leave it (`board/glimpse.ts`).
   A press keeps it there.
-- A number of Stockfish's has the colour of good or bad news for the player, and says in words what it means when one points at it (`coach/scores.ts`).
+- A chance to win ("you have 62%", "38% for Black") has the colour of good or bad news for the player, and says in words what it means when one points at it or touches it (`coach/scores.ts`).
+  A percentage of which it is not sure that it is a chance, and whose, stays a word.
+  Older conversations have scores in pawns, such as +1.3: they have the colour too, and say the chance that they are.
 - What the coach looked at stands under its answer, beside "Did this help?", so that an answer begins with its words.
 - Where a talk goes on after a night the day stands over the question (`coach/days.ts`).
 
