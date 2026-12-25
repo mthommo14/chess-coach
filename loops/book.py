@@ -1,7 +1,8 @@
 """The files a person reads and changes: one for each loop, and one ledger of what its rounds tried.
 
 A loop is `loops/<name>.md`: what it is for, in words, under a few settings between two lines of +++ . Its ledger is
-`loops/ledger/<name>.jsonl`, a line for each round, kept or not, so that nobody tries the same thing twice.
+`loops/ledger/<name>.jsonl`, a line for each round, kept or not, so that nobody tries the same thing twice. Its ideas
+are `loops/ideas/<name>.jsonl`: what could be tried next, from whoever saw it, each until a round took it.
 """
 
 import json
@@ -12,7 +13,7 @@ from functools import cache
 from pathlib import Path
 
 HERE = Path(__file__).parent
-LEDGER = HERE / "ledger"
+LEDGER, IDEAS = HERE / "ledger", HERE / "ideas"
 NOT_LOOPS = {"README", "ROUND", "SHIP"}
 
 # What says how a change is judged. The one that is judged never changes it.
@@ -54,15 +55,48 @@ def loops() -> list[Loop]:
     return [loop(f.stem) for f in sorted(HERE.glob("*.md")) if f.stem not in NOT_LOOPS]
 
 
-def rows(name: str) -> list[dict]:
-    file = LEDGER / f"{name}.jsonl"
+def _read(file: Path) -> list[dict]:
     return [json.loads(x) for x in file.read_text(encoding="utf-8").splitlines() if x] if file.exists() else []
+
+
+def rows(name: str) -> list[dict]:
+    return _read(LEDGER / f"{name}.jsonl")
 
 
 def add(name: str, row: dict) -> None:
     LEDGER.mkdir(exist_ok=True)
     with (LEDGER / f"{name}.jsonl").open("a", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+# ---------- what could be tried ----------
+
+
+def ideas(name: str) -> list[dict]:
+    """Every idea there ever was, the open ones among them with `done` empty. The most valuable first."""
+    return sorted(_read(IDEAS / f"{name}.jsonl"), key=lambda i: (-i["worth"], i["id"]))
+
+
+def _write_ideas(name: str, every: list[dict]) -> None:
+    IDEAS.mkdir(exist_ok=True)
+    lines = [json.dumps(i, ensure_ascii=False) for i in sorted(every, key=lambda i: i["id"])]
+    (IDEAS / f"{name}.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def add_idea(name: str, what: str, why: str, worth: int, told_by: str) -> dict:
+    every = ideas(name)
+    idea = {"id": 1 + max((i["id"] for i in every), default=0), "what": what, "why": why, "worth": worth,
+            "from": told_by, "done": ""}  # fmt: skip
+    _write_ideas(name, [*every, idea])
+    return idea
+
+
+def close_idea(name: str, number: int, by: str) -> None:
+    every = ideas(name)
+    for idea in every:
+        if idea["id"] == number:
+            idea["done"] = by
+    _write_ideas(name, every)
 
 
 # ---------- which files ----------
