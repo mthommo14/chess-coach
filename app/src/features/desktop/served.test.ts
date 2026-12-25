@@ -83,7 +83,7 @@ test('every file that a page or a style asks for is there', () => {
 
 test('the About page has every notice (npm run about)', () => {
   const about = read('public/about.html').replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
-  const paragraphs = read('THIRD_PARTY_NOTICES.md').split('\n').filter((line) => /^[A-Z][^`(*[]{30,}$/.test(line));
+  const paragraphs = read('THIRD_PARTY_NOTICES.md').split(/\r?\n/).filter((line) => /^[A-Z][^`(*[]{30,}$/.test(line));
   expect(paragraphs.length).toBeGreaterThan(30);
   for (const line of paragraphs) expect(about).toContain(line);
 });

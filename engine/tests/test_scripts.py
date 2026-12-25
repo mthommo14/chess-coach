@@ -198,8 +198,9 @@ class Site:
         self.git("add", "-A")
         self.git("commit", "-q", "-m", message)
 
-    def deploy(self, *options: str) -> subprocess.CompletedProcess:
-        return shell.run(self.tree / "scripts" / "deploy.sh", *options, first=self.first, SENT=self.sent_to.as_posix())
+    def deploy(self, *options: str, **settings: str) -> subprocess.CompletedProcess:
+        script = self.tree / "scripts" / "deploy.sh"
+        return shell.run(script, *options, first=self.first, SENT=self.sent_to.as_posix(), **settings)
 
     def sent(self) -> list[str]:
         """What Vercel was told, a line for each time, with what a setting was given after it."""
@@ -241,6 +242,17 @@ def test_the_list_is_sent_as_empty_when_there_never_was_one(site):
     done = site.deploy("--settings-only")
     assert done.returncode == 0, done.stderr
     assert site.setting("CHESS_COACH_MORE_PLAYERS") == "[]"
+
+
+def test_a_setting_of_this_computer_that_goes_before_the_one_in_the_file_is_named(site):
+    """A key that is set for the whole computer went to the site in place of the one in .env, without a word."""
+    done = site.deploy("--settings-only", OPENROUTER_API_KEY="of-the-computer")
+    assert done.returncode == 0, done.stderr
+    assert site.setting("OPENROUTER_API_KEY") == "of-the-computer"
+    told = [line.strip() for line in done.stdout.splitlines()]
+    assert "OPENROUTER_API_KEY, as it is set on this computer and not from .env" in told
+    assert "RESEND_API_KEY" in told
+    assert "of-the-computer" not in done.stdout + done.stderr, "a setting is named, and its value never shown"
 
 
 def test_the_live_site_is_only_replaced_from_a_commit_that_others_can_read(site):

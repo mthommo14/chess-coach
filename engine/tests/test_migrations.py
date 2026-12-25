@@ -3,6 +3,7 @@ in Postgres. `data/` holds a state as it was before there were steps, made by th
 
 import sqlite3
 import threading
+import time
 from pathlib import Path
 
 import psycopg
@@ -175,6 +176,37 @@ def test_programs_that_start_together_take_each_step_once(before):
         t.join()
     assert errors == []
     assert len(raw(before, "SELECT number FROM migrations")) == len(migrations.MIGRATIONS)
+
+
+def test_a_schema_that_another_copy_makes_meanwhile_is_taken_as_it_is(shared):
+    """Two copies of the server started together, and the second player's first page failed once."""
+    name = "chess_coach_friend"
+    kwargs = shared.settings() | {"autocommit": True, "row_factory": shared._rows}
+    errors = []
+
+    def start(con: psycopg.Connection) -> None:
+        try:
+            shared.migrate(con, name)
+        except Exception as err:
+            errors.append(err)
+
+    with psycopg.connect(**kwargs) as first, psycopg.connect(**kwargs) as late, psycopg.connect(**kwargs) as watch:
+        # As in a server that has shown the usual player before. A fresh connection never failed.
+        shared.migrate(late, shared.SCHEMA_NAME)
+        starts = threading.Thread(target=start, args=(late,))
+        with first.transaction():
+            first.execute("SELECT pg_advisory_xact_lock(%s)", (shared.LOCK,))
+            starts.start()  # it looks for the schema, finds none, and waits for the lock
+            waits = "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
+            until = time.monotonic() + 10
+            while not watch.execute(waits).fetchone()[0]:
+                assert time.monotonic() < until and not errors, errors
+                time.sleep(0.01)
+            first.execute(f"CREATE SCHEMA {name}")
+        starts.join()
+        assert errors == []
+        steps = watch.execute(f"SELECT count(*) FROM {name}.migrations").fetchone()[0]
+    assert steps == len(migrations.MIGRATIONS)
 
 
 def test_each_player_can_have_a_schema_and_only_the_usual_one_knows_who_is_signed_in(shared):

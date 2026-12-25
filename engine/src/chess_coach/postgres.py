@@ -165,7 +165,10 @@ def migrate(con: psycopg.Connection, schema: str) -> None:
             continue
         with con.transaction():
             con.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))  # two copies may start together
-            con.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
+            # Not CREATE SCHEMA IF NOT EXISTS: this connection has just looked for the schema and may remember that
+            # there was none, also when another copy has made it while this one waited for the lock.
+            if not con.execute("SELECT 1 FROM pg_namespace WHERE nspname = %s", (schema,)).fetchone():
+                con.execute(f"CREATE SCHEMA {schema}")
             con.execute(f"SET LOCAL search_path TO {schema}")
             con.execute(from_sqlite(migrations.TABLE))
             if con.execute("SELECT 1 FROM migrations WHERE number = %s", (step.number,)).fetchone():

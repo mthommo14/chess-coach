@@ -42,8 +42,8 @@ export function You() {
     { id: 'you', title: loaded ? calledOf(loaded) : 'You', brief: 'You' },
     { id: 'mind', title: 'What I keep in mind', brief: 'In mind', count: kept || undefined },
     { id: 'looks', title: 'Looks and settings', brief: 'Looks' },
-    // The hosted copy is one player's.
-    ...(hosted ? [] : [{ id: 'players', title: 'Who plays here', brief: 'Players', count: players.length > 1 ? players.length : undefined } as const]),
+    // Nobody can be added on the hosted copy, so there it is the way from one player to another.
+    ...(hosted && players.length < 2 ? [] : [{ id: 'players', title: 'Who plays here', brief: 'Players', count: players.length > 1 ? players.length : undefined } as const]),
   ];
   return (
     <div ref={place} className="you" {...arrival}>
@@ -88,6 +88,7 @@ const Settings = () => (
 
 function Players() {
   const { players, loaded, choose } = usePlayers();
+  const { hosted } = useSite();
   const { data: player } = usePlayer();
   const [asking, setAsking] = useState(false);
   const others = players.filter(({ id }) => id !== loaded?.id);
@@ -96,7 +97,7 @@ function Players() {
       <Page
         lead="Who plays here"
         about="Everybody has their own games, puzzles, lessons and talks with me."
-        acts={<Btn look="ink" icon="plus" onClick={() => window.location.assign(NEWCOMER_URL)}>Add a player</Btn>}
+        acts={hosted ? null : <Btn look="ink" icon="plus" onClick={() => window.location.assign(NEWCOMER_URL)}>Add a player</Btn>}
       >
         <div className="who">
           <Rows
@@ -111,7 +112,7 @@ function Players() {
             }))}
           />
         </div>
-        <Removed />
+        {hosted ? null : <Removed />}
         {/* Who was set up by hand is taken away by hand. */}
         {player?.added_here ? (
           <div className="apart">

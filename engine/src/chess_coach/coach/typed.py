@@ -34,8 +34,8 @@ _RESULT = r"(?:1-0|0-1|1/2-1/2|\*)(?![\w\"/-])"
 _SIGN = r"\+/-|-/\+|\+-|-\+|\+=|=\+|="  # who stands better, as an annotated game says it after a move
 _PLAYED = r"(?:[KQRBN]?[a-h]?[1-8]?[-x]?[a-h][1-8](?:=?[QRBNqrbn])?|O-O(?:-O)?|0-0(?:-0)?|--|Z0)[+#!?]*"
 _NUMBER = r"\d{1,3}\s?(?:\.{1,3}|\u2026)"
-# The rest of a line after a semicolon is a comment when the game goes on under it: with a move or a comment, also at the
-# start of a side line, with the end of one, a mark or the result. After the last move it is what the player says:
+# The rest of a line after a semicolon is a comment when the game goes on under it: with a move or a comment, also at
+# the start of a side line, with the end of one, a mark or the result. After the last move it is what the player says:
 # "6.Nxf7; why is that good?"
 _GOES_ON = rf"\(?\s*(?:(?:{_NUMBER}\s*)?{_PLAYED}(?![\w'])|\{{[^}}]*\}})|\)|\$\d|{_RESULT}"
 _ASIDE = rf";[^\n]*\n(?=(?:\s*;[^\n]*\n)*\s*(?:{_GOES_ON}))"

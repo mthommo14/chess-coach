@@ -192,6 +192,8 @@ You need a Supabase project, a Vercel account with its command line tool signed 
 Make the Resend account with the address you will sign in with: without a domain of your own, it only sends to that one.
 Use a Supabase project that holds nothing else.
 
+On Windows, run these commands in Git Bash.
+
 1. Put the settings in `.env` at the top of the repository, which is not committed:
 
    ```
@@ -221,7 +223,10 @@ Use a Supabase project that holds nothing else.
 
    `--settings` sends the settings to Vercel as secrets, and is only needed the first time and when one changes.
    It sends your username and name as well, from `.local/player.json` or from `CHESS_COACH_USERNAME` and `CHESS_COACH_PLAYER_NAME`, and stops when one of the two is missing.
+   A setting that this computer has as an environment variable goes before the one in `.env`, and the script says so.
+   Run it as `env -u OPENROUTER_API_KEY ./scripts/deploy.sh --settings` to send the one in `.env`.
    Without `--production` you get a preview with an address of its own.
+   A preview works on the same database and files as the live site, and takes the tables to its own version at the first visit.
    Vercel makes the very first deployment of a new project the live one, so it refuses a preview until there has been one with `--production`.
 
 After new games are analysed on your computer, run `publish` again.
@@ -241,7 +246,7 @@ Nobody checks that address, so send the link to that person alone.
 Each browser stays signed in for 30 days, sees everything on the site, can add to it and can spend from the coach's daily limit.
 `invite list` shows the links, and `invite end <id>` ends one and signs out everyone who came in with it.
 
-The site can also hold the games of a second player, with a switch between the two.
+The site can also hold the games of a second player, and "Who plays here" on the page "You" switches between the two.
 See [engine/README.md](engine/README.md#more-than-one-player); then run `publish`, and deploy once with `--settings`.
 Do the same after taking a player off the list: `--settings` sends the list as it is now, also when it is empty, and until then the site goes on showing them.
 

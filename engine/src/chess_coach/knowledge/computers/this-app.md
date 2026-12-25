@@ -12,7 +12,7 @@ About 20 analysed games are needed before a weakness is more than a first guess.
 You can play Stockfish from any position, at levels 1 to 10; the levels are steps in strength, and none of them has a rating.
 It keeps your goals, notes, puzzle results and conversations, with how it came to each answer and what you say about it, and forgets what you ask it to forget.
 Whoever runs the app can read the conversations, to make the coach better.
-Players are added and removed on your own page: it says what goes before it removes one, and offers to undo it.
+On your own computer, players are added and removed on your own page: it says what goes before it removes one, and offers to undo it.
 
 ## Asked
 
@@ -48,7 +48,8 @@ Players are added and removed on your own page: it says what goes before it remo
   It is kept with the question and the answer, for whoever runs the app.
   I am not told, so write it in the conversation as well if you want a better answer now.
 - Can somebody else use this too?
-  Another player can be added on your own page, with an account on Chess.com or Lichess or only a name.
+  When it runs on your own computer, another player can be added on your own page, with an account on Chess.com or Lichess or only a name.
+  On a copy on the internet nobody can be added, but your own page switches between the players who are there.
   Everybody keeps their own games and puzzles.
 - What are the AI games for?
   Two AIs play each other, and Stockfish judges every move.

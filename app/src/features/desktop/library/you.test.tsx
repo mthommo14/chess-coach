@@ -65,6 +65,27 @@ test('beside the way out of the hosted copy stands whose games are here, or that
   expect(html).not.toContain('No account');
 });
 
+test('the hosted copy has the way to a second player, and nothing there that only the computer at home can do', () => {
+  const second = { ...player, id: 'friend', username: 'example_friend', name: 'Sam', added_here: false };
+  provide('player', { ...player, added_here: false });
+  provide('players:removed', { players: [{ ...second, id: 'gone', name: 'Kim' }] });
+  setSite({ hosted: true, access: 'in', players: [player] });
+  const alone = page();
+  setSite({ hosted: true, access: 'in', players: [player, second] });
+  const [contents, there] = [page(), page('players')];
+  setSite({ hosted: false, access: 'in', players: [player, second] });
+  const home = page('players');
+  setSite({ hosted: false, access: 'in', players: null });
+  provide('players:removed', { players: [] });
+  expect(alone).not.toContain('Who plays here');
+  expect(contents).toContain('Who plays here</span><small>2</small>');
+  for (const words of ['Alex', 'Here now', 'Sam']) expect(there).toContain(words);
+  for (const words of ['Add a player', 'Bring back']) {
+    expect(there).not.toContain(words);
+    expect(home).toContain(words);
+  }
+});
+
 test('what the coach keeps in mind is there in full, with today in the plan, and says how to change it', () => {
   expect(page('mind')).toContain('Nothing yet.');
   const note = { id: 'n1', kind: 'goal', text: 'You want to reach 1300 rapid', created_at: '2026-12-20T10:00:00Z' } as const;

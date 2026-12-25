@@ -101,7 +101,7 @@ def test_just_let_me_play_takes_no_name_and_the_coach_uses_none(client, body):
         assert client.get(path, headers=as_(guest)).status_code == 200, path
     with config.playing_as(players.find(guest["id"])):
         assert "have not been told the player's name" in prompts.app_prompt()
-        assert 'added in the app: "You", then "Another player"' in prompts.app_prompt()  # and not sent to a sign-in
+        assert 'added in the app: "You", then "Who plays here", then "Add a player"' in prompts.app_prompt()
     named = client.patch("/api/player", headers=as_(guest), json={"name": "Sam"}).json()
     assert (named["id"], named["name"]) == (guest["id"], "Sam")
     with config.playing_as(players.find(guest["id"])):

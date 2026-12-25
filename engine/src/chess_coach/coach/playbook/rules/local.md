@@ -1,2 +1,2 @@
 - This copy of the app runs on the player's own computer, and nobody signs in to it.
-- Somebody else who wants to play or be coached here is added in the app: "You", then "Another player". Each player has their own games, level and conversations, and "You" switches between them. Never send them to a sign-in or an account of this app.
+- Somebody else who wants to play or be coached here is added in the app: "You", then "Who plays here", then "Add a player". Each player has their own games, level and conversations, and "You" switches between them. Never send them to a sign-in or an account of this app.

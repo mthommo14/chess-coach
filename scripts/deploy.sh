@@ -3,10 +3,10 @@
 #   --production   replace the live site, after a preview has been looked at; only from a commit that is on origin,
 #                  with nothing left uncommitted, because the site's notice links to it
 #   --dry-run      put the site together and build it here the way Vercel does, and send nothing
-#   --settings     send the settings in .env to Vercel first, as secrets that cannot be read back
+#   --settings     send the settings to Vercel first, as secrets that cannot be read back
 #   --settings-only  send the settings and stop
 #   --stage FOLDER   lay the site out in this new folder, without the web app, and stop: nothing is built or sent
-# Reads from .env, or from the environment: CHESS_COACH_VERCEL_SCOPE (the Vercel team), and, if they are not the
+# Reads from the environment, or else from .env: CHESS_COACH_VERCEL_SCOPE (the Vercel team), and, if they are not the
 # usual ones, CHESS_COACH_VERCEL_PROJECT (chessbrain) and CHESS_COACH_VERCEL_REGION (near the Supabase project).
 set -euo pipefail
 
@@ -162,7 +162,8 @@ if [ "$send" = yes ]; then
     printf '%s' "$value" | vercel env add "$name" --environment "$target" --sensitive --force --yes --scope "$scope" \
       >/dev/null 2>"$staging/.env-error" || fail "Vercel did not take $name."
     rm -f "$staging/.env-error"
-    echo "  $name"
+    # A key set for the whole computer goes before the one in .env, and nobody would think of it.
+    echo "  $name${!name:+, as it is set on this computer and not from .env}"
   done
 fi
 

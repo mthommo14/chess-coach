@@ -8,8 +8,9 @@ import { marked } from 'marked';
 
 const app = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-export function aboutPage() {
-  const notices = marked.parse(readFileSync(join(app, 'THIRD_PARTY_NOTICES.md'), 'utf8').replace(/^# .*\n+/, ''), { gfm: true });
+export function aboutPage(markdown = readFileSync(join(app, 'THIRD_PARTY_NOTICES.md'), 'utf8')) {
+  // The page has a title of its own. On Windows a checkout may end its lines with a carriage return as well.
+  const notices = marked.parse(markdown.replace(/^# .*(\r?\n)+/, ''), { gfm: true });
   return `<!doctype html>
 <html lang="en">
   <head>
