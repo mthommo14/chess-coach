@@ -22,7 +22,7 @@ function Says({ on }: { readonly on: HTMLElement }) {
 
 /**
  * What a button does, and the key that does the same, a moment after the pointer or the focus rests on it. One for the whole
- * page. What only explains itself (`data-explains`) has a longer one, and tells it to a finger too, until the next touch.
+ * page. What only explains itself (`data-explains`) has a longer one, and tells it to a finger and a pen too, until the next touch.
  */
 export function Tip() {
   const [on, setOn] = useState<HTMLElement | null>(null);
@@ -35,7 +35,7 @@ export function Tip() {
     let left = -Infinity;
     /** What the last tip is about, or the one that is waited for. */
     let about: HTMLElement | null = null;
-    /** A finger asked for it. It is gone from there before anybody has read it. */
+    /** A finger or a pen asked for it. It is gone from there before anybody has read it. */
     let touched = false;
     const hide = () => {
       clearTimeout(timer);
@@ -70,8 +70,9 @@ export function Tip() {
     };
     const onDown = (event: PointerEvent) => {
       pressed = placeOf(event);
-      const target = event.pointerType === 'touch' ? (event.target as Element | null)?.closest<HTMLElement>('[data-explains]') : null;
-      const again = showing && target === about;
+      // A pen can rest over a thing and show its tip like a mouse, and its press asks for it all the same.
+      const target = event.pointerType === 'mouse' ? null : (event.target as Element | null)?.closest<HTMLElement>('[data-explains]');
+      const again = touched && target === about;
       drop();
       if (!target?.dataset.tip || again) return;
       about = target;

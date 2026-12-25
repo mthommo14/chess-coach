@@ -63,6 +63,24 @@ test('tells a finger what only explains itself, until the next touch, and what i
   expect(tip()).toBeNull();
 });
 
+test('tells a pen the same, also when it rested there first', () => {
+  const bar = page.box.querySelector<HTMLElement>('[data-explains]')!;
+  const pen = (type: string, at = 1) => doing(() => bar.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { clientX: at, clientY: 0, pointerType: 'pen', relatedTarget: null })));
+  pen('pointerdown');
+  expect(tip()).toBe('White 62%, Black 38%.');
+  pen('pointerout');
+  expect(tip()).toBe('White 62%, Black 38%.');
+  pen('pointerdown');
+  expect(tip()).toBeNull();
+  pen('pointerout');
+  // Over the glass it shows where it is before it comes down.
+  pen('pointerover', 2);
+  rests();
+  expect(tip()).toBe('White 62%, Black 38%.');
+  pen('pointerdown', 2);
+  expect(tip()).toBe('White 62%, Black 38%.');
+});
+
 test('says nothing while the thing is pulled, when the browser brings the pointer to it again', () => {
   pointer('pointerover', 10);
   pointer('pointerdown', 10, 1);
