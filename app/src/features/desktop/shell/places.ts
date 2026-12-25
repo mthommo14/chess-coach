@@ -1,7 +1,7 @@
 import type { IconName } from '../Icon';
 import type { LibraryView } from '../store/model';
 
-/** What the sidebar says at the right of a place, when it is known and there is something to say. */
+/** What the list says at the right of a place, when it is known and there is something to say. */
 export interface PlaceFacts {
   /** The player's first name or username. Somebody who began by playing has neither yet. */
   readonly name: string | null;
@@ -11,7 +11,7 @@ export interface PlaceFacts {
   readonly live: boolean;
 }
 
-/** The library under the threads, in order. */
+/** The library over the threads, in order. */
 export const sidePlaces = ({ name, games, due, live }: PlaceFacts): readonly { readonly view: LibraryView; readonly label: string; readonly icon: IconName; readonly fact: string | null }[] => [
   { view: 'play', label: 'Play', icon: 'play', fact: null },
   { view: 'games', label: 'Games', icon: 'swords', fact: games ? games.toLocaleString('en') : null },

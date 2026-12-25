@@ -16,7 +16,7 @@ Take back, a hint and giving up are under the board while you play.
 You can type a move as well, such as Nf3 or "knight to f3".
 
 Without a mouse: Tab goes to the board, the arrow keys move from square to square, and Enter picks a piece up and puts it down.
-Elsewhere the left and right arrows step through the moves, Home and End go to the start and the end, F turns the board, / goes to the text box, 1 to 5 choose an answer, Space pauses what plays, and Escape goes back.
-Ctrl K searches everything, Alt N begins a new thread, and Alt with the up or down arrow goes to another one.
+Elsewhere the left and right arrows step through the moves, Home and End go to the start and the end, F turns the board, A goes to the text box, 1 to 5 choose an answer, Space pauses what plays, and Escape goes back.
+/ or Ctrl K searches everything, Alt N begins a new thread, Alt with the up or down arrow goes to another one, and ? shows all the keys.
 A screen reader hears each move in words.
 To draw an arrow or mark a square, use the right mouse button.

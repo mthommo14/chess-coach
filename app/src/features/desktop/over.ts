@@ -1,5 +1,5 @@
-// What lies over the page and is closed before anything else goes on: a menu, a window, the drawer. Each says here that it
-// is there, so that the browser's Back can close the one on top (shell/history.ts).
+// What lies over the page and is closed before anything else goes on: a menu, a window, the list of a phone. Each says
+// here that it is there, so that the browser's Back can close the one on top (shell/history.ts).
 import { useEffect, useEffectEvent, useRef } from 'react';
 
 interface Layer {

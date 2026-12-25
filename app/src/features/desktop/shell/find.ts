@@ -176,7 +176,7 @@ const ALSO: Readonly<Record<LibraryView, readonly string[]>> = {
   progress: ['rating', 'statistics', 'stats', 'graph', 'accuracy'],
   you: ['you', 'account', 'profile', 'appearance', 'options', 'preferences', 'colours', 'colors', 'pieces', 'level', 'sign out', 'log out'],
 };
-/** The page about the player is called by their name in the sidebar, and nobody looks for their settings under that. */
+/** The page about the player is called by their name in the list, and nobody looks for their settings under that. */
 const SETTINGS = 'Settings';
 
 /** What a theme of puzzles is called in its own words, "rook endgame", and in ours. */

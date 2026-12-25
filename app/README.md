@@ -18,8 +18,8 @@ A browser begins in `index.web.tsx`, which loads this and nothing of the phone a
 The build holds it to that ("What the build and the lint step look at" below).
 [docs/desktop-ux.md](docs/desktop-ux.md) is its design.
 
-- The threads are on the left, the board in the middle, and the talk with the coach or a page of the library on the right.
-  Up to 900 pixels wide, the threads are in a drawer and the talk is under the board.
+- It is one table with the board on it: the scoresheet and the coach's sheet lie beside the board where the player wants them, the other boards hang at the top edge, and the bar under the board grows into the menu, the search and the pages of the library.
+  A phone has one board, with the coach's sheet under it.
 - A thread is a conversation and its boards: a game against Stockfish, one of the player's games, puzzles, a lesson, a game between AIs.
 - Stockfish runs in the browser, from `public/engine/`.
 - The chat's stream, the puzzle rules, the attempt queue and the API client are the phone app's own code, so the two behave the same.
@@ -149,12 +149,12 @@ Text streams in small chunks, with `: ping` comments every 2 seconds; Stop (inte
 | `src/api/` | Types for `docs/api.md`, the client, the server-sent events reader and the dev-server origin. |
 | `src/features/chat/` | The chat: state reducer, provider (persistence, streaming, stop, retry, board events), the chat pane, feed, Markdown, tool rows, composer. |
 | `src/features/practice/` | The Practice board: its model (`practiceModel.ts`: what the board is used for, its moves, what the coach has seen, the board sent to the coach), provider (persistence, sets, answers and attempts), the pane, and the snapshot shown in the chat. |
-| `src/features/desktop/` | The web workspace: `store/` (threads, their boards and what happens on them), `engine/` (Stockfish in the browser), `drive/` (what connects them), `board/`, `library/`, `coach/`, `shell/` and `styles/`. |
+| `src/features/desktop/` | The web workspace. ["Where things are"](docs/desktop-ux.md#where-things-are) in its design says what each folder holds. |
 | `src/features/workspace/` | How the phone app's panes share the screen: the rules (`paneRules.ts`), the provider (pane on screen, dots, divider width) and the divider. |
 | `src/features/board/` | The chess board: geometry, piece tracking for animation, tap and drag, promotion picker, the coach's arrows and highlighted squares, pieces. |
 | `src/features/puzzle/` | The puzzle state machine (with the moves on the board and his wrong tries), the puzzle's parts in the pane, set progress and the attempt queue. |
 | `src/theme/`, `src/ui/` | Colour tokens, type scale and the small UI kit ported from T3 Code's mobile app. |
-| `dev/` | The mock backend, the `/api` proxy, the fixture, piece, icon, typeface (`build-font.py`) and About page generators, the build and what looks at it (`build-web.js`, `check-script.js`, `check-styles.js`), and what the tests of the web workspace stand on: a browser with several windows (`fake-browser.ts`) and a real document to draw a part of the page in (`fake-page.ts`). |
+| `dev/` | The mock backend, the `/api` proxy, the fixture, piece, icon, typeface (`build-font.py`) and About page generators, the build with the first screen it draws into the page and what looks at it (`build-web.js`, `first-screen.js`, `check-script.js`, `check-styles.js`), and what the tests of the web workspace stand on: a browser with several windows (`fake-browser.ts`), a real document to draw a part of the page in (`fake-page.ts`), a pointer that pulls (`fake-hand.ts`) and a server that keeps the threads (`fake-threads.ts`). |
 | `docs/t3-port-notes.md` | Which T3 Code files informed which of ours, and what was swapped to stay inside Expo Go. |
 | `docs/desktop-ux.md` | The design of the web workspace. |
 | `public/` | What the site serves as it is: Stockfish, piece sets, the typeface, the icons and the About page. |

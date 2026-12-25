@@ -41,7 +41,7 @@ uv run .claude/skills/verify/look.py http://127.0.0.1:8031 puzzles progress
 ```
 
 Name the pages your change can reach, without a slash in front.
-They are `games`, `puzzles`, `lessons`, `ai`, `encyclopedia`, `progress` and `you`; with no name it opens the start page.
+They are `play`, `games`, `puzzles`, `lessons`, `ai`, `encyclopedia`, `progress` and `you`; with no name it opens the start page.
 A name that is not a page shows the start page and passes, so check the spelling.
 
 It opens each page at six sizes in light and dark, and fails one that throws an error, has a failed request, is empty or scrolls sideways.

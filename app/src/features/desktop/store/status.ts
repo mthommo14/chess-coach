@@ -25,7 +25,7 @@ export function controllerOf(board: Board): Controller {
   return phase === 'asking' || phase === 'looking' ? 'both' : 'you';
 }
 
-/** A fact at the right of the strip. `since` when it is something that takes time. */
+/** A fact in the place of the engine. `since` when it is something that takes time. */
 export interface Fact {
   readonly says: string;
   readonly since: string | null;
@@ -181,7 +181,7 @@ function showing(show: Show): string {
   return at === pointOf(show) ? 'Here is the point. Play on?' : 'Go on when you like.';
 }
 
-/** The line over the board: what is going on there at the left, and the engine or a fact at the right. */
+/** What is going on on the board: `left` for the words of the pill, and `right`, the engine or a fact, for Stockfish's place on the scoresheet. */
 export function stripOf(board: Board, { review = null, ai = null, gone = false, failed = null, down = false, left = false }: { readonly review?: GameReview | null; readonly ai?: AiGame | null; readonly gone?: boolean; /** Why what it is for is not here (`failedOf`). */ readonly failed?: string | null; /** The browser's Stockfish did not start. */ readonly down?: boolean; /** Seen from a page, and not in its thread. */ readonly left?: boolean } = {}): Strip {
   const who = controllerOf(board);
   const { subject, trial, line } = board;

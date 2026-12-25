@@ -53,7 +53,7 @@ The coach signs in with the Claude Code login on this computer, so Claude Code m
 Now [start it](#use-it-in-a-browser) and open the page.
 On the first visit it asks how well you play, or for your account on Chess.com or Lichess.
 From an account it fetches your newest games and has Stockfish look at them, and there is something to do meanwhile.
-Everybody who plays on this computer can be added in the same way, under your name at the foot of the sidebar.
+Everybody who plays on this computer can be added in the same way, with "Add a player" on the page "You".
 Everything lands in `engine/data/`, which is not committed.
 
 ### Setting up a player without the page
@@ -280,7 +280,7 @@ One game says nothing about which model plays better.
 
 ## Start your history again
 
-Puzzle sets, attempts, chat sessions and board events live in `engine\data\state.sqlite`.
+Puzzle sets, attempts, chat sessions, board events and the threads of the web app live in `engine\data\state.sqlite`.
 To clear them, for example after testing, run:
 
 ```powershell
@@ -291,6 +291,7 @@ uv run chess-coach reset-state
 It lists what it will delete, asks you to type `yes`, and copies the file to `engine\data\backups\` first.
 The analysed games, mistakes and puzzles stay as they are, and the servers can keep running.
 The app on the phone then starts a new conversation by itself.
+Each browser keeps its own copy of the web app's threads and sends it to the server again, so delete in the app the threads you no longer want.
 
 ## Troubleshooting
 

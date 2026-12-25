@@ -18,7 +18,7 @@ import { hintOf, saidInGame } from './play/said';
 
 const sentences = (parts: readonly string[]) => parts.flatMap((part) => (part ? [/[.?!]$/.test(part) ? part : `${part}.`] : [])).join(' ');
 
-/** Whether the words over the board ask for something or say how it came out, and nobody else says it. */
+/** Whether the words of the pill ask for something or say how it came out, and nobody else says it. */
 function isSaidOver(board: Board): boolean {
   const { subject, line, trial, retry } = board;
   if (trial) return isAsked(trial);

@@ -82,7 +82,7 @@ export function Side<View extends string>(props: SideProps<View>) {
               onClick={() => onPlace(one.view)}
               data-ahead={`page:${one.view}`}
               {...stops.stop(index)}
-              // Seven different places: the Tab key stops at each, and the arrows go through them as well.
+              // Eight different places: the Tab key stops at each, and the arrows go through them as well.
               tabIndex={0}
             >
               <Icon name={one.icon} />
