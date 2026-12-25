@@ -15,6 +15,7 @@ import contextlib
 import re
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 import chess
 import chess.engine
@@ -699,12 +700,16 @@ def _played_on(parsed: BoardState, voice: facts.Voice) -> list[str]:
     return out
 
 
-def _wrong_try(at: chess.Board, move: chess.Move) -> str | None:
-    """What the last wrong try runs into, in the app's own words."""
+def _wrong_try(parsed: BoardState) -> str | None:
+    """What the last wrong try runs into, in the app's own words, which count what the move before it took."""
     from chess_coach import verdict
 
+    at, move = parsed.wrong[-1]
+    steps = zip(pairwise(parsed.path()), parsed.moves, strict=True)
+    lead = next(((led.uci(), b.fen()) for (b, after), (led, _) in steps if key(after) == key(at)), ())
     with contextlib.suppress(Exception):
-        return f"About {numbered(at.fen(), [move.uci()])}: {verdict.runs_into(at.fen(), move.uci())['comment']}"
+        found = verdict.runs_into(at.fen(), move.uci(), *lead)
+        return f"About {numbered(at.fen(), [move.uci()])}: {found['comment']}"
     return None
 
 
@@ -782,7 +787,7 @@ def describe(parsed: BoardState, session_id: str | None, *, check: bool = True) 
             lines.append(f"The player's wrong moves in the drill, each followed by the lesson's move: {tries}.")
         else:
             lines.append(f"The player's wrong tries, which never stayed on the board: {tries}.")
-        if about := _wrong_try(*parsed.wrong[-1]):
+        if about := _wrong_try(parsed):
             lines.append(about)
     if parsed.moves and not _took_part(parsed):
         lines.append(f"Played since you last saw the board, from {parsed.start.fen()}: "

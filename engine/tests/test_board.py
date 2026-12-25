@@ -238,6 +238,25 @@ def test_describe_a_failed_puzzle_with_his_wrong_tries(built):
     assert "the player stepped back to the position after 3...Nf6" in text
 
 
+def test_a_wrong_try_is_judged_with_the_move_before_it_as_the_app_judges_it(monkeypatch):
+    asked = []
+
+    def runs_into(*given):
+        asked.append(given)
+        return {"comment": "Leaves you a knight down."}
+
+    monkeypatch.setattr("chess_coach.verdict.runs_into", runs_into)
+    puzzle = {"set_id": None, "puzzle_id": None, "index": 0, "status": "solving",
+              "wrong_moves": [{"fen": world.FEN, "uci": "h5f3", "san": "Qf3"}]}  # fmt: skip
+    led = board_json(
+        mode="puzzle", puzzle=puzzle, start_fen=world.BEFORE, moves=moves(("g8f6", "puzzle")), fen=world.FEN
+    )
+    assert "About 4.Qf3: Leaves you a knight down." in board.describe(board.parse_state(led), "s1")
+    alone = board_json(mode="puzzle", puzzle=puzzle, start_fen=world.FEN, fen=world.FEN)
+    board.describe(board.parse_state(alone), "s1")
+    assert asked == [(world.FEN, "h5f3", "g8f6", world.BEFORE), (world.FEN, "h5f3")]
+
+
 def test_a_solved_puzzle_carries_the_words_the_app_shows_and_not_the_ones_stored_with_the_set(built):
     stored = [p | {"explanation": "An older text."} for p in state_puzzles("mine:1:7:missed_chance")]
     s = state.create_set("Mates", "Because.", stored, "s1")

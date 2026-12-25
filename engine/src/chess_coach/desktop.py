@@ -104,12 +104,9 @@ class TryIn(Body):
     move: str = Field(min_length=2, max_length=10)
 
 
-class WrongMoveIn(Body):
+class AskedMoveIn(Body):
     fen: str = Field(max_length=120)
     move: str = Field(min_length=2, max_length=10)
-
-
-class BrilliantMoveIn(WrongMoveIn):
     lead_in: str | None = Field(None, min_length=4, max_length=5)
     fen_before_lead_in: str | None = Field(None, max_length=120)
 
@@ -287,8 +284,8 @@ def router() -> APIRouter:
         return found | {"reply_line": verdict.told(found["fen"], [m["uci"] for m in found["reply_line"]], you)}
 
     @r.post("/wrong-move")
-    def wrong_move(body: WrongMoveIn) -> dict:
-        return attempt(verdict.runs_into, body.fen, body.move)
+    def wrong_move(body: AskedMoveIn) -> dict:
+        return attempt(verdict.runs_into, body.fen, body.move, body.lead_in, body.fen_before_lead_in)
 
     @r.get("/jobs")
     def job_list() -> dict:
@@ -378,7 +375,7 @@ def router() -> APIRouter:
         return attempt(brilliant_section.start_today)
 
     @r.post("/brilliant/why")
-    def brilliant_explained(body: BrilliantMoveIn) -> dict:
+    def brilliant_explained(body: AskedMoveIn) -> dict:
         return attempt(brilliant_why.why, body.fen, body.move, body.lead_in, body.fen_before_lead_in)
 
     return r

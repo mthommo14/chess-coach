@@ -4,7 +4,7 @@ import chess
 import chess.engine
 import pytest
 
-from chess_coach import exchange, level, play, state, triage, verdict
+from chess_coach import commentary, exchange, level, play, state, triage, verdict
 from chess_coach.coach import engine
 from tests import games
 
@@ -172,6 +172,37 @@ def test_a_wrong_answer_shows_what_it_runs_into(built):
     assert out["fen"] == b.fen()
 
 
+# 12.Nxf6+ has just taken a knight, which Black takes back with the bishop.
+TAKEN = "rnbqr1k1/ppp2pbp/5np1/3N2B1/2P1p3/3BPN1P/PP3PP1/R2QK2R w KQ - 0 12"
+TO_TAKE_BACK = "rnbqr1k1/ppp2pbp/5Np1/6B1/2P1p3/3BPN1P/PP3PP1/R2QK2R b KQ - 0 12"
+
+
+def test_a_wrong_answer_that_does_not_take_back_leaves_a_piece_down(built):
+    """It was told "Lets them win a pawn, starting with 13.Nxe4" for a fall of 80 points."""
+    out = verdict.runs_into(TO_TAKE_BACK, "Kh8", "d5f6", TAKEN)
+    assert out["win_before"] - out["win_after"] > 60
+    assert out["why"].startswith("Leaves you a knight") and out["why"].endswith("down.")
+    assert out["comment"].startswith(f"{out['why']} Your win chance would be ")
+    assert out["line"][0]["san"] == "Kh8" and len(out["line"]) > 1  # their best line is still what there is to see
+
+
+def test_a_line_that_stops_early_is_followed_to_what_it_comes_to(monkeypatch):
+    """Stockfish gave 32...Bd4+ 33.Ke2 and no more, which does not show that the rook falls."""
+    before = "6k1/rR3p1p/6p1/3pP3/P4P2/2b4P/5KP1/8 w - - 0 32"
+    fen = "6k1/R4p1p/6p1/3pP3/P4P2/2b4P/5KP1/8 b - - 0 32"
+    further = {"Bd4+ Ke2": ["Bxa7", "Kd3", "Kg7"]}
+    _fixed(monkeypatch, fen, (-427, ["Bd4+", "Ke2"]), (655, ["Ke2", "h5", "g4", "hxg4", "hxg4", "Bb4", "Kd3"]), further)
+    assert verdict.runs_into(fen, "Kf8", "b7a7", before)["why"] == "Does not get your rook back."
+
+
+def test_a_long_trade_is_counted_to_its_end(monkeypatch):
+    """After eight moves a pawn is still to be taken, and the queen that fell long before did not count."""
+    fen = "4r1rk/p7/1p1p1p1p/2pP1P2/2P1P1q1/P4R2/4Q1PP/4R1K1 b - - 4 23"
+    best = ["Rxe4", "Kf1", "Rxe2", "Rxe2", "b5", "Rg3", "Qf4+", "Kg1", "Qd4+", "Kf1", "Rxg3", "hxg3", "Qxc4", "Ke1"]
+    _fixed(monkeypatch, fen, (-568, best), (139, ["g3", "h5", "Kg2", "Qg5", "Qf2", "h4", "g4"]))
+    assert verdict.runs_into(fen, "Kh7")["why"] == "There was material to win."
+
+
 def test_a_wrong_answer_that_allows_mate_is_played_to_the_mate(built):
     out = verdict.runs_into("r5k1/5ppp/8/8/8/8/1R3PPP/6K1 w - - 0 1", "Rb7")
     assert out["comment"].startswith("Allows mate in 2. Your win chance would be ") and "from" not in out["comment"]
@@ -179,15 +210,35 @@ def test_a_wrong_answer_that_allows_mate_is_played_to_the_mate(built):
     assert out["line"][-1]["says"] == "That is checkmate."
 
 
-def _fixed(monkeypatch, fen: str, before: tuple[int, list[str]], after: tuple[int, list[str]]) -> None:
-    """Stockfish's answers in `fen` and after any move from it: centipawns for White, and a line."""
+def _fixed(
+    monkeypatch,
+    fen: str,
+    before: tuple[int, list[str]],
+    after: tuple[int, list[str]],
+    further: dict[str, list[str]] | None = None,
+) -> None:
+    """Stockfish's answers in `fen` and after any move from it: centipawns for White, and a line. Where such a line
+    ends it has no more to say, except what `further` has under its moves."""
 
     def evaluate(b, depth=18, game_id=None):
-        cp, sans = before if b.fen() == fen else after
+        since = b.ply() - chess.Board(fen).ply()
+        ends = {_played(fen, before[1]): before[1]}
+        if since > 1 or b.epd() in ends:
+            sans = (further or {}).get(" ".join(ends.get(b.epd(), [])), [])
+            cp = before[0]
+        else:
+            cp, sans = after if since else before
         c = b.copy()
         return cp, None, [c.push_san(san) for san in sans]
 
     monkeypatch.setattr(verdict, "evaluate", evaluate)
+
+
+def _played(fen: str, sans: list[str]) -> str:
+    b = chess.Board(fen)
+    for san in sans:
+        b.push_san(san)
+    return b.epd()
 
 
 @pytest.mark.parametrize("said, change", [
@@ -200,8 +251,11 @@ def test_a_wrong_answer_in_an_ending_is_looked_at_deeper(data_dir, monkeypatch, 
 
     def search(b, depth):
         depths.append(depth)
-        cp, san = (-510, "h4") if b.fen() == fen else (650 if depth == triage.PAWNS_DEPTH else 100, "fxe4")
-        return {"score": chess.engine.PovScore(chess.engine.Cp(cp), chess.WHITE), "pv": [b.parse_san(san)]}
+        cp, line = (-510, "h4 Kd2 Kd4 c5 Kxc5 Kd3 Kd5") if b.fen() == fen else (
+            650 if depth == triage.PAWNS_DEPTH else 100, "fxe4 Kd6 h4 g4 Kc3 Ke5 Kb4")  # fmt: skip
+        c = b.copy()
+        return {"score": chess.engine.PovScore(chess.engine.Cp(cp), chess.WHITE),
+                "pv": [c.push_san(san) for san in line.split()]}  # fmt: skip
 
     monkeypatch.setattr(verdict.explain, "_search", search)
     level.say(said)
@@ -227,7 +281,8 @@ def test_the_better_move_is_not_given_away_a_move_later(monkeypatch):
     """The knight can still take the queen after a waiting move, and Stockfish's line would say so."""
     fen = "3q2k1/5ppp/4N3/8/8/8/5PPP/6K1 w - - 0 1"
     _fixed(monkeypatch, fen, (600, ["Nxd8"]), (100, ["h6", "Nxd8"]))
-    monkeypatch.setattr(verdict.commentary, "runs_into", lambda rows, i, numbers: ("Lets them win something.", 5))
+    found = commentary.RunsInto("Lets them win something.", 5, "Lets them win something.")
+    monkeypatch.setattr(commentary, "runs_into", lambda rows, i, numbers: found)
     assert [m["san"] for m in verdict.runs_into(fen, "h3")["line"]] == ["h3", "h6"]
 
 
@@ -253,3 +308,11 @@ def test_a_move_that_a_puzzle_refuses_is_never_called_good(monkeypatch, less, la
 def test_a_wrong_answer_that_cannot_be_judged(data_dir, fen, move):
     with pytest.raises(verdict.VerdictError):
         verdict.runs_into(fen, move)
+
+
+@pytest.mark.parametrize("lead", [
+    ("d5f6", None), (None, TAKEN), ("d5f6", TO_TAKE_BACK), ("d5c7", TAKEN), ("d5", TAKEN), ("d5f6", "nonsense"),
+])  # fmt: skip
+def test_a_last_move_that_does_not_lead_to_the_position_is_refused(data_dir, lead):
+    with pytest.raises(verdict.VerdictError):
+        verdict.runs_into(TO_TAKE_BACK, "Kh8", *lead)

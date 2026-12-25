@@ -260,6 +260,7 @@ def _other_side(said: str, voice: Voice, mover: chess.Color) -> str:
         "your opponent": voice.who(not mover), "Your": me, "your": me, "You": voice.who(mover), "you": voice.who(mover),
         "Their": them, "their": them, "They": voice.who(not mover), "they": voice.who(not mover),
         "Lets them": f"Lets {_object(voice, not mover)}", "lets them": f"lets {_object(voice, not mover)}",
+        "Leaves you": f"Leaves {_object(voice, mover)}",
     }  # fmt: skip
     pattern = re.compile("|".join(rf"\b{re.escape(k)}\b" for k in sorted(swaps, key=len, reverse=True)))
     return capital(pattern.sub(lambda m: swaps[m[0]], said))
@@ -313,7 +314,7 @@ def clue(board: chess.Board, best: chess.Move, *, more: bool = False) -> str:
 # ---------- the whole answer ----------
 
 _VERB = re.compile(
-    r"(?:Allows|Attacks|Castles|Completes|Develops|Does|Forks|Gets|Gives|Holds|Keeps|Lets|Loses|Makes|Misses|Moves"
+    r"(?:Allows|Attacks|Castles|Completes|Develops|Does|Forks|Gets|Gives|Holds|Keeps|Leaves|Lets|Loses|Makes|Misses|Moves"
     r"|Protects|Sets|Takes|Threatens|Turns|Wins)\b"
 )
 _SAYS_HOW = re.compile(

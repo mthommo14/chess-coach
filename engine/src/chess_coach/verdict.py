@@ -42,6 +42,18 @@ def evaluate(b: chess.Board, depth: int = DEPTH, game_id: str | None = None) -> 
     return score.score(mate_score=MATE_CP), score.mate(), list(found.get("pv", []))
 
 
+def _to_the_end(b: chess.Board, depth: int) -> tuple:
+    """`evaluate`, with a line that shows what it comes to. Stockfish's own can stop after a move or two, where it has
+    seen the rest before."""
+    cp, mate, line = evaluate(b, depth)
+    end = b.copy(stack=False)
+    for move in line:
+        end.push(move)
+    if mate is None and line and len(line) < commentary.CLEAR and not end.is_game_over():
+        line = [*line, *evaluate(end, depth)[2]]
+    return cp, mate, line
+
+
 def told(fen: str, ucis: list[str], you: chess.Color | None, start: str | None = None) -> list[dict]:
     """The moves of a line, each with a sentence for the player (`you`, or None in a game of others) about what it does.
     See `captions.py`.
@@ -64,16 +76,40 @@ def _as_game(b: chess.Board, color: chess.Color) -> dict:
             "base_s": None, "inc_s": None}  # fmt: skip
 
 
-def runs_into(fen: str, text: str) -> dict:
-    """What a wrong answer to a puzzle runs into. Nothing in it names the better move or plays it."""
+def question(fen: str, lead_in: str | None, fen_before: str | None) -> tuple[chess.Board, chess.Move | None]:
+    """A position in which there is a move to find. With the other side's last move and the position before it, the
+    board has that move on its stack."""
+    if (lead_in is None) != (fen_before is None):
+        raise VerdictError("Give lead_in and fen_before_lead_in together.")
     try:
-        b = chess.Board(fen)
+        board = chess.Board(fen)
+        before = chess.Board(fen_before) if fen_before else None
+        led = chess.Move.from_uci(lead_in) if lead_in else None
     except ValueError as err:
-        raise VerdictError(f"Not a valid FEN: {err}.") from err
-    if not b.is_valid():
+        raise VerdictError(f"That is not a position or a move: {err}.") from err
+    if not board.is_valid():
         raise VerdictError("That position is not legal.")
-    if b.is_game_over():
+    if board.is_game_over():
         raise VerdictError("The game is over in that position.")
+    if before is None or led is None:
+        return board, None
+    if not before.is_valid() or led not in before.legal_moves:
+        raise VerdictError("lead_in is not a legal move in fen_before_lead_in.")
+    before.push(led)
+    if before.epd() != board.epd():
+        raise VerdictError("lead_in does not lead from fen_before_lead_in to fen.")
+    return before, led
+
+
+def runs_into(fen: str, text: str, lead_in: str | None = None, fen_before: str | None = None) -> dict:
+    """What a wrong answer to a puzzle runs into. Nothing in it names the better move or plays it. With the other side's
+    last move and the position before it, what that move took is counted too."""
+    b, led = question(fen, lead_in, fen_before)
+    lead = []
+    if led:
+        b.pop()
+        lead = [{"fen_before": b.fen(), "uci": led.uci(), "san": b.san_and_push(led)}]
+        b.clear_stack()
     try:
         move = practice.parse_move(b, text)
     except ValueError as err:
@@ -81,21 +117,25 @@ def runs_into(fen: str, text: str) -> dict:
     start = b.copy(stack=False)
     b.push(move)
     depth = max(triage.depth_of(start, DEPTH), triage.depth_of(b, DEPTH))
-    best, after = evaluate(start, depth), evaluate(b, depth)
+    best, after = _to_the_end(start, depth), _to_the_end(b, depth)
     row = analyse.move_rows(g := _as_game(b, not b.turn), *analyse.read_positions(g), [best, after], [DEPTH] * 2)[0]
+    # A row keeps eight moves of the better line, and a long trade is still going on there: up to its first quiet point.
+    quiet = next((ply for ply, _ in exchange.settled(start, [m.uci() for m in best[2]])), 0)
+    if quiet > 8:
+        row["best_line"] = start.variation_san(best[2][:quiet])
     reply = {"fen_before": b.fen(), "best_line": b.variation_san(after[2]) if after[2] else None, "san": ""}
-    comment, enough = commentary.runs_into([row, reply], 0, numbers=level.current().name != "new")
+    said = commentary.runs_into([*lead, row, reply], len(lead), numbers=level.current().name != "new")
     # The puzzle was checked with another search, so close to its limit this one can like a move that it refuses.
     # The puzzle's word counts: the move gets no good label, and nothing is played as if it were bad.
     bad = row["cls"] in commentary.BAD
-    line = [move.uci(), *(m.uci() for m in after[2])][: max(2, min(enough, LONGEST))]
+    line = [move.uci(), *(m.uci() for m in after[2])][: max(2, min(said.plies, LONGEST))]
     # The better move often still works a move later, and the line must not play it for a player who is looking for it.
     answer = best[2][0].uci() if best[2] else None
     line = next((line[:i] for i in range(2, len(line), 2) if line[i] == answer), line) if bad else line[:1]
     return {
         "uci": row["uci"], "san": row["san"], "fen": b.fen(), "label": row["cls"] if bad else None,
         "win_before": round(row["mover_win_before"], 1), "win_after": round(row["mover_win_after"], 1),
-        "comment": comment, "line": told(fen, line, not b.turn),
+        "comment": said.comment, "why": said.why, "line": told(fen, line, not b.turn),
     }  # fmt: skip
 
 

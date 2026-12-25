@@ -135,6 +135,7 @@ def test_a_whole_answer_to_why_a_move_is_bad():
         # It says what is won and how it starts, so what comes next is not said twice.
         ({"why": "Lets them win a knight, starting with 22...f6."}, "22.Qf3 lets them win a knight, starting with "
          "22...f6, which attacks your knight on e5."),
+        ({"why": "Leaves you a knight down.", "follows": []}, "22.Qf3 leaves you a knight down."),
         # The first move of it only prepares, so the capture it leads to is named as well.
         ({"why": "Lets them win a rook, starting with 22...Nb4.", "follows": [
             "22.Qf3: a", "22...Nb4: their knight goes to b4", "23.h3: b", "23...Nxc2+: their knight takes your pawn on "
@@ -202,6 +203,7 @@ def test_why_the_better_move_was_better(changes, said):
 @pytest.mark.parametrize(
     "said, turned",
     [("Lets them win a queen for a knight.", "Lets you win a queen for a knight."),
+     ("Leaves you a knight down.", "Leaves them a knight down."),
      ("You keep the advantage.", "They keep the advantage."),
      ("Your knight guarded f6, and they take it.", "Their knight guarded f6, and you take it."),
      ("Threatens your opponent's queen.", "Threatens your queen.")],

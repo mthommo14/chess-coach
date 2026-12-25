@@ -1930,6 +1930,8 @@ Body: `{ "ply": 48, "move": "h4g5" }`, where `move` is UCI or SAN and is played 
 
 What a wrong answer to a puzzle runs into, for a player who is still looking for the right one.
 Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3", "move": "h5e5" }`, where `fen` is the position the move was played in and `move` is UCI or SAN.
+`lead_in` (UCI) and `fen_before_lead_in` are optional and go together, as in `POST /api/brilliant/why`: the other side's last move, and the position before it.
+Send them whenever they are known, because a piece that was just taken and not taken back is only counted with them.
 
 ```json
 {
@@ -1940,6 +1942,7 @@ Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3
   "win_before": 46.8,
   "win_after": 5.2,
   "comment": "Lets them win a queen for a pawn: the knight on c6 guarded e5. Your win chance would be 5%.",
+  "why": "Lets them win a queen for a pawn: the knight on c6 guarded e5.",
   "line": [
     { "uci": "h5e5", "san": "Qxe5+", "says": "Your queen takes their pawn on e5, with check.", "attacks": [] },
     { "uci": "c6e5", "san": "Nxe5", "says": "They get a queen for their pawn.", "attacks": [] }
@@ -1948,8 +1951,19 @@ Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3
 ```
 
 - When there was a mate in five moves or less, `comment` says that first: "That takes a bishop. There was checkmate."
-- Nothing else in `comment` is about Stockfish's choice, and nothing names it: it says what the wrong move allows and what that leaves, and `line` stops before the player would play that choice a move later.
+- `why` is the reason for the fall alone, for an app that says the two chances itself, and `null` when there is none to give.
+  Then `comment` only says how bad the move is ("Turns a good game into a bad one.").
+- The reason is what weighs more: what the wrong move loses or allows, or what it leaves undone.
+  - "Lets them win a rook, starting with 13.Nxe4."
+  - "Leaves you a knight and a pawn down.", when their last move took something that the right move wins back.
+    It counts everything on the board at the end of the damage.
+    "Does not get your queen back." says it where such a count would tell of more than that piece.
+  - "Lets their bishop get away.", when more than one move could take such a piece, and otherwise "There was a piece to win." or "a pawn", "material" and "more".
+  - A pawn or two are no reason for a fall that is too large for them, unless there are few pieces left.
+  - Behind a fall of 20 points or more, what the reply attacks is a reason only when it threatens mate or attacks two pieces.
+- Nothing names Stockfish's choice, its square or its piece, and `line` stops before the player would play that choice a move later.
 - `line` starts with the move itself, from the position in the request, and goes on until the damage is done: to the mate when it is five moves away or less, to the last capture that matters, or only to the reply when nothing is lost at once.
+  Where the reason is what the move leaves undone, it is still the best that the other side has.
 - `fen` is the position after the move, `says` and `attacks` mean what they do on a `ReviewMove`, and the win chances are those of the side that moved.
 - `label` is `Inaccuracy`, `Mistake` or `Blunder`, and `null` for a move that is sound but is not the answer.
   A puzzle is checked with another search than this one, so close to its limit it can refuse a move that this one likes, and nothing that was refused is called good.
