@@ -148,7 +148,7 @@ export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
             {row ? <IconBtn className="flips" icon="arrow-down-up" label="Turn the board" hotkey="F" onClick={flip} /> : null}
             {onTable ? null : <Btn className="to-board" look={next ? 'bare' : 'ink'} icon="undo-2" aria-label={HOME} onClick={stepped ? back.leave : leaveLibrary}>{gives.has('home') ? SHORT_HOME : HOME}</Btn>}
             {next ? <One key="next" control={next} label={labelOf(next, bar, gives)} /> : null}
-            {onAsk && onTable && !raised ? <Btn className="to-ask" look={next ? 'bare' : 'ink'} icon="message-square" data-key="A" onClick={onAsk}>Ask</Btn> : null}
+            {onAsk && onTable && !raised ? <Btn className="to-ask" look={next ? 'bare' : 'ink'} icon="message-square" aria-label="Ask" data-key="A" onClick={onAsk}>Ask</Btn> : null}
           </div>
         </div>
       </div>
@@ -241,6 +241,7 @@ function One({ control, label: written = control.label, names = null }: { readon
     return (
       <MenuBtn
         title="From the move on the board"
+        label={label}
         className="btn quiet"
         items={[
           { id: 'white', label: 'Play White', more: names ? `against ${names.black}` : undefined, run: () => act('white') },
