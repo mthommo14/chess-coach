@@ -26,8 +26,8 @@ import httpx
 
 from chess_coach import harness, state
 from chess_coach.coach import board as practice
+from chess_coach.coach import facts, known, paid, proof, ready, reread, streams, tools, trace
 from chess_coach.coach import first as rules
-from chess_coach.coach import known, paid, proof, ready, reread, streams, tools, trace
 from chess_coach.coach.first import First, Ran
 from chess_coach.coach.messages import (
     AssistantMessage,
@@ -113,7 +113,7 @@ class OpenRouterClient:
         self._first: list[First] = []
         self._aside: list[dict] = []  # an answer that was sent back and why; it is never stored
         self._question = self._opening = self._drawing = ""
-        self._detail = self._general = self._on_the_board = False
+        self._detail = self._general = self._on_the_board = self._only_drawn = False
         self._look_up: streams.Asked | None = None
         self._looked_up: streams.Context | None = None  # until its tool has told the model
         self._stop = asyncio.Event()
@@ -132,13 +132,15 @@ class OpenRouterClient:
         self, prompt: str, question: str, first: Sequence[First], opening: str,
         *, ran: Sequence[Ran] = (), general: bool = False, on_the_board: bool = False,
         look_up: streams.Asked | None = None, secret: str = "", drawing: str = "",
+        only_drawn: bool = False,
     ) -> None:  # fmt: skip
         """`prompt` is the player's `question` with the board described before it. `ran` are the tools the question
         plainly needs (`first.py`), which the chat has run already, and `first` those that are left to run here, before
         the model is asked. When they answer it, with `opening` before them, the model is not asked at all (`ready.py`).
         A `general` question may have its answer in the notes (`known.py`), and `look_up` is what to look for in them
         (`streams.py`). `secret` is the move a lesson or a puzzle asks them for, which no answer may name, and `drawing`
-        the answer to a plain question about what they drew (`drawn.py`)."""
+        the answer to a plain question about what they drew (`drawn.py`). A move that is `only_drawn` is not played yet,
+        and is told so."""
         self._stop.clear()
         self._new = [{"role": "user", "content": prompt, "question": question}]
         for one in ran:
@@ -153,6 +155,7 @@ class OpenRouterClient:
         self._detail = bool(MORE.search(self._question))
         self._general, self._on_the_board, self._secret = general, on_the_board, secret
         self._look_up, self._looked_up, self._drawing = look_up, None, drawing
+        self._only_drawn = only_drawn
 
     async def interrupt(self) -> None:
         self._stop.set()
@@ -185,6 +188,7 @@ class OpenRouterClient:
                     answers or self._drawing or ready.about_a_sacrifice(self._question, proof.results(self._new), fresh)
                 )
                 text = text or ready.answer(self._question, fresh, earlier, self._opening)
+                text = facts.not_yet(text) if text and self._only_drawn else text
             text = text or ready.about_the_player(self._question, proof.results(self._new), self._said())
             if text and not self._stop.is_set():
                 self._new.append({"role": "assistant", "content": text})

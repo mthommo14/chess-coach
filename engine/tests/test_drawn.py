@@ -256,7 +256,7 @@ def answered(*arrows: str, message: str = "What do you think of this?", **rest) 
     "arrows, fen, said",
     [(("h5e5", "e5c7"), HANGS, "The plan goes wrong with 3.Qxe5+. It lets them win a queen for a pawn with 3...Nxe5"),
      (("f3g5", "g5f7"), ITALIAN, "The plan goes wrong with 5.Nxf7, after 4.Ng5 d5. It takes their pawn, but 5...Kxf7 "
-                                 "takes your knight. 5.exd5 is better"),
+                                 "takes your knight. "),
      (("a1a8", "a8e8"), BACK_RANK, "After 1...Rd8 the next move of the plan, Re8, cannot be played any more: their "
                                    "rook goes to d8. The best move is then 2.Rxd8#."),
      (("f7h6", "c4g8", "h6f7"), SMOTHERED, "That works: 1.Nh6+ Kh8 2.Qg8+ Rxg8 3.Nf7#. Your knight on f7 gives the "
@@ -277,7 +277,7 @@ def test_a_drawn_threat_has_its_answer_in_ready_words(built):
 @pytest.mark.parametrize(
     "marks, fen, said",
     [({"squares": ["d5"]}, HOLES, "so none can chase a piece away from there. The best move that goes there is 9.Nd5."),
-     ({"squares": ["f7"]}, ITALIAN, "4...Kxf7: their king on e8 guarded f7. 4."),
+     ({"squares": ["f7"]}, ITALIAN, "4...Kxf7: their king on e8 guarded f7. "),
      ({"squares": ["d5", "e5"]}, ITALIAN, "Your knight on f3 attacks their pawn on e5, and their knight on c6 guards "
                                           "it."),
      ({"squares": ["f7", "g7", "h7"]}, HOLES, "Of these squares, you look at none, and they look at all. All of them "

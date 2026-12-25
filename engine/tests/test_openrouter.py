@@ -376,6 +376,14 @@ def test_a_plain_question_about_a_drawing_never_reaches_the_model(server, built)
     assert "board" in [n for n, _ in events] and sent == [] and state.spent_today() == 0
 
 
+def test_a_move_that_is_only_drawn_is_told_as_one_they_may_still_play(server, built):
+    client, _, sent = server
+    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    events = _asked_with_a_drawing(client, "What about this move?", {"arrows": [{"from": "h5", "to": "e5"}]}, fen)
+    said = "".join(d["text"] for n, d in events if n == "text_delta")
+    assert "lets them win a queen for a" in said and " is better: " in said and " was better" not in said and not sent
+
+
 def test_the_coach_may_speak_of_what_stands_there_in_the_middle_of_a_drawn_plan(server, built):
     """The plan is on the board move by move, and the knight stands on g5 only after the first of them."""
     client, replies, sent = server
