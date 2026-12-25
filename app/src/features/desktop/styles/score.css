@@ -115,6 +115,13 @@
   color: var(--g);
   font-weight: 700;
 }
+/* The thumb of a good move in a puzzle, in the line of the letters. */
+.ply em > .icon {
+  display: inline-block;
+  margin-left: 2px;
+  vertical-align: -2px;
+  stroke-width: 2.2;
+}
 .ply.bad {
   color: var(--g);
 }
