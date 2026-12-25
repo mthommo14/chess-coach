@@ -360,6 +360,19 @@ def test_a_plain_question_about_a_move_never_reaches_the_model(server, built):
     assert said.startswith("After 3.Qxe5+, they are ") and "a queen for a pawn" in said and sent == []
 
 
+def test_a_plain_question_about_a_drawing_never_reaches_the_model(server, built):
+    client, _, sent = server
+    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    board = {"mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
+             "start_fen": fen, "moves": [], "fen": fen, "answer": None,
+             "drawn": {"arrows": [], "squares": ["e5"]}}  # fmt: skip
+    body = {"session_id": None, "message": "What about this square?", "board": board}
+    events = parse_stream(client.post("/api/chat", json=body).text)
+    said = "".join(d["text"] for n, d in events if n == "text_delta")
+    assert said.startswith("Your queen on h5 attacks their pawn on e5, and their knight on c6 guards it. ")
+    assert "board" in [n for n, _ in events] and sent == [] and state.spent_today() == 0
+
+
 def test_an_example_of_what_they_get_wrong_is_one_of_their_own_and_never_the_same_twice(server, monkeypatch):
     client, replies, sent = server
     found = {"answer": "Missed a mate: 3 times.", "patterns": [

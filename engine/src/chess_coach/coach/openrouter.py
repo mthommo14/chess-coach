@@ -112,7 +112,7 @@ class OpenRouterClient:
         self._new: list[dict] = []
         self._first: list[First] = []
         self._aside: list[dict] = []  # an answer that was sent back and why; it is never stored
-        self._question = self._opening = ""
+        self._question = self._opening = self._drawing = ""
         self._detail = self._general = self._on_the_board = False
         self._look_up: streams.Asked | None = None
         self._looked_up: streams.Context | None = None  # until its tool has told the model
@@ -131,13 +131,14 @@ class OpenRouterClient:
     async def query(
         self, prompt: str, question: str, first: Sequence[First], opening: str,
         *, ran: Sequence[Ran] = (), general: bool = False, on_the_board: bool = False,
-        look_up: streams.Asked | None = None, secret: str = "",
+        look_up: streams.Asked | None = None, secret: str = "", drawing: str = "",
     ) -> None:  # fmt: skip
         """`prompt` is the player's `question` with the board described before it. `ran` are the tools the question
         plainly needs (`first.py`), which the chat has run already, and `first` those that are left to run here, before
         the model is asked. When they answer it, with `opening` before them, the model is not asked at all (`ready.py`).
         A `general` question may have its answer in the notes (`known.py`), and `look_up` is what to look for in them
-        (`streams.py`). `secret` is the move a lesson or a puzzle asks them for, which no answer may name."""
+        (`streams.py`). `secret` is the move a lesson or a puzzle asks them for, which no answer may name, and `drawing`
+        the answer to a plain question about what they drew (`drawn.py`)."""
         self._stop.clear()
         self._new = [{"role": "user", "content": prompt, "question": question}]
         for one in ran:
@@ -151,7 +152,7 @@ class OpenRouterClient:
         self._question, self._opening = question, opening
         self._detail = bool(MORE.search(self._question))
         self._general, self._on_the_board, self._secret = general, on_the_board, secret
-        self._look_up, self._looked_up = look_up, None
+        self._look_up, self._looked_up, self._drawing = look_up, None, drawing
 
     async def interrupt(self) -> None:
         self._stop.set()
@@ -180,7 +181,9 @@ class OpenRouterClient:
             if habit and fresh:
                 text = f"Here is one from your games. {fresh[-1]['answer']} {habit}"
             else:
-                text = answers or ready.about_a_sacrifice(self._question, proof.results(self._new), fresh)
+                text = (
+                    answers or self._drawing or ready.about_a_sacrifice(self._question, proof.results(self._new), fresh)
+                )
                 text = text or ready.answer(self._question, fresh, earlier, self._opening)
             text = text or ready.about_the_player(self._question, proof.results(self._new), self._said())
             if text and not self._stop.is_set():

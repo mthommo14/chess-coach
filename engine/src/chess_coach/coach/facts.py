@@ -611,6 +611,19 @@ def now(t: Told, voice: Voice) -> str:
     return f"{capital(with_number(t.numbers[1], t.after))}{_at_the_end(t, voice)}."
 
 
+_STOOD = re.compile(r"\b(?:It|You|They|White|Black) (?:was|were|had) [^.]*(?:\.\d[^.]*)* before it; now ")
+
+
+def not_yet(said: str) -> str:
+    """The answer about a move they have not played and only think of: what "was better" is better still."""
+    return _STOOD.sub("Then ", said).replace(" was better: ", " is better: ")
+
+
+def about_it(said: str, named: str) -> str:
+    """The same after a sentence that names the move already: `It takes their pawn` for `5.Nxf7 takes their pawn`."""
+    return f"It{said.removeprefix(named)}" if said.startswith(f"{named} ") else said
+
+
 _WINS_THAT = re.compile(r"\blets \w+ (?:win|take)\b|, but \S+ takes ")
 _LETS = re.compile(r"^(?:Lets|lets) (them|you|White|Black) (win|take)\b")
 

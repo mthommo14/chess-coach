@@ -666,6 +666,7 @@ The Practice board as the app sends it with a chat message.
   Several arrows from the same piece ask which of those moves is better.
   A marked square is told with who attacks and guards it and what is weak there, and a crossed out piece with what falls once it is gone and the best move that takes, attacks or trades it.
   A question about the drawing is shown on the board before the coach says a word: the plan as a line, a single move with what follows it, and marked squares with what looks at them as arrows.
+  With an OpenRouter model, a question that asks only what to think of the drawing, such as "what about this square?", is answered by the server in ready words.
   Where the player has a move to find (a puzzle, a `find_move`, a question in a lesson), nothing is checked, because that could give the move away: the coach is told only what was drawn, and asks them to try it on the board.
 - `orientation` is the player's own side: their colour in a game or against Stockfish, the side to solve for in a puzzle, the lesson's side, and `white` when nothing says otherwise.
   It is not the flipped view, because the coach reads it as who "you" is.

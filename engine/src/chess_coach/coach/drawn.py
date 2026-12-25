@@ -12,8 +12,10 @@ from functools import partial
 
 import chess
 
+from chess_coach import level
 from chess_coach.coach import board as practice
 from chess_coach.coach import explain, facts, marked, planned
+from chess_coach.coach.unsolved import TRY_IT
 from chess_coach.words import numbered
 
 log = logging.getLogger(__name__)
@@ -38,6 +40,22 @@ _POINTS_AT_A_MARK = re.compile(
     r"(?:weak|strong|safe|guarded|defended|attacked|pinned|passed|isolated|backward)\b"
     r"|^\W*(?:(?:and|so|why|ok) )*(?:this|that|these|those|here|there)(?: one)?\W*$", re.I
 )  # fmt: skip
+
+
+# Asks what to think of the drawing and nothing more, which has its answer in ready words.
+_IT = r"(?:this|that|these|those|it)"
+_KIND = r"(?: (?:plan|idea|move|squares?|pieces?|pawn|knight|bishop|rook|queen|king|one|drawing))?"
+_PLAINLY = re.compile(
+    r"\W*(?:(?:so|and|ok(?:ay)?|hey|coach|but|well|then)\W+)*(?:"
+    rf"what do you think(?: (?:of|about) (?:{_IT}|my){_KIND})?|(?:what|how) about (?:{_IT}|here){_KIND}"
+    rf"|(?:what|how) about getting rid of {_IT}{_KIND}"
+    rf"|(?:is|are|was) {_IT}{_KIND} (?:any |a |an )?(?:good|ok(?:ay)?|weak|sound|possible|bad){_KIND}"
+    rf"|(?:does|would|will|can) {_IT}{_KIND} work|(?:{_IT}|here){_KIND}|why not(?: {_IT})?{_KIND}"
+    r"|(?:a )?good (?:plan|idea|move))(?:\W+(?:then|here|now|instead|coach))*\W*", re.I
+)  # fmt: skip
+_TRY_MARKS = (
+    "While you are solving I say nothing about what goes on there. Try your idea on the board, or ask me for a clue."
+)
 
 
 def meant(message: str, parsed: practice.BoardState) -> bool:
@@ -91,6 +109,49 @@ def describe(parsed: practice.BoardState, voice: facts.Voice, session_id: str | 
                       "it on the board. Do not say whether it is right, and nothing about what could be taken, "
                       "attacked or won there."]  # fmt: skip
     return [*out, *found]
+
+
+def answer(message: str, parsed: practice.BoardState, session_id: str | None) -> str:
+    """The whole answer in ready words, for a model that would add a wrong reason of its own (`ready.py`). Empty when
+    they ask for more than what to think of it, and for a single move, which `ready.py` answers itself."""
+    if not (parsed.arrows or parsed.squares or parsed.crosses) or not _PLAINLY.fullmatch(message):
+        return ""
+    unsolved = practice.unsolved_of(session_id)
+    if practice.asks_for_a_move(parsed) or practice.is_solving(session_id, parsed.screen):
+        return TRY_IT if parsed.arrows else _TRY_MARKS
+    voice = facts.Voice(practice.player_side(session_id), by_number=level.reads_numbers())
+    said = " ".join(_safely(partial(_answer, parsed, voice, session_id)))
+    return TRY_IT if unsolved and unsolved.told_by(said) else said
+
+
+def _answer(parsed: practice.BoardState, voice: facts.Voice, session_id: str | None) -> list[str]:
+    screen, marks = parsed.screen, [*parsed.squares, *parsed.crosses]
+    if plan := _plan(parsed):
+        # With a plan the marks are beside the point, unless they are few enough to say a word about.
+        return [planned.answer(plan, voice, session_id), *(_of_a_mark(parsed, s, voice) for s in marks[:1])]
+    if threat := _threat(screen, parsed.arrows[0]) if len(parsed.arrows) == 1 else None:
+        best = explain._search(screen, explain.EXTEND_DEPTH)["pv"][0]
+        turn = "It is your move" if screen.turn == voice.player else f"It is {practice.side(screen)}'s move"
+        return [f"{turn}, and {numbered(screen.fen(), [best.uci()])} is the best one. If {voice.who(threat[0].turn)} "
+                f"could move now: {_explained(*threat, session_id)}"]  # fmt: skip
+    if parsed.arrows:
+        return []
+    if len(marks) > 2:
+        return [marked.at_a_glance(screen, marks, voice)]
+    said = [_of_a_mark(parsed, square, voice) for square in marks]
+    if len(marks) > 1:
+        return [*said, *filter(None, [marked.together(screen, marks, voice)])]
+    move = marked.way(screen, marks[0], gone=bool(parsed.crosses))
+    if move is None:
+        return [*said, f"No move {_what_for(parsed)} now."] if parsed.crosses else said
+    named = numbered(screen.fen(), [move.uci()])
+    why = facts.about_it(_explained(screen, move, session_id), named)
+    return [*said, f"The best move that {_what_for(parsed)} is {named}. {why}"]
+
+
+def _of_a_mark(parsed: practice.BoardState, square: chess.Square, voice: facts.Voice) -> str:
+    gone = marked.without(parsed.screen, square, voice) if square in parsed.crosses else ""
+    return gone or marked.about(parsed.screen, square, voice)
 
 
 def _the_arrows(parsed: practice.BoardState, voice: facts.Voice, *, plan: bool, kept: bool) -> list[str]:
@@ -158,14 +219,24 @@ def _safely(look: Callable[[], list[str]]) -> list[str]:
 
 def _way(parsed: practice.BoardState, session_id: str | None) -> list[str]:
     """The move that does something about the one square that is marked, with what Stockfish says of it."""
-    [square] = [*parsed.squares, *parsed.crosses]
-    what = "trades it" if parsed.screen.color_at(square) == parsed.screen.turn else "takes it or attacks it"
-    what = what if parsed.screen.piece_at(square) else "goes there"
+    [square], what = [*parsed.squares, *parsed.crosses], _what_for(parsed)
     move = marked.way(parsed.screen, square, gone=bool(parsed.crosses))
     if move is None:
-        return [f"No good move {what} now."] if parsed.crosses else []
+        return [f"No move {what} now."] if parsed.crosses else []
     named = numbered(parsed.screen.fen(), [move.uci()])
     return [f"The best move that {what} is {named}.", *_checked(parsed.screen, move, session_id)]
+
+
+def _what_for(parsed: practice.BoardState) -> str:
+    """What the move that is looked for does to the one square that is marked."""
+    [square] = [*parsed.squares, *parsed.crosses]
+    if parsed.screen.piece_at(square) is None:
+        return "goes there"
+    return (
+        "trades it or offers a trade"
+        if parsed.screen.color_at(square) == parsed.screen.turn
+        else "takes it or attacks it"
+    )
 
 
 def _plan(parsed: practice.BoardState) -> planned.Plan | None:
@@ -239,5 +310,8 @@ def _arrow(board: chess.Board, start: chess.Square, end: chess.Square, voice: fa
 
 def _checked(board: chess.Board, move: chess.Move, session_id: str | None, before: str = "") -> list[str]:
     """Stockfish's check of a drawn move, in the words the coach gets for a move the player names."""
-    found = explain.explain_move({"fen": board.fen(), "move": move.uci()}, session_id)
-    return [f"{before}Stockfish on {numbered(board.fen(), [move.uci()])}: {found['answer']}"]
+    return [f"{before}Stockfish on {numbered(board.fen(), [move.uci()])}: {_explained(board, move, session_id)}"]
+
+
+def _explained(board: chess.Board, move: chess.Move, session_id: str | None) -> str:
+    return facts.not_yet(explain.explain_move({"fen": board.fen(), "move": move.uci()}, session_id)["answer"])

@@ -16,6 +16,7 @@ import chess
 from chess_coach.coach import proof
 
 SHOW = "Show me the answer"
+TRY_IT = "Play it on the board and see: while you are solving I say of no move whether it is right."
 SENTENCE = re.compile(r"[.!?\u2026][\"')*\]]*\s+|\n")
 # The tools that are asked about a position. Another one has the move in what it found: in the review of the game that
 # the puzzle is from, or in a list of moves that were missed.
@@ -155,7 +156,7 @@ class Guard:
         self._stopped = False
         asked = {m[1].rstrip("+#") for m in proof.MOVE.finditer(message)}
         self._instead = (  # who has named it is told nothing new, and who names three is
-            "Play it on the board and see: while you are solving I say of no move whether it is right."
+            TRY_IT
             if unsolved.named_in(message) and len(asked) < 2
             else f"That would give the puzzle away, so I keep it back. {unsolved.clue} When you want to see the move, "
                  f'say "{SHOW.lower()}".'

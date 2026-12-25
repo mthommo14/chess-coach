@@ -18,25 +18,70 @@ _COLOUR = {chess.BB_LIGHT_SQUARES: "light", chess.BB_DARK_SQUARES: "dark"}
 
 
 def about(board: chess.Board, square: chess.Square, voice: facts.Voice) -> str:
-    """`e5, their pawn: your knight on f3 attacks it, their knight on c6 guards it.`"""
+    """`Your knight on f3 attacks their pawn on e5, and their knight on c6 guards it.`"""
+    return " ".join([_who(board, square, voice), *_goes(board, square, voice), *_weak(board, square, voice)])
+
+
+def _who(board: chess.Board, square: chess.Square, voice: facts.Voice) -> str:
+    """Who attacks and who guards what stands there, or who looks at an empty square."""
     piece, name = board.piece_at(square), chess.square_name(square)
     if piece is None:
-        return f"{name}, empty: {_looked_at(board, square, voice)}."
-    them = not piece.color
-    said = [f"{_named(board, board.attackers(them, square), voice, 'attack')} it" if board.attackers(them, square)
-            else f"{voice.who(them)} {_do(voice, 'do')} not attack it",
-            f"{_named(board, board.attackers(piece.color, square), voice, 'guard')} it"
-            if board.attackers(piece.color, square) else "nothing guards it"]  # fmt: skip
+        first = chess.WHITE if voice.player is None else voice.player
+        mine, theirs = (board.attackers(c, square) for c in (first, not first))
+        if not mine and not theirs:
+            return f"Nothing looks at {name}."
+        if not mine or not theirs:
+            idle = _whom(voice, first if theirs else not first)
+            return f"{_named(board, mine or theirs, voice, 'look')} at {name}, and nothing of {idle} does."
+        return (f"{_named(board, mine, voice, 'look')} at {name}, and so "
+                f"{'do' if len(theirs) > 1 else 'does'} {_list(board, theirs, voice)}.")  # fmt: skip
+    what, them = f"{facts.piece_on(board, square, voice)} on {name}", not piece.color
+    attack, guard = board.attackers(them, square), board.attackers(piece.color, square)
     if piece.piece_type == chess.KING:
-        said = [f"{_named(board, board.attackers(them, square), voice, 'give')} check"] if board.is_check() else []
-        said.append(_round_the_king(board, square, voice))
-    elif _can_be_won(board, square):
-        said.append(f"by the count of takers and guards {voice.who(them)} can win it")
-    if board.is_pinned(piece.color, square) and piece.piece_type != chess.KING:
-        said.append(f"it is pinned to {voice.whose(piece.color)} king")
-    if piece.piece_type == chess.PAWN:
-        said += _of_a_pawn(board, square, voice)
-    return f"{name}, {facts.piece_on(board, square, voice)}: {', '.join(said)}."
+        beside = chess.SquareSet(chess.BB_KING_ATTACKS[square])
+        hit = [chess.square_name(s) for s in beside if board.is_attacked_by(them, s)]
+        check = f"{_named(board, attack, voice, 'give')} check. " if attack and board.turn == piece.color else ""
+        who, verb = facts.capital(voice.who(them)), "looks" if voice.player is None else "look"
+        return f"{check}{who} {verb} at {_and(hit) if hit else 'no square'} beside {what}."
+    attacks = _named(board, attack, voice, "attack") if attack else f"Nothing of {_whom(voice, them)} attacks"
+    by = _named(board, guard, voice, "guard") if guard else "nothing guards"
+    return f"{attacks} {what}, and {by[0].lower() if voice.player is not None else by[0]}{by[1:]} it."
+
+
+def _goes(board: chess.Board, square: chess.Square, voice: facts.Voice) -> list[str]:
+    goes = chess.SquareSet(m.from_square for m in board.legal_moves if m.to_square == square)
+    if board.piece_at(square) or not goes:
+        return []
+    return [f"{facts.capital(_list(board, goes, voice))} can go to {chess.square_name(square)} now."]
+
+
+def _weak(board: chess.Board, square: chess.Square, voice: facts.Voice) -> list[str]:
+    """What can be won or is pinned there, and whose pawns have left the square alone."""
+    piece, name, said = board.piece_at(square), chess.square_name(square), []
+    if piece is None:
+        # A hole is only worth a word where a side would want its pawns to guard it: its own half, in front of them.
+        return [f"No pawn of {_whom(voice, c)} can guard {name} any more." for c in chess.COLORS
+                if 2 <= _rank(square, c) <= 4 and not _pawn_could_guard(board, square, c)]  # fmt: skip
+    if piece.piece_type == chess.KING:
+        return []
+    what = f"{facts.piece_on(board, square, voice)} on {name}"
+    if _can_be_won(board, square):
+        said.append(f"By the count of takers and guards {voice.who(not piece.color)} can win it.")
+    if board.is_pinned(piece.color, square):
+        said.append(f"{facts.capital(what)} is pinned to {voice.whose(piece.color)} king.")
+    return said + (_of_a_pawn(board, square, voice) if piece.piece_type == chess.PAWN else [])
+
+
+def at_a_glance(board: chess.Board, squares: Sequence[chess.Square], voice: facts.Voice) -> str:
+    """Several squares in a few sentences: who looks at which of them, what they have in common, and what is weak."""
+    said, verb = [], "looks" if voice.player is None else "look"
+    for color in (chess.WHITE, chess.BLACK) if voice.player is not False else (chess.BLACK, chess.WHITE):
+        seen = [chess.square_name(s) for s in squares if board.is_attacked_by(color, s)]
+        at = "none" if not seen else "all" if len(seen) == len(squares) else _and(seen)
+        said.append(f"{voice.who(color)} {verb} at {at}")
+    weak = [one for s in squares for one in _weak(board, s, voice)]
+    looks = f"Of these squares, {', and '.join(said)}."
+    return " ".join(filter(None, [looks, together(board, squares, voice), *weak[:3]]))
 
 
 def together(board: chess.Board, squares: Sequence[chess.Square], voice: facts.Voice) -> str:
@@ -47,16 +92,17 @@ def together(board: chess.Board, squares: Sequence[chess.Square], voice: facts.V
     for mask, colour in _COLOUR.items():
         if len(squares) > 2 and not all_of_them & ~mask:
             without = [c for c in chess.COLORS if not board.pieces_mask(chess.BISHOP, c) & mask]
-            said.append(f"all are {colour} squares" + "".join(
+            said.append(f"{colour} squares" + "".join(
                 f", and {voice.who(c)} {voice.have(c)} no bishop on that colour" for c in without))  # fmt: skip
     for file, mask in zip(chess.FILE_NAMES, chess.BB_FILES, strict=True):
         if not all_of_them & ~mask:
-            said.append(f"all are on the {file} file, which is {_open(board, mask, voice)}")
+            said.append(f"on the {file} file, which is {_open(board, mask, voice)}")
     for color in chess.COLORS:
         king = board.king(color)
         if king is not None and not all_of_them & ~(chess.BB_KING_ATTACKS[king] | chess.BB_SQUARES[king]):
-            said.append(f"all are beside {voice.whose(color)} king")
-    return f"Together: {'; '.join(said)}." if said else ""
+            said.append(f"beside {voice.whose(color)} king")
+    all_are = "Both are" if len(squares) == 2 else "All of them are"
+    return " ".join(f"{all_are} {one}." for one in said)
 
 
 def without(board: chess.Board, square: chess.Square, voice: facts.Voice) -> str:
@@ -145,46 +191,23 @@ def _can_be_won(board: chess.Board, square: chess.Square) -> bool:
     return them.is_valid() and exchange.gain(them, square) > 0
 
 
-def _looked_at(board: chess.Board, square: chess.Square, voice: facts.Voice) -> str:
-    """Who looks at an empty square, which move goes there now, and whose pawns have left it alone."""
-    looks = {c: board.attackers(c, square) for c in chess.COLORS}
-    first = chess.WHITE if voice.player is None else voice.player
-    said = [_named(board, looks[c], voice, "look") + " at it" for c in (first, not first) if looks[c]]
-    said = said or ["nothing looks at it"]
-    if goes := chess.SquareSet(m.from_square for m in board.legal_moves if m.to_square == square):
-        said.append(f"{_list(board, goes, voice)} can go there now")
-    for color in (first, not first):
-        # A hole is only worth a word where a side would want its pawns to guard it: its own half, in front of them.
-        if 2 <= _rank(square, color) <= 4 and not _pawn_could_guard(board, square, color):
-            said.append(f"no pawn of {_whom(voice, color)} can guard it any more")
-    return ", ".join(said)
-
-
 def _of_a_pawn(board: chess.Board, square: chess.Square, voice: facts.Voice) -> list[str]:
     color = board.color_at(square)
     assert color is not None
-    file, said = chess.square_file(square), []
+    file, name, said = chess.square_file(square), chess.square_name(square), []
+    whose, file_name = facts.capital(voice.whose(color)), chess.FILE_NAMES[file]
     ahead = chess.SquareSet(s for s in chess.SQUARES if _rank(s, color) > _rank(square, color)
                             and abs(chess.square_file(s) - file) <= 1)  # fmt: skip
     if not ahead & board.pieces(chess.PAWN, not color):
-        said.append("it is a passed pawn")
+        said.append(f"The pawn on {name} is a passed pawn.")
     if not _beside(file) & board.pieces_mask(chess.PAWN, color):
-        said.append(f"no pawn of {_whom(voice, color)} stands on the files beside it, so only pieces can guard it")
+        beside = " or ".join(chess.FILE_NAMES[f] for f in (file - 1, file + 1) if 0 <= f <= 7)
+        said.append(f"No pawn of {_whom(voice, color)} is on the {beside} file, so only pieces can guard {name}.")
     elif _rank(square, color) >= 2 and not _pawn_could_guard(board, square, color):
-        said.append(f"{voice.whose(color)} pawns beside it have gone past it, so only pieces can guard it")
+        said.append(f"{whose} pawns on the files beside it have gone past {name}, so only pieces can guard it.")
     if len(board.pieces(chess.PAWN, color) & chess.SquareSet(chess.BB_FILES[file])) > 1:
-        said.append("it is doubled")
+        said.append(f"{whose} pawns on the {file_name} file are doubled.")
     return said
-
-
-def _round_the_king(board: chess.Board, square: chess.Square, voice: facts.Voice) -> str:
-    color = board.color_at(square)
-    assert color is not None
-    beside = chess.SquareSet(chess.BB_KING_ATTACKS[square])
-    hit = [chess.square_name(s) for s in beside if board.is_attacked_by(not color, s)]
-    if not hit:
-        return f"{voice.who(not color)} {_do(voice, 'do')} not look at any square beside it"
-    return f"of the squares beside it {voice.who(not color)} {_do(voice, 'look')} at {_and(hit)}"
 
 
 def _pawn_could_guard(board: chess.Board, square: chess.Square, color: chess.Color) -> bool:
@@ -212,31 +235,22 @@ def _open(board: chess.Board, mask: int, voice: facts.Voice) -> str:
 # ---------- words ----------
 
 
-def _do(voice: facts.Voice, verb: str) -> str:
-    """The verb after `voice.who`: "you attack", "White attacks"."""
-    if voice.player is not None:
-        return verb
-    return "does" if verb == "do" else f"{verb}s"
-
-
 def _whom(voice: facts.Voice, color: chess.Color) -> str:
     return {"you": "yours", "they": "theirs"}.get(voice.who(color), voice.whose(color))
 
 
 def _named(board: chess.Board, squares: chess.SquareSet, voice: facts.Voice, verb: str) -> str:
-    """`your knight on f3 and your bishop on c4 attack`."""
-    return f"{_list(board, squares, voice)} {verb if len(squares) > 1 else f'{verb}s'}"
+    """`Your bishop on c4 and knight on f3 attack`."""
+    return f"{facts.capital(_list(board, squares, voice))} {verb if len(squares) > 1 else f'{verb}s'}"
 
 
 def _list(board: chess.Board, squares: chess.SquareSet | Sequence[chess.Square], voice: facts.Voice) -> str:
-    """`your knight on f3 and bishop on c4`: pieces of one side, the one that is worth least first."""
-    pieces = [(board.piece_at(s), chess.square_name(s)) for s in squares]
-    pieces = sorted(
-        ((p, at) for p, at in pieces if p), key=lambda one: (exchange.VALUES[one[0].piece_type] or 10, one[1])
-    )
-    return (
-        f"{voice.whose(pieces[0][0].color)} {_and([f'{chess.piece_name(p.piece_type)} on {at}' for p, at in pieces])}"
-    )
+    """`your pawns on c4 and e4 and knight on c3`: pieces of one side, the ones that are worth least first."""
+    out = []
+    for kind in chess.PIECE_TYPES:
+        if at := [chess.square_name(s) for s in squares if board.piece_type_at(s) == kind]:
+            out.append(f"{chess.piece_name(kind)}{'s' if len(at) > 1 else ''} on {_and(at)}")
+    return f"{voice.whose(board.color_at(next(iter(squares))) or chess.BLACK)} {_and(out)}"
 
 
 def _and(words: Sequence[str]) -> str:

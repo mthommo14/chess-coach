@@ -68,7 +68,6 @@ _WANTS_MORE = re.compile(
     r"|\bhow (?:do|can|would|does|should) i\b|\bstop\b|\bresign\b|\boffer\b|\bgames\b|\bkeep\b", re.I
 )  # fmt: skip
 _TWO = re.compile(r"\b(?:better|worse) than\b|\bor\b|\bcompare", re.I)
-_STOOD = re.compile(r"\b(?:It|You|They|White|Black) (?:was|were|had) [^.]*(?:\.\d[^.]*)* before it; now ")
 
 _WORST = re.compile(r"\b(?:worst|mistakes?|wrong|cost|bad)\b", re.I)
 _BACK = re.compile(r"\b(?:take|capture|win) (?:it |that )?back\b|\brecapture\b", re.I)
@@ -137,7 +136,7 @@ def verdict(question: str, fresh: Sequence[dict], earlier: Sequence[dict] = ()) 
     check = told.get("next_time") or ""
     check = f" {check}" if check and check not in _checks_told(earlier) else ""
     if not _WENT_WRONG.search(question) and _SHALL_I.search(question):
-        return f"No. {_STOOD.sub('Then ', told['answer']).replace(' was better: ', ' is better: ')}{check}"
+        return f"No. {facts.not_yet(told['answer'])}{check}"
     return told["answer"] + check if _WENT_WRONG.search(question) or "??" in question else None
 
 

@@ -145,23 +145,17 @@ def told(plan: Plan, voice: facts.Voice, session_id: str | None) -> list[str]:
     moves = numbered(plan.steps[0].before.fen(), [step.move.uci() for step in plan.steps])
     out = [f"Stockfish has played it out from here with the best reply to every move: {moves}."]
     if not plan.steps[0].label:
-        first = plan.steps[0]
-        who, verb = facts.capital(voice.who(first.before.turn)), "moves" if voice.player is None else "move"
-        out.append(f"{who} {verb} first here, and the best move is {_named(first)}.")
+        out.append(_first_to_move(plan, voice))
     for step in plan.drawn:
         if step is not plan.wrong:
             out.append(f"{_named(step)} is {_IS[step.label]}: {facts.move(step.before, step.move, voice)}.")
             if not after(step.before, step.move).is_game_over():
                 out[-1] += f" After it {explain._stands(step.cp, voice, about=True)}."
     if wrong := plan.wrong:
-        why = explain.explain_move({"fen": wrong.before.fen(), "move": wrong.move.uci()}, session_id)["answer"]
-        out.append(f"This is where the plan goes wrong, and what the answer is about: {why}")
+        out.append(f"The plan goes wrong with {_named(wrong)}, and that is what the answer is about. "
+                   f"{_why(wrong, session_id)}")  # fmt: skip
     elif plan.stopped:
-        b, reply = plan.end, plan.steps[-1]
-        best = explain._search(b, explain.EXTEND_DEPTH)["pv"][0] if not b.is_game_over() else None
-        out.append(f"After {_named(reply)} the next move of the plan, {plan.stopped}, cannot be played any more: "
-                   f"{facts.move(reply.before, reply.move, voice)}."
-                   + (f" The best move is then {numbered(b.fen(), [best.uci()])}." if best else ""))  # fmt: skip
+        out.append(_stopped(plan, voice))
     elif plan.end.is_game_over():
         out.append(f"The plan ends in checkmate. {explain._mated(plan.end, voice)}" if plan.end.is_checkmate()
                    else "The plan ends in a draw on the board.")  # fmt: skip
@@ -170,6 +164,46 @@ def told(plan: Plan, voice: facts.Voice, session_id: str | None) -> list[str]:
     if plan.left:
         out.append("What was drawn after that was not looked at.")
     return out
+
+
+def answer(plan: Plan, voice: facts.Voice, session_id: str | None) -> str:
+    """The same in a few sentences for the player, who asked no more than what to think of it."""
+    moves = numbered(plan.steps[0].before.fen(), [step.move.uci() for step in plan.steps])
+    first = "" if plan.steps[0].label else f"{_first_to_move(plan, voice)} "
+    if wrong := plan.wrong:
+        before = numbered(plan.steps[0].before.fen(), [step.move.uci() for step in plan.steps[:-1]])
+        after_that = f", after {before}" if before else ""
+        return f"{first}The plan goes wrong with {_named(wrong)}{after_that}. {_why(wrong, session_id)}"
+    if plan.stopped:
+        return f"{first}{_stopped(plan, voice)}"
+    if plan.end.is_checkmate():
+        return f"{first}That works: {moves}. {explain._mated(plan.end, voice)}"
+    slow = next((step for step in plan.drawn if step.label == "Inaccuracy"), None)
+    slow = f" {_named(slow)} is {_IS[slow.label]}." if slow else ""
+    stands = explain._stands(plan.steps[-1].cp, voice, about=True)
+    return f"{first}No move of that plan is a mistake. With the best replies it goes {moves}, and then {stands}.{slow}"
+
+
+def _first_to_move(plan: Plan, voice: facts.Voice) -> str:
+    first, verb = plan.steps[0], "moves" if voice.player is None else "move"
+    who = facts.capital(voice.who(first.before.turn))
+    return f"{who} {verb} first here, and the best move is {_named(first)}."
+
+
+def _why(wrong: Step, session_id: str | None) -> str:
+    """What is wrong with the move, which has just been named."""
+    told = explain.explain_move({"fen": wrong.before.fen(), "move": wrong.move.uci()}, session_id)
+    return facts.about_it(facts.not_yet(told["answer"]), _named(wrong))
+
+
+def _stopped(plan: Plan, voice: facts.Voice) -> str:
+    b, reply = plan.end, plan.steps[-1]
+    said = (f"After {_named(reply)} the next move of the plan, {plan.stopped}, cannot be played any more: "
+            f"{facts.move(reply.before, reply.move, voice)}.")  # fmt: skip
+    if b.is_game_over():
+        return said
+    best = explain._search(b, explain.EXTEND_DEPTH)["pv"][0]
+    return f"{said} The best move is then {numbered(b.fen(), [best.uci()])}."
 
 
 def _holds(plan: Plan, voice: facts.Voice) -> str:

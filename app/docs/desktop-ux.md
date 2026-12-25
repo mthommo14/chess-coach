@@ -229,6 +229,30 @@ The times are in `styles/tokens.css`, and `board/track.ts` says whose move it wa
 - The graph of a game stands the way the board does.
   Pulling along it runs the game under the finger, with a tick at each mistake.
 
+## Drawing on the board
+
+What the player draws is a question to the coach, so it is drawn as one would on paper and the page shows that the coach has it.
+
+- A pen draws as soon as it touches the board, and a finger moves the pieces.
+  A tap of the pen picks a piece up and puts it down like any other tap.
+  Where there is neither a pen nor a right button, the pencil in the bar lets a finger draw (`board/pen.ts`).
+- With the right button the arrows and squares are pulled as on other boards: Shift is green, Ctrl or Alt is red.
+- The side of the hand comes down with the pen, so a touch in the half second after the pen was over the board is not a finger, and one that is there already lets go of its piece.
+- The line is seen as it is drawn, and becomes the shape that was meant (`board/ink.ts` reads it, `board/inkHand.ts` draws it):
+  from square to square is an arrow, also with a point drawn at its end; a loop marks the squares inside it, or the one that it is drawn on; two lines across each other on a square cross it out in red.
+  An end that lies a little beside a square means that square when this makes a move of it.
+  A line that nobody could read goes away and leaves nothing.
+- The same shape once more takes itself away.
+  The eraser in the bar and Ctrl or Cmd Z take back what was drawn last, a loop with all its squares.
+  A press on the board beside the pieces wipes all of it.
+- A drawing belongs to its position, and is there again when the player comes back to that.
+  After a question about it the next line begins a new drawing, unless it is an arrow that goes on from where one of the old ends.
+- The small board beside the send button has the drawing on it, and so has the question in the talk.
+  With something drawn the first answer to press asks about it, in words that fit what it is: "What do you think of this plan?" for arrows that follow each other, "What about getting rid of this knight?" for a cross (`coach/aboutDrawing.ts`).
+- The coach plays a plan out with Stockfish's best replies and says where it goes wrong, and says of a square who looks at it and what is weak there.
+  It shows both on the board while it speaks.
+  Where there is a move to find it says nothing about the drawing but "try it".
+
 ## Stockfish
 
 Stockfish runs in the browser, in a worker of its own (`engine/`), from `public/engine/<version>/`.
@@ -779,6 +803,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | T | The coach's sheet, and away with it |
 | M | The scoresheet, and away with it |
 | Ctrl or Cmd J | The board alone, and everything as it was |
+| Ctrl or Cmd Z | Undoes what was just done, as long as the bar offers it, and otherwise the last thing drawn |
 | F2, Delete | On a thread or a hanging board: a new name, and delete or close, once for each press |
 | Shift Left, Shift Right | On a hanging board: hangs it one place on |
 | Escape | One step out of what was entered last: a menu, the search, what is laid over the board, a place inside a page to where it was entered from, and the page (`library/out.ts`) |
