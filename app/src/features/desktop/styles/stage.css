@@ -212,6 +212,11 @@
     opacity: 0;
   }
 }
+@keyframes stage-out {
+  to {
+    opacity: 0;
+  }
+}
 
 /* ---------- where it can go ---------- */
 
@@ -327,6 +332,10 @@
 }
 .stroke.live {
   opacity: 0.75;
+}
+/* The line itself, which goes as its shape comes. */
+.stroke.by-hand.gone {
+  animation: stage-out var(--move) linear both;
 }
 
 /* ---------- badges ---------- */

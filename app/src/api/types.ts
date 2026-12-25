@@ -500,8 +500,8 @@ export interface BoardState {
   readonly lesson?: BoardLesson | null;
   /** The lesson on the board that is on show, or waits under something else. */
   readonly walk?: { readonly id: string } | null;
-  /** The player's own arrows and squares on the position on screen. */
-  readonly drawn?: { readonly arrows: readonly { readonly from: string; readonly to: string }[]; readonly squares: readonly string[] } | null;
+  /** The player's own arrows and squares on the position on screen, in the order drawn. A question from before there were red crosses has none. */
+  readonly drawn?: { readonly arrows: readonly { readonly from: string; readonly to: string }[]; readonly squares: readonly string[]; readonly crosses?: readonly string[] } | null;
   readonly orientation: Color;
   readonly start_fen: string;
   readonly moves: readonly BoardMove[];

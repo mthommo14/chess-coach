@@ -14,8 +14,11 @@ import { colorName, turnOf } from '../store/model';
 import { Arrows, SquareGrid, Strokes } from './BoardParts';
 import { easingOf, isLeafing, msOf } from './glide';
 import { GradeMark, WrongMark } from './GradeMark';
-import { addStroke, aheadNow, aimedAt, isNext, lonePiece, ownSquares, reachOf, toneOf, type Ahead, type Drawing, type Stroke } from './hand';
+import { aheadNow, aimedAt, drawMore, isNext, lonePiece, ownSquares, reachOf, toneOf, type Ahead, type Drawing, type Stroke } from './hand';
+import type { Point } from './ink';
+import { makeInkHand } from './inkHand';
 import type { Pointed } from './overlay';
+import { isPen } from './pen';
 import { PieceImage, pieceName } from './pieces';
 import { whyNot } from './play/refused';
 import { Promotion } from './Promotion';
@@ -26,7 +29,9 @@ import { follow, type Tried } from './track';
 
 
 /** How far a press may wander and still be a press. A finger is less steady than a mouse. */
-const SLACK = { mouse: 3, touch: 8 } as const;
+const SLACK = { mouse: 3, touch: 8, pen: 5 } as const;
+/** So long after the pen was last over the board, what touches it is the side of the hand that holds the pen. */
+const PALM = 500;
 
 export interface DeskBoardProps {
   /** Null while it is being fetched: the empty board keeps its size, and shows no position that is not so. */
@@ -58,7 +63,7 @@ export interface DeskBoardProps {
   readonly squares?: readonly string[];
   readonly drawing?: Drawing | null;
   readonly onDraw?: (drawing: Drawing) => void;
-  /** One finger draws and does not move, for a screen without a right button. */
+  /** A finger or the left button draws and does not move, for who has neither a pen nor a right button. A pen always does. */
   readonly pen?: boolean;
   /** Something was pressed on the board. */
   readonly onTouch?: () => void;
@@ -69,11 +74,13 @@ export interface DeskBoardProps {
 }
 
 const NO_SQUARES: ReadonlySet<string> = new Set();
+const NO_STROKES: readonly Stroke[] = [];
+const NOT_DRAWN = { strokes: NO_STROKES };
 
 /** What the pointer is doing, from its press to its release. */
 interface Held {
   readonly pointer: number;
-  readonly finger: boolean;
+  readonly kind: keyof typeof SLACK;
   readonly square: string;
   readonly x: number;
   readonly y: number;
@@ -82,7 +89,14 @@ interface Held {
   readonly top: number;
   /** The piece was in the hand already, so a press puts it down. */
   readonly again: boolean;
-  readonly drawing: boolean;
+  /** What was in the hand before it. */
+  readonly before: Picked | null;
+  /** `line`: an arrow from square to square. `ink`: whatever the hand draws, and a press as long as it draws nothing. `nothing`: a press beside all pieces. */
+  readonly does: 'move' | 'line' | 'ink' | 'nothing';
+  /** Where it has been, for `ink`. */
+  readonly points: Point[];
+  readonly began: number;
+  /** It went further than a press. */
   dragging: boolean;
 }
 
@@ -170,7 +184,7 @@ export function DeskBoard(props: DeskBoardProps) {
   const targets = fen && inHand ? (reachOf(fen, early).get(inHand) ?? []) : [];
   const promoting = promotion?.fen === fen ? promotion : null;
   const waiting = early && lined?.fen === fen ? lined : null;
-  const strokes = props.drawing && props.drawing.fen === fen ? props.drawing.strokes : [];
+  const drawn = props.drawing && props.drawing.fen === fen ? props.drawing : NOT_DRAWN;
   const check = fen ? checkSquare(fen) : null;
   const at = new Map(shown.pieces.map((piece) => [piece.square, piece.code]));
 
@@ -181,6 +195,10 @@ export function DeskBoard(props: DeskBoardProps) {
   /** The piece that nobody has picked up themselves yet: the first press on it does not put it down. */
   const offered = useRef(props.start);
   const pointer = useRef({ x: 0, y: 0 });
+  const picture = useRef<SVGSVGElement>(null);
+  const [inkHand] = useState(makeInkHand);
+  /** When a pen was last over the board, or on it. */
+  const penAt = useRef(-Infinity);
   const lift = useRef<Lift | null>(null);
   /** Pieces that are on their way by themselves. The next press ends that, and so does another position, which they are not of. */
   const ways = useRef<readonly Animation[]>([]);
@@ -302,54 +320,76 @@ export function DeskBoard(props: DeskBoardProps) {
 
   const letGo = () => {
     held.current = null;
+    inkHand.drop();
     setDrag(null);
     setOver(null);
     setLive(null);
   };
+  const draw = (strokes: readonly Stroke[]) => {
+    if (fen && strokes !== drawn.strokes) props.onDraw?.({ fen, strokes });
+  };
+
+  /** A press on a square plays a move, or picks a piece up. True when that is in the hand now and can be dragged. */
+  const pressOn = (square: string): boolean => {
+    setLined(null);
+    props.onTouch?.();
+    setFocus(square);
+    if (!mover || !fen) return false;
+    const to = inHand && aim(inHand, square);
+    if (inHand && to) {
+      play(inHand, to, false);
+      return false;
+    }
+    if (!own.has(square)) {
+      setPicked(null);
+      if (inHand) refuse(inHand, square);
+      return false;
+    }
+    if (inHand !== square) setPicked({ fen, square, ahead: early !== null });
+    return true;
+  };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const kind = event.pointerType === 'touch' || event.pointerType === 'pen' ? event.pointerType : 'mouse';
+    if (kind === 'pen') {
+      penAt.current = event.timeStamp;
+      // The side of the hand can come down before the pen does, and never meant a piece.
+      if (held.current?.kind === 'touch') {
+        setPicked(held.current.before);
+        letGo();
+      }
+    } else if (kind === 'touch' && event.timeStamp - penAt.current < PALM) return;
     // A second finger, while the first has something in hand.
     if (promoting || held.current || !fen) return;
     endWays();
     setMiss(null);
     const { left, top } = root.current!.getBoundingClientRect();
-    const { clientX: x, clientY: y, pointerId, pointerType } = event;
+    const { clientX: x, clientY: y, pointerId } = event;
     const square = pointToSquare(x - left, y - top, size, orientation);
     if (!square) return;
     const right = event.button === 2 || (event.button === 0 && event.ctrlKey);
     if (event.button !== 0 && !right) return;
     pointer.current = { x, y };
-    setLined(null);
-    const drawing = right || props.pen === true;
-    const hand: Held = { pointer: pointerId, finger: pointerType === 'touch', square, x, y, left, top, again: inHand === square && offered.current !== square, drawing, dragging: false };
+    const again = inHand === square && offered.current !== square;
     offered.current = undefined;
-    if (drawing) {
-      if (!props.onDraw) return;
-      held.current = hand;
+    const hold = (does: Held['does']) => {
+      held.current = { pointer: pointerId, kind, square, x, y, left, top, again, before: picked, does, points: [{ x: (x - left) / cell, y: (y - top) / cell }], began: event.timeStamp, dragging: false };
       root.current!.setPointerCapture(pointerId);
-      setLive({ from: square, to: square, tone: toneOf(event) });
-      return;
+    };
+    if (right || props.pen) {
+      if (!props.onDraw) return;
+      hold(right ? 'line' : 'ink');
+      if (right) setLive({ from: square, to: square, tone: toneOf(event) });
+    } else if (kind === 'pen' && props.onDraw) hold('ink');
+    else {
+      const free = !inHand;
+      if (pressOn(square)) hold('move');
+      else if (free) hold('nothing');
     }
-    if (strokes.length > 0) props.onDraw?.({ fen, strokes: [] });
-    props.onTouch?.();
-    setFocus(square);
-    if (!mover) return;
-    const to = inHand && aim(inHand, square);
-    if (inHand && to) {
-      play(inHand, to, false);
-      return;
-    }
-    if (!own.has(square)) {
-      setPicked(null);
-      if (inHand) refuse(inHand, square);
-      return;
-    }
-    held.current = hand;
-    root.current!.setPointerCapture(pointerId);
-    if (inHand !== square) setPicked({ fen, square, ahead: early !== null });
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'pen') penAt.current = event.timeStamp;
     const hand = held.current;
     if (!hand || hand.pointer !== event.pointerId) return;
     const { clientX: x, clientY: y } = event;
@@ -360,38 +400,61 @@ export function DeskBoard(props: DeskBoardProps) {
       return;
     }
     const square = pointToSquare(x - hand.left, y - hand.top, size, orientation);
-    if (hand.drawing) {
+    if (hand.does === 'line') {
       const tone = toneOf(event);
       if (!square) setLive(null);
       else if (live?.to !== square || live.tone !== tone) setLive({ from: hand.square, to: square, tone });
       return;
     }
-    if (!hand.dragging) {
-      if (Math.hypot(x - hand.x, y - hand.y) < SLACK[hand.finger ? 'touch' : 'mouse']) return;
-      const code = at.get(hand.square);
-      if (!code || !own.has(hand.square)) return;
+    const near = !hand.dragging && Math.hypot(x - hand.x, y - hand.y) < SLACK[hand.kind];
+    if (hand.does === 'ink') {
+      // A browser that is asked tells of all the places the pen has been at since the last time.
+      const all = event.nativeEvent.getCoalescedEvents?.() ?? [];
+      const points = (all.length > 0 ? all : [event]).map((one) => ({ x: (one.clientX - hand.left) / cell, y: (one.clientY - hand.top) / cell }));
+      if (hand.dragging) inkHand.go(points);
+      else hand.points.push(...points);
+      if (hand.dragging || near) return;
       hand.dragging = true;
-      setDrag({ square: hand.square, code, finger: hand.finger });
+      props.onTouch?.();
+      inkHand.begin(picture.current!, hand.points, hand.began, toneOf(event));
+      return;
     }
+    if (near) return;
+    if (!hand.dragging) {
+      hand.dragging = true;
+      const code = at.get(hand.square);
+      if (hand.does === 'nothing' || !code || !own.has(hand.square)) return;
+      setDrag({ square: hand.square, code, finger: hand.kind === 'touch' });
+    }
+    if (hand.does === 'nothing') return;
     moveGhost();
     const to = aim(hand.square, square);
     if (to !== over) setOver(to);
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'pen') penAt.current = event.timeStamp;
     const hand = held.current;
     if (!hand || hand.pointer !== event.pointerId) return;
     const square = pointToSquare(event.clientX - hand.left, event.clientY - hand.top, size, orientation);
     lift.current = ghost.current && { at: ghost.current.style.transform, held: getComputedStyle(ghost.current.firstElementChild!).transform };
+    const inked = hand.does === 'ink' && hand.dragging && fen ? inkHand.lift(event.timeStamp, { fen, orientation }, drawn, toneOf(event)) : null;
     letGo();
-    if (hand.drawing) {
-      if (square && fen) props.onDraw?.({ fen, strokes: addStroke(strokes, { from: hand.square, to: square, tone: toneOf(event) }) });
+    if (hand.does === 'line' || (hand.does === 'ink' && !hand.dragging && props.pen)) {
+      if (square) draw(drawMore(drawn, [{ from: hand.square, to: hand.does === 'line' ? square : hand.square, tone: toneOf(event) }]));
+      return;
+    }
+    if (inked) {
+      draw(inked);
       return;
     }
     if (!hand.dragging) {
-      if (hand.again) setPicked(null);
+      if (hand.does === 'nothing') draw(NO_STROKES);
+      // A pen says only when it is lifted that it did not mean to draw.
+      else if (hand.does === 'ink' ? pressOn(hand.square) && hand.again : hand.again) setPicked(null);
       return;
     }
+    if (hand.does === 'nothing') return;
     const to = own.has(hand.square) ? aim(hand.square, square) : null;
     if (to) {
       play(hand.square, to, true);
@@ -400,6 +463,16 @@ export function DeskBoard(props: DeskBoardProps) {
     if (lift.current) letDown(hand.square, lift.current, '--back');
     if (square && square !== hand.square) refuse(hand.square, square);
   };
+
+  // On an iPad quick lines of the Pencil go missing while the browser asks itself whether they are handwriting (Scribble).
+  useEffect(() => {
+    const node = root.current!;
+    const onTouch = (event: TouchEvent) => {
+      if (event.cancelable && [...event.changedTouches].some(isPen)) event.preventDefault();
+    };
+    node.addEventListener('touchstart', onTouch, { passive: false });
+    return () => node.removeEventListener('touchstart', onTouch);
+  }, []);
 
   // The finger was the first of two that take the whole board (shell/boards/usePinch.ts), and never meant a piece.
   const onPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -532,7 +605,8 @@ export function DeskBoard(props: DeskBoardProps) {
         </div>
 
         <Arrows arrows={props.arrows ?? []} orientation={orientation} />
-        <Strokes strokes={strokes} live={live} orientation={orientation} />
+        <Strokes strokes={drawn.strokes} live={live} orientation={orientation} />
+        <svg ref={picture} className="over" viewBox="0 0 8 8" aria-hidden />
         <SquareGrid
           about="P says where the pieces are"
           orientation={orientation}

@@ -610,7 +610,7 @@ The Practice board as the app sends it with a chat message.
     { "uci": "d4c6", "san": "Nxc6", "by": "puzzle" }
   ],
   "fen": "r1bq1rk1/pp2ppbp/2Np1np1/8/4P3/2N1BP2/PPPQ2PP/R3KB1R b KQ - 0 9",
-  "drawn": { "arrows": [{ "from": "b7", "to": "c6" }], "squares": ["d5"] },
+  "drawn": { "arrows": [{ "from": "b7", "to": "c6" }], "squares": ["d5"], "crosses": [] },
   "answer": null
 }
 ```
@@ -645,8 +645,9 @@ The Practice board as the app sends it with a chat message.
 - When the coach puts one of the open puzzle's own positions on the board before it is solved, the app keeps the puzzle where it was and offers the way back to it.
   `revealed` becomes true only when a line plays a move the player has still to find.
 - `fen` is the position on screen, which is not the end of `moves` when he has stepped back.
-- `drawn` is what the player has drawn on the position on screen (`fen`): arrows and marked squares, each list in the order they were drawn.
-  It is `null` or missing when nothing is drawn, and either list may be left out.
+- `drawn` is what the player has drawn on the position on screen (`fen`): arrows, marked squares, and squares crossed out in red, each list in the order they were drawn.
+  Several arrows are a plan in that order, and a cross asks what happens if the piece there goes.
+  It is `null` or missing when nothing is drawn, each list may be left out, and each has at most 20 entries, the newest.
   It holds only the player's own marks, never those of the coach, a lesson or the engine.
   At most 20 arrows and 20 squares are taken; when there are more, the app sends the newest.
   A square that does not exist, or an arrow from a square to itself, gets `400`.

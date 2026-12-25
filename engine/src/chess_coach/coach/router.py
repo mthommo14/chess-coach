@@ -71,6 +71,7 @@ DrawnArrow = TypedDict("DrawnArrow", {"from": str, "to": str})  # `from` cannot 
 class BoardDrawnIn(BaseModel):
     arrows: list[DrawnArrow] = Field(default_factory=list, max_length=20)
     squares: list[str] = Field(default_factory=list, max_length=20)
+    crosses: list[str] = Field(default_factory=list, max_length=20)
 
 
 class BoardIn(BaseModel):

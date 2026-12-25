@@ -324,6 +324,6 @@ test('a position of the player\'s own is told with every move made on it, whoeve
 test('what the player drew is told, on the position it was drawn on', () => {
   const drawn = { fen: START_FEN, strokes: [{ from: 'g1', to: 'f3', tone: 'neutral' as const }, { from: 'e4', to: 'e4', tone: 'neutral' as const }] };
   const board = { ...positionBoard('p', START_FEN), drawn };
-  expect(boardForCoach(board).drawn).toEqual({ arrows: [{ from: 'g1', to: 'f3' }], squares: ['e4'] });
+  expect(boardForCoach(board).drawn).toEqual({ arrows: [{ from: 'g1', to: 'f3' }], squares: ['e4'], crosses: [] });
   expect(boardForCoach(move(board, 'e2e4', 0)).drawn).toBeNull();
 });

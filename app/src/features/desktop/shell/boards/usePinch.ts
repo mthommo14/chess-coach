@@ -2,6 +2,7 @@
 // among all the boards. Over all the boards, two that go apart bring forward the one between them.
 import { useEffect, useEffectEvent } from 'react';
 
+import { isPen } from '../../board/pen';
 import type { Rect, Thing } from '../../geometry';
 import { menu } from '../fold/menu';
 import { table } from '../table/things';
@@ -38,10 +39,11 @@ const fingersOf = ([a, b]: readonly Touch[]): Fingers => ({
   y: (a!.clientY + b!.clientY) / 2,
 });
 
-/** On a sheet two fingers make the page larger, as everywhere, and on a page that is larger already they are the browser's too. */
+/** A pen that draws and the hand that rests beside it are no two fingers. On a sheet two fingers make the page larger, as everywhere, and on a page that is larger already they are the browser's too. */
 const isOurs = (touches: readonly Touch[]) =>
   (window.visualViewport?.scale ?? 1) < 1.01 &&
   menu.now() === null &&
+  !touches.some(isPen) &&
   touches.every(({ target }) => target instanceof Element && target.closest('.app') !== null && (target.closest<HTMLElement>('[data-ground]')?.dataset.ground ?? 'table') === 'table');
 
 function closer(from: Fingers, onBack: () => void): Pinch {

@@ -17,6 +17,9 @@ test('arrows and squares are on the board, and of a kind that is drawn', () => {
   expect(readMarks({ fen: START_FEN, arrows: [good, off, odd, none], squares: ['e4', 'zz', 4, ''] })).toEqual({ fen: START_FEN, arrows: drawn, squares: ['e4'] });
   expect(readDrawn({ fen: START_FEN, strokes: [off, odd] })).toEqual({ fen: START_FEN, strokes: [drawn[1]] });
   expect(readDrawn({ fen: START_FEN, strokes: [off] })).toBeNull();
+  const loop = { fen: START_FEN, strokes: [{ ...good, go: 2 }], asked: true };
+  expect(readDrawn(loop)).toEqual(loop);
+  expect(readDrawn({ ...loop, strokes: [{ ...good, go: 'x' }], asked: 1 })).toEqual({ fen: START_FEN, strokes: [good] });
   expect(readShow({ start: START_FEN, kind: 'line', arrows: [off], highlights: ['e9'], steps: [{ uci: 'e2e4', attacks: ['d5', '99'] }] })).toMatchObject({ arrows: [], highlights: [], steps: [{ attacks: ['d5'] }] });
 });
 

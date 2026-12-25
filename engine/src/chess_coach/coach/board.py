@@ -193,6 +193,7 @@ class BoardState:
     walk: str | None = None  # the lesson on the board, on show or waiting under something else
     arrows: list[tuple[chess.Square, chess.Square]] = field(default_factory=list)  # drawn by the player, oldest first
     squares: list[chess.Square] = field(default_factory=list)  # marked by the player
+    crosses: list[chess.Square] = field(default_factory=list)  # crossed out in red by the player
 
     def path(self) -> list[chess.Board]:
         """The start and the position after every move."""
@@ -257,6 +258,7 @@ def parse_state(data: dict) -> BoardState:
         walk=(data.get("walk") or {}).get("id"),
         arrows=arrows,
         squares=[_drawn_square(name) for name in drawn.get("squares") or []],
+        crosses=[_drawn_square(name) for name in drawn.get("crosses") or []],
     )
     answer = data.get("answer")
     if answer:

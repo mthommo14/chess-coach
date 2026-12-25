@@ -242,10 +242,18 @@ export interface Marks {
   readonly squares: readonly string[];
 }
 
-/** What the player has drawn, on the position it was drawn on. A stroke that ends where it began is a marked square. */
+/** An arrow of the player's, or a marked square when it ends where it began. A red mark on a square is a cross. */
+export interface Stroke extends BoardArrow {
+  /** The same for all squares that one loop went round. */
+  readonly go?: number;
+}
+
+/** What the player has drawn, in that order, and on which position: it says nothing about any other. */
 export interface Drawn {
   readonly fen: string;
-  readonly strokes: readonly BoardArrow[];
+  readonly strokes: readonly Stroke[];
+  /** A question went to the coach with it. */
+  readonly asked?: boolean;
 }
 
 /** What a page of the library says of the board beside it, in place of what is said of a board by itself. */
