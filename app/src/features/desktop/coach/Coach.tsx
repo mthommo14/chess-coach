@@ -222,5 +222,5 @@ function Conversation({ thread, phone }: { readonly thread: Thread; readonly pho
   const entries = entriesOf(chat.items, toldOf(about, known, chat.items), stands);
   const step = about.subject.kind === 'walk' ? (chat.items.findLast((item) => item.local !== undefined)?.id ?? null) : null;
   if (entries.length === 0 && waits) return <div className="scroll"><div className="talk"><Skeleton label="Looking at it" /></div></div>;
-  return <Talk key={thread.id} chat={chat} read={words === 'here'} entries={entries} choices={choicesNow(thread)} answers={stands && (stands.tried || about.trial) ? stands.parts.join('\n') : null} step={step} lines={lines} onBoard={(spot) => isOnBoard(board, about, spot)} hands={hands} />;
+  return <Talk key={thread.id} phone={phone} chat={chat} read={words === 'here'} entries={entries} choices={choicesNow(thread)} answers={stands && (stands.tried || about.trial) ? stands.parts.join('\n') : null} step={step} lines={lines} onBoard={(spot) => isOnBoard(board, about, spot)} hands={hands} />;
 }

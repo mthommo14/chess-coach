@@ -60,7 +60,7 @@ interface Around {
 /** From so many messages on only those near the window are painted. See `data-long` in styles/talk.css. */
 const LONG = 60;
 
-export function Talk({ chat, read, entries, choices, answers, step, ...around }: Around & {
+export function Talk({ chat, read, entries, choices, answers, step, phone, ...around }: Around & {
   /** Whether all that was said in this thread is here. */
   readonly read: boolean;
   readonly chat: ChatState;
@@ -72,6 +72,8 @@ export function Talk({ chat, read, entries, choices, answers, step, ...around }:
   readonly step: string | null;
   /** The answers to press, which are read out after the words. */
   readonly choices: Choices | null;
+  /** It is in a sheet that has room for a few lines. */
+  readonly phone: boolean;
 }) {
   const { scroller, list, away, toEnd } = useFollowing(chat.turn.startedAt, chat.items.findLast((item) => item.kind === 'user')?.id ?? null, answers, step);
   const keys = useTalkKeys(list);
@@ -106,8 +108,8 @@ export function Talk({ chat, read, entries, choices, answers, step, ...around }:
             const before = entries[from + index - 1];
             const question = before?.kind === 'item' && before.item.kind === 'user' ? before.item : null;
             const turn = chat.turn.assistantId === item.id ? chat.turn : null;
-            // A word of the coach on a try stands under what the app has said of it, and does not push that out of a small sheet.
-            const under = before?.kind === 'told' && before.row.tried !== undefined;
+            // A clue stands under what the app has said of the try, and does not push that out of the small sheet of a phone.
+            const under = phone && before?.kind === 'told' && before.row.tried !== undefined;
             return <Said key={item.id} item={item} question={question} starts={question === null && !under} since={turn?.startedAt ?? null} stopping={turn?.status === 'stopping'} now={now} abouts={abouts} hands={around.hands} />;
           })}
           {chat.error ? <Trouble error={chat.error} onAgain={around.hands.again} /> : null}
