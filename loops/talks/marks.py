@@ -26,13 +26,14 @@ from loops.talks import child, spent, standin
 from loops.talks.ask import Ask, Stand
 
 KEPT = places.HOME / "marks"  # what Claude said, by a checksum of what it was shown
-AT_ONCE = 5
+AT_ONCE = 8
 
 
 def mark(stand: Stand, asks: Iterable[Ask]) -> dict[Ask, dict]:
     """The marks of these conversations, made where they are missing."""
     asks = list(asks)
-    todo = {"home": str(stand.home), "asks": [a for a in asks if not file(stand, a).exists()]}
+    todo = {"home": str(stand.home), "asks": [a for a in asks if not file(stand, a).exists()],
+            "questions": str(stand.questions)}  # fmt: skip
     if todo["asks"] and child.run("marks", todo, stand.home):
         raise child.BrokenError(f"Not everything could be marked. See {stand.home / 'marks.log'}.")
     return {a: json.loads(file(stand, a).read_text(encoding="utf-8")) for a in asks}
@@ -135,17 +136,22 @@ async def _all(home: Path, asks: list[Ask]) -> None:
 
 
 def main() -> None:
+    from chess_coach.coach import engine
     from evals import world
 
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("todo", type=Path)
     todo = json.loads(ap.parse_args().todo.read_text(encoding="utf-8"))
+    child.read_from(todo["questions"])
     data, home, began = places.HOME / "marks" / "data", Path(todo["home"]), time.time()
     data.mkdir(parents=True, exist_ok=True)
     world.use(data)  # for the engine that the judge may ask
     spent.count(home / "tokens.jsonl")
-    asyncio.run(_all(home, [tuple(a) for a in todo["asks"]]))
+    try:
+        asyncio.run(_all(home, [tuple(a) for a in todo["asks"]]))
+    finally:
+        engine.close()  # or this program would wait for the judge's Stockfish for ever
     print(f"{len(todo['asks'])} marked in {time.time() - began:.0f} s", flush=True)
 
 

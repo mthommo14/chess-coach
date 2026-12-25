@@ -36,6 +36,7 @@ class Stand:
 
     checkout: Path
     home: Path  # `talks/` the conversations, `replies/` what the model said in each
+    questions: Path = places.BASE / "engine" / "evals" / "threads"  # where the conversations are written
 
     @property
     def talks(self) -> Path:
@@ -80,7 +81,8 @@ def _child(stand: Stand, asks: Sequence[Ask], against: Stand | None, workers: in
     harness = stand.home / "harness"
     shutil.rmtree(harness, ignore_errors=True)
     standin.without_hurry(source / "harness", source / "coach" / "playbook", harness)
-    todo = {"home": str(stand.home), "asks": asks, "workers": workers, "against": str(against.home) if against else ""}
+    todo = {"home": str(stand.home), "asks": asks, "workers": workers, "against": str(against.home) if against else "",
+            "questions": str(stand.questions)}  # fmt: skip
     child.run("ask", todo, stand.home, coach=stand.checkout, CHESS_COACH_HARNESS=str(harness))
 
 
@@ -89,7 +91,8 @@ def _child(stand: Stand, asks: Sequence[Ask], against: Stand | None, workers: in
 _stand_in = standin.StandIn()
 
 
-def _ready(home: Path) -> None:
+def _ready(home: Path, questions: str) -> None:
+    child.read_from(questions)
     standin.take_over(_stand_in)
     spent.count(home / "tokens.jsonl")
 
@@ -127,7 +130,7 @@ def main() -> None:
     (home / "talks").mkdir(parents=True, exist_ok=True)
     left, running, broken = deque(todo["asks"]), set[Future](), 0
     spawn = multiprocessing.get_context("spawn")
-    with ProcessPoolExecutor(todo["workers"], spawn, _ready, (home,), max_tasks_per_child=12) as pool:
+    with ProcessPoolExecutor(todo["workers"], spawn, _ready, (home, todo["questions"]), max_tasks_per_child=12) as pool:
         while left or running:
             while left and len(running) < todo["workers"]:
                 running.add(pool.submit(_one, home, against, *left.popleft()))

@@ -86,8 +86,11 @@ To add one:
 5. Leave out what holds for every answer, such as plain words: that is in `threads/always.toml`.
 6. A chess fact needs a proof, in the ways of [the bank](bank/README.md#how-a-fact-is-proven). `{ how = "source", url = "...", says = "..." }` quotes a public page.
 7. The board stays as it is until a turn brings another or the coach shows one.
-8. Run `uv run python -m evals.threads check`, and for one file `--only <its name>`.
-9. Do not change a point because the coach failed it. If the point itself was unfair, change it and say so in the file, with the date.
+   What the player has drawn on it goes in as `drawn = { arrows = ["b7c6"], squares = ["d5"], crosses = ["e4"] }`.
+8. Write the same messages as somebody else would type them in `threads/other_words/<its name>.toml`, one for each turn.
+   The loops ask both, so that a coach that only knows the first wording does not look better than it is.
+9. Run `uv run python -m evals.threads check`, and for one file `--only <its name>`.
+10. Do not change a point because the coach failed it. If the point itself was unfair, change it and say so in the file, with the date.
 
 `threads/held_out/` has the same kind of files, by somebody else. Nobody reads them while changing the coach.
 

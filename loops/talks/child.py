@@ -23,6 +23,13 @@ class PlanUsedUpError(RuntimeError):
     """The Claude plan has nothing left for now. Nobody is to be marked for that."""
 
 
+def read_from(questions: str) -> None:
+    """From here on this program reads the conversations of another checkout, such as those that a round has added."""
+    from evals import threads
+
+    threads.HERE, threads.OTHER_WORDS = Path(questions), Path(questions) / "other_words"
+
+
 def run(part: str, todo: dict, home: Path, coach: Path = places.BASE, **env: str) -> int:
     """One of the modules beside this one, with its orders in a file. What it says is in `<part>.log`."""
     home.mkdir(parents=True, exist_ok=True)

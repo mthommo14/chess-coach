@@ -134,7 +134,11 @@ def _put(board: dict) -> dict:
     at, played = chess.Board(board.get("fen", chess.STARTING_FEN)), []
     for san in board.get("moves", "").split():
         played.append(at.push_san(san).uci())
-    return free(board.get("fen", chess.STARTING_FEN), tuple(played), board.get("side", "white"))
+    out = free(board.get("fen", chess.STARTING_FEN), tuple(played), board.get("side", "white"))
+    if drawn := board.get("drawn"):  # arrows as moves, "b7c6", and squares by their names
+        arrows = [{"from": a[:2], "to": a[2:]} for a in drawn.get("arrows", [])]
+        out["drawn"] = {"arrows": arrows, "squares": drawn.get("squares", []), "crosses": drawn.get("crosses", [])}
+    return out
 
 
 def _on_screen(thread: Thread) -> Callable[[Talk], dict | None]:
