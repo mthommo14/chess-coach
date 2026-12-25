@@ -64,6 +64,7 @@ The one board of a thread has the name of the thread on its edge, and names of t
 - A hand moves them along the edge, and so does Shift with an arrow key.
   A thread stays where it was hung until it is used again (`Thread.hangs`).
 - A right press, or a finger that stays, opens the menu of a board or a thread.
+  A board of a page has no menu, so it comes down under a finger that stays and goes up again with it.
   A middle press closes a board of the thread, and puts another thread away from the edge without deleting it: it is still among all the boards, and hangs there again when it is used.
   Both can be undone.
 - The "+" after the last one is for something new, and a dot on "All boards" says that something waits which has no room at the edge.
@@ -115,6 +116,7 @@ Those that hang at the edge come down from there, and all of them go back the sa
   At its head is the name of the board that is meant.
   Where fewer than three rows of moves have room over the pill, as in a window of 1366 by 650, it lies where it lies with one board (`seat` in `geometry.ts`).
   It takes nothing from the boards there, so it has no edge to pull, and pulled in by its tongue it keeps no width.
+  Taken by its head it can only go over the edge of the window, and keeps the side that it has beside one board.
 - From one board to two and back is one movement: the ground of the scoresheet is drawn from the one shape to the other, and what is written on it comes when that is nearly there (`isTurned` in `shell/table/way.ts`).
 - A third one takes the place of the one on its side, and another board of the thread lies there alone.
   The two are there again when the player comes back to either (`pairOf` in `store/threads.ts`), also after the page was closed.
@@ -150,7 +152,7 @@ A board is a base line and at most one layer over it.
   The browser comes first and never waits for it.
   A change goes up two seconds after the last one, and at once when the page is left.
   What another device has changed comes in when the page opens, comes back into sight or is online again, and when somebody moves the mouse after a minute without any sign of them.
-- Two devices that have both gone on with a thread are put together: each board and each other thing is as on the device that changed it.
+- Two devices that have both gone on with a thread are put together: each board, the order they hang in and each other thing is as on the device that changed it.
   What both changed is as on the one that a hand changed last, so a page that nobody is at never wins.
 - Nothing changes under a hand: the thread on show takes the newer state when nobody has pressed anything for two seconds and nothing on it plays, runs down or is being written.
   Something that plays by itself gives way when a hand on another device came after the one that began it.
@@ -166,7 +168,7 @@ A board is a base line and at most one layer over it.
 - A thread in which nothing has happened is not sent, and neither is anything from a first visit before it has a player.
 - The list of threads has every conversation that the server keeps, up to 1,000.
 - All windows share the threads, and a board that another window changed never plays by itself.
-  Each board, and each other thing of a thread such as its name or its draft, is as in the window that changed it; what two windows both changed is as in the one that saved last (`withOwn` in `store/persist.ts`).
+  Each board, the order they hang in, and each other thing of a thread such as its name or its draft, is as in the window that changed it; what two windows both changed is as in the one that saved last (`withOwn` in `store/persist.ts`).
 - Every thread, every page of the library and what it has open is an entry in the browser's history with an address of its own, and so is each menu and window over the page.
   Back closes what lies over the page first, then goes to the place before, and leaves the app only from its first screen.
   An address holds a page's name or a thread's id, and nothing the player typed (`store/address.ts`, `shell/history.ts`).
@@ -262,6 +264,7 @@ At most one thing at a time, and only on the board on show, or on the one of two
 ## The coach
 
 - A question belongs to the position it was asked about, whatever the player does next.
+  One that has to be sent again is about the same board of the thread, as long as that is there.
 - What is sent while the coach still answers stays in the text box, says that it waits, and goes out by itself after the answer.
 - What can be pressed to answer the coach sits on top of the text box, one to five answers with number keys.
   What the app offers by itself is three at most, in one quiet row with the same keys (`coach/offers.ts`).

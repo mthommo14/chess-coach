@@ -38,7 +38,7 @@ interface Device {
 
 const seeds = process.env.SEED ? [Number(process.env.SEED)] : Array.from({ length: Number(process.env.SEEDS ?? 12) }, (_, at) => at + 1);
 const STEPS = 40;
-const DOES = ['board', 'board', 'say', 'name', 'name', 'name', 'thread', 'delete', 'undo', 'go', 'close', 'open', 'hide', 'come', 'net', 'wait', 'wait', 'rest'] as const;
+const DOES = ['board', 'board', 'hang', 'say', 'name', 'name', 'name', 'thread', 'delete', 'undo', 'go', 'close', 'open', 'hide', 'come', 'net', 'wait', 'wait', 'rest'] as const;
 
 /** Numbers from 0 to 1 that are the same for the same seed (mulberry32). */
 function numbers(seed: number): () => number {
@@ -106,6 +106,7 @@ test.each(seeds)('nothing is lost and all end the same, from seed %i', async (se
         workspace.changeThread((thread) => ({ ...thread, asked: thread.asked ?? 'Why?', chat: { ...thread.chat, items: [...thread.chat.items, remark] } }));
         made.push({ kind: 'remark', id: remark.id, home: active.id });
       } else if (what === 'name') workspace.change((board) => ({ ...board, name: tag }), oneOf(active.boards).id);
+      else if (what === 'hang') workspace.update((space) => threads.moveBoard(space, oneOf(active.boards).id, upTo(active.boards.length)));
       else if (what === 'delete' && random() < 0.4) {
         deleted.add(active.id);
         workspace.update((space) => threads.closeThread(space, active.id, fresh, Date.now()));

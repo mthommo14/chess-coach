@@ -79,15 +79,17 @@ export function untouched(name: SheetName, plan: Plan, moved: Moved): Moved {
 /**
  * Where a sheet belongs that is held with its middle here. Which side it is on is told from the middle of the board, and
  * which of two is on top from the middle of the window. The talk that comes to where the scoresheet lies sends that across.
+ * Under two boards the scoresheet has neither, and keeps what it has beside one: nobody would see it change.
  */
-export function carried(name: 'talk' | 'score', middle: { readonly x: number; readonly y: number }, board: number, { frame, stacked }: Pick<Plan, 'frame' | 'stacked'>, moved: Moved): Moved {
+export function carried(name: 'talk' | 'score', middle: { readonly x: number; readonly y: number }, board: number, { frame, stacked, under }: Pick<Plan, 'frame' | 'stacked' | 'under'>, moved: Moved): Moved {
+  if (under && name === 'score') return moved;
   const side: SideOf = middle.x < board ? 'l' : 'r';
   const other = name === 'talk' ? 'score' : 'talk';
   const top = middle.y < frame.height / 2 ? name : other;
   const there = { ...moved, [name]: { ...moved[name], side } };
   if (name === 'talk' && side !== moved.talk.side && moved.score.side === side) return { ...there, score: { ...there.score, side: side === 'l' ? 'r' : 'l' } };
   // The order only counts where they lie on one side, by a hand or because there is no room for both beside the board.
-  return stacked || there.score.side === there.talk.side ? { ...there, first: top } : there;
+  return !under && (stacked || there.score.side === there.talk.side) ? { ...there, first: top } : there;
 }
 
 /** Whether a sheet that is let go here is pushed off the table. */

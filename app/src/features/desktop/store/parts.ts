@@ -28,13 +28,23 @@ export function sum(value: unknown): string {
 }
 
 const boardPart = (id: string) => `board ${id}`;
+/** The order that the boards hang in is a part too. It is their ids and no sum, so that the places of some can be compared. */
+const ORDER = 'order';
 
-/** What stands for a thread afterwards: a sum of every board, and of each of `things`. */
+/** What stands for a thread afterwards: a sum of every board, and of each of `things`, and the order of the boards. */
 export const partsOf = (written: Written, things: readonly string[]): Parts =>
-  Object.fromEntries([...things.map((thing) => [thing, sum(written[thing])]), ...written.boards.map((board) => [boardPart(board.id), sum(board)])]);
+  Object.fromEntries([...things.map((thing) => [thing, sum(written[thing])]), [ORDER, written.boards.map(({ id }) => id).join(' ')], ...written.boards.map((board) => [boardPart(board.id), sum(board)])]);
 
 /** Whether both have changed a part since `was`, and not to the same. */
 export const isTorn = (was: Parts, mine: Parts, theirs: Parts, part: string): boolean => mine[part] !== theirs[part] && mine[part] !== was[part] && theirs[part] !== was[part];
+
+/** Who has hung the boards that all three have in another order. One that was added or closed has moved none of the others. */
+function whoHung(was: Parts, mine: Parts, theirs: Parts): Place | null {
+  const all = [was, mine, theirs].map((parts) => (parts[ORDER] ?? '').split(' ')) as [string[], string[], string[]];
+  const [before, here, there] = all.map((ids) => ids.filter((id) => all.every((one) => one.includes(id))).join(' ')) as [string, string, string];
+  if ((here !== before) === (there !== before)) return null;
+  return here !== before ? 'mine' : 'theirs';
+}
 
 /**
  * Where a part is taken from. What both have changed is as in the place that is `newer`, but a board that one has closed
@@ -43,6 +53,7 @@ export const isTorn = (was: Parts, mine: Parts, theirs: Parts, part: string): bo
 export function whoseOf(was: Parts, mine: Parts, theirs: Parts, newer: Place): (part: string) => Place {
   return (part) => {
     if (!isTorn(was, mine, theirs, part)) return mine[part] === theirs[part] || theirs[part] === was[part] ? 'mine' : 'theirs';
+    if (part === ORDER) return whoHung(was, mine, theirs) ?? newer;
     if (mine[part] === undefined || theirs[part] === undefined) return mine[part] === undefined ? 'theirs' : 'mine';
     return newer;
   };
@@ -52,10 +63,10 @@ export function whoseOf(was: Parts, mine: Parts, theirs: Parts, newer: Place): (
 export const isLeft = (mine: Parts, theirs: Parts, whose: (part: string) => Place): boolean =>
   [...new Set([...Object.keys(mine), ...Object.keys(theirs)])].some((part) => mine[part] !== theirs[part] && whose(part) === 'mine');
 
-/** `theirs`, with each board and each of `things` from the place it is taken from. */
+/** `theirs`, with each board, each of `things` and the order of the boards from the place it is taken from. */
 export function joined(mine: Thread, theirs: Thread, things: readonly Thing[], whose: (part: string) => Place): Thread {
   const own = Object.fromEntries(things.flatMap((thing) => (whose(thing) === 'mine' ? [[thing, mine[thing]]] : [])));
-  const ids = new Set([...theirs.boards, ...mine.boards].map((board) => board.id));
+  const ids = new Set((whose(ORDER) === 'mine' ? [mine, theirs] : [theirs, mine]).flatMap((thread) => thread.boards.map((board) => board.id)));
   const boards = [...ids].flatMap((id) => (whose(boardPart(id)) === 'mine' ? mine : theirs).boards.find((board) => board.id === id) ?? []);
   const next: Thread = { ...theirs, ...own, boards: boards.length > 0 ? boards : mine.boards };
   return next.boards.some((board) => board.id === next.active) ? next : { ...next, active: next.boards[0]!.id };

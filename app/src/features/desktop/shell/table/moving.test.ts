@@ -158,6 +158,21 @@ test('a sheet that is carried belongs to the side it is over, and the talk sends
   expect(at('score', 1200, 700)).toMatchObject({ score: { side: 'r' }, talk: { side: 'r' }, first: 'talk' });
 });
 
+test('under two boards the scoresheet keeps the side and the order that it has beside one', () => {
+  const at = (name: 'talk' | 'score', x: number, y: number, moved: Moved) => {
+    const two = planOf(FRAME, { two: 'r' }, moved);
+    expect(two.under).toBe(true);
+    return carried(name, { x, y }, 620, two, moved);
+  };
+  const together: Moved = { ...UNMOVED, score: { ...UNMOVED.score, side: 'r' }, first: 'talk' };
+  for (const moved of [UNMOVED, together]) {
+    for (const [x, y] of [[300, 200], [300, 800], [1200, 200], [1200, 800]] as const) expect(at('score', x, y, moved)).toEqual(moved);
+  }
+  // The talk has a side there, and still sends the scoresheet across, or both would be on one side beside one board.
+  expect(at('talk', 300, 800, UNMOVED)).toEqual({ ...UNMOVED, talk: { ...UNMOVED.talk, side: 'l' }, score: { ...UNMOVED.score, side: 'r' } });
+  expect(at('talk', 1200, 800, together)).toEqual(together);
+});
+
 test('at the edge of the window it goes over it', () => {
   expect([3, 14, 200, 1430].map((x) => isOverTheEdge(x, FRAME))).toEqual([true, true, false, true]);
 });

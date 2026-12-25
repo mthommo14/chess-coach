@@ -301,9 +301,11 @@ function Pulled({ set, children, hover, lies = false, onOpen, onMore, onMiddle, 
       onPointerUp={(event) => {
         if (!hover.lift()) return;
         stayed.current = true;
+        // Without a menu it has no reason to stay down.
+        if (!onMore) return hover.up();
         // At the end of a press the browser closes every menu that was open in it, this one too if it came any sooner.
         const button = event.currentTarget;
-        requestAnimationFrame(() => onMore?.(button));
+        requestAnimationFrame(() => onMore(button));
       }}
       onClick={(event) => {
         if (stayed.current && event.detail > 0) return;

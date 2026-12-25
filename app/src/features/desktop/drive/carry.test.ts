@@ -352,6 +352,73 @@ describe('what both have changed', () => {
     expect(sans(named(phone, 'Evening'))).toEqual(['e4', 'e5']);
   });
 
+  describe('is the order of the boards', () => {
+    const hangs = (page: Page, at: number, to: number) => {
+      hand(page);
+      page.run(({ workspace, threads }) => workspace.update((space) => threads.moveBoard(space, workspace.active().boards[at]!.id, to)));
+    };
+    const order = (page: Page) => named(page, 'Evening')!.boards.map((_, at) => sans(named(page, 'Evening'), at)!.join(' '));
+    const adds = (page: Page, uci: string) => {
+      hand(page);
+      page.run(({ actions }) => actions.addBoard('start'));
+      plays(page, uci);
+    };
+    /** Two boards, and the phone has turned the one on show since the laptop looked. */
+    const turned = async () => {
+      const [laptop, phone] = await both();
+      adds(laptop, 'd2d4');
+      await wait();
+      await comes(phone);
+      hand(phone);
+      phone.run(({ workspace }) => workspace.change((board) => ({ ...board, orientation: 'black' })));
+      await wait();
+      return [laptop, phone] as const;
+    };
+
+    test('and one of them something else: it is as on the device that hung them', async () => {
+      const [laptop, phone] = await turned();
+      hangs(laptop, 1, 0);
+      await wait();
+      await comes(phone);
+      for (const page of [laptop, phone]) {
+        expect(order(page)).toEqual(['d4', 'e4']);
+        expect(named(page, 'Evening')!.boards.map((board) => board.orientation).sort()).toEqual(['black', 'white']);
+      }
+    });
+
+    test.each(['before', 'after'])('and one of them has a board more, from %s the others were hung: it hangs after them', async (when) => {
+      const [laptop, phone] = await turned();
+      const does = [() => adds(phone, 'c2c4'), () => hangs(laptop, 1, 0)];
+      for (const one of when === 'before' ? does : does.toReversed()) {
+        one();
+        await wait();
+      }
+      for (const page of [laptop, phone, laptop]) {
+        await comes(page);
+        await wait();
+      }
+      for (const page of [laptop, phone]) expect(order(page)).toEqual(['d4', 'e4', 'c4']);
+    });
+
+    test('and both have hung them: it is as on the one that did it last', async () => {
+      const [laptop, phone] = await both();
+      for (const uci of ['d2d4', 'c2c4']) adds(laptop, uci);
+      await wait();
+      await comes(phone);
+      mockServer.away = true;
+      hangs(phone, 1, 0);
+      await wait();
+      hangs(laptop, 2, 0);
+      await wait();
+      mockServer.away = false;
+      for (const page of [laptop, phone, laptop]) {
+        await comes(page);
+        await wait();
+      }
+      for (const page of [laptop, phone]) expect(order(page)).toEqual(['c4', 'e4', 'd4']);
+    });
+  });
+
   test('without the server is all there when it is back', async () => {
     const [laptop, phone] = await both();
     mockServer.away = true;

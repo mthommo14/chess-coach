@@ -234,6 +234,29 @@ test('a board comes down under a pointer that rests on it, and the next one at o
   jest.useRealTimers();
 });
 
+test('a board of a page comes down under a finger that stays, and goes up again with the finger', () => {
+  jest.useFakeTimers();
+  const opened: string[] = [];
+  page = draw(<Rail width={390} phone color="blue" boards={BOARDS} active="The game" threads={[]} of={OF} onBoard={(id) => opened.push(id)} onNew={nothing} onAll={nothing} />);
+  const finger = { clientX: 200, clientY: 20, pointerType: 'touch' };
+  const isDown = () => tab('A try').hasAttribute('data-down');
+  const touch = (ms: number) => {
+    doing(() => tab('A try').dispatchEvent(at('pointerdown', finger)));
+    doing(() => jest.advanceTimersByTime(ms));
+    const was = isDown();
+    doing(() => tab('A try').dispatchEvent(at('pointerup', finger)));
+    doing(() => tab('A try').dispatchEvent(at('click', { ...finger, detail: 1 })));
+    doing(() => jest.advanceTimersByTime(1000));
+    return [was, isDown()];
+  };
+  expect(touch(HOLD_MS)).toEqual([true, false]);
+  expect(opened).toEqual([]);
+  // A short press goes to it, as before.
+  expect(touch(50)).toEqual([false, false]);
+  expect(opened).toEqual(['A try']);
+  jest.useRealTimers();
+});
+
 test('a finger that stayed on a board opens its menu and not the board, and Enter opens the board after that', () => {
   jest.useFakeTimers();
   const opened: string[] = [];

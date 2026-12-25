@@ -139,9 +139,11 @@ function start(id: string, board: string, user: UserItem) {
     if (failed === 'unreachable') unsent.add(id);
     if (failed === 'signed_out') coachIs('unavailable');
     const waiting = answered.get(id);
-    if (answered.delete(id)) answerCoach(waiting!);
+    answered.delete(id);
+    // The move can have been taken back since, and then there is nothing to ask about it.
+    if (waiting !== undefined && answerCoach(waiting)) return;
     // The server finishes an answer even when the page that asked has lost its connection.
-    else if (!sendLater(id)) void readWords(id);
+    if (!sendLater(id)) void readWords(id);
   });
 }
 
@@ -223,7 +225,7 @@ async function read(id: string) {
       if (!workspace.thread(id) || turnOn(id)) return;
       continue;
     }
-    if (mine) await showRest(id, last, asked!);
+    if (mine) await showRest(id, last, question);
     return;
   }
 }
@@ -242,13 +244,13 @@ function lostWords({ chat, words, asked: first }: Thread, kept: readonly Transcr
 }
 
 /** What an answer that was not seen to its end does besides its words, from where this browser has got to with it. */
-async function showRest(id: string, answer: ChatTurn, asked: string) {
+async function showRest(id: string, answer: ChatTurn, question: UserItem) {
   await wait(OTHERS_FIRST_MS);
   const thread = workspace.thread(id);
   // Another window has shown it, and this one has taken that over.
-  if (thread?.cut !== asked || turnOn(id)) return;
+  if (thread?.cut !== question.id || turnOn(id)) return;
   workspace.changeThread((now) => ({ ...now, cut: null }), id);
-  const { board, second, events } = thread.acted?.turn === answer.id ? thread.acted : { board: thread.active, second: null, events: 0 };
+  const { board, second, events } = thread.acted?.turn === answer.id ? thread.acted : { board: question.at ?? thread.active, second: null, events: 0 };
   const turn = turnIn(id, board, { second, number: answer.id, events });
   for (const event of [...answer.events.filter(isCounted).slice(events), DONE]) onEvent(turn, event);
 }
@@ -468,6 +470,7 @@ const userItem = (board: Board, thread: Thread, set: Partial<UserItem>): UserIte
   text: '',
   createdAt: new Date().toISOString(),
   board: boardForCoach(board, thread),
+  at: board.id,
   about: contextOf(board),
   ...set,
 });
@@ -513,16 +516,16 @@ function sendLater(id: string): boolean {
   return thread.chat.error === null && askIn(id, thread.draft);
 }
 
-/** Tells the coach the move that was played for it to judge. */
-export function answerCoach(boardId: string) {
+/** Tells the coach the move that was played for it to judge. False when that has to wait, or when no move is there. */
+export function answerCoach(boardId: string): boolean {
   const board = workspace.board(boardId);
   const thread = workspace.get().threads.find((one) => one.boards.some((it) => it.id === boardId));
   const find = board?.trial?.find;
   const played = board?.trial && triedFirst(board.trial);
-  if (!board || !thread || !find || !played) return;
+  if (!board || !thread || !find || !played) return false;
   if (isBusy(thread)) {
     answered.set(thread.id, boardId);
-    return;
+    return false;
   }
   const { uci, san } = played;
   const user = userItem(board, thread, {
@@ -530,9 +533,10 @@ export function answerCoach(boardId: string) {
     answer: { move: moveName(find.fen, san), correct: find.answers.some((answer) => answer.uci === uci) },
   });
   send(thread.id, boardId, user);
+  return true;
 }
 
-/** Sends the message of a failed turn again, with the board as it was. */
+/** Sends the message of a failed turn again, with the board as it was and about the one it was asked at. */
 export function retryIn(id: string) {
   const thread = workspace.thread(id);
   if (!thread || isBusy(thread)) return;
@@ -543,7 +547,7 @@ export function retryIn(id: string) {
   // What there was of the answer goes, and the question stands last again.
   const items = chat.items.filter((item, index) => index !== at && !(index === at + 1 && item.kind === 'assistant' && item.local === undefined));
   workspace.changeThread((now) => ({ ...now, chat: { ...chat, items, error: null }, choices: null }), id);
-  start(id, thread.active, user);
+  start(id, user.at ?? thread.active, user);
 }
 
 /** The server is back: what could not be sent goes out now. */

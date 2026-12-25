@@ -120,8 +120,8 @@ function answerOf(turn: ChatTurn, turns: readonly ChatTurn[]): UserItem['answer'
   return { move: moveName(asked.data.fen, answer.san), correct: asked.data.answers.some((one) => one.uci === answer.uci) };
 }
 
-function addTurn(state: ChatState, turn: ChatTurn, id: string, turns: readonly ChatTurn[]): ChatState {
-  const user: UserItem = { kind: 'user', id, text: turn.message, createdAt: turn.created_at, board: turn.board, answer: answerOf(turn, turns) };
+function addTurn(state: ChatState, turn: ChatTurn, id: string, turns: readonly ChatTurn[], at?: UserItem['at']): ChatState {
+  const user: UserItem = { kind: 'user', id, text: turn.message, createdAt: turn.created_at, board: turn.board, at, answer: answerOf(turn, turns) };
   let next = chatReducer(state, { type: 'turn_started', user, assistantId: `${id}:a`, now: turn.created_at });
   next = chatReducer(next, { type: 'event', event: { event: 'session', data: { session_id: state.sessionId!, turn: turn.id } }, partId: id });
   next = chatReducer(next, { type: 'heard', turn: turn.id, heard: turn.heard });
@@ -135,10 +135,13 @@ function addTurn(state: ChatState, turn: ChatTurn, id: string, turns: readonly C
 
 /**
  * The conversation as the server has it, with what only this browser knows at its place. `cut` is the question whose
- * answer was not seen to its end: when the server never got it, it can be sent again.
+ * answer was not seen to its end: when the server never got it, it can be sent again. When the server has it, it can have
+ * failed there, so it keeps the board that it was asked at.
  */
 export function wordsFrom(session: string, turns: readonly ChatTurn[], kept: readonly TranscriptItem[], cut: string | null, error: TurnError | null = null): ChatState {
-  const whole = shown(turns).reduce<ChatState>((state, turn, index) => addTurn(state, turn, `${session}:${index}`, turns), { ...INITIAL_CHAT_STATE, sessionId: session });
+  const asked = kept.find((item): item is UserItem => item.kind === 'user' && item.id === cut);
+  const atOf = (turn: ChatTurn) => (turn === turns.at(-1) && turn.message === asked?.text ? asked.at : undefined);
+  const whole = shown(turns).reduce<ChatState>((state, turn, index) => addTurn(state, turn, `${session}:${index}`, turns, atOf(turn)), { ...INITIAL_CHAT_STATE, sessionId: session });
   return together(whole, onlyHere(kept, turns), cut, error);
 }
 

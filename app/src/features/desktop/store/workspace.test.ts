@@ -294,6 +294,22 @@ describe('two windows on the same threads', () => {
   });
 });
 
+test('two windows on one thread have its boards in the order that one has hung them in, when the other has changed one of them meanwhile', () => {
+  const first = browser.open(load);
+  plays(first, 'e2e4');
+  says(first, (thread) => ({ ...thread, boards: [...thread.boards, { ...thread.boards[0]!, id: 'second', name: 'Another' }] }));
+  settle();
+  const second = browser.open(load);
+  // The one that hangs them saves last, and has not heard of the move by then.
+  plays(second, 'e7e5');
+  jest.advanceTimersByTime(100);
+  first.run(({ workspace, threads }) => workspace.update((space) => threads.moveBoard(space, 'second', 0)));
+  settle();
+  for (const page of [first, second, browser.open(load)]) {
+    expect(active(page).boards.map((board) => [board.name, board.line.moves.map((one) => one.san)])).toEqual([['Another', ['e4']], [null, ['e4', 'e5']]]);
+  }
+});
+
 describe('a browser that is full', () => {
   const size = () => [...browser.kept].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
 
