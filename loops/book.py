@@ -41,6 +41,7 @@ class Loop:
     weight: float = 1.0  # how often it has a turn, beside the others
     measure: str = ""  # the module in `measures/` that takes its numbers
     proof: bool = False  # a round has to bring a test, or a script, that fails without its change
+    listed: bool = False  # each round gets the worst bug of `proofs/open`, and what it mends goes to `proofs/mended`
     most_lines: int = 400  # that came or went in one round
     words_free: bool = False  # whether lines of Markdown count towards that
     fewer_tests: bool = False  # whether a round may take tests away

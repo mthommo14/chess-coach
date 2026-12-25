@@ -20,11 +20,11 @@ import json
 import math
 import random
 import statistics
-import subprocess
 from pathlib import Path
 
 from loops import places
-from loops.book import Loop, fits
+from loops.book import Loop
+from loops.walking import listed, proving, suites
 
 DRAWS = 4000
 LUCK = 0.05  # how often luck alone may give one of the goals away, all of them together
@@ -106,51 +106,33 @@ def table(numbers: dict) -> str:
 # ---------- a fault that is mended ----------
 
 
-def _went_well(command: list[str], where: Path, log: Path, env: dict) -> bool:
-    with log.open("a", encoding="utf-8") as out:
-        return (
-            subprocess.run(command, cwd=where, env=env, stdout=out, stderr=subprocess.STDOUT, check=False).returncode
-            == 0
-        )
+def proof(folder: Path, base: Path, changed: dict, log: Path, bug: str = "") -> tuple[list[str], dict[str, str]]:
+    """Why nothing shows that a fault was there and is gone, and the scripts that show it, by name.
 
-
-def proof(folder: Path, base: Path, changed: dict, log: Path) -> list[str]:
-    """The round's own tests have to fail on the code as it was and pass on the code as it is. A fault that only shows
-    in a browser is proven by `proof.py` in the round's work folder, which gets an address and ends with 0 when the
-    page is right."""
-    script = log.parent / "proof.py"
-    tests = [n for n in changed if fits(n, "engine/tests/**/test_*.py") or fits(n, "app/**/*.test.ts*")]
-    if not tests and not script.exists():
-        return ["There is no test and no proof.py that shows the fault."]
-    if script.exists():
-        from loops import stand
-
-        ended = {}
-        for what, where, port in (("before", base, 8190), ("after", folder, 8191)):
-            with stand.serving(where, port) as url:
-                ended[what] = _went_well(
-                    [places.python(base), str(script), url], log.parent, log, places.environment(where)
-                )
-        if ended["before"]:
-            return ["proof.py says that the page was right before the change too."]
-        return [] if ended["after"] else ["proof.py says that the page is not right after the change."]
-    old = places.HOME / "tmp" / f"before-{folder.name}"
-    places.git("worktree", "add", "-q", "--detach", str(old), "loops")
-    try:
-        places.link(old)
-        for name in tests:
-            (old / name).parent.mkdir(parents=True, exist_ok=True)
-            (old / name).write_bytes((folder / name).read_bytes())
-        engine = [n.removeprefix("engine/") for n in tests if n.startswith("engine/")]
-        app = [n.removeprefix("app/") for n in tests if n.startswith("app/")]
-        runs = [([places.python(old), "-m", "pytest", "-q", *engine], "engine")] if engine else []
-        runs += [(["node", "node_modules/jest/bin/jest.js", *app], "app")] if app else []
-        if all(_went_well(command, old / part, log, places.environment(old)) for command, part in runs):
-            return ["The tests of this round pass without its change too, so they do not show the fault."]
-    finally:
-        places.unlink(old)
-        places.git("worktree", "remove", "--force", str(old), fails=True)
-    return []  # that they pass with the change was seen when all tests ran
+    Three things can: the script of the bug from the list, `proof.py` in the round's work folder (the same shape, for a
+    bug that is not on the list), and tests of the round that fail on the code as it was. Each three times in a row, and
+    for the right reason: see `walking/listed.py` and `walking/suites.py`."""
+    scripts, why, good = [p for p in listed.those("open", base) if p.name == bug], [], {}
+    own = log.parent / "proof.py"
+    if own.exists():
+        text = own.read_text(encoding="utf-8")
+        wrong = listed.complaints(text)
+        why += [f"proof.py: {w}" for w in wrong]
+        scripts += [] if wrong else [listed.read(text, folder.name)]
+    before = proving.ask(base, scripts)
+    shown = [p for p in scripts if not listed.shows(before[p.name])]
+    after = proving.ask(folder, shown)
+    for script in scripts:
+        if said := listed.mended(before[script.name], after.get(script.name, [])):
+            why.append(f"{script.name}: {said}")
+        else:
+            good[script.name] = script.text
+    if not good and suites.tests_in(changed):
+        tests, said = suites.prove(folder, changed, log)
+        if tests:
+            return [], {}
+        why.append(said)
+    return ([], good) if good else (why or ["There is no test and no proof.py that shows the fault."], {})
 
 
 # ---------- one fresh look ----------
@@ -200,11 +182,13 @@ async def _ask(prompt: str, folder: Path) -> str:
 def look(loop: Loop, folder: Path, name: str, numbers: dict) -> dict:
     """Yes or no from a Claude that has not seen the round, with its reasons."""
     diff = "\n\n".join(places.git("diff", *how, "loops...HEAD", at=folder) for how in (["--stat"], []))
+    own = places.HOME / "work" / name / "proof.py"
+    shows = ["What shows the fault, by the agent itself:", "", "```python", own.read_text(encoding="utf-8"), "```", ""] if own.exists() else []  # fmt: skip  # noqa: E501
     prompt = "\n".join([
         f"The loop `{loop.name}` is for: {loop.goal}", "",
         "What the agent says it did:", places.git("log", "--format=%B", "loops..HEAD", at=folder), "",
         "The numbers:", table(numbers) if numbers else "None: a test shows the fault that was mended.", "",
-        "The change:", "", "```diff", diff[:150_000], "```",
+        *shows, "The change:", "", "```diff", diff[:150_000], "```",
     ])  # fmt: skip
     for _ in range(2):
         text = asyncio.run(_ask(prompt, folder))

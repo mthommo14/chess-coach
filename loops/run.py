@@ -22,11 +22,13 @@ import subprocess
 import sys
 import time
 import traceback
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
 from loops import book, limits, places, verdict
 from loops.book import Loop
+from loops.walking import listed
 
 BUSY_FOR = 6 * 3600  # seconds after which a round that nobody closed is thrown away
 HANDED_ON = 2  # how often a round whose agent stopped is given to another one
@@ -84,6 +86,8 @@ def _rests(loop: Loop, rows: list[dict], now: float) -> str:
         lost += 1
     if rows and lost >= loop.rest_after and now - rows[-1]["at"] < RESTS_FOR:
         return f"rests: its last {lost} rounds brought nothing"
+    if loop.listed and not listed.those("open"):
+        return "has no bug on its list"
     return ""
 
 
@@ -152,10 +156,12 @@ def next_round(lane: int, only: str | None) -> dict:
             due = [t for t in due if only in (None, t[1].name)]
             if not due:
                 raise Stop("No loop has a turn now. Do nothing.")
-            loop = due[0][1].name
-            few = len(book.open_ideas(loop)) < FEW_IDEAS
+            loop, by_list = due[0][1].name, due[0][1].listed
+            few = not by_list and len(book.open_ideas(loop)) < FEW_IDEAS
             a_round |= {"name": f"{loop}-{name}", "loop": loop, "kind": "plan" if few else "change",
                         "branch": f"round/{loop}-{name}"}  # fmt: skip
+            if by_list:
+                a_round["bug"] = listed.next_one(Counter(r.get("bug") for r in rows[loop] if not r["kept"])).name
         a_round["folder"] = str(places.ROUNDS / a_round["name"])
         places.checkout(Path(a_round["folder"]), a_round["branch"], commit)
         save(a_round)
@@ -207,6 +213,8 @@ def brief(a_round: dict) -> str:
             "`loops/ROUND.md` says under \"A round that plans\".", "",
             *past, "## Ideas there were before", "", *(known or ["None."]),
         ])  # fmt: skip
+    if bug := next((p for p in listed.those("open") if p.name == a_round.get("bug")), None):
+        top += [f"- The bug to mend: `loops/proofs/open/{bug.name}.py` ({bug.kind}, {bug.device}). {bug.says}"]
     ideas = book.open_ideas(loop.name)[:8]
     top += [
         f"- You may change: {', '.join(f'`{m}`' for m in loop.may)}, at most {loop.most_lines} lines.",
@@ -374,7 +382,7 @@ def _judge(name: str) -> dict:
         said["why"] = [f"Did not go well: {what}. See {log.as_posix()}" for what in bad]
         return {**said, "free": True}
     if loop.proof:
-        said["why"] += verdict.proof(folder, places.BASE, changed, log)
+        said["why"], said["mended"] = verdict.proof(folder, places.BASE, changed, log, a_round.get("bug", ""))
         if said["why"]:
             return done()
     if loop.measure:
@@ -404,10 +412,14 @@ def _close(a_round: dict, *, kept: bool, did: str, learned: str, kind: str, idea
     book.add(a_round["loop"], {
         "at": time.time(), "round": a_round["name"], "kept": kept, "did": did, "learned": learned, "kind": kind,
         "numbers": verdict.in_words(last.get("numbers") or {}), "minutes": round((time.time() - a_round["at"]) / 60),
+        **({"bug": a_round["bug"]} if "bug" in a_round else {}),
     })  # fmt: skip
     if idea:
         book.close_idea(a_round["loop"], idea, f"{'kept' if kept else 'dropped'} in {a_round['name']}")
     ended = kind if kind == "planned" else "kept" if kept else "dropped"
+    if kept and last.get("mended"):
+        listed.land(last["mended"])
+        places.commit(["loops/proofs"], f"loops: keep the proof of {', '.join(last['mended'])}")
     places.commit(["loops/ledger", "loops/ideas"], f"loops: {ended} {a_round['name']}")
     a_round |= {"state": "kept" if kept else "dropped", "closed": time.time()}
     save(a_round)
