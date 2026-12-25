@@ -67,6 +67,17 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+test('a clue does not take the place of what was said of the try above it, and a word by itself is where to read', () => {
+  const chat = on(INITIAL_CHAT_STATE, step('Look at the king.', 'clue'));
+  const starts = (tried?: { puzzle: string; count: number }) => {
+    const told = { id: 'stands', spot: null, parts: ['That takes you from 81% to 23%.'], tried };
+    page.again(<Talk chat={chat} read entries={[{ kind: 'told', row: told }, ...entriesOf(chat.items, [])]} choices={null} answers={null} step={null} lines={[]} onBoard={() => false} hands={HANDS} />);
+    return [...page.box.querySelectorAll('[data-starts]')].map((one) => one.textContent);
+  };
+  expect(starts({ puzzle: 'a', count: 2 })).toEqual(['That takes you from 81% to 23%.']);
+  expect(starts()).toEqual(['That takes you from 81% to 23%.', 'Look at the king.']);
+});
+
 test('the words of a step are read out when it begins, and when it is over only what can be pressed', async () => {
   const began = on(INITIAL_CHAT_STATE, step(LONG));
   page.again(talk(began));

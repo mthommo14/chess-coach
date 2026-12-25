@@ -332,6 +332,9 @@ In a puzzle a move that is not the answer is no mistake as long as it keeps what
 - A bad move says "That takes you from 52% to 24%.", from what the bar said before it, and why.
   Somebody who is new to chess reads no numbers in these sentences, as in those of the server.
   The reply that punishes it is an arrow, which stays with the player's own move until they try another, and "Show me why" plays it out.
+  It is the first button also where the coach has offered a clue, with three at most (`withWhy` in `coach/offers.ts`).
+- Whether a clue is wanted is asked once in a puzzle, and not after a clue was given in it.
+  The question goes with the next move, and its buttons with it (`withoutQuestion` in `coach/watching.ts`).
 - The bar tells the number that the words told, whatever a longer look or another device comes to (`toldOf` in `drive/weigh.ts`).
 
 ## What goes on by itself
@@ -401,6 +404,7 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 
 - What was sent stands near the top, and its answer grows under it.
   A long answer stops there, so that it is read from its beginning.
+- A clue comes under the sentence that says what a try did, and leaves it in sight.
 - Only the reader releases it: the wheel, a finger or a key that goes back up, the scroll bar, or marking words.
   It follows again once they come to the end, press "To the newest words", or go on with a lesson.
 - The place in each thread is kept until the page is closed.

@@ -4,11 +4,12 @@ import { sessionAt } from '@/features/puzzle/session';
 import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import { startDrill } from '../drill';
+import { tryMove } from '../store/layers';
 import { lineFrom } from '../store/line';
 import { freeBoard, newBoard, PLAY, START_FEN, type Board, type GameSubject, type Subject, type WalkSubject } from '../store/model';
 import { gameFrom, positionBoard, resign } from '../store/play';
 import { actOnPuzzle, answerWhole, playOn } from '../store/subjects';
-import { offersOf, questionsAbout, startOffers } from './offers';
+import { offersOf, questionsAbout, startOffers, withWhy } from './offers';
 import type { Known } from './told';
 
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 0 };
@@ -82,6 +83,22 @@ describe('a puzzle that is over', () => {
   test('a bad move can be asked why', () => {
     expect(labels(tried(20), [], { ...KNOWN, miss })).toEqual([null, 'Show me why']);
     expect(labels(tried(20))).toBeNull();
+  });
+
+  test('why comes first beside what the coach has offered as well, and three are the most', () => {
+    const option = (label: string) => ({ label, message: `${label}.`, detail: null, start: null });
+    const clue = { prompt: null, options: [option('Give me another clue'), option('Show me the answer')] };
+    const beside = (board: Board, known = miss, asked = clue) => withWhy(asked, board, known).options.map(({ label }) => label);
+    expect(beside(tried(20))).toEqual(['Show me why', 'Give me another clue', 'Show me the answer']);
+    expect(withWhy(clue, tried(20), miss).options[0]!.act).toEqual({ kind: 'happens' });
+    expect(beside(tried(20), miss, { ...clue, options: [...clue.options, option('Let me keep looking')] })).toHaveLength(3);
+    // With nothing to show for the try, or no try at all, the coach's own stay as they are.
+    expect(withWhy(clue, tried(20), { ...miss, line: miss.line.slice(0, 1) })).toBe(clue);
+    expect(withWhy(clue, tried(20), null)).toBe(clue);
+    expect(withWhy(clue, fresh, miss)).toBe(clue);
+    const back = actOnPuzzle(tried(20), { type: 'taken_back' });
+    expect(beside(back)[0]).toBe('Show me why');
+    expect(withWhy(clue, tryMove(back, 'g1f3'), miss)).toBe(clue);
   });
 });
 

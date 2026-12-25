@@ -106,7 +106,9 @@ export function Talk({ chat, read, entries, choices, answers, step, ...around }:
             const before = entries[from + index - 1];
             const question = before?.kind === 'item' && before.item.kind === 'user' ? before.item : null;
             const turn = chat.turn.assistantId === item.id ? chat.turn : null;
-            return <Said key={item.id} item={item} question={question} since={turn?.startedAt ?? null} stopping={turn?.status === 'stopping'} now={now} abouts={abouts} hands={around.hands} />;
+            // A word of the coach on a try stands under what the app has said of it, and does not push that out of a small sheet.
+            const under = before?.kind === 'told' && before.row.tried !== undefined;
+            return <Said key={item.id} item={item} question={question} starts={question === null && !under} since={turn?.startedAt ?? null} stopping={turn?.status === 'stopping'} now={now} abouts={abouts} hands={around.hands} />;
           })}
           {chat.error ? <Trouble error={chat.error} onAgain={around.hands.again} /> : null}
         </ol>
@@ -310,10 +312,12 @@ const Step = ({ children }: { readonly children: string }) => (
 );
 
 /** An answer: a row for each board in it. */
-function Said({ item, question, since, stopping, abouts, now, hands }: Pick<Around, 'hands'> & {
+function Said({ item, question, starts, since, stopping, abouts, now, hands }: Pick<Around, 'hands'> & {
   readonly item: AssistantItem;
-  /** What it answers, right over it. Without one it is where somebody starts to read. */
+  /** What it answers, right over it. */
   readonly question: UserItem | null;
+  /** It is where somebody starts to read. */
+  readonly starts: boolean;
   /** When it was asked, while it is being answered. */
   readonly since: string | null;
   readonly stopping: boolean;
@@ -329,7 +333,7 @@ function Said({ item, question, since, stopping, abouts, now, hands }: Pick<Arou
     <Line
       key={row.id}
       row={row}
-      starts={!question && index === 0}
+      starts={starts && index === 0}
       writing={item.status === 'streaming'}
       under={index === drawn.length - 1 ? end : null}
       now={isNow(row, now)}

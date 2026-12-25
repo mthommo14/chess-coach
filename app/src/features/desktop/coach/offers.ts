@@ -254,6 +254,15 @@ const runsInto = (board: Board, miss: WrongMoveAnswer | null): boolean => {
   return last !== null && miss?.uci === last.uci && miss.line.length > 1;
 };
 
+/**
+ * What the coach has offered, beside a puzzle that waits for another try. What the last one runs into comes first there: a clue
+ * is about the next try, and does not take the reason for this one away.
+ */
+export function withWhy(asked: Offers, board: Board, miss: WrongMoveAnswer | null): Offers {
+  if (board.show || board.trial || !runsInto(board, miss)) return asked;
+  return { ...asked, options: [WHY_BAD, ...asked.options].slice(0, MOST) };
+}
+
 const ofAiGame = (one: AiOffer): Offer => (one.kind === 'say' ? say(one.label) : does(one.label, one));
 
 const only = (offer: Offer): Offers => ({ prompt: null, options: [offer] });
