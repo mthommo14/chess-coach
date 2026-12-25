@@ -33,7 +33,7 @@ Where the code and this page disagree, one of them has a mistake.
 - Without the scoresheet the two sides stand at the board, with what they took and their clocks: in a column beside it where there is room, so that the board stays as large as it was, and over and under it elsewhere.
 - One that is pushed over the edge of the window, pulled very narrow, or put away with its button leaves a tongue there, and a press on that brings it back, or a hand that pulls it in.
   As long as a hand has it, it comes back with a hand that turns round.
-- For a set of puzzles the scoresheet has their list over the moves: the number, the rating, and a tick or a cross for how each went.
+- For a set of puzzles the scoresheet has their list over the moves: the number, the rating, and a tick, a cross or "Good move" for how each went.
   A press opens one again, and those after the one where the player is now cannot be opened yet.
   Who has picked one of the set on the page of puzzles can open them all here too.
   The moves of the puzzle stand right under the list, which does not move while one is solved.
@@ -217,8 +217,8 @@ The times are in `styles/tokens.css`, and `board/track.ts` says whose move it wa
 - The knock sounds 40 ms before the piece stands, and no two are quite alike.
   A phone that can shake answers the player's own moves, and the switch for sounds is the one for that too.
 - A mark comes when the piece stands, 120 ms after the move at the earliest, and the arrow of what punishes it 200 ms later.
-- A move that is not the answer goes to its square, stands there under a red cross, and comes back.
-  The next press ends that at once.
+- A move in a puzzle that was looked at and is bad stands for 1.1 seconds with its mark and the arrow of the reply to it, and then comes back.
+  One that nobody could look at has a red cross for a mark.
 - A puzzle that is solved has one moment of about half a second: an edge runs once round the square, a green mark appears, and two notes rise.
   Nothing waits for it.
 - One move can be lined up while the other side thinks.
@@ -268,6 +268,36 @@ Nobody has to know what a pawn is worth: a score is said as how likely each side
 - One switch, "Engine", turns it off and on: under the bar, with `V`, at the foot of the menu, in the search and under You.
   Off takes the bar, the lines and the arrows away, and nothing else moves: the switch stays where it is and the board as large as it was.
   Stockfish then only looks at what something else needs: a game against it, in which it warns when a piece was lost, a try in a puzzle, and the graph of a game that is over.
+
+### A good move is good enough
+
+In a puzzle a move that is not the answer is no mistake as long as it keeps what the player had, which is what counts in a game as well.
+
+| | When | What happens |
+|---|---|---|
+| Right | It is the answer, or its chance is within 5 points of the best move's | The puzzle is solved, or goes on |
+| Good | Its chance is no more than 5 points under what the player had before the other side's last move | It stays on the board, and the player is asked how to go on |
+| Bad | Everything else | It goes back, with what it did to the chance |
+
+- The rule is one pure function (`worthOf` in `features/puzzle/worth.ts`), and `puzzleMachine.ts` has a phase for each part of it: `weighing`, then `choosing` or `refuted`.
+  Where nobody says what a move does, as on the phone app, only the answer counts.
+- Where there is a mate in one move only that is right, and any other mate that cannot be stopped is good.
+  Being mated is never good, whatever the player had before.
+- Of an answer with several moves, what the player had stays the chance from the beginning.
+- Stockfish looks at the puzzle and at the position before it while the player thinks, first a short look at both and then a long one (`drive/weigh.ts`).
+  So a move is settled half a second after it stands, and within two and a half where a longer look could still change what comes of it.
+  When Stockfish did not start, only the answer counts.
+- After a good move the talk says "Good move: 71%, up from 52% before Black's last move. There is a better one.", and the bar has "Find the better one" and "Keep playing".
+  Both keep their words where there is little room, and everything else goes first (`CHOOSES` in `shell/pillFit.ts`).
+- "Find the better one" takes the move back, and that is no mistake.
+- "Keep playing" ends the puzzle with the good move and goes on from there against Stockfish near the player's strength, on the same board and in the same thread.
+  The set waits under the game (`after` in `store/model.ts`), so the thread keeps its name and "Next puzzle" is in the bar all the time.
+  To leave the game for that can be undone.
+  "Play on from here" is offered over the text box after a solved puzzle too.
+- A puzzle that ended with a good move is neither solved nor missed: it is not right the first time, it does not come back as one that went wrong, and the numbers of a set and of the player's progress say it by itself.
+- A bad move says "That takes you from 52% to 24%.", from what the bar said before it, and why.
+  The reply that punishes it is an arrow, which stays with the player's own move until they try another, and "Show me why" plays it out.
+- The bar tells the number that the words told, whatever a longer look or another device comes to (`toldOf` in `drive/weigh.ts`).
 
 ## What goes on by itself
 
@@ -561,7 +591,7 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
 - That a piece can be taken is asked over the text box, with its answers.
   The bar, and the head of a phone's sheet, only say "Stockfish waits" then, and the bar says it itself where the coach's sheet is put away.
 - In a game the bar has room for "Your move" and for "Stockfish is thinking" all the time (`among` in `shell/pillWords.ts`), so it does not grow and shrink with every move.
-  In a puzzle it has room for what there is to find, for "Not that one. Your move" and, where the answer has more than one move, for "Right. Your move".
+  In a puzzle it has room for all that is said from try to try, and its buttons are pale and in their places while a move is looked at.
 - On a phone the words about the board stand at the head of the sheet, and the bar has the move, the messages and the refusals.
   That a piece was lost is said by the talk right over the bar, with "Take it back", and the bar keeps "Hint" and "Ask"; it says it itself while the moves stand in place of the talk.
   A page of a phone has no board in sight, so the board's buttons are not there either.
