@@ -31,6 +31,11 @@ test('each puzzle of a set says what it is and how it went, and the one on the b
   expect(rows().map((one) => one.getAttribute('aria-current'))).toEqual([null, null, null, 'true', null]);
 });
 
+test('beside the count stands what is to be said of the position', () => {
+  page = draw(<Tally rows={ROWS} now={3} count="Puzzle 4 of 5" about="Queens are off" onOpen={() => undefined} />);
+  expect([...page.box.querySelectorAll('.count > span')].map((one) => one.textContent)).toEqual(['Puzzle 4 of 5', 'Queens are off']);
+});
+
 test('a press opens one again, and one that nobody has come to yet cannot be opened', () => {
   const onOpen = jest.fn();
   page = draw(<Tally rows={ROWS} now={3} count="" onOpen={onOpen} />);

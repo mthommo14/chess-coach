@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import type { AiGame, GameReview } from '@/api/types';
 
-import { hasSides } from '../board/sides';
+import { hasSides, queensAreOff } from '../board/sides';
 import { SideLine } from '../board/SideLine';
 import { gradesFor, sentenceFor } from '../board/plies';
 import { Chapters, Graph, Tally } from '../board/Slot';
@@ -15,6 +15,7 @@ import { useAiGame, useReview } from '../drive/data';
 import { scoresOf, wasPlayed } from '../drive/evaluation';
 import { useEngine } from '../engine/engine';
 import { gradeOf, type Grade } from '../reviewModel';
+import { shownFen } from '../store/line';
 import { other, type Board } from '../store/model';
 import { useBoard } from '../store/workspace';
 import { branchOf, placeInOwn } from './branch';
@@ -59,7 +60,7 @@ function About({ board }: { readonly board: Board }) {
   const { session, count, resume } = subject;
   // A set that is read again has its rows before it is here, so that nothing under them moves. Of one that was only named,
   // and of a practice without an end, nobody knows how many there are.
-  return session || count > 0 ? <Tally {...(session ? tallyOf(session) : tallyToCome(count, Math.min(resume?.index ?? 0, count - 1)))} onOpen={openPuzzleAt} /> : null;
+  return session || count > 0 ? <Tally {...(session ? tallyOf(session) : tallyToCome(count, Math.min(resume?.index ?? 0, count - 1)))} about={queensAreOff(shownFen(board)) ? 'Queens are off' : null} onOpen={openPuzzleAt} /> : null;
 }
 
 /** Its place is there before the game is, so that nothing moves when that comes. */

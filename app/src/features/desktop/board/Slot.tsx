@@ -106,7 +106,8 @@ function Shape({ shares, total, flip }: { readonly shares: readonly number[]; re
 const WENT = { yes: ', solved first time', no: ', not solved first time', skipped: ', skipped' };
 
 /** The puzzles of a set, one row each, with how they went. Pressing one opens it again. */
-export function Tally({ rows, now, count, onOpen }: Tallied & { readonly onOpen: (index: number) => void }) {
+/** `about` is said of the position beside the count, where there is room for both. */
+export function Tally({ rows, now, count, about: position, onOpen }: Tallied & { readonly about?: string | null; readonly onOpen: (index: number) => void }) {
   const root = useRef<HTMLOListElement>(null);
   const opened = useRef(false);
   const { list, stop } = useStops(rows.filter(({ reached }) => reached).length, now);
@@ -116,7 +117,7 @@ export function Tally({ rows, now, count, onOpen }: Tallied & { readonly onOpen:
   }, [now]);
   return (
     <div className="the-set">
-      <p className="count">{count}</p>
+      <p className="count"><span>{count}</span>{position ? <span>{position}</span> : null}</p>
       {rows.length > 0 ? (
         <ol ref={root} className="tally" aria-label="Puzzles of the set" {...list}>
           {rows.map(({ number, about, went, reached }, index) => (

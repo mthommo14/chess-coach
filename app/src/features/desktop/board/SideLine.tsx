@@ -10,13 +10,13 @@ import { useBoard } from '../store/workspace';
 import { SideSquare } from '../ui';
 import { pieceUrl } from './pieces';
 import { Time } from './play/Clocks';
-import { aheadBy, namesOf, takenBy, takenWords } from './sides';
+import { aheadBy, namesOf, takenBy, takenSince, takenWords } from './sides';
 
 export function SideLine({ side }: { readonly side: Color }) {
   const board = useBoard();
   const { data: review } = useReview(board);
   const { data: ai } = useAiGame(board);
-  const { subject, line } = board;
+  const { subject } = board;
   // At which step Stockfish plays has no room on a narrow scoresheet, and is said by the coach as well.
   const [name, step] = namesOf(board, { review, ai })[side].split(/(?=, step \d+$)/);
   const clock = subject.kind === 'play' && isGame(board) ? subject.clock : null;
@@ -25,7 +25,7 @@ export function SideLine({ side }: { readonly side: Color }) {
       <SideSquare color={side} />
       <b className="clip">{name}{step ? <span className="at-step">{step}</span> : null}</b>
       {clock ? <Time clock={clock} side={side} fen={playFen(board)} /> : null}
-      <Taken side={side} start={line.start} now={shownFen(board)} />
+      <Taken side={side} start={takenSince(board)} now={shownFen(board)} />
     </div>
   );
 }

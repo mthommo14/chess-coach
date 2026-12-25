@@ -80,7 +80,8 @@ export function Workspace() {
   const looking = usePick(isLooking);
   const opened = usePick((space) => space.library !== null && showsOne(space.library, space.at));
   const settingUp = usePick(isSettingUp);
-  const names = usePick((space) => hasSides(boardOnShow(space)));
+  // On a phone the board of a puzzle keeps the room that they would take, and the moves in its sheet have them.
+  const names = usePick((space) => hasSides(boardOnShow(space)) && !(phone && boardOnShow(space).subject.kind === 'puzzles'));
   const board = usePick((space) => boardOnShow(space).id);
   // Two boards of the thread can lie beside each other, and one of them is on show. A phone has room for that one only.
   const pair = usePickSame((space) => (space.library === null ? pairOf(activeThread(space)) : null));

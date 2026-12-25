@@ -355,8 +355,17 @@
   --kept: 3;
   flex: 1 0 calc(var(--kept) * var(--row) + 12px);
 }
+/* What is said of the position has a line under this one where the sheet is narrow, and that is not seen: nothing below may
+   move while a puzzle is solved. */
 .the-set > .count {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 12px;
+  height: calc(1lh + 2px);
   padding: 2px var(--in) 0;
+  overflow: hidden;
   color: var(--ink-2);
   font: var(--t-small);
 }

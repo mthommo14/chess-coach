@@ -4,7 +4,7 @@ import type { AiGame, Color, GameReview } from '@/api/types';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { plainName, plural } from '../format';
-import { other, type Board } from '../store/model';
+import { other, START_FEN, type Board } from '../store/model';
 import { isAgainst, isTwo, opponentStep } from '../store/play';
 
 export type Names = Readonly<Record<Color, string>>;
@@ -12,7 +12,10 @@ export type Names = Readonly<Record<Color, string>>;
 const named = (side: Color, mine: string, theirs: string): Names => (side === 'white' ? { white: mine, black: theirs } : { white: theirs, black: mine });
 
 /** Whether two sides play here at all. It follows from the board alone, so that their places are there before their names. */
-export const hasSides = (board: Board): boolean => !board.caption && (board.subject.kind === 'game' || board.subject.kind === 'ai' || isAgainst(board) || isTwo(board) || pastedOn(board) !== null);
+export const hasSides = (board: Board): boolean => !board.caption && (board.subject.kind === 'game' || board.subject.kind === 'ai' || isAgainst(board) || isTwo(board) || pastedOn(board) !== null || isPuzzle(board));
+
+/** Until a set has been played through there is always a puzzle of it on the board. */
+const isPuzzle = ({ subject }: Board): boolean => subject.kind === 'puzzles' && subject.session?.puzzle !== null;
 
 const pastedOn = ({ subject }: Board): string | null => (subject.kind === 'play' ? subject.pasted : null);
 
@@ -37,6 +40,11 @@ export function namesOf(board: Board, { review = null, ai = null }: { readonly r
     // "Morphy against Duke Karl", with White first.
     const [white = '', black = ''] = players.split(' against ').map(plainName);
     return { white, black };
+  }
+  if (subject.kind === 'puzzles') {
+    if (!subject.session) return { white: '', black: '' };
+    const game = subject.session.puzzle?.puzzle.game;
+    return game ? named(game.my_color, 'You', plainName(game.opponent)) : { white: 'White', black: 'Black' };
   }
   const pasted = pastedOn(board);
   if (pasted !== null && !isAgainst(board)) return writtenIn(pasted);
@@ -67,6 +75,12 @@ export function takenBy(side: Color, start: string, now: string): readonly Piece
     return Array.from({ length: gone }, () => `${them[0]}${piece}` as PieceCode);
   });
 }
+
+/** Where the taking is counted from. A puzzle of the library begins in the middle of a game that nobody has seen. */
+export const takenSince = ({ subject, line }: Board): string => (subject.kind === 'puzzles' ? START_FEN : line.start);
+
+/** Neither side has a queen, which is the first thing that is missed on a board nobody has seen before. */
+export const queensAreOff = (fen: string): boolean => !/q/i.test(fen.split(' ')[0]!);
 
 /** By how much this side is ahead, counted in pawns. Nothing where it is not. */
 export function aheadBy(side: Color, fen: string): number {

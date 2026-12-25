@@ -1,7 +1,7 @@
 import type { AiGame, GameReview } from '@/api/types';
 
-import { freeBoard, PLAY, START_FEN, type Board, type GameSubject } from '../store/model';
-import { aheadBy, hasSides, namesOf, takenBy, takenWords } from './sides';
+import { freeBoard, PLAY, START_FEN, type Board, type GameSubject, type PuzzlesSubject } from '../store/model';
+import { aheadBy, hasSides, namesOf, queensAreOff, takenBy, takenSince, takenWords } from './sides';
 
 const GAME: GameSubject = { kind: 'game', id: 'g_1', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: null };
 const board = (set: Partial<Board> = {}): Board => freeBoard('b_1', { opponent: null, ...set });
@@ -35,6 +35,38 @@ test('a pasted game has the names it came with, before it is kept', () => {
   expect(namesOf(pasted('1. e4 e5 *'), {})).toEqual({ white: 'White', black: 'Black' });
   // Who goes on in it against Stockfish plays it themself.
   expect(namesOf(pasted('[White "Alex"]\n[Black "Sam"]\n\n1. e4 *', { opponent: 4, side: 'black' }), {})).toEqual({ white: 'Stockfish, step 4', black: 'You' });
+});
+
+describe('a puzzle', () => {
+  // A game in which the queens came off on d8: 1.e4 e5 2.Nf3 Nc6 3.d4 d6 4.dxe5 dxe5 5.Qxd8+ Nxd8.
+  const NOW = 'r1bnkbnr/ppp2ppp/8/4p3/4P3/5N2/PPP2PPP/RNB1KB1R w KQkq - 0 6';
+  const on = (puzzle: object | null): Board => {
+    const subject = { kind: 'puzzles', id: 's_1', session: { puzzle } } as unknown as PuzzlesSubject;
+    return board({ subject, side: 'white', line: { start: NOW, moves: [], cursor: 0 } });
+  };
+  const own = (color: 'white' | 'black') => on({ puzzle: { game: { opponent: 'example_friend', my_color: color } } });
+
+  test('has two sides from before it is here until the set is over', () => {
+    expect(hasSides(own('white'))).toBe(true);
+    expect(hasSides(board({ subject: { kind: 'puzzles', id: 's_1', session: null } as unknown as PuzzlesSubject }))).toBe(true);
+    expect(hasSides(on(null))).toBe(false);
+  });
+
+  test('from a game of the player says who they were in it, also where the other side is to be solved for', () => {
+    expect(namesOf(own('white'), {})).toEqual({ white: 'You', black: 'example_friend' });
+    expect(namesOf(own('black'), {})).toEqual({ white: 'example_friend', black: 'You' });
+    expect(namesOf(on({ puzzle: { game: null } }), {})).toEqual({ white: 'White', black: 'Black' });
+    expect(namesOf(board({ subject: { kind: 'puzzles', id: 's_1', session: null } as unknown as PuzzlesSubject }), {})).toEqual({ white: '', black: '' });
+  });
+
+  test('says what is gone from the board, though it begins in the middle of a game', () => {
+    expect(takenBy('white', takenSince(own('white')), NOW)).toEqual(['bQ', 'bP']);
+    expect(takenBy('black', takenSince(own('white')), NOW)).toEqual(['wQ', 'wP']);
+    expect(queensAreOff(NOW)).toBe(true);
+    // A queen on one side is enough, and the letters of castling are none.
+    expect(queensAreOff('4k3/8/8/8/8/8/8/3QK2R w K - 0 1')).toBe(false);
+    expect(queensAreOff(START_FEN)).toBe(false);
+  });
 });
 
 test('two AIs have their names once the game is here', () => {
