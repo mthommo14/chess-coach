@@ -281,7 +281,7 @@ function Mine({ item, day, drew }: { readonly item: UserItem; readonly day: stri
       {day ? <h2 className="day">{day}</h2> : null}
       <div className="asks">
         <span className="sr-only">You: </span>
-        {drew ? <SmallWithDrawing className="drew" size={96} fen={drew.fen} flip={drew.orientation === 'black'} strokes={strokesFrom(drew.drawn!)} /> : null}
+        {drew ? <SmallWithDrawing className="drew" size={64} fen={drew.fen} flip={drew.orientation === 'black'} strokes={strokesFrom(drew.drawn!)} /> : null}
         {san ? <San number={number} san={san} /> : cut ? <span className="long">{text}</span> : (answer?.move ?? text)}
         {cut ? <button type="button" onClick={() => setAll(true)}>Show all of it</button> : null}
       </div>

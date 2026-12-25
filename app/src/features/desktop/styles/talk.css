@@ -702,8 +702,8 @@
 .send:active {
   transform: scale(0.94);
 }
-/* It says what it does: plays the move that the words are, or asks about what is drawn. */
-.send.wide {
+/* The words are a move, and the button says which. */
+.send.plays {
   display: block;
   width: auto;
   padding: 0 14px;
@@ -813,7 +813,7 @@
     height: 44px;
     margin: 0;
   }
-  & .send.wide {
+  & .send.plays {
     width: auto;
     border-radius: 22px;
   }

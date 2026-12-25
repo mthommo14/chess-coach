@@ -6,8 +6,9 @@ import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { sense } from '../board/hand';
 import { pieceName } from '../board/pieces';
 import type { Drawn } from '../store/model';
+import type { Offers } from './offers';
 
-/** What a press on "Ask about it" says. The coach has the drawing itself, so the words only say what kind of question it is. */
+/** What a press that asks about it says. The coach has the drawing itself, so the words only say what kind of question it is. */
 export function questionAbout({ fen, strokes }: Drawn): string {
   const arrows = strokes.filter(({ from, to }) => from !== to);
   const marks = strokes.filter(({ from, to }) => from === to);
@@ -21,6 +22,14 @@ export function questionAbout({ fen, strokes }: Drawn): string {
     if (gone.length > 1) return 'What about getting rid of these?';
   }
   return marks.length === 1 ? 'What about this square?' : 'What about these squares?';
+}
+
+/** With a press that asks about what is drawn. It is the first of what the app offers by itself (`own`), and stands after the answers that the coach waits for. */
+export function withDrawing(offers: Offers | null, own: boolean, drawn: Drawn): Offers {
+  const question = questionAbout(drawn);
+  const ask = { label: question, message: question, detail: null, start: null };
+  if (offers && !own) return { ...offers, options: [...offers.options, ask] };
+  return { prompt: 'The coach sees what you drew', options: [ask, ...(offers?.options ?? [])] };
 }
 
 /**

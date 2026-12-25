@@ -20,7 +20,7 @@ import { choicesHere, choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
 import { showToast } from '../toast';
 import type { MenuItem } from '../ui';
-import { questionAbout } from './aboutDrawing';
+import { withDrawing } from './aboutDrawing';
 import { Choices } from './Choices';
 import { press } from './doing';
 import { useKnown } from './known';
@@ -54,7 +54,10 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   const asked = choices && withLesson(choices, thread.chat.items);
   // The game stands still until it runs, so this waits for nothing.
   const starts = startOffers(board, useIsDown() && phone && talk);
-  const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? starts ?? asked ?? (talk && status === 'idle' && choicesHere(thread) === null ? byItself : null));
+  const offered: Offers | null = library !== null ? null : (warningOffers(board) ?? starts ?? asked ?? (talk && status === 'idle' && choicesHere(thread) === null ? byItself : null));
+  const own = offered === null || offered === byItself || offered === starts;
+  const drawn = library === null ? drawnNow(board) : null;
+  const offers = drawn && !drawn.asked && status === 'idle' && draft === '' ? withDrawing(offered, own, drawn) : offered;
   const choose = (offer: Offer, at: Element, typed: boolean) => {
     if (typed) write('');
     press(offer, at);
@@ -99,21 +102,18 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   ];
   const typed = library === null && !offerTyped(offers?.options ?? [], draft) ? typedMove(board, draft) : null;
   const fen = typed?.fen ?? shownFen(board);
-  const drawn = library === null && !typed ? drawnNow(board) : null;
-  const toAsk = drawn && !drawn.asked ? drawn : null;
   return (
     <>
       <TextBox
         value={draft}
-        placeholder={toAsk ? 'The coach sees your drawing' : placeholderOf(library, board, offers)}
+        placeholder={placeholderOf(library, board, offered)}
         // Every question goes with the position on the board. The one that all games begin with says nothing.
-        position={library === null && (fen !== START_FEN || drawn) ? { fen, flip: board.orientation === 'black', strokes: drawn?.strokes ?? [] } : null}
+        position={library === null && (fen !== START_FEN || drawn) ? { fen, flip: board.orientation === 'black', strokes: (typed ? null : drawn)?.strokes ?? [] } : null}
         move={typed?.san}
         state={STATES[status]}
         menu={menu}
         onWrite={write}
         onSend={send}
-        onAsk={toAsk && (() => void (ask(questionAbout(toAsk)) && backToText()))}
         onLater={later}
         onStop={stop}
         onPaste={pasteBoard}
@@ -124,9 +124,9 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
         <Choices
           key={library ?? thread.id}
           choices={offers}
-          own={offers !== null && (offers === byItself || offers === starts)}
-          question={asked && offers === asked ? questionIn(thread.chat.items) : null}
-          waits={asked !== null && offers === asked && (board.subject.kind === 'walk' || board.line.moves.length === 0)}
+          own={own}
+          question={asked && offered === asked ? questionIn(thread.chat.items) : null}
+          waits={asked !== null && offered === asked && (board.subject.kind === 'walk' || board.line.moves.length === 0)}
           opens={({ act }) => (act?.kind === 'opening' || act?.kind === 'teach' ? HOW_MENU : undefined)}
           onChoose={choose}
         />

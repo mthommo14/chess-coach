@@ -49,18 +49,10 @@ test('a move that is typed is said on the button before it is played, with the b
   expect(page.box.querySelector('.goes')).toBeNull();
 });
 
-test('what is drawn is on the small board, and one press asks about it while nothing is written', () => {
-  const drawn = { position: { fen: FEN, flip: false, strokes: [{ from: 'f3', to: 'e5', tone: 'neutral' }] }, onAsk: jest.fn() } as const;
-  written('', drawn);
-  expect(page.box.querySelectorAll('.goes .stroke')).toHaveLength(1);
-  const ask = [...page.box.querySelectorAll<HTMLElement>('button')].find(({ textContent }) => textContent === 'Ask about it')!;
-  ask.click();
-  expect(drawn.onAsk).toHaveBeenCalledTimes(1);
-  page.end();
-  const onSend = written('Does this work?', drawn);
-  expect(page.box.querySelector('form')!.textContent).not.toContain('Ask about it');
-  press('Enter');
-  expect([onSend.mock.calls.length, drawn.onAsk.mock.calls.length]).toEqual([1, 1]);
+test('what is drawn is on the small board that goes with the words', () => {
+  written('', { position: { fen: FEN, flip: false, strokes: [{ from: 'f3', to: 'e5', tone: 'neutral' }, { from: 'c6', to: 'c6', tone: 'bad' }] } });
+  expect(page.box.querySelectorAll('.goes .stroke')).toHaveLength(2);
+  expect(page.box.querySelector('.goes')!.getAttribute('data-tip')).toBe('The coach sees this position and what you drew');
 });
 
 test('the Enter that ends a word of a Japanese keyboard sends nothing, in Safari too', () => {

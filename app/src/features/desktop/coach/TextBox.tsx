@@ -28,7 +28,7 @@ export function backToText() {
   else (document.activeElement as HTMLElement | null)?.blur();
 }
 
-export function TextBox({ value, placeholder, position = null, move = null, state, menu, onWrite, onSend, onAsk = null, onLater, onStop, onPaste, children }: {
+export function TextBox({ value, placeholder, position = null, move = null, state, menu, onWrite, onSend, onLater, onStop, onPaste, children }: {
   readonly value: string;
   readonly placeholder: string;
   /** What goes with the words: the position on the board with what is drawn on it, or the one that a typed move leads to. */
@@ -41,8 +41,6 @@ export function TextBox({ value, placeholder, position = null, move = null, stat
   readonly menu: readonly MenuItem[];
   readonly onWrite: (words: string) => void;
   readonly onSend: () => void;
-  /** Asks about what is drawn, while nothing is written. Null when there is nothing to ask. */
-  readonly onAsk?: (() => void) | null;
   /** Sent while the coach answers. */
   readonly onLater: () => void;
   readonly onStop: () => void;
@@ -109,12 +107,8 @@ export function TextBox({ value, placeholder, position = null, move = null, stat
           ) : null}
           {/* The focus stays in the text, so on a phone the keyboard stays up for what cannot be sent. */}
           {state === 'ready' && move ? (
-            <button key="play" type="submit" className="send wide" aria-label={`Play ${sayMove(move)}`} data-tip="Play it on the board" data-key="Enter" onPointerDown={(event) => event.preventDefault()}>
+            <button key="play" type="submit" className="send plays" aria-label={`Play ${sayMove(move)}`} data-tip="Play it on the board" data-key="Enter" onPointerDown={(event) => event.preventDefault()}>
               Play <Notation san={move} />
-            </button>
-          ) : state === 'ready' && empty && onAsk ? (
-            <button key="ask" type="button" className="send wide" data-tip="Ask the coach about what you drew" onPointerDown={(event) => event.preventDefault()} onClick={onAsk}>
-              Ask about it
             </button>
           ) : state === 'ready' ? (
             <button key="send" type="submit" className="send" aria-label="Send" data-tip="Send" data-key="Enter" onPointerDown={(event) => event.preventDefault()}>
