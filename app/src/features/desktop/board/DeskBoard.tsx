@@ -9,11 +9,10 @@ import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { useAppearance } from '../appearance';
 import { plural } from '../format';
-import type { Grade } from '../reviewModel';
 import { colorName, turnOf } from '../store/model';
 import { Arrows, SquareGrid, Strokes } from './BoardParts';
 import { easingOf, isLeafing, msOf } from './glide';
-import { GradeMark, WrongMark } from './GradeMark';
+import { GradeMark, WrongMark, type Marked } from './GradeMark';
 import { aheadNow, aimedAt, drawMore, isNext, lonePiece, ownSquares, reachOf, toneOf, type Ahead, type Drawing, type Stroke } from './hand';
 import type { Point } from './ink';
 import { makeInkHand } from './inkHand';
@@ -55,7 +54,7 @@ export interface DeskBoardProps {
   /** Who has the pieces beside the player: four corners for both, a whole frame for the coach while it moves them. */
   readonly frame?: 'both' | 'coach' | null;
   /** How good the last move was: a badge on its square. */
-  readonly grade?: Grade | null;
+  readonly grade?: Marked | null;
   /** The puzzle on the board is solved. The move that does it is made something of. */
   readonly solved?: boolean;
   readonly arrows?: readonly Pointed[];
@@ -523,6 +522,8 @@ export function DeskBoard(props: DeskBoardProps) {
 
   // Before the page is drawn, because it says how long the pieces of this very change take.
   const changed = useRef(-Infinity);
+  /** The position whose solving was heard already. */
+  const heard = useRef<string | null>(null);
   const onChange = useEffectEvent((now: number) => {
     endWays();
     const board = wrap.current!;
@@ -533,10 +534,18 @@ export function DeskBoard(props: DeskBoardProps) {
     const sound = won === shown.fen ? 'solved' : soundOf(shown.fen, shown.takes);
     // To ask the page for a time makes it work out every style at once: not between two frames of a held key.
     playSound(sound, leafing ? 0 : msOf(board, '--glide'));
+    if (sound === 'solved') heard.current = won;
     if (shown.put && lift.current) letDown(shown.put, lift.current, '--settle');
     if (shown.way === 'drag' || shown.way === 'press') buzz(sound === 'move' || sound === 'capture' ? 8 : 16);
   });
   useLayoutEffect(() => onChange(performance.now()), [shown]);
+
+  // A move that was looked at first has been on the board for a while when it turns out to be right.
+  const onWon = useEffectEvent(() => {
+    if (won !== null && heard.current !== won) playSound('solved');
+    heard.current = won;
+  });
+  useLayoutEffect(() => onWon(), [won]);
 
   const onMiss = useEffectEvent((what: Tried) => comeBack(what));
   useLayoutEffect(() => {

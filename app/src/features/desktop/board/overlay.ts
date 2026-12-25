@@ -1,12 +1,13 @@
 // What is drawn over the pieces: a badge for the last move, the squares it is about, and arrows. Pure.
-import type { BoardArrow, GameReview, MoveLabel, ReviewMove } from '@/api/types';
+import type { BoardArrow, GameReview, MoveLabel, ReviewMove, WrongMoveAnswer } from '@/api/types';
 
 import { drillHint } from '../drill';
 import { gradeOf, isBad, isMarked, tellsBetter, worthMarking, type Grade } from '../reviewModel';
 import { isAsked } from '../store/layers';
 import { moveName } from '../store/line';
 import type { Board } from '../store/model';
-import { brilliantAt } from '../store/subjects';
+import { brilliantAt, missOf, sessionOf } from '../store/subjects';
+import type { Marked } from './GradeMark';
 import { solvedOf } from './onShow';
 
 /** An arrow over the board. Green is a better move, red a threat, and blue says look here. */
@@ -16,7 +17,7 @@ export interface Pointed extends BoardArrow {
 }
 
 export interface Overlay {
-  readonly grade: Grade | null;
+  readonly grade: Marked | null;
   readonly arrows: readonly Pointed[];
   readonly squares: readonly string[];
 }
@@ -27,6 +28,8 @@ export interface Known {
   readonly review: GameReview | null;
   /** What Stockfish called the last move of a game between AIs, once that game is over. */
   readonly label: MoveLabel | null;
+  /** What the server says the last wrong try at the puzzle runs into. Until it does, the browser's Stockfish has an answer to it. */
+  readonly miss?: WrongMoveAnswer | null;
   /** The first moves of Stockfish's lines, when the player wants them as arrows and may see them here. */
   readonly engine: readonly string[];
 }
@@ -43,11 +46,27 @@ function aboutSlip(move: ReviewMove, fen: string, told: readonly number[]): read
   const best = tellsBetter(move, told) ? move.best_line[0] : undefined;
   return [...(answers ? [{ ...arrow(reply.uci), tone: 'bad' as const }] : []), ...(best ? [{ ...arrow(best.uci), tone: 'good' as const }] : [])];
 }
+/** Points of the player's chances that a move of a puzzle gives away to be called a blunder, like in the review of a game. */
+const BLUNDER = 20;
+/**
+ * A try at a puzzle that was not good enough, and the answer that punishes it: over the move for as long as it stands there,
+ * and after that both on the question. Null when there is none, or a hint has been asked for since.
+ */
+function aboutMiss(board: Board, miss: Known['miss']): Overlay | null {
+  const last = missOf(board);
+  const puzzle = sessionOf(board)?.puzzle;
+  if (!last || !puzzle || puzzle.hintSquare !== null) return null;
+  const { chances } = last;
+  const answer = (miss?.uci === last.uci ? miss.line[1]?.uci : null) ?? last.reply;
+  const punishes: readonly Pointed[] = answer ? [{ ...arrow(answer), tone: 'bad' }] : [];
+  if (puzzle.phase === 'refuted') return { ...NOTHING, grade: !chances ? 'not-it' : chances.best - chances.after >= BLUNDER ? 'blunder' : 'mistake', arrows: punishes };
+  return { ...NOTHING, arrows: answer ? [arrow(last.uci), ...punishes] : [] };
+}
 const badge = (grade: Grade | null): Grade | null => (grade && worthMarking(grade) ? grade : null);
 const same = (a: BoardArrow) => (b: BoardArrow) => a.from === b.from && a.to === b.to;
 
 /** What the board says by itself, before a hint and Stockfish's arrows. */
-function own(board: Board, { fen, review, label }: Known): Overlay {
+function own(board: Board, { fen, review, label, miss }: Known): Overlay {
   const { show, trial, subject, line, retry } = board;
   if (show) {
     const step = show.steps[show.at - 1];
@@ -70,10 +89,13 @@ function own(board: Board, { fen, review, label }: Known): Overlay {
       return { ...NOTHING, grade: badge(label && gradeOf({ label, mark: null })) };
     case 'puzzles': {
       const now = line.cursor === line.moves.length;
+      const missed = now && aboutMiss(board, miss);
+      if (missed) return missed;
       // The square is one of the question, and says nothing of a position before it.
-      const square = now && subject.session?.puzzle?.hintSquare;
+      const { phase, hintSquare } = subject.session?.puzzle ?? {};
+      const square = now && hintSquare;
       // The move that solved it. One that was shown or skipped has nothing to be proud of.
-      const solved = now && solvedOf(board) ? 'best' : null;
+      const solved = !now ? null : solvedOf(board) ? 'best' : phase === 'choosing' || phase === 'good' ? 'good' : null;
       return { ...NOTHING, grade: line.cursor === brilliantAt(board) ? 'brilliant' : solved, squares: square ? [square] : [] };
     }
     case 'lesson': {

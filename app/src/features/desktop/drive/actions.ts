@@ -13,6 +13,7 @@ import { setAppearance } from '../appearance';
 import { canLookThrough, keepGame, lookedAt } from '../board/play/kept';
 import { drawnNow, withoutLast } from '../board/hand';
 import { focusBoard } from '../board/play/open';
+import { keep } from '../board/play/playing';
 import { lineIn } from '../coach/moves';
 import { CLUE, withoutLateClue } from '../coach/late';
 import { gamesIn, gamesWords } from '../coach/pasted';
@@ -32,7 +33,7 @@ import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
 import { clockOff, gameFrom, isAgainst, hinted, isGame, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
 import { isBeforeQuestion } from '../store/soFar';
-import { actOnPuzzle, aiBoard, aiTitle, answerWhole, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
+import { actOnPuzzle, aiBoard, aiTitle, answerWhole, backToGame, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playOn, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
 import { phaseOf, walkBoard, walkToCome } from '../store/walk';
 import { newId, workspace } from '../store/workspace';
@@ -40,7 +41,7 @@ import { showToast } from '../toast';
 import { putAiGame } from './aiGames';
 import { beginIn } from './begins';
 import { missKey, moreKey } from './data';
-import { bestShow, missShow, replyShow, triedShow } from './shows';
+import { bestShow, missShow, replyShow, solutionShow, triedShow } from './shows';
 import { goWalk, helpInWalk, messageOf, nextInWalk, showWalk, tell, tryInWalk } from './walks';
 
 const { change, update } = workspace;
@@ -376,13 +377,13 @@ export const goPart = (part: string) => goWalk(lessonGoesOn(), { part });
 export const flip = () => change((board) => ({ ...board, orientation: other(board.orientation) }));
 /** Arrows and squares of the player's own, on the position on the board. */
 export const draw = (drawn: Drawn) => change((board) => ({ ...board, drawn: drawn.strokes.length > 0 ? drawn : null }));
-export const retry = (ply: number) => change((board) => retryMove(board, ply));
 /** Takes the last of them back. False when nothing is drawn. */
 export function rubOut(): boolean {
   const drawn = drawnNow(workspace.onShow());
   if (drawn) draw({ ...drawn, strokes: withoutLast(drawn.strokes) });
   return drawn !== null;
 }
+export const retry = (ply: number) => change((board) => retryMove(board, ply));
 
 // ---------- puzzles, drills and questions ----------
 
@@ -475,8 +476,16 @@ export function skip() {
 }
 
 function toPuzzle(how: (board: Board) => Board) {
+  const before = asItStands();
   change(how);
+  if (isPlaying(before) && !isPlaying(workspace.onShow())) gameLeft(before);
   workspace.changeThread(withoutLateClue);
+}
+/** The game that went on from a puzzle has given way to another puzzle. It is kept like any that is left. */
+function gameLeft(game: Board) {
+  keep(game);
+  if (!isGame(game) || !game.line.moves.some(({ by }) => by === 'me')) return;
+  showToast('You left your game.', { of: workspace.active().id, action: { label: 'Undo', run: () => change((board) => backToGame(board, game), game.id) } });
 }
 export const openPuzzleAt = (index: number) => toPuzzle((board) => openPuzzle(board, index, now()));
 export function nextPuzzle() {
@@ -489,6 +498,11 @@ export function nextPuzzle() {
   if (wants && !session?.puzzle) reload(moreKey(wants));
   else openPuzzleAt((session?.index ?? 0) + 1);
 }
+/** From a puzzle that is over the player goes on against Stockfish. A good move that was not the answer ends it for that. */
+export const keepPlaying = () => change((board) => playOn(actOnPuzzle(board, { type: 'keep', now: now() }), newId()));
+/** It is taken back, which is no mistake, and the better one is looked for. */
+export const findBetter = () => change((board) => actOnPuzzle(go(board, board.line.moves.length), { type: 'better' }));
+
 /** The puzzle on the board once more, the whole set when it is over, or the move of the game on the board. */
 export function tryAgain() {
   const { subject, line } = workspace.onShow();
@@ -721,6 +735,12 @@ export const showMiss = () => {
   const miss = missOf(workspace.onShow());
   const answer = miss && peek<WrongMoveAnswer>(missKey(miss));
   show(miss && answer && missShow(miss.fen, answer, plays()));
+};
+
+/** The answer to the puzzle that ended with another good move of the player's. */
+export const showSolution = () => {
+  const puzzle = sessionOf(workspace.onShow())?.puzzle;
+  show(puzzle?.phase === 'good' ? solutionShow(puzzle, plays()) : null);
 };
 
 /** What the coach put on the board, once more. */

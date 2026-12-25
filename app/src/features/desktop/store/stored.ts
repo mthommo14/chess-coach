@@ -124,6 +124,9 @@ export function readDrill(value: unknown): Drill | null {
   };
 }
 
+/** What a puzzle does not say that was kept before a good move was enough in one. */
+const NO_GOOD_MOVE = { good: false, other: null } as const;
+
 /** Where the player was in a set, whose puzzles are fetched again. */
 export function readResume(value: unknown): PuzzlesSubject['resume'] {
   const stored = fields(value);
@@ -133,8 +136,7 @@ export function readResume(value: unknown): PuzzlesSubject['resume'] {
   const pending = fields(stored.pending);
   return {
     index: Math.max(0, stored.index),
-    // From before a good move was enough, a puzzle says nothing of one.
-    puzzle: whole ? { good: false, other: null, ...(stored.puzzle as NonNullable<NonNullable<PuzzlesSubject['resume']>['puzzle']>) } : null,
+    puzzle: whole ? { ...NO_GOOD_MOVE, ...(stored.puzzle as NonNullable<NonNullable<PuzzlesSubject['resume']>['puzzle']>) } : null,
     pending: text(pending.puzzle_id) && text(pending.result) ? (stored.pending as AttemptRequest) : null,
   };
 }

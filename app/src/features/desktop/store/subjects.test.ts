@@ -6,13 +6,14 @@ import fixtures from '../../../../dev/fixtures/puzzles.json';
 import { sentOf } from './carry';
 import { boardForCoach } from './forCoach';
 import { makeShow, showEvent, startShow, startTrial } from './layers';
-import { step } from './line';
+import { shownMove, step } from './line';
 import { freeBoard, START_FEN, type Board } from './model';
 import { canMove, move } from './moves';
-import { engineMove, gameFrom, playFen, positionBoard } from './play';
+import { aboutOf, stateOf, tabNames, titleOf } from './names';
+import { engineMove, gameFrom, isGame, owesMove, playAgain, playFen, positionBoard } from './play';
 import { conceals, contextOf, controllerOf, failedOf, isGone, isLoading, stripOf, wayBack } from './status';
 import {
-  actOnPuzzle, answerWhole, beginDrill, chooseBranch, drillAnswer, drillOf, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, pickPuzzle, playedBoard, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
+  actOnPuzzle, answerWhole, attemptSaved, backToGame, beginDrill, chooseBranch, drillAnswer, drillOf, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, pickPuzzle, playedBoard, playOn, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
 } from './subjects';
 import { readThread } from './persist';
 import { makeThread } from './threads';
@@ -23,11 +24,16 @@ const OTHER = PUZZLES.find((one) => one.id === 'lichess:01K7p')!;
 const SET = { id: 's1', title: 'My games', count: 2, attempted: 0, puzzles: [FORK, OTHER] } as unknown as PuzzleSet;
 const opened = () => actOnPuzzle(setLoaded(setBoard('p', 's1'), SET, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
 
+/** The move on the board is looked at, and this is what it does to White's chances. Nothing was known of it without `after`. */
+const weighed = (board: Board, after: number | null, { before = 50, best = 85 } = {}) => actOnPuzzle(board, { type: 'weighed', chances: after === null ? null : { before, best, after }, reply: 'd8c7', now: 1 });
+/** Nc7 gives the knight away, and the board asks again. */
+const missedOnce = (board: Board) => actOnPuzzle(weighed(move(board, 'd5c7', 0), 20), { type: 'taken_back' });
+
 /** The board as another device has it, which has no results of the set. */
 const elsewhere = (board: Board) => setLoaded(readThread(JSON.parse(JSON.stringify(sentOf(makeThread('t', 'teal', [board])))))!.thread.boards[0]!, SET, EMPTY_PROGRESS, 9000);
 
 test('a puzzle that was solved on another device is solved here too, with what counted against it', () => {
-  const tried = actOnPuzzle(move(opened(), 'd5c7', 0), { type: 'auto_move_played', now: 0 });
+  const tried = missedOnce(opened());
   const half = elsewhere(tried);
   expect(sessionOf(half)).toMatchObject({ puzzle: { phase: 'intro', mistakes: 1 }, progress: { started: { id: FORK.id, mistakes: 1 } } });
   const solved = FORK.solution.slice(0, 3).reduce((board, one, at) => (at % 2 === 0 ? move(board, one.uci, 0) : actOnPuzzle(board, { type: 'auto_move_played', now: 0 })), opened());
@@ -158,13 +164,44 @@ describe('a finished game', () => {
 });
 
 describe('a puzzle', () => {
-  test('counts a wrong move, leaves the board as it was and asks again', () => {
+  test('counts a bad move, puts the piece back and asks again', () => {
     const board = opened();
-    const missed = move(board, 'd5c7', 0);
-    expect(missed.line.moves).toEqual(board.line.moves);
+    const looked = move(board, 'd5c7', 0);
+    expect(looked.line.moves).toHaveLength(2);
+    expect(stripOf(looked).left).toBe('Looking at your move');
+    expect(canMove(looked)).toBe(false);
+    const bad = weighed(looked, 20);
+    expect(missOf(bad)!.san).toBe('Nc7');
+    expect(stripOf(bad).left).toBe('Not that one. Your move');
+    expect(canMove(bad)).toBe(false);
+    const missed = actOnPuzzle(bad, { type: 'taken_back' });
+    expect(missed.line).toEqual(board.line);
     expect(missOf(missed)!.san).toBe('Nc7');
     expect(stripOf(missed).left).toBe('Not that one. Your move');
     expect(missOf(move(missed, 'd5e7', 0))).toBeNull();
+  });
+
+  test('a good move stays, and it is asked how to go on', () => {
+    const good = weighed(move(opened(), 'd5f6', 0), 60);
+    expect(good.line.moves).toHaveLength(2);
+    expect(stripOf(good).left).toBe('Good move, not the best');
+    expect(canMove(good)).toBe(false);
+    // Nobody is told the best move while it can still be looked for.
+    expect(conceals(good)).toBe(true);
+    const looks = actOnPuzzle(good, { type: 'better' });
+    expect(stripOf(looks).left).toBe('Find the better one');
+    expect(looks.line).toEqual(opened().line);
+    expect(missOf(looks)).toBeNull();
+    expect(sessionOf(looks)!.puzzle).toMatchObject({ mistakes: 0, wrongCount: 0 });
+    const kept = actOnPuzzle(good, { type: 'keep', now: 2 });
+    expect(stripOf(kept).left).toBe('Good move');
+    expect(sessionOf(kept)!.pendingAttempt).toMatchObject({ result: 'good', first_try: false, mistakes: 0 });
+  });
+
+  test('while the board is set up again after a reload, a move that was being looked at still is', () => {
+    const looked = move(opened(), 'd5f6', 0);
+    expect(sessionOf(elsewhere(looked))!.puzzle).toMatchObject({ phase: 'weighing', other: { uci: 'd5f6' } });
+    expect(sessionOf(elsewhere(weighed(looked, 60)))!.puzzle).toMatchObject({ phase: 'choosing' });
   });
 
   test('a trial never counts', () => {
@@ -229,8 +266,74 @@ describe('a puzzle', () => {
   });
 
   test('is told with its wrong tries', () => {
-    expect(boardForCoach(move(opened(), 'd5c7', 0))).toMatchObject({ mode: 'puzzle', puzzle: { set_id: 's1', index: 0, status: 'solving', wrong_moves: [{ uci: 'd5c7' }] } });
+    expect(boardForCoach(missedOnce(opened()))).toMatchObject({ mode: 'puzzle', puzzle: { set_id: 's1', index: 0, status: 'solving', wrong_moves: [{ uci: 'd5c7' }] } });
   });
+});
+
+describe('a game that goes on from a puzzle', () => {
+  const good = () => actOnPuzzle(weighed(move(opened(), 'd5f6', 0), 60), { type: 'keep', now: 2 });
+  const on = () => playOn(good(), 'game1');
+
+  test('begins where the puzzle ended, against Stockfish near the player, who has the same side', () => {
+    const game = on();
+    expect(game).toMatchObject({ side: 'white', orientation: 'white', opponent: 'near', line: { moves: [], cursor: 0 }, subject: { kind: 'play', game: 'game1', after: { id: 's1' } } });
+    expect(playFen(game)).toBe(sessionOf(good())!.puzzle!.fen);
+    expect(isGame(game) && owesMove(game)).toBe(true);
+    // The move that led there keeps its mark, and what is thought of the position is kept back like in any game.
+    expect(shownMove(game)).toEqual({ from: 'd5', to: 'f6' });
+    expect(conceals(game)).toBe(true);
+    // To the coach it is a game from a position.
+    expect(boardForCoach(game)).toMatchObject({ mode: 'free', puzzle: null, start_fen: playFen(game) });
+  });
+
+  test('is there after a solved one too, but not where the game is over or the puzzle is not', () => {
+    const solved = FORK.solution.slice(0, 3).reduce((board, one, at) => (at % 2 === 0 ? move(board, one.uci, 0) : actOnPuzzle(board, { type: 'auto_move_played', now: 0 })), opened());
+    expect(playOn(solved, 'g').subject.kind).toBe('play');
+    expect(playOn(opened(), 'g')).toEqual(opened());
+    const skipped = actOnPuzzle(opened(), { type: 'skip', now: 1 });
+    expect(playOn(skipped, 'g')).toBe(skipped);
+    const mate = { ...SET, puzzles: [{ ...FORK, fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', lead_in: null, fen_before_lead_in: null, solution: [{ uci: 'a1a8', san: 'Ra8#' }] }] } as unknown as PuzzleSet;
+    const mated = move(setLoaded(setBoard('p', 's1'), mate, EMPTY_PROGRESS, 0), 'a1a8', 1);
+    expect(sessionOf(mated)!.puzzle!.phase).toBe('solved');
+    expect(playOn(mated, 'g')).toBe(mated);
+  });
+
+  test('the next puzzle takes its place, and the game can be had back with all that was solved since', () => {
+    const game = move(engineMove(on(), playFen(on()), 'g7f6', 3), 'f3h4', 5);
+    expect(game.line.moves.map(({ san }) => san)).toEqual(['gxf6', 'Nh4']);
+    const next = openPuzzle(attemptSaved(game), 1, 6);
+    expect(next).toMatchObject({ opponent: 'near', subject: { kind: 'puzzles', done: 1 } });
+    expect(sessionOf(next)).toMatchObject({ index: 1, puzzle: { phase: 'intro' }, pendingAttempt: null });
+    const skipped = actOnPuzzle(next, { type: 'skip', now: 7 });
+    const back = backToGame(skipped, game);
+    expect(back.line).toEqual(game.line);
+    expect(Object.keys(sessionOf(back)!.progress.results)).toEqual([FORK.id, OTHER.id]);
+    expect(sessionOf(back)).toMatchObject({ index: 0, pendingAttempt: { puzzle_id: OTHER.id } });
+  });
+
+  test('after the last puzzle the end of the set stands over its last position', () => {
+    const alone = { ...SET, puzzles: [FORK], count: 1 } as unknown as PuzzleSet;
+    const one = actOnPuzzle(setLoaded(setBoard('p', 's1'), alone, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
+    const ended = openPuzzle(playOn(actOnPuzzle(weighed(move(one, 'd5f6', 0), 60), { type: 'keep', now: 2 }), 'g'), 1, 3);
+    expect(ended.subject).toMatchObject({ kind: 'puzzles', session: { puzzle: null, index: 1 } });
+    expect(ended.line.moves).toHaveLength(2);
+  });
+
+  test('is there on another device, with the set under it', () => {
+    const there = elsewhere(on());
+    expect(there).toMatchObject({ subject: { kind: 'play', game: 'game1', after: { id: 's1', session: { index: 0, puzzle: { phase: 'good' } } } } });
+    expect(shownMove(there)).toEqual({ from: 'd5', to: 'f6' });
+    expect(sessionOf(openPuzzle(there, 1, 9000))!.index).toBe(1);
+  });
+
+  test('leaves the thread and its tab the names of the set', () => {
+    const [puzzle, game] = [good(), on()].map((board) => makeThread('t', 'blue', [board]));
+    expect([titleOf(game!), aboutOf(game!)]).toEqual([titleOf(puzzle!), aboutOf(puzzle!)]);
+    expect(tabNames(game!)).toEqual(tabNames(puzzle!));
+    expect([stateOf(puzzle!), stateOf(game!)]).toEqual([null, null]);
+  });
+
+  test('played again it still goes on from the puzzle', () => expect(playAgain(on(), 'game2').subject).toMatchObject({ game: 'game2', after: { id: 's1' } }));
 });
 
 describe('a lesson', () => {

@@ -1,9 +1,10 @@
 // What the app itself says in the talk about the board on show, in the coach's voice: the first words of a thread, the
 // verdict on a game and its moments, how a puzzle went, the moves of two AIs, where a lesson waits. It is worked out each
 // time from what the server already said, without a model, and nothing of it is kept. Pure.
-import type { AiGame, GameReview, Job, Lesson, LevelName, Note, Path, ReviewMove, Strength, TrainingPattern, TriedMove, WrongMoveAnswer } from '@/api/types';
+import type { AiGame, GameReview, Job, Lesson, LevelName, Move, Note, Path, Puzzle, ReviewMove, Strength, TrainingPattern, TriedMove, WrongMoveAnswer } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { formatLine } from '@/features/puzzle/moveText';
+import type { LocalResult } from '@/features/puzzle/setProgress';
 
 import { lossWords, type Loss } from '../board/play/loss';
 import { firstSentences, lowerFirst, plural } from '../format';
@@ -13,10 +14,11 @@ import { gradeOf, isBad, isBest, momentsOf, tellsBetter } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
 import { colorName, START_FEN, turnOf, type Board, type GameSubject, type LessonSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
 import { hasBegun, isAgainst, isTwo, playFen } from '../store/play';
-import { missOf, sessionOf } from '../store/subjects';
+import { missOf, sessionOf, setOf } from '../store/subjects';
 import { endOf, isSilent, moverOf, noteOn, SILENT } from './aiTalk';
+import { badWords, betterWords, goodWords } from './chanceWords';
 import { endOfPlay } from './ended';
-import type { Told } from './messages';
+import { saysOfSet, type Told } from './messages';
 import { scoreWords } from './setEnd';
 
 /** What the server knows about the board, as far as it is here. */
@@ -92,20 +94,40 @@ function aboutGame(board: Board, subject: GameSubject, { review, job }: Known): 
   return [...(verdict ? [{ id: 'verdict', spot: null, parts: [verdict] }] : []), ...moments];
 }
 
-/** Each puzzle that is over, at the position it began with. While one is being solved nothing is said that gives it away. */
-function aboutPuzzles({ session }: PuzzlesSubject): readonly Told[] {
+/** The moves that solve it. Of several that keep the player safe it is the first. */
+const answerOf = ({ kind, solution, acceptable }: Puzzle): readonly Move[] => (kind === 'tactic' ? solution : acceptable.slice(0, 1));
+
+/** How a puzzle ended. A better move than the player's own is not told: it can still be looked for. */
+function endedWords(puzzle: Puzzle, { result, own, revealed }: LocalResult): string {
+  const answer = formatLine(puzzle.fen, answerOf(puzzle));
+  switch (result) {
+    // Without a word for it, what was said of a skipped one seems to be about the next.
+    case 'skipped': return 'Skipped.';
+    case 'solved': return own ? `**Yes.** That is as good as the answer, ${answer}. ${puzzle.explanation}` : `**Yes.** ${puzzle.explanation}`;
+    case 'failed': return `Here it is. ${answer}`;
+    case 'good':
+      if (own?.chances) return `${goodWords(own.chances, puzzle, own.ply > 0)} ${betterWords(own.chances, true)}`;
+      return revealed ? `You had found a good move. The better one is ${answer}` : 'You found a good move. There was a better one.';
+  }
+}
+
+/**
+ * Each puzzle that is over, at the position it began with. While one is being solved nothing is said that gives it away.
+ * What the coach has said of the set in its own words is not said once more.
+ */
+function aboutPuzzles({ session }: PuzzlesSubject, items: readonly TranscriptItem[]): readonly Told[] {
   if (!session) return [];
   const { set, progress } = session;
   const over = set.puzzles.flatMap((puzzle, index): Told[] => {
-    const result = progress.results[puzzle.id]?.result;
+    const result = progress.results[puzzle.id];
     if (!result) return [];
-    // Without a word for it, what was said of a skipped one seems to be about the next.
-    const words = result === 'skipped' ? 'Skipped.' : result === 'solved' ? `**Yes.** ${puzzle.explanation}` : `Here it is. ${formatLine(puzzle.fen, puzzle.solution)}`;
-    const { fen, lead_in: lead, fen_before_lead_in: before, solution } = puzzle;
-    const line = lead && before ? { start: before, moves: [lead, ...solution] } : { start: fen, moves: solution };
-    return [{ id: `puzzle ${index}`, spot: { kind: 'ply', ply: index, fen, flip: puzzle.orientation === 'black' }, parts: [words.trim()], line }];
+    const { fen, lead_in: lead, fen_before_lead_in: before } = puzzle;
+    const answer = answerOf(puzzle);
+    const line = lead && before ? { start: before, moves: [lead, ...answer] } : { start: fen, moves: answer };
+    return [{ id: `puzzle ${index}`, spot: { kind: 'ply', ply: index, fen, flip: puzzle.orientation === 'black' }, parts: [endedWords(puzzle, result).trim()], line }];
   });
-  return [...(set.rationale ? [{ id: 'why', spot: null, parts: [set.rationale], begins: set.id }] : []), ...over];
+  const why: readonly Told[] = set.rationale && !saysOfSet(items, set.id) ? [{ id: 'why', spot: null, parts: [set.rationale] }] : [];
+  return [...why, ...over].map((row, index) => (index === 0 ? { ...row, begins: set.id } : row));
 }
 
 /** Where the player's own games leave the opening, when they do it more than once. */
@@ -177,6 +199,9 @@ function aboutPlay(board: Board, { goal, label }: PlaySubject, strength: Strengt
   return board.line.start === START_FEN ? null : 'Here it is. Move the pieces as you like, and ask me anything about it.';
 }
 
+const playsOnWords = ({ opponent }: Board, strength: Strength | null): string =>
+  ['You play on from here.', opponent && strengthWords(opponent, strength)].filter(Boolean).join(' ');
+
 /** What is said about the board, in the order of the game or the set. `items` is what was said in its thread. */
 export function toldOf(board: Board, known: Known, items: readonly TranscriptItem[] = []): readonly Told[] {
   const { lesson, ai, note, strength } = known;
@@ -184,12 +209,14 @@ export function toldOf(board: Board, known: Known, items: readonly TranscriptIte
   const row = (words: string | null): readonly Told[] => (words ? [{ id: 'first', spot: null, parts: [words] }] : []);
   switch (subject.kind) {
     case 'game': return aboutGame(board, subject, known);
-    case 'puzzles': return aboutPuzzles(subject);
+    case 'puzzles': return aboutPuzzles(subject, items);
     case 'lesson': return aboutLesson(lesson, subject);
     case 'ai': return aboutAiGame(board, ai);
     case 'note': return row(note && note.about);
     // Nobody is asked where to start once something has been said.
     case 'play': {
+      // It goes on from a puzzle, and what was said of the set stays over it.
+      if (subject.after) return [...aboutPuzzles(subject.after, items), { id: 'plays on', spot: null, parts: [playsOnWords(board, strength)] }];
       if (wasSetUp(items) || (items.length > 0 && !hasBegun(board) && subject.label === null)) return [];
       const { start, moves } = board.line;
       // The moves of a game that was pasted came with it.
@@ -206,7 +233,7 @@ export function toldOf(board: Board, known: Known, items: readonly TranscriptIte
  * that has. So the moments of a game stay where they are while a second board is looked at.
  */
 export function toldBoard({ boards, active }: Pick<Thread, 'boards' | 'active'>): Board {
-  const speaks = ({ subject: { kind } }: Board) => kind === 'game' || kind === 'puzzles' || kind === 'lesson' || kind === 'ai';
+  const speaks = (board: Board) => setOf(board) !== null || board.subject.kind === 'game' || board.subject.kind === 'lesson' || board.subject.kind === 'ai';
   const shown = boards.find((board) => board.id === active) ?? boards[0]!;
   return speaks(shown) ? shown : (boards.find(speaks) ?? shown);
 }
@@ -219,7 +246,7 @@ export function kindOf(board: Board): string | null {
     case 'walk': case 'lesson': return 'Lesson';
     case 'ai': return 'AI game';
     case 'note': return 'Encyclopedia';
-    case 'play': return isAgainst(board) && (board.subject.label !== null || board.line.moves.length > 0) ? 'Game' : null;
+    case 'play': return board.subject.after ? 'Puzzles' : isAgainst(board) && (board.subject.label !== null || board.line.moves.length > 0) ? 'Game' : null;
   }
 }
 
@@ -258,7 +285,7 @@ export function standsOf(board: Board, known: Known): Told | null {
   switch (subject.kind) {
     case 'walk': return row(waitsAt(board, subject));
     case 'game': return row(trial?.judged && trial.retryOf !== null ? judgedWords(trial.judged, trial.line.start) : null);
-    case 'puzzles': return aboutMiss(board, known.miss) ?? row(subject.session && scoreWords(subject.session, known.backAfter, Date.now()));
+    case 'puzzles': return aboutTry(board, known.miss) ?? row(subject.session && scoreWords(subject.session, known.backAfter, Date.now()));
     case 'ai': return row(known.ai && endOf(known.ai, board.line));
     case 'play': {
       const end = row(endOfPlay(board, known.level));
@@ -268,10 +295,18 @@ export function standsOf(board: Board, known: Known): Told | null {
   }
 }
 
-/** Why the last try is not the move, for as long as the puzzle waits for another. */
-function aboutMiss(board: Board, miss: WrongMoveAnswer | null): Told | null {
+/**
+ * What the last try at the puzzle did: a good one for as long as the player is asked how to go on, and a bad one for as long
+ * as the puzzle waits for another. What Stockfish in the browser says of it is there first, and why comes from the server.
+ */
+function aboutTry(board: Board, miss: WrongMoveAnswer | null): Told | null {
+  const state = sessionOf(board)?.puzzle;
+  if (!state) return null;
+  const { puzzle, phase, other, ply, fen, wrongMoves } = state;
+  const tried = { puzzle: puzzle.id, count: wrongMoves.length };
+  const row = (parts: readonly (string | null | undefined)[]): Told => ({ id: 'stands', spot: null, parts: [parts.filter(Boolean).join(' ')], tried });
+  if (phase === 'choosing' && other?.chances) return { ...row([goodWords(other.chances, puzzle, ply > 0), betterWords(other.chances, false)]), ended: fen };
   const last = missOf(board);
-  if (!last || miss?.uci !== last.uci) return null;
-  const { puzzle, wrongMoves } = sessionOf(board)!.puzzle!;
-  return { id: 'stands', spot: null, parts: [aboutMove(moveName(last.fen, last.san), miss.comment)], tried: { puzzle: puzzle.id, count: wrongMoves.length } };
+  const why = last && miss?.uci === last.uci ? aboutMove(moveName(last.fen, last.san), miss.comment) : null;
+  return last && (last.chances || why) ? row([last.chances && badWords(last.chances), why]) : null;
 }

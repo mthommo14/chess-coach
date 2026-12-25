@@ -9,7 +9,7 @@ import { isAsked } from './layers';
 import { nameAt, placeIn, shownFen, showName } from './line';
 import { colorName, START_FEN, turnOf, type Board, type Thread, type Workspace } from './model';
 import { AGAINST, hasBegun, isAgainst, isGame, isTwo, playFen, resultOf, winnerOf } from './play';
-import { drillOf, isUnsolved, sessionOf } from './subjects';
+import { drillOf, isUnsolved, sessionOf, setOf } from './subjects';
 import { boardOf } from './threads';
 import { phaseOf } from './walk';
 
@@ -33,7 +33,8 @@ const OUTCOMES: Record<GameOutcome, string> = { won: 'A win', lost: 'A loss', dr
 
 /** What a board is called by itself. Null when it is nothing in particular. */
 function nameOf(board: Board): string | null {
-  const { subject } = board;
+  // A game that goes on from a puzzle is still about the set.
+  const subject = setOf(board) ?? board.subject;
   switch (subject.kind) {
     case 'play':
       if (subject.label !== null && subject.label !== AGAINST) return subject.label;
@@ -68,7 +69,7 @@ export const sheetName = (board: Board): string => (['puzzles', 'walk', 'lesson'
 
 /** What its tab says: a puzzle goes by its number, because the thread has the name of the set. */
 function tabOf(board: Board): string | null {
-  const { subject } = board;
+  const subject = setOf(board) ?? board.subject;
   if (subject.kind !== 'puzzles' || subject.count === 1) return nameOf(board);
   const { session, resume } = subject;
   const index = session ? (session.puzzle ? session.index : null) : (resume?.index ?? null);
@@ -150,7 +151,8 @@ const PLAINLY = { game: 'The game', ai: 'The game', puzzles: 'The puzzle', lesso
  * second lesson "The lesson" would say nothing, and each has its own name.
  */
 export function tabNames(thread: Thread): readonly string[] {
-  const { subject, id } = mainOf(thread);
+  const { id, ...main } = mainOf(thread);
+  const subject = setOf(main) ?? main.subject;
   const title = titleOf(thread);
   const lessons = thread.boards.filter((board) => board.subject.kind === 'walk').length;
   const plain = subject.kind !== 'play' ? (lessons > 1 ? null : PLAINLY[subject.kind]) : subject.label !== null || isAgainst(mainOf(thread)) ? 'The game' : null;
@@ -175,7 +177,8 @@ const RESULT = { won: 'You won', lost: 'You lost', drew: 'Draw' } as const;
 /** What a thread is about, in the words of its second line. */
 export function aboutOf(thread: Thread, now: Date = new Date()): string {
   const main = mainOf(thread);
-  const { subject, line } = main;
+  const { line } = main;
+  const subject = setOf(main) ?? main.subject;
   switch (subject.kind) {
     case 'game':
       if (subject.toSee?.length) {

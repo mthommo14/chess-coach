@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { useAppearance } from '../appearance';
 import { draw, pause, playOnBoard } from '../drive/actions';
-import { useAiGame, useFailed, useGone, useReview } from '../drive/data';
+import { useAiGame, useFailed, useGone, useMiss, useReview } from '../drive/data';
 import { useEvaluation } from '../drive/useEvaluation';
 import { SMALL, type Plan } from '../geometry';
 import { shownFen, shownMove } from '../store/line';
@@ -70,7 +70,8 @@ function Position({ size, name }: { readonly size: number; readonly name: string
   const best = useBest(board);
   const pen = usePen();
   const fen = shownFen(board);
-  const over = overlayOf(board, { fen, review, label: labelOn(board, ai), engine: best ? best.split(' ') : [] });
+  const { data: miss } = useMiss(board);
+  const over = overlayOf(board, { fen, review, label: labelOn(board, ai), miss, engine: best ? best.split(' ') : [] });
   const ahead = aheadOf(board, ai);
   const meant = usePick((space) => boardOnShow(space).id) === board.id;
   const glimpse = useGlimpse();

@@ -9,7 +9,7 @@ import { peek, prefetch, reload, useResource } from '../resource';
 import type { Board, LibraryView, Subject } from '../store/model';
 import { rowsOf } from '../store/names';
 import { failedOf, isGone } from '../store/status';
-import { missOf, wantsMore } from '../store/subjects';
+import { missOf, setOf, wantsMore } from '../store/subjects';
 import { activeThread, boardOf } from '../store/threads';
 import { waitingOf } from '../store/waiting';
 import { useWorkspace, workspace } from '../store/workspace';
@@ -26,7 +26,7 @@ export const useGame = (id: string | null) => useOne('game', id, api.game);
 export const useReview = (board: Board) => useGame(idOf(board, 'game'));
 export const useLesson = (board: Board) => useLessonOf(idOf(board, 'lesson'));
 /** One that waits for its first move has no set yet. */
-export const useSet = (board: Board) => useOne('set', waitingOf(board) ? null : idOf(board, 'puzzles'), api.puzzleSet);
+export const useSet = (board: Board) => useOne('set', waitingOf(board) ? null : (setOf(board)?.id ?? null), api.puzzleSet);
 export const useWalk = (board: Board) => useOne('walk', idOf(board, 'walk'), api.walk);
 export const useAiGame = (board: Board) => useOne('ai-game', idOf(board, 'ai'), api.aiGame);
 export const useNote = (id: string | null) => useOne('note', id, api.note);

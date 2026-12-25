@@ -12,7 +12,7 @@ import { gradeOf, hasBetter, isBad, isBest, momentsOf } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
 import type { Board, Choice, Choices, GameSubject, LessonSubject, PuzzlesSubject, Thread } from '../store/model';
 import { isAgainst, isGame, owesMove, playEnding } from '../store/play';
-import { missOf } from '../store/subjects';
+import { canPlayOn, missOf } from '../store/subjects';
 import { walkOf, walkQuestion } from '../store/walk';
 import { aiOffers, type AiOffer } from './aiTalk';
 import { withLesson } from './pieces';
@@ -55,6 +55,10 @@ export type Act =
   | { readonly kind: 'start' }
   /** What the last try runs into, on the board. */
   | { readonly kind: 'happens' }
+  /** The answer to a puzzle that ended with another good move, on the board. */
+  | { readonly kind: 'solution' }
+  /** Against Stockfish from where the puzzle ended, on the same board. */
+  | { readonly kind: 'playOn' }
   /** What happens when the piece is taken, and when it is not. */
   | { readonly kind: 'brilliant'; readonly move: Sacrifice }
   /** To another board of this thread. */
@@ -89,6 +93,9 @@ const wasAsked = (items: readonly TranscriptItem[], fen: string, words: string) 
 export const startOffers = (board: Board, down: boolean): Offers | null => (down && owesMove(board) ? { prompt: null, options: [does('Try again', { kind: 'start' })] } : null);
 
 const HAPPENS = does('Show me what happens', { kind: 'happens' });
+/** In a puzzle it is said that the move is bad, and what is missing is why. */
+const WHY_BAD = does('Show me why', { kind: 'happens' });
+const PLAY_ON = does('Play on from here', { kind: 'playOn' });
 const WHY_BRILLIANT = 'Why is it brilliant?';
 
 /** The move before it, which says whether taking is taking back. */
@@ -198,12 +205,14 @@ function afterPuzzle(board: Board, subject: PuzzlesSubject, path: Path | null, f
   const state = session?.puzzle;
   if (!state || !isFinished(state) || state.phase === 'skipped') return null;
   const { puzzle } = state;
+  const on = canPlayOn(state) && board.line.cursor === board.line.moves.length ? [PLAY_ON] : [];
+  if (state.phase === 'good') return { prompt: null, options: [does('Show me the better one', { kind: 'solution' }), ...on] };
   const uci = puzzle.solution[0]?.uci;
   const why =
     puzzle.brilliant && uci
       ? does(WHY_BRILLIANT, { kind: 'brilliant', move: { fen: puzzle.fen, uci, before: before(puzzle.lead_in?.uci, puzzle.fen_before_lead_in) } })
       : say('Why does it work?');
-  return { prompt: null, options: [...(wasAsked(items, fen, why.message) ? [] : [why]), say('Three more like it')] };
+  return { prompt: null, options: [...(wasAsked(items, fen, why.message) ? [] : [why]), ...on, say('Three more like it')] };
 }
 
 /** Another try at a move of the game, once Stockfish has looked at it. */
@@ -258,7 +267,7 @@ function onBoard(board: Board, known: Known, items: readonly TranscriptItem[]): 
       if (!subject.ready || known.gone) return null;
       return review && review.moves.length > 0 ? afterMoment(subject, review, ideas, line.cursor, fen, items) : beforeAnalysis(subject, known, line.cursor);
     case 'puzzles':
-      return runsInto(board, miss) ? only(HAPPENS) : afterPuzzle(board, subject, known.path, fen, items);
+      return runsInto(board, miss) ? only(WHY_BAD) : afterPuzzle(board, subject, known.path, fen, items);
     case 'walk':
       return walkQuestion(board) !== null && subject.reply?.result === 'wrong' && subject.reply.line.length > 1 ? only(HAPPENS) : null;
     case 'note':
@@ -275,7 +284,7 @@ function onBoard(board: Board, known: Known, items: readonly TranscriptItem[]): 
         return options.length === 0 ? null : { prompt: null, options };
       }
       if (subject.pasted !== null) return analyses ? only(does('Keep it and look at it', { kind: 'keep' })) : null;
-      if (items.length > 0 || line.moves.length > 0) return null;
+      if (items.length > 0 || line.moves.length > 0 || subject.after) return null;
       const questions = questionsAbout(fen, side);
       return questions.length === 0 ? null : { prompt: null, options: questions.map((words) => say(words)) };
     }

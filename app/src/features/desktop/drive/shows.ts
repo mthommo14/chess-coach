@@ -1,6 +1,7 @@
 // The lines the workspace can play out by itself, from what the engine already said about a move. Pure: no model call,
 // and no words that were not written by fixed rules.
 import type { GameReview, ToldMove, TriedMove, WalkReply, WrongMoveAnswer } from '@/api/types';
+import type { PuzzleState } from '@/features/puzzle/puzzleMachine';
 
 import { firstSentences } from '../format';
 import { makeShow } from '../store/layers';
@@ -62,6 +63,13 @@ export function missShow(fen: string, answer: WrongMoveAnswer, playing: boolean)
     },
     playing,
   );
+}
+
+/** The answer that was better than the good move a puzzle ended with, from the position that was played in. */
+export function solutionShow({ puzzle, other, ply }: PuzzleState, playing: boolean): Show | null {
+  const steps = puzzle.kind === 'tactic' ? puzzle.solution.slice(ply) : puzzle.acceptable.slice(0, 1);
+  if (!other || !steps[0]) return null;
+  return makeShow({ kind: 'best', title: moveName(other.fen, steps[0].san), ask: 'What was the best move?', start: other.fen, steps: steps.map(({ uci, san }) => ({ uci, san, says: null, attacks: [], cp: null })) }, playing);
 }
 
 /** What a move tried in a lesson runs into, from the position it was tried in. */

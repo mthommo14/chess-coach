@@ -2,7 +2,7 @@ import type { PuzzleSet } from '@/api/types';
 import { sessionAt } from '@/features/puzzle/session';
 
 import { freeBoard, newBoard, START_FEN, type Board } from '../store/model';
-import { actOnPuzzle } from '../store/subjects';
+import { actOnPuzzle, playOn } from '../store/subjects';
 import { foundSince, watchedAt } from './watching';
 
 const puzzle = (id: string) => ({ id, kind: 'tactic', fen: START_FEN, orientation: 'white', lead_in: null, fen_before_lead_in: null, solution: [{ uci: 'e2e4', san: 'e4' }], acceptable: [], refutation: [], explanation: '' });
@@ -39,4 +39,10 @@ test('a hint or a drawn arrow is nothing to ask about, and neither is a puzzle t
   expect(watchedAt(act(fresh, { type: 'hint' }))).toBe(watchedAt(fresh));
   expect(watchedAt(act(fresh, { type: 'skip', now: 1 }))).toBeNull();
   expect(watchedAt(freeBoard('b'))).toBeNull();
+  // While a move is looked at, or the player is asked how to go on, and in the game that goes on from there.
+  const good = act(act(fresh, { type: 'move', uci: 'd2d4', now: 1, weigh: true }), { type: 'weighed', chances: { before: 50, best: 60, after: 50 }, now: 2 });
+  expect(watchedAt(good)).toBeNull();
+  const kept = act(good, { type: 'keep', now: 3 });
+  expect(watchedAt(kept)).toBe('s a good');
+  expect(watchedAt(playOn(kept, 'g'))).toBeNull();
 });

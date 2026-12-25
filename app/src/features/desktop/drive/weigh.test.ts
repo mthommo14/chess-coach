@@ -1,0 +1,90 @@
+import type { Puzzle, PuzzleSet } from '@/api/types';
+import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
+
+import fixtures from '../../../../dev/fixtures/puzzles.json';
+
+import { FULL_DEPTH, type Analysis, type EngineState } from '../engine/engine';
+import { chanceOf } from '../format';
+import { startTrial } from '../store/layers';
+import { move } from '../store/moves';
+import { actOnPuzzle, sessionOf, setBoard, setLoaded } from '../store/subjects';
+import { looksFor } from './evaluation';
+import { isWeighing, toWeigh, weigh } from './weigh';
+
+const FORK = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!; // White: Ne7+ Kh8 Nxc8
+const load = (puzzle: Puzzle) => setLoaded(setBoard('p', 's1'), { id: 's1', title: '', count: 1, attempted: 0, puzzles: [puzzle] } as unknown as PuzzleSet, EMPTY_PROGRESS, 0);
+const opened = () => actOnPuzzle(load(FORK), { type: 'lead_in_played', now: 0 });
+const tried = () => move(opened(), 'd5f6', 0);
+const stateOf = (board: ReturnType<typeof opened>) => sessionOf(board)!.puzzle!;
+
+/** What Stockfish has seen: White's score in pawns, and how deep it has looked. It has finished what it looked at in full. */
+const seen = (...all: readonly (readonly [fen: string, pawns: number, depth?: number, best?: string])[]): EngineState => ({
+  status: 'ready',
+  found: new Map(all.map(([fen, pawns, depth = FULL_DEPTH, best = 'g7f6']): [string, Analysis] => [`1 ${fen}`, { fen, cp: pawns * 100, depth, finished: depth === FULL_DEPTH ? depth : 0, lines: [{ cp: pawns * 100, moves: [best] }] }])),
+});
+const [BEFORE, QUESTION] = [FORK.fen_before_lead_in!, FORK.fen];
+const AFTER = stateOf(tried()).fen;
+/** So long the move has been on the board. */
+const settled = (engine: EngineState, waited = 600) => stateOf(weigh(tried(), engine, 1, waited, 9));
+
+test('the puzzle and the position before it are looked at while the player thinks, and a move of theirs comes first', () => {
+  expect(toWeigh(opened())).toEqual([QUESTION, BEFORE]);
+  expect(toWeigh(tried())).toEqual([AFTER, QUESTION, BEFORE]);
+  expect(isWeighing(opened())).toBe(false);
+  expect(isWeighing(tried())).toBe(true);
+  const asked = looksFor([{ board: opened(), review: null }], { engine: true, lines: 1 }).map(({ fen }) => fen);
+  expect(asked).toEqual(expect.arrayContaining([QUESTION, BEFORE]));
+  // It is there for the rules, so also for who does not want to see what Stockfish thinks.
+  expect(looksFor([{ board: opened(), review: null }], { engine: false, lines: 1 }).map(({ fen }) => fen)).toEqual(expect.arrayContaining([QUESTION, BEFORE]));
+});
+
+test('nothing is looked at for a puzzle that is over, or whose answer is told', () => {
+  expect(toWeigh(actOnPuzzle(opened(), { type: 'skip', now: 1 }))).toEqual([]);
+  expect(toWeigh(actOnPuzzle(opened(), { type: 'told' }))).toEqual([]);
+  expect(toWeigh(startTrial(opened()))).toEqual([]);
+});
+
+test('the chances are those that the board tells, for the side that solves', () => {
+  const { chances, reply } = settled(seen([BEFORE, 0.2], [QUESTION, 5], [AFTER, 1.5])).other!;
+  expect(chances).toEqual({ before: chanceOf(20).white, best: chanceOf(500).white, after: chanceOf(150).white });
+  expect(reply).toBe('g7f6');
+  const black = { ...FORK, orientation: 'black', fen: 'r1q3k1/pp3ppp/3p1n2/3Np3/4P1b1/3P1N2/PPP2PPP/R2Q1RK1 b - - 4 11', lead_in: null, fen_before_lead_in: null, solution: [{ uci: 'f6d5', san: 'Nxd5' }] } as Puzzle;
+  const other = move(load(black), 'c8d7', 0);
+  const result = stateOf(weigh(other, seen([black.fen, -3], [stateOf(other).fen, 0.4]), 1, 600, 9)).wrongMoves[0]!.chances!;
+  // Without a move that led there, it is the puzzle itself that the player had.
+  expect(result).toEqual({ before: chanceOf(-300).black, best: chanceOf(-300).black, after: chanceOf(40).black });
+});
+
+test('what comes of it: as good as the answer, good enough, or bad', () => {
+  expect(settled(seen([BEFORE, 0], [QUESTION, 5], [AFTER, 4.9])).phase).toBe('solved');
+  expect(settled(seen([BEFORE, 0], [QUESTION, 5], [AFTER, 1])).phase).toBe('choosing');
+  expect(settled(seen([BEFORE, 0], [QUESTION, 5], [AFTER, -2])).phase).toBe('refuted');
+});
+
+test('it waits until the move is seen to arrive, and then for as much as Stockfish can say, but not for long', () => {
+  const all = seen([BEFORE, 0], [QUESTION, 5], [AFTER, 1]);
+  expect(settled(all, 100).phase).toBe('weighing');
+  expect(settled(all, 500).phase).toBe('choosing');
+  const half = seen([BEFORE, 0], [QUESTION, 5], [AFTER, 1, 13]);
+  expect(settled(half, 2000).phase).toBe('weighing');
+  expect(settled(half, 2500).phase).toBe('choosing');
+  const little = seen([BEFORE, 0], [QUESTION, 5], [AFTER, 1, 10]);
+  expect(settled(little, 7900).phase).toBe('weighing');
+  expect(settled(little, 8000).phase).toBe('choosing');
+});
+
+test('where nobody can say what the move does, only the answer counts', () => {
+  const lost = settled({ status: 'failed', found: new Map() }, 0);
+  expect(lost).toMatchObject({ phase: 'refuted', mistakes: 1 });
+  expect(lost.other!.chances).toBeUndefined();
+  expect(settled(seen(), 7900).phase).toBe('weighing');
+  expect(settled(seen(), 8000)).toMatchObject({ phase: 'refuted', mistakes: 1 });
+  // Without the position before it, what the puzzle is worth is what they had.
+  expect(settled(seen([QUESTION, 5], [AFTER, 1]), 8000).other!.chances).toMatchObject({ before: chanceOf(500).white });
+});
+
+test('a move that ends the game in a draw is worth a half, and is not looked at', () => {
+  const stuck = { ...FORK, orientation: 'white', fen: '7k/8/6K1/8/8/8/8/5Q2 w - - 0 1', fen_before_lead_in: null, lead_in: null, solution: [{ uci: 'f1f8', san: 'Qf8#' }] } as Puzzle;
+  const drawn = move(load(stuck), 'f1f7', 0);
+  expect(stateOf(weigh(drawn, seen([stuck.fen, 100]), 1, 600, 9))).toMatchObject({ phase: 'refuted', wrongMoves: [{ uci: 'f1f7', chances: { after: 50 } }] });
+});

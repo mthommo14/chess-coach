@@ -9,7 +9,7 @@ import { START_FEN } from './model';
 import { canMove, move } from './moves';
 import { positionBoard } from './play';
 import { conceals, isLoading, isPicture, stripOf } from './status';
-import { brilliantAt, givesAway, helpedWith, morePuzzles, sessionOf, tells, wantsMore } from './subjects';
+import { actOnPuzzle, brilliantAt, givesAway, helpedWith, morePuzzles, sessionOf, tells, wantsMore } from './subjects';
 import { waitingBegun, waitingBoard, waitingFailed, waitingOf } from './waiting';
 
 const after = (fen: string, uci: string) => playUci(fen, uci)!.fen;
@@ -64,8 +64,10 @@ test('the right move solves the puzzle as soon as the set is here', () => {
   expect(sessionOf(begun)).toMatchObject({ index: 0, puzzle: { phase: 'solved' }, pendingAttempt: { puzzle_id: 'lichess:a', first_try: true } });
 });
 
-test('a wrong one is taken back and counts, and the position does not change', () => {
-  const begun = waitingBegun(move(board(), 'a2a3', 1), set(puzzle('lichess:a')), 5);
+test('another one is looked at, and a bad one is taken back and counts', () => {
+  const looked = waitingBegun(move(board(), 'a2a3', 1), set(puzzle('lichess:a')), 5);
+  expect(sessionOf(looked)?.puzzle).toMatchObject({ phase: 'weighing', mistakes: 0 });
+  const begun = [{ type: 'weighed', chances: { before: 90, best: 100, after: 60 }, now: 6 } as const, { type: 'taken_back' } as const].reduce(actOnPuzzle, looked);
   expect(shownFen(begun)).toBe(MATE);
   expect(shownMove(begun)).toEqual({ from: 'g7', to: 'g5' });
   expect(sessionOf(begun)?.puzzle).toMatchObject({ phase: 'solving', mistakes: 1, wrongMoves: [{ uci: 'a2a3' }] });

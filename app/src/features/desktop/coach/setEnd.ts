@@ -18,6 +18,13 @@ function backWords(one: boolean, last: number, afterDays: number | null, now: nu
   return days === 1 ? `${comes} tomorrow` : `${comes} on ${new Date(dayOf(due)).toLocaleDateString('en', { weekday: 'long', timeZone: 'UTC' })}`;
 }
 
+/** ", one with another good move, and two skipped" */
+function besides(good: number, skipped: number): string {
+  const all = [...(good > 0 ? [`${countWord(good)} with another good move`] : []), ...(skipped > 0 ? [`${countWord(skipped)} skipped`] : [])];
+  const last = all.pop();
+  return last ? [...all, `and ${last}`].map((one) => `, ${one}`).join('') : '';
+}
+
 /** "7 of 10 the first time. The three that got away come back on Friday." Null while the set goes on. */
 export function scoreWords({ set, index, progress }: Pick<PuzzleSession, 'set' | 'index' | 'progress'>, afterDays: number | null, now: number): string | null {
   const all = set.puzzles.length;
@@ -25,13 +32,15 @@ export function scoreWords({ set, index, progress }: Pick<PuzzleSession, 'set' |
   const results = set.puzzles.flatMap(({ id }) => progress.results[id] ?? []);
   const tried = results.filter(({ result }) => result !== 'skipped');
   // On another computer only the server knows how it went.
-  if (results.length === 0) return `${set.solved_first_try} of ${all} the first time.`;
+  if (results.length === 0) return `${set.solved_first_try} of ${all} the first time${besides(set.good ?? 0, 0)}.`;
   if (tried.length === 0) return 'You went past all of them. They are still here when you like.';
-  const missed = tried.filter(({ firstTry }) => !firstTry);
+  // Not the answer, and no mistake: such a puzzle does not come back.
+  const good = tried.filter(({ result }) => result === 'good').length;
+  if (good === all) return `A good move in ${all === 1 ? 'it' : `all ${countWord(all)}`}, and a better one to find.`;
+  const missed = tried.filter(({ firstTry, result }) => !firstTry && result !== 'good');
   const skipped = results.length - tried.length;
-  const right = tried.length - missed.length;
-  const passed = skipped > 0 ? `, and ${countWord(skipped)} skipped` : '';
-  const score = missed.length === 0 && skipped === 0 && right === all ? `All ${countWord(all)} the first time.` : `${right} of ${tried.length} the first time${passed}.`;
+  const right = tried.length - missed.length - good;
+  const score = right === all ? `All ${countWord(all)} the first time.` : `${right} of ${tried.length} the first time${besides(good, skipped)}.`;
   if (missed.length === 0) return score;
   const one = missed.length === 1;
   return `${score} The ${one ? 'one' : countWord(missed.length)} that got away ${backWords(one, Math.max(...missed.map(({ at }) => at ?? NaN)), afterDays, now)}.`;

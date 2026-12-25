@@ -1,12 +1,13 @@
 import type { AiGame, GameReview, Job, Lesson, LessonLine, Note, PuzzleSet, ReviewMove, Strength, Walk, WrongMoveAnswer } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { sessionAt } from '@/features/puzzle/session';
+import type { LocalResult } from '@/features/puzzle/setProgress';
 
 import { startDrill } from '../drill';
 import { lineFrom } from '../store/line';
 import { freeBoard, newBoard, START_FEN, type GameSubject, type Subject } from '../store/model';
 import { gameForTwo, gameFrom, positionBoard, resign } from '../store/play';
-import { actOnPuzzle } from '../store/subjects';
+import { actOnPuzzle, playOn, sessionOf } from '../store/subjects';
 import { whereOf } from './messages';
 import { readMoves } from './moves';
 import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
@@ -102,7 +103,7 @@ describe('a game', () => {
 });
 
 describe('puzzles', () => {
-  type Results = Record<string, { result: 'solved' | 'failed' | 'skipped'; firstTry: boolean }>;
+  type Results = Record<string, Pick<LocalResult, 'result' | 'firstTry' | 'own' | 'revealed'>>;
   const puzzle = (id: string) => ({
     id, kind: 'tactic', fen: START_FEN, orientation: 'white', lead_in: null, fen_before_lead_in: null, solution: [{ uci: 'e2e4', san: 'e4' }], explanation: `Why ${id} works.`,
   });
@@ -138,6 +139,64 @@ describe('puzzles', () => {
     expect(standsOf(tried, { ...NOTHING, miss })).toMatchObject({ parts: ['1.d4 lets them win a pawn.'], tried: { puzzle: 'a', count: 1 } });
     expect(standsOf(tried, NOTHING)).toBeNull();
     expect(standsOf(tried, { ...NOTHING, miss: { ...miss, uci: 'a2a3' } })).toBeNull();
+  });
+
+  /** 1.d4 in place of 1.e4, and what Stockfish in the browser says of it. */
+  const other = (after: number, before = 52) => {
+    const looked = actOnPuzzle(actOnPuzzle(at(0, {}), { type: 'lead_in_played', now: 0 }), { type: 'move', uci: 'd2d4', now: 1, weigh: true });
+    return actOnPuzzle(looked, { type: 'weighed', chances: { before, best: 80, after }, now: 2 });
+  };
+
+  test('a bad move says first what it did to the chance, and why as soon as the server has said it', () => {
+    const miss = { uci: 'd2d4', san: 'd4', comment: 'Lets them win a pawn.', line: [] } as unknown as WrongMoveAnswer;
+    const bad = other(24);
+    expect(standsOf(bad, NOTHING)).toMatchObject({ parts: ['That takes you from 80% to 24%.'], tried: { puzzle: 'a', count: 1 } });
+    expect(standsOf(bad, { ...NOTHING, miss })!.parts).toEqual(['That takes you from 80% to 24%. 1.d4 lets them win a pawn.']);
+    // And it is still there when the piece has gone back.
+    expect(standsOf(actOnPuzzle(bad, { type: 'taken_back' }), { ...NOTHING, miss })!.parts).toEqual(['That takes you from 80% to 24%. 1.d4 lets them win a pawn.']);
+  });
+
+  test('a good move says what it did for as long as it is asked how to go on, and does not tell the better one', () => {
+    const good = other(71);
+    expect(standsOf(good, NOTHING)).toMatchObject({ parts: ["Good move: 71%, up from 52% before Black's last move. There is a better one."] });
+    // What is asked about the position it led to stands after it.
+    expect(standsOf(good, NOTHING)!.ended).toBe(sessionOf(good)!.puzzle!.fen);
+    expect(standsOf(actOnPuzzle(good, { type: 'better' }), NOTHING)).toBeNull();
+    const kept = actOnPuzzle(good, { type: 'keep', now: 3 });
+    expect(standsOf(kept, NOTHING)).toBeNull();
+    expect(words(toldOf(kept, NOTHING)).at(-1)).toBe("Good move: 71%, up from 52% before Black's last move. There was a better one.");
+  });
+
+  test('a move as good as the answer is right, and the answer is told with it', () => {
+    expect(words(toldOf(other(78), NOTHING)).at(-1)).toBe('**Yes.** That is as good as the answer, 1.e4. Why a works.');
+  });
+
+  test('one that was given up after a good move says so, and tells the answer only to who asked for it', () => {
+    const one = at(2, { a: { result: 'good', firstTry: false, revealed: true }, b: { result: 'good', firstTry: false } });
+    expect(words(toldOf(one, NOTHING)).slice(1)).toEqual(['You had found a good move. The better one is 1.e4', 'You found a good move. There was a better one.']);
+  });
+
+  test('of a puzzle with several safe moves the first is shown', () => {
+    const safe = { ...puzzle('a'), kind: 'safe_move', solution: [], acceptable: [{ uci: 'g1f3', san: 'Nf3' }, { uci: 'd2d4', san: 'd4' }] };
+    const own = { ...set, puzzles: [safe, puzzle('b')] } as unknown as PuzzleSet;
+    const next = board({ kind: 'puzzles', id: 's', title: null, count: 2, done: 1, resume: null, waits: null, session: sessionAt({ set: own, progress: { version: 1, results: { a: { result: 'failed', firstTry: false } } as never } }, 1, 0) });
+    expect(toldOf(next, NOTHING)[1]).toMatchObject({ parts: ['Here it is. 1.Nf3'], line: { moves: [{ san: 'Nf3' }] } });
+  });
+
+  test('what the coach has said of the set in its own words is not said once more', () => {
+    const answer = (...texts: string[]): TranscriptItem => ({ kind: 'assistant', id: 'x', createdAt: '', status: 'done', parts: [{ kind: 'puzzle_set', id: 'p', set } as never, ...texts.map((text, index) => ({ kind: 'text', id: `${index}`, text }) as const)] });
+    expect(words(toldOf(at(0, {}), NOTHING, [answer('Three puzzles are on the board.')]))).toEqual([]);
+    expect(words(toldOf(at(0, {}), NOTHING, [answer()]))).toEqual(['Three on the same idea.']);
+    // What led to the set still stands before the first of its puzzles.
+    expect(toldOf(at(1, { a: { result: 'solved', firstTry: true } }), NOTHING, [answer('Three puzzles are on the board.')])).toMatchObject([{ id: 'puzzle 0', begins: 's' }]);
+  });
+
+  test('a game that goes on from a puzzle keeps what was said of the set over it', () => {
+    const game = playOn(actOnPuzzle(other(71), { type: 'keep', now: 3 }), 'g');
+    expect(toldOf(game, { ...NOTHING, strength: { level: 4, confidence: 0.8, games: 20 } as unknown as Strength }).map(({ id }) => id)).toEqual(['why', 'puzzle 0', 'plays on']);
+    expect(words(toldOf(game, NOTHING)).at(-1)).toBe('You play on from here.');
+    expect(kindOf(game)).toBe('Puzzles');
+    expect(standsOf(resign(game), NOTHING)!.parts[0]).toMatch(/^You gave up/);
   });
 
   test('the score comes at the end', () => {

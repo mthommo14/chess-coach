@@ -166,6 +166,8 @@ function isOnBoard(board: Board, about: Board, spot: Spot): boolean {
   const { show, trial, line, retry } = board;
   if (spot.kind === 'event') return show ? show.event === spot.event.id : trial ? trial.find?.id === spot.event.id : lessonStep(board) === spot.event.id;
   if (board !== about || show || trial || retry !== null) return false;
+  // A game that goes on from a puzzle is not that puzzle, and a press leads back to it.
+  if (board.subject.kind === 'play') return false;
   const session = sessionOf(board);
   return session ? session.index === spot.ply : line.cursor === spot.ply && shownFen(board) === spot.fen;
 }

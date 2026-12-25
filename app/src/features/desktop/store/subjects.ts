@@ -1,13 +1,13 @@
 // Boards with something on them: a finished game, a puzzle set, an opening lesson, a game between AIs, a note. Pure.
 import type { AiGame, BoardEvent, Color, GameReview, GameSummary, Lesson, LessonLine, Move, Note, NoteBoard, Puzzle, PuzzleSet } from '@/api/types';
-import { createPuzzleState, expectedMove, isFinished, type PuzzleAction } from '@/features/puzzle/puzzleMachine';
+import { createPuzzleState, expectedMove, isFinished, isOnTrial, type PuzzleAction, type PuzzleState, type Tried } from '@/features/puzzle/puzzleMachine';
 import { actOnSession, noteElsewhere, samePlace, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
 import { furthestIndex, restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
 
 import { drillMove, drillReply, drillShow, startDrill, type Drill } from '../drill';
 import { momentsOf } from '../reviewModel';
-import { extend, fenAt, lineFrom } from './line';
-import { newBoard, START_FEN, turnOf, type AiSubject, type Board, type GameSubject, type LessonSubject, type Line, type NoteSubject, type PuzzlesSubject } from './model';
+import { extend, fenAt, isOver, lineFrom } from './line';
+import { newBoard, PLAY, START_FEN, turnOf, type AiSubject, type Board, type GameSubject, type LessonSubject, type Line, type NoteSubject, type PuzzlesSubject } from './model';
 import { movesBefore, wholeLine } from './soFar';
 
 // ---------- a finished game ----------
@@ -82,7 +82,12 @@ export function gameLoaded(board: Board, review: GameReview, ply?: number): Boar
 
 // ---------- a puzzle set ----------
 
-export const sessionOf = (board: Board): PuzzleSession | null => (board.subject.kind === 'puzzles' ? board.subject.session : null);
+/** The set of puzzles on a board. While a game goes on from one of them, it is the one that waits under that game. */
+export const setOf = ({ subject }: Pick<Board, 'subject'>): PuzzlesSubject | null => (subject.kind === 'puzzles' ? subject : subject.kind === 'play' ? subject.after : null);
+
+export const sessionOf = (board: Pick<Board, 'subject'>): PuzzleSession | null => setOf(board)?.session ?? null;
+
+const withSet = (board: Board, set: PuzzlesSubject): Board => ({ ...board, subject: board.subject.kind === 'play' ? { ...board.subject, after: set } : set });
 
 export const setBoard = (id: string, set: string, title: string | null = null): Board =>
   newBoard(id, { kind: 'puzzles', id: set, title, count: 0, done: 0, session: null, resume: null, waits: null });
@@ -99,10 +104,10 @@ const withSession = (session: PuzzleSession): PuzzlesSubject => ({
   waits: null,
 });
 
-/** Shows a session's puzzle on its board. On the summary the board keeps the position it had. */
+/** Shows a session's puzzle on its board, in place of a game that went on from one. On the summary the board keeps the position it had. */
 export function withPuzzle(board: Board, session: PuzzleSession): Board {
   const { puzzle } = session;
-  const clean = { ...board, subject: withSession(session), trial: null, show: null, revealed: false };
+  const clean = { ...board, subject: withSession(session), opponent: 'near' as const, trial: null, show: null, revealed: false };
   if (!puzzle) return clean;
   const side = puzzle.puzzle.orientation;
   const line = wholeLine(puzzle);
@@ -111,8 +116,10 @@ export function withPuzzle(board: Board, session: PuzzleSession): Board {
 
 /** The set has loaded, with what this browser knows of it. One that was left goes on where it was. */
 export function setLoaded(board: Board, set: PuzzleSet, progress: SetProgress, now: number): Board {
-  if (board.subject.kind !== 'puzzles' || board.subject.id !== set.id || board.subject.session) return board;
-  const { resume } = board.subject;
+  const { subject } = board;
+  if (subject.kind === 'play' && subject.after) return withSet(board, setOf(setLoaded({ ...board, subject: subject.after }, set, progress, now))!);
+  if (subject.kind !== 'puzzles' || subject.id !== set.id || subject.session) return board;
+  const { resume } = subject;
   if (!resume) {
     const begun = sessionAt({ set, progress }, resumeIndex(set, progress), now);
     // One that is over shows how its last puzzle ended.
@@ -127,7 +134,7 @@ export function setLoaded(board: Board, set: PuzzleSet, progress: SetProgress, n
   // A finished one keeps the player's own moves and wrong tries, and a half-solved one stands where it stood. The time away
   // is not time spent on it.
   const ended = puzzle !== null && isFinished(puzzle);
-  const half = kept && (kept.phase === 'solving' || kept.phase === 'replying') && kept.ply > 0 && !ended;
+  const half = kept && !ended && (isOnTrial(kept) || ((kept.phase === 'solving' || kept.phase === 'replying') && kept.ply > 0));
   const over = kept && isFinished(kept) && ended;
   const again = withPuzzle(board, over ? { ...session, puzzle: kept } : half ? { ...session, puzzle: { ...kept, openedAt: now, startedAt: now } } : session);
   // What lies over it, and the way the board is turned, stay too.
@@ -141,7 +148,9 @@ export function openPuzzle(board: Board, index: number, now: number): Board {
   const { set, progress } = session;
   // After the last one come those that were passed over.
   const next = index < set.puzzles.length ? index : progress.picked ? resumeIndex(set, progress) : set.puzzles.length;
-  return next <= furthestIndex(set, progress) ? withPuzzle(board, sessionAt(session, next, now)) : board;
+  if (next > furthestIndex(set, progress)) return board;
+  // At the end of the set stands the last of its puzzles, and not the game that went on from it.
+  return withPuzzle(board.subject.kind === 'play' ? withPuzzle(board, session) : board, sessionAt(session, next, now));
 }
 
 /** The one that was picked where all of the set are side by side. Those before it stay open. */
@@ -167,7 +176,7 @@ export function morePuzzles(board: Board, more: readonly Puzzle[], have: number,
   const session = sessionOf(board);
   if (!session || session.set.puzzles.length !== have || more.length === 0) return board;
   const grown = { ...session, set: { ...session.set, puzzles: [...session.set.puzzles, ...more], count: have + more.length } };
-  return session.puzzle ? { ...board, subject: withSession(grown) } : withPuzzle(board, sessionAt(grown, session.index, now));
+  return session.puzzle ? withSet(board, withSession(grown)) : withPuzzle(board, sessionAt(grown, session.index, now));
 }
 
 /**
@@ -175,7 +184,7 @@ export function morePuzzles(board: Board, more: readonly Puzzle[], have: number,
  * even that there is one is told.
  */
 export function brilliantAt(board: Board): number | null {
-  const state = sessionOf(board)?.puzzle;
+  const state = board.subject.kind === 'puzzles' ? board.subject.session?.puzzle : null;
   if (!state?.puzzle.brilliant || !isFinished(state)) return null;
   const at = movesBefore(board) + (state.puzzle.lead_in ? 1 : 0);
   return board.line.moves[at]?.uci === state.puzzle.solution[0]?.uci ? at + 1 : null;
@@ -194,7 +203,7 @@ export function playSetAgain(board: Board, now: number): Board {
 
 /** Runs an action of the puzzle and follows it on the board. A move arriving while an earlier one is on show leaves it there. */
 export function actOnPuzzle(board: Board, action: PuzzleAction): Board {
-  const session = sessionOf(board);
+  const session = board.subject.kind === 'puzzles' ? board.subject.session : null;
   if (!session) return board;
   const next = actOnSession(session, action);
   if (next === session || !next.puzzle) return board;
@@ -219,8 +228,38 @@ export function answerWhole(board: Board, now: number): Board {
 
 export function attemptSaved(board: Board): Board {
   const session = sessionOf(board);
-  return session?.pendingAttempt ? { ...board, subject: withSession({ ...session, pendingAttempt: null }) } : board;
+  return session?.pendingAttempt ? withSet(board, withSession({ ...session, pendingAttempt: null })) : board;
 }
+
+/**
+ * From a puzzle that is over the player goes on against Stockfish, from the position it ended in and at the same side.
+ * `game` is what the server will know the game as.
+ */
+export function playOn(board: Board, game: string): Board {
+  const { subject } = board;
+  const session = subject.kind === 'puzzles' ? subject.session : null;
+  if (subject.kind !== 'puzzles' || !session?.puzzle || !canPlayOn(session.puzzle)) return board;
+  return {
+    ...board,
+    subject: { ...PLAY, label: `Puzzle ${session.index + 1}`, game, after: subject },
+    opponent: 'near',
+    line: { start: session.puzzle.fen, moves: [], cursor: 0 },
+    side: session.puzzle.puzzle.orientation,
+    trial: null,
+    show: null,
+    clue: null,
+    revealed: false,
+  };
+}
+
+/** `game` went on from a puzzle and has given way to another one of the set. It is on its board again, and what was solved meanwhile stays solved. */
+export function backToGame(board: Board, game: Board): Board {
+  const [now, then] = [setOf(board)?.session, setOf(game)?.session];
+  return now && then && now.set.id === then.set.id ? withSet(game, withSession({ ...then, set: now.set, progress: now.progress, pendingAttempt: now.pendingAttempt })) : game;
+}
+
+/** Whether there is a game to go on with where the puzzle ended. */
+export const canPlayOn = (puzzle: PuzzleState): boolean => (puzzle.phase === 'solved' || puzzle.phase === 'good') && !isOver(puzzle.fen);
 
 /** The puzzle on the board is still to be solved, so its best line stays hidden. One that is loading may well be. */
 export function isUnsolved(board: Board): boolean {
@@ -258,12 +297,13 @@ export function tells(board: Board, says: string, asked: string): Board {
   return told ? actOnPuzzle(board, { type: 'told' }) : board;
 }
 
-/** The last wrong try at the move being looked for, or null when there is none. */
-export function missOf(board: Board) {
+/** The last wrong try at the move being looked for, or null when there is none, or a good one came after it. */
+export function missOf(board: Board): Tried | null {
   const puzzle = sessionOf(board)?.puzzle;
-  if (!puzzle || puzzle.phase !== 'solving') return null;
-  const last = puzzle.wrongMoves.at(-1);
-  return last && last.fen === puzzle.fen ? last : null;
+  const last = puzzle?.wrongMoves.at(-1);
+  if (!last) return null;
+  if (puzzle!.phase === 'refuted') return last;
+  return puzzle!.phase === 'solving' && !puzzle!.other && last.fen === puzzle!.fen ? last : null;
 }
 
 // ---------- an opening lesson ----------

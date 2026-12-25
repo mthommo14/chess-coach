@@ -20,7 +20,8 @@ import { useBoard, useThread, workspace } from '../store/workspace';
  * have a word about. Null where it has none: no puzzles, one that was passed over, or one whose moves are being played.
  */
 export function watchedAt(board: Board): string | null {
-  const session = sessionOf(board);
+  // In a game that goes on from a puzzle the set waits.
+  const session = board.subject.kind === 'puzzles' ? board.subject.session : null;
   if (!session) return null;
   const { set, puzzle } = session;
   // Practice without an end is never over: its next puzzle is on its way.

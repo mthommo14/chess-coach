@@ -2,8 +2,11 @@ import type { Grade } from '../reviewModel';
 
 type Badge = 'brilliant' | 'good' | 'book' | 'inaccuracy' | 'mistake' | 'blunder' | 'not-it';
 
+/** What a move on the board is marked with: its grade, or that it is not the answer and nobody can say what it does. */
+export type Marked = Grade | 'not-it';
+
 /** The ten grades as six badges: the finer words are in the talk. */
-export const BADGE: Record<Grade, Exclude<Badge, 'not-it'>> = {
+export const BADGE: Record<Marked, Badge> = {
   brilliant: 'brilliant',
   best: 'good',
   excellent: 'good',
@@ -14,6 +17,7 @@ export const BADGE: Record<Grade, Exclude<Badge, 'not-it'>> = {
   blunder: 'blunder',
   missed_mate: 'mistake',
   allowed_mate: 'blunder',
+  'not-it': 'not-it',
 };
 /** What stands on each, 20 wide and high: a sign, or lines where there is none for it. */
 export const ON_BADGE: Record<Badge, { readonly sign: string } | { readonly lines: string }> = {
@@ -27,7 +31,7 @@ export const ON_BADGE: Record<Badge, { readonly sign: string } | { readonly line
 };
 
 /** A grade as a round badge: a sign on its colour, so it is told by shape as well. It is always named in words beside it. */
-export const GradeMark = ({ grade }: { readonly grade: Grade }) => <Mark badge={BADGE[grade]} />;
+export const GradeMark = ({ grade }: { readonly grade: Marked }) => <Mark badge={BADGE[grade]} />;
 
 /** On a move that was not the answer, until its piece has gone back. */
 export const WrongMark = () => <Mark badge="not-it" />;

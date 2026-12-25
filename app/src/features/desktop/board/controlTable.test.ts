@@ -89,11 +89,17 @@ test('the second of two quick presses is not for the button that has come in its
 describe('a puzzle', () => {
   const puzzle = (phase: string | null, index = 0) => board({ kind: 'puzzles', session: { set: { puzzles: [{}, {}] }, index, puzzle: phase && { phase } } });
   test.each(['intro', 'solving', 'replying'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Back one move, Hint, Show me | Skip'));
+  test.each(['weighing', 'refuted'])('nothing changes its place while a move is looked at, or goes back: %s', (phase) => expect(row(puzzle(phase))).toBe('Back one move, Hint (off), Show me (off) | Skip (off)'));
+  test('after a good move it can be played on, or the better one looked for', () => {
+    expect(row(puzzle('choosing'))).toBe('Back one move, Find the better one, Keep playing (ink) | ');
+    const stalemate = { start: '7k/5Q2/6K1/8/8/8/8/8 b - - 1 1', moves: [], cursor: 0 };
+    expect(row({ ...puzzle('choosing'), line: stalemate })).toBe('Back one move, Find the better one, Leave it at that (ink) | ');
+  });
   test('while the answer plays there is a way on and a pause, and the way on stays where it is after it', () => {
     expect(row(puzzle('revealing'))).toBe('Next puzzle (ink) | Pause');
     expect(row(puzzle('revealing', 1))).toBe('See how it went (ink) | Pause');
   });
-  test.each(['solved', 'failed', 'skipped'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Back one move, Next puzzle (ink) | Try it again'));
+  test.each(['solved', 'good', 'failed', 'skipped'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Back one move, Next puzzle (ink) | Try it again'));
   test('the last one leads to the count', () => expect(row(puzzle('solved', 1))).toBe('Back one move, See how it went (ink) | Try it again'));
   test('one by itself has none after it', () => {
     const single = (phase: string) => board({ kind: 'puzzles', session: { set: { puzzles: [{}] }, index: 0, puzzle: { phase } } });
@@ -149,6 +155,24 @@ describe('against Stockfish', () => {
   test('only the newest of the player\'s own moves can be taken back, and none of a game that was pasted', () => {
     const pasted = { start: '', moves: MOVES.map((move) => ({ ...move, by: 'engine' as const })), cursor: 2 };
     for (const line of [at(1), pasted]) expect(row(board(PLAY, { line, opponent: null } as unknown as Partial<Board>))).toBe(`${steps('')} | Take back (off)`);
+  });
+});
+
+describe('a game that goes on from a puzzle', () => {
+  const on = (index: number, count: number, cursor = 2) => board({ ...PLAY, after: { kind: 'puzzles', session: { set: { puzzles: Array(count).fill({}) }, index, puzzle: { phase: 'good' } } } }, { line: at(cursor) });
+  test('has the way to the next puzzle at hand, in place of giving up', () => {
+    expect(row(on(0, 2))).toBe('Hint, Take back | Next puzzle');
+    expect(row(on(1, 2))).toBe('Hint, Take back | See how it went');
+    expect(row({ ...on(0, 2), line: at(0, 0) })).toBe('Hint | Next puzzle');
+    expect(row(on(0, 2, 1))).toBe(`${steps('')} | Go to now`);
+  });
+  test('and leads on there when it is over', () => {
+    expect(row(on(0, 2), { over: true })).toBe('Again, Next puzzle (ink) | Go through it');
+    expect(row(on(0, 2, 1), { over: true })).toBe(`${steps('')} | Next puzzle (ink)`);
+  });
+  test('after a puzzle by itself it is a game like any other', () => {
+    expect(row(on(0, 1))).toBe('Hint, Take back | Resign');
+    expect(row(on(0, 1), { over: true })).toBe('Again (ink) | Go through it, Other colour');
   });
 });
 

@@ -113,7 +113,7 @@ test('Stockfish’s arrows are there for who has them on the board, and nowhere 
   setAppearance({ arrows: true });
   await pictureOf(board);
   expect(arrowed('d2', 'd4')).toEqual(['better']);
-  const puzzle = { ...setBoard('b', 's'), subject: { ...setBoard('b', 's').subject, session: { puzzle: { phase: 'solving', puzzle: {} }, set: {} } } } as unknown as Board;
+  const puzzle = { ...setBoard('b', 's'), subject: { ...setBoard('b', 's').subject, session: { puzzle: { phase: 'solving', puzzle: {}, wrongMoves: [] }, set: {} } } } as unknown as Board;
   await pictureOf(puzzle);
   expect(arrowed('d2', 'd4')).toEqual([]);
 });

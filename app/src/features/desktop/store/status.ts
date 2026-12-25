@@ -88,6 +88,10 @@ const MATE_IN_ONE = /\b(?:check)?mate in (?:one|1)\b/i;
 const MISSED = 'Not that one. Your move';
 /** One move of the answer was found, and there are more. */
 const FOUND = 'Right. Your move';
+const LOOKING = 'Looking at your move';
+const GOOD = 'Good move, not the best';
+/** The good move was taken back to look for it. */
+const BETTER = 'Find the better one';
 
 /** What there is to find in a puzzle, in words that fit at the head of the sheet of a phone 360 wide. */
 function asksFor({ kind, acceptable, themes, orientation }: PuzzleState['puzzle'], set: string): string {
@@ -100,19 +104,29 @@ function asksFor({ kind, acceptable, themes, orientation }: PuzzleState['puzzle'
 /** What is said beside the board from try to try, until the puzzle is over. */
 export function saidInPuzzle({ subject }: Board): readonly string[] {
   const { puzzle = null, set } = (subject.kind === 'puzzles' && subject.session) || {};
-  return puzzle && set && !isFinished(puzzle) ? [asksFor(puzzle.puzzle, set.title), MISSED, FOUND] : [];
+  return puzzle && set && !isFinished(puzzle) ? [asksFor(puzzle.puzzle, set.title), MISSED, FOUND, LOOKING, GOOD, BETTER] : [];
 }
 
-function aboutPuzzle({ puzzle, phase, ply, revealed }: PuzzleState, missed: boolean, set: string): Pick<Strip, 'left' | 'right'> {
-  if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
+function aboutPuzzle(state: PuzzleState, missed: boolean, set: string): Pick<Strip, 'left' | 'right'> {
+  const { puzzle, phase, ply, revealed, other, good, fen } = state;
+  if (isFinished(state)) {
     const { game, rating } = puzzle;
     const from = game ? fact(`Your game against ${game.opponent}, move ${game.move_no}`) : rating ? fact(`Puzzle rating ${rating}, from a real game`) : null;
-    return { left: phase === 'solved' ? (puzzle.themes.some((theme) => theme.startsWith('mate')) ? 'Checkmate' : 'Solved') : 'The answer', right: from };
+    // Also where it was given up after a good move.
+    const over = phase === 'failed' ? 'The answer' : good && phase !== 'solved' ? 'Good move' : phase === 'skipped' ? 'Skipped' : isMated(fen) ? 'Checkmate' : 'Solved';
+    return { left: over, right: from };
   }
   const right = revealed ? 'engine' : NO_ENGINE;
-  if (phase === 'revealing') return { left: 'The answer', right };
-  return { left: missed ? MISSED : ply > 0 ? FOUND : asksFor(puzzle, set), right };
+  switch (phase) {
+    case 'revealing': return { left: 'The answer', right };
+    case 'weighing': return { left: LOOKING, right };
+    case 'choosing': return { left: GOOD, right };
+    default: return { left: missed ? MISSED : other ? BETTER : ply > 0 ? FOUND : asksFor(puzzle, set), right };
+  }
 }
+
+/** A puzzle about a mate can be solved by another way to win, and then nobody is mated yet. */
+const isMated = (fen: string): boolean => endingOf({ start: fen, moves: [], cursor: 0 }) === 'checkmate';
 
 const HIDDEN = fact('Best move hidden while you play');
 /** Whether it says that something of Stockfish's is kept back, which is no news to who has turned it off. */
@@ -207,7 +221,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
       return strip(subject.players ?? review?.opponent ?? subject.opponent ?? 'Your game');
     case 'puzzles': {
       const { session, waits } = subject;
-      if (waits) return strip(`${colorName(board.side)} to play`, waits.tried ? fact('Looking at your move') : null);
+      if (waits) return strip(`${colorName(board.side)} to play`, waits.tried ? fact(LOOKING) : null);
       if (session?.set.endless && !session.puzzle) return strip('The next one is on its way', null);
       if (!session?.puzzle) return strip(session ? `${subject.done} of ${subject.count} done` : LOADING.puzzles, null);
       return { who, side: null, ...aboutPuzzle(session.puzzle, missOf(board) !== null, session.set.title) };
@@ -228,7 +242,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
         case 'asking':
           return strip(`Your move. ${walkQuestion(board)}`.trim(), null);
         case 'looking':
-          return strip('Looking at your move', null);
+          return strip(LOOKING, null);
         case 'paused':
           return strip(line.cursor === 0 ? 'Go on when you like.' : `We are at move ${Number(fenAt(line).split(' ')[5]) - (turnOf(fenAt(line)) === 'white' ? 1 : 0)}. Go on when you like.`);
         case 'done':

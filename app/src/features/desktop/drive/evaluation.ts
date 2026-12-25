@@ -9,6 +9,7 @@ import { endingOf, isOver, shownFen, showStep } from '../store/line';
 import { START_FEN, turnOf, type Board } from '../store/model';
 import { isAgainst, isGame, isTwo, playEnding } from '../store/play';
 import { isLoading } from '../store/status';
+import { toWeigh } from './weigh';
 
 const MATED = 10_000;
 /** Enough for a line that is 36 high. */
@@ -150,7 +151,7 @@ function wantedOn({ board, review }: OnTable, { engine, lines }: Wish, most: num
     const looks = order.filter((index) => known[index] === null && !isOver(ahead[index]!)).map((index) => ({ fen: ahead[index]!, lines: 1, depth: STEP_DEPTH }));
     return { here: looks.slice(0, 1), around: looks.slice(1) };
   }
-  const around = coursePositions(board, most);
+  const around = [...coursePositions(board, most), ...toWeigh(board).map((one) => ({ fen: one, lines, depth: FULL_DEPTH }))];
   if (isOver(fen) || isEmpty(board) || !(engine || (isGame(board) && isAgainst(board)))) return { here: [], around };
   const stored = storedFor(board, review);
   if (stored && stored.line.length > 0 && lines === 1) return { here: [], around: [] };

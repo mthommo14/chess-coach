@@ -53,6 +53,13 @@ test('a skipped one is neither solved nor missed', () => {
   expect(words([PAST, PAST])).toBe('You went past all of them. They are still here when you like.');
 });
 
+test('one that ended with another good move is neither right the first time nor one that got away', () => {
+  const good: LocalResult = { ...NO, result: 'good' };
+  expect(words([YES, good, NO])).toBe('1 of 3 the first time, and one with another good move. The one that got away comes back on Friday.');
+  expect(words([YES, good, good, PAST])).toBe('1 of 3 the first time, two with another good move, and one skipped.');
+  expect(words([good, good, good])).toBe('A good move in all three, and a better one to find.');
+});
+
 test('played on another computer it says what the server counted, and without an end it says nothing', () => {
   expect(words([], { count: 10, solved_first_try: 7 })).toBe('7 of 10 the first time.');
   expect(words([YES, NO], { endless: true })).toBeNull();

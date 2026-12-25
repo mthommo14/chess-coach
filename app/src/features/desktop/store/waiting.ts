@@ -46,7 +46,7 @@ export function waitingBegun(board: Board, set: PuzzleSet, now: number): Board {
   // It is about another position only when the server chose otherwise, and then it begins like any set.
   if (!set.puzzles[0] || !samePlace(set.puzzles[0].fen, board.line.start)) return fresh;
   const same = { ...actOnPuzzle(fresh, { type: 'lead_in_played', now }), orientation: board.orientation, trial: board.trial, show: board.show };
-  return waits.tried ? actOnPuzzle(same, { type: 'move', uci: waits.tried, now }) : same;
+  return waits.tried ? actOnPuzzle(same, { type: 'move', uci: waits.tried, now, weigh: true }) : same;
 }
 
 /** There is no set, so the move is taken back, and the next one asks again. */

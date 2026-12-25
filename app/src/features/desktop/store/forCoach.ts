@@ -1,7 +1,7 @@
 // The board as the coach is told about it with a message: `BoardState` in docs/api.md. Pure.
 // It is the whole truth of what is on the board, on the player's own side whichever way the board is turned.
 import type { BoardAnswer, BoardMove, BoardPuzzle, BoardState, WrongMove } from '@/api/types';
-import { playUci, type PuzzleState } from '@/features/puzzle/puzzleMachine';
+import { isFinished, playUci, type PuzzleState } from '@/features/puzzle/puzzleMachine';
 
 import { drawnOn } from '../board/hand';
 import { drillTurn, type Drill } from '../drill';
@@ -16,7 +16,7 @@ const told = (moves: Line['moves']): BoardMove[] => moves.map(({ uci, san, by })
 
 function puzzleStatus(puzzle: PuzzleState | null): BoardPuzzle['status'] {
   if (!puzzle) return 'summary';
-  if (puzzle.phase === 'solved' || puzzle.phase === 'failed' || puzzle.phase === 'skipped') return puzzle.phase;
+  if (isFinished(puzzle)) return puzzle.phase as BoardPuzzle['status'];
   return puzzle.phase === 'revealing' ? 'failed' : 'solving';
 }
 
@@ -64,7 +64,8 @@ export function boardForCoach(board: Board, around: Around | null = null, answer
     const puzzle = { set_id: null, puzzle_id: waits.puzzle, index: 0, status: 'solving', wrong_moves: [], hints: 0, revealed: false } as const;
     return { ...base, mode: 'puzzle', puzzle, ...(layer ?? { start_fen: line.start, moves: told(line.moves) }) };
   }
-  const session = sessionOf(board);
+  // A game that goes on from a puzzle is a game like any other.
+  const session = subject.kind === 'puzzles' ? sessionOf(board) : null;
   if (session) {
     const { puzzle } = session;
     const id = puzzle?.puzzle.id ?? null;

@@ -71,9 +71,18 @@ test('after a wrong try in a puzzle the words are others, and the buttons beside
   const puzzle = { id: 'a', kind: 'tactic', fen: START_FEN, orientation: 'white', lead_in: null, fen_before_lead_in: null, themes: [], acceptable: [], solution: [{ uci: 'e2e4', san: 'e4' }] };
   const set = { id: 's', title: 'My games', count: 1, attempted: 0, puzzles: [puzzle] } as unknown as PuzzleSet;
   const asked = actOnPuzzle(setLoaded(setBoard('p', 's'), set, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
-  const missed = move(asked, 'd2d4', 0);
-  expect([asked, missed].map((of) => read(of))).toEqual(['White to play', 'Not that one. Your move']);
-  for (const of of [asked, missed]) expect(words(of)).toMatchObject({ among: ['White to play', 'Not that one. Your move', 'Right. Your move'] });
+  const tried = move(asked, 'd2d4', 0);
+  const weighed = (after: number) => actOnPuzzle(tried, { type: 'weighed', chances: { before: 50, best: 90, after }, now: 0 });
+  const missed = actOnPuzzle(weighed(20), { type: 'taken_back' });
+  const good = weighed(60);
+  const again = actOnPuzzle(good, { type: 'better' });
+  const all = [asked, tried, missed, good, again];
+  expect(all.map((of) => read(of))).toEqual(['White to play', 'Looking at your move', 'Not that one. Your move', 'Good move, not the best', 'Find the better one']);
+  const { among } = words(asked) as { among: readonly string[] };
+  for (const of of all) {
+    expect(words(of)).toMatchObject({ among });
+    expect(among).toContain(read(of));
+  }
   expect(words(move(missed, 'e2e4', 0))).toEqual({ kind: 'words', text: 'Solved' });
 });
 

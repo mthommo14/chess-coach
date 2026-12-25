@@ -9,7 +9,7 @@ import { count, fields, flag, known, list, oneOf, text } from '@/lib/check';
 
 import { isThreadColor, nextColor } from '../threads';
 import { hold } from './line';
-import { newBoard, PLAY, type Acted, type Board, type Carried, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Parts, type Subject, type Thread, type Waiting, type Watch, type Workspace } from './model';
+import { newBoard, PLAY, type Acted, type Board, type Carried, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Parts, type PuzzlesSubject, type Subject, type Thread, type Waiting, type Watch, type Workspace } from './model';
 import { isLeft, joined, partsOf, whoseOf, type Thing } from './parts';
 import { ownLine } from './soFar';
 import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readMarks, readMoves, readResume, readShow, readTrial } from './stored';
@@ -22,7 +22,7 @@ const VERSION = 2;
  * Raised with every new thing that a thread can hold. A page from before that can still be open on another device for
  * days: it leaves such a thread on the server as it is, instead of sending it again without what it does not know.
  */
-export const FORMAT = 2;
+export const FORMAT = 3;
 
 /** What there is besides the threads. */
 export interface Index {
@@ -46,6 +46,7 @@ export const indexOf = ({ threads, active, library, at, draft, visits }: Workspa
 });
 
 function keptSubject(subject: Subject): Subject {
+  if (subject.kind === 'play' && subject.after) return { ...subject, after: keptSubject(subject.after) as PuzzlesSubject };
   if (subject.kind !== 'puzzles' || !subject.session) return subject;
   const { index, puzzle, pendingAttempt } = subject.session;
   const { puzzle: _, ...rest } = puzzle ?? ({} as PuzzleState);
@@ -105,6 +106,7 @@ function readSubject(value: unknown): Subject | null {
   const id = text(stored.id);
   const title = text(stored.title);
   if (stored.kind === 'play') {
+    const after = readSubject(stored.after);
     return {
       ...PLAY,
       label: text(stored.label),
@@ -114,6 +116,7 @@ function readSubject(value: unknown): Subject | null {
       people: stored.people ? { turns: flag(fields(stored.people).turns) } : null,
       clock: readClock(stored.clock),
       pasted: text(stored.pasted),
+      after: after?.kind === 'puzzles' ? after : null,
       // A warning is worked out again.
     };
   }

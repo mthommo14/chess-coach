@@ -4,7 +4,7 @@ import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/f
 import shared from '../../../../../docs/shared.json';
 
 import { READING } from '../shell/first/told';
-import { answerOf, DOES, endOf, entriesOf, soFar, whereOf, wholeWords, type Told } from './messages';
+import { answerOf, DOES, endOf, entriesOf, saysOfSet, soFar, whereOf, wholeWords, type Told } from './messages';
 import { readMoves } from './moves';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -79,6 +79,24 @@ test('a question stands after the move it was about, also when it was asked late
   // The row of a puzzle comes when it is over: what was asked before that stands before it.
   const puzzle = (index: number, status: string) => ({ fen: `fen${index}`, puzzle: { index, status } });
   expect(order([asks('clue', puzzle(1, 'solving')), asks('why', puzzle(1, 'solved')), asks('next', puzzle(2, 'solving'))], [first, at(0), at(1)])).toEqual(['first', 'm0', 'clue', 'm1', 'why', 'next']);
+});
+
+test('what was asked during the first puzzle stands before what is said of it, also when nothing is said of the whole set', () => {
+  const at = (ply: number): Told => ({ id: `m${ply}`, spot: { kind: 'ply', ply, fen: `fen${ply}`, flip: false }, parts: [] });
+  const asks = (id: string, index: number, status: string) => ({ kind: 'user', id, text: id, createdAt: '', board: { fen: 'x', puzzle: { index, status } } }) as unknown as UserItem;
+  const reply = (id: string): AssistantItem => ({ ...item([text('So.')]), id });
+  const order = entriesOf([asks('clue', 0, 'solving'), reply('a1'), asks('why', 0, 'solved'), reply('a2'), asks('next', 1, 'solving')], [at(0), at(1)]).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id));
+  expect(order).toEqual(['clue', 'a1', 'm0', 'why', 'a2', 'next', 'm1']);
+});
+
+test('the coach has said what is in a set, or is still about to', () => {
+  const set = { id: 's', title: 'Forks', rationale: '', created_at: '', count: 10, attempted: 0, solved_first_try: 0 };
+  const made = { kind: 'puzzle_set', id: 'p', set } as const;
+  expect(saysOfSet([item([text('I will look.'), made, text('Ten forks are on the board.')])], 's')).toBe(true);
+  expect(saysOfSet([item([text('I will look.'), made], 'streaming')], 's')).toBe(true);
+  expect(saysOfSet([item([text('I will look.'), made])], 's')).toBe(false);
+  expect(saysOfSet([item([made, text('Ten forks are on the board.')])], 'another')).toBe(false);
+  expect(saysOfSet([], 's')).toBe(false);
 });
 
 test('how it stands comes after everything that was said', () => {
