@@ -27,11 +27,11 @@ const isPlayed = (board: Board) => {
   return puzzle !== undefined && puzzle !== null && !isFinished(puzzle);
 };
 
-function boardNote(shown: Board, weighed: boolean): BoardNote {
+function boardNote(shown: Board): BoardNote {
   const board = isPlayed(shown) ? { ...shown, line: { ...shown.line, moves: [], cursor: 0 } } : shown;
   const fen = isLoading(board) ? null : shownFen(board);
   const last = fen && shownMove(board);
-  return { fen, turned: board.orientation === 'black', last: last ? [last.from, last.to] : null, check: fen && checkSquare(fen), weighed };
+  return { fen, turned: board.orientation === 'black', last: last ? [last.from, last.to] : null, check: fen && checkSquare(fen) };
 }
 
 const fileOf = async (set: PieceSet, code: PieceCode) => {
@@ -53,14 +53,13 @@ async function keepPieces() {
   }
 }
 
-/** `weighed` is whether the front edge of each board says how the two sides stand. */
-function noteOf(space: Workspace, hold: Hold, lying: Lying, weighed: readonly boolean[], at: Pick<Note, 'path' | 'sum'>): Note {
+function noteOf(space: Workspace, hold: Hold, lying: Lying, at: Pick<Note, 'path' | 'sum'>): Note {
   const thread = activeThread(space);
   const { page = null, two = null, names = false } = lying;
   const pair = two === null ? null : pairOf(thread);
-  const on = (id: string | undefined, index: number) => {
+  const on = (id: string | undefined) => {
     const board = thread.boards.find((one) => one.id === id);
-    return board ? boardNote(board, weighed[index] ?? false) : null;
+    return board ? boardNote(board) : null;
   };
   return {
     ...at,
@@ -69,8 +68,8 @@ function noteOf(space: Workspace, hold: Hold, lying: Lying, weighed: readonly bo
     table: hold === 'table',
     view: page === null ? null : space.library,
     lying: { page, names, two: pair && two },
-    board: on(pair?.[0], 0) ?? boardNote(boardOnShow(space), weighed[0] ?? false),
-    beside: on(pair?.[1], 1),
+    board: on(pair?.[0]) ?? boardNote(boardOnShow(space)),
+    beside: on(pair?.[1]),
     picture: null,
   };
 }
@@ -96,11 +95,10 @@ function write() {
   if (!plan || !lying || isLeft()) return;
   const space = workspace.get();
   keepFound(ENGINE_URL, engine.get().found, [boardOnShow(space), ...activeThread(space).boards].map(shownFen));
-  const weighed = [...document.querySelectorAll('.app > .stage')].map((stage) => stage.querySelector('.edge.weighed') !== null);
   const keep = (note: Note) => window.localStorage.setItem(noteKey(), JSON.stringify(note));
   try {
     const sum = sumOf(window.localStorage.getItem(threadKey(activeThread(space).id)) ?? '');
-    const note = noteOf(space, plan.hold, lying, weighed, { path: window.location.pathname, sum });
+    const note = noteOf(space, plan.hold, lying, { path: window.location.pathname, sum });
     // First without the picture, which is a hundred times as long: the room may be too small for it.
     keep(note);
     const picture = pictureOf(note, plan);

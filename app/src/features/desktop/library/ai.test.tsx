@@ -37,7 +37,7 @@ describe('the game that goes on', () => {
   };
 
   test('counts the seconds of the side that thinks, and says what each played and why', () => {
-    live({ cp: 150, numbers: true });
+    live({ cp: 150 });
     const [black, white] = drawn.box.querySelectorAll('.side-of');
     expect(white!.textContent).toContain('0:23');
     expect(white!.textContent).toContain('It takes the middle.');
@@ -45,21 +45,17 @@ describe('the game that goes on', () => {
     doing(() => jest.advanceTimersByTime(2000));
     expect(white!.textContent).toContain('0:25');
   });
-  test('shows how they stand in numbers, without them, or not at all', () => {
-    live({ cp: 150, numbers: true });
-    expect(text('.stands small')).toBe('+1.5');
-    drawn.end();
-    live({ cp: 150, numbers: false });
-    expect(drawn.box.querySelector('.stands')).not.toBeNull();
-    expect(drawn.box.querySelector('.stands small')).toBeNull();
+  test('shows the chance of each side at its own end, or no bar at all', () => {
+    live({ cp: 150 });
+    expect([text('.stands [data-side="white"]'), text('.stands [data-side="black"]')]).toEqual(['63%', '37%']);
     drawn.end();
     live(null);
     expect(drawn.box.querySelector('.stands')).toBeNull();
   });
   test('keeps the place of the bar while Stockfish has not looked', () => {
-    live({ cp: null, numbers: true });
-    expect(drawn.box.querySelector('.stands.unknown')).not.toBeNull();
-    expect(text('.stands small')).toBe('');
+    live({ cp: null });
+    expect(text('.stands')).toBe('');
+    expect(drawn.box.querySelector('.stands .dots')).not.toBeNull();
   });
 });
 

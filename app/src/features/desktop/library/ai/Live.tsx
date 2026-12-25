@@ -4,19 +4,17 @@ import { useEffect, useState } from 'react';
 
 import type { AiGame } from '@/api/types';
 
-import { barPercent, evaluationNumber } from '../../format';
+import { Shares } from '../../board/Chances';
 import { San } from '../../San';
 import { Dots, SideSquare } from '../../ui';
 import { sidesNow, sinceText, tookText } from './words';
 
-/** What Stockfish in this browser thinks of a game. `cp` is null while it has not looked. */
+/** What Stockfish in this browser thinks of the newest move of a game. `cp` is null while it is looking. */
 export interface Judged {
   readonly cp: number | null;
-  /** Whether the player reads numbers. */
-  readonly numbers: boolean;
 }
 
-/** `judged` is null when the player is not to know, or does not want to. */
+/** `judged` is null while the engine is off. */
 export function Live({ game, judged, onOpen, onPoint }: { readonly game: AiGame; readonly judged: Judged | null; readonly onOpen: () => void; readonly onPoint: () => void }) {
   const [black, white] = sidesNow(game);
   return (
@@ -29,12 +27,9 @@ export function Live({ game, judged, onOpen, onPoint }: { readonly game: AiGame;
 }
 
 /** Says nothing to a screen reader: the first sentence of the page has it in words. */
-const Between = ({ cp, numbers }: Judged) => (
-  <span className={`stands${cp === null ? ' unknown' : ''}`} aria-hidden>
-    <span>
-      <i style={{ transform: `scaleX(${cp === null ? 0.5 : barPercent(cp) / 100})` }} />
-    </span>
-    {numbers ? <small>{cp === null ? null : evaluationNumber(cp)}</small> : null}
+const Between = ({ cp }: Judged) => (
+  <span className="stands">
+    <Shares cp={cp} looking near="white" across />
   </span>
 );
 

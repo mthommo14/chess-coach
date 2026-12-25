@@ -77,6 +77,7 @@ function appFrame(app, page, rest) {
   const board = here.get('board');
   for (const one of board.querySelectorAll('.side-line')) one.remove();
   board.querySelector('.on-stage').removeAttribute('data-names');
+  for (const one of board.querySelectorAll('.shares > b, .engine > span')) one.replaceChildren();
   const seen = new Set();
   for (const one of board.querySelectorAll('[data-piece]')) {
     if (seen.has(one.dataset.piece)) one.remove();

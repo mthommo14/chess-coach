@@ -9,7 +9,7 @@ const B = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const STOCKFISH = '/stockfish/stockfish-a.js';
 const KEY = 'chess-coach.found.v1';
 
-const found = (fen: string, cp: number): Analysis => ({ fen, depth: 18, finished: 18, lines: [{ cp, moves: ['e2e4', 'e7e5'] }] });
+const found = (fen: string, cp: number): Analysis => ({ fen, cp, depth: 18, finished: 18, lines: [{ cp, moves: ['e2e4', 'e7e5'] }] });
 const all = new Map([[`1 ${A}`, found(A, 30)], [`3 ${A}`, found(A, 31)], [`1 ${B}`, found(B, 25)]]);
 
 beforeEach(() => window.localStorage.clear());

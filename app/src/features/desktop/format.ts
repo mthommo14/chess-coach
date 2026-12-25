@@ -31,6 +31,12 @@ export function mateIn(cp: number): number | null {
  */
 export const winChance = (cp: number): number => 100 / (1 + Math.exp(-0.00368208 * cp));
 
+/** White's share of the bar and of the graph, in percent. Only a mate reaches the end. */
+export function barPercent(cp: number): number {
+  if (mateIn(cp) !== null) return cp > 0 ? 100 : 0;
+  return Math.min(99, Math.max(1, winChance(cp)));
+}
+
 export interface Chance {
   readonly white: number;
   readonly black: number;
@@ -38,38 +44,32 @@ export interface Chance {
 
 /** What each side is told, in whole percent that come to 100 together. Only a mate is 100 and 0. */
 export function chanceOf(cp: number): Chance {
-  const mate = mateIn(cp) !== null;
-  const white = mate ? (cp > 0 ? 100 : 0) : Math.min(99, Math.max(1, Math.round(winChance(cp))));
+  const white = Math.round(barPercent(cp));
   return { white, black: 100 - white };
 }
 
-/** How far a pawn's worth moves the bar: a lead of a few pawns nearly fills it. */
-const BAR_SCALE = 370;
-
-/** White's share of the bar and of the graph, in percent. Only a mate reaches the end. */
-export function barPercent(cp: number): number {
-  if (mateIn(cp) !== null) return cp > 0 ? 100 : 0;
-  return Math.min(98, Math.max(2, 100 / (1 + Math.exp(-cp / BAR_SCALE))));
+/** White's chance in percent as somebody says it: "White is a little better". */
+export function standingWords(white: number): string {
+  const side = white > 50 ? 'White' : 'Black';
+  const lead = Math.abs(white - 50);
+  if (lead < 5) return 'Level';
+  if (lead < 20) return `${side} is a little better`;
+  return lead < 35 ? `${side} is better` : `${side} is winning`;
 }
 
-/** What Stockfish thinks as somebody says it: "White is a little better". */
+/** What Stockfish thinks, the same way, or how soon it is mate. */
 export function evaluationWords(cp: number): string {
   const mate = mateIn(cp);
-  const side = cp > 0 ? 'White' : 'Black';
-  if (mate === 0) return 'Checkmate';
-  if (mate !== null) return `${side} mates in ${Math.abs(mate)}`;
-  const lead = Math.abs(barPercent(cp) - 50);
-  if (lead <= 5) return 'Level';
-  if (lead <= 15) return `${side} is a little better`;
-  return lead <= 30 ? `${side} is better` : `${side} is winning`;
+  if (mate === null) return standingWords(barPercent(cp));
+  return mate === 0 ? 'Checkmate' : `${cp > 0 ? 'White' : 'Black'} mates in ${Math.abs(mate)}`;
 }
 
-/** The same as a number, White's, in pawns: "+0.4", "−2.2", or "Mate in 3". */
-export function evaluationNumber(cp: number): string {
-  const mate = mateIn(cp);
-  if (mate !== null) return mate === 0 ? 'Checkmate' : `Mate in ${Math.abs(mate)}`;
-  const tenths = Math.round(Math.abs(cp) / 10);
-  return `${tenths === 0 ? '' : cp > 0 ? '+' : '−'}${(tenths / 10).toFixed(1)}`;
+/** The same as a number, of the side that is ahead: "White 62%", "50% each", or how soon it is mate. */
+export function chanceWords(cp: number): string {
+  if (mateIn(cp) !== null) return evaluationWords(cp);
+  const { white, black } = chanceOf(cp);
+  if (white === black) return '50% each';
+  return white > black ? `White ${white}%` : `Black ${black}%`;
 }
 
 const MONTHS: Record<string, string> = {

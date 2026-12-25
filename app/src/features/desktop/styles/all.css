@@ -30,8 +30,8 @@
   opacity: 0;
   transition: opacity var(--quick) linear calc(var(--slide) * 0.85);
 }
-/* The names at the board would lie over those of the threads. */
-.app[data-back] > .stage :is(.which, .side-line) {
+/* What stands at the board would lie over the names of the threads. */
+.app[data-back] > .stage :is(.which, .side-line, .chances) {
   visibility: hidden;
 }
 

@@ -51,7 +51,7 @@ test('what a game is called', () => {
 test('who plays in it is not told how they stand until it is over', () => {
   const mine = { black: side('you', 'You') } as Partial<AiGame>;
   expect(conceals(board(game({ ...mine, status: 'your_move' })))).toBe(true);
-  expect(strip(game({ ...mine, status: 'your_move' }))).toEqual(['Your move', 'Evaluation hidden while you play']);
+  expect(strip(game({ ...mine, status: 'your_move' }))).toEqual(['Your move', 'Best move hidden while you play']);
   expect(conceals(board(game({ ...mine, status: 'done' })))).toBe(false);
   expect(conceals(board(game()))).toBe(false);
 });

@@ -34,7 +34,7 @@ const THREAD = 't_1';
 const KEPT = '{"boards":[]}';
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
-const board = (change: Partial<BoardNote> = {}): BoardNote => ({ fen: START, turned: false, last: null, check: null, weighed: true, ...change });
+const board = (change: Partial<BoardNote> = {}): BoardNote => ({ fen: START, turned: false, last: null, check: null, ...change });
 const note = (change: Partial<Note> = {}): Note => ({ path: '/', thread: THREAD, sum: sumOf(KEPT), color: 'teal', table: true, view: null, lying: { page: null, names: true, two: null }, board: board(), beside: null, picture: null, ...change });
 
 const ofPlayer = (written: unknown, more: Record<string, string> = {}) => ({
@@ -179,13 +179,24 @@ describe('the table of a player', () => {
     expect(white.all('.sq').map((one) => [one.classList[1], one.dataset.at])).toEqual([['last', '4 6'], ['last', '4 4']]);
     expect(white.all('.files > i').map((one) => one.textContent).join('')).toBe('abcdefgh');
 
-    const black = open({ kept: ofPlayer(note({ board: board({ fen: AFTER_E4, last: ['d8', 'h4'], check: 'e1', turned: true, weighed: false }) }), { 'chess-coach.desktop-appearance.v1': '{"pieces":"celtic"}' }) });
+    const black = open({ kept: ofPlayer(note({ board: board({ fen: AFTER_E4, last: ['d8', 'h4'], check: 'e1', turned: true }) }), { 'chess-coach.desktop-appearance.v1': '{"pieces":"celtic"}' }) });
     expect(black.pieces()).toEqual(expect.arrayContaining(['wP 3 3', 'wK 3 0', 'bK 3 7']));
     expect(black.all('.sq').map((one) => [one.classList[1], one.dataset.at])).toEqual([['last', '4 7'], ['last', '0 3'], ['check', '3 0']]);
     expect(black.all('.ranks > i').map((one) => one.textContent).join('')).toBe('12345678');
-    expect(black.all('.edge.weighed')).toEqual([]);
+
     expect(new Set(black.all<HTMLImageElement>('img').map(({ src }) => src.split('/')[4]))).toEqual(new Set(['celtic']));
     expect([black.thing('board')!.dataset.thread, black.document.documentElement.dataset.thread]).toEqual(['teal', 'teal']);
+  });
+
+  test('has the bar of the chances where the app has it, and where the engine is off only its switch', () => {
+    const seen = (size: readonly [number, number], turned: boolean, look = '{}') => {
+      const page = open({ size, kept: ofPlayer(note({ table: size[0] > 1000, board: board({ turned }) }), { 'chess-coach.desktop-appearance.v1': look }) });
+      return [page.all('.on-stage')[0]!.dataset.bar, page.all('.shares').map((one) => [one.dataset.near, one.classList.contains('across')]), page.all('.engine').map((one) => one.getAttribute('aria-checked'))];
+    };
+    expect(seen([1440, 900], false)).toEqual(['side', [['white', false]], ['true']]);
+    expect(seen([1440, 900], true)).toEqual(['side', [['black', false]], ['true']]);
+    expect(seen([390, 844], false)).toEqual(['front', [['white', true]], ['true']]);
+    expect(seen([390, 844], false, '{"engine":false}')).toEqual(['front', [], ['false']]);
   });
 
   test('has its pieces at once when they are kept here, and otherwise all of them together when they have come', () => {

@@ -1,4 +1,4 @@
-import { DEFAULT_APPEARANCE, evaluationFor, parseAppearance, wornColor } from './appearance';
+import { DEFAULT_APPEARANCE, parseAppearance, wornColor } from './appearance';
 
 const old = (dark: string) => parseAppearance({ version: 2, board: { light: '#EBE7DA', dark }, pieces: 'classic' }).board;
 
@@ -6,12 +6,12 @@ test('nothing stored, or nonsense, gives the defaults', () => {
   expect(parseAppearance(null)).toEqual(DEFAULT_APPEARANCE);
   expect(parseAppearance('x')).toEqual(DEFAULT_APPEARANCE);
   expect(
-    parseAppearance({ version: 4, theme: 'blue', table: 'glass', board: 'red', pieces: 'marble', evaluation: 7, notation: 'x', pace: 'quick', speaksUp: 'never', lines: 9, arrows: 'yes', sounds: 1 }),
+    parseAppearance({ version: 4, theme: 'blue', table: 'glass', board: 'red', pieces: 'marble', engine: 7, notation: 'x', pace: 'quick', speaksUp: 'never', lines: 9, arrows: 'yes', sounds: 1 }),
   ).toEqual(DEFAULT_APPEARANCE);
 });
 
 test('each good field survives next to a bad one', () => {
-  const chosen = { theme: 'dark', table: 'slate', board: 'olive', pieces: 'classic', evaluation: 'words', notation: 'letters', pace: 'slow', speaksUp: false, lines: 3, arrows: true, sounds: false };
+  const chosen = { theme: 'dark', table: 'slate', board: 'olive', pieces: 'classic', engine: false, notation: 'letters', pace: 'slow', speaksUp: false, lines: 3, arrows: true, sounds: false };
   expect(parseAppearance({ version: 4, ...chosen })).toEqual(chosen);
   expect(parseAppearance({ version: 4, ...chosen, pace: 'quick' })).toEqual({ ...chosen, pace: 'normal' });
 });
@@ -40,7 +40,8 @@ test('a thread wears its own colour, or the one for all', () => {
   expect(wornColor({ board: 'green' }, 'plum')).toBe('green');
 });
 
-test('who is new reads words until they choose', () => {
-  expect([evaluationFor({ evaluation: null }, 'new'), evaluationFor({ evaluation: null }, 'club'), evaluationFor({ evaluation: null }, null)]).toEqual(['words', 'numbers', 'numbers']);
-  expect(evaluationFor({ evaluation: 'off' }, 'new')).toBe('off');
+test('who had turned the evaluation off keeps the engine off, and everybody else has it on', () => {
+  expect(['off', 'words', 'numbers', null, undefined].map((evaluation) => parseAppearance({ version: 4, evaluation }).engine)).toEqual([false, true, true, true, true]);
+  // What they chose since then counts.
+  expect([parseAppearance({ version: 4, evaluation: 'off', engine: true }).engine, parseAppearance({ version: 4, engine: false }).engine]).toEqual([true, false]);
 });

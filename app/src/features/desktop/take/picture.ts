@@ -55,8 +55,8 @@ function overlayNow(board: Board): Overlay {
   const { subject } = board;
   const review = subject.kind === 'game' ? peek<GameReview>(`game:${subject.id}`) : null;
   const ai = subject.kind === 'ai' ? peek<AiGame>(`ai-game:${subject.id}`) : null;
-  const { arrows, lines } = appearance();
-  const best = arrows ? bestOn(board, workspace.get().library, evaluationOf(board, engine.get(), review, lines).lines) : [];
+  const { arrows, engine: on, lines } = appearance();
+  const best = on && arrows ? bestOn(board, workspace.get().library, evaluationOf(board, engine.get(), review, lines).lines) : [];
   return overlayOf(board, { fen: shownFen(board), review, label: labelOn(board, ai), engine: best });
 }
 

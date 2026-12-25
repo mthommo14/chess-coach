@@ -80,7 +80,7 @@ const WINS = /^(crushing|advantage|mate)/;
 const fact = (says: string, since: string | null = null): Fact => ({ says, since });
 const toMove = (fen: string) => `${colorName(turnOf(fen))} to move`;
 
-const NO_ENGINE = fact('Evaluation hidden until you solve it');
+const NO_ENGINE = fact('Best move hidden until you solve it');
 
 /** A set that says in its title what there is to find. */
 const MATE_IN_ONE = /\b(?:check)?mate in (?:one|1)\b/i;
@@ -114,7 +114,9 @@ function aboutPuzzle({ puzzle, phase, ply, revealed }: PuzzleState, missed: bool
   return { left: missed ? MISSED : ply > 0 ? FOUND : asksFor(puzzle, set), right };
 }
 
-const HIDDEN = fact('Evaluation hidden while you play');
+const HIDDEN = fact('Best move hidden while you play');
+/** Whether it says that something of Stockfish's is kept back, which is no news to who has turned it off. */
+export const isKeptBack = (right: Fact): boolean => right === NO_ENGINE || right === HIDDEN;
 /** The browser's Stockfish is not there, so neither its move nor a hint can come until it is started again. */
 export const NO_STOCKFISH = fact('Stockfish did not start');
 
@@ -308,13 +310,13 @@ function isFinding(board: Board): boolean {
   return board.retry !== null || (drill !== null && drillTurn(drill) !== 'done');
 }
 
-/** Whether the evaluation, the best line and the engine's arrows are kept from the player here. */
+/** Whether the best line and the engine's arrows are kept from the player here. The chance of each side never is. */
 export const conceals = (board: Board): boolean =>
-  // What the coach shows of a wrong try begins with the puzzle itself, whose score would tell what to look for.
+  // What the coach shows of a wrong try begins with the puzzle itself, whose best line is the answer.
   !board.revealed && (isUnsolved(board) || (!board.show && (isFinding(board) || (!board.trial && (isMyAiGame(board) || isGame(board))))));
 
 /**
- * A position beside the page of lessons, with nothing played on it yet. It can be one to find something in, so who is winning
+ * A position beside the page of lessons, with nothing played on it yet. It can be one to find something in, so the best move
  * is told as little as in the lesson itself.
  */
 export const isPicture = (board: Board, library: LibraryView | null): boolean =>

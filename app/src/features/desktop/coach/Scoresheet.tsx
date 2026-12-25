@@ -16,7 +16,6 @@ import { scoresOf, wasPlayed } from '../drive/evaluation';
 import { useEngine } from '../engine/engine';
 import { gradeOf, type Grade } from '../reviewModel';
 import { other, type Board } from '../store/model';
-import { conceals } from '../store/status';
 import { useBoard } from '../store/workspace';
 import { branchOf, placeInOwn } from './branch';
 import { MoveRows } from './MoveRows';
@@ -75,7 +74,6 @@ function Course({ board, review, ai }: { readonly board: Board; readonly review:
 function FoundCourse({ board, ai }: { readonly board: Board; readonly ai: AiGame | null }) {
   const engine = useEngine();
   const { lines } = useAppearance();
-  // Who plays in it is not told how they stand.
-  const found = conceals(board) ? [] : scoresOf(board, engine, lines);
+  const found = scoresOf(board, engine, lines);
   return <Graph course={ai ? courseOfAiGame(ai, found) : courseOfPlay(board.line, found)} orientation={board.orientation} ply={board.line.cursor} onSeek={goTo} />;
 }

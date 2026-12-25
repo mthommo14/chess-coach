@@ -61,37 +61,14 @@
   color: var(--ink);
 }
 .stands {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
+  display: block;
   height: 20px;
   margin: var(--s-2) 0;
 }
-.stands > span {
-  flex: 1;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--black-side);
+/* By night it lies on what is nearly as dark. */
+.stands > .shares {
+  border-radius: 5px;
   box-shadow: 0 0 0 1px var(--ink-3);
-  forced-color-adjust: none;
-}
-.stands i {
-  display: block;
-  height: 100%;
-  background: var(--white-side);
-  transform-origin: left;
-  transition: transform var(--bar) var(--steady);
-}
-.stands.unknown > span {
-  opacity: 0.4;
-}
-.stands > small {
-  width: 44px;
-  color: var(--ink);
-  font: var(--t-key);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 /* ---------- who plays whom ---------- */

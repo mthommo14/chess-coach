@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { StockfishStep } from '@/api/types';
 
+import { barPercent, mateIn } from '../format';
 import { turnOf } from '../store/model';
 import { EngineClient, type EnginePort, type Search } from './client';
 import { keptFound } from './kept';
@@ -17,8 +18,8 @@ export const ENGINE_URL = '/engine/19.0.1/stockfish-19-lite-single.js';
 export const FULL_DEPTH = 18;
 /** A step of a line that plays by itself is on show for two seconds, so it gets a shorter look. */
 export const STEP_DEPTH = 14;
-/** The first few plies jump about; nothing is shown before this. */
-const FIRST_SHOWN_DEPTH = 8;
+/** The first looks jump about; nothing is shown before this. */
+const FIRST_SHOWN_DEPTH = 10;
 const FULL_SKILL = 20;
 const REPLY_MS = 5000;
 /** So many positions it remembers. It looks at no more of them at one time, or it would forget what it is still asked for and never rest. */
@@ -32,6 +33,8 @@ export interface Look {
 
 export interface Analysis {
   readonly fen: string;
+  /** White's score as it is told. It holds still while Stockfish looks deeper: see `steady`. */
+  readonly cp: number;
   readonly depth: number;
   readonly lines: readonly EngineLine[];
   /** The depth it was looked at for once Stockfish has finished, which its time may have cut short; 0 until then. */
@@ -61,6 +64,17 @@ interface Reply extends Asked {
 const longest = () => (window.matchMedia('(pointer: coarse)').matches ? 6000 : 12_000);
 
 const key = (look: Pick<Look, 'fen' | 'lines'>) => `${look.lines} ${look.fen}`;
+
+/** So many percent has a chance to be off by before another one is told, as long as Stockfish is still looking. */
+const OFF_BY = 3;
+
+/**
+ * With each depth the score of a position goes up and down a little, and nobody can read a number that does. So the one that
+ * was told first stands until it is wrong. When Stockfish has finished, what it says then is told.
+ */
+function steady(told: number, now: number): number {
+  return mateIn(told) !== mateIn(now) || Math.abs(barPercent(told) - barPercent(now)) >= OFF_BY ? now : told;
+}
 
 export class Engine {
   private state: EngineState;
@@ -203,10 +217,11 @@ export class Engine {
     };
   }
 
-  private remember(look: Look, analysis: Analysis) {
+  private remember(look: Look, { finished, ...analysis }: Omit<Analysis, 'cp'>) {
     const found = new Map(this.state.found);
+    const [now, told] = [analysis.lines[0]?.cp ?? 0, found.get(key(look))?.cp];
     found.delete(key(look));
-    found.set(key(look), analysis);
+    found.set(key(look), { ...analysis, finished, cp: finished > 0 || told === undefined ? now : steady(told, now) });
     if (found.size > REMEMBERED) {
       const wanted = new Set(this.looks.map(key));
       found.delete([...found.keys()].find((one) => !wanted.has(one))!);
@@ -225,3 +240,9 @@ export const useIsDown = (): boolean => useSyncExternalStore(engine.subscribe, i
 
 /** What Stockfish has found for a position. Asked by position, so it is never another one's. */
 export const analysisOf = (state: EngineState, fen: string, lines = 1): Analysis | null => state.found.get(`${lines} ${fen}`) ?? null;
+
+/** White's score of a position as it is told, from the look for so many lines or else from one for the best. */
+export function scoreAt(state: EngineState, fen: string, lines: number): number | null {
+  const found = analysisOf(state, fen, lines) ?? analysisOf(state, fen);
+  return found && found.lines.length > 0 ? found.cp : null;
+}

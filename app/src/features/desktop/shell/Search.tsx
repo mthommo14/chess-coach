@@ -71,6 +71,7 @@ const WAYS: Omit<Ways, 'paste'> = {
   keys: () => menu.open('keys'),
   theme: (theme) => setAppearance({ theme }),
   sounds: (sounds) => setAppearance({ sounds }),
+  engine: (engine) => setAppearance({ engine }),
   practise: (theme) => void practise(theme),
   refresh: () => void refreshGames(DAYS),
   visit,
@@ -84,7 +85,7 @@ const WAYS: Omit<Ways, 'paste'> = {
 };
 
 /** These leave whoever looks at all the boards there. The rest leads to the table, also to the thread that is open already. */
-const STAYS: readonly Goal['do'][] = ['turn', 'paste', 'refresh', 'copyGame', 'copyPosition', 'picture', 'keys', 'theme', 'sounds'];
+const STAYS: readonly Goal['do'][] = ['turn', 'paste', 'refresh', 'copyGame', 'copyPosition', 'picture', 'keys', 'theme', 'sounds', 'engine'];
 
 /**
  * Closes the menu, and then does what was chosen in it. Whoever has opened a page goes on in that: with a key at its title
@@ -161,6 +162,7 @@ export function Search({ places, typing, touch, onPaste, onHome, onBoards }: {
     fetches: !hosted && Boolean(player?.username),
     dark: useScheme() === 'dark',
     sounds: look.sounds,
+    engine: look.engine,
     game: hasGame(useBoard()),
     touch,
   };

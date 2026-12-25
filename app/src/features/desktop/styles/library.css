@@ -60,7 +60,7 @@
   position: absolute;
   top: calc(26px + var(--b) + 18px + 20px);
   bottom: 70px;
-  left: 26px;
+  left: 66px;
   width: var(--b);
   overflow: hidden;
 }

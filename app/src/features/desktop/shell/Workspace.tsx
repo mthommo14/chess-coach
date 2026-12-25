@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import { useAppearance, wornColor } from '../appearance';
+import { turnEngine, useAppearance, wornColor } from '../appearance';
 import { isSettingUp, newGame } from '../board/play/open';
 import { Table } from '../board/play/Table';
 import { hasSides } from '../board/sides';
@@ -174,6 +174,7 @@ export function Workspace() {
     end: toEnd,
     type,
     turn: flip,
+    engine: turnEngine,
     // Out of what was entered last: the list or the sheet over the board, what lies on the board, then the page, from a
     // place inside it to where it begins.
     leave: () => {

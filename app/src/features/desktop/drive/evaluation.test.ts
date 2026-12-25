@@ -27,12 +27,13 @@ const REVIEW = {
 
 const game = (cursor: number): Board => ({ ...newBoard('t', { kind: 'game', id: 'g1', outcome: 'lost', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [] }), line: { ...line, cursor } });
 /** The browser's engine, having looked at one position. */
-const found = (fen: string, cp: number, move: string): EngineState => ({ status: 'ready', found: new Map([[`1 ${fen}`, { fen, depth: 12, finished: 0, lines: [{ cp, moves: [move] }] }]]) });
+const found = (fen: string, cp: number, move: string): EngineState => ({ status: 'ready', found: new Map([[`1 ${fen}`, { fen, cp, depth: 12, finished: 0, lines: [{ cp, moves: [move] }] }]]) });
 /** What is drawn on the board without the engine's arrows. */
 const drawn = (board: Board, review: GameReview | null = null) => overlayOf(board, { fen: shownFen(board), review, label: null, engine: [] });
+const ONE = { engine: true, lines: 1 } as const;
 const NOTHING: EngineState = { status: 'ready', found: new Map() };
 /** What the engine is asked to look at when this board lies on the table alone. */
-const asks = (board: Board, review: GameReview | null, lines: number) => looksFor([{ board, review }], lines);
+const asks = (board: Board, review: GameReview | null, lines: 1 | 2 | 3, engine = true) => looksFor([{ board, review }], { engine, lines });
 
 test('an analysed game shows the numbers kept with it, and asks the engine for nothing', () => {
   const board = game(2);
@@ -100,6 +101,36 @@ test('the scores of a game come as they are found, and its last one needs nobody
   expect(scoresOf(board, found(mated.moves[0]!.fen, -30, 'e7e5'), 1)).toEqual([-30, null, null, -10_000]);
 });
 
+test('a game begins level, whatever the first move is worth, and only at its beginning', () => {
+  const board = freeBoard('f');
+  expect(evaluationOf(board, NOTHING, null, 1)).toMatchObject({ cp: 0, status: 'thinking' });
+  expect(evaluationOf(board, found(START_FEN, 31, 'e2e4'), null, 1)).toMatchObject({ cp: 0, status: 'ready', lines: [{ cp: 31 }] });
+  // The same pieces at Black's turn, as in a lesson.
+  const turned = START_FEN.replace(' w ', ' b ');
+  expect(evaluationOf({ ...board, line: { ...board.line, start: turned } }, found(turned, 31, 'e7e5'), null, 1)).toMatchObject({ cp: 31 });
+});
+
+test('a board that waits for its game has no score, and nobody looks at the pieces on it', () => {
+  const board = { ...game(0), subject: { ...game(0).subject, ready: false } } as Board;
+  expect(evaluationOf(board, NOTHING, null, 1)).toMatchObject({ cp: null, status: 'none' });
+  expect(asks(board, null, 1)).toEqual([]);
+});
+
+test('while more lines are looked for, the score there was stays', () => {
+  const board = tryMove(game(2), 'g1f3');
+  expect(evaluationOf(board, found(shownFen(board), 10, 'b8c6'), null, 3)).toMatchObject({ cp: 10, lines: [{ cp: 10 }] });
+});
+
+test('with the engine off nothing is looked at but what a game against Stockfish needs, and the graph of one that is over', () => {
+  expect(asks(tryMove(game(2), 'g1f3'), REVIEW, 1, false)).toEqual([]);
+  expect(asks(freeBoard('f'), null, 3, false)).toEqual([]);
+  const show = makeShow({ kind: 'line', title: 'Line', start: fenAfter(3), startCp: null, steps: [{ uci: 'g8f6', san: 'Nf6', says: null, attacks: [], cp: null }] }, true);
+  expect(asks(startShow(game(4), show), REVIEW, 1, false)).toEqual([]);
+  const played = { ...gameFrom('p', {}), line: { ...line, cursor: 4 } };
+  expect(asks(played, null, 1, false)).toMatchObject([{ fen: fenAfter(4) }]);
+  expect(asks(resign(played), null, 1, false).filter(({ depth }) => depth === 12)).toHaveLength(4);
+});
+
 test('with more than one line wanted the engine looks at an analysed game too', () => {
   expect(asks(game(2), REVIEW, 3)).toMatchObject([{ lines: 3, depth: FULL_DEPTH }]);
   expect(evaluationOf(game(2), NOTHING, REVIEW, 3)).toMatchObject({ cp: 40, status: 'ready' });
@@ -109,8 +140,8 @@ test('a game between AIs that is still going on gets its graph from the engine, 
   const ai = (status: 'playing' | 'done' | 'your_move', mine: 'white' | null = null): Board => ({ ...newBoard('t', { kind: 'ai', id: 'a1', status, mine } as Board['subject']), line: { ...line, cursor: 3 } });
   expect(asks(ai('playing'), null, 1).map(({ fen, depth }) => [fen, depth])).toEqual([[fenAfter(3), FULL_DEPTH], ...[1, 2, 3, 4].map((ply) => [fenAfter(ply), 12])]);
   expect(asks(ai('done'), null, 1)).toHaveLength(1);
-  // Whoever plays in it is not told how they stand.
-  expect(asks(ai('your_move', 'white'), null, 1).filter(({ depth }) => depth === 12)).toEqual([]);
+  // So does one that the player is in.
+  expect(asks(ai('your_move', 'white'), null, 1).filter(({ depth }) => depth === 12)).toHaveLength(4);
 });
 
 describe('the boards on the table share what the engine looks at', () => {
@@ -121,18 +152,18 @@ describe('the boards on the table share what the engine looks at', () => {
     return { board: { ...board, subject: { ...board.subject, resigned: true } as Board['subject'], line: { ...line, moves, cursor } }, review: null };
   };
   const shares = (table: readonly OnTable[], most: number) => {
-    const looks = looksFor(table, 1, most);
+    const looks = looksFor(table, ONE, most);
     return table.map(({ board }) => looks.filter(({ fen }) => board.line.moves.some((move) => move.fen === fen)).length);
   };
 
   test('and never ask for more than it remembers, however many they are, with the position on each of them among it', () => {
     for (const many of [1, 2, 3, 5]) {
       const table = Array.from({ length: many }, (_, at) => over(at + 1, 400, at % 2 ? 400 : 30));
-      const looks = looksFor(table, 1);
+      const looks = looksFor(table, ONE);
       expect(looks.length).toBeLessThanOrEqual(REMEMBERED);
       for (const { board } of table) expect(looks).toContainEqual({ fen: shownFen(board), lines: 1, depth: FULL_DEPTH });
       for (const most of [many, many + 1, 40]) {
-        const fewer = looksFor(table, 1, most);
+        const fewer = looksFor(table, ONE, most);
         expect(fewer).toHaveLength(most);
         for (const { board } of table) expect(fewer).toContainEqual({ fen: shownFen(board), lines: 1, depth: FULL_DEPTH });
       }
@@ -148,7 +179,7 @@ describe('the boards on the table share what the engine looks at', () => {
 
   test('the position on each of them first, then what is around that of the first', () => {
     const [a, b] = [over(1, 4, 2), over(2, 4, 3)];
-    const looks = looksFor([a, b], 1);
+    const looks = looksFor([a, b], ONE);
     const [first, second] = [a, b].map(({ board }) => board.line.moves.map(({ fen }) => fen)) as [string[], string[]];
     expect(looks.map(({ fen }) => fen)).toEqual([first[1], second[2], ...first, ...second]);
   });

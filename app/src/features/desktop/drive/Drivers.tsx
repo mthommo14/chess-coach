@@ -109,10 +109,10 @@ function useLoading(board: Board) {
 
 /** At the two positions on the table first, and then at what is around each. */
 function useLooking(board: Board, beside: Board | null) {
-  const { lines } = useAppearance();
+  const look = useAppearance();
   const { data: review } = useReview(board);
   const { data: other } = useReview(beside ?? board);
-  const looks = looksFor([{ board, review }, ...(beside ? [{ board: beside, review: other }] : [])], lines);
+  const looks = looksFor([{ board, review }, ...(beside ? [{ board: beside, review: other }] : [])], look);
   const asked = JSON.stringify(looks);
   useEffect(() => engine.look(JSON.parse(asked)), [asked]);
 

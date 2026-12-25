@@ -105,7 +105,7 @@ export function SetBoard({ size, orientation }: { readonly size: number; readonl
         </div>
         <span className="sr-only" role="status">{says}</span>
       </div>
-      <Edge cp={null} orientation={orientation} hidden numbers={false} />
+      <Edge orientation={orientation} />
       {/* Over everything, because it comes from the leaf as well. */}
       {drag
         ? createPortal(

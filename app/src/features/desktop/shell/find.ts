@@ -21,7 +21,7 @@ export type Goal =
   /** At once, at the player's own level and without a clock. */
   | { readonly do: 'against'; readonly color: Color }
   | { readonly do: 'theme'; readonly theme: Scheme }
-  | { readonly do: 'sounds'; readonly on: boolean }
+  | { readonly do: 'sounds' | 'engine'; readonly on: boolean }
   | { readonly do: 'practise'; readonly theme: string }
   | { readonly do: 'visit'; readonly view: LibraryView }
   | { readonly do: 'thread'; readonly id: string }
@@ -74,6 +74,7 @@ export interface Known {
   readonly fetches: boolean;
   readonly dark: boolean;
   readonly sounds: boolean;
+  readonly engine: boolean;
   /** The board on show has a game that can be copied. */
   readonly game: boolean;
   /** Nobody has a keyboard here. */
@@ -129,7 +130,7 @@ const against = (color: Color, name: string): Command => ({
   goal: { do: 'against', color },
 });
 
-function commandsFor({ fetches, dark, sounds, game, touch = false }: Known): readonly Command[] {
+function commandsFor({ fetches, dark, sounds, engine, game, touch = false }: Known): readonly Command[] {
   const now = (on: boolean) => (on ? 'It is on now' : undefined);
   return [
     { title: 'New thread', icon: 'plus', names: ['new chat', 'new board', 'new conversation'], hotkey: 'Alt N', goal: { do: 'new' } },
@@ -138,6 +139,7 @@ function commandsFor({ fetches, dark, sounds, game, touch = false }: Known): rea
     against('black', 'Black'),
     { title: 'Play a person here', icon: 'users', names: ['play friend', 'friend', 'two players', 'game for two', 'person'], detail: 'Two of you at one board', goal: { do: 'two' } },
     { title: 'Turn the board', icon: 'arrow-down-up', names: ['flip', 'flip board', 'rotate board', 'other side'], hotkey: 'F', goal: { do: 'turn' } },
+    { title: engine ? 'Turn the engine off' : 'Turn the engine on', icon: 'contrast', names: ['engine', 'evaluation', 'eval bar', 'chances', 'win chance', 'analysis'], detail: 'Each side\'s chance to win, beside the board', hotkey: 'V', goal: { do: 'engine', on: !engine } },
     { title: 'Set up a position', icon: 'board', names: ['board editor', 'edit position', 'place pieces', 'empty board'], goal: { do: 'setup' } },
     { title: 'Paste a game or a position', icon: 'clipboard-paste', names: ['pgn', 'fen', 'import', 'add game', 'upload'], goal: { do: 'paste' } },
     ...(fetches ? [{ title: 'Look for new games', icon: 'refresh-cw', names: ['refresh', 'fetch', 'sync', 'update games', 'chess.com', 'lichess'], goal: { do: 'refresh' } } as const] : []),

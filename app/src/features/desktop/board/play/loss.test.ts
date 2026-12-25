@@ -66,7 +66,7 @@ describe('Stockfish has the last word', () => {
   const state = (was: number | null, is: number | null, depth = 14): EngineState => ({
     status: 'ready',
     found: new Map(
-      Object.entries({ before: was, now: is }).flatMap(([fen, cp]) => (cp === null ? [] : [[`1 ${fen}`, { fen, depth, finished: 0, lines: [{ cp, moves: [] }] }] as const])),
+      Object.entries({ before: was, now: is }).flatMap(([fen, cp]) => (cp === null ? [] : [[`1 ${fen}`, { fen, cp, depth, finished: 0, lines: [{ cp, moves: [] }] }] as const])),
     ),
   });
 

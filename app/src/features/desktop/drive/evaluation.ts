@@ -3,11 +3,12 @@
 import type { GameReview, Move } from '@/api/types';
 import { playUci } from '@/features/puzzle/puzzleMachine';
 
-import { analysisOf, FULL_DEPTH, REMEMBERED, STEP_DEPTH, type EngineState, type Look } from '../engine/engine';
+import type { Appearance } from '../appearance';
+import { analysisOf, FULL_DEPTH, REMEMBERED, scoreAt, STEP_DEPTH, type EngineState, type Look } from '../engine/engine';
 import { endingOf, isOver, shownFen, showStep } from '../store/line';
-import { turnOf, type Board } from '../store/model';
-import { isAgainst, isTwo, playEnding } from '../store/play';
-import { isMyAiGame } from '../store/subjects';
+import { START_FEN, turnOf, type Board } from '../store/model';
+import { isAgainst, isGame, isTwo, playEnding } from '../store/play';
+import { isLoading } from '../store/status';
 
 const MATED = 10_000;
 /** Enough for a line that is 36 high. */
@@ -21,13 +22,14 @@ export interface EvaluatedLine {
 
 export interface Evaluation {
   readonly fen: string;
-  /** White's evaluation; null until there is one. */
+  /** White's evaluation; null until there is one. A game begins level, whatever the first move is worth. */
   readonly cp: number | null;
   /** The best lines from here, the best first. */
   readonly lines: readonly EvaluatedLine[];
   /** How many moves deep Stockfish looked for them; null where nobody looked again. */
   readonly depth: number | null;
-  readonly status: 'thinking' | 'ready' | 'failed' | 'over';
+  /** `none` while the board waits for what it is for. */
+  readonly status: 'none' | 'thinking' | 'ready' | 'failed' | 'over';
 }
 
 /** How much of a line is ever read on screen. */
@@ -61,11 +63,21 @@ function finalScore(fen: string): number {
   return turnOf(fen) === 'white' ? -MATED : MATED;
 }
 
+/** The board has no position yet: what it is for is still to come. */
+const isEmpty = (board: Board): boolean => isLoading(board) && !board.show && !board.trial;
+
 export function evaluationOf(board: Board, engine: EngineState, review: GameReview | null, lines: number): Evaluation {
   const fen = shownFen(board);
+  if (isEmpty(board)) return { fen, cp: null, lines: [], depth: null, status: 'none' };
   if (isOver(fen)) return { fen, cp: finalScore(fen), lines: [], depth: null, status: 'over' };
-  const found = analysisOf(engine, fen, board.show ? 1 : lines);
-  const best = (found?.lines ?? []).map((line) => ({ cp: line.cp, moves: named(fen, line.moves) }));
+  const now = scoreOf(board, fen, engine, review, lines);
+  return fen === START_FEN ? { ...now, cp: 0 } : now;
+}
+
+function scoreOf(board: Board, fen: string, engine: EngineState, review: GameReview | null, lines: number): Evaluation {
+  // While it looks for more lines than before, the one it had is there.
+  const found = analysisOf(engine, fen, board.show ? 1 : lines) ?? analysisOf(engine, fen);
+  const best = (found?.lines ?? []).map((line, at) => ({ cp: at === 0 ? found!.cp : line.cp, moves: named(fen, line.moves) }));
   const depth = best.length > 0 ? found!.depth : null;
   const status = best.length > 0 ? 'ready' : engine.status === 'failed' ? 'failed' : 'thinking';
 
@@ -97,12 +109,12 @@ export const wasPlayed = (board: Board): boolean => (isAgainst(board) || isTwo(b
 
 /** White's score after every move, as far as the engine here has come. The end of a game needs none. */
 export const scoresOf = ({ line }: Board, engine: EngineState, lines: number): (number | null)[] =>
-  line.moves.map(({ fen }) => (analysisOf(engine, fen, lines) ?? analysisOf(engine, fen))?.lines[0]?.cp ?? (isOver(fen) ? finalScore(fen) : null));
+  line.moves.map(({ fen }) => scoreAt(engine, fen, lines) ?? (isOver(fen) ? finalScore(fen) : null));
 
 /** What has no numbers from the server gets its graph from the engine here, from the start on: a game between AIs that goes on, and one that was just played. */
 function coursePositions(board: Board, most: number): Look[] {
   const { subject, line, trial } = board;
-  const live = subject.kind === 'ai' && subject.status !== null && subject.status !== 'done' && !isMyAiGame(board);
+  const live = subject.kind === 'ai' && subject.status !== null && subject.status !== 'done';
   if (trial || !(live || wasPlayed(board))) return [];
   return line.moves.slice(0, most).filter((move) => !isOver(move.fen)).map((move) => ({ fen: move.fen, lines: 1, depth: COURSE_DEPTH }));
 }
@@ -122,10 +134,14 @@ interface Wanted {
   readonly ended?: boolean;
 }
 
-function wantedOn({ board, review }: OnTable, lines: number, most: number): Wanted {
+/** What the player wants of Stockfish. While they have it turned off, it still warns of a piece that a game would lose. */
+type Wish = Pick<Appearance, 'engine' | 'lines'>;
+
+function wantedOn({ board, review }: OnTable, { engine, lines }: Wish, most: number): Wanted {
   const fen = shownFen(board);
   const { line } = board;
   if (board.show) {
+    if (!engine) return { here: [], around: [] };
     const { show } = board;
     const ahead = [show.start, ...show.steps.map((step) => step.fen)];
     const known = [show.startCp, ...show.steps.map((step) => step.cp)];
@@ -135,7 +151,7 @@ function wantedOn({ board, review }: OnTable, lines: number, most: number): Want
     return { here: looks.slice(0, 1), around: looks.slice(1) };
   }
   const around = coursePositions(board, most);
-  if (isOver(fen)) return { here: [], around };
+  if (isOver(fen) || isEmpty(board) || !(engine || (isGame(board) && isAgainst(board)))) return { here: [], around };
   const stored = storedFor(board, review);
   if (stored && stored.line.length > 0 && lines === 1) return { here: [], around: [] };
   return { here: [{ fen, lines, depth: FULL_DEPTH }], around, ended: wasPlayed(board) && line.cursor === line.moves.length };
@@ -158,8 +174,8 @@ function dealt(wanted: readonly number[], places: number): readonly number[] {
  * The positions the engine has to look at for the boards on the table, the one that is meant first, and `most` of them at
  * the most. The position on each board has its place before anything around it gets one.
  */
-export function looksFor(table: readonly OnTable[], lines: number, most = ASKED): Look[] {
-  const wanted = table.map((one) => wantedOn(one, lines, most));
+export function looksFor(table: readonly OnTable[], wish: Wish, most = ASKED): Look[] {
+  const wanted = table.map((one) => wantedOn(one, wish, most));
   const places = dealt(wanted.map(({ here, around }) => here.length + around.length), most);
   const looks = wanted.map(({ here, around, ended }, at) => {
     const first = here.slice(0, places[at]);

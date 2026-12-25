@@ -19,6 +19,8 @@ export type KeyAct =
   | 'type'
   | 'write'
   | 'turn'
+  /** The engine, on and off. */
+  | 'engine'
   | 'leave'
   | 'undo'
   | 'blur'
@@ -73,6 +75,7 @@ const PLAIN: Readonly<Record<string, KeyAct>> = {
   '?': 'keys',
   a: 'type',
   f: 'turn',
+  v: 'engine',
   t: 'talk',
   m: 'score',
   s: 'home',

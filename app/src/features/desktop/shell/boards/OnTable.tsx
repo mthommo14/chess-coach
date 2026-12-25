@@ -50,7 +50,7 @@ export function OnTable({ at, id, meant, two, plan, worn, away, under = false, k
       <div className="still" inert={under}>
         <OnBoard value={two ? id : null}>
           <ErrorBoundary key={id}>
-            <Stage size={plan.size} names={plan.names} name={name} />
+            <Stage size={plan.size} names={plan.names} bar={plan.bar} name={name} />
           </ErrorBoundary>
         </OnBoard>
       </div>
