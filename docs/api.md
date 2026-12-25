@@ -4,7 +4,7 @@ This is the interface between the backend (`engine/`) and the app (`app/`), on t
 Both sides are built against this file.
 If either side needs a change, change this file in the same commit and say so in the report: the other side depends on it.
 
-[`shared.json`](shared.json), beside this file, lists what both sides must name alike: the pages of the library with their names and the windows that a button of the coach can open, every tool of the coach with its label, the ten steps of Stockfish, and the four numbers that a beginner's step plays by.
+[`shared.json`](shared.json), beside this file, lists what both sides must name alike: the pages of the library with their names and what else a button of the coach can open (`windows`), every tool of the coach with its label, the ten steps of Stockfish, and the four numbers that a beginner's step plays by.
 Neither side reads it when it runs.
 A test on each side holds its own values against it (`engine/tests/test_about_the_app.py`, and `coach/messages.test.ts`, `served.test.ts` and `shell/places.test.ts` under `app/src/features/desktop/`), so a change to one of them changes the list and the other side in the same commit.
 
@@ -110,7 +110,7 @@ It is always in the field `board`, and `null` when there is none.
 
 - `last_move` is the move that led to `fen`, so it has been played there already, and it can be `null`.
 - `orientation` is the side it is seen from: the player's own, and White's where they have none.
-- `GET /api/chats`, `GameSummary`, `LessonSummary`, `WalkSummary`, the list of AI games and `mistakes` in `GET /api/progress` have one.
+- `GET /api/chats`, `GameSummary`, `LessonSummary`, `WalkSummary`, `NoteSummary`, the list of AI games, and `mistakes` and `beginnings` in `GET /api/progress` have one.
 
 ### Player
 
@@ -356,6 +356,7 @@ A brilliant move from one of the player's own games: one that they played, or on
   "rationale": "Your biggest cluster is missed forks in the middlegame, so this set mixes 4 from your own games with 6 library puzzles at your level.",
   "created_at": "2026-12-20T03:15:00Z",
   "count": 10,
+  "mine": 4,
   "attempted": 3,
   "solved_first_try": 2,
   "first_fen": "3r2k1/rb3p2/p3p1p1/1p2P2q/1P4N1/P2B1P1Q/7P/3R1K2 w - - 1 35",
@@ -365,6 +366,7 @@ A brilliant move from one of the player's own games: one that they played, or on
 ```
 
 - `endless` is `true` for practice that gets its next puzzle from `POST /api/puzzle-sets/{id}/more`; `count` is then how many there have been so far.
+- `mine` is how many of the set's puzzles come from the player's own games.
 - `attempted` is how many of the set's puzzles have at least one recorded attempt in the set, so it never exceeds `count`.
 - `first_fen` and `orientation` are those of the set's first puzzle, for a small board beside it, and `null` for a set without puzzles.
 - `solved_first_try` is how many of the set's puzzles were solved first try on their first recorded attempt in the set.
@@ -476,12 +478,13 @@ Answers the player can press instead of typing them.
 
 - `prompt` is the question, or `null` when the coach's words ask it already.
 - There are 1 to 5 options.
-  `label` is at most 40 characters and goes on the button.
+  `label` goes on the button.
+  One of the coach's is at most 40 characters; "Next step: " with the title of a step, which the server puts under a lesson, can be longer.
 - Pressing one sends its `message` with `POST /api/chat`, exactly as if the player had typed it, and it stands in the conversation as theirs.
 - `do` is `null` or what the server does for it.
   The app does not read it or send it back: the server looks the message up in its own record of the conversation, or in the lesson or puzzle on the board, and then answers at once, without the model.
 - `open` is only there when the answer is a place of the app, and then pressing it goes there and sends nothing: "Add your account" opens the player's own page.
-  It is one of the pages `you`, `games`, `puzzles`, `lessons`, `ai`, `encyclopedia` and `progress`, or a window: `new_game`, `game_for_two` (a new game with two people here and the position on the board chosen) or `set_up`.
+  It is one of the pages `you`, `play`, `games`, `puzzles`, `lessons`, `ai`, `encyclopedia` and `progress`, or something on the page of Play: `new_game`, `game_for_two` (a new game with two people here chosen, from the position on the board when it was set up) or `set_up`.
   The words and the buttons stay, because the player may come back to them.
 - Choices belong to the newest words of the coach.
   Once the player has said or pressed something, the app takes the buttons away and leaves the words.
@@ -949,6 +952,7 @@ Returns `200`:
   "claude": "ready",
   "hosted": false,
   "signed_in": true,
+  "session_ends": null,
   "players": [
     { "id": "main", "site": "chess.com", "username": "example_player", "name": "Alex",
       "time_zone": "Australia/Perth", "time_class": "rapid", "added_here": false },
@@ -973,11 +977,14 @@ When an API key pays for Claude, that one question counts towards the day's limi
 This endpoint needs no auth so the dev script can poll it.
 `hosted` is `true` on the hosted copy, where the app hides what cannot be done there: fetching and analysing games, adding and removing players, and changing a name.
 `signed_in` is always `true` when `hosted` is `false`.
-On the hosted copy it says whether this browser has a session, and until it does `counts` is `null` and `players` is empty.
+On the hosted copy it says whether this browser has a session, and until it does `players` is empty.
+`session_ends` is when that session runs out by itself, and `null` without one.
+The app keeps that date, so that it can open with what the browser has before this has answered.
 `players` lists each [`Player`](#player) who is here, the usual player first and then in the order they came; the app offers a switch when there is more than one.
 It is empty when nobody has been set up yet, and then the app shows its first visit.
 `time_zone` is the IANA name of the zone their days and times are shown in.
-`counts` is about the usual player.
+`counts` is about the usual player, and `null` unless it was asked for with `?counts=true` by a browser that is signed in.
+Counting takes longer than everything else here together, and a first visit waits for this answer.
 
 ### POST /api/sign-in/code
 
@@ -1355,7 +1362,7 @@ Query: `limit` (1 to 100, default 50) and `before`, the `next` of the answer bef
 - `used_at` is when the last question was asked.
   A new name or colour does not change it.
 - A conversation is in the list from the moment its first `POST /api/chat` answers `200`.
-  A board that nobody has asked about is known only to the browser it is open in.
+  A thread of the web app that nothing was asked in is only in `GET /api/threads`.
 
 ### PATCH /api/chat/{session_id}
 
@@ -1394,6 +1401,65 @@ Stops the running turn for that session.
 Returns `200 { "ok": true }` whether or not a turn was running.
 The open stream then ends with `done`, with no `error` event.
 A tool call that the interrupt cut off ends with `tool_end` `{ "ok": false, "summary": "Stopped" }`, and the app shows it as stopped rather than failed.
+
+### GET /api/threads
+
+The threads of the web app with their boards, so that a player finds the same ones on every device.
+A browser keeps its own and never waits for these.
+The words of a conversation are not in them: `GET /api/chat/{session_id}` has those.
+
+Query: `since` (default 0), the `rev` of the newest change that the browser has.
+
+```json
+{
+  "threads": [
+    { "id": "t_mz1k3f_1_x7c2q", "rev": 41, "age": 86400000, "thread": { "name": "My Alien Gambit", "color": "teal", "boards": [] } },
+    { "id": "t_mz1k9a_4_p0d8w", "rev": 42, "age": 1500, "thread": null }
+  ],
+  "rev": 42,
+  "more": false
+}
+```
+
+- Every change of any thread has the next number, `rev`, and a thread has that of its last one.
+  The answer has the threads whose number is higher than `since`, the lowest first.
+- `age` is how many milliseconds ago the player changed it.
+  It is no time of day, because the clocks of two devices are not the same.
+- `thread` is what the app sent, and the server does not read it.
+  The app checks it like everything else that comes out of storage.
+  It is `null` for a thread that is deleted.
+  Those are in the answer with `since` 0 as well: a browser can have sent a thread before it heard of any number, and a browser that never had the thread leaves it.
+- The `rev` beside the list is that of the newest change of all.
+  When it is lower than what the browser has, the server has lost its threads, and the browser sends its own again.
+- An answer holds about a million characters.
+  With `more` there are others, and `since` with the `rev` of the last thread in the list gives them.
+
+### PUT /api/threads/{id}
+
+Keeps a thread as it is on this device now.
+`id` is the app's own, of letters, digits, `-` and `_`, at most 80.
+
+```json
+{ "rev": 41, "age": 1200, "thread": { "name": "My Alien Gambit", "color": "teal", "boards": [] } }
+```
+
+- `rev` is that of the change this device knew when the player changed the thread, and 0 for a thread that was never sent.
+- It is kept when that is still the thread's last change, and also when the server has no such thread.
+  Then the answer is `{ "rev": 43, "theirs": null }`, with the number of this change.
+- When somebody else has changed or deleted it since, nothing is kept, and `theirs` is the thread as `GET /api/threads` has it.
+  The app puts the two together and sends that, or takes the thread away when it is deleted.
+- An answer with a `rev` that is no higher than the one that was sent comes only from a server that has lost its threads and has been filled again by another device.
+  The browser then sends all of its own again, and asks for all that are there.
+- A deleted thread comes back when `rev` is that of its deletion, which is what Undo does.
+- `400` with `bad_request` when the thread has more than 256,000 characters, or when it would be one more than the 1,000 that a player can have.
+  The app then keeps it in the browser only.
+
+### DELETE /api/threads/{id}
+
+Deletes a thread for every device, with everything in it.
+What stays is its id and that it is deleted.
+Returns `{ "rev": 44 }`, also when it is deleted already, or `404` with `not_found` when there never was one.
+Its conversation is deleted by `DELETE /api/chat/{session_id}`.
 
 ### POST /api/walks
 
@@ -1674,8 +1740,9 @@ What a game can be started with.
 
 ### GET /api/ai-games
 
-Returns `{ "games": [AiGame, ...], "running": "aigame_01JFZ3M0XK" }`, newest first, each without `moves` and `pgn`, and with three more fields.
+Returns `{ "games": [AiGame, ...], "running": "aigame_01JFZ3M0XK" }`, newest first, each without `moves` and `pgn`, and with four more fields.
 `plies` is how many moves were made, `board` is the `Picture` of the last position, and `turning_move` is the name of the move at `turning_ply`, such as `34.g3`, or `null` when that is `null`.
+`graph` is how it went, `{ "win": [52, 49, ...], "turned": 67 }`: White's chance to win after every move, 0 to 100, and the `turning_ply`; it is `null` until the game is `done`.
 `running` is the id of the one that is `playing`, or `null`.
 
 ### POST /api/ai-games
@@ -1724,8 +1791,11 @@ Returns the `AiGame` with the other side thinking.
 
 ### GET /api/games
 
-Query: `outcome` (`won`, `lost`, `drew`), `time_class` (`rapid`, `blitz`, `bullet`, `daily` or `all`, default the player's own), `q`, `yours` (default `true`), `limit` (1 to 100, default 20) and `offset`.
-Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_game": "...", "waiting": 2, "fetched_at": "..." }`, newest first.
+Query: `outcome` (`won`, `lost`, `drew`), `time_class` (`rapid`, `blitz`, `bullet`, `daily` or `all`, default the player's own), `q`, `yours` (default `true`), `analysed` (`true` or `false`, default both), `sort` (`played`, `opponent`, `opening` or `accuracy`, default `played`), `order` (`asc` or `desc`, default `desc`), `limit` (1 to 100, default 20) and `offset`.
+Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_game": "...", "waiting": 2, "fetched_at": "..." }`, newest first unless `sort` and `order` say otherwise.
+Games that have nothing to sort by, such as the accuracy of one that is not analysed, are at the end in both orders, and those that are equal are newest first.
+Each game here has one field more than a `GameSummary`: `graph` is how it went, `{ "win": [50, 53, ...], "turned": 25 }`, with the player's chance to win after every move, 0 to 100, and the move that turned it or `null`.
+It is `null` for a game that is not analysed.
 `q` is what somebody types to find a game, up to 100 characters, such as `sicilian lost december`.
 
 - It looks through every game that is here, analysed or not, and with `q` the default of `time_class` is `all`.
@@ -2089,6 +2159,21 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
     "change": "unclear",
     "says": "Your last 20 games were 2.6 points more accurate than the 20 before. That is within what chance does."
   },
+  "games": [
+    { "id": "143211223344", "ended_at": "2026-12-19T10:00:00Z", "accuracy": 74.0, "outcome": "won" }
+  ],
+  "beginnings": [
+    { "color": "white", "moves": "1.e4 e5 2.Nf3", "name": "King's Knight Opening", "games": 120,
+      "won": 60, "drew": 6, "lost": 54, "board": Picture }
+  ],
+  "lost_in": {
+    "games": 6,
+    "parts": [
+      { "phase": "opening", "games": 1, "newest": { "game_id": "143211223344", "ply": 13 } },
+      { "phase": "middlegame", "games": 5, "newest": { "game_id": "143211223355", "ply": 41 } },
+      { "phase": "endgame", "games": 0, "newest": null }
+    ]
+  },
   "puzzles": {
     "tried": 64,
     "first_try": 38,
@@ -2112,6 +2197,10 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
   `affected` is how many of the games have the mistake named in `trend`.
   `change` is `better`, `worse` or `unclear`, from the accuracy of the last two groups, and `null` with fewer than two.
   It is `better` or `worse` only when the difference is more than chance would explain nineteen times in twenty; `says` puts it in one or two sentences, and the app claims no more than that.
+- `games` are the analysed games one by one, oldest first, at most the newest 400.
+- `beginnings` are the first moves the player meets most, at most four with White and then four with Black, two moves for their games as Black and three as White, each with at least ten games.
+  They count every game of the `time_class`, analysed or not, and `name` is `null` where the opening book has none.
+- `lost_in` says in which part of the game the analysed games that were lost were decided, by the move that turned them, and `newest` is that move in the newest of them.
 - `puzzles` counts each puzzle once, by its first attempt; skipped ones are left out.
   `rate` is `null` below `enough` puzzles, for all of them and for each theme, and the app then shows the count alone.
   `themes` has the ones tried most, at most 12, and leaves out those that only say how long a puzzle is, how much the answer wins or where it comes from.
@@ -2288,7 +2377,8 @@ A `NoteSummary` is one note without its text:
   "title": "Winning rook endgames: the Lucena position",
   "about": "With your pawn on the seventh rank, your king in front of it and the enemy king cut off, you win by building a bridge.",
   "level": "club",
-  "has_board": true
+  "has_board": true,
+  "board": Picture
 }
 ```
 
@@ -2296,6 +2386,9 @@ A `NoteSummary` is one note without its text:
 - `about` is the note's first sentence.
 - `level` says who the note is mostly for: `beginner` (first games), `improver` (about 800 to 1200), `club` (about 1200 to 1800), `expert` (above that) or `everyone`.
 - `has_board` says whether the note has something to show on a board, and so whether `POST /api/walks` can teach it.
+- `board` is the position that stands for the note in a list, or `null` without one.
+  For an opening, and for a board that begins as every game does, it is where the moves of the first board lead, because those all begin alike.
+  For any other note it is where the first board starts, which gives no answer away.
 - The notes are the same for every player.
 
 #### The first lessons

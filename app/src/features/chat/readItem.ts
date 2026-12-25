@@ -47,7 +47,7 @@ export function readItem(value: unknown): TranscriptItem | null {
     case 'notice':
       return isText(item.text) ? item : null;
     case 'user':
-      return isText(item.text) ? { ...item, board: orNone(item.board, isBoardState), about: orNone(item.about, isText), answer: orNone(item.answer, isAnswer) } : null;
+      return isText(item.text) ? { ...item, board: orNone(item.board, isBoardState), at: orNone(item.at, isText), about: orNone(item.about, isText), answer: orNone(item.answer, isAnswer) } : null;
     case 'assistant':
       return readAnswer(item);
     default:

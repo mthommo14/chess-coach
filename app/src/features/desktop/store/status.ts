@@ -1,14 +1,14 @@
 // What is said beside the board: who has the pieces, whose turn it is, and what the coach is asked about. Pure.
 import type { AiGame, Color, GameReview } from '@/api/types';
 import { checkSquare } from '@/features/board/pieces';
-import type { PuzzleState } from '@/features/puzzle/puzzleMachine';
+import { isFinished, type PuzzleState } from '@/features/puzzle/puzzleMachine';
 
 import { endingWords, pauseWords, wonBy } from '../aiModel';
 import { riskTitle } from '../board/play/risk';
 import { drillTurn } from '../drill';
-import { isAsked, isLeading } from './layers';
+import { isAsked, isLeading, pointOf } from './layers';
 import { endingOf, fenAt, moveName, nameAt, showName, shownFen, shownLine } from './line';
-import { colorName, other, START_FEN, turnOf, type AiSubject, type Board, type LibraryView } from './model';
+import { colorName, other, START_FEN, turnOf, type AiSubject, type Board, type LibraryView, type Show } from './model';
 import { AGAINST, isAgainst, isGame, isTwo, opponentStep, owesMove, playEnding, playFen, winnerOf } from './play';
 import { drillOf, isMyAiGame, isMyAiMove, isUnsolved, missOf } from './subjects';
 import { phaseOf, walkQuestion } from './walk';
@@ -25,7 +25,7 @@ export function controllerOf(board: Board): Controller {
   return phase === 'asking' || phase === 'looking' ? 'both' : 'you';
 }
 
-/** A fact at the right of the strip. `since` when it is something that takes time. */
+/** A fact in the place of the engine. `since` when it is something that takes time. */
 export interface Fact {
   readonly says: string;
   readonly since: string | null;
@@ -80,23 +80,38 @@ const WINS = /^(crushing|advantage|mate)/;
 const fact = (says: string, since: string | null = null): Fact => ({ says, since });
 const toMove = (fen: string) => `${colorName(turnOf(fen))} to move`;
 
-const NO_ENGINE = fact('No engine until you have solved it');
+const NO_ENGINE = fact('Evaluation hidden until you solve it');
 
 /** A set that says in its title what there is to find. */
 const MATE_IN_ONE = /\b(?:check)?mate in (?:one|1)\b/i;
 
-function aboutPuzzle({ puzzle, phase, revealed }: PuzzleState, missed: boolean, set: string): Pick<Strip, 'left' | 'right'> {
+const MISSED = 'Not that one. Your move';
+/** One move of the answer was found, and there are more. */
+const FOUND = 'Right. Your move';
+
+/** What there is to find in a puzzle, in words that fit at the head of the sheet of a phone 360 wide. */
+function asksFor({ kind, acceptable, themes, orientation }: PuzzleState['puzzle'], set: string): string {
+  const side = colorName(orientation);
+  if (kind === 'safe_move' && acceptable.length > 1) return `${side} has ${acceptable.length} good moves`;
+  if (MATE_IN_ONE.test(set) && themes.includes('mateIn1')) return `${side} mates in one move`;
+  return themes.some((theme) => WINS.test(theme)) ? `${side} to play and win` : `${side} to play`;
+}
+
+/** What is said beside the board from try to try, until the puzzle is over. */
+export function saidInPuzzle({ subject }: Board): readonly string[] {
+  const { puzzle = null, set } = (subject.kind === 'puzzles' && subject.session) || {};
+  return puzzle && set && !isFinished(puzzle) ? [asksFor(puzzle.puzzle, set.title), MISSED, FOUND] : [];
+}
+
+function aboutPuzzle({ puzzle, phase, ply, revealed }: PuzzleState, missed: boolean, set: string): Pick<Strip, 'left' | 'right'> {
   if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
     const { game, rating } = puzzle;
     const from = game ? fact(`Your game against ${game.opponent}, move ${game.move_no}`) : rating ? fact(`Puzzle rating ${rating}, from a real game`) : null;
     return { left: phase === 'solved' ? (puzzle.themes.some((theme) => theme.startsWith('mate')) ? 'Checkmate' : 'Solved') : 'The answer', right: from };
   }
   const right = revealed ? 'engine' : NO_ENGINE;
-  const side = colorName(puzzle.orientation);
-  if (missed) return { left: 'Not that one. Your move', right };
-  if (puzzle.kind === 'safe_move' && puzzle.acceptable.length > 1) return { left: `${side} to play. ${puzzle.acceptable.length} moves are good here.`, right };
-  if (MATE_IN_ONE.test(set) && puzzle.themes.includes('mateIn1')) return { left: `${side} to play. Checkmate in one move`, right };
-  return { left: puzzle.themes.some((theme) => WINS.test(theme)) ? `${side} to play and win` : `${side} to play`, right };
+  if (phase === 'revealing') return { left: 'The answer', right };
+  return { left: missed ? MISSED : ply > 0 ? FOUND : asksFor(puzzle, set), right };
 }
 
 const HIDDEN = fact('Evaluation hidden while you play');
@@ -151,20 +166,31 @@ function aboutPlay(board: Board, down: boolean): Pick<Strip, 'side' | 'left' | '
   if (isTwo(board)) return { side: turnOf(shownFen(board)), left: `${toMove(shownFen(board))}${checked ? ', and in check' : ''}`, right: null };
   if (isGame(board) && checked && !owesMove(board)) return { side: null, left: 'You are in check. Your move', right: down ? NO_STOCKFISH : HIDDEN };
   const theirs = other(board.side);
-  if (isGame(board)) return { side: theirs, left: opponentName(board), right: down ? NO_STOCKFISH : owesMove(board) ? fact('thinking') : HIDDEN };
+  // The bar says who thinks. Here it would come and go with every move.
+  if (isGame(board)) return { side: theirs, left: opponentName(board), right: down ? NO_STOCKFISH : HIDDEN };
   return { side: turnOf(shownFen(board)), left: toMove(shownFen(board)), right: 'engine' };
 }
 
-/** The line over the board: what is going on there at the left, and the engine or a fact at the right. */
+export const SHOWING = 'The coach is showing you';
+
+/** A line of the coach. It says that it stands still, or somebody waits for the next move of it. */
+function showing(show: Show): string {
+  const { at, steps, playing } = show;
+  if (playing || steps.length === 0) return SHOWING;
+  if (at === steps.length) return 'That is the whole line';
+  return at === pointOf(show) ? 'Here is the point. Play on?' : 'Go on when you like.';
+}
+
+/** What is going on on the board: `left` for the words of the pill, and `right`, the engine or a fact, for Stockfish's place on the scoresheet. */
 export function stripOf(board: Board, { review = null, ai = null, gone = false, failed = null, down = false, left = false }: { readonly review?: GameReview | null; readonly ai?: AiGame | null; readonly gone?: boolean; /** Why what it is for is not here (`failedOf`). */ readonly failed?: string | null; /** The browser's Stockfish did not start. */ readonly down?: boolean; /** Seen from a page, and not in its thread. */ readonly left?: boolean } = {}): Strip {
   const who = controllerOf(board);
   const { subject, trial, line } = board;
   const fen = shownFen(board);
   const strip = (left: string, right: Strip['right'] = isUnsolved(board) ? NO_ENGINE : 'engine', side: Color | null = null): Strip => ({ who, side, left, right });
 
-  if (board.show) return strip('The coach is showing you');
+  if (board.show) return strip(showing(board.show));
   if (trial) {
-    if (isLeading(trial)) return strip('The coach is showing you', null);
+    if (isLeading(trial)) return strip(SHOWING, null);
     return trial.find && isAsked(trial) ? strip(`Your move. ${trial.find.prompt ?? ''}`.trim(), null) : strip('Just trying. Nothing here counts.');
   }
   if (gone) return { who: 'you', side: null, left: GONE[subject.kind as keyof typeof GONE], right: null };
@@ -175,7 +201,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
     case 'play':
       return { who, ...aboutPlay(board, down) };
     case 'game':
-      if (board.retry !== null) return strip(`Your move again, in place of ${nameAt(line, board.retry)}`, null);
+      if (board.retry !== null) return strip(`Your move again. The game went ${nameAt(line, board.retry)}`, null);
       return strip(subject.players ?? review?.opponent ?? subject.opponent ?? 'Your game');
     case 'puzzles': {
       const { session, waits } = subject;
@@ -196,7 +222,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
       if (left && ['paused', 'waiting', 'answered'].includes(phaseOf(board)!)) return strip('Where you stopped');
       switch (phaseOf(board)) {
         case 'showing':
-          return strip('The coach is showing you');
+          return strip(SHOWING);
         case 'asking':
           return strip(`Your move. ${walkQuestion(board)}`.trim(), null);
         case 'looking':
@@ -211,7 +237,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
     case 'ai':
       return { who, ...aboutAiGame(board, subject, ai?.id === subject.id ? ai : null) };
     case 'note': {
-      if (subject.answer) return strip(subject.tries > 0 ? 'Not that one. Your move' : 'Your move', null, turnOf(fen));
+      if (subject.answer) return strip(subject.tries > 0 ? MISSED : 'Your move', null, turnOf(fen));
       const ending = endingOf(line);
       const right = subject.verdict ? fact(subject.verdict) : 'engine';
       if (ending) return strip(ENDINGS[ending], subject.verdict === ENDINGS[ending] ? null : right);
@@ -227,7 +253,8 @@ export function wayBack(board: Board): string | null {
   if (!board.show && !board.trial && board.retry === null) return null;
   // On a page of the library it stands where it is meant to stand.
   if (board.caption && !board.show && !board.trial) return null;
-  return board.subject.kind === 'play' && !isGame(board) ? 'Back to the position' : WAY_BACK[board.subject.kind];
+  const { subject } = board;
+  return subject.kind === 'play' && !isGame(board) && subject.pasted === null ? 'Back to the position' : WAY_BACK[subject.kind];
 }
 
 /** The position a message is about, in a few words. */
@@ -257,6 +284,16 @@ export function contextOf(board: Board): string {
       return subject.label && subject.label !== AGAINST ? `${subject.label}, ${place}` : place;
     }
   }
+}
+
+/** What the coach does with a question before it looks anything up: it reads the question and what that was asked about (`contextOf`). */
+export function lookingAt(about: string | null): string {
+  if (!about || about === 'Starting position') return 'Reading your question';
+  if (about.startsWith('Trying ')) return 'Looking at what you tried';
+  if (about.startsWith('Before ')) return `Looking at the position before ${about.slice(7)}`;
+  const [puzzle] = /^Puzzle \d+/.exec(about) ?? [];
+  if (puzzle) return `Looking at ${puzzle.toLowerCase()}`;
+  return about === 'Shown by the coach' || /^(?:White|Black) to move$/.test(about) ? 'Looking at the position' : `Looking at ${about.replace(/^The /, 'the ')}`;
 }
 
 /** Whether there is a move for the player to find, outside a puzzle: in place of a mistake, or one the coach asked for. */

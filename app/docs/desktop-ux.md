@@ -6,11 +6,122 @@ Where the code and this page disagree, one of them has a mistake.
 
 ## Five decisions
 
-1. **Three places that never move**: the threads on the left, the board in the middle, the sheet on the right.
-2. **The board is the coloured thing.** Each thread has a colour, and its board is made of it. Everything around the board is nearly grey.
+1. **One table, with the board on it.** The scoresheet and the coach's sheet lie beside the board, where the player wants them, and the board makes the best of the room that is left.
+2. **The board is the coloured thing.** Each thread has a wood, and its boards are made of it. Nothing around the board has a colour like it.
 3. **The coach is a conversation with one text box**, and that box is on every screen, the library included.
 4. **A move is a thing you can press**, wherever it is written, and it is written with little pieces as in a chess book.
-5. **Almost no lines**: the room and the sheet are two planes, and space does the rest.
+5. **No lines round things**: a thing is told from what it lies on by its colour and its shadow.
+
+## What lies on the table
+
+| Thing | What it is | Code |
+|---|---|---|
+| The board | With its front edge, which has the letters and, laid into it, who is better | `board/Stage.tsx`, `board/Edge.tsx` |
+| The scoresheet | The yellow copy: the two sides, the moves between them, Stockfish, and how the game went | `coach/Scoresheet.tsx` |
+| The coach's sheet | White paper: the talk and the text box | `coach/Coach.tsx` |
+| The rail | The boards of the thread and the threads used last, hanging from the far edge | `shell/Rail.tsx`, `shell/boards/` |
+| The pill | The one bar, under the board: the menu, the board's buttons with the move between them, and at its end the one thing to do next. The menu, the search and every page grow out of it | `shell/Pill.tsx`, `shell/fold/` |
+| The list | Every thread and the places of the library | `shell/Side.tsx` |
+| The leaf | A page of the library, over the two sheets | `shell/Leaf.tsx` |
+
+- The scoresheet and the coach's sheet are carried by their heads, to the other side of the board or over and under each other.
+  Everything else makes room while the sheet is still in the hand.
+- Their edges are pulled, with the pointer or with the arrow keys, and a double press gives the best size for the window again.
+  The edge stays under the hand and the board gives way by whole squares: whether the two sheets fit beside each other is said by the window, and never by a pull.
+  An edge that is pulled sends no other sheet away: it stops where a board would have less than 400, or where another sheet would have no place any more.
+- Without the scoresheet the two sides stand at the board, with what they took and their clocks: in a column beside it where there is room, so that the board stays as large as it was, and over and under it elsewhere.
+- One that is pushed over the edge of the window, pulled very narrow, or put away with its button leaves a tongue there, and a press on that brings it back, or a hand that pulls it in.
+  As long as a hand has it, it comes back with a hand that turns round.
+- For a set of puzzles the scoresheet has their list over the moves: the number, the rating, and a tick or a cross for how each went.
+  A press opens one again, and those after the one where the player is now cannot be opened yet.
+  Who has picked one of the set on the page of puzzles can open them all here too.
+  The moves of the puzzle stand right under the list, which does not move while one is solved.
+  For a lesson it has the parts, with how far along each is.
+  At its head is the name of the set or the lesson, on two lines where it is narrow, and for a game it says "Scoresheet".
+- How everything lies is kept in the browser (`shell/table/kept.ts`), and is the same for every thread.
+- What was put away stays away: nothing brings a sheet back but the player, or a press on "Ask".
+- Where there is no room for the list and both sheets beside a board of 400, the one that was opened last has its place, and what has none is only out of sight until there is room.
+
+`geometry.ts` works out one plan for everything, from the size of the window and what a hand has moved.
+Every thing registers itself with `ref={thing('talk')}` and is brought to its place by `shell/table/`, which alone writes a `transform`.
+Nothing else gives a thing on the table a place: another part asks for a change of the plan.
+While a hand pulls, the same plan is worked out for each frame without React, which hears of it when the hand lets go.
+The board is only stretched until then, and is drawn for its new size at the end (`data-pulls` in `stage.css`).
+
+## The boards that hang at the edge
+
+Only the front edge of a hanging board is seen, 27 high, with its name and a dot when something is to be seen or done there: a move of the player's, a new answer, a live game, or words that were not sent.
+The boards of the open thread hang first, and then the other threads, the one used last first, each with its other boards looking out from behind the one that comes forward.
+The one board of a thread has the name of the thread on its edge, and names of their own come with the second one.
+`shell/boards/edge.ts` works out where they hang, and `store/hanging.ts` what they are.
+
+- As many threads hang there as have room.
+  More boards of one thread than have room beside each other hang one over the other like tiles, and always leave room for two threads.
+  A thread that nothing has happened in leaves nothing there.
+- A board comes down 160 ms after a pointer rests on it, and from the second one on at once, with the position as it is now, the whole of a long name, what it is about and what waits.
+  What hangs under the pointer after a press was not looked for, and stays up until the pointer moves.
+- A press takes it to the table in 320 ms from where it is seen, and the board before it goes back to its own place under it (`shell/boards/forward.ts`).
+- A hand moves them along the edge, and so does Shift with an arrow key.
+  A thread stays where it was hung until it is used again (`Thread.hangs`).
+- A right press, or a finger that stays, opens the menu of a board or a thread.
+  A board of a page has no menu, so it comes down under a finger that stays and goes up again with it.
+  A middle press closes a board of the thread, and puts another thread away from the edge without deleting it: it is still among all the boards, and hangs there again when it is used.
+  Both can be undone.
+- The "+" after the last one is for something new, and a dot on "All boards" says that something waits which has no room at the edge.
+- On a phone two are in sight and a finger pulls the rest along, up to twelve threads.
+
+### All the boards, one step back
+
+B, "All boards" at the end of the edge, the menu, or two fingers that come together on the board: the board becomes smaller and goes to its place among all the boards of all threads.
+Two fingers have it between them on the way, and let go before it is clearly smaller it goes back to the table, as it does with Escape (`shell/boards/usePinch.ts`).
+Over all the boards, two that go apart bring forward the one between them.
+Those that hang at the edge come down from there, and all of them go back the same way.
+`shell/boards/all.ts` works out where each lies, and `shell/boards/AllBoards.tsx` draws them.
+
+- The open thread is at the head with its boards large, as long as the threads used last are in sight beside them and under them.
+  The others follow in the order they hang in, on the same columns, and the boards of a thread stay together.
+  One that was put away from the edge is here too, after those.
+- The name of a thread stands over its boards with what it is about under it, so that all names of a row are on one line.
+  A long name over one board takes that second line too.
+- The name of a board is on its lip.
+  The one board of a thread has none, and its lip is empty until something waits there.
+- A press brings a board forward from where it is seen, with its thread.
+- The arrow keys go from one to the next as they lie, Enter opens, F2 names, and Delete closes one of several boards and deletes a thread that has only this one.
+  A right press, and "..." on the lip, has all of that and "Put it beside".
+- Whoever types looks for something, wherever the keyboard is: the field is in the pill.
+  Threads are found by their name, by the names of their boards and by what they are about, the best first, and Enter opens the one with the ring.
+- Escape takes the words away first and then sits down at the table again, as the light button in the pill and the browser's Back do.
+- Only what is in sight is drawn, so 200 threads are as quick as eight.
+
+### Two boards beside each other
+
+- A board of the open thread that is pulled down off the edge lies beside the one on the table, at the side where it is let go.
+  The table makes room while it is still in the hand, and Escape or the way back up puts everything where it was.
+  What is let go after Escape opens nothing.
+  "Put it beside" in its menu does the same, and so does the coach with a second board that belongs to the first.
+- The two lie in the order in which they hang at the edge, the first at the left.
+  One that a hand lays at the other side hangs on that side from then on, and hanging one of them before the other lays them the other way round.
+- Both can be played on and gone through, and a move is answered on either.
+  The one that was touched last is meant: the pill stands under it, its name is the brighter one, and the scoresheet and the coach speak of it.
+  At the edge both have turned over what is left of them there, and the one that is meant is the lightest.
+  What plays by itself only goes on there, and laying a second board ends what plays on the first.
+  That one stays at the position that the words were about (`rest` in `store/layers.ts`), and a finished game goes to the move that a line beside it stands in place of (`facing` in `store/laid.ts`).
+- The name of a board is true (`boardNames` in `store/names.ts`).
+  One that speaks of a move is there only while the board shows that move; with another line on it the board has the name of that.
+  Where two would have the same name, the later one says the first move that is only on it: "Stockfish's 12.Qe2, 13.d4".
+- The coach lays no second board with what one of the thread has on it already.
+  That one is used again, and goes through the line once more (`laidAlready` in `store/laid.ts`).
+- The scoresheet lies under the two, as wide as they are together, and the coach's sheet has the full height at the side.
+  Its moves have as many columns as there is room for, and at the right of them stand the two sides, Stockfish and the graph.
+  At its head is the name of the board that is meant.
+  Where fewer than three rows of moves have room over the pill, as in a window of 1366 by 650, it lies where it lies with one board (`seat` in `geometry.ts`).
+  It takes nothing from the boards there, so it has no edge to pull, and pulled in by its tongue it keeps no width.
+  Taken by its head it can only go over the edge of the window, and keeps the side that it has beside one board.
+- From one board to two and back is one movement: the ground of the scoresheet is drawn from the one shape to the other, and what is written on it comes when that is nearly there (`isTurned` in `shell/table/way.ts`).
+- A third one takes the place of the one on its side, and another board of the thread lies there alone.
+  The two are there again when the player comes back to either (`pairOf` in `store/threads.ts`), also after the page was closed.
+- "Put it back" under each hangs it up again, and the other one has the table for itself.
+- A phone shows one board at a time and has no room for this.
 
 ## Threads and boards
 
@@ -25,8 +136,10 @@ A board is a base line and at most one layer over it.
 - An untouched thread leaves nothing behind, and deleting one offers Undo.
   A delete or an Undo that the server could not do is taken back, with the server's words about it.
   A conversation that the server no longer had is deleted with nothing to undo, and an Undo ends when the same thread is deleted again.
-- A page of the library opens in the sheet, and its own board stands in the middle.
-  A move made on it starts a thread with that board.
+- A page of the library is a leaf that lies over the two sheets, with its own board on it.
+  In a wide window its words get no wider than they read well, and its board has the rest.
+  A move made on that board starts a thread with it.
+  Each page is a leaf of its own, and one that is left stays on the table, without doing anything, for as long as it folds.
 
 `store/model.ts` has the shapes, and every change is a pure function in `store/`, with tests.
 
@@ -35,9 +148,27 @@ A board is a base line and at most one layer over it.
 - The server keeps the words of a conversation and what the player says about an answer, the place in a lesson, results and games.
 - The browser keeps the threads with their boards, drafts and what the app said by itself, for each player apart.
   What is read back is checked first (`store/persist.ts`), and anything that does not fit is left out.
+- The server keeps the threads as well, so that the player finds the same ones on every device (`drive/carry.ts`, `store/carry.ts`).
+  The browser comes first and never waits for it.
+  A change goes up two seconds after the last one, and at once when the page is left.
+  What another device has changed comes in when the page opens, comes back into sight or is online again, and when somebody moves the mouse after a minute without any sign of them.
+- Two devices that have both gone on with a thread are put together: each board, the order they hang in and each other thing is as on the device that changed it.
+  What both changed is as on the one that a hand changed last, so a page that nobody is at never wins.
+- Nothing changes under a hand: the thread on show takes the newer state when nobody has pressed anything for two seconds and nothing on it plays, runs down or is being written.
+  Something that plays by itself gives way when a hand on another device came after the one that began it.
+- A line that the coach is playing out is over in a moment, so the thread goes up after it, or in the middle of it when the page is left.
+  Another device shows it at its step and does not play it on.
+- What is being typed, a question that has not arrived and an answer that is on its way stay in the browser.
+- A deleted thread goes from every device, and Undo brings it back everywhere, with its conversation.
+  A device that has it on show says that it was deleted on another device, and offers Undo too.
+- A browser signs what it sends with a name that it made up for itself.
+  An answer of the server can be lost, and by that name it knows its own older state again when that comes back, and goes on from it.
+- What a thread can hold has a number, `FORMAT` in `store/persist.ts`, which goes up with every new thing.
+  A page that is still of an older version leaves a thread alone that a newer one has written, because it would send it back without what it does not know.
+- A thread in which nothing has happened is not sent, and neither is anything from a first visit before it has a player.
 - The list of threads has every conversation that the server keeps, up to 1,000.
 - All windows share the threads, and a board that another window changed never plays by itself.
-  Each board, and each other thing of a thread such as its name or its draft, is as in the window that changed it; what two windows both changed is as in the one that saved last (`withOwn` in `store/persist.ts`).
+  Each board, the order they hang in, and each other thing of a thread such as its name or its draft, is as in the window that changed it; what two windows both changed is as in the one that saved last (`withOwn` in `store/persist.ts`).
 - Every thread, every page of the library and what it has open is an entry in the browser's history with an address of its own, and so is each menu and window over the page.
   Back closes what lies over the page first, then goes to the place before, and leaves the app only from its first screen.
   An address holds a page's name or a thread's id, and nothing the player typed (`store/address.ts`, `shell/history.ts`).
@@ -54,13 +185,43 @@ A colour never says anything by itself: a thread always shows its title or a sma
 
 ## Whose move it is
 
-Shape says it, and the line over the board says it in words.
+Shape says it, and the pill says it in words, or at the head of its sheet a phone does (`shell/useSays.ts`).
+Where that head has no room for "White to move" it says "White" (`wholesOf` in `shell/pillWords.ts`).
 
 | Who has the pieces | Around the board |
 |---|---|
 | The player | Nothing |
 | Both: a move the coach asked for, a try in a lesson | Four corners |
-| The coach is showing | A whole frame |
+| The coach moves the pieces at this moment | A whole frame |
+
+The whole frame goes as soon as the coach has stopped or is done, and a board beside the one that is meant never has it.
+
+## How a move moves
+
+The times are in `styles/tokens.css`, and `board/track.ts` says whose move it was.
+
+| Who | How long the piece slides | Why |
+|---|---|---|
+| A hand that drags | 0, and 90 ms from where it was let go to the middle of the square | The piece is there already |
+| A hand that presses twice | 140 ms | It knows where the piece goes |
+| The player, along the moves | 120 ms, and 0 when steps follow within 150 ms | Enough to see which piece it was, and nothing while leafing |
+| Stockfish, the coach, a puzzle | 240 ms, starting gently | Where the piece came from has to be seen |
+
+- A change of more than two pieces, another position and a board that is turned are shown at once.
+- The knock sounds 40 ms before the piece stands, and no two are quite alike.
+  A phone that can shake answers the player's own moves, and the switch for sounds is the one for that too.
+- A mark comes when the piece stands, 120 ms after the move at the earliest, and the arrow of what punishes it 200 ms later.
+- A move that is not the answer goes to its square, stands there under a red cross, and comes back.
+  The next press ends that at once.
+- A puzzle that is solved has one moment of about half a second: an edge runs once round the square, a green mark appears, and two notes rise.
+  Nothing waits for it.
+- One move can be lined up while the other side thinks.
+  Its two squares are blue, and its piece stays where it is until the move is played.
+- The last move has the same yellow on every board.
+- The colour of an arrow says what it means on every board: green is a better move, red and dashed is a threat, blue says look here.
+- The board and its squares are whole pixels at every width, so nothing on it is soft at its edges.
+- The graph of a game stands the way the board does.
+  Pulling along it runs the game under the finger, with a tick at each mistake.
 
 ## Stockfish
 
@@ -69,20 +230,31 @@ It is the same build that analyses the games on the server.
 
 - One place owns it, with a row of askers: the opponent's move goes before the look at the position on the board.
 - A new position stops the search for the old one, and a result is only shown for the position it belongs to.
-- It rests while the page is hidden.
-- When it did not start, the line over the board says "Stockfish did not start" with "Try again" beside it, in a game against it too.
+- It rests while the page is hidden, and when it has been through all that the boards on the table ask for.
+  Two boards share what it remembers: the position on each has its place first, and what a short game does not need is for the long one (`looksFor` in `drive/evaluation.ts`).
+  A graph without room for its end leaves that empty until the server has gone through the game.
+- When it did not start, its place on the scoresheet says "Stockfish did not start" with "Try again" under it, and in a game against it the words of the pill say it too.
+  On a phone the talk says it at its head, and has the same button over the text box while a move of Stockfish is waited for.
+  "Hint" is pale then, because in a game it is Stockfish that gives the hints.
   It is started again by itself when the tab is looked at again, the browser is online again or the server is back.
-- A game that was analysed on the server shows those numbers, so the review and the line over the board agree.
+- A game that was analysed on the server shows those numbers, so the review, the scoresheet and the edge of the board agree.
 - Scores are in pawns from White's side.
-  The bar and the graph both use `100 / (1 + exp(-pawns / 3.7))`, kept between 2 and 98, with a mate at the very end.
+  The edge of the board has White's share from the left, whichever way the board stands, and says the score in words to who points at it or comes to it with the keyboard.
+  The edge and the graph both use `100 / (1 + exp(-pawns / 3.7))`, kept between 2 and 98, with a mate at the very end.
 - In a puzzle that is not solved, while the coach waits for a move, and in a game against Stockfish, the score and the best line are hidden and their place is kept.
 - As the opponent it plays at one of the server's ten steps, or at the one nearest the player.
   The steps are read when the page opens, so a game goes on without the server.
 
 ## What goes on by itself
 
-At most one thing at a time, and only on the board on show: a demonstration, the moves up to a question, a step of a lesson, or a game that is played through (`store/going.ts`).
+At most one thing at a time, and only on the board on show, or on the one of two that is meant: a demonstration, the moves up to a question, a step of a lesson, or a game that is played through (`store/going.ts`).
 
+- What the coach shows stands on the scoresheet under the move that it leaves from.
+  Moves that the board has itself, as one that was laid for a line, are not there twice: the place in them goes on (`placeInOwn` in `coach/branch.ts`).
+- A line of the coach that has a point stops there, with a dot under that move on the scoresheet, and the words are "Here is the point. Play on?".
+  One without a point is played whole.
+- While the answer of a puzzle plays there are Pause and the way on to the next puzzle, and no button that does nothing.
+  Pause leaves the board where it is, with the rest of the answer to step through.
 - There is always a Pause, and any step along the moves, a move on the board and typing pause it as well.
 - The player chooses the pace.
 - It pauses when the page is hidden or another thread is opened.
@@ -92,18 +264,375 @@ At most one thing at a time, and only on the board on show: a demonstration, the
 ## The coach
 
 - A question belongs to the position it was asked about, whatever the player does next.
+  One that has to be sent again is about the same board of the thread, as long as that is there.
 - What is sent while the coach still answers stays in the text box, says that it waits, and goes out by itself after the answer.
 - What can be pressed to answer the coach sits on top of the text box, one to five answers with number keys.
+  What the app offers by itself is three at most, in one quiet row with the same keys (`coach/offers.ts`).
+  What the coach offers for a puzzle or a step of a lesson waits while another board of the thread is on show, and that one has its own (`choicesHere` in `store/walk.ts`).
+- Beside the send button a small board shows the position that the question goes with (`coach/TextBox.tsx`).
+- A move that is typed goes on the board and not to the coach.
+  Before it is sent the button says "Play Nf3" and the small board shows where it leads.
 - Under an answer stands "Did this help?", and a no can have one line of the player's own words (`coach/Judge.tsx`).
   Its line is there from the first word on, so nothing moves, and under older answers it shows only under the pointer or the focus.
 - A message that could not be sent stays, and is sent by itself when the server is back.
 - What the app can say without a model it says itself, worked out from the board (`coach/told.ts`, `coach/offers.ts`).
+- From the first second it says what the coach is doing, and only what is so: what it reads first, then the name of each tool that runs and what that found.
+  After five seconds it says how long it has been.
+- Against Stockfish without a clock, a piece that was just lost is said once (`board/play/loss.ts`): beside a board in the bar, with "Take it back", and on a phone in the talk.
+  The coach beside a board says nothing about it until somebody asks, and offers only "Why did I lose my queen?" and "Stop telling me".
+  The rules say what was taken, and Stockfish has to agree that it cost something, so a sacrifice is never called a loss.
+  It goes with the next move, "Speaks up" under You turns it off, and who was warned before the piece was taken is not told again.
+  A warning goes with its move: after taking back, the next move is looked at like any other.
+- A message in the pill that is about one thread, such as "You gave up" with its Undo, is only seen in that thread, and Ctrl Z does nothing for it elsewhere (`toast.ts`).
+- How strong Stockfish plays is said by how often it blunders, as measured in `engine/README.md`, and never by the number of a step alone.
+
+The talk is set like a page of a chess book (`styles/talk.css`).
+
+- The words run over the whole column and there is no picture of the coach beside them.
+  On a sheet that is pulled wide the column stops at 560, where a line holds 62 to 72 letters.
+- What the player asked stands at the right on a quiet ground, and that is the only sign of who speaks.
+- Where the coach shows a position, a printed diagram stands in the words: dark squares hatched, as books have them, with the squares of the last move in yellow (`coach/Diagram.tsx`, `coach/printed.ts`).
+  It has everything from what the message holds already, and the model is asked for nothing more.
+  Beside it are its caption, its moves and "Play it".
+  What the app says about a moment of a game has a smaller one at its side.
+- A diagram that is pressed flies to the board and turns into it on the way (`coach/fly.ts`).
+  The board has the position from the first moment, so nothing waits for the flight, and any key or press ends it.
+- Moves in the words are ballpoint blue, and the one on the board is filled.
+  While somebody points at one the board shows it, without a sound and without changing anything, and goes back when they leave it (`board/glimpse.ts`).
+  A press keeps it there.
+- A number of Stockfish's has the colour of good or bad news for the player, and says in words what it means when one points at it (`coach/scores.ts`).
+- What the coach looked at stands under its answer, beside "Did this help?", so that an answer begins with its words.
+- Where a talk goes on after a night the day stands over the question (`coach/days.ts`).
+
+The talk follows what is new, or the reader has released it (`coach/follow.ts` has the rules, `coach/following.ts` the page).
+
+- What was sent stands near the top, and its answer grows under it.
+  A long answer stops there, so that it is read from its beginning.
+- Only the reader releases it: the wheel, a finger or a key that goes back up, the scroll bar, or marking words.
+  It follows again once they come to the end, press "To the newest words", or go on with a lesson.
+- The place in each thread is kept until the page is closed.
+- In a window of another width the line that is being read stays where it is.
+- New words fade in, a move comes whole, and nothing is drawn more than once a frame.
+- A long talk opens with its end and with the place the reader left, and what was said before is put over it a little at a time (`coach/drawn.ts`).
+  From 60 messages on only those near the window are laid out and painted.
+  A message that is whole is read once and never again, so a key costs the same in a talk of 4 messages and of 600.
+
+## Beginning
+
+- A new thread says where the player stopped, in one sentence that is worked out from their threads (`coach/stopped.ts`), with that board and one button to go on.
+  Under it stands what else is open, and then what is worth doing today, each for a fact that is known of the player (`coach/ways.ts`).
+- When nothing is open it leads with the most pressing thing to do.
+  For somebody who has no games, no lesson and nothing to repeat it says that the board is theirs, and the first step of the path stands under that.
+  The pieces can be moved from the first moment, whatever is still on its way beside them.
+- A new game is two presses away from everywhere: Play, and a king (`library/Play.tsx`).
+  One sentence says what the game is like, which is as it was last time (`board/play/wishes.ts`), and everything that changes it stands under the kings.
+  A piece that is moved on the board beside the page begins it as well.
+- An opponent is chosen by how it plays and never by the number of a step.
+- A position is set up on the big board itself, on the same page (`board/play/SetBoard.tsx`), and the pieces to take lie under it.
+  They are dragged, or pressed and put down as often as wanted; the right button takes one away, and every key of the board works.
+  A phone has the board at its full width meanwhile, and the pieces stay under it while the rest of the page is scrolled.
+  What is missing on the board and the buttons that begin from it are in sight under them, and the title is only read out there.
+
+### The first visit and signing in
+
+- There is a board, one line under it and one sheet with one question at a time (`shell/First.tsx`, `features/signin/`), on the same table as later, so the app comes up around a board that stays.
+- The board can be played on before any question is answered, with a pawn in the hand already to show how.
+- Each answer to the first question has a small board of what it leads to.
+  A phone has a piece there instead, so that all four answers are in sight without scrolling.
+- The name of the app stands at the head of the sheet, where a thread will have its own, and on a phone over the board.
+- No step is a dead end: each has a way back that keeps what was typed, and every trouble has words and a way on (`shell/first/visit.ts`).
+
+### The end of a game
+
+- One sentence says what happened: who won, how and at which move, or why it is a draw (`coach/ended.ts`).
+  After a checkmate of the player's own the next one says why it is one.
+- The graph of how it went comes under the moves and is drawn once from the first move to the last, while this browser's Stockfish looks at the positions from the start on (`drive/evaluation.ts`).
+  They are looked at quickly, so the graph has one mark, where the game turned, and no grades.
+  Where the scoresheet is low, what could be played next makes way for it, and on a phone it stands under the last moves.
+- The pill has "Again" as its light button, "Go through it", and against Stockfish "Other colour".
+
+## The pages of learning
+
+Every page of the library is made of the parts in `library/Page.tsx`, with its styles in `styles/library.css`.
+
+- A page has its name, which is there in the frame of the press, and under it one sentence that is true about this player today.
+  In a place inside a page that sentence is the title itself.
+  The names of all pages stand on one line, whatever stands beside them: a button there is higher than the name, and reaches over its line as far as under it.
+- What is pointed at, or has the focus, for 60 ms lies on the board beside the page.
+  Its name, one or two lines about it and what begins it stand under the board, between the board and the pill (`UnderBoard`).
+  What that button opens is what the board shows, always: when a row comes to have something else, because another level was picked or a puzzle was solved, the board follows, and until it does the words and the button stay with what lies there.
+  A phone has no room there and has the main button in the page.
+- On a phone a page has a board only when it is about one thing: a lesson, a note, or how the board looks (`showsOne` in `shell/places.ts`).
+  It lies in the corner at the top and stays there, with the way back and the title beside it (`BandPlace`), and the rest of the page is scrolled under them.
+  It is a picture there, too small for a finger: a press on it brings it to the table, and so does "Try it" in a note, and the browser's Back leads back to the page.
+- The bar has only the steps through the moves for that board, and the same length on every page (`onlyLooks` in `board/controlTable.ts`).
+  "Hint", "Skip" and "Try it again" are for something that was begun, and a page begins it with the button under the board.
+  Only a note with a move to find has "Hint" and "Show me", because its page asks for the move itself.
+- "Learn something else" has things to press and no field of its own: what is not among them is typed into the text box, which asks "What do you want to learn?" on that page (`library/lessons/AnyLesson.tsx`).
+- "Teach me this" asks on the page how the lesson should go, in a small menu at the button (`library/teach.tsx`), and the page stays until one of the ways is chosen.
+  An opening found with the search asks at its row, and what the coach offers asks at its button: whoever leaves the small menu is where they were, and nothing has begun.
+  The thread then begins with the lesson: what the page had on its board waits there for the first step, without a word of Stockfish beside it (`walkToCome` in `store/walk.ts`).
+- The browser's Back from a board to the page it was opened on ends where one was: as far down, with the focus on what was pressed there, and that is on the board again (`library/arrive.ts`).
+  Any other way to a page begins at its top, and only Games keeps its row and its list then too.
+- From one place of the pages to another the board stays where it lies and only shows something else: what the page before had on it until the next one has something of its own, or says that it has nothing.
+  It comes out of its tab only when that tab was pressed (`shell/boards/forward.ts`).
+- All boards of a page, the small ones and the one beside them, lie in one wood: that of the thread which begins there (`colorToCome` in `store/threads.ts`).
+  What has a thread already has that thread's wood once it is opened, and a list that is gone through does not change its colour on the way.
+- What is loading has the shape of what comes, so that nothing moves when it is here.
+- How many things stand beside one another is decided by the width of the page and not by that of the window.
+
+### Games
+
+- All games are one table: the result, against whom, the opening, how it went, the accuracy and the day.
+  Below 600 px of page a game has two lines, and a button for the order takes the place of the heads.
+  Where the name of an opening has no room it stands without its variation, and its tip says the whole (`library/OpeningName.tsx`).
+- The table is as high as all its games, and only the rows in sight are drawn and asked for, fifty at a time (`library/games/GameTable.tsx`).
+  Rows that fly past are not asked for until the page has stood still for 90 ms, and until then they are grey lines in the places of the words.
+- The arrow keys, Page Up, Page Down, Home and End go down the table from wherever nothing else has the focus, and out of the field for searching.
+  The board beside the page follows at most every 120 ms and shows where the game turned, and under the board stands how it ended, what turned it and what goes through it.
+- How it went is a small picture in the colours of the two sides, with the player's own rising from the foot and a red line where it turned (`library/games/Went.tsx`).
+  A game nobody has looked at has a thin line there and no accuracy, and under the board "Look at it now".
+  Once it was looked at, the board of the page shows where it turned, also on the way back to the page.
+- What narrows the table stays at the top, and the sentence under the name says in words what is in the table now.
+  It is kept for the window (`library/games/asked.ts`): a page that is loaded again has the same list in the same order, with its first game on the board.
+  Of games of others it never says that the player won: it says what "our side" won, which is the side that was taken when they were pasted.
+- A press on a head sorts by it, and a second press turns the order round.
+  Games without an accuracy come last either way.
+- The way back leads to the same row of the same list.
+
+### Progress
+
+- The page begins with one sentence about what costs the player most, with the counts it rests on and whether they can still be luck.
+  The board stands where it last happened, before the move, and "Work on it" makes puzzles against it.
+- Accuracy is a chart with a dot for each game, one after another, so a week without a game is no gap (`library/progress/chart.ts`, `AccuracyChart.tsx`).
+  Won is a full dot, lost a ring and drawn a square, in blue, red and grey, which colour-blind people can tell apart.
+- The line is the average of the last twenty games, and the band around it the range the true average lies in, nineteen times in twenty.
+  It begins at the twentieth game, and before that the page says how many are here.
+- The chart is one stop of the Tab key, and the arrow keys go from game to game in it.
+  A mouse opens the game that it points at; a finger chooses one, and what opens it stands under the chart.
+- Below it are what costs most, the first moves the player meets most, as bars of won, drawn and lost with White and with Black, and the part of the game in which lost games turned.
+- What rests on fewer than twenty games says so.
+- The hosted copy cannot fetch or look at a game, so without any that were looked at the page speaks of the puzzles, which count there, and leads to them.
+
+### AI games
+
+- While a game is played, the page begins with it: a sentence about who is winning, and both sides with their last move, why it was played and how long it took (`library/ai/Live.tsx`).
+  The side that thinks counts its seconds, and between the two lies the opinion of Stockfish, in the way the player has chosen to see it.
+- What a side says has the same lines however long it is, so nothing on the page moves when a move comes.
+- In a game of the player's own there is no opinion, because it would tell them how they stand.
+- Whoever starts a game chooses both sides and how long a model thinks, and reads what it takes before the button (`planOf` in `library/ai/words.ts`).
+  The minutes are those of the last games like it, once there are three.
+- "Who leads" is the table of a tournament over all finished games: a point for a win and a half for a draw.
+  A game of a player against itself does not count, and with fewer than twenty games each the page says that they do not show who is stronger.
+- Each finished game has its graph, and lies on the board at the move it turned on.
+
+### Puzzles
+
+- The page begins with the set at hand, puzzle by puzzle, each with a mark for how it went.
+  That is the set that was begun, or else one with positions from the player's own games, or else the newest.
+  Without one it begins with the brilliant move of the day.
+- Any puzzle of the set can be opened from there.
+  Those that were passed over stay open, and the set comes back to them after the last one.
+- After that come what the player's own games are good for, the motifs, the brilliant moves and the other sets.
+- A motif is shown by the position that explains it in the encyclopedia, and says how many of its puzzles were right the first time.
+- "Make a set" has the puzzle on the board that the set begins with, or the pieces at rest where only the server can say which it is.
+- Nothing on the page tells the answer of a puzzle that is not solved: a missed move is named by its game, never by the move.
+- Without the puzzle library and without a game there is nothing to choose, so the page says that and leads to the games.
+
+### Lessons
+
+- The whole path is there at one look: every step a small board, joined to the next by a line.
+  Under it stand its name and "Known", "Next, 10 min" or how long it takes, and a step that is known has a mark on its corner.
+- The page begins with one thing to do.
+  That is the lesson that was left half way, or else the next step of the path, or else a line that is due.
+- A step has a place of its own that says what one can do after it, why it is on the path, its parts and what to read about it.
+- For somebody who has never played, the six pieces are the beginning of the path and stand in a row above it.
+- After the path come openings, endings and ideas: first what was begun, then what the player meets in their games.
+
+### Encyclopedia
+
+- The topics stand at the left on every page of it, and what is open of them at the right.
+  Where there is no room beside the page they are a strip over it, and a note has the page for itself.
+- It begins with what is about this player: the openings they meet, what their path is at, and games to play through, which are others every day.
+  A note that stands further up is not offered again for the path.
+- The search goes across all notes from wherever one is, and understands everyday words.
+  What was found stands in the place of the page, and the way back from a note leads to it again.
+- A topic is grouped by who its notes are for, from what one begins with to what is hardest.
+- A note is read as a page of a book: its first sentence is large, a line is about 70 characters wide, and its positions are printed diagrams with their moves beside them (`library/encyclopedia/Figure.tsx`).
+  A diagram flies to the board when it is pressed, and a move lies there for as long as one points at it.
+  The diagram of an opening or of a whole game shows where its moves lead, and any other where they begin.
+- A diagram with a move to find says neither the move nor what comes of it until it is found on the board.
+  Whoever plays there stays on the page (`asksOnPage` in `drive/actions.ts`), because that is where it says what the move does; any other move on the board of a page goes on in a thread.
+- "Seen in your games" stands there only when there is a number for it: an opening by its name, and all else by the reason the path gives for it (`library/encyclopedia/mine.ts`).
+- At the end come how to practise it, what goes with it, and the notes before and after it in its topic.
+  Where the moves of a game are from is said last and quietly.
+
+### You
+
+- The page has four parts beside its contents: the player, what the coach keeps in mind, looks and settings, and who plays here.
+  On a narrow page the contents are a strip with shorter names, so that all four are in sight from 320 on.
+  Nobody can be added or removed on the hosted copy, so there the fourth part only goes from one player to another, and is missing while there is one.
+- What is known about the player can be put right in the place where it is said.
+- What the coach keeps in mind is there in full, with a plan as a list of days in which today stands out.
+  It is changed by telling the coach in the box at the foot of the page.
+  It is deleted for good after a question, and the button that has the focus then is the one that keeps it.
+- Removing a player stands apart at the end of its part, says what goes with them, and can be undone in the same place.
+
+## The menu, the search and the pages are one shape
+
+The bar grows into the menu, the menu into a page, and both fold back the same way (`shell/fold/`).
+
+- The menu stands on the foot of the bar and is as wide as that, so nothing under the hand goes to a side.
+  Its field is where the bar was, with the same words in the same place.
+- Its ground is an empty box, and the words over it lie there in their full size from the first frame and are only cut to it.
+  Nothing in it moves, and nothing is laid out again on the way.
+- On the way from the menu to a page both have the same edge and the ebony goes, so there is one shape in every frame.
+- React says what is open, and `fold.ts` takes the shape there from wherever it is seen.
+  So it can be turned round at any moment, and the browser's Back does the same as the button.
+- Where the bar has another place on the page, it goes there by its middle, as long as the shape and the board take, so it is inside the shape in every frame.
+- By key everything is in its place at once.
+- A page has its head in the first frame, and beside it still the board of before.
+  Its own board and what hangs at the edge come after that, and then its parts one after another, each in a frame of its own, so the shape goes on growing meanwhile (`Opening` in `library/Page.tsx`).
+  A part that is there stays, wherever an answer brings another one in, and once all of them are there a later one comes at once.
+  Whoever comes back with the browser's Back finds all of it at once, down to where they were in it.
+- The board of the thread goes back to the edge from under that of the page.
+  The scoresheet keeps the moves that were seen on it until it is over the edge.
+- A page brings its own colours, and the colour of the thread stays under it: a new one on the whole page would style everything on the table again in the frame in which the page begins to grow.
+- The board on the table is that of the thread again as soon as a page begins to fold, so the page folds with a picture of its own board on it.
+- On a phone a page without a board grows over the sheet, and the board of the thread goes back to the edge as it comes.
+- A finger pulls the menu out of the bar and pushes it back in (`shell/fold/pull.ts`).
+  It is as far open as it was pulled, and past its full height it follows with a quarter of the way.
+  Let go, it goes on where it was pulled or thrown, and back after a pull too short to be meant.
+- The menu has the places with their letters, and beside them a picture of where the one that is meant leads, with one sentence that is true (`shell/glances.ts`): the last game where it turned, the puzzle that comes next, the next lesson.
+  All of it is read as soon as somebody points at the button that opens the menu.
+- What was found lies on the large board as long as it is meant: at once by key, and after 120 ms of rest under the pointer, so that it stands still while the pointer crosses the list (`inList` in `board/glimpse.ts`).
+- Where the keyboard of a phone leaves no room for all of that, only the names are there, and they scroll.
+- With the high contrast of the system the bar, the menu and the hanging boards have an edge, because their own ground is taken away.
+  Of two boards the one that is meant has its name in the system's colour for what is chosen.
+- A mouse opens it when it goes down, and can go on to a place and be let go there.
+- A press beside it closes it and is not lost: it does what it was made on.
+
+### What the bar says
+
+One thing at a time, and what matters most first (`shell/sayings.ts`): why a piece went back, then what was just done with its "Undo", then a piece that was just lost with "Take it back", and otherwise how the board stands.
+
+- There is no other message over the board.
+  Only over the text box of a phone, whose keyboard hides the bar, and on the pages of a first visit a message has a place of its own (`shell/Toaster.tsx`).
+- The time of a message begins when it can be read: not while the menu lies over it or something else is said, and not while the pointer or the focus is on it.
+- The bar grows to the length of the words from its middle and shrinks back, in 180 ms (`shell/fold/grow.ts`).
+  What stands on it goes along, the further the nearer it is to an end, so that nothing in it lies over anything else on the way.
+- How wide everything in it is, is known before it is drawn, so what has no room is left out in one order (`shell/pillFit.ts`).
+  How the board stands never takes the place of a button, and a message that goes away again does.
+  The light button and the round one always stay, because Enter and Space press them.
+  The steps beside the round one go only where the buttons alone are too many.
+  Under one of two boards "Back to the game" becomes "Back" and "The coach is showing you" becomes "Showing you", before a sentence would stand in two lines.
+- "Ask" is there while no text box is in sight.
+  It goes when the sheet of a phone is raised, and the other buttons glide into its room in 180 ms (`useMakesRoom` in `shell/fold/grow.ts`).
+- After a lesson the light button is what the coach offers first (`followsOf` in `store/walk.ts`), and there is no "Go on".
+- What is pressed many times in a row stays under the mouse.
+  In a game with a mistake of the player's, "Try it again" stands in the bar on every move and is pale where there is nothing to try again.
+  It once came only with the mistake: the bar grew, "To the end" came to lie under the mouse, and the next step was the end of the game.
+  Before the first move the bar says "Start", which has the place of a move, because a long name there would do the same.
+- That a piece can be taken is asked over the text box, with its answers.
+  The bar, and the head of a phone's sheet, only say "Stockfish waits" then, and the bar says it itself where the coach's sheet is put away.
+- In a game the bar has room for "Your move" and for "Stockfish is thinking" all the time (`among` in `shell/pillWords.ts`), so it does not grow and shrink with every move.
+  In a puzzle it has room for what there is to find, for "Not that one. Your move" and, where the answer has more than one move, for "Right. Your move".
+- On a phone the words about the board stand at the head of the sheet, and the bar has the move, the messages and the refusals.
+  That a piece was lost is said by the talk right over the bar, with "Take it back", and the bar keeps "Hint" and "Ask"; it says it itself while the moves stand in place of the talk.
+  A page of a phone has no board in sight, so the board's buttons are not there either.
+- It is read out once: the bar reads its messages, the board says why a piece went back, and that a piece was lost is read by the one that says it, the bar or the talk of a phone.
+
+### Looking for something
+
+What is typed in the menu takes the place of the places, and looks through everything: things to do, places, threads, lessons, the encyclopedia, openings, puzzles and games.
+
+- What has a position shows it as a small board, and the board on the table shows the one that is meant for as long as it is.
+- Something called exactly what was typed comes first, then a name that begins so, then a whole word inside a name, then the start of a word, and last what is only written about a thing (`shell/match.ts`).
+  A slip in a long word is forgiven, and counts as the last of these.
+- The kind with the best row stands first, and within a kind the best row does (`shell/find.ts`).
+  Where two fit equally well, something to do comes before a place, and a place before what is in it.
+- Two of each kind are listed, and "3 more" shows the rest in the same place.
+- What the browser knows is there at once, so three letters and Enter are enough.
+  That includes the name of every note in the encyclopedia.
+- What the server finds comes after it and never pushes the best row away for something worse.
+  Enter waits for the server only when nothing else fits.
+- Asking the coach is the last row, and the first one for a question.
+
+## Taking something along
+
+The menu of a thread and the search copy the game as a PGN and the position as a FEN, and save the board as a picture (`take/`).
+That menu is at the head of the coach's sheet, on a phone too.
+
+- All three are about what is on the board now, but the game is always the whole game.
+  Its date is the day in the player's time zone.
+- The picture is drawn from what the board is, not from the page: its colours and pieces, the last move with its badge, the arrows and what the player drew, with the last move and who is to move under it.
+  Stockfish's arrows are on it for who has them on the board, and what the board keeps from the player is not on it either.
+- A computer puts it with the downloads, and a phone opens its share sheet.
+
+## Nobody waits for the server
+
+- A browser begins at `index.web.tsx`, with the workspace and nothing of the phone app: no router, no React Native.
+  The build holds it to that (`dev/check-script.js`).
+- `public/index.html` asks for the first four answers itself while the app is still on its way, and never for more, because everything waits for the script.
+  `api/early.web.ts` hands each of them over once.
+- The last good answers to the light questions are kept in the browser, for each player apart (`answers.ts`).
+  The next visit begins with them and asks again behind them.
+  Another version of the app does not read them, and what goes on by itself, such as a game between two AIs, is not among them.
+  What changed them during the last visit marks them as old: a page still shows them until the new ones are here, but the ways to begin wait for the new ones.
+- The ways to begin that stand on a new thread stay as they are, so that nothing changes under a finger.
+  What is new comes with the next new thread.
+- The hosted copy opens at once for somebody who was here before, as long as their session holds by its own date (`signin/session.ts`).
+  If it was ended somewhere else, the sign-in takes the place of the app as soon as the server says so.
+- Signing out sends what only this browser has, of every player who has used it and each as theirs, and clears all of this after it, also what is kept for the window alone (`signin/signOut.ts`).
+  When something does not go for a reason that may pass, such as no network, nobody is signed out.
+  What the server does not take is named before it goes, and so is what is here of a player who was removed.
+  When the session has ended already, what was not sent stays in the browser until somebody is in again.
+  The answers about a player who was removed go at the next start.
+- What somebody is about to open is read before they do: after 60 ms under the pointer or with the focus, and at once when the pointer goes down.
+  A row or a button gets this with `data-ahead` and the name of what it opens (`ahead.ts`, and `readAhead` in `drive/data.ts`).
+  Only for what is plainly read, never for what makes something.
+- What still takes time shows nothing for 200 ms, and then its shape comes in over half a second (`.skeleton` in `styles/parts.css`).
+  An answer goes on the page the moment it is there, also when the shape has only just begun to come in.
+  It is still so pale by then that nothing flashes.
+  With less motion the shape is there at once, after half a second.
+- Nothing on a page moves when its answer comes.
+  Small boards that are on their way have the size and the place of those that come, on a phone too, where the button of the page stands over them.
+  A line that gets its words later is as high before, and what stands at the end of a page comes with what is over it.
+
+### The first screen
+
+The page itself draws what the app will show, so a visit does not begin with an empty table while 1.3 MB of script are read.
+The app then stands up under it and takes its place, and nothing moves, blinks or changes its colour.
+
+- Nothing of it is drawn by hand.
+  After every export `dev/first-screen.js` draws our own components once, as `early/frames.tsx` names them, and puts them into `index.html` with all the styles and one script (`early/draw.ts`).
+  That script lays them with `geometry.ts` for the window that is there.
+- Whoever was here before sees their page as they left it.
+  When the page goes, `early/keep.ts` writes down what is seen, element by element (`early/picture.ts`), and the next one draws it again.
+  It does so only for the same version of the app, the same window, the same thread and the same settings, and on another day the talk and the page of the library stay empty.
+- Where that picture does not fit, there is the table with its sheets, still without words, and the board as it was left.
+  Where not even that is known, there is the bare table: a frame that jumps is worse than none.
+- A first visit and somebody who is signed out have their own first screen, with nothing of anybody in it.
+- The picture lies over the app until the app shows the same, because a page begins with less than it had.
+  Any press, key, turn of the wheel or of the phone takes it away at once, and so does something that is otherwise than it was.
+- What is pressed before the app stands is pressed in the app when that has the same thing at the same place.
+- What the browser kept is read as text that anybody may have written.
+  Only the elements and attributes that `early/picture.ts` lists are made of it, one by one, and one thing else in it means no picture.
+
+What this asks of somebody who changes a component:
+
+- Nothing, as a rule: the next build draws the new one.
+- A new element or attribute that the look depends on has to be in the lists at the head of `early/picture.ts`.
+  Without that, the attribute is missing in the picture, and with a new element there is no picture at all.
+- What begins otherwise than it was left, such as something that is open only for a moment, belongs into `PASSES` in `early/keep.ts`.
+- `early/draw.ts` is on its way to everybody before anything else, so it imports nothing that is large, and the build stops when it imports a package.
+- Whatever has no words of its own yet shows a `.skeleton`: that is how the first screen knows that more is coming.
 
 ## When something is missing
 
 - A request that takes too long is given up.
   While the server is away one place asks for it every five seconds, one line over the text box says so, and what had failed is read again when it is back.
-- A board whose game, puzzles or lesson could not be read says the server's words in the line over it and has "Try again" under it.
+- A board whose game, puzzles or lesson could not be read says the server's words in the pill, with "Try again" beside them, and a phone says them at the head of its sheet.
   It is read again by itself when the tab is looked at again, the browser is online again or the server is back.
 - An answer whose connection brings nothing for 30 seconds is given up and read back from the server.
 - The board, Stockfish and a game that has begun go on without it.
@@ -113,28 +642,64 @@ At most one thing at a time, and only on the board on show: a demonstration, the
 
 ## Measures
 
-The board is worked out first, and its side is always a multiple of 8.
-The sheet takes what is left.
-`geometry.ts` works these out, with tests, and the stylesheets do the rest.
+The board is worked out first, and its side is always a multiple of 8, with 18 for its front edge.
+On a table it is as high as the window less 44 for the rail, 78 for the pill and its edge.
+Where the width allows less than that, it still begins at 44: what lies beside each other begins on one line, on the first visit as well.
+In a low window the pill is wider than the board, and goes aside for the talk and the list, which reach down to it.
+`geometry.ts` works all of this out, with tests, and no stylesheet has a width or a height for a thing on the table.
 
-| Window | Threads | Sheet's column | Around the board |
-|---|---|---|---|
-| 1600 wide and over | 272 | 440, then all that is left | 228 high, 64 wide |
-| 1280 to 1599 | 256 | 440 | 228 high, 64 wide |
-| 1280 and over, 779 high or less | 240 | As in the two rows above | 184 high, 64 wide |
-| 901 to 1279 | 64, small boards only | 360, then up to 440 | 228 high, or 184 when 779 high or less, 48 wide |
-| 900 and less | In a drawer | Under the board, as wide as the window | 416 high, 6 wide; the board has 264 at least, and 280 from a height of 660 |
+| Window | How it is laid | Beside the board |
+|---|---|---|
+| 1700 wide and over | A table, with the list lying there from the beginning | The talk 27.8% of the width, from 340 to 520, the scoresheet from 176 to 280, the list 272 |
+| Under that | A table | The same without the list, which comes when it is asked for |
+| The same, where the board and both sheets do not fit beside each other | A table | The scoresheet over the talk, with 42% of the height |
+| A table, with two boards and at least 140 between their names and the pill | A table | The scoresheet under the two boards, the talk beside them |
+| Higher than wide, from 700 to 1100 | As a phone | The scoresheet beside the board, the talk under both |
+| Under 700 | As a phone | Nothing; the talk under the board, with the moves in it |
+| 480 high and less, and up to 960 wide | A phone on its side | The board at the left, the talk and the pill at the right |
+| The same, with less than 240 left beside the board, as at 400 % | As a phone, 568 high, and the page scrolls | Nothing; the talk under the board |
 
-- A sheet of 688 or wider has the moves of a game in a column of their own.
-- A phone on its side has the board at the left and the sheet at the right.
-- The sheet under a phone's board is pulled up by its handle, or by a press on it, and then covers the board.
-  It comes down by the handle, by Escape, by the browser's Back, and by itself when something is put on the board.
-- While it is low, the answers to press are one row that is pushed sideways, so that the coach's words always have three lines.
+- What a hand has pulled stays between 300 and 760 for the talk, 168 and 420 for the scoresheet and 220 and 400 for the list, and each board keeps 400, also where two lie there.
+- The scoresheet goes by the room it has itself: from 320 it has two moves of each side in a row, and a low one keeps the moves before everything else.
+  Where moves are out of sight, the last row that is seen fades, at the top and at the foot, and where none are no row does.
+  A game that Stockfish has not looked at keeps no place for a graph, and its moves have that (`hasCourse` in `board/slots.ts`).
+  They make room for it when it comes, and the move on the board stays in sight.
+- The sheet under a phone's board follows the finger that pulls it up, and the board becomes smaller by the same measure, with the scoresheet beside it at the top.
+  A finger has it by its head, or anywhere else in it where there is nothing to scroll that way: a pull up on a talk that is at its end raises it, and a pull down on one that is at its top lowers it (`coach/pulled.ts`).
+  The words stay under the finger meanwhile, and go to their new place with the sheet when it is let go (`coach/following.ts`).
+  It comes down by the handle, by a press on the small board, by Escape, by the browser's Back, and by itself when something is put on the board.
+- Where the page scrolls, "All boards" stands at the end of the row of boards, and a row that goes along with the board never moves the page (`showInArea.ts`).
+- While it is low, the answers to press are one row that is pushed sideways.
+  Over 700 high the question over them may have two lines, because what is asked stands at its end.
+  From 640 high the board leaves room for two lines of the coach with that row under them, or for four lines without it.
+  Under 700 high the small diagram beside them waits until the sheet is up.
+  Where the sheet has less than 170 between its head and its foot, a new thread has its main button beside its words, and the small board there waits as well, so that the button is always in sight.
+  That goes by the sheet and not by the window (`hand` in `styles/pull.css`), because a notch and a wide board take room from it as a low window does.
+- A comma or a full stop after a move is never the first sign of a line (`tied` in `coach/moves.ts`).
 - While a phone's keyboard is up, only the board, the last words and the text box are there.
+- What the glass keeps for itself, a notch or the bar at the foot, counts for the margins: nothing to press lies there, and the sheets go on under it (`Frame.safe` in `geometry.ts`).
 - Everything to press is 44 high on a phone.
 
-`styles/tokens.css` has the colours, the type, the space and the times, and `tokens.test.ts` holds the colours to their contrast.
-Primary buttons are ink, and there is one on a screen at most.
+## The look
+
+[docs/DESIGN.md](../../docs/DESIGN.md) says what each material and colour is for.
+`styles/tokens.css` has the colours, the type, the space, the corners and the times, and no other file has one of its own.
+
+- The player chooses one of four tables in You: green to begin with, slate, oak or paper.
+  Each is there in light and in dark, and the browser's own bar takes its colour.
+- What words stand on is named with `data-ground`: white paper needs no name, `copy` is the yellow scoresheet, `table` is the table itself, and `ebony` is the pill and every menu.
+  The parts in `styles/parts.css` then have the right colours by themselves.
+- `tokens.test.ts` holds every pair to its contrast, on each ground of each table, by day and by night: 4.5 for words, 3 for the ring of the focus.
+  It also holds the eight woods apart for eyes without one of the three cones.
+- `dev/check-styles.js` holds every sheet to the names that are there and to their one place, in the lint step and in the build.
+- A sheet has one main button at most.
+- A button is 40 high and an icon's 36, and both are 44 on a phone and for a finger.
+- From 40 pixels on, a small board shows which piece is which.
+  Up to 95 it has shapes drawn for that size, and from 96 the player's own set.
+  One step back the pieces of each are one picture (`board/stamps.ts`) and not an element each, because there are hundreds of them in sight.
+- A rule for what stands after something else, or that counts, names a class, an attribute or an id there (not `* + *`, and not a bare `:nth-child`).
+  Without one the browser styles everything behind any element that comes or goes, down to each piece of each board.
+- The typeface is Commissioner, in two files that `dev/build-font.py` makes: the letters of western Europe, and those of the rest of Europe and of Vietnamese, which are only fetched for a name that needs them.
 
 ## Keys
 
@@ -142,18 +707,37 @@ Primary buttons are ink, and there is one on a screen at most.
 |---|---|
 | Left, Right, Home, End | Along the moves, also from an empty text box |
 | Space | Pauses what plays, and goes on |
-| Enter | The ink button beside the board, when the focus is on nothing |
+| Enter | The light button at the end of the pill, when the focus is on nothing, and on a new thread the button that goes on |
 | 1 to 5 | Chooses an answer; with Alt while typing |
-| `/` | To the text box |
-| Ctrl or Cmd K | Search |
+| `/`, Ctrl or Cmd K | The menu, with the cursor in the field that searches |
+| P, G, U, L, E, R, I, Y | Play, Games, Puzzles, Lessons, the Encyclopedia, Progress, AI games and You, when nobody types |
+| S, B | Where a new thread begins, and all the boards from one step back |
+| A | To the text box |
+| Any other letter, and any with Shift | To the text box, and it stands there: "What about f5?" can be written while the cursor is nowhere |
+| `?` | A sheet with all of these (`shell/allKeys.ts`, which a test holds to `shell/keymap.ts`) |
 | Alt Up, Alt Down | The thread before, the thread after, but not from a field with something in it |
 | Alt N | A new thread, but not from a field with something in it |
 | F | Turns the board round |
-| F2, Delete | On a thread or a tab of a board: a new name, and delete or close, once for each press |
-| Escape | Out of what was entered last: a menu, the search, what is laid over the board, a page of the library |
+| Ctrl or Cmd B | The list, and away with it |
+| T | The coach's sheet, and away with it |
+| M | The scoresheet, and away with it |
+| Ctrl or Cmd J | The board alone, and everything as it was |
+| F2, Delete | On a thread or a hanging board: a new name, and delete or close, once for each press |
+| Shift Left, Shift Right | On a hanging board: hangs it one place on |
+| Escape | One step out of what was entered last: a menu, the search, what is laid over the board, a place inside a page to where it was entered from, and the page (`library/out.ts`) |
 
-The list of threads, the tabs, the line of moves and the talk are one stop each, with arrow keys inside.
+What a key does to the table is there at once, and what a pointer does travels.
+A press with the mouse on a button of the bar leaves the keyboard where it was, so a move can be typed right after "Take back".
+Back from a page, the menu or all the boards the keyboard is where it was before, and whoever was nowhere is at the whole board without a ring, where the arrow keys go along the moves (`backTo` in `shell/Skips.tsx`).
+Only for somebody who goes with Tab does it go on at a square, when what had it is gone.
+The list of threads, the boards on the rail, the moves on the scoresheet, the talk and each tray of pieces are one stop each, with arrow keys inside.
+A small menu that was opened with a key has its first line lit, and one that was opened with a press has none until something points at it.
+The edge of a sheet is a stop too: the arrow keys move it by 16, and Enter gives the best size.
+Every page and every thread has one title of the first rank, also while the coach's sheet with it is put away, and among all boards each thread has one of the second.
+The first two stops lead to the text box and to the board, and are not there among all boards, where neither is.
 What the coach says is read out once it is whole.
+A board that is turned says which side is at the bottom now (`board/Turned.tsx`).
+The board says its moves by itself, but not while somebody goes along the scoresheet or a page: what has the focus there has said what it is.
 
 ## Where things are
 
@@ -162,11 +746,13 @@ What the coach says is read out once it is whole.
 | `store/` | The threads, their boards and every rule about them. Pure, but for `workspace.ts`, which holds and keeps them. |
 | `drive/` | What connects the store with the server and Stockfish: `actions.ts` is all that a view can do, `data.ts` all that it reads, `Drivers.tsx` what goes on by itself. |
 | `engine/` | Stockfish in the browser. |
-| `board/` | The board, the line over it, what stands under it, and the windows for a new game and a position. |
+| `board/` | The board with its front edge, the table of the buttons that belong to it, and in `play/` what a game has besides its moves: what is wanted of the next one, the clocks, and the board a position is set up on. |
 | `coach/` | The talk, the text box, the answers to press and the scoresheet. |
-| `library/` | Games, Puzzles, Lessons, AI games, Encyclopedia, Progress and You. |
-| `shell/` | The three places, the search, the keys and the first visit. |
-| `styles/` | The stylesheets. `tokens.css` comes first. |
+| `library/` | Play, Games, Puzzles, Lessons, AI games, Encyclopedia, Progress and You. |
+| `shell/` | The table with the rail, the pill, the list and the leaf, the search, the keys and the first visit. `shell/table/` moves what lies on the table, and `shell/fold/` the one shape of the pill. |
+| `early/` | The first screen: what is seen before the app stands. |
+| `take/` | Copying the game and the position, and the picture of the board. |
+| `styles/` | The stylesheets. `index.ts` imports them all, in the order that counts, and no other file imports one. |
 
 ## How to check it
 

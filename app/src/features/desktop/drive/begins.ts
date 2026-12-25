@@ -1,21 +1,21 @@
 // What the app begins by itself when one of its own answers is pressed: puzzles, a game, a look at one of the player's
 // games, reading those again. Nothing of it needs the coach.
-import { api } from '@/api/client';
+import { api, ApiError } from '@/api/client';
 import { setPlayer } from '@/api/site';
 import type { GameReview } from '@/api/types';
 import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 import { localId } from '@/lib/ids';
 
 import { followJob } from '../jobs';
-import { invalidate, provide } from '../resource';
+import { provide } from '../resource';
 import { doingWords, readingItem } from '../shell/first/told';
-import type { Begins, Board, Thread, Workspace } from '../store/model';
+import type { Begins, Board, Choice, Choices, Thread, Workspace } from '../store/model';
 import { gameFrom } from '../store/play';
 import { gameBoard, gameLoaded, setBoard } from '../store/subjects';
 import { changeThread, isUntouched, openSubject, threadOf } from '../store/threads';
 import { newId, workspace } from '../store/workspace';
-import { showToast } from '../toast';
-import { messageOf, tell } from './walks';
+import { nameOf, openWhenHere, openWhenMade } from './sets';
+import { beginWalk, messageOf, tell, tellWords } from './walks';
 
 /** Nothing has been done on its board, whatever was said in it. */
 export const isVacant = (thread: Thread): boolean => isUntouched({ ...thread, name: null, draft: '', chat: INITIAL_CHAT_STATE, choices: null });
@@ -30,44 +30,44 @@ export function vacated(space: Workspace, id: string): Workspace {
 const open = (thread: string, board: Board) => workspace.update((space) => openSubject(vacated(space, thread), localId('t'), [board], Date.now()));
 
 /** One of the player's games in a thread of its own, at a move of it. */
-export function openReview(thread: string, review: GameReview, ply: number) {
+function openReview(thread: string, review: GameReview, ply: number) {
   provide(`game:${review.id}`, review);
   open(thread, gameBoard(newId(), review));
   workspace.change((board) => gameLoaded(board, review, ply));
 }
 
-/** False when it could not be begun, and then the player has been told why. */
-export async function beginIn(thread: string, what: Begins): Promise<boolean> {
+/**
+ * Begins what an answer stands for. When it cannot be begun, the coach says why, under the answer, and the others are
+ * there again: all of them when it may work the next time, and without this one when it cannot.
+ */
+export async function beginIn(thread: string, choice: Choice, choices: Choices | null): Promise<void> {
   try {
-    switch (what.kind) {
-      case 'puzzles': {
-        const { id, title } = await api.makeTrainingSet(what.request);
-        invalidate('sets');
-        open(thread, setBoard(newId(), id, title));
-        break;
-      }
-      case 'play':
-        open(thread, { ...gameFrom(newId(), {}), opponent: what.opponent });
-        break;
-      case 'game':
-        openReview(thread, await api.game(what.id), what.ply);
-        break;
-      case 'reading':
-        followJob(await api.startJob({ kind: 'first' }));
-        break;
-      case 'account': {
-        const player = await api.changePlayer({ site: what.site, username: what.username });
-        provide('player', player);
-        setPlayer(player);
-        if (player.job) followJob(player.job);
-        tell(thread, [readingItem(doingWords(player.job), false)]);
-        break;
-      }
-      case 'nothing':
-    }
-    return true;
+    if (choice.start) await beginWalk(thread, choice.start);
+    if (choice.begins) await begin(thread, choice.begins);
   } catch (error) {
-    showToast(messageOf(error), { tone: 'error' });
-    return false;
+    const never = error instanceof ApiError && error.code === 'bad_request';
+    const options = choices?.options.filter((one) => !never || one !== choice) ?? [];
+    tellWords(thread, messageOf(error), { choices: workspace.thread(thread)?.choices ?? (choices && options.length > 0 ? { ...choices, options } : null) });
+  }
+}
+
+async function begin(thread: string, what: Begins) {
+  switch (what.kind) {
+    case 'puzzles':
+      return openWhenMade(() => api.makeTrainingSet(what.request), ({ id, title }) => open(thread, setBoard(newId(), id, title)));
+    case 'play':
+      return open(thread, { ...gameFrom(newId(), {}), opponent: what.opponent });
+    case 'game':
+      return openWhenHere(() => api.game(what.id), nameOf, (review) => openReview(thread, review, what.ply));
+    case 'reading':
+      return followJob(await api.startJob({ kind: 'first' }));
+    case 'account': {
+      const player = await api.changePlayer({ site: what.site, username: what.username });
+      provide('player', player);
+      setPlayer(player);
+      if (player.job) followJob(player.job);
+      return tell(thread, [readingItem(doingWords(player.job), false)]);
+    }
+    case 'nothing':
   }
 }

@@ -4,6 +4,12 @@ const WAIT_MS = 500;
 /** This soon after the last one, the next comes at once. */
 const STILL_READING_MS = 300;
 
+/** A name that is cut has the whole of it in its tip. One that is not cut can be read already. */
+function isRead(target: HTMLElement): boolean {
+  const name = target.querySelector('.clip') ?? target;
+  return name.textContent === target.dataset.tip && !target.dataset.key && name.scrollWidth <= name.clientWidth && name.scrollHeight <= name.clientHeight + 1;
+}
+
 /** What a button does, and the key that does the same, a moment after the pointer or the focus rests on it. One for the whole page. */
 export function Tip() {
   const [on, setOn] = useState<HTMLElement | null>(null);
@@ -14,6 +20,8 @@ export function Tip() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let showing = false;
     let left = -Infinity;
+    /** What the last tip is about, or the one that is waited for. */
+    let about: HTMLElement | null = null;
     const hide = () => {
       clearTimeout(timer);
       if (showing) left = performance.now();
@@ -25,8 +33,9 @@ export function Tip() {
       const from = (event as PointerEvent).relatedTarget;
       if (!target || (from instanceof Node && target.contains(from))) return;
       hide();
+      about = target;
       timer = setTimeout(() => {
-        if (!target.isConnected || !target.dataset.tip) return;
+        if (!target.isConnected || !target.dataset.tip || isRead(target)) return;
         showing = true;
         setOn(target);
       }, performance.now() - left < STILL_READING_MS ? 0 : after);
@@ -35,7 +44,8 @@ export function Tip() {
     let pressed = '';
     const placeOf = ({ clientX, clientY }: PointerEvent) => `${clientX} ${clientY}`;
     const onOver = (event: PointerEvent) => {
-      if (event.pointerType !== 'touch' && placeOf(event) !== pressed) show(event, WAIT_MS);
+      // While something is pulled the browser says again and again that the pointer has come to it, and nobody asks what it does.
+      if (event.pointerType !== 'touch' && !event.buttons && placeOf(event) !== pressed) show(event, WAIT_MS);
     };
     const onDown = (event: PointerEvent) => {
       pressed = placeOf(event);
@@ -60,14 +70,20 @@ export function Tip() {
       hide();
       left = -Infinity;
     };
-    for (const name of ['focusout', 'pointerdown', 'keydown', 'scroll'] as const) document.addEventListener(name, drop, true);
+    for (const name of ['focusout', 'pointerdown', 'keydown'] as const) document.addEventListener(name, drop, true);
+    // What moves away takes its tip along. A list beside it may follow by itself what the pointer came to.
+    const onScroll = (event: Event) => {
+      if (about && (event.target as Node).contains(about)) drop();
+    };
+    document.addEventListener('scroll', onScroll, true);
     return () => {
       hide();
       document.removeEventListener('pointerdown', onDown, true);
       document.removeEventListener('pointerover', onOver);
       document.removeEventListener('pointerout', onOut);
       document.removeEventListener('focusin', onFocus);
-      for (const name of ['focusout', 'pointerdown', 'keydown', 'scroll'] as const) document.removeEventListener(name, drop, true);
+      for (const name of ['focusout', 'pointerdown', 'keydown'] as const) document.removeEventListener(name, drop, true);
+      document.removeEventListener('scroll', onScroll, true);
     };
   }, []);
 
@@ -75,8 +91,10 @@ export function Tip() {
     if (!on || !box.current) return;
     const anchor = on.getBoundingClientRect();
     const { width, height } = box.current.getBoundingClientRect();
-    if (on.dataset.tipSide === 'right') {
-      setPlace({ left: anchor.right + 8, top: Math.max(8, anchor.top + anchor.height / 2 - height / 2) });
+    // Beside a long upright thing: over it, it would be far from what can be taken there.
+    const side = on.dataset.tipSide;
+    if (side) {
+      setPlace({ left: side === 'right' ? anchor.right + 8 : anchor.left - width - 8, top: Math.max(8, anchor.top + anchor.height / 2 - height / 2) });
       return;
     }
     const above = anchor.top - height - 7;

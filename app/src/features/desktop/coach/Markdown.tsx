@@ -1,11 +1,15 @@
 // The coach's Markdown as plain elements, by way of `marked`'s lexer. Nothing in it is ever set as HTML. The moves in it
 // are buttons where it is known which position each one is about.
 import { lexer, type Token, type Tokens } from 'marked';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 
-import { San } from '../ui';
+import type { Color } from '@/api/types';
+
+import { ends } from '../store/line';
 import { Code } from './Code';
-import { readMoves, type KnownLine, type Piece } from './moves';
+import { endOfLine, readMoves, tied, type KnownLine, type Tied } from './moves';
+import { SaidMove } from './SaidMove';
+import { gradeIn, scoresIn } from './scores';
 
 export interface Moves {
   /** What the words can be about, the likeliest first. */
@@ -14,11 +18,28 @@ export interface Moves {
   readonly at: { readonly line: KnownLine; readonly length: number } | null;
   /** Shows the end of a line on the board. */
   readonly onMove: (line: KnownLine) => void;
+  /** The player's side, which says whether a number is good news. White's while nobody plays. */
+  readonly side?: Color;
 }
 
-export function Markdown({ text, moves }: { readonly text: string; readonly moves?: Moves }) {
-  return <div className="words">{draw(text, moves)}</div>;
+/**
+ * With `arriving` each word is an element of its own, so that a new one can fade in (`.fresh` in talk.css). What came that
+ * way stays so when it is whole: the words that a reader has marked by then are still the same ones.
+ */
+export function Markdown({ text, moves, arriving = false }: { readonly text: string; readonly moves?: Moves; readonly arriving?: boolean }) {
+  const [came, setCame] = useState(arriving);
+  if (arriving && !came) setCame(true);
+  return <div className="words">{draw(text, moves, came)}</div>;
 }
+
+/** Words, with what Stockfish's numbers mean behind each of them. */
+const plainWords = (text: string, side: Color): ReactNode =>
+  scoresIn(text, side).map((one, index) =>
+    typeof one === 'string' ? <Fragment key={index}>{one}</Fragment> : <span key={index} className={one.news ? `score-of ${one.news}` : 'score-of'} data-tip={one.says}>{one.text}</span>,
+  );
+
+/** A word with the space before it, by where it begins, which never changes while more words come after it. */
+const wordsOf = (text: string, side: Color): ReactNode => [...text.matchAll(/\s*\S+|\s+$/g)].map((word) => <span key={word.index} className="fresh">{plainWords(word[0], side)}</span>);
 
 const ENTITIES: Readonly<Record<string, string>> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
 const decode = (text: string) => text.replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => ENTITIES[entity]!);
@@ -26,21 +47,26 @@ const decode = (text: string) => text.replace(/&(?:amp|lt|gt|quot|#39);/g, (enti
 const WEB_ADDRESS = /^(?:https?|mailto):/i;
 
 /** Twice through all the words: a move is read with those before and after it in mind, and then everything is drawn. */
-function draw(source: string, moves: Moves | undefined): ReactNode {
+function draw(source: string, moves: Moves | undefined, apart: boolean): ReactNode {
   const tokens = lexer(source);
   const texts: string[] = [];
   drawn(tokens, (text) => {
     texts.push(decode(text));
     return null;
   });
-  const pieces: readonly (readonly Piece[])[] = moves ? readMoves(texts, moves.lines, moves.at).pieces : texts.map((text) => [{ kind: 'words', text }]);
+  const pieces: readonly (readonly Tied[])[] = moves ? tied(readMoves(texts, moves.lines, moves.at).pieces) : texts.map((text) => [{ kind: 'words', text }]);
+  const side = moves?.side ?? 'white';
   let next = 0;
   return drawn(tokens, () =>
     pieces[next++]!.map((piece, index) =>
       piece.kind === 'words' ? (
-        <Fragment key={index}>{piece.text}</Fragment>
+        <Fragment key={index}>{apart ? wordsOf(piece.text, side) : plainWords(piece.text, side)}</Fragment>
       ) : (
-        <San key={index} number={piece.number} san={piece.san.replaceAll('0', 'O')} onPress={() => moves!.onMove(piece.line)} />
+        <span key={index} className="tied">
+          {piece.before}
+          <SaidMove number={piece.number} san={piece.san.replaceAll('0', 'O')} fen={endOfLine(piece.line)} last={ends(piece.line.moves.at(-1)!.uci)} onPress={() => moves!.onMove(piece.line)} />
+          {piece.after}
+        </span>
       ),
     ),
   );
@@ -59,7 +85,7 @@ function drawn(source: readonly Token[], plain: (text: string) => ReactNode): Re
         return null;
       case 'heading': {
         const { tokens, text } = token as Tokens.Heading;
-        return <h3>{inline(tokens, text)}</h3>;
+        return <h3 className="heading">{inline(tokens, text)}</h3>;
       }
       case 'list': {
         const { ordered, start, items } = token as Tokens.List;
@@ -85,7 +111,11 @@ function drawn(source: readonly Token[], plain: (text: string) => ReactNode): Re
                 <tr>{header.map((cell, index) => <th key={index}>{inline(cell.tokens, cell.text)}</th>)}</tr>
               </thead>
               <tbody>
-                {rows.map((row, at) => <tr key={at}>{row.map((cell, index) => <td key={index}>{inline(cell.tokens, cell.text)}</td>)}</tr>)}
+                {rows.map((row, at) => (
+                  <tr key={at}>
+                    {row.map((cell, index) => <td key={index} data-grade={gradeIn(cell.text) ?? undefined}>{inline(cell.tokens, cell.text)}</td>)}
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

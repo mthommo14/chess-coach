@@ -1,8 +1,5 @@
 /* The page of lessons, and what the encyclopedia has in common with it. */
 
-:is(.lessons, .encyclopedia) h1:focus {
-  outline: 0;
-}
 /* The way back stands over the title of a place in a page. */
 .way-back {
   padding: 14px 20px 0;
@@ -19,12 +16,6 @@
 :is(.lessons, .encyclopedia) .section > p:not(.about) {
   max-width: 640px;
 }
-:is(.lessons, .encyclopedia) .page > :is(.skeleton, .notice) {
-  margin-top: 24px;
-}
-.all-steps {
-  margin-top: 8px;
-}
 
 /* ---------- from the very beginning ---------- */
 
@@ -33,7 +24,7 @@
   grid-template-columns: repeat(6, 1fr);
   gap: 6px;
   max-width: 640px;
-  margin-bottom: 4px;
+  margin-bottom: 16px;
 }
 .pieces-path button {
   display: grid;
@@ -58,6 +49,11 @@
   background: var(--sunk);
   color: var(--ink);
 }
+/* The one that lies on the board. */
+.pieces-path .on {
+  background: var(--pen-2);
+  color: var(--pen);
+}
 
 /* ---------- one lesson ---------- */
 
@@ -71,7 +67,7 @@
 }
 .links a {
   text-decoration: underline;
-  text-decoration-color: var(--edge);
+  text-decoration-color: var(--ink-3);
   text-underline-offset: 3px;
 }
 

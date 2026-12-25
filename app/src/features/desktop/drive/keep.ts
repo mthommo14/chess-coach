@@ -16,7 +16,6 @@ import { openGame, openPlayed } from './actions';
 function show(read: ReadGame, id: string, side: Color, result: ReadGame['result'], yours: boolean, onto: string | null) {
   const game = {
     id,
-    time_class: 'rapid' as const,
     outcome: outcomeOf(result ?? '1/2-1/2', side),
     color: side,
     opponent: read[other(side)] ?? colorName(other(side)),

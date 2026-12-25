@@ -63,7 +63,7 @@ def installed(tmp_path):
     tree = tmp_path / "tree"
     shutil.copytree(shell.SCRIPTS, tree / "scripts")
     (tree / "engine" / "node_modules" / "stockfish").mkdir(parents=True)
-    for folder in ("src", "public", "assets", "dist"):
+    for folder in ("src", "public", "assets", "dev", "dist"):
         (tree / "app" / folder).mkdir(parents=True)
     (tree / "app" / "package.json").write_text("{}")
     page = tree / "app" / "dist" / "index.html"
@@ -145,7 +145,7 @@ def test_start_ps1_goes_on_without_games_and_knows_whom_the_backend_is_for(insta
 SITE = (
     "hosting/app.py", "hosting/trim.py", "hosting/pyproject.toml", "hosting/uv.lock", "hosting/vercel.json",
     "engine/src/chess_coach/server.py", "third_party/lichess-puzzler-tagger/tagger.py", "ai-games/one.json",
-    "LICENSE", "NOTICE.md", "app/THIRD_PARTY_NOTICES.md", "app/public/fonts/schibsted-grotesk-OFL.txt",
+    "LICENSE", "NOTICE.md", "app/THIRD_PARTY_NOTICES.md", "app/public/fonts/commissioner-OFL.txt",
 )  # fmt: skip
 NOT_COMMITTED = (
     "engine/node_modules/stockfish/bin/stockfish-19-lite-single.js",
@@ -181,8 +181,8 @@ class Site:
         builds = '[ "$1" != build ] || mkdir -p .vercel/output/functions/api.func .vercel/output/static'
         shell.stand_in(self.first, "vercel", f"{says}\n{builds}")
         page = """echo '<html lang="en"></html>' >"$out/index.html\""""
-        folder = 'while [ $# -gt 1 ]; do [ "$1" != --output-dir ] || out="$2"; shift; done'
-        shell.stand_in(self.first, "npx", f'{folder}\nmkdir -p "$out"\n{page}')
+        folder = '[ "$1 $2 $3" = "run build:web --" ] || exit 1\nout="$4"'
+        shell.stand_in(self.first, "npm", f'{folder}\nmkdir -p "$out"\n{page}')
         shell.stand_in(self.first, "python3", f'exec "{Path(sys.executable).as_posix()}" "$@"')
 
     def git(self, *words: str) -> str:
@@ -198,8 +198,9 @@ class Site:
         self.git("add", "-A")
         self.git("commit", "-q", "-m", message)
 
-    def deploy(self, *options: str) -> subprocess.CompletedProcess:
-        return shell.run(self.tree / "scripts" / "deploy.sh", *options, first=self.first, SENT=self.sent_to.as_posix())
+    def deploy(self, *options: str, **settings: str) -> subprocess.CompletedProcess:
+        script = self.tree / "scripts" / "deploy.sh"
+        return shell.run(script, *options, first=self.first, SENT=self.sent_to.as_posix(), **settings)
 
     def sent(self) -> list[str]:
         """What Vercel was told, a line for each time, with what a setting was given after it."""
@@ -241,6 +242,17 @@ def test_the_list_is_sent_as_empty_when_there_never_was_one(site):
     done = site.deploy("--settings-only")
     assert done.returncode == 0, done.stderr
     assert site.setting("CHESS_COACH_MORE_PLAYERS") == "[]"
+
+
+def test_a_setting_of_this_computer_that_goes_before_the_one_in_the_file_is_named(site):
+    """A key that is set for the whole computer went to the site in place of the one in .env, without a word."""
+    done = site.deploy("--settings-only", OPENROUTER_API_KEY="of-the-computer")
+    assert done.returncode == 0, done.stderr
+    assert site.setting("OPENROUTER_API_KEY") == "of-the-computer"
+    told = [line.strip() for line in done.stdout.splitlines()]
+    assert "OPENROUTER_API_KEY, as it is set on this computer and not from .env" in told
+    assert "RESEND_API_KEY" in told
+    assert "of-the-computer" not in done.stdout + done.stderr, "a setting is named, and its value never shown"
 
 
 def test_the_live_site_is_only_replaced_from_a_commit_that_others_can_read(site):
@@ -286,7 +298,7 @@ def test_only_what_is_named_is_laid_out_and_nothing_is_sent(site):
         "app.py", "trim.py", "pyproject.toml", "uv.lock", "vercel.json", ".vercelignore",
         "engine/src/chess_coach/server.py", "third_party/lichess-puzzler-tagger/tagger.py", "ai-games/one.json",
         "stockfish/stockfish-19-lite-single.js", "stockfish/stockfish-19-lite-single.wasm", "stockfish/Copying.txt",
-        "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "schibsted-grotesk-OFL.txt",
+        "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "commissioner-OFL.txt",
     }  # fmt: skip
     assert (staged / "app.py").read_text() == "hosting/app.py"
 

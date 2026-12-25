@@ -59,8 +59,52 @@ def test_the_games_list(client):
     assert first["analysed"] and first["outcome"] == "lost" and first["verdict"]
     assert [g["id"] for g in client.get("/api/games?outcome=lost").json()["games"]] == ["900001"]
     assert client.get("/api/games?time_class=blitz").json()["total"] == 0
+    assert [client.get(f"/api/games?analysed={one}").json()["total"] for one in ("true", "false")] == [2, 1]
     _error(client.get("/api/games?limit=0"), 400, "bad_request")
     _error(client.get("/api/games?outcome=resigned"), 400, "bad_request")
+
+
+def test_the_list_comes_in_the_order_that_was_asked_for(client):
+    with duckdb.connect(str(config.coach_db())) as con:
+        found = con.execute("SELECT game_id FROM games WHERE rules = 'chess' ORDER BY end_time").fetchall()
+        ids = [game_id for (game_id,) in found]
+        known = [("Bilby", "Italian Game", 80), ("numbat", "Undefined", None), ("alpaca", "Caro Kann Defense", 70)]
+        for day, (game_id, (opponent, opening, accuracy)) in enumerate(zip(ids, known, strict=True)):
+            named = [opponent, opening, day, game_id]
+            con.execute("UPDATE games SET opp_username = ?, opening = ?, end_time = end_time + to_days(?) "
+                        "WHERE game_id = ?", named)  # fmt: skip
+            con.execute("UPDATE game_reports SET accuracy = ? WHERE game_id = ?", [accuracy, game_id])
+
+    def order(sort: str, way: str) -> list[int]:
+        found = client.get("/api/games", params={"sort": sort, "order": way}).json()["games"]
+        return [ids.index(g["id"]) for g in found]
+
+    assert order("played", "desc") == [2, 1, 0] and order("played", "asc") == [0, 1, 2]
+    assert order("opponent", "asc") == [2, 0, 1] and order("opponent", "desc") == [1, 0, 2]
+    # What has nothing there is at the end both ways.
+    assert order("opening", "asc") == [2, 0, 1] and order("opening", "desc") == [0, 2, 1]
+    assert order("accuracy", "asc") == [2, 0, 1] and order("accuracy", "desc") == [0, 2, 1]
+    _error(client.get("/api/games?sort=pgn"), 400, "bad_request")
+
+
+def test_each_analysed_game_of_the_list_has_how_it_went(client):
+    listed = {g["id"]: g["graph"] for g in client.get("/api/games").json()["games"]}
+    review = client.get("/api/games/900001").json()
+    assert listed["900001"]["turned"] == review["report"]["turning_ply"]
+    assert listed["900001"]["win"] == [pytest.approx(m["win"], abs=0.6) for m in review["moves"]]
+    assert listed["2"] is None
+
+
+def test_progress_has_the_games_one_by_one_and_where_the_lost_ones_were_decided(client):
+    found = client.get("/api/progress").json()
+    slip = client.get("/api/games/900001").json()
+    one = next(g for g in found["games"] if g["id"] == "900001")
+    assert one == {"id": "900001", "ended_at": slip["ended_at"], "accuracy": slip["accuracy"], "outcome": "lost"}
+    lost = {"game_id": "900001", "ply": slip["report"]["turning_ply"]}
+    assert found["lost_in"] == {"games": 1, "parts": [
+        {"phase": "opening", "games": 1, "newest": lost}, {"phase": "middlegame", "games": 0, "newest": None},
+        {"phase": "endgame", "games": 0, "newest": None},
+    ]}  # fmt: skip
 
 
 @pytest.mark.parametrize("q, found", [

@@ -1,8 +1,11 @@
-// Data for the desktop screens: fetched once, shared by every screen, and kept on show while a fresh copy loads.
+// Data for the desktop screens: fetched once, shared by every screen, and kept on show while a fresh copy loads. What
+// answers.ts has from the last visit stands there at once, and a fresh copy is asked for behind it.
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { ApiError } from '@/api/client';
-import { onServerBack } from '@/api/server';
+import { onServerBack, serverNow } from '@/api/server';
+
+import { keepAnswer, keptAnswer, outdate, placeOf } from './answers';
 
 export interface Resource<T> {
   readonly data: T | null;
@@ -10,6 +13,8 @@ export interface Resource<T> {
   /** The thing asked for does not exist, so trying again cannot help. */
   readonly missing: boolean;
   readonly loading: boolean;
+  /** From the last visit, and nothing has happened here since that changes it. A fresh copy is on its way. */
+  readonly kept?: boolean;
 }
 
 interface Entry {
@@ -19,6 +24,8 @@ interface Entry {
   stale: boolean;
   /** Counts loads, so an answer that was overtaken is dropped. */
   run: number;
+  /** What was asked for last, for whoever waits for it. */
+  coming: Promise<unknown>;
   readonly listeners: Set<() => void>;
 }
 
@@ -32,20 +39,26 @@ function publish(entry: Entry, value: Resource<unknown>) {
   for (const listener of entry.listeners) listener();
 }
 
-function fetchEntry(entry: Entry) {
+/** `ahead` is when nobody has asked yet, so that nobody has to hear that it went wrong. */
+function fetchEntry(key: string, entry: Entry, ahead = false) {
   const run = ++entry.run;
+  const place = placeOf(key);
   entry.stale = false;
   if (!entry.value.loading) publish(entry, { ...entry.value, loading: true });
-  entry.load().then(
+  entry.coming = entry.load();
+  entry.coming.then(
     (data) => {
-      if (run === entry.run) publish(entry, { data, error: null, missing: false, loading: false });
+      if (run !== entry.run) return;
+      publish(entry, { data, error: null, missing: false, loading: false });
+      keepAnswer(key, place, data, entry.stale);
     },
     (error: unknown) => {
       if (run !== entry.run) return;
       const missing = error instanceof ApiError && error.code === 'not_found';
       // Whoever comes next asks again, unless there is nothing to ask for.
       entry.stale = !missing;
-      publish(entry, { ...entry.value, error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.', missing, loading: false });
+      if (ahead && entry.listeners.size === 0) return;
+      publish(entry, { ...entry.value, error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.', missing, loading: false, kept: undefined });
     },
   );
 }
@@ -53,7 +66,8 @@ function fetchEntry(entry: Entry) {
 function ensure(key: string, load: () => Promise<unknown>): Entry {
   let entry = entries.get(key);
   if (!entry) {
-    entry = { value: EMPTY, load, stale: true, run: 0, listeners: new Set() };
+    const kept = keptAnswer(key);
+    entry = { value: kept ? { ...EMPTY, data: kept.data, kept: !kept.old } : EMPTY, load, stale: true, run: 0, coming: Promise.resolve(null), listeners: new Set() };
     entries.set(key, entry);
   }
   return entry;
@@ -61,10 +75,12 @@ function ensure(key: string, load: () => Promise<unknown>): Entry {
 
 /** Marks everything whose key starts with `prefix` as out of date, and refetches what is on screen. */
 export function invalidate(prefix: string) {
+  outdate(prefix);
   for (const [key, entry] of entries) {
     if (!key.startsWith(prefix)) continue;
     entry.stale = true;
-    if (entry.listeners.size > 0) fetchEntry(entry);
+    if (entry.value.kept) entry.value = { ...entry.value, kept: undefined };
+    if (entry.listeners.size > 0) fetchEntry(key, entry);
     // Whoever looks next sees at once that a fresh copy is on its way.
     else entry.value = { ...entry.value, loading: true };
   }
@@ -72,10 +88,10 @@ export function invalidate(prefix: string) {
 
 /** Reads once more what could not be read and is on screen. */
 export function readFailed() {
-  for (const entry of entries.values()) {
+  for (const [key, entry] of entries) {
     if (entry.value.error === null || entry.value.missing) continue;
     entry.stale = true;
-    if (entry.listeners.size > 0) fetchEntry(entry);
+    if (entry.listeners.size > 0) fetchEntry(key, entry);
   }
 }
 
@@ -88,6 +104,7 @@ export function provide<T>(key: string, data: T) {
   entry.run += 1;
   entry.stale = false;
   publish(entry, { data, error: null, missing: false, loading: false });
+  keepAnswer(key, placeOf(key), data, false);
 }
 
 /** What is known under a key now, for what is not drawn: something that was pressed. */
@@ -98,14 +115,41 @@ export const stateOf = <T>(key: string): Resource<T> => (entries.get(key)?.value
 
 export function reload(key: string) {
   const entry = entries.get(key);
-  if (entry) fetchEntry(entry);
+  if (entry) fetchEntry(key, entry);
 }
 
 /** What every reader does when it arrives: asks for what is missing, out of date, or was not read the last time. */
 export function read<T>(key: string, load: () => Promise<T>) {
   const entry = ensure(key, load);
   entry.load = load;
-  if (entry.stale) fetchEntry(entry);
+  if (entry.stale) fetchEntry(key, entry);
+}
+
+/** Somebody who wants to spare their connection asked the browser for it, and gets nothing that they did not open. */
+const spares = () => (globalThis.navigator as { connection?: { saveData?: boolean } } | undefined)?.connection?.saveData === true;
+
+/**
+ * Reads what somebody is about to open. It is the same as when they open it, except that nothing is said when it fails:
+ * it is asked for again when they do. Only for what is plainly read, because they may never open it. `then` is for what
+ * only the answer can name.
+ */
+export function prefetch<T>(key: string, load: () => Promise<T>, then?: (data: T) => void) {
+  if (serverNow().away || spares()) return;
+  const entry = ensure(key, load);
+  entry.load = load;
+  if (entry.stale) fetchEntry(key, entry, true);
+  if (then) entry.coming.then(() => entry.value.data !== null && then(entry.value.data as T), () => undefined);
+}
+
+/** One thing, for whoever waits for it and does not draw it. It is read once, also when it is on its way already. */
+export function readOnce<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const entry = ensure(key, load);
+  if (entry.value.data !== null) return Promise.resolve(entry.value.data as T);
+  if (entry.stale) {
+    entry.load = load;
+    fetchEntry(key, entry, true);
+  }
+  return entry.coming as Promise<T>;
 }
 
 /** The data behind `key`, loading it when it is missing or out of date. A null key loads nothing. */
@@ -119,7 +163,8 @@ export function useResource<T>(key: string | null, load: () => Promise<T>): Reso
         entry.listeners.delete(listener);
       };
     },
-    () => (key === null ? NOTHING : stateOf(key)),
+    // What the last visit left is there from the first drawing on.
+    () => (key === null ? NOTHING : ensure(key, load).value),
     () => (key === null ? NOTHING : EMPTY),
   );
   useEffect(() => {

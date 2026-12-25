@@ -5,6 +5,7 @@ import type { Board, Choices, LibraryView } from '../store/model';
 import { isGame, playEnding } from '../store/play';
 
 const LIBRARY: Record<LibraryView, string> = {
+  play: 'Or tell me what you want to play',
   games: 'Which game, or what about them?',
   puzzles: 'What do you want to practise?',
   lessons: 'What do you want to learn?',
@@ -28,7 +29,7 @@ export function placeholderOf(library: LibraryView | null, board: Board, choices
     case 'puzzles': {
       const puzzle = subject.session?.puzzle;
       if (!puzzle) return 'Ask anything';
-      return isFinished(puzzle) ? 'Ask why it works' : 'Ask for a clue';
+      return isFinished(puzzle) ? 'Ask why it works' : 'Ask, or type a move';
     }
     case 'walk': return subject.walk?.board.kind === 'find_move' ? 'Ask, or type a move' : 'Ask anything';
     case 'play': return isGame(board) && playEnding(board) === null ? 'Ask, or type a move' : 'Ask anything';

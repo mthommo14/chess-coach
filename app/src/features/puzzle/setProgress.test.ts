@@ -55,6 +55,17 @@ describe('set progress', () => {
     expect(furthestIndex(SET, EMPTY_PROGRESS)).toBe(0);
   });
 
+  it('comes back to the puzzles that were passed over when one further on was picked', () => {
+    const done = { result: 'solved', firstTry: true, mistakes: 0, hints: 0 } as const;
+    const [first, second, third] = SET.puzzles.map(({ id }) => id) as [string, string, string];
+    const picked: SetProgress = { version: 1, results: { [second]: done }, picked: true };
+    expect(resumeIndex(SET, picked)).toBe(2);
+    expect(furthestIndex(SET, picked)).toBe(2);
+    expect(furthestIndex(SET, { ...picked, results: {} })).toBe(2);
+    expect(resumeIndex(SET, { ...picked, results: { [second]: done, [third]: done } })).toBe(0);
+    expect(resumeIndex(SET, { ...picked, results: { [first]: done, [second]: done, [third]: done } })).toBe(3);
+  });
+
   it('resumes a set that is being played again from this device only', () => {
     // The server still counts the first round, so it must not skip the replay to the end.
     const finished = { ...SET, attempted: 3 };
@@ -198,7 +209,7 @@ describe('progress as the device kept it', () => {
   const keep = (stored: unknown) => AsyncStorage.setItem(KEY, JSON.stringify(stored));
 
   it('comes back as it was', async () => {
-    const progress: SetProgress = { version: 1, results: { [first]: solved }, started, restarted: true, round: 3 };
+    const progress: SetProgress = { version: 1, results: { [first]: solved }, started, restarted: true, round: 3, picked: true };
     await keep(progress);
     expect(await loadProgress('set_1')).toEqual(progress);
   });

@@ -1,42 +1,20 @@
-/* The page about the player (library/You.tsx, library/you/), and the question before one is removed. */
+/* The page about the player (library/You.tsx, library/you/), and the questions before something of theirs goes. */
 
-.you h1:focus {
-  outline: 0;
-}
-
-/* ---------- how it looks ---------- */
-
-/* All eight colours in one row where there is room for it. */
-@media (min-width: 1280px) {
-  .you .swatches {
-    grid-template-columns: repeat(8, 1fr);
-    gap: 8px;
-  }
-}
-
-/* Each on a square it can be seen on, by night too. */
-.you .pieces span {
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-  background: linear-gradient(90deg, var(--sq-dark) 50%, var(--sq-light) 50%);
-}
-.you .pieces img {
-  width: 50%;
-  height: 56px;
-  padding: 8px 0;
-  object-fit: contain;
+.you .section {
+  max-width: 640px;
 }
 
 /* ---------- what is known about them ---------- */
 
 .picks {
-  max-width: 640px;
-  margin-inline: -8px;
+  margin-inline: calc(-1 * var(--s-3));
 }
-.picks > .row > .i {
+.picks > .row > .icon {
   flex: none;
-  color: var(--ink);
+  color: var(--pen);
+}
+.picks > [aria-checked='true'] b {
+  color: var(--pen);
 }
 .you .section > :is(.seg, .found) {
   margin-top: 4px;
@@ -48,8 +26,109 @@
 .you .section > .found + .acts {
   margin-top: 12px;
 }
+.licences {
+  margin-top: 40px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.licences > a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.who {
+  max-width: 640px;
+  margin-top: 20px;
+}
+.you .more {
+  margin-top: 12px;
+}
 
-/* ---------- removing somebody ---------- */
+/* What takes somebody away stands apart from all that only changes something. */
+.apart {
+  max-width: 640px;
+  margin-top: 64px;
+  padding: 18px 20px 20px;
+  border-radius: var(--r-control);
+  background: var(--sunk);
+}
+.apart > .section > header {
+  margin: 0 0 4px;
+}
+.apart p {
+  color: var(--ink-2);
+}
+.apart .btn {
+  margin-top: 14px;
+}
+
+/* ---------- what the coach keeps in mind ---------- */
+
+.kept {
+  display: grid;
+  gap: var(--s-3);
+}
+.kept > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+.kept p {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kept small {
+  margin-left: 4px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.kept .ib {
+  flex: none;
+  margin: -6px -8px -6px 0;
+}
+.you .section > header > small {
+  white-space: nowrap;
+}
+.section > header > .forget {
+  margin: -6px -8px -6px auto;
+}
+.you .says {
+  margin-bottom: 10px;
+  color: var(--ink-2);
+}
+/* A plan as a list of days, with the one that is today in sight at once. */
+.days {
+  display: grid;
+  gap: 2px;
+  margin-inline: calc(-1 * var(--s-3));
+  list-style: none;
+}
+.days > li {
+  display: grid;
+  grid-template-columns: minmax(0, 176px) minmax(0, 1fr);
+  gap: 2px var(--s-4);
+  padding: 7px var(--s-3);
+  border-radius: var(--r-row);
+}
+.days b {
+  color: var(--ink-2);
+  font: var(--t-ui);
+  line-height: 25px;
+}
+.days > .past {
+  color: var(--ink-3);
+}
+.days > .past b {
+  color: var(--ink-3);
+}
+.days > [aria-current] {
+  background: var(--pen-2);
+}
+.days > [aria-current] b {
+  color: var(--pen);
+}
+
+/* ---------- the questions ---------- */
 
 .remove {
   width: min(400px, calc(100vw - 16px));
@@ -66,26 +145,14 @@
   margin-top: 20px;
 }
 
-/* ---------- what the coach keeps in mind ---------- */
+@media (hover: hover) {
+  .licences > a:hover {
+    color: var(--ink);
+  }
+}
 
-.remove .days {
-  max-height: min(420px, 50dvh);
-  margin: 12px -20px 0;
-  padding: 0 20px;
-  overflow-y: auto;
-  list-style: none;
-  /* The end fades while there is more below, as in the row of answers (pull.css). The list can end neatly after a day,
-     and then two weeks looked like six days. */
-  mask-image: linear-gradient(to top, transparent, #000 var(--more, 0px), #000 calc(100% - 8px), transparent);
-  animation: more-behind linear both;
-  animation-timeline: scroll(self);
-}
-.remove .days > li {
-  padding: 8px 0;
-  color: var(--ink-2);
-}
-.remove .days > li > b {
-  display: block;
-  color: var(--ink);
-  font-weight: 600;
+@media (max-width: 900px) {
+  .days > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

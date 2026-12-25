@@ -4,8 +4,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from chess_coach import config, db, progress, queries, schemas, state
+from chess_coach import classify, config, db, progress, queries, schemas, state
 from chess_coach.lazy import pl
+from tests import games as whole
 
 START = datetime(2026, 1, 1, 12, tzinfo=UTC)
 NOW = datetime(2026, 12, 20, 3, 0, tzinfo=UTC)  # 11 in the morning in Perth
@@ -83,6 +84,32 @@ def test_the_games_are_of_the_kind_the_player_plays(data_dir, monkeypatch):
     assert progress.over_time(None)["blocks"] == []
     monkeypatch.setenv("CHESS_COACH_TIME_CLASS", "blitz")
     assert len(progress.over_time(None)["blocks"]) == 1
+
+
+ODDS = "rnbqkbnr/pppppppp/8/8/8/8/PPP1PPPP/RNBQKBNR w KQkq - 0 1"  # White gave the d-pawn
+ENDING = "8/8/4k3/3pp3/8/8/4R3/4K3 b - - 0 1"
+
+
+@pytest.mark.parametrize(("start", "moves", "evals", "part", "ply"), [
+    (None, whole.MOVES, whole.EVALS, "opening", 7),
+    (ODDS, whole.MOVES, whole.EVALS, "middlegame", 7),
+    (ENDING, "1... d4 2. Rxe5+ Kxe5 3. Kd2 Ke4", [300, 300, -600, -600, -600, -600], "endgame", 2),
+])  # fmt: skip
+def test_a_game_from_a_set_up_position_was_never_lost_in_the_opening(data_dir, start, moves, evals, part, ply):
+    text = whole.PGN.format(result="0-1", moves=moves)
+    game = whole.game(pgn=f'[SetUp "1"]\n[FEN "{start}"]\n{text}' if start else text)
+    rows = whole.rows(game, evals)
+    config.parquet_dir().mkdir()
+    for name, found, schema in (
+        ("games", [game], schemas.GAMES),
+        ("moves", rows, schemas.MOVES),
+        ("game_reports", [classify.game_report(game, rows, [])], schemas.GAME_REPORTS),
+    ):
+        pl.DataFrame(found, schema=schema).write_parquet(config.parquet_dir() / f"{name}.parquet")
+    db.build()
+    found = progress.lost_in()
+    assert found["games"] == 1
+    assert {p["phase"]: p["newest"] for p in found["parts"] if p["games"]} == {part: {"game_id": "900001", "ply": ply}}
 
 
 # ---------- puzzles ----------

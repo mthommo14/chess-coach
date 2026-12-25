@@ -1,7 +1,7 @@
 import { freeBoard, START_FEN } from '../store/model';
 import { engineMove, playFen, playMove, positionBoard } from '../store/play';
 import type { Offer } from './offers';
-import { isAboutShown, moveTyped, offerTyped, playTyped, whyNotTyped } from './typed';
+import { isAboutShown, moveTyped, offerTyped, playTyped, typedMove, whyNotTyped } from './typed';
 
 test('a move is a move however it is written', () => {
   for (const text of ['e4', ' 1. e4 ', '1.e4', 'e2e4', 'e2-e4', 'E4', 'e4!']) expect(moveTyped(START_FEN, text)).toBe('e2e4');
@@ -13,6 +13,14 @@ test('a move is a move however it is written', () => {
   expect(moveTyped('8/P6k/8/8/8/8/8/K7 w - - 0 1', 'a8=Q')).toBe('a7a8q');
 });
 
+test('a move that says more than it has to is the same move', () => {
+  for (const text of ['Ngf3', 'ngf3', 'N1f3', 'Ng1f3', 'Ng1-f3']) expect(moveTyped(START_FEN, text)).toBe('g1f3');
+  expect(moveTyped(START_FEN, 'ee4')).toBe('e2e4');
+  // The other knight does not go there, and a pawn that arrives has to say what it becomes.
+  for (const text of ['Nbf3', 'N2f3', 'de4']) expect(moveTyped(START_FEN, text)).toBeNull();
+  expect(moveTyped('8/P6k/8/8/8/8/8/K7 w - - 0 1', 'a8')).toBeNull();
+});
+
 test('a move can be said in words', () => {
   for (const text of ['I play e4', 'play e4', 'pawn to e4', 'Move my pawn to e4.', 'pawn e2 to e4']) expect(moveTyped(START_FEN, text)).toBe('e2e4');
   for (const text of ['knight f3', 'Knight to f3', 'I play my knight to f3!', 'the knight from g1 to f3']) expect(moveTyped(START_FEN, text)).toBe('g1f3');
@@ -21,6 +29,12 @@ test('a move can be said in words', () => {
   expect(moveTyped(castle, 'castle queen side')).toBeNull();
   expect(moveTyped(castle, 'bishop takes f7')).toBe('c4f7');
   for (const text of ['play', 'play e4 or d4', 'move the king', 'is knight f3 good', 'knight to f3?']) expect(moveTyped(START_FEN, text)).toBeNull();
+});
+
+test('the text box knows what a typed move is called and where it leads, before it is sent', () => {
+  const board = freeBoard('b');
+  expect(typedMove(board, 'knight to f3')).toEqual({ san: 'Nf3', fen: 'rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1' });
+  for (const text of ['', 'Nf4', 'is e4 good?']) expect(typedMove(board, text)).toBeNull();
 });
 
 /** A game against Stockfish, with White, after these moves. */

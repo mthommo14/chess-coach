@@ -6,7 +6,7 @@ import type { Player } from './types';
 export interface Site {
   /** On the internet, behind a sign-in, with no computer of its own to fetch and analyse games on. */
   readonly hosted: boolean;
-  /** `checking` is only for a page made for hosting, which shows nothing until it knows. */
+  /** `checking` is only for a page made for hosting. It shows nothing until it knows, unless a session still holds by its own date. */
   readonly access: 'checking' | 'in' | 'out';
   /** Whose games are here, the usual player first. Null until the server has said. */
   readonly players: readonly Player[] | null;

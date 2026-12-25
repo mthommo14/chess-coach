@@ -2,7 +2,7 @@
 // words. Pure.
 import type { GameSummary, LessonLine, LessonSummary, NoteSummary, Path, PathDo, PathStep, ProgressReport, WalkSummary } from '@/api/types';
 
-import { countWord, plural } from '../../format';
+import { countWord, lowerFirst, plural, upperFirst } from '../../format';
 import { colorName } from '../../store/model';
 import { shortOpening } from '../../store/names';
 import { suits, type PlayerRank } from '../encyclopedia/shelf';
@@ -15,7 +15,6 @@ const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh
 export const inSentence = (title: string) => title.replace(/^The (?=\S)/, 'the ');
 /** A title as the end of a sentence. */
 const ended = (words: string) => (/[.?!]$/.test(words) ? words : `${words}.`);
-const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
 
 // ---------- a lesson that was left half way ----------
 
@@ -77,27 +76,21 @@ export function beginWords(todo: PathDo): string {
 const KINDS = { walk: 'A lesson on the board', puzzles: 'A set of puzzles', play: 'A game against Stockfish', ask: 'With the coach' } as const;
 export const todoKind = (todo: PathDo): string => (todo.kind === 'walk' && todo.start.step ? 'You play, and nobody tells you' : KINDS[todo.kind]);
 
-/** The word at the right of a step. */
-export function stepWord(step: Pick<PathStep, 'id' | 'state' | 'skipped'>, now: string | null): string | undefined {
-  if (step.skipped) return 'Skipped';
-  if (step.id === now) return 'Next';
-  return { known: 'Known', going: 'Started', shaky: 'Once more', open: undefined }[step.state];
+/** Under a step of the path: where one stands with it, and how long it takes while that still matters. */
+export function stepWords({ id, state, skipped, minutes: takes }: Pick<PathStep, 'id' | 'state' | 'skipped' | 'minutes'>, now: string | null): string {
+  if (skipped) return 'Skipped';
+  if (state === 'known') return 'Known';
+  const word = id === now ? 'Next' : { going: 'Started', shaky: 'Once more', open: null }[state];
+  return word ? `${word}, ${takes} min` : `${takes} min`;
 }
-
-const SHORT = 4;
 
 /** Whether the path begins with the six pieces, one lesson after another. They stand in a row, and what follows as steps. */
 export const beginsWithPieces = (path: Pick<Path, 'level'> | null): boolean => path?.level === 'new';
 
 const teaches = (step: PathStep, note: string) => step.do.some((todo) => todo.kind === 'walk' && todo.start.note === note);
 
-/** A few steps from the one to do next, or all of them. Those in `row` stand above them already. */
-export function stepsShown({ steps: every, now }: Pick<Path, 'steps' | 'now'>, all: boolean, row: readonly FirstLesson[] = []): readonly PathStep[] {
-  const steps = all ? every : every.filter((step) => !row.some((one) => one.step === step.id));
-  if (all || steps.length <= SHORT + 1) return steps;
-  const from = Math.max(0, steps.findIndex((step) => step.id === now));
-  return steps.slice(Math.min(from, steps.length - SHORT), Math.min(from, steps.length - SHORT) + SHORT);
-}
+/** The steps, without those that stand in `row` above them already. */
+export const stepsAfter = ({ steps }: Pick<Path, 'steps'>, row: readonly FirstLesson[]): readonly PathStep[] => steps.filter((step) => !row.some((one) => one.step === step.id));
 
 export function howFar({ steps }: Pick<Path, 'steps'>): string | null {
   const known = steps.filter((step) => step.state === 'known').length;
@@ -138,7 +131,7 @@ export function firstLessons(notes: readonly NoteSummary[], path: Path | null, w
     return {
       note,
       piece: PIECES[name.toLowerCase()] ?? null,
-      name: name.charAt(0).toUpperCase() + name.slice(1),
+      name: upperFirst(name),
       about: ABOUT[note.id] ?? note.about,
       step: steps?.find((step) => teaches(step, note.id))?.id ?? null,
       done: isDone(note),
@@ -187,13 +180,32 @@ export function inPairs(walks: readonly WalkSummary[], lessons: readonly LessonS
   return [...walks.flatMap((walk) => [walk, ...linesOf(walk)]), ...lessons.filter((lesson) => !paired.has(lesson))];
 }
 
-const plain = (name: string) => shortOpening(name.replace(/^The /, '').replace(/, or .*$/, '').replace(/Defence/g, 'Defense')).toLowerCase();
-
-/** In how many of these games the player had the opening a note is about. */
-export function metIn(title: string, games: readonly Pick<GameSummary, 'opening'>[]): number {
-  const name = plain(title);
-  return games.filter(({ opening }) => opening !== null && opening.split(': ').some((part) => plain(part) === name)).length;
+/** Each name is worked out once: as Lessons opens every note is held against every one of the last games. */
+function byName<T extends object | string>(rule: (name: string) => T): (name: string) => T {
+  const known = new Map<string, T>();
+  return (name) => {
+    const found = known.get(name) ?? rule(name);
+    known.set(name, found);
+    return found;
+  };
 }
+/** "The Petrov, or Russian Defence" and "Petrov's Defense" are the same. */
+const plain = byName((name) => shortOpening(name.replace(/^The /, '').replace(/, or .*$/, '').replace(/Defence/g, 'Defense')).replace(/'s (?:Opening|Defense)$/, '').toLowerCase());
+/** The opening of a game and the lines of it that it went into. */
+const partsOf = byName((opening) => opening.split(': ').map(plain));
+
+/** A name that other openings have for a line of theirs too, with the one that a note means by it. */
+const MEANT: Readonly<Record<string, string>> = { berlin: 'ruy lopez' };
+
+/** Those of these games in which the player had the opening a note is about. */
+export function gamesWith<T extends Pick<GameSummary, 'opening'>>(title: string, games: readonly T[]): readonly T[] {
+  const name = plain(title);
+  return games.filter(({ opening }) => {
+    const parts = opening ? partsOf(opening) : [];
+    return parts.includes(name) && (MEANT[name] ?? parts[0]) === parts[0];
+  });
+}
+export const metIn = (title: string, games: readonly Pick<GameSummary, 'opening'>[]): number => gamesWith(title, games).length;
 
 export interface Offer {
   readonly note: NoteSummary;
@@ -225,12 +237,12 @@ export function offersFrom(notes: readonly NoteSummary[], { rank, walks, path = 
   const met = fit.map((note) => ({ note, games: metIn(note.title, games) })).filter((one) => one.games >= HABIT).sort((a, b) => b.games - a.games);
   const known = new Set(met.map((one) => one.note));
   const taught = taughtBy(path);
-  const place = (note: NoteSummary) => {
+  const placed = (note: NoteSummary) => {
     const at = taught.findIndex((one) => one === note.id || one === plain(note.title));
-    return at < 0 ? taught.length : at;
+    return { note, place: at < 0 ? taught.length : at };
   };
-  const others = fit.filter((note) => !known.has(note) && note.level !== 'everyone').sort((a, b) => place(a) - place(b) || suits(a.level, rank) - suits(b.level, rank));
-  return [...met.map(({ note, games: count }) => ({ note, detail: `In ${count} of your last ${games.length} games` })), ...others.map((note) => ({ note, detail: note.about }))].slice(0, most);
+  const others = fit.filter((note) => !known.has(note) && note.level !== 'everyone').map(placed).sort((a, b) => a.place - b.place || suits(a.note.level, rank) - suits(b.note.level, rank));
+  return [...met.map(({ note, games: count }) => ({ note, detail: `In ${count} of your last ${games.length} games` })), ...others.map(({ note }) => ({ note, detail: note.about }))].slice(0, most);
 }
 
 // ---------- the lines of one lesson ----------

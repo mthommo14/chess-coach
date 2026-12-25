@@ -1,13 +1,12 @@
-// What the page of games says: its first sentence, its sections by time, its rows and what goes on. Pure.
+// What is said about a game: how it ended, what it turned on, its day, a row about it, and what goes on. Pure.
 import type { GameReview, GameSummary, Job } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
-import { firstSentences, gameTitle, plural } from '../../format';
-import type { Filter } from '../../games';
+import { firstSentences, gameTitle, plural, upperFirst } from '../../format';
 import { colorName, other } from '../../store/model';
 import { shortOpening } from '../../store/names';
 
-// ---------- the first sentence ----------
+// ---------- how it ended ----------
 
 /** The number of the move that comes after so many plies of a game. */
 function numberAfter(start: string, plies: number): number {
@@ -35,33 +34,45 @@ export function endedOf({ how, outcome, verdict, start_fen: start, players, colo
   }
 }
 
-export interface Lead {
-  readonly lead: string;
-  readonly about: string;
-}
-
 /** The server's sentence on the move a game turned on, at the end of its verdict. */
 const TURN = /The turn came when (you|they|White|Black) played (\d+)(\.+\S+): (your|their|White's|Black's) win chance went from (\d+)% to (\d+)%\.$/;
 
 /** Whether one move decided it, which is what its board then shows. */
 export const didTurn = ({ verdict }: Pick<GameSummary, 'verdict'>): boolean => TURN.test(verdict ?? '');
 
-const LAST = {
-  won: (opponent: string) => `You beat ${opponent} in your last game.`,
-  lost: (opponent: string) => `You lost your last game to ${opponent}.`,
-  drew: (opponent: string) => `You drew your last game with ${opponent}.`,
-} as const;
+/** How the one who lost did, after "You won" and "White won". */
+const BY: Readonly<Record<string, string>> = { checkmated: ' by checkmate', resigned: ' by resignation', timeout: ' on time' };
+const DRAWN: Readonly<Record<string, string>> = {
+  agreed: ' by agreement',
+  repetition: ' by repetition',
+  stalemate: ' by stalemate',
+  '50move': ' after fifty moves without a capture',
+  insufficient: ', with too few pieces left to give mate',
+  timevsinsufficient: ', out of time against too few pieces',
+};
 
-/** What is so about the newest game. */
-export function leadOf({ outcome, opponent, verdict }: Pick<GameSummary, 'outcome' | 'opponent' | 'verdict'>): Lead {
-  if (!verdict) return { lead: LAST[outcome](opponent), about: 'I have not looked at it yet.' };
-  const turn = TURN.exec(verdict);
-  if (!turn) return { lead: firstSentences(verdict, 1), about: `That was your last game, against ${opponent}.` };
-  const [, who, move, played, whose, before, after] = turn;
-  return { lead: `Your last game turned on move ${move}.`, about: `${who === 'you' ? 'You' : 'They'} played ${move}${played}, and ${whose} win chance went from ${before}% to ${after}%.` };
+/** How a game ended, in a few words: "You lost on time". Of a game of others it says which side won. */
+export function endWords({ outcome, how, players, color }: Pick<GameSummary, 'outcome' | 'how' | 'players' | 'color'>): string {
+  if (outcome === 'drew') return `A draw${DRAWN[how ?? ''] ?? ''}`;
+  if (how === 'abandoned') {
+    const left = players ? colorName(outcome === 'lost' ? color : other(color)) : outcome === 'lost' ? 'You' : 'They';
+    return `${left} left the game`;
+  }
+  const who = players ? `${colorName(outcome === 'won' ? color : other(color))} won` : outcome === 'won' ? 'You won' : 'You lost';
+  return `${who}${BY[how ?? ''] ?? ''}`;
 }
 
-// ---------- the sections ----------
+/** What is said about a game under its board: how it went, and the move it turned on. */
+export function turnWords(verdict: string | null): string {
+  if (!verdict) return 'I have not looked at it yet. This is how it ended.';
+  const turn = TURN.exec(verdict);
+  if (!turn) return verdict;
+  const [, who, move, played, whose, before, after] = turn;
+  const went = firstSentences(verdict, 1);
+  return `${went} ${upperFirst(who!)} played ${move}${played}, and ${whose} win chance went from ${before}% to ${after}%.`;
+}
+
+// ---------- by time ----------
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -108,6 +119,13 @@ function placeOf(day: Day, today: Day): { readonly title: string; readonly end: 
   return { title: day.month === today.month ? `Earlier in ${NAMES[day.month]}` : NAMES[day.month]!, end };
 }
 
+/** The day of a game as short as it can be said: "Today", "Tue", "20 Dec", and the year with it when that is another. */
+export function dayWord(iso: string, now: Date): string {
+  const [day, today] = [dayOf(iso), dayOf(now.toISOString())];
+  const { end } = placeOf(day, today);
+  return day.year === today.year || !/\d/.test(end) ? end : `${end} ${day.year}`;
+}
+
 /** Games by the time they ended, the newest first. */
 export function sectionsOf<Game extends Pick<GameSummary, 'ended_at'>>(games: readonly Game[], now: Date): readonly Section<Game>[] {
   const today = dayOf(now.toISOString());
@@ -123,27 +141,10 @@ export function sectionsOf<Game extends Pick<GameSummary, 'ended_at'>>(games: re
 
 // ---------- a row ----------
 
-/** `whole` says the opening with its line, so that a search shows what it found. */
-export function rowOf({ opening, verdict, ...game }: Pick<GameSummary, 'outcome' | 'opponent' | 'players' | 'opening' | 'verdict'>, whole = false): { readonly title: string; readonly detail: string } {
+export function rowOf({ opening, verdict, ...game }: Pick<GameSummary, 'outcome' | 'opponent' | 'players' | 'opening' | 'verdict'>): { readonly title: string; readonly detail: string } {
   const how = verdict ? firstSentences(verdict, 1) : 'Not looked at yet';
-  return { title: gameTitle(game), detail: opening ? `${whole ? opening : shortOpening(opening)}. ${how}` : how };
+  return { title: gameTitle(game), detail: opening ? `${shortOpening(opening)}. ${how}` : how };
 }
-
-// ---------- the filter ----------
-
-export const FILTERS: readonly { readonly value: Filter; readonly label: string; readonly head?: string }[] = [
-  { value: 'all', label: 'All games' },
-  { value: 'won', label: 'Wins', head: 'Result' },
-  { value: 'lost', label: 'Losses' },
-  { value: 'drew', label: 'Draws' },
-  { value: 'rapid', label: 'Rapid', head: 'Speed' },
-  { value: 'blitz', label: 'Blitz' },
-  { value: 'bullet', label: 'Bullet' },
-  { value: 'daily', label: 'Daily' },
-  { value: 'others', label: 'Other games', head: 'Counts for nothing' },
-];
-
-export const filterName = (filter: Filter): string => FILTERS.find(({ value }) => value === filter)!.label;
 
 // ---------- work that goes on ----------
 

@@ -39,6 +39,8 @@ export function gradeName(grade: Grade): string {
 const BAD: ReadonlySet<Grade> = new Set(['inaccuracy', 'mistake', 'blunder', ...MATES]);
 /** Whether a move gave something away, so that there is something to show. */
 export const isBad = (grade: Grade) => BAD.has(grade);
+/** Whether the move is written in the colour of its grade. Of any other only the sign is. */
+export const isColoured = (grade: Grade) => isBad(grade) && grade !== 'inaccuracy';
 
 export const worthMarking = (grade: Grade) => WORTH_MARKING.has(grade);
 

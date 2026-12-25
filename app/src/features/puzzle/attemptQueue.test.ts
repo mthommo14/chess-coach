@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { api, ApiError } from '@/api/client';
+import { becomePlayer } from '@/api/player';
 import type { AttemptRequest } from '@/api/types';
 
-import { flushAttempts, settleAttempts, submitAttempt, submitDrill } from './attemptQueue';
+import { allAttemptsGoUp, attemptsWaiting, flushAttempts, settleAttempts, submitAttempt, submitDrill } from './attemptQueue';
 
 jest.mock('@/api/client', () => {
   const actual = jest.requireActual('@/api/client');
@@ -32,7 +33,7 @@ describe('attempt queue', () => {
   it('sends an attempt and keeps nothing', async () => {
     postAttempt.mockResolvedValue({ ok: true });
     await submitAttempt(attempt('p1'));
-    expect(postAttempt).toHaveBeenCalledWith({ ...attempt('p1'), id: expect.stringMatching(/^att_/) });
+    expect(postAttempt).toHaveBeenCalledWith({ ...attempt('p1'), id: expect.stringMatching(/^att_/) }, null);
     expect(await queued()).toEqual([]);
   });
 
@@ -81,7 +82,7 @@ describe('attempt queue', () => {
     await submitDrill(drill);
     expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toMatchObject([{ drill }]);
     await flushAttempts();
-    expect(postLessonProgress).toHaveBeenLastCalledWith({ ...drill, id: expect.stringMatching(/^att_/) });
+    expect(postLessonProgress).toHaveBeenLastCalledWith({ ...drill, id: expect.stringMatching(/^att_/) }, null);
     expect(postAttempt).not.toHaveBeenCalled();
     expect(JSON.parse((await AsyncStorage.getItem(KEY)) ?? '[]')).toEqual([]);
   });
@@ -99,7 +100,7 @@ describe('attempt queue', () => {
     const whole = { id: 'q1', attempt: attempt('p1') };
     await AsyncStorage.setItem(KEY, JSON.stringify([null, 'text', { attempt: attempt('p0') }, { id: 'q0' }, { id: 'q2', attempt: { puzzle_id: 'p2' } }, whole]));
     await flushAttempts();
-    expect(postAttempt.mock.calls).toEqual([[{ ...attempt('p1'), id: 'q1' }]]);
+    expect(postAttempt.mock.calls).toEqual([[{ ...attempt('p1'), id: 'q1' }, null]]);
     expect(await queued()).toEqual([]);
   });
 
@@ -114,5 +115,53 @@ describe('attempt queue', () => {
     );
     await flushAttempts();
     expect(await queued()).toEqual(['p3']);
+  });
+});
+
+describe('the queue of each player', () => {
+  const away = new ApiError('unavailable', 'Down.', null);
+  const whose = () => postAttempt.mock.calls.map(([{ puzzle_id: puzzle }, player]) => [puzzle, player]);
+  afterEach(() => becomePlayer(null));
+
+  it('is sent as theirs, also when somebody else is on the page', async () => {
+    postAttempt.mockRejectedValue(away);
+    becomePlayer('friend');
+    await submitAttempt(attempt('p1'));
+    becomePlayer(null);
+    await submitAttempt(attempt('p2'));
+    postAttempt.mockReset().mockResolvedValue({ ok: true });
+    await flushAttempts();
+    expect(whose()).toEqual([['p2', null]]);
+    expect(await attemptsWaiting('friend')).toBe(1);
+    expect(await allAttemptsGoUp('friend')).toBe(0);
+    expect(whose()).toEqual([['p2', null], ['p1', 'friend']]);
+    expect(await attemptsWaiting('friend')).toBe(0);
+  });
+
+  it('stays theirs when the device could not keep a result', async () => {
+    const setItem = jest.mocked(AsyncStorage.setItem);
+    const keep = setItem.getMockImplementation()!;
+    setItem.mockRejectedValue(new Error('Storage is full.'));
+    postAttempt.mockRejectedValue(away);
+    becomePlayer('friend');
+    await submitAttempt(attempt('p1'));
+    becomePlayer(null);
+    postAttempt.mockReset().mockResolvedValue({ ok: true });
+    await flushAttempts();
+    expect(whose()).toEqual([]);
+    expect(await allAttemptsGoUp('friend')).toBe(0);
+    setItem.mockImplementation(keep);
+    expect(whose()).toEqual([['p1', 'friend']]);
+  });
+
+  it('has not gone up while a result waits for something that may pass, and says how many were refused', async () => {
+    await AsyncStorage.setItem(KEY, JSON.stringify(['p1', 'p2', 'p3'].map((id) => ({ id, attempt: attempt(id) }))));
+    const broken = new ApiError('internal', 'Something went wrong on the server.', 500);
+    postAttempt.mockResolvedValueOnce({ ok: true }).mockRejectedValueOnce(broken).mockResolvedValueOnce({ ok: true });
+    await expect(allAttemptsGoUp(null)).rejects.toBe(broken);
+    expect(await queued()).toEqual(['p2']);
+    postAttempt.mockRejectedValueOnce(new ApiError('not_found', 'Puzzle set set_1 does not exist.', 404));
+    expect(await allAttemptsGoUp(null)).toBe(1);
+    expect(await queued()).toEqual([]);
   });
 });

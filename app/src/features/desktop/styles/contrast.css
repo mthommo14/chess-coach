@@ -4,15 +4,61 @@
 
 @media (forced-colors: active) {
   /* Pictures. */
-  .cc :is(.desk, .eval, .mini, .thumb svg, .graph, .pips, .chapters i, .swatches, .pieces, .toggle, .dots, .square-of) {
+  .cc :is(.desk, .edge, .badge, .mini, .small-board, .king > span, .graph, .chapters i, .swatches, .pieces, .toggle, .dots, .square-of) {
     forced-color-adjust: none;
   }
+  /* The table has no light on it: a picture as a background would stay, and every word have a patch behind it. */
+  .cc {
+    background: Canvas;
+  }
   /* Where the thing ends. */
-  .cc :is(.board-wrap, .sheet, .box, .menu, .toast, .tip, .seg, dialog, [role='dialog']) {
+  .cc :is(.board-wrap, .sheet, .box, .menu, .toast, .tip, .seg, .notice, .select select, dialog, [role='dialog'], [data-ground]:not([data-ground='table'])):not(:focus-visible) {
     outline: 1px solid CanvasText;
     outline-offset: -1px;
   }
-  .cc :is(.btn, .send, .opt):not(:focus-visible) {
+  /* The bar and the menu are cut out of their words, and the ground under those has the edge. Open there is one edge. */
+  .cc :is(.ebony, .pill > .ground) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .cc :is(.pill, .unfold)[data-ground]:not(:focus-visible),
+  .cc .pill[data-open] > .ground {
+    outline: 0;
+  }
+  .cc .burger > i {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  /* The front edge of a board, at the far edge of the table and one step back, and the dot of what waits there. */
+  .cc :is(.lip, .whole-name) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .cc .calls {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .cc .spot.on :is(.lip, .more-of-spot) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .cc :is(.card, .spot).on .calls {
+    background: HighlightText;
+  }
+  /* What can be pressed in a sentence. */
+  .cc button.move {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  /* The shape of what is coming. */
+  .cc .skeleton :is(i, u) {
+    forced-color-adjust: none;
+  }
+  .cc .btn > .dots {
+    color: ButtonText;
+  }
+  .cc :is(.btn, .send, .opt, .pick):not(:focus-visible) {
     outline: 1px solid ButtonBorder;
     outline-offset: -1px;
   }
@@ -27,10 +73,15 @@
     :is(
       .slot-of-thread.on,
       .go.on,
-      .boardtab.on,
-      .boards-of button.on,
+      .card.on,
       .ply.on,
+      .tally .on,
       .row.on,
+      .game.on,
+      .place.on,
+      .item.on,
+      .contents [aria-current],
+      button.move[aria-current],
       .ib.on,
       .thumb.on,
       .seg [aria-checked='true'],
@@ -47,9 +98,14 @@
     :is(
       .slot-of-thread.on,
       .go.on,
-      .boardtab.on,
+      .card.on,
       .ply.on,
+      .tally .on,
       .row.on,
+      .game.on,
+      .place.on,
+      .item.on,
+      .contents [aria-current],
       .menu button:focus,
       .whom [aria-checked='true']
     )
@@ -62,11 +118,16 @@
     forced-color-adjust: none;
     background: CanvasText;
   }
-  .cc :is(.slot-of-thread.on, .ply.on, .row.on, .menu button:focus) .fig {
+  .cc :is(.slot-of-thread.on, .ply.on, .row.on, button.move[aria-current], .menu button:focus) .fig {
     background: HighlightText;
   }
   .cc .chapters button.on {
     text-decoration: underline;
+  }
+  /* Of two boards the one that is meant: its name alone is in the colour of what is chosen. */
+  .cc .which[data-meant] > b {
+    forced-color-adjust: none;
+    color: Highlight;
   }
   .cc .toggle {
     outline: 1px solid CanvasText;

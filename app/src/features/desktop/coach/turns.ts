@@ -4,7 +4,7 @@
 import { api, ApiError } from '@/api/client';
 import { coachIs } from '@/api/server';
 import type { BoardEvent, ChatEvent, ChatSummary, ChatTurn, Heard, PlayStart } from '@/api/types';
-import { canStop, chatReducer, INITIAL_CHAT_STATE, SESSION_LOST_MESSAGE, type AssistantItem, type ChatAction, type UserItem } from '@/features/chat/chatReducer';
+import { canStop, chatReducer, INITIAL_CHAT_STATE, type AssistantItem, type ChatAction, type ChatState, type TranscriptItem, type UserItem } from '@/features/chat/chatReducer';
 import { runTurn } from '@/features/chat/runTurn';
 import { localId } from '@/lib/ids';
 
@@ -16,18 +16,21 @@ import { invalidate } from '../resource';
 import { isThreadColor } from '../threads';
 import { showToast, toastNow } from '../toast';
 import { boardForCoach } from '../store/forCoach';
-import { showEvent, triedFirst } from '../store/layers';
-import { moveName } from '../store/line';
+import { besideWhat, boardWith, facing, laidAlready } from '../store/laid';
+import { isShowing, rest, showEvent, triedFirst } from '../store/layers';
+import { lineFrom, moveName } from '../store/line';
 import type { Board, Thread, Workspace } from '../store/model';
-import { cut } from '../store/names';
+import { laidName } from '../store/names';
 import { gameFrom, isPlaying, onOwnBoard, positionBoard } from '../store/play';
 import { contextOf } from '../store/status';
 import { givesAway, helpedWith, lessonBoard, setBoard, tells } from '../store/subjects';
-import { boardOf, changeThread, openThread, putBoard, threadOf, touch } from '../store/threads';
+import { boardOf, changeThread, layBeside, openThread, putBoard, showBoard, threadOf, touch } from '../store/threads';
 import { walkBoard, walkOfEvent, walkStep } from '../store/walk';
 import { asChoices, choicesFrom, keptItems, pendingOf, settled, together, waitingFor, wordsFrom } from '../store/words';
 import { newId, workspace } from '../store/workspace';
+import { boardLines, readAhead } from './context';
 import { isAsking, myTurn } from './oneAtATime';
+import { perFrame } from './perFrame';
 
 /** The server is given this long to end a turn it was asked to stop. */
 const STOP_GRACE_MS = 4000;
@@ -42,6 +45,8 @@ const OTHERS_FIRST_MS = 1500;
 /** The clocks of two computers are not quite the same. */
 const CLOCKS_MS = 60_000;
 const DONE: ChatEvent = { event: 'done', data: {} };
+/** In place of the words of a thread that neither the server nor this page has. */
+const GONE = 'The coach no longer has what was said here before.';
 
 interface Turn {
   readonly thread: string;
@@ -113,7 +118,7 @@ function start(id: string, board: string, user: UserItem) {
   void runTurn(
     {
       sessionId: () => workspace.thread(id)?.chat.sessionId ?? null,
-      dispatch: (action) => reduce(id, action),
+      dispatch: perFrame((action) => reduce(id, action)),
       ready: async (signal) => {
         done = await lineUp(turn, user, signal);
       },
@@ -134,9 +139,11 @@ function start(id: string, board: string, user: UserItem) {
     if (failed === 'unreachable') unsent.add(id);
     if (failed === 'signed_out') coachIs('unavailable');
     const waiting = answered.get(id);
-    if (answered.delete(id)) answerCoach(waiting!);
+    answered.delete(id);
+    // The move can have been taken back since, and then there is nothing to ask about it.
+    if (waiting !== undefined && answerCoach(waiting)) return;
     // The server finishes an answer even when the page that asked has lost its connection.
-    else if (!sendLater(id)) void readWords(id);
+    if (!sendLater(id)) void readWords(id);
   });
 }
 
@@ -195,13 +202,21 @@ async function read(id: string) {
     const mine = last !== undefined && question?.kind === 'user' && last.message === question.text;
     // The window it was asked in is still there, and sends it when it can.
     const later = !mine && question?.kind === 'user' && (await isAsking(id)) ? question : null;
-    if (!workspace.thread(id) || turnOn(id)) return;
-    workspace.changeThread((thread) => {
+    const chatOf = (thread: Thread) => {
       const kept = keptItems(thread.chat);
       const lost = thread.chat.sessionId !== null && session === null;
-      const chat = found && session ? wordsFrom(session, found, kept, asked, thread.chat.error) : together(lost ? withNotice(thread) : INITIAL_CHAT_STATE, kept, asked, thread.chat.error);
+      if (found && session) return wordsFrom(session, found, kept, asked, thread.chat.error);
+      return lost ? lostWords(thread, kept, asked) : together(INITIAL_CHAT_STATE, kept, asked, thread.chat.error);
+    };
+    const before = workspace.thread(id);
+    if (!before || turnOn(id)) return;
+    const said = chatOf(before);
+    await readAhead(said.items, boardLines(before));
+    if (!workspace.thread(id) || turnOn(id)) return;
+    workspace.changeThread((thread) => {
+      const chat = thread.chat === before.chat ? said : chatOf(thread);
       // What was said here after the newest answer has its own.
-      const choices = found && chat.items.at(-1)?.local === undefined ? choicesFrom(found) : thread.choices;
+      const choices = found && chat.items.at(-1)?.local === undefined ? choicesFrom(found, thread.choices) : thread.choices;
       if (later) return { ...thread, chat: waitingFor(chat, later, { assistantId: `${later.id}:a`, startedAt: later.createdAt }), words: 'here', cut: asked, choices };
       return { ...thread, chat, words: 'here', cut: mine ? asked : null, choices };
     }, id);
@@ -210,22 +225,32 @@ async function read(id: string) {
       if (!workspace.thread(id) || turnOn(id)) return;
       continue;
     }
-    if (mine) await showRest(id, last, asked!);
+    if (mine) await showRest(id, last, question);
     return;
   }
 }
 
-const withNotice = (thread: Thread) =>
-  thread.asked === null ? INITIAL_CHAT_STATE : chatReducer(INITIAL_CHAT_STATE, { type: 'said', items: [{ kind: 'notice', id: localId('n'), text: SESSION_LOST_MESSAGE, createdAt: new Date().toISOString() }] });
+/** A conversation that the server no longer has. What stands on the page of it stays there, up to the question that is open. */
+function lostWords({ chat, words, asked: first }: Thread, kept: readonly TranscriptItem[], asked: string | null): ChatState {
+  const at = chat.items.findIndex((item) => item.id === asked);
+  const now = new Date().toISOString();
+  if (words === 'here' && at !== -1) {
+    const { error } = chat;
+    return { ...chatReducer({ ...chat, items: chat.items.slice(0, at + 1) }, { type: 'session_lost', noticeId: localId('n'), now }), error };
+  }
+  const question = chat.items[at];
+  const more = first !== null && !(question?.kind === 'user' && question.text === first);
+  return together(more ? chatReducer(INITIAL_CHAT_STATE, { type: 'said', items: [{ kind: 'notice', id: localId('n'), text: GONE, createdAt: now }] }) : INITIAL_CHAT_STATE, kept, asked, chat.error);
+}
 
 /** What an answer that was not seen to its end does besides its words, from where this browser has got to with it. */
-async function showRest(id: string, answer: ChatTurn, asked: string) {
+async function showRest(id: string, answer: ChatTurn, question: UserItem) {
   await wait(OTHERS_FIRST_MS);
   const thread = workspace.thread(id);
   // Another window has shown it, and this one has taken that over.
-  if (thread?.cut !== asked || turnOn(id)) return;
+  if (thread?.cut !== question.id || turnOn(id)) return;
   workspace.changeThread((now) => ({ ...now, cut: null }), id);
-  const { board, second, events } = thread.acted?.turn === answer.id ? thread.acted : { board: thread.active, second: null, events: 0 };
+  const { board, second, events } = thread.acted?.turn === answer.id ? thread.acted : { board: question.at ?? thread.active, second: null, events: 0 };
   const turn = turnIn(id, board, { second, number: answer.id, events });
   for (const event of [...answer.events.filter(isCounted).slice(events), DONE]) onEvent(turn, event);
 }
@@ -323,11 +348,14 @@ function act(turn: Turn, thread: Thread, event: ChatEvent) {
     case 'tool_start':
       return change((board) => helpedWith(board, event.data.name), turn.board);
     case 'board':
-      return event.data.walk ? onStep(turn, event.data) : onBoard(turn, event.data);
+      return event.data.walk ? onStep(turn, event.data) : onBoard(turn, thread, event.data);
     case 'play':
       return onPlay(turn, event.data);
-    case 'choices':
-      return workspace.changeThread((now) => ({ ...now, choices: asChoices(event.data) }), turn.thread);
+    case 'choices': {
+      const kind = workspace.board(turn.board)?.subject.kind;
+      const choices = asChoices(event.data, kind === 'puzzles' || kind === 'walk' ? turn.board : undefined);
+      return workspace.changeThread((now) => ({ ...now, choices }), turn.thread);
+    }
     case 'watch':
       // What was said yes or no to in words is the setting under You as well.
       setAppearance({ speaksUp: event.data.on });
@@ -373,16 +401,45 @@ function onDone({ thread: id, board: about }: Turn) {
   showToast('The coach has answered', { action: { label: 'Open', run: () => update((space) => openThread(space, id)) } });
 }
 
-function onBoard(turn: Turn, event: BoardEvent) {
-  if (event.place === 'second') {
-    const id = turn.second ?? newId();
-    const { orientation } = event;
-    const base = positionBoard(id, event.lead?.fen ?? event.fen, { name: cut(event.caption), side: orientation, orientation });
-    if (turn.second && workspace.board(id)) change(() => base, id);
-    else turn.second = putBeside(turn, base);
-    change((board) => showEvent(board, event, plays(id)), id);
-    return;
+/** What the coach has shown on a board in the answer that is being written. */
+const isFromAnswer = ({ chat: { items } }: Thread, shown: string): boolean =>
+  items.slice(items.findLastIndex((item) => item.kind === 'user') + 1).some((item) => item.kind === 'assistant' && item.parts.some((part) => part.kind === 'board' && part.event.id === shown));
+
+/** Lays a board beside the one the player asked at. The one that has the same on it already is used again. */
+function onSecond(turn: Turn, thread: Thread, event: BoardEvent) {
+  const fen = event.lead?.fen ?? event.fen;
+  // Its line is its own, where the demonstration leaves it: under that lies nothing else to go back to.
+  const line = event.kind === 'line' ? lineFrom(event.fen, event.moves, 'coach') : { start: fen, moves: [], cursor: 0 };
+  const cursor = Math.min(event.point ?? Infinity, line.moves.length);
+  const made = turn.second === null ? null : workspace.board(turn.second);
+  const known = made ? null : laidAlready(thread.boards, line);
+  const id = made?.id ?? known?.id ?? newId();
+  // Two boards that are to be compared are seen from the same side. The coach's own word for it is often only whose move it is.
+  const { side, orientation } = boardWith(thread.boards.filter((one) => one.id !== id), fen) ?? { side: event.orientation, orientation: event.orientation };
+  const base: Board = known
+    ? { ...known, trial: null, show: null, line: { ...(known.line.moves.length > line.moves.length ? known.line : line), cursor } }
+    : positionBoard(id, fen, { name: laidName(event.caption), side, orientation, line: { ...line, cursor } });
+  if (made) change(() => base, id);
+  else {
+    const first = turn.board;
+    const beside = besideWhat(thread, first, id, fen);
+    // What this answer has shown on the board before is over with the next thing.
+    const isOver = (board: Board) => isShowing(board) || Boolean(board.show?.event && isFromAnswer(thread, board.show.event));
+    change((board) => (isOver(board) ? rest(board) : facing(board, line)), first);
+    if (beside !== null && beside !== first) change((board) => facing(board, line), beside);
+    if (known) {
+      change(() => base, id);
+      if (thread.active === first) turn.board = id;
+    } else putBeside(turn, base);
+    turn.second = id;
+    // It lies beside the one it is to be seen with, unless the player has gone to another board in the meantime.
+    if (turn.board === id && beside !== null) update((space) => layBeside(showBoard(space, beside), id));
   }
+  change((board) => showEvent(board, event, plays(id)), id);
+}
+
+function onBoard(turn: Turn, thread: Thread, event: BoardEvent) {
+  if (event.place === 'second') return onSecond(turn, thread, event);
   change((board) => (event.place === 'here' ? onOwnBoard(board, event) : null) ?? showEvent(givesAway(board, event), event, plays(turn.board)), turn.board);
 }
 
@@ -413,6 +470,7 @@ const userItem = (board: Board, thread: Thread, set: Partial<UserItem>): UserIte
   text: '',
   createdAt: new Date().toISOString(),
   board: boardForCoach(board, thread),
+  at: board.id,
   about: contextOf(board),
   ...set,
 });
@@ -458,16 +516,16 @@ function sendLater(id: string): boolean {
   return thread.chat.error === null && askIn(id, thread.draft);
 }
 
-/** Tells the coach the move that was played for it to judge. */
-export function answerCoach(boardId: string) {
+/** Tells the coach the move that was played for it to judge. False when that has to wait, or when no move is there. */
+export function answerCoach(boardId: string): boolean {
   const board = workspace.board(boardId);
   const thread = workspace.get().threads.find((one) => one.boards.some((it) => it.id === boardId));
   const find = board?.trial?.find;
   const played = board?.trial && triedFirst(board.trial);
-  if (!board || !thread || !find || !played) return;
+  if (!board || !thread || !find || !played) return false;
   if (isBusy(thread)) {
     answered.set(thread.id, boardId);
-    return;
+    return false;
   }
   const { uci, san } = played;
   const user = userItem(board, thread, {
@@ -475,9 +533,10 @@ export function answerCoach(boardId: string) {
     answer: { move: moveName(find.fen, san), correct: find.answers.some((answer) => answer.uci === uci) },
   });
   send(thread.id, boardId, user);
+  return true;
 }
 
-/** Sends the message of a failed turn again, with the board as it was. */
+/** Sends the message of a failed turn again, with the board as it was and about the one it was asked at. */
 export function retryIn(id: string) {
   const thread = workspace.thread(id);
   if (!thread || isBusy(thread)) return;
@@ -488,7 +547,7 @@ export function retryIn(id: string) {
   // What there was of the answer goes, and the question stands last again.
   const items = chat.items.filter((item, index) => index !== at && !(index === at + 1 && item.kind === 'assistant' && item.local === undefined));
   workspace.changeThread((now) => ({ ...now, chat: { ...chat, items, error: null }, choices: null }), id);
-  start(id, thread.active, user);
+  start(id, user.at ?? thread.active, user);
 }
 
 /** The server is back: what could not be sent goes out now. */
@@ -644,4 +703,13 @@ export function deleteWords(thread: Thread, show: (there: boolean) => void): () 
     show(there);
   };
   return deleteOn(id, session, both, (restored) => restoring.set(id, restored.finally(() => restoring.delete(id))));
+}
+
+/** A thread that was deleted on another device is brought back here, and its conversation with it. It is read once the server has it again. */
+export function restoreWords(id: string, session: string) {
+  const restored = api.restoreChat(session).then(
+    () => undefined,
+    (error: unknown) => showToast(`Its conversation was not brought back. ${messageOf(error)}`, { tone: 'error' }),
+  );
+  restoring.set(id, restored.finally(() => restoring.delete(id)));
 }

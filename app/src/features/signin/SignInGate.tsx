@@ -12,7 +12,3 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
   useEffect(() => learnTimeZone(() => setOpen(true)), []);
   return open ? children : null;
 }
-
-export function signOut(): Promise<void> {
-  return Promise.resolve();
-}

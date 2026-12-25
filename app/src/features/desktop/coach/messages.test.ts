@@ -4,7 +4,7 @@ import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/f
 import shared from '../../../../../docs/shared.json';
 
 import { READING } from '../shell/first/told';
-import { answerOf, DOES, endOf, entriesOf, pictureOf, soFar, whereOf, type Told } from './messages';
+import { answerOf, DOES, endOf, entriesOf, soFar, whereOf, wholeWords, type Told } from './messages';
 import { readMoves } from './moves';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -45,13 +45,23 @@ test('it says what it looked at once each, and not what it did', () => {
   expect(answerOf(item(parts)).looked).toEqual(['Read 5 games', 'Did get_mistakes']);
 });
 
-test('it says what it is doing until its words come', () => {
-  const doing = (...parts: AssistantPart[]) => answerOf(item(parts, 'streaming')).doing;
-  expect(doing()).toBe('Thinking');
+test('it says what it is doing from the first moment until its words come', () => {
+  const doing = (...parts: AssistantPart[]) => answerOf(item(parts, 'streaming'), { about: '7.Nf3' }).doing;
+  expect(doing()).toBe('Looking at 7.Nf3');
+  expect(answerOf(item([], 'streaming')).doing).toBe('Reading your question');
   expect(doing(tool('list_games', { status: 'running' }))).toBe('Doing list_games');
-  expect(doing(tool('list_games'))).toBe('Thinking');
+  // What came of it, until there is something else to say.
+  expect(doing(tool('list_games'))).toBe('Did list_games');
+  expect(doing(tool('list_games'), tool('query_data', { status: 'failed', summary: 'No.' }))).toBe('Finding the words');
+  // What it did, and did not look up, is on the board already.
+  expect(doing(tool('show_line'))).toBe('Finding the words');
   expect(doing(tool('list_games'), text('You castled'))).toBeNull();
-  expect(answerOf(item([text('You castled')], 'streaming'), true).doing).toBe('Stopping');
+  // A first word that has only begun is no word yet, and the line about it stays until there is one.
+  expect(doing(tool('list_games'), text('Yo'))).toBe('Did list_games');
+  expect(answerOf(item([text('Yo')], 'streaming')).rows).toEqual([]);
+  expect(answerOf(item([text('You cas')], 'streaming')).rows).toMatchObject([{ parts: ['You'] }]);
+  expect(answerOf(item([text('You cas')])).rows).toMatchObject([{ parts: ['You cas'] }]);
+  expect(answerOf(item([text('You castled')], 'streaming'), { stopping: true }).doing).toBe('Stopping');
   expect(answerOf(item([])).doing).toBeNull();
 });
 
@@ -105,6 +115,19 @@ test('what led to a set stands before it, and not after the puzzles that are ove
   expect(order([{ ...why, begins: 'another' }])).toEqual(['why', 'ten minutes', 'opens', 'clue', 'thanks']);
 });
 
+test('what is said of a board that was pasted stands under what was said before it came', () => {
+  const said = (id: string, start_fen: string | null, ...moves: readonly string[]) => ({ kind: 'user', id, text: id, createdAt: '', board: start_fen && { fen: start_fen, start_fen, moves: moves.map((uci) => ({ uci })) } }) as unknown as TranscriptItem;
+  const order = (items: readonly TranscriptItem[], board: Told['board']) => entriesOf(items, [{ id: 'here', spot: null, parts: [], board }]).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id));
+  const position = { start: 'pasted', first: null };
+  const answer = { ...item([text('So.')]), id: 'answer' };
+  expect(order([said('teach me', null)], position)).toEqual(['teach me', 'here']);
+  expect(order([said('before', 'start'), answer, said('about it', 'pasted'), said('and then', 'pasted', 'a7a8q')], position)).toEqual(['before', 'answer', 'here', 'about it', 'and then']);
+  // It was there before anything was asked, and what nobody asked for changes nothing about that.
+  expect(order([answer, said('about it', 'pasted')], position)).toEqual(['here', 'answer', 'about it']);
+  // Two games begin with the same position.
+  expect(order([said('before', 'start'), said('about it', 'start', 'd2d4')], { start: 'start', first: 'd2d4' })).toEqual(['before', 'here', 'about it']);
+});
+
 test('a word on a puzzle stands under what was said of it, and the news under both', () => {
   const over: Told = { id: 'p0', spot: { kind: 'ply', ply: 0, fen: 'fen0', flip: false }, parts: [] };
   const news = { kind: 'notice', id: 'news' } as unknown as TranscriptItem;
@@ -146,11 +169,10 @@ test('the tools that are left out are tools of the server', () => {
 const LEAD = { fen: START, moves: [{ uci: 'e2e4', san: 'e4', note: null }, { uci: 'e7e5', san: 'e5', note: null }] };
 const AFTER = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
 
-test('the picture is the board as the event leaves it, from the side it is seen from', () => {
-  const line = event('b', { kind: 'line', orientation: 'black', moves: [...LEAD.moves, { uci: 'g1f3', san: 'Nf3', note: null }] });
+test('an event leaves the board with its line played as far as it plays by itself', () => {
+  const line = event('b', { kind: 'line', moves: [...LEAD.moves, { uci: 'g1f3', san: 'Nf3', note: null }] });
   expect(endOf({ ...line, point: 2 })).toBe(AFTER);
   expect(endOf(line)).toContain('5N2/PPPP1PPP');
-  expect(pictureOf({ kind: 'event', event: { ...line, point: 2 } })).toEqual({ fen: AFTER, flip: true });
 });
 
 test('moves in the words about a question are found in what led to it', () => {
@@ -160,6 +182,15 @@ test('moves in the words about a question are found in what led to it', () => {
   const found = readMoves(['After 1...e5 there is Nc3.'], [where.line], where).pieces[0]!.flatMap((piece) => (piece.kind === 'move' ? [[piece.san, piece.line.moves.length]] : []));
   expect(found).toEqual([['e5', 2], ['Nc3', 3]]);
   expect(whereOf(null, AFTER)).toEqual({ line: { start: AFTER, moves: [] }, length: 0 });
+});
+
+test('a word that has only begun waits for the rest of it, and so does the number of a move', () => {
+  expect(wholeWords('Then the kni')).toBe('Then the ');
+  expect(wholeWords('Then the knight ')).toBe('Then the knight ');
+  expect(wholeWords('It is weak.')).toBe('It is weak.');
+  expect(wholeWords('White plays 7.')).toBe('White plays ');
+  expect(wholeWords('White plays 7.Nf')).toBe('White plays ');
+  expect(wholeWords('N')).toBe('');
 });
 
 test('words that are still arriving show no half of a sign', () => {

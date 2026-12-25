@@ -4,7 +4,7 @@ import type { BoardEvent, MoveBy, TriedMove } from '@/api/types';
 import { overlook } from '@/features/puzzle/session';
 
 import { gradeOf, isBest } from '../reviewModel';
-import { extend, hold, lineFrom, shownFen } from './line';
+import { extend, hold, lineFrom, placeIn, shownFen } from './line';
 import type { Board, Show, ShowStep, Trial } from './model';
 
 // ---------- trying a move ----------
@@ -69,7 +69,7 @@ export const endTrial = (board: Board): Board => (board.trial ? { ...board, tria
 // ---------- a line played by the coach ----------
 
 /** A demonstration ends by itself after this many moves; the rest is there to step through. */
-export const MOST_STEPS = 6;
+const MOST_STEPS = 6;
 const FIRST_MS = 700;
 const HOLD_MS = 2000;
 /** A move that attacks two things at once is what the player is meant to see. */
@@ -125,9 +125,12 @@ export function playNext(board: Board): Board {
   const { show } = board;
   if (!show?.playing) return board;
   if (show.at < show.until) return { ...board, show: { ...show, at: show.at + 1 } };
-  // A line that goes on past its point stops there, for the player to step on.
-  return show.until < show.steps.length && show.kind === 'line' ? { ...board, show: { ...show, playing: false } } : endShow(board);
+  // It stops at its point, for the player to play on or to step.
+  return pointOf(show) !== null ? { ...board, show: { ...show, playing: false } } : endShow(board);
 }
+
+/** How far into a line its point is, where it stops by itself with more to come. Null for one that is played whole. */
+export const pointOf = ({ kind, until, steps }: Show): number | null => (kind === 'line' && until < steps.length ? until : null);
 
 /** Plays on from here, from the start again when it has reached the end. */
 export function playShow(board: Board): Board {
@@ -153,7 +156,7 @@ export function endShow(board: Board): Board {
 /** The move of the game a demonstration is about. */
 function plyOf(board: Board, show: Show): number | null {
   if (show.kind === 'line') return null;
-  const at = [board.line.start, ...board.line.moves.map((move) => move.fen)].indexOf(show.start);
+  const at = placeIn(board.line, show.start);
   return at === -1 ? null : at + 1;
 }
 
@@ -167,6 +170,27 @@ export function leaveShow(board: Board): Board {
   const ply = board.show ? plyOf(board, board.show) : board.retry;
   const back = { ...board, show: null, retry: null };
   return board.subject.kind === 'game' && ply !== null ? { ...back, line: { ...board.line, cursor: ply } } : back;
+}
+
+/** The coach is moving the pieces here: a line plays, or the moves up to a question do. */
+export const isShowing = ({ show, trial }: Board): boolean => (show ? show.playing : trial !== null && isLeading(trial));
+
+/**
+ * What goes on here is over, because the next thing is on a board beside this one. It stays at the position that the words
+ * were about: as far along its own line as the demonstration went with it, at the point of one that has nothing to do with
+ * that line, or at the question that the moves led up to.
+ */
+export function rest(board: Board): Board {
+  const { show, trial, line } = board;
+  if (show) {
+    const from = placeIn(line, show.start);
+    if (from === -1) return { ...hold(board), show: { ...show, at: show.until, playing: false } };
+    const way = show.steps.slice(0, show.until);
+    const apart = way.findIndex((step, index) => step.uci !== line.moves[from + index]?.uci);
+    return { ...hold(board), show: null, retry: null, line: { ...line, cursor: from + (apart === -1 ? way.length : apart) } };
+  }
+  if (trial && isLeading(trial)) return { ...board, trial: { ...trial, line: { ...trial.line, cursor: trial.lead } } };
+  return hold(board);
 }
 
 /** One thing less over the board: a demonstration, or the player's own moves with the try at a move of the game they began as. */
@@ -204,7 +228,8 @@ export function showEvent(board: Board, event: BoardEvent, playing: boolean): Bo
       highlights: event.highlights,
       event: event.id,
       steps: event.moves.map((move) => ({ uci: move.uci, san: move.san, says: move.note, attacks: [], cp: null })),
-      ...(event.point ? { until: event.point } : {}),
+      // Without a point it is played whole (docs/api.md).
+      until: event.point ?? event.moves.length,
     },
     playing,
   );

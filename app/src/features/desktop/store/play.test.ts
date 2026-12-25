@@ -106,6 +106,10 @@ test('a finished game takes no more moves', () => {
   expect(playEnding(board)).toBe('checkmate');
   expect(resultOf(board)).toBe('lost');
   expect(playAgain(board, 'next')).toMatchObject({ side: 'white', line: { moves: [] } });
+  // With the other colour Stockfish has the first move.
+  const other = playAgain(board, 'next', 'black');
+  expect(other).toMatchObject({ side: 'black', orientation: 'black', line: { moves: [] } });
+  expect(owesMove(other)).toBe(true);
 });
 
 test('playing on starts from the position, as the side to move', () => {

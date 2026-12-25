@@ -57,7 +57,7 @@ def test_the_hosted_copy_has_them_too(built, tmp_path, monkeypatch):
         assert (site / name).is_file(), name
     assert {file.name for file in site.iterdir()} == {
         "app.py", "trim.py", "pyproject.toml", "uv.lock", "vercel.json", ".vercelignore", "engine", "stockfish",
-        "third_party", "ai-games", "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "schibsted-grotesk-OFL.txt",
+        "third_party", "ai-games", "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "commissioner-OFL.txt",
     }  # fmt: skip
     assert [file.name for file in (site / "engine" / "src").iterdir()] == ["chess_coach"]
     assert not list(site.rglob("__pycache__"))
@@ -88,6 +88,18 @@ def test_the_app_is_served_and_its_own_addresses_get_the_page(site):
         page = site.get(path)
         assert page.text == "the page" and page.headers["cache-control"] == "no-cache"
     assert site.get("/_expo/b.js").status_code == 404
+
+
+def test_a_page_that_the_browser_has_already_is_not_sent_again(site, built_app):
+    first = site.get("/games/1")
+    tag = first.headers["etag"]
+    for known in (tag, f'"another", W/{tag}'):
+        again = site.get("/", headers={"If-None-Match": known})
+        assert again.status_code == 304 and again.content == b""
+        assert again.headers["etag"] == tag and again.headers["cache-control"] == "no-cache"
+        assert again.headers["x-chess-build"] == first.headers["x-chess-build"]
+    (built_app / "index.html").write_text("the page, built again")
+    assert site.get("/", headers={"If-None-Match": tag}).text == "the page, built again"
 
 
 def test_nothing_in_an_address_reaches_the_disk(site, built_app, monkeypatch):

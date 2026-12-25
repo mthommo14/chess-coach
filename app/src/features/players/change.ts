@@ -7,7 +7,7 @@ import { invalidate, provide } from '@/features/desktop/resource';
 /** What is worked out from a level: what comes next, the puzzles that suit, how strong Stockfish plays. */
 const BY_LEVEL = ['path', 'strength', 'sets:training', 'starts', 'brilliant'];
 /** And what else is about one kind of game only. */
-const BY_KIND = [...BY_LEVEL, 'progress', 'patterns', 'games', 'lessons'];
+const BY_KIND = [...BY_LEVEL, 'progress', 'games', 'lessons'];
 
 export async function changePlayer(change: PlayerChange): Promise<PlayerDetails> {
   const player = await api.changePlayer(change);

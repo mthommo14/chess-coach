@@ -2,8 +2,9 @@
 // account is, and the way back from each. Every trouble has words and a way on. Pure.
 import type { Account, TimeClass, LevelName, PlayerSite } from '@/api/types';
 
-import { sayMove } from '../../format';
-import { colorName, other, turnOf, type Board } from '../../store/model';
+import { NOT_RUNNING } from '../../coach/trouble';
+import { sayMove, upperFirst } from '../../format';
+import { colorName, other, START_FEN, turnOf, type Board } from '../../store/model';
 import { hasBegun, owesMove, playEnding, playFen, resultOf } from '../../store/play';
 
 /** What somebody can answer to "Where shall we start?". */
@@ -53,29 +54,33 @@ export interface Start {
   readonly piece: 'P' | 'N' | 'Q' | 'K';
   readonly label: string;
   readonly detail: string;
+  /** What it leads to, where there is room for a small board in place of the piece. */
+  readonly fen: string;
 }
 
-const LEARN: Start = { way: 'learn', piece: 'P', label: 'I have never played', detail: 'We begin with one piece' };
-const ACCOUNT: Start = { way: 'account', piece: 'Q', label: 'I play on Chess.com or Lichess', detail: 'I look at your games with you' };
+/** The first lesson is about the pawn. */
+const LEARN: Start = { way: 'learn', piece: 'P', label: 'I have never played', detail: 'We begin with one piece', fen: '8/8/8/8/8/8/4P3/8 w - - 0 1' };
+/** Morphy, Paris 1858, in the middle of the game. */
+const ACCOUNT: Start = { way: 'account', piece: 'Q', label: 'I play on Chess.com or Lichess', detail: 'I look at your games with you', fen: 'r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R b kq - 2 12' };
 
 const STARTS: readonly Start[] = [
   LEARN,
-  { way: 'rules', piece: 'N', label: 'I know the rules', detail: 'And I want to get better' },
+  { way: 'rules', piece: 'N', label: 'I know the rules', detail: 'And I want to get better', fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3' },
   ACCOUNT,
-  { way: 'play', piece: 'K', label: 'Just let me play', detail: 'You are White, and I go easy on you' },
+  { way: 'play', piece: 'K', label: 'Just let me play', detail: 'You are White, against Stockfish', fen: START_FEN },
 ];
 
 /** For somebody who has moved a piece instead of answering. */
-const STARTED: readonly Start[] = [
-  { way: 'play', piece: 'K', label: 'Yes, play on', detail: 'I go easy on you' },
+const startedOn = (fen: string): readonly Start[] => [
+  { way: 'play', piece: 'K', label: 'Yes, play on', detail: 'Against Stockfish', fen },
   { ...LEARN, label: 'Teach me from the beginning' },
   { ...ACCOUNT, label: 'Look at my games', detail: 'From Chess.com or Lichess' },
 ];
 
-export const startsFor = (board: Board): readonly Start[] => (hasBegun(board) ? STARTED : STARTS);
+export const startsFor = (board: Board): readonly Start[] => (hasBegun(board) ? startedOn(playFen(board)) : STARTS);
 
 export const LEVELS: readonly { readonly level: LevelName; readonly piece: 'P' | 'N' | 'R' | 'Q'; readonly label: string }[] = [
-  { level: 'new', piece: 'P', label: 'I only just learned them' },
+  { level: 'new', piece: 'P', label: 'I only just learned the rules' },
   { level: 'beginner', piece: 'N', label: 'A few games' },
   { level: 'club', piece: 'R', label: 'I play every week' },
   { level: 'strong', piece: 'Q', label: 'I play in tournaments' },
@@ -144,8 +149,6 @@ export interface Failure {
   readonly status: number | null;
 }
 
-export const NOT_RUNNING = 'ChessBrain is not running. Start it again and this page carries on.';
-
 const trouble = (says: string, remedies: readonly Remedy[] = [], waits = false): Trouble => ({ says, remedies, player: null, waits });
 
 /** What stands in the way after a failure, in words for the player, with the ways on. */
@@ -158,7 +161,7 @@ export function troubleOf({ site, username, step }: Pick<Visit, 'site' | 'userna
   return trouble(message, code === 'bad_request' ? [] : ['again']);
 }
 
-export const REMEDY: Readonly<Record<Exclude<Remedy, 'other_site'>, string>> = { without: 'Start without it', again: 'Try again', open: 'Open their games' };
+const REMEDY: Readonly<Record<Exclude<Remedy, 'other_site'>, string>> = { without: 'Start without it', again: 'Try again', open: 'Open their games' };
 export const remedyLabel = (remedy: Remedy, site: PlayerSite): string => (remedy === 'other_site' ? `Look on ${SITE_NAME[otherSite(site)]}` : REMEDY[remedy]);
 
 // ---------- the account ----------
@@ -177,7 +180,7 @@ export function factsOf(account: Account): readonly string[] {
   const played = SPEEDS.flatMap((speed) => (ratings[speed] === null ? [] : [`${speedName(speed, site)} ${ratings[speed]}`])).join(', ');
   const year = joined_at ? new Date(joined_at).getUTCFullYear() : null;
   return [
-    played ? played[0]!.toUpperCase() + played.slice(1) : 'No rated games yet',
+    upperFirst(played) || 'No rated games yet',
     year ? `On ${SITE_NAME[site]} since ${year}` : `On ${SITE_NAME[site]}`,
   ];
 }

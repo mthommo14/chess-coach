@@ -110,7 +110,7 @@ describe('an account for somebody who is here already', () => {
 
   test('there is nothing to start without it', () => {
     expect(accountTrouble(visit, { code: 'unavailable', message: '', status: 503 })).toMatchObject({ says: 'Chess.com is not answering. Try again in a moment.', remedies: ['again'] });
-    expect(accountTrouble(visit, { code: 'unavailable', message: '', status: null })).toMatchObject({ says: 'ChessBrain is not running. Start it, and try again.', remedies: ['again'] });
+    expect(accountTrouble(visit, { code: 'unavailable', message: '', status: null })).toMatchObject({ says: 'I cannot reach ChessBrain. Start it on its computer, and try again.', remedies: ['again'] });
   });
 
   test('a name that is not there can be on the other site', () => {

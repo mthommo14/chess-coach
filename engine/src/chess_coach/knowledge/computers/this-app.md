@@ -12,7 +12,7 @@ About 20 analysed games are needed before a weakness is more than a first guess.
 You can play Stockfish from any position, at levels 1 to 10; the levels are steps in strength, and none of them has a rating.
 It keeps your goals, notes, puzzle results and conversations, with how it came to each answer and what you say about it, and forgets what you ask it to forget.
 Whoever runs the app can read the conversations, to make the coach better.
-Players are added and removed on your own page: it says what goes before it removes one, and offers to undo it.
+On your own computer, players are added and removed on your own page: it says what goes before it removes one, and offers to undo it.
 
 ## Asked
 
@@ -30,7 +30,7 @@ Players are added and removed on your own page: it says what goes before it remo
   Start at one you beat about half the time, and go up when you win three in a row.
 - Can I play against you here?
   You can play Stockfish here at ten levels, from the start or from any position.
-  Press the plus beside the text box, and I will talk about the game with you afterwards.
+  Go to "Play" and press a king, and I will talk about the game with you afterwards.
 - Why is my newest game not here? Why do you show no games?
   Games have to be fetched and analysed first, and only rapid games are looked at unless you ask for others.
   Go to "Games" and fetch the new ones.
@@ -48,7 +48,8 @@ Players are added and removed on your own page: it says what goes before it remo
   It is kept with the question and the answer, for whoever runs the app.
   I am not told, so write it in the conversation as well if you want a better answer now.
 - Can somebody else use this too?
-  Another player can be added on your own page, with an account on Chess.com or Lichess or only a name.
+  When it runs on your own computer, another player can be added on your own page, with an account on Chess.com or Lichess or only a name.
+  On a copy on the internet nobody can be added, but your own page switches between the players who are there.
   Everybody keeps their own games and puzzles.
 - What are the AI games for?
   Two AIs play each other, and Stockfish judges every move.
@@ -57,5 +58,5 @@ Players are added and removed on your own page: it says what goes before it remo
   It fits a phone's browser as well as a big screen.
   When it runs on your own computer, only that computer can open it.
 - How do I make the computer easier?
-  Choose a lower step when you begin a new game with the plus beside the text box: 1 is the easiest and 10 the hardest.
-  Go up one step when you have won three in a row.
+  Choose an easier opponent under "Play" before you press a king: "My first games" is the easiest and "Full" the hardest.
+  Go up by one when you have won three in a row.

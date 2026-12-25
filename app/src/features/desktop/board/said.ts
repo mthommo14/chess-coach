@@ -18,7 +18,7 @@ import { hintOf, saidInGame } from './play/said';
 
 const sentences = (parts: readonly string[]) => parts.flatMap((part) => (part ? [/[.?!]$/.test(part) ? part : `${part}.`] : [])).join(' ');
 
-/** Whether the words over the board ask for something or say how it came out, and nobody else says it. */
+/** Whether the words of the pill ask for something or say how it came out, and nobody else says it. */
 function isSaidOver(board: Board): boolean {
   const { subject, line, trial, retry } = board;
   if (trial) return isAsked(trial);
@@ -64,8 +64,12 @@ export function saidOn(board: Board, strip: Pick<Strip, 'left'>): Said {
   const game = saidInGame(board);
   if (game !== null) return { news: game, asks: '' };
   const line = lineOn(board);
-  const move = saidOf(line);
-  if (board.show) return { news: sentences([`${strip.left}${line.cursor > 0 ? `: ${move}` : ''}`]), asks: '' };
+  // A step of a lesson that begins to play is not somebody who went back to the start.
+  const move = line.cursor === 0 && phaseOf(board) === 'showing' ? '' : saidOf(line);
+  if (board.show) {
+    const stands = !board.show.playing && board.show.steps.length > 0;
+    return { news: sentences(stands ? [line.cursor > 0 ? move : '', strip.left] : [`${strip.left}${line.cursor > 0 ? `: ${move}` : ''}`]), asks: '' };
+  }
   if (!isSaidOver(board)) {
     // A game says its own hint, also before its first move.
     const hint = board.subject.kind === 'play' && !isGame(board) ? hintOf(board, shownFen(board)) : null;

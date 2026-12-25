@@ -1,43 +1,39 @@
 // Joins the one text box to the thread on show, or to the page of the library over it.
 import { useState } from 'react';
 
+import { lossOffers } from '../board/play/loss';
 import { newGame, setUp } from '../board/play/open';
 import { warningOffers } from '../board/play/warning';
 import { setPen } from '../board/pen';
 import { ask, askNext, flip, pasteBoard, playOnBoard, stop, write } from '../drive/actions';
 import { useDraft } from '../drive/data';
+import { useIsDown } from '../engine/engine';
+import { HOW_MENU } from '../library/teach';
 import { AskName } from '../shell/first/AskName';
 import { Paste } from '../shell/Paste';
 import { useViewport } from '../shell/viewport';
+import { shownFen } from '../store/line';
+import { START_FEN } from '../store/model';
 import { activeThread, boardOf } from '../store/threads';
-import type { Board } from '../store/model';
-import { choicesNow } from '../store/walk';
+import { choicesHere, choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
 import { showToast } from '../toast';
 import type { MenuItem } from '../ui';
 import { Choices } from './Choices';
 import { press } from './doing';
 import { useKnown } from './known';
-import { offersOf, type Offer, type Offers } from './offers';
+import { offersOf, startOffers, type Offer, type Offers } from './offers';
 import { withLesson } from './pieces';
 import { placeholderOf } from './placeholder';
 import { ServerLine } from './ServerLine';
 import { questionIn } from './spoken';
 import { backToText, TextBox } from './TextBox';
-import { offerTyped, playTyped, whyNotTyped } from './typed';
+import { offerTyped, playTyped, typedMove, whyNotTyped } from './typed';
 
-/** On a phone narrower than this there is no room for the button under the board. `stage.css` has the same. */
-const PENCIL_WIDTH = 375;
-const TURN_WIDTH = 360;
+/** On a phone narrower than this the pill has no room for the two beside everything else. `pill.css` has the same, less its margins. */
+const PILL_WIDTH = 460;
 
 const STATES = { idle: 'ready', running: 'answering', stopping: 'stopping' } as const;
-
-/** What stands right over the sheet of a phone as a button is not offered in it once more. */
-function notTwice(offers: Offers | null, board: Board): Offers | null {
-  if (!offers || board.trial) return offers;
-  const options = offers.options.filter(({ act }) => act?.kind !== 'again');
-  return options.length > 0 ? { ...offers, options } : null;
-}
 
 /** `talk` is whether the talk is over it. What the coach asks belongs to that, and leaves the moves their room. */
 export function Composer({ talk, phone }: { readonly talk: boolean; readonly phone: boolean }) {
@@ -50,15 +46,16 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   const known = useKnown(board);
   const { status } = thread.chat.turn;
   const { width } = useViewport();
-  const own = offersOf(board, known, thread);
-  const byItself = phone ? notTwice(own, board) : own;
+  const byItself = lossOffers(known.lost, thread.chat.items, phone) ?? offersOf(board, known, thread);
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
   const choices = library === null && talk ? choicesNow(thread) : null;
   const asked = choices && withLesson(choices, thread.chat.items);
-  const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? asked ?? (talk && status === 'idle' && thread.choices === null ? byItself : null));
-  const choose = (offer: Offer, typed: boolean) => {
+  // The game stands still until it runs, so this waits for nothing.
+  const starts = startOffers(board, useIsDown() && phone && talk);
+  const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? starts ?? asked ?? (talk && status === 'idle' && choicesHere(thread) === null ? byItself : null));
+  const choose = (offer: Offer, at: Element, typed: boolean) => {
     if (typed) write('');
-    press(offer);
+    press(offer, at);
     backToText();
   };
   const send = () => {
@@ -75,8 +72,9 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
       }
     } else {
       write('');
-      if (offer) press(offer);
-      else playOnBoard(uci!);
+      // Its own button is pressed for it, because one can open a small menu there.
+      if (offer) return document.querySelectorAll<HTMLElement>('.answers .opt')[offers!.options.indexOf(offer)]?.click();
+      playOnBoard(uci!);
     }
     backToText();
   };
@@ -90,20 +88,41 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
     { id: 'game', label: 'A new game', icon: 'swords', run: () => newGame() },
     { id: 'setup', label: 'Set up a position', icon: 'board', run: setUp },
     { id: 'paste', label: 'Paste a game or a position', icon: 'clipboard-paste', run: () => setPasting(true) },
-    ...(width < PENCIL_WIDTH ? [{ id: 'draw', label: 'Draw on the board', icon: 'pencil', run: () => setPen(true) } as const] : []),
-    ...(width < TURN_WIDTH ? [{ id: 'turn', label: 'Turn the board', icon: 'arrow-down-up', run: flip } as const] : []),
+    ...(width < PILL_WIDTH
+      ? [
+          { id: 'draw', label: 'Draw on the board', icon: 'pencil', run: () => setPen(true) } as const,
+          { id: 'turn', label: 'Turn the board', icon: 'arrow-down-up', run: flip } as const,
+        ]
+      : []),
   ];
+  const typed = library === null && !offerTyped(offers?.options ?? [], draft) ? typedMove(board, draft) : null;
+  const fen = typed?.fen ?? shownFen(board);
   return (
     <>
-      <TextBox value={draft} placeholder={placeholderOf(library, board, offers)} state={STATES[status]} menu={menu} onWrite={write} onSend={send} onLater={later} onStop={stop} onPaste={pasteBoard}>
+      <TextBox
+        value={draft}
+        placeholder={placeholderOf(library, board, offers)}
+        // Every question goes with the position on the board. The one that all games begin with says nothing.
+        position={library === null && fen !== START_FEN ? { fen, flip: board.orientation === 'black' } : null}
+        move={typed?.san}
+        state={STATES[status]}
+        menu={menu}
+        onWrite={write}
+        onSend={send}
+        onLater={later}
+        onStop={stop}
+        onPaste={pasteBoard}
+      >
         <ServerLine said={library === null ? (thread.chat.error?.kind ?? null) : null} />
         {library === null ? <AskName board={board} /> : null}
         <div role="status">{library === null && thread.later ? <div className="heed"><span>This goes to the coach after the answer.</span></div> : null}</div>
         <Choices
           key={library ?? thread.id}
           choices={offers}
+          own={offers !== null && (offers === byItself || offers === starts)}
           question={asked && offers === asked ? questionIn(thread.chat.items) : null}
           waits={asked !== null && offers === asked && (board.subject.kind === 'walk' || board.line.moves.length === 0)}
+          opens={({ act }) => (act?.kind === 'opening' || act?.kind === 'teach' ? HOW_MENU : undefined)}
           onChoose={choose}
         />
       </TextBox>

@@ -1,8 +1,12 @@
-/* The encyclopedia: looking something up, its topics, and one note. */
+/* The encyclopedia: looking something up, its topics, and one note as the page of a book. */
+
+/* ---------- looking something up ---------- */
 
 .lookup {
-  max-width: 640px;
-  margin-top: 20px;
+  margin-top: 14px;
+}
+.lookup > .entry {
+  max-width: 560px;
 }
 .lookup .glass {
   display: grid;
@@ -15,75 +19,218 @@
   color: var(--ink-3);
   font: var(--t-small);
 }
+/* No line begins with a comma. */
+.examples > span {
+  white-space: nowrap;
+}
 .examples button {
   color: var(--ink-2);
   font: inherit;
   text-decoration: underline;
-  text-decoration-color: var(--edge);
+  text-decoration-color: var(--ink-3);
   text-underline-offset: 3px;
 }
 .results {
-  margin-top: 12px;
-}
-.results > .section > header {
   margin-top: 20px;
 }
-.page > .notes {
+.lookup + .about {
+  max-width: 560px;
+  margin-top: 16px;
+  color: var(--ink-2);
+}
+.lookup ~ .section:first-of-type > header,
+.results > .section > header {
+  margin-top: 28px;
+}
+.alone {
   margin-top: 20px;
 }
 /* A topic can have many. Those out of sight are not drawn. */
-.notes .row {
+.encyclopedia .item {
   content-visibility: auto;
-  contain-intrinsic-size: auto 54px;
+  /* As high as the picture, and its padding comes to that. */
+  contain-intrinsic-size: auto 59px;
+}
+/* With the contents beside the page nothing has to say them again. */
+@container contents (min-width: 580px) {
+  .all-topics {
+    display: none;
+  }
+}
+/* What is read has the page for itself where the contents would lie over it. The way back leads to them. */
+@container contents (max-width: 579.98px) {
+  .reading .contents {
+    display: none;
+  }
 }
 
 /* ---------- one note ---------- */
 
-.page > .words {
-  max-width: 640px;
-  margin-top: 6px;
+/* One column, as wide as a line is good to read. */
+.note {
+  max-width: 600px;
+  margin-top: 14px;
 }
-.page > .words + .about {
-  margin-top: 10px;
+.note .words {
+  font: var(--t-read);
 }
-/* With tabs over the board, only what has no room under it is said here. */
-.note-boards .thumbs {
-  display: none;
+/* It does not grow while it is read, so a last word need not stand alone. */
+.note :is(p, li) {
+  text-wrap: pretty;
 }
-.note-boards.said {
-  display: none;
+/* What it is, in one sentence. Who reads no more than this knows it. */
+.opens,
+.opens > .words {
+  font: 480 20px/30px var(--font);
 }
-.advice {
-  margin-bottom: 8px;
+.opens + .words {
+  margin-top: 14px;
+}
+/* A move is written with the ballpoint, as in the talk. Its ground comes with the pointer, and is full while it is on the
+   board. */
+.note button.move {
+  margin: 0 -1.5px 0 -2px;
+  padding: 1px 2px;
+  background: none;
+  font-weight: 580;
+}
+.note button.move[aria-current] {
+  background: var(--pen);
+}
+
+.note > .skeleton {
+  max-width: 560px;
+  margin-top: 20px;
+}
+/* A figure: the diagram, and beside it what it shows and its moves. */
+.figure {
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 28px;
+}
+.figure h3 {
+  margin-top: -3px;
+  font: var(--t-ui);
+  font-weight: 640;
+}
+.figure h3 + p {
+  margin-top: 2px;
+}
+.figure .btn {
+  margin: 6px 0 0 -12px;
+}
+.figure-moves {
+  margin: 8px 0 0 -4px;
+  font: var(--t-move);
+  line-height: 26px;
+}
+.figure-moves > span {
+  white-space: nowrap;
+}
+.figure-moves i {
+  padding-inline: 4px 2px;
+  color: var(--ink-3);
+  font-style: normal;
+  font-weight: 450;
+}
+.note .figure-moves button.move {
+  margin: 0;
+  padding: 1px 4px;
+}
+
+/* ---------- after it ---------- */
+
+.encyclopedia .says {
+  max-width: 600px;
+  margin-bottom: 10px;
+  color: var(--ink-2);
+}
+/* Its words begin where those over it do. */
+.encyclopedia .section > .btn.pen {
+  margin-left: calc(-1 * var(--s-3));
+}
+/* On to the next page, or back to the one before. */
+.turn {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+  /* No wider than the words over it, which it ends. */
+  max-width: calc(640px + 2 * var(--s-3));
+  margin: 40px calc(-1 * var(--s-3)) 0;
+}
+.turn > button {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  min-height: var(--tall);
+  padding: 6px var(--s-3);
+  border-radius: var(--r-control);
+  color: var(--ink-2);
+  font: var(--t-ui);
+  text-align: left;
+}
+.turn > .after {
+  margin-left: auto;
+  text-align: right;
+}
+.turn > .after > .icon {
+  rotate: 180deg;
+}
+.turn > button:active {
+  background: var(--press);
+}
+.source {
+  margin-top: 28px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.source > a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 @media (hover: hover) {
-  .examples button:hover {
+  .examples button:hover,
+  .source > a:hover {
     color: var(--ink);
+  }
+  .turn > button:not(:active):hover {
+    background: var(--sunk);
+    color: var(--ink);
+  }
+  .note button.move:not([aria-current]):hover {
+    background: var(--pen-2);
   }
 }
 
 @media (max-width: 900px) {
-  .note-boards.said {
-    display: block;
-  }
-  .note-boards .thumbs {
-    display: grid;
-  }
-  .thumbs + p {
-    margin-top: 12px;
-  }
+  /* One line, which goes on to the side. */
   .examples {
-    line-height: 32px;
+    margin: 2px -16px 0;
+    padding-inline: 16px;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
   }
   .examples button {
-    padding-block: 6px;
+    padding-block: 12px;
+  }
+  .figure {
+    grid-template-columns: 128px minmax(0, 1fr);
+    gap: 16px;
+  }
+  .figure-moves {
+    line-height: 36px;
+  }
+  .note .figure-moves button.move {
+    padding: 6px;
+    line-height: 24px;
   }
 }
-/* What was found needs the room more than the board does, and most of all with a keyboard on the screen. */
-@media (max-width: 900px) and (min-height: 481px) {
-  .app:has(.lookup > .results) > .stage,
-  .app[data-typing]:has(.lookup > .results) .foot {
-    display: none;
-  }
+/* What was found needs the room more than the text box does, with a keyboard on the screen. */
+.app[data-hold='phone'][data-typing]:has(.lookup > .results) .foot {
+  display: none;
 }

@@ -1,20 +1,111 @@
-/* The page of AI games: who plays whom. */
+/* The page of AI games (library/AiGames.tsx, library/ai/). */
+
+/* ---------- the one that goes on ---------- */
+
+.live {
+  display: block;
+  container: live / inline-size;
+  width: calc(100% + 2 * var(--s-3));
+  margin: var(--s-5) calc(-1 * var(--s-3)) 0;
+  padding: var(--s-3);
+  border-radius: var(--r-box);
+  background: var(--sunk);
+  text-align: left;
+}
+.live:active {
+  background: var(--press);
+}
+.side-of {
+  display: grid;
+  grid-template-columns: 11px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--s-2);
+}
+.side-of > b {
+  font: var(--t-ui);
+}
+.side-of > small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font: var(--t-small);
+  font-variant-numeric: tabular-nums;
+}
+.last-of {
+  grid-column: 2 / -1;
+  height: 1lh;
+  color: var(--ink-2);
+  font: var(--t-body);
+}
+/* Whoever says why has the same lines for it, however much is said, so that nothing moves with a move. */
+.last-of.talks {
+  --lines: 4;
+  display: -webkit-box;
+  height: calc(var(--lines) * 1lh);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines);
+}
+@container live (min-width: 460px) {
+  .last-of.talks {
+    --lines: 3;
+  }
+}
+@container live (min-width: 640px) {
+  .last-of.talks {
+    --lines: 2;
+  }
+}
+.last-of > .move {
+  color: var(--ink);
+}
+.stands {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 20px;
+  margin: var(--s-2) 0;
+}
+.stands > span {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--black-side);
+  box-shadow: 0 0 0 1px var(--ink-3);
+  forced-color-adjust: none;
+}
+.stands i {
+  display: block;
+  height: 100%;
+  background: var(--white-side);
+  transform-origin: left;
+  transition: transform var(--bar) var(--steady);
+}
+.stands.unknown > span {
+  opacity: 0.4;
+}
+.stands > small {
+  width: 44px;
+  color: var(--ink);
+  font: var(--t-key);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---------- who plays whom ---------- */
 
 .versus {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-/* On a line of its own the button is as wide as the page, and beside the sides as wide as its word. */
-.versus > .btn {
-  flex: 1 0 60px;
-  height: 56px;
-}
 .pick {
   display: flex;
   /* Both sides are as wide as each other, so choosing somebody moves nothing. */
-  flex: 1000 0 0;
-  min-width: max-content;
+  flex: 1 0 0;
+  min-width: 148px;
   flex-direction: column;
   justify-content: center;
   gap: 2px;
@@ -41,16 +132,98 @@
 .pick[aria-expanded='true'] {
   background: var(--line);
 }
-.section > .versus + .about {
-  max-width: 640px;
-  margin-top: 10px;
+.how-long {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px var(--s-4);
+  margin-top: var(--s-3);
+  font: var(--t-ui);
+}
+/* What it takes is read before the button. That is as wide as the page where it has a line of its own. */
+.takes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-5);
+  margin-top: var(--s-3);
+}
+.takes > p {
+  flex: 1000 1 260px;
+  color: var(--ink-2);
+  font: var(--t-small);
+}
+.takes > .btn {
+  flex: 1 0 104px;
+}
+
+/* ---------- who leads ---------- */
+
+.standings {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--t-ui);
+  font-variant-numeric: tabular-nums;
+}
+.standings :is(th, td) {
+  width: 64px;
+  height: 40px;
+  padding: 0 var(--s-2);
+  font-weight: inherit;
+  text-align: right;
+}
+.standings thead th {
+  height: 28px;
   color: var(--ink-3);
   font: var(--t-small);
+}
+.standings :is(th, td):first-child {
+  width: 24px;
+  padding-left: 0;
+  color: var(--ink-3);
+  text-align: left;
+}
+.standings :is(th, td):nth-child(2) {
+  width: auto;
+  text-align: left;
+}
+.standings :is(th, td):last-child {
+  padding-right: 0;
+}
+
+/* ---------- those that are over ---------- */
+
+.how-it-went {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+.how-it-went > .went {
+  width: 104px;
+}
+.how-it-went > span {
+  width: 64px;
+  text-align: right;
 }
 .more-games {
   margin-top: 8px;
 }
+@media (max-width: 560px) {
+  .standings .wide,
+  .how-it-went > .went {
+    display: none;
+  }
+  .standings :is(th, td) {
+    width: 48px;
+    padding: 0 4px;
+  }
+  .how-it-went > span {
+    width: auto;
+  }
+}
 @media (hover: hover) {
+  .live:hover,
   .pick:hover {
     background: var(--line);
   }

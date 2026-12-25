@@ -7,8 +7,8 @@ import { isMyAiGame } from '../store/subjects';
 
 export type Act =
   | 'start' | 'back' | 'on' | 'end' | 'pause' | 'goOn' | 'play' | 'stop' | 'now'
-  | 'take' | 'leave' | 'hint' | 'show' | 'skip' | 'next' | 'again' | 'takeBack' | 'resign' | 'playAgain' | 'through'
-  | 'close' | 'white' | 'black' | 'others' | 'reload';
+  | 'take' | 'leave' | 'hint' | 'show' | 'skip' | 'next' | 'again' | 'takeBack' | 'resign' | 'playAgain' | 'otherColour' | 'through'
+  | 'close' | 'white' | 'black' | 'others' | 'reload' | 'follow';
 
 /** `step` is an icon alone and `main` the round one between the steps. `sides` asks which side to take. */
 export interface Control {
@@ -38,20 +38,26 @@ export interface ControlRow {
 export interface Facts {
   /** Where a lesson on the board is (`phaseOf`); null for any other board. */
   readonly phase: 'loading' | 'showing' | 'paused' | 'asking' | 'looking' | 'answered' | 'waiting' | 'done' | null;
+  /** What the coach offers first after a lesson that is over (`followsOf`). */
+  readonly follows: string | null;
   /** "Back to the game", when something is laid over it. */
   readonly back: string | null;
   /** Which steps there are from here. A lesson goes on past the moves on the board, and then `start` and `end` say where those moves end. */
   readonly can: { readonly back: boolean; readonly on: boolean; readonly start?: boolean; readonly end?: boolean };
   /** A game against Stockfish or between two people is over. */
   readonly over: boolean;
-  /** The move on the board is the player's own, and the review has a grade for it. */
+  /** The move on the board is a mistake of the player, so it can be tried again. */
   readonly graded: boolean;
+  /** There is such a mistake somewhere in the game. */
+  readonly slips: boolean;
   /** The moves of a game are being played one after another. */
   readonly playing: boolean;
   /** The server no longer has what the board is about. */
   readonly gone: boolean;
   /** What the board is about could not be read, and can be asked for again. */
   readonly failed: boolean;
+  /** The browser's Stockfish did not start. It gives the hints in a game against it. */
+  readonly down: boolean;
 }
 
 const HINT: Control = { act: 'hint', look: 'quiet', label: 'Hint', icon: 'lightbulb' };
@@ -101,13 +107,17 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       const looking = phase === 'looking';
       if (phase === 'asking' || looking) return { left: [off(HINT, looking), off(SHOW, looking)], right: [] };
       if (phase === 'showing') return { left: steps(facts, PAUSE), right: [{ act: 'take', look: 'quiet', label: 'Let me play', icon: 'hand' }] };
-      return { left: steps(facts, off(GO_ON, phase === 'loading' || phase === 'done')), right: [] };
+      // There is nothing to go on with in it any more, only something after it.
+      if (phase === 'done') return { left: steps(facts, null), right: facts.follows === null ? [] : [{ act: 'follow', look: 'ink', label: facts.follows, hotkey: 'Enter' }] };
+      return { left: steps(facts, off(GO_ON, phase === 'loading')), right: [] };
     }
 
     case 'game':
       return {
         left: steps(facts, runs(board, facts)),
-        right: facts.graded ? [{ act: 'again', look: 'quiet', label: 'Try it again', icon: 'undo-2' }] : [],
+        // Pale on every other move. If it came only with a mistake, the step under the mouse would go away from there, and
+        // the next press would be for "To the end".
+        right: facts.slips ? [off({ act: 'again', look: 'quiet', label: 'Try it again', icon: 'undo-2' }, !facts.graded)] : [],
       };
 
     case 'puzzles': {
@@ -119,16 +129,15 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       if (!phase) return { left: [{ act: 'again', look: 'ink', label: 'Once more', hotkey: 'Enter' }], right: [] };
       // One by itself has none after it.
       const single = !session.set.endless && session.set.puzzles.length === 1;
+      const last = !session.set.endless && session.index >= session.set.puzzles.length - 1;
+      const next = last ? { ...NEXT, label: 'See how it went' } : NEXT;
+      // Nobody has to watch the answer to its end, and the way on is where it will be after it.
+      if (phase === 'revealing') return single ? { left: [PAUSE], right: [] } : { left: [next], right: [PAUSE] };
       if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
         if (single) return { left: [{ act: 'again', look: 'quiet', label: 'Try it again', icon: 'rotate-ccw' }], right: [] };
-        const last = !session.set.endless && session.index >= session.set.puzzles.length - 1;
-        return {
-          left: [last ? { ...NEXT, label: 'See how it went' } : NEXT],
-          right: [{ act: 'again', look: 'bare', label: 'Try it again', icon: 'rotate-ccw' }],
-        };
+        return { left: [next], right: [{ act: 'again', look: 'bare', label: 'Try it again', icon: 'rotate-ccw' }] };
       }
-      const shown = phase === 'revealing';
-      return { left: [off(HINT, shown), off(SHOW, shown)], right: single ? [] : [off({ act: 'skip', look: 'bare', label: 'Skip' }, shown)] };
+      return { left: [HINT, SHOW], right: single ? [] : [{ act: 'skip', look: 'bare', label: 'Skip' }] };
     }
 
     case 'lesson': {
@@ -145,15 +154,18 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       const two = subject.people !== null;
       if (board.opponent === null && !two) return { left: steps(facts, null), right: [back] };
       if (facts.over) {
-        const again: Control = { act: 'playAgain', look: 'ink', label: 'Play again', hotkey: 'Enter' };
+        const again: Control = { act: 'playAgain', look: 'ink', label: 'Again', hotkey: 'Enter' };
         // Who goes through it needs the steps, and gets them where they always are.
-        return looksBack ? { left: steps(facts, null), right: [again] } : { left: [again], right: [{ act: 'through', look: 'bare', label: 'Go through it' }] };
+        if (looksBack) return { left: steps(facts, null), right: [again] };
+        // Two people change places at the board by themselves.
+        const swap: Control[] = two ? [] : [{ act: 'otherColour', look: 'bare', label: 'Other colour', icon: 'contrast' }];
+        return { left: [again], right: [{ act: 'through', look: 'bare', label: 'Go through it' }, ...swap] };
       }
       if (looksBack) return { left: steps(facts, null), right: [NOW] };
       // Nothing to take back or to resign before the first move.
-      if (line.moves.length === 0) return { left: two ? [] : [HINT], right: [] };
+      if (line.moves.length === 0) return { left: two ? [] : [off(HINT, facts.down)], right: [] };
       return {
-        left: two ? [back] : [off(HINT, subject.warning !== null), back],
+        left: two ? [back] : [off(HINT, subject.warning !== null || facts.down), back],
         right: [{ act: 'resign', look: 'bare', label: 'Resign', icon: 'flag' }],
       };
     }
@@ -178,4 +190,13 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       // A position alone has nothing to go through.
       return { left: line.moves.length > 0 ? steps(facts, null) : [], right: [] };
   }
+}
+
+/**
+ * What is left of it for the board of a page. That is there to be looked at, and what begins the thing on it stands under
+ * it: a hint or "Skip" would be for a puzzle that nobody has begun. Only a note asks something on its page itself.
+ */
+export function onlyLooks({ subject, show }: Board, { left, right }: ControlRow): ControlRow {
+  if (subject.kind === 'note' || show) return { left, right };
+  return { left: left.filter(({ act, look }) => look === 'step' || act === 'play' || act === 'stop'), right: [] };
 }

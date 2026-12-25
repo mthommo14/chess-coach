@@ -35,6 +35,7 @@ from chess_coach import (
     queries,
     state,
     stockfish,
+    threads_api,
 )
 
 log = logging.getLogger("chess_coach.api")
@@ -178,11 +179,13 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
         app.include_router(signin.router(), prefix="/api")
 
     @app.get("/api/health")
-    def health(request: Request) -> dict:
-        inside = not hosted or signin.signed_in(request.cookies.get(signin.COOKIE))
+    def health(request: Request, counts: bool = False) -> dict:
+        """A browser waits for this on a first visit, so nothing is counted or fetched here that was not asked for."""
+        ends = signin.session_ends(request.cookies.get(signin.COOKIE)) if hosted else None
+        inside = not hosted or ends is not None
         if hosted and inside:
             with contextlib.suppress(published.NotPublishedError):  # the counts then say there is nothing yet
-                published.ensure()
+                published.ensure() if counts else published.ensure_shared()
         return {
             "ok": True,
             "version": __version__,
@@ -190,8 +193,9 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
             "claude": claude_status() if claude_status else "unavailable",
             "hosted": hosted,
             "signed_in": inside,
+            "session_ends": queries.iso_from_seconds(ends) if ends else None,
             "players": players.listed() if inside else [],
-            "counts": queries.counts() if inside else None,
+            "counts": queries.counts() if counts and inside else None,
         }
 
     api = APIRouter(prefix="/api", dependencies=[Depends(_token_check(token))])
@@ -252,6 +256,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
     api.include_router(notes_api.router())
     api.include_router(heard_api.router())
     api.include_router(path_api.router())
+    api.include_router(threads_api.router())
     if chat_router is not None:
         api.include_router(chat_router)
     app.include_router(api)

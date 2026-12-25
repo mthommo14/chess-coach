@@ -7,9 +7,11 @@ import { lineFrom } from '../store/line';
 import { freeBoard, newBoard, START_FEN, type GameSubject, type Subject } from '../store/model';
 import { gameForTwo, gameFrom, positionBoard, resign } from '../store/play';
 import { actOnPuzzle } from '../store/subjects';
+import { whereOf } from './messages';
+import { readMoves } from './moves';
 import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
 
-const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, path: null, gone: false };
+const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, path: null, gone: false, lost: null };
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 4 };
 const board = (subject: Subject, set = {}) => newBoard('b', subject, { line: LINE, ...set });
 const words = (rows: readonly { readonly parts: readonly unknown[] }[]) => rows.map(({ parts }) => parts.join('|'));
@@ -49,7 +51,7 @@ describe('a game', () => {
       move(4, 'd5'),
     ],
   } as unknown as GameReview;
-  const subject: GameSubject = { kind: 'game', id: 'g', speed: 'blitz', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: [3] };
+  const subject: GameSubject = { kind: 'game', id: 'g', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: [3] };
 
   test('says the verdict, and a moment only once the player has come to it', () => {
     expect(words(toldOf(board(subject), { ...NOTHING, review }))).toEqual(['Slipped away over several moves.', '1...c6 gives their advantage away.']);
@@ -112,6 +114,16 @@ describe('puzzles', () => {
     const one = at(2, { a: { result: 'solved', firstTry: true }, b: { result: 'failed', firstTry: false } });
     expect(words(toldOf(one, NOTHING))).toEqual(['Three on the same idea.', '**Yes.** Why a works.', 'Here it is. 1.e4']);
     expect(standsOf(one, NOTHING)).toBeNull();
+  });
+
+  test('the moves told of one that is over can still be pressed when the next is on the board, also the mistake it came from', () => {
+    const [one, reply] = LINE.moves;
+    const mine = { ...puzzle('a'), fen: one!.fen, lead_in: { uci: one!.uci, san: one!.san }, fen_before_lead_in: START_FEN, solution: [{ uci: reply!.uci, san: reply!.san }], explanation: 'Your 1.e4 was a slip. Black goes on with 1...c6. Better was 1.d4.' };
+    const own = { ...set, puzzles: [mine, puzzle('b')] } as unknown as PuzzleSet;
+    const next = board({ kind: 'puzzles', id: 's', title: null, count: 2, done: 1, resume: null, waits: null, session: sessionAt({ set: own, progress: { version: 1, results: { a: { result: 'solved', firstTry: true } } as never } }, 1, 0) });
+    const told = toldOf(next, NOTHING)[1]!;
+    const { pieces } = readMoves(told.parts.map(String), [told.line!], whereOf(told.spot, null));
+    expect(pieces.flat().flatMap((piece) => (piece.kind === 'move' ? [piece.number + piece.san] : []))).toEqual(['1.e4', '1...c6', '1.d4']);
   });
 
   test('a skipped one has a word of its own, which tells no move', () => {
@@ -206,15 +218,12 @@ describe('a board of the player\'s own', () => {
     expect(standsOf(gameFrom('b', {}), NOTHING)).toBeNull();
     const played = { ...gameFrom('b', {}), line: LINE };
     expect(standsOf(resign(played), NOTHING)!.parts).toEqual(['You gave up at move 3.']);
-    // White is to move, and gives up: nobody here is "you".
-    expect(standsOf(resign(gameForTwo('b', { turns: false })), NOTHING)!.parts).toEqual(['Black won this one.']);
+    // A piece that was just lost is spoken of while the game goes on, and how it ended comes before that.
+    const lost = { piece: 'q', square: 'f7', got: null, before: '', now: '' } as const;
+    expect(standsOf(played, { ...NOTHING, lost })!.parts).toEqual(['Your queen on f7 was taken.']);
+    expect(standsOf(resign(played), { ...NOTHING, lost })!.parts).toEqual(['You gave up at move 3.']);
+    // Every other end is in ended.test.ts.
     expect(said(gameForTwo('b', { turns: false }))).toEqual(['White and Black take turns on this board. I say nothing unless you ask me.']);
-    const mate = lineFrom(START_FEN, ['f2f3', 'e7e5', 'g2g4', 'd8h4'].map((uci) => ({ uci })), 'me');
-    expect(standsOf({ ...played, line: mate }, NOTHING)!.parts).toEqual(['Stockfish won this one.']);
-    expect(standsOf({ ...played, line: mate, side: 'black' }, NOTHING)!.parts).toEqual(['You won this one. The queen on h4 gives check, and the king has nowhere to go.']);
-    expect(standsOf({ ...played, line: mate, side: 'black' }, { ...NOTHING, level: 'new' })!.parts[0]).toMatch(/^Checkmate, and the game is yours\. The queen on h4 gives check/);
-    expect(standsOf({ ...played, line: mate, side: 'black' }, { ...NOTHING, level: 'strong' })!.parts).toEqual(['You won this one. Mate with the queen on h4.']);
-    expect(standsOf({ ...played, line: mate, opponent: null }, NOTHING)).toBeNull();
   });
 });
 
@@ -226,7 +235,7 @@ test('a note says what it is about', () => {
 });
 
 test('the talk stays with the game while a second board is looked at', () => {
-  const game = newBoard('g', { kind: 'game', id: 'g', speed: 'rapid', outcome: 'won', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [] });
+  const game = newBoard('g', { kind: 'game', id: 'g', outcome: 'won', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [] });
   const beside = freeBoard('p');
   expect(toldBoard({ boards: [game, beside], active: 'p' })).toBe(game);
   expect(toldBoard({ boards: [game, beside], active: 'g' })).toBe(game);
@@ -245,7 +254,7 @@ test('a lesson that waits says at which move', () => {
 
 
 test('a game that is not analysed says so, and what goes on while it is', () => {
-  const subject: Subject = { kind: 'game', id: 'g', speed: 'rapid', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: null };
+  const subject: Subject = { kind: 'game', id: 'g', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: null };
   const review = { analysed: false, moments: [], moves: [], line: [], start_fen: START_FEN } as unknown as GameReview;
   const job = { kind: 'game', status: 'running', step: 'Stockfish is looking at the moves', done: 34, total: 80, error: null } as Job;
   const said = (known: Partial<Known>) => words(toldOf(board(subject), { ...NOTHING, ...known }));

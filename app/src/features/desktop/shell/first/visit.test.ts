@@ -1,8 +1,9 @@
 import type { Account } from '@/api/types';
 
+import { NOT_RUNNING } from '../../coach/trouble';
 import { freeBoard, type Board } from '../../store/model';
 import { engineMove, playFen, playMove, resign } from '../../store/play';
-import { back, factsOf, found, LEVELS, named, NEW_VISIT, NOT_RUNNING, noteOf, questionOf, remedyLabel, startsFor, troubleOf, typedAnswer, wayOf, YOURS, type Failure } from './visit';
+import { back, factsOf, found, LEVELS, named, NEW_VISIT, noteOf, questionOf, remedyLabel, startsFor, troubleOf, typedAnswer, wayOf, YOURS, type Failure } from './visit';
 
 const ACCOUNT: Account = {
   site: 'chess.com',

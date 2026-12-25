@@ -1,0 +1,307 @@
+/* The boards that hang from the far edge of the table (shell/Rail.tsx). Only their lips are seen, each in its wood, and the
+   rest of a board is over the edge of the window until it comes down. `--x`, `--y`, `--w` and `--end` are written there. */
+
+/* Where things hang changes with every page and every thread. Only who asks for it is styled again then, and not each piece
+   on each of the small boards. */
+@property --x {
+  syntax: '*';
+  inherits: false;
+}
+@property --y {
+  syntax: '*';
+  inherits: false;
+}
+@property --end {
+  syntax: '*';
+  inherits: false;
+}
+.behind > .lip {
+  --y: inherit;
+}
+:is(.along, .something-new, .all-boards) {
+  --end: inherit;
+}
+
+/* It covers the window, so that a board can go from here to anywhere, and nothing of it but the boards and the menus is there
+   to press. */
+.rail,
+.along {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.rail :is(button, .rename, .menu) {
+  pointer-events: auto;
+}
+.card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  width: var(--w);
+  height: calc(var(--w) + 27px);
+  text-align: left;
+  transform: translate(var(--x), calc(var(--y) - var(--w)));
+  transform-origin: 0 0;
+  transition: transform var(--hang) var(--out);
+  /* Several of them hang somewhere else with each page and each thread, and without this every one is drawn again, with all
+     its pieces, in every frame of the way. That took more than half of the frames of a page that folds back. */
+  will-change: transform;
+}
+.card.behind {
+  z-index: 29;
+}
+.card.behind:first-child:not(:nth-last-child(2)) {
+  z-index: 28;
+}
+:is(.card, .pile)[data-down] {
+  z-index: 32;
+}
+.card[data-down],
+.pile[data-down] > .card,
+.card:not(.lies):focus-visible {
+  transform: translate(var(--x), calc(var(--y) + 6px));
+}
+.card[data-down],
+.pile[data-down] > .card:not(.behind),
+.card:focus-visible {
+  z-index: 33;
+}
+/* It is as easy to hit at the edge of the window as further down, up here and while it is down. */
+.card::before {
+  content: '';
+  position: absolute;
+  inset: -8px -3px;
+}
+.card.behind::before {
+  content: none;
+}
+/* A button would put it in its middle, and the lip would lie over the last rank. */
+.card > .small-board {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--r-mark) var(--r-mark) 0 0;
+}
+.lip,
+.whole-name {
+  position: absolute;
+  top: var(--w);
+  left: 0;
+  width: 100%;
+  border-radius: 0 0 7px 7px;
+  background: var(--lip);
+  color: var(--on-lip);
+  font: var(--t-small);
+  font-weight: 560;
+}
+.lip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 27px;
+  /* "Against Stockfish" fits with the dot of "Your move" before it. */
+  padding: 0 8px 0 10px;
+  box-shadow: var(--shadow-small);
+}
+/* It hangs lower than the one in front, and still only its edge is seen. */
+.behind > .lip {
+  top: calc(var(--w) - var(--y));
+  height: calc(27px + var(--y));
+  background: color-mix(in oklab, var(--lip) 72%, var(--black-side));
+}
+/* Its own board lies on the table, so the edge that is left here is turned over, in the lighter wood. That of the one on
+   show is as light as a square. One step back they have the same. */
+:is(.card, .spot).lies .lip {
+  background: color-mix(in oklab, var(--sq-light) 40%, var(--sq-dark));
+  color: var(--black-side);
+}
+:is(.card, .spot).on .lip {
+  background: var(--sq-light);
+  color: var(--black-side);
+}
+:is(.card, .spot):is(.on, .lies) .calls {
+  background: currentcolor;
+}
+.card:focus-visible {
+  outline: 0;
+}
+.card:focus-visible > :is(.lip, .whole-name) {
+  /* On the wood of its lip, whatever the table is made of. */
+  outline: 2px solid var(--lamp);
+  outline-offset: -3px;
+}
+.card:is(.on, .lies):focus-visible > .lip {
+  outline-color: var(--black-side);
+}
+.calls {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lamp);
+}
+/* On the table and not on the wood of a lip: the colour that is seen on each of them, also on paper by day. */
+:where(.all-boards) > .calls {
+  background: var(--focus);
+}
+.lip > .rename {
+  height: 21px;
+  margin: 0 -6px;
+  font: inherit;
+}
+
+/* While it is down all of its name can be read, with what it is about. It opens from the edge downwards. */
+.whole-name {
+  padding: 5px 10px 8px;
+  box-shadow: var(--shadow-small);
+  clip-path: inset(0 -24px calc(100% - 27px));
+  transition: clip-path var(--hang) var(--out);
+}
+.whole-name > b {
+  display: block;
+  overflow-wrap: break-word;
+  font-weight: inherit;
+}
+.whole-name > b > .calls {
+  display: inline-block;
+  margin: 0 6px 1px 0;
+}
+.whole-name > small {
+  display: block;
+  font: var(--t-small);
+}
+:is([data-down] > .card, .card[data-down], .card:focus-visible) > .whole-name {
+  clip-path: inset(0 -24px -28px);
+}
+:is([data-down] > .card:not(.behind), .card[data-down], .card:not(.lies):focus-visible) > .lip {
+  visibility: hidden;
+}
+
+/* ---------- in the hand ---------- */
+
+.app[data-hold='table'] .card {
+  touch-action: none;
+}
+.card[data-held] {
+  z-index: 45;
+  cursor: grabbing;
+  transition: none;
+}
+.card[data-held] > .small-board {
+  box-shadow: var(--shadow-held);
+}
+/* Here it would lie. It is a place on the table, so a sheet that still leaves it goes over it. */
+.room {
+  position: absolute;
+  z-index: 9;
+  border-radius: var(--r-board);
+  background: var(--table-2);
+}
+/* The board that lies there would go back. */
+.room.over {
+  z-index: 21;
+  opacity: 0.7;
+}
+
+/* ---------- beside them ---------- */
+
+.something-new,
+.all-boards {
+  position: absolute;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: 0 0 8px 8px;
+  color: var(--ink-3);
+}
+.something-new {
+  left: 0;
+  width: 30px;
+  transform: translateX(var(--end));
+}
+.all-boards {
+  right: 10px;
+  gap: 7px;
+  padding: 0 10px;
+  font: var(--t-small);
+}
+:is(.something-new, .all-boards)::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 -8px;
+}
+@media (hover: hover) {
+  :is(.something-new, .all-boards):hover {
+    background: var(--press);
+    color: var(--ink);
+  }
+}
+
+/* ---------- a phone ---------- */
+
+/* Two are in sight, and a finger pulls the rest along under the button for all of them. They snap to nothing: the browser goes
+   along with what it had snapped to, and a thread that was opened then hung with the head of its name over the edge. */
+.app[data-hold='phone'] > .rail {
+  top: env(safe-area-inset-top, 0px);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.app[data-hold='phone'] .along {
+  right: auto;
+  width: calc(var(--end) + 84px);
+}
+.app[data-hold='phone'] .card {
+  touch-action: pan-x;
+}
+.app[data-hold='phone'] .card::before {
+  inset: 0 -3px -17px;
+}
+.app[data-hold='phone'] .something-new::after {
+  bottom: -16px;
+}
+.app[data-hold='phone'] > .rail > .all-boards {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  right: 0;
+  width: 48px;
+  height: 36px;
+  /* Its sign is on one line with the names and with the sign beside it. */
+  padding: 0 0 8px;
+  border-radius: 0;
+}
+/* The same table once more, over the end of the row, so that the boards go away under it. */
+.app[data-hold='phone'] > .rail > .all-boards::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--felt);
+  mask: linear-gradient(to left, #000 44px, transparent 60px) 0 0 / 100% calc(env(safe-area-inset-top, 0px) + 36px) no-repeat;
+  pointer-events: none;
+}
+/* Where the page scrolls, what is fixed would lie over the rest of it. The button goes to the end of the row, which has the
+   room for it there. */
+html[data-scrolls] .app[data-hold='phone'] > .rail > .all-boards {
+  position: absolute;
+  right: auto;
+  left: calc(var(--end) + 36px);
+  &::before {
+    content: none;
+  }
+}
+.app[data-hold='phone'] .something-new {
+  width: 36px;
+}
+.app[data-hold='phone'] .all-boards > span {
+  display: none;
+}
+.app[data-hold='phone'] .all-boards > .calls {
+  position: absolute;
+  top: 4px;
+  right: 10px;
+}

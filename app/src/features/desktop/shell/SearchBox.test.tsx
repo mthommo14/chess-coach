@@ -10,7 +10,7 @@ import { SearchBox, type Searches } from './SearchBox';
 const opening = (name: string): EncyclopediaFound['openings'][number] => ({ name, eco: 'C25', moves: [{ uci: 'e2e4', san: 'e4' }] });
 const VIENNA = opening('Vienna Game');
 const LONDON = opening('London System');
-const KNOWN = { threads: [], places: [{ view: 'puzzles', label: 'Puzzles' }], sets: [], lessons: [], walks: [], fetches: false } as const;
+const KNOWN = { threads: [], places: [{ view: 'puzzles', label: 'Puzzles' }], sets: [], lessons: [], walks: [], notes: [], last: null, fetches: false, dark: false, sounds: true, game: false } as const;
 
 /** A server that answers when it is told to. It has no games. */
 function slowServer() {
@@ -33,7 +33,7 @@ afterEach(() => {
 function open(games?: Searches['games']) {
   const server = slowServer();
   const went: Goal[] = [];
-  page = draw(<SearchBox known={KNOWN} searches={{ ...server.searches, ...(games ? { games } : {}) }} onGo={(goal) => went.push(goal)} onClose={() => undefined} />);
+  page = draw(<SearchBox known={KNOWN} searches={{ ...server.searches, ...(games ? { games } : {}) }} onGo={(goal) => went.push(goal)} />);
   const field = page.box.querySelector('input')!;
   const rows = () => [...page.box.querySelectorAll('[role=option]')].map((row) => row.querySelector('b')!.textContent);
   const click = (title: string) => doing(() => [...page.box.querySelectorAll<HTMLElement>('[role=option]')].find((row) => row.textContent!.includes(title))!.click());
@@ -114,6 +114,47 @@ test('what the page finds itself is taken at once, while the answer before is st
   write(field, 'puzz');
   press('Enter');
   expect(went).toEqual([{ do: 'visit', view: 'puzzles' }]);
+});
+
+test('Enter on a name that only the server knows waits for it, and sends no single word to the coach by accident', async () => {
+  const { asked, went, field } = open();
+  write(field, 'london');
+  press('Enter');
+  expect(went).toEqual([]);
+  await pause();
+  await asked[0]!.answer(LONDON);
+  expect(went).toEqual([{ do: 'teach', opening: LONDON }]);
+});
+
+test('what nobody knows goes to the coach once that is certain, and a question at once', async () => {
+  const { asked, went, field } = open();
+  write(field, 'zugzwangs');
+  press('Enter');
+  await pause();
+  expect(went).toEqual([]);
+  await asked[0]!.answer();
+  expect(went).toEqual([{ do: 'ask', words: 'zugzwangs' }]);
+  write(field, 'what is that?');
+  press('Enter');
+  expect(went[1]).toEqual({ do: 'ask', words: 'what is that?' });
+});
+
+test('the rest of a kind is listed in the same place when it is asked for, and the window stays', () => {
+  const { went, field, rows, click } = open();
+  write(field, 'puzzles');
+  const before = rows();
+  const more = before.findIndex((row) => /^\d+ more$/.test(row!));
+  expect(more).toBeGreaterThan(0);
+  click(before[more]!);
+  expect(went).toEqual([]);
+  expect(rows().slice(0, more)).toEqual(before.slice(0, more));
+  expect(rows().length).toBeGreaterThan(before.length);
+  expect(rows().some((row) => / more$/.test(row!))).toBe(false);
+  // Enter goes on from where the hand was.
+  expect(page.box.querySelector('[aria-selected=true]')!.id).toBe(`found-${more}`);
+  // Other words begin with two of each again.
+  write(field, 'puzzle');
+  expect(rows().some((row) => / more$/.test(row!))).toBe(true);
 });
 
 test('Enter takes the row of the words that are typed, and typing on forgets an Enter that waited', async () => {

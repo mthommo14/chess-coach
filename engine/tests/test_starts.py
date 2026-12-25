@@ -27,6 +27,16 @@ def test_it_stays_the_same_until_it_was_tried(ready):
     assert starts.starts("strong")["themes"].get(theme) != one
 
 
+def test_the_library_is_gone_through_again_only_when_something_was_tried(ready, monkeypatch):
+    first = starts.starts("strong")
+    asked = []
+    real = queries.get_puzzles
+    monkeypatch.setattr(queries, "get_puzzles", lambda ids: asked.append(ids) or real(ids))
+    assert starts.starts("strong") == first and not asked
+    state.record_attempt(next(iter(first["themes"].values()))["puzzle_id"], "failed", False, 1, 0, 1000, None)
+    assert starts.starts("strong") != first and asked
+
+
 def test_no_puzzle_is_shown_under_two_names(ready):
     found = starts.starts("strong")
     shown = [one["puzzle_id"] for of_kind in found.values() for one in of_kind.values()]

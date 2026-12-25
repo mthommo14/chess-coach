@@ -1,0 +1,111 @@
+/** What a board is given without a press: the moves of its game, in a thread and beside a page. */
+import { act } from 'react';
+
+import { doing, draw, type Drawn } from '../../../../dev/fake-page';
+
+import { api } from '@/api/client';
+import type { GameReview } from '@/api/types';
+
+import { clockFor } from '../board/play/clock';
+import { provide } from '../resource';
+import { START_FEN, type PlaySubject } from '../store/model';
+import { gameForTwo, playEnding } from '../store/play';
+import { gameBoard } from '../store/subjects';
+import { newId, workspace } from '../store/workspace';
+import { toastNow } from '../toast';
+import { leaveLibrary, lookAt, openGame, playAgain, playOnBoard, resign, startGame, takeBack, visit } from './actions';
+import { Drivers } from './Drivers';
+
+const REVIEW = {
+  id: 'g1', analysed: false, outcome: 'won', color: 'white', opponent: 'example_friend', players: null, start_fen: START_FEN, line: [], moments: [],
+  moves: ['e2e4', 'e7e5', 'd1h5'].map((uci, index) => ({ uci, san: uci, by: index % 2 === 0 ? 'you' : 'opponent', label: 'Good', ply: index + 1, fen_before: '' })),
+} as unknown as GameReview;
+
+let drawn: Drawn;
+beforeEach(() => {
+  jest.useFakeTimers();
+  // Nobody answers. What the boards need is put there by the test.
+  globalThis.fetch = () => new Promise(() => undefined);
+  drawn = draw(<Drivers beside={null} />);
+});
+afterEach(() => {
+  drawn.end();
+  jest.useRealTimers();
+});
+
+const moves = () => workspace.onShow().line.moves.length;
+
+describe('the clock, when something in the game is taken back,', () => {
+  const clock = () => (workspace.onShow().subject as PlaySubject).clock!;
+  const pass = (seconds: number) => doing(() => void jest.advanceTimersByTime(seconds * 1000));
+  const undo = () => doing(() => toastNow()!.action!.run());
+
+  /** White has moved, and Black has thought for three seconds. */
+  beforeEach(() => {
+    doing(() => startGame(gameForTwo(newId(), { clock: clockFor('5'), turns: false })));
+    doing(() => playOnBoard('e2e4'));
+    pass(3);
+  });
+
+  test('stood until that was taken back, and goes on from there', () => {
+    doing(resign);
+    pass(9);
+    undo();
+    expect(playEnding(workspace.onShow())).toBeNull();
+    pass(2);
+    doing(() => playOnBoard('e7e5'));
+    expect(clock()).toMatchObject({ white: 300_000, black: 295_000 });
+  });
+
+  test('takes from each side what that side has used, when a move is taken back', () => {
+    doing(() => playOnBoard('e7e5'));
+    pass(4);
+    doing(takeBack);
+    pass(2);
+    doing(() => playOnBoard('d7d5'));
+    expect(clock()).toMatchObject({ white: 296_000, black: 295_000 });
+  });
+
+  test('goes on as well when moves were made in the new game before that was taken back', () => {
+    doing(() => playAgain());
+    doing(() => playOnBoard('d2d4'));
+    pass(9);
+    undo();
+    expect(workspace.onShow().line.moves.map(({ uci }) => uci)).toEqual(['e2e4']);
+    pass(2);
+    doing(() => playOnBoard('e7e5'));
+    expect(clock()).toMatchObject({ white: 300_000, black: 295_000 });
+  });
+});
+
+test('a game that is asked for at one of its moves opens there: at once when it is known, and with its moves when it is not', async () => {
+  const at = () => [moves(), workspace.onShow().line.cursor];
+  const two = { ...REVIEW, id: 'g2' };
+  const asked = jest.spyOn(api, 'game').mockResolvedValueOnce(two).mockReturnValue(new Promise(() => undefined));
+  doing(() => openGame(two, 2));
+  expect(at()).toEqual([0, 0]);
+  await act(async () => undefined);
+  expect(at()).toEqual([3, 2]);
+  // The server says nothing more, and need not.
+  doing(() => openGame(two, 1));
+  expect(at()).toEqual([3, 1]);
+  provide('game:g3', { ...REVIEW, id: 'g3' });
+  doing(() => openGame({ ...REVIEW, id: 'g3' }, 2));
+  expect(at()).toEqual([3, 2]);
+  expect(asked).toHaveBeenCalledTimes(1);
+});
+
+test('a game in a thread is given its moves, and one beside a page is left to the page, which says at which move it stands', () => {
+  doing(() => openGame({ ...REVIEW, color: 'white' }));
+  expect(moves()).toBe(0);
+  doing(() => provide('game:g1', REVIEW));
+  expect(moves()).toBe(3);
+  doing(() => {
+    visit('games');
+    lookAt([gameBoard('beside', REVIEW)]);
+  });
+  expect(workspace.onShow().id).toBe('beside');
+  expect(moves()).toBe(0);
+  doing(leaveLibrary);
+  expect(moves()).toBe(3);
+});

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { whereItStops } from '../coach/pasted';
 import { Btn } from '../ui';
 import { closeOver, Over } from './Over';
+import { toBoard } from './Skips';
 
 /** A game or a position from somewhere else. Mounted while it is open. */
 export function Paste({ onPaste, onClose }: {
@@ -17,8 +18,10 @@ export function Paste({ onPaste, onClose }: {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (onPaste(text.trim())) closeOver(event);
-          else setProblem(whereItStops(text) ?? 'I cannot read that as a game or a position. Copy the whole PGN, or the whole FEN.');
+          if (!onPaste(text.trim())) return setProblem(whereItStops(text) ?? 'I cannot read that as a game or a position. Copy the whole PGN, or the whole FEN.');
+          closeOver(event);
+          // It goes on at the board that has it, and not at the button that brought this.
+          toBoard()?.focus({ preventScroll: true });
         }}
       >
         <h2>

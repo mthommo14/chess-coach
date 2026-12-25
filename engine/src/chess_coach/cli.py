@@ -291,7 +291,7 @@ def _reset_state(args: argparse.Namespace) -> None:
     print(f"Backed up to {copy}")
     state.reset()
     print(
-        "Deleted. The puzzle sets, attempts, chats, lessons, practice games and the coach's memory are gone; "
+        "Deleted. The puzzle sets, attempts, chats, threads, lessons, practice games and the coach's memory are gone; "
         "the analysed games are kept."
     )
 

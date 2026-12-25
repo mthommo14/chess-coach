@@ -2,7 +2,7 @@
   "name": "chess-coach",
   "version": "1.0.0",
   "license": "AGPL-3.0-or-later",
-  "main": "expo-router/entry",
+  "main": "index",
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
     "chess.js": "^1.4.0",
@@ -45,9 +45,9 @@
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",
-    "build:web": "expo export --platform web --output-dir dist",
+    "build:web": "node dev/build-web.js",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint",
+    "lint": "node dev/check-styles.js && expo lint",
     "test": "jest",
     "doctor": "npx expo-doctor",
     "check": "npm run typecheck && npm run lint && npm test",

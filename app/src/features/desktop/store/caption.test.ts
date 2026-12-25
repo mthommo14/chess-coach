@@ -2,7 +2,7 @@
 import { sentenceFor } from '../board/plies';
 import { slotOf } from '../board/slots';
 import { startTrial } from './layers';
-import { START_FEN, type Subject } from './model';
+import { PLAY, START_FEN, type Subject } from './model';
 import { positionBoard } from './play';
 import { stripOf, wayBack } from './status';
 import { startThread } from './threads';
@@ -37,6 +37,11 @@ test('it stands where it is meant to, and only what was played on it leads back'
   expect(wayBack(asked)).toBeNull();
   expect(wayBack({ ...asked, caption: undefined })).toBe('Back to the position');
   expect(wayBack(startTrial(asked))).toBe('Back to the position');
+});
+
+test('a game that was pasted is a game, also when a move is tried in it', () => {
+  const pasted = positionBoard('b', START_FEN, { subject: { ...PLAY, pasted: '1. e4 c6' } });
+  expect(wayBack(startTrial(pasted))).toBe('Back to the game');
 });
 
 test('in a thread the board speaks for itself', () => {

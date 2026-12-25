@@ -36,7 +36,7 @@ MOST_READINGS = 2000  # of a question's words as words of opening names, before 
 
 _STOP = frozenset(_WORD.findall(
     "a about all also am an and any anyone are as at be because been being but by can cant chess could did do "
-    "does doesnt doing dont ever every everyone explain for from game games get getting give go goes going "
+    "does doesnt doing dont ever every everyone explain for from game games get gets getting give go goes going "
     "good got had happens has have having he help her him his how i if im in into is isnt it its just know "
     "let like lot make makes making me mean meaning means more most much my need no not now of off on one or "
     "our out over people please really s say says she should show so some someone something stuff t teach "

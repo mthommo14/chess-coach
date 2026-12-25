@@ -44,7 +44,7 @@ class Scripted:
         lost = taken or board.epd() in self.lost
         return chess.engine.PovScore(chess.engine.Cp(-500 if lost else 0), chess.WHITE)
 
-    def __call__(self, board, limit, multipv=None, game=None, root_moves=None, **more):
+    def __call__(self, board, limit, multipv=None, root_moves=None, **more):
         if self.down:
             raise EngineFailedError("Stockfish is asleep.")
         infos = []

@@ -1,16 +1,17 @@
 // How the app looks and how the coach behaves. Every choice shows on the board beside it at once.
-import { evaluationFor, PIECE_SETS, setAppearance, useAppearance, wornColor, type PieceSet } from '../../appearance';
+import { evaluationFor, PIECE_SETS, setAppearance, TABLES, useAppearance, wornColor, type PieceSet, type Table } from '../../appearance';
 import { PieceImage } from '../../board/pieces';
 import { usePlayer } from '../../drive/data';
-import { Mini } from '../../Mini';
+import { upperFirst } from '../../format';
+import { SmallBoard } from '../../Mini';
 import { tintOf } from '../../store/threads';
 import { useWorkspace } from '../../store/workspace';
-import { THREAD_COLORS, type ThreadColor } from '../../threads';
-import { Figurine, pickByKey, Segment } from '../../ui';
+import { THREAD_COLORS } from '../../threads';
+import { Figurine, pickByKey, Segment, Toggle } from '../../ui';
 import { Section, Setting } from '../Page';
 
+const TABLE_NAMES: Record<Table, string> = { green: 'Green', slate: 'Slate', oak: 'Oak', paper: 'Paper' };
 const PIECE_NAMES: Record<PieceSet, string> = { classic: 'Classic', flat: 'Flat', chessnut: 'Chessnut', celtic: 'Celtic', fantasy: 'Fantasy', spatial: 'Spatial' };
-const colorName = (color: ThreadColor) => color[0]!.toUpperCase() + color.slice(1);
 /** A position with enough on it to tell two colours apart: the start, one move on. */
 const EXAMPLE = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const BOARDS = ['threads', ...THREAD_COLORS] as const;
@@ -27,21 +28,43 @@ const across = (grid: Element) => getComputedStyle(grid).gridTemplateColumns.spl
 export function Looks() {
   const look = useAppearance();
   const level = usePlayer().data?.level.name ?? null;
+  const tableAt = TABLES.indexOf(look.table);
   const boardAt = BOARDS.indexOf(look.board);
   const pieceAt = PIECE_SETS.indexOf(look.pieces);
   // The page has no colour, and pieces are looked at on the squares of the board beside it.
   const worn = wornColor(look, tintOf(useWorkspace()));
   return (
     <>
-      <Section title="Board colours">
+      <Section title="Table">
+        <div className="swatches of-tables" role="radiogroup" aria-label="Table" onKeyDown={(event) => pickByKey(event, tableAt, TABLES.length, (index) => setAppearance({ table: TABLES[index]! }), across(event.currentTarget))}>
+          {TABLES.map((table) => (
+            <button key={table} type="button" role="radio" aria-checked={table === look.table} tabIndex={table === look.table ? 0 : -1} onClick={() => setAppearance({ table })}>
+              <span className="little-table" data-table={table} data-thread={worn}>
+                <SmallBoard size={40} fen={EXAMPLE} />
+                <i />
+              </span>
+              {TABLE_NAMES[table]}
+            </button>
+          ))}
+        </div>
+        <Setting title="Light or dark" about="Dark is easier at night">
+          <Segment
+            label="Light or dark"
+            value={look.theme ?? 'computer'}
+            options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'computer', label: 'Automatic' }]}
+            onChange={(theme) => setAppearance({ theme: theme === 'computer' ? null : theme })}
+          />
+        </Setting>
+      </Section>
+      <Section title="Boards">
         <Setting title="A colour for each thread" about="Or press one to use it everywhere">
-          <button type="button" className="toggle" role="switch" aria-label="A colour for each thread" aria-checked={look.board === 'threads'} onClick={() => setAppearance({ board: look.board === 'threads' ? 'blue' : 'threads' })} />
+          <Toggle label="A colour for each thread" on={look.board === 'threads'} onChange={(on) => setAppearance({ board: on ? 'threads' : 'blue' })} />
         </Setting>
         <div className="swatches" role="radiogroup" aria-label="One colour everywhere" onKeyDown={(event) => pickByKey(event, boardAt - 1, THREAD_COLORS.length, (index) => setAppearance({ board: THREAD_COLORS[index]! }), across(event.currentTarget))}>
           {THREAD_COLORS.map((color, index) => (
             <button key={color} type="button" role="radio" data-thread={color} aria-checked={look.board === color} tabIndex={index === Math.max(0, boardAt - 1) ? 0 : -1} onClick={() => setAppearance({ board: color })}>
-              <Mini fen={EXAMPLE} />
-              {colorName(color)}
+              <SmallBoard size={64} fen={EXAMPLE} />
+              {upperFirst(color)}
             </button>
           ))}
         </div>
@@ -59,16 +82,8 @@ export function Looks() {
           ))}
         </div>
       </Section>
-      <Section title="Look">
-        <Setting title="Theme" about="Dark is easier at night">
-          <Segment
-            label="Theme"
-            value={look.theme ?? 'computer'}
-            options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'computer', label: 'Computer' }]}
-            onChange={(theme) => setAppearance({ theme: theme === 'computer' ? null : theme })}
-          />
-        </Setting>
-        <Setting title="Evaluation" about="What Stockfish thinks, beside the board">
+      <Section title="On the page">
+        <Setting title="Evaluation" about="What Stockfish thinks, on the board's edge">
           <Segment
             label="Evaluation"
             value={evaluationFor(look, level)}
@@ -85,12 +100,12 @@ export function Looks() {
           />
         </Setting>
         <Setting title="Sounds" about="A soft knock for each move">
-          <button type="button" className="toggle" role="switch" aria-label="Sounds" aria-checked={look.sounds} onClick={() => setAppearance({ sounds: !look.sounds })} />
+          <Toggle label="Sounds" on={look.sounds} onChange={(sounds) => setAppearance({ sounds })} />
         </Setting>
       </Section>
       <Section title="The coach">
         {/* Somebody who still loses pieces is told before that happens, and it is the same choice. */}
-        <Setting title="Speaks up" about={level === 'new' || level === 'beginner' ? 'With puzzles, and before you lose a piece' : 'While you solve puzzles'}>
+        <Setting title="Speaks up" about={level === 'new' || level === 'beginner' ? 'With puzzles, and before you lose a piece' : 'With puzzles, and when you have lost a piece'}>
           <Segment
             label="Speaks up"
             value={look.speaksUp ? 'stuck' : 'never'}
@@ -112,7 +127,7 @@ export function Looks() {
           <Segment label="Lines shown" value={look.lines} options={([1, 2, 3] as const).map((value) => ({ value, label: value }))} onChange={(lines) => setAppearance({ lines })} />
         </Setting>
         <Setting title="Arrows for them" about="On the board">
-          <button type="button" className="toggle" role="switch" aria-label="Arrows for them" aria-checked={look.arrows} onClick={() => setAppearance({ arrows: !look.arrows })} />
+          <Toggle label="Arrows for them" on={look.arrows} onChange={(arrows) => setAppearance({ arrows })} />
         </Setting>
       </Section>
     </>

@@ -1,6 +1,6 @@
 import type { ProgressMistake, ProgressReport, PuzzleStarts } from '@/api/types';
 
-import { accuracyWords, countedOnly, daysWords, factsOf, ideasOf, leadOf, lookWords, marksOf, oftenWords } from './words';
+import { accuracyWords, costWords, countedOnly, daysWords, factsOf, ideasOf, leadOf, lookWords, lostWords, oftenWords, scoreWords, wonShare } from './words';
 
 const mistake = (pattern: string, title: string, set: Partial<ProgressMistake> = {}): ProgressMistake => ({
   pattern,
@@ -24,6 +24,9 @@ const report = (set: Partial<ProgressReport> = {}): ProgressReport => ({
   mistakes: [tactic, hanging],
   trend: { pattern: 'left_piece_hanging', title: 'Left a piece hanging', games_needed: 20, analysed: 230, recent: { games: 20, affected: 6 }, previous: { games: 20, affected: 9 } },
   over_time: { games_each: 20, blocks: [], change: null, says: null },
+  games: [],
+  beginnings: [],
+  lost_in: { games: 0, parts: [] },
   puzzles: { tried: 0, first_try: 0, rate: null, enough: 10, themes: [] },
   lessons: { lines: 0, learned: 0, due: [], next_due_at: null },
   days_in_a_row: 0,
@@ -78,6 +81,12 @@ describe('the first sentence', () => {
     expect(leadOf({ ...none, time_class: 'daily' }, 0, 40, 12, 'lichess').lead).toBe('There are no correspondence games here yet.');
   });
 
+  test('where no games can come it speaks of the puzzles, which count there', () => {
+    const none = report({ analysed_games: 0, mistakes: [], trend: null });
+    expect(leadOf(none, 0, 0, 0, null, true)).toEqual({ lead: 'Your puzzles count here.', about: 'With each one you solve I see better which ideas you know. Games against Stockfish do not count.', does: 'begin', mistake: null });
+    expect(leadOf(report(), 400, 412, 230, 'chess.com', true).lead).toBe('You left a piece hanging in 6 of your last 20 games.');
+  });
+
   test('somebody whose games have no costly mistake is told so', () => {
     expect(leadOf(report({ mistakes: [], trend: null }), 400, 412, 230, 'chess.com')).toMatchObject({ lead: 'I found no costly mistake in the 230 games I have looked at.', mistake: null });
   });
@@ -97,38 +106,38 @@ describe('accuracy', () => {
   const block = (to: string, accuracy: number, margin: number) => ({ from: `${to}-from`, to, games: 20, accuracy, margin, mistakes_per_game: 3, affected: 6 });
   const blocks = [block('2026-09-02T10:00:00Z', 71.4, 3.1), block('2026-12-19T10:00:00Z', 74, 2.8)];
 
-  test('a mark stands in the middle of its box, and a higher number stands higher', () => {
-    const [first, second] = marksOf(blocks);
-    expect(first!.middle).toBeCloseTo(first!.top + first!.height / 2);
-    expect(second!.middle).toBeLessThan(first!.middle);
-    expect([first!.left, second!.left]).toEqual([25, 75]);
-    expect(first).toMatchObject({ value: '71', day: '2 Sep' });
-    expect(first!.says).toBe('71.4 until 2 September, give or take 3.1');
-  });
-
-  test('a small difference does not fill the picture, and a large one stays in it', () => {
-    const [first, second] = marksOf(blocks);
-    expect(first!.middle - second!.middle).toBeCloseTo((2.6 / 18) * 100);
-    const wide = marksOf([block('2026-09-02T10:00:00Z', 40, 10), block('2026-12-19T10:00:00Z', 90, 5)]);
-    expect(Math.min(...wide.map(({ top }) => top))).toBeCloseTo(0);
-    expect(Math.max(...wide.map(({ top, height }) => top + height))).toBeCloseTo(100);
-  });
-
   test('what is said of it is word for word the server’s', () => {
     const says = 'Your last 20 games were 2.6 points more accurate than the 20 before. That is within what chance does.';
-    expect(accuracyWords({ games_each: 20, blocks, change: 'unclear', says })).toBe(says);
+    expect(accuracyWords({ games_each: 20, blocks, change: 'unclear', says }, 44)).toBe(says);
   });
 
-  test('one group is only itself, and none is nothing', () => {
-    expect(accuracyWords({ games_each: 20, blocks: [blocks[0]!], change: null, says: null })).toBe('Your last 20 games were 71 accurate on average, give or take 3. There are no 20 before them yet to compare with.');
-    expect(accuracyWords({ games_each: 20, blocks: [], change: null, says: null })).toBeNull();
-    expect(marksOf([])).toEqual([]);
+  test('one group is only itself, and fewer games say what is missing', () => {
+    expect(accuracyWords({ games_each: 20, blocks: [blocks[0]!], change: null, says: null }, 26)).toBe('Your last 20 games were 71 accurate on average, give or take 3. There are no 20 before them yet to compare with.');
+    const few = { games_each: 20, blocks: [], change: null, says: null };
+    expect(accuracyWords(few, 7)).toBe('The average is drawn from 20 games on, and there are 7 so far.');
+    expect(accuracyWords(few, 1)).toBe('The average is drawn from 20 games on, and there is one so far.');
+  });
+});
+
+describe('openings and phases', () => {
+  test('how the games went, in words and as a share', () => {
+    expect(scoreWords({ won: 219, drew: 18, lost: 165 })).toBe('219 won, 18 drawn, 165 lost');
+    expect(scoreWords({ won: 28, drew: 0, lost: 25 })).toBe('28 won, 25 lost');
+    expect(wonShare({ won: 219, games: 402 })).toBe('54%');
+  });
+
+  test('a few lost games can be luck', () => {
+    expect(lostWords(21, 20)).toBe('21 lost games that turned on one move.');
+    expect(lostWords(7, 20)).toBe('Only 7 lost games that turned on one move so far, so this can still be luck.');
+    expect(lostWords(1, 20)).toBe('Only one lost game that turned on one move so far, so this can still be luck.');
   });
 });
 
 describe('a mistake', () => {
   test('how often it was', () => {
     expect(oftenWords(hanging, 230)).toBe('In 31 of 230 games');
+    expect(costWords(hanging, 230)).toBe('In 31 of 230 games, 19% of what you gave away');
+    expect(costWords({ ...hanging, share_of_loss: 0.004 }, 230)).toBe('In 31 of 230 games');
   });
 
   test('what it cost and when it happens, without what its name says already', () => {

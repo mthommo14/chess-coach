@@ -1,63 +1,457 @@
-import { layoutOf } from './geometry';
+import { between, EDGE, GAP, holdOf, LABEL, listOpen, planAlone, planOf, tallOf, TOP, UNMOVED, type Lying, type Moved, type Place, type Plan, type Thing } from './geometry';
+
+const at = (width: number, height: number, lying: Lying = {}, moved: Moved = UNMOVED) => planOf({ width, height }, lying, moved);
+const inSight = (plan: Plan) => (Object.entries(plan.things) as [Thing, Place | null][]).filter((entry): entry is [Thing, Place] => entry[1] !== null && !entry[1].away);
+const meets = (a: Place, b: Place) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const without = (name: 'talk' | 'score'): Moved => ({ ...UNMOVED, [name]: { ...UNMOVED[name], open: false } });
+const WITH_LIST: Moved = { ...UNMOVED, list: { open: true, w: null }, newest: 'list' };
 
 test.each([
-  // Measured in the design: window, kind, threads, board, sheet.
-  [1920, 1080, 'wide', 272, 848, 728],
-  [1600, 900, 'wide', 272, 672, 584],
-  [1440, 900, 'wide', 256, 672, 432],
-  [1366, 768, 'wide', 240, 584, 432],
-  [1280, 720, 'wide', 240, 536, 432],
-  [1200, 800, 'rail', 64, 568, 432],
-  [1024, 768, 'rail', 64, 552, 352],
-  [960, 720, 'rail', 64, 488, 352],
-  [768, 1024, 'phone', 0, 608, 768],
-  [430, 932, 'phone', 0, 424, 430],
-  [390, 844, 'phone', 0, 384, 390],
-  [360, 740, 'phone', 0, 320, 360],
-  [320, 568, 'phone', 0, 264, 320],
-  [844, 390, 'side', 0, 376, 440],
-] as const)('%i by %i is laid out as the design has it', (width, height, kind, side, board, sheet) => {
-  expect(layoutOf(width, height)).toMatchObject({ kind, side, board, sheet });
+  // Window, how it is held, board, talk, scoresheet, one over the other, list.
+  [2560, 1440, 'table', 1296, 520, 280, false, true],
+  [1920, 1080, 'table', 936, 436, 176, false, true],
+  [1440, 900, 'table', 760, 400, 200, false, false],
+  [1280, 720, 'table', 576, 356, 268, false, false],
+  [1100, 800, 'table', 656, 340, 340, true, false],
+  [1024, 768, 'table', 624, 340, 340, true, false],
+] as const)('%i by %i lies as the design has it', (width, height, hold, board, talk, score, stacked, list) => {
+  const plan = at(width, height);
+  expect(plan).toMatchObject({ hold, size: board, stacked });
+  expect([plan.things.talk?.w, plan.things.score?.w, !plan.things.list?.away]).toEqual([talk, score, list]);
 });
 
-test('only a sheet with room for it has two columns', () => {
-  expect(layoutOf(1920, 1080).two).toBe(true);
-  expect(layoutOf(1600, 900).two).toBe(false);
-  expect(layoutOf(1440, 900).two).toBe(false);
+test.each([
+  // Window, how it is held, the board, where the talk begins; then the same while the sheet is pulled up.
+  [768, 1024, 'phone', 536, 610, 320, 388],
+  [430, 932, 'phone', 424, 542, 200, 268],
+  [390, 844, 'phone', 384, 502, 200, 268],
+  [390, 664, 'phone', 320, 438, 200, 268],
+  [360, 640, 'phone', 296, 414, 192, 260],
+  [320, 568, 'phone', 240, 358, 152, 220],
+  [844, 390, 'side', 352, 8, 352, 8],
+  [667, 375, 'side', 336, 8, 336, 8],
+] as const)('%i by %i lies in a hand as the design has it', (width, height, hold, board, talk, small, high) => {
+  const low = at(width, height, { names: true });
+  expect(low).toMatchObject({ hold, size: board });
+  expect(low.things.talk?.y).toBe(talk);
+  const up = at(width, height, { names: true, up: true });
+  expect([up.size, up.things.talk?.y]).toEqual([small, high]);
 });
 
-test('every window has whole squares, and the three places fit beside one another', () => {
+test('a window that nothing has room in beside its board is laid out as a phone held upright, and a phone on its side is not', () => {
+  for (const [width, height] of [[360, 225], [320, 256], [480, 270], [512, 384]] as const) {
+    const tall = tallOf({ width, height });
+    expect([tall, holdOf({ width, height: tall })]).toEqual([568, 'phone']);
+  }
+  for (const [width, height] of [[720, 450], [640, 360], [844, 390], [667, 331], [568, 320], [568, 232], [390, 844], [390, 400], [1440, 900]] as const) expect(tallOf({ width, height })).toBe(height);
+});
+
+test('under the board of a phone there is room for the head of the sheet, two lines of the coach and a row of answers', () => {
+  for (const [width, height] of [[390, 844], [390, 664], [360, 740], [360, 640], [412, 700]] as const) {
+    for (const names of [true, false]) {
+      const { talk, pill } = at(width, height, { names }).things;
+      expect(pill!.y - 10 - talk!.y).toBeGreaterThanOrEqual(46 + 10 + 2 * 25 + 46);
+    }
+  }
+});
+
+test('at every size the board has whole squares, and nothing lies on another thing or over the edge', () => {
   const wrong: string[] = [];
-  for (let width = 320; width <= 2600; width += 7) {
-    for (let height = 300; height <= 1500; height += 61) {
-      const { kind, side, board, sheet } = layoutOf(width, height);
-      const fits = kind === 'phone' ? board <= width : side + board + sheet <= width;
-      if (board % 8 !== 0 || board < 160 || !fits) wrong.push(`${width} by ${height}`);
+  const kinds: readonly (readonly [string, Lying, Moved])[] = [
+    ['as it begins', { names: true }, UNMOVED],
+    ['with the list', { names: true }, WITH_LIST],
+    ['without the scoresheet', { names: true }, without('score')],
+    ['without the talk', {}, without('talk')],
+    ['the talk at the left', {}, { ...UNMOVED, talk: { ...UNMOVED.talk, side: 'l' }, score: { ...UNMOVED.score, side: 'r' } }],
+    ['both at the right', {}, { ...UNMOVED, score: { ...UNMOVED.score, side: 'r' }, first: 'talk' }],
+    ['pulled as wide as they go', {}, { ...UNMOVED, talk: { ...UNMOVED.talk, w: 760 }, score: { ...UNMOVED.score, w: 420 } }],
+    ['two boards', { two: 'r' }, UNMOVED],
+    ['two boards with the list', { two: 'l', names: true }, WITH_LIST],
+    ['two boards without the scoresheet', { two: 'l', names: true }, without('score')],
+    ['two boards without the talk', { two: 'r' }, without('talk')],
+    ['two boards, the talk at the left', { two: 'r' }, { ...UNMOVED, talk: { ...UNMOVED.talk, side: 'l' }, score: { ...UNMOVED.score, side: 'r' } }],
+    ['pulled up', { names: true, up: true }, UNMOVED],
+  ];
+  const sheets: readonly Thing[] = ['board', 'beside', 'talk', 'score', 'list'];
+  for (let width = 320; width <= 2600; width += 37) {
+    for (let height = 320; height <= 1500; height += 59) {
+      for (const [name, lying, moved] of kinds) {
+        const plan = at(width, height, lying, moved);
+        // In a hand the pill stands on the talk.
+        const things = inSight(plan).filter(([thing]) => sheets.includes(thing) || (thing === 'pill' && plan.hold === 'table'));
+        const over = things.some(([, a], index) => things.slice(index + 1).some(([, b]) => meets(a, b)));
+        const out = things.some(([, { x, y, w, h }]) => x < 0 || y < 0 || x + w > width || y + h > height || w < 0 || h < 0);
+        // A window that is too small for a sheet and a board of any use is nobody's.
+        const least = plan.hold === 'table' && width >= 760 && height >= 480;
+        if (plan.size % 8 !== 0 || (least && (over || out)) || (plan.hold !== 'table' && height >= 560 && (over || out))) wrong.push(`${width} by ${height}, ${name}`);
+      }
     }
   }
   expect(wrong).toEqual([]);
 });
 
-test('the lines of Stockfish have their height kept free, and only a phone with little room takes it from the talk', () => {
-  expect(layoutOf(1280, 720)).toMatchObject({ board: 536, lines: 0 });
-  expect(layoutOf(1280, 720, { over: 3 })).toMatchObject({ board: 472, lines: 60 });
-  expect(layoutOf(1024, 768, { over: 2 })).toMatchObject({ board: 544, lines: 40 });
-  expect(layoutOf(390, 844, { over: 3 })).toMatchObject({ board: 368, lines: 60 });
-  expect(layoutOf(320, 568, { over: 3 })).toMatchObject({ board: 264, lines: 60 });
-  // The keyboard leaves no room for them.
-  expect(layoutOf(390, 844, { over: 3, typing: 500 })).toMatchObject({ board: 320, lines: 0 });
+test('on a window wider than 900 no sheet makes the board smaller than 400', () => {
+  const wrong: string[] = [];
+  for (let width = 901; width <= 2600; width += 13) {
+    for (const height of [720, 800, 900, 1080]) {
+      if (holdOf({ width, height }) !== 'table') continue;
+      for (const moved of [UNMOVED, WITH_LIST, { ...WITH_LIST, newest: 'talk' }, { ...UNMOVED, talk: { ...UNMOVED.talk, w: 760 } }] as const) {
+        if (at(width, height, {}, moved).size < 400) wrong.push(`${width} by ${height}`);
+      }
+    }
+  }
+  expect(wrong).toEqual([]);
 });
 
-test('a phone in its browser has squares that a finger hits with ease', () => {
-  expect(layoutOf(390, 664).board).toBe(280);
-  expect(layoutOf(360, 616).board).toBe(264);
-  expect(layoutOf(390, 664, { over: 3 }).board).toBe(264);
+test('where there is no room for all, the sheet that was opened last has its place', () => {
+  const seen = (moved: Moved) => (['talk', 'score', 'list'] as const).filter((name) => !at(960, 700, {}, moved).things[name]?.away);
+  // The talk goes for the list, and the narrow scoresheet still has its room.
+  expect(seen(WITH_LIST)).toEqual(['score', 'list']);
+  expect(seen({ ...WITH_LIST, newest: 'talk' })).toEqual(['talk', 'score']);
+  // With room for them all it makes no difference.
+  expect(at(1920, 1080, {}, WITH_LIST).things).toEqual(at(1920, 1080, {}, { ...WITH_LIST, newest: 'score' }).things);
 });
 
-test('the keyboard and the first visit make the board of a phone smaller', () => {
-  expect(layoutOf(390, 844, { typing: 500 }).board).toBe(320);
-  expect(layoutOf(390, 844, { typing: 250 }).board).toBe(160);
-  expect(layoutOf(320, 568, { first: true }).board).toBe(224);
-  expect(layoutOf(390, 664, { first: true }).board).toBe(224);
-  expect(layoutOf(390, 844, { first: true }).board).toBe(384);
+test('the list lies there from the beginning on a wide window, until it is put away', () => {
+  expect(listOpen(UNMOVED, { width: 1699, height: 900 })).toBe(false);
+  expect(listOpen(UNMOVED, { width: 1700, height: 900 })).toBe(true);
+  expect(listOpen({ ...UNMOVED, list: { open: false, w: null } }, { width: 2560, height: 1440 })).toBe(false);
+});
+
+test('without the scoresheet the names stand beside the board where there is room, so that it does not become smaller', () => {
+  const plan = at(1440, 900, { names: true }, without('score'));
+  expect(plan).toMatchObject({ names: 'l', size: at(1440, 900, { names: true }).size });
+  expect(plan.things.board!.x).toBeGreaterThanOrEqual(20 + 160 + 20);
+  expect(plan.things.board!.x + plan.things.board!.w).toBeLessThan(plan.things.talk!.x);
+  // On the other side of the board than the talk, and with the board alone where the scoresheet was.
+  expect(at(1440, 900, { names: true }, { ...without('score'), talk: { ...UNMOVED.talk, side: 'l' } }).names).toBe('r');
+  expect(at(1440, 900, { names: true }, { ...without('score'), talk: { ...UNMOVED.talk, open: false } }).names).toBe('l');
+});
+
+test('where there is no such room they stand over and under it, and it makes room for them', () => {
+  const plan = at(1100, 800, { names: true }, without('score'));
+  expect(plan.names).toBe('over');
+  expect(plan.things.board!.y).toBeGreaterThanOrEqual(78);
+  expect(plan.things.board!.y + plan.things.board!.h + 34).toBeLessThanOrEqual(plan.things.pill!.y);
+  // Nobody is named in a puzzle, and with the scoresheet they stand there.
+  expect(at(1440, 900, {}, without('score')).names).toBeNull();
+  expect(at(1440, 900, { names: true }).names).toBeNull();
+});
+
+test('a sheet that is put away gives its room to the board, and leaves a tongue at the edge on its side', () => {
+  const plan = at(1100, 800, {}, without('talk'));
+  expect(plan.things.talk).toMatchObject({ away: true, x: 1140 });
+  expect(plan.things.tongueTalk).toMatchObject({ x: 1086, w: 14 });
+  expect(plan.things.tongueScore).toBeNull();
+  expect(plan.stacked).toBe(false);
+  const left = at(1100, 800, {}, { ...UNMOVED, talk: { ...UNMOVED.talk, open: false, side: 'l' } });
+  expect(left.things.tongueTalk!.x).toBe(0);
+  expect(left.things.talk!.x).toBeLessThan(-300);
+});
+
+test('a tongue at the left never lies over the numbers of the ranks, which stand in the gap beside the board', () => {
+  const wrong: string[] = [];
+  const both: Moved = { ...without('score'), talk: { ...UNMOVED.talk, open: false } };
+  const talkLeft: Moved = { ...UNMOVED, talk: { open: false, side: 'l', w: null }, score: { ...UNMOVED.score, side: 'r' } };
+  for (let width = 760; width <= 2600; width += 7) {
+    for (const height of [600, 720, 800, 900, 1080, 1440]) {
+      if (holdOf({ width, height }) !== 'table') continue;
+      for (const lying of [{}, { names: true }, { two: 'l' }, { two: 'r' }] as const) {
+        for (const moved of [without('score'), both, talkLeft]) {
+          const { board, beside, talk, score, tongueTalk, tongueScore } = at(width, height, lying, moved).things;
+          const tongue = [tongueTalk, tongueScore].find((one) => one?.x === 0)!;
+          const right = Math.max(...[board, beside, talk, score].map((one) => (one && !one.away ? one.x + one.w : 0)));
+          if (board!.x - GAP < tongue.w || right > width - GAP) wrong.push(`${width} by ${height}, ${JSON.stringify(lying)}`);
+        }
+      }
+    }
+  }
+  expect(wrong).toEqual([]);
+  // The board alone gives its room for that: the talk is as wide with the scoresheet as without it.
+  for (const width of [1280, 1440, 1920]) expect(at(width, 900, {}, without('score')).things.talk!.w).toBe(at(width, 900).things.talk!.w);
+});
+
+test('what a hand has made wider stays within what the sheet and the board can bear', () => {
+  const talk = (w: number, width = 1440) => at(width, 900, {}, { ...UNMOVED, talk: { ...UNMOVED.talk, w } }).things.talk!.w;
+  expect([talk(500), talk(100), talk(2000), talk(760, 1000)]).toEqual([500, 300, 760, 540]);
+  // The talk that nobody pulled gives way to the scoresheet, and one that was pulled does not.
+  expect(at(1920, 1080).things.talk!.w).toBeLessThan(520);
+  expect(at(1920, 1080, {}, { ...UNMOVED, talk: { ...UNMOVED.talk, w: 520 } }).things.talk!.w).toBe(520);
+});
+
+test('what a hand has made wider leaves two boards 400 each as well, and sends no sheet away', () => {
+  const wide: Moved = { ...UNMOVED, talk: { ...UNMOVED.talk, w: 760 }, score: { ...UNMOVED.score, w: 420 } };
+  for (const newest of ['talk', 'score'] as const) {
+    const plan = at(1440, 900, { two: 'r' }, { ...wide, newest });
+    expect([plan.size, plan.things.talk!.w, plan.things.talk!.away, plan.things.score!.away]).toEqual([400, 552, undefined, undefined]);
+    // Too low for the scoresheet to lie under them.
+    const low = at(1800, 650, { two: 'r' }, { ...wide, newest, list: { open: false, w: null } });
+    expect(low).toMatchObject({ size: 400, under: false, stacked: false });
+    expect([low.things.talk!.away, low.things.score!.away]).toEqual([undefined, undefined]);
+  }
+  // Where they have less than that already the talk goes no further than it is by itself.
+  expect(at(1100, 800, { two: 'r' }, wide).things.talk!.w).toBe(at(1100, 800, { two: 'r' }).things.talk!.w);
+});
+
+test('while an edge is pulled the board gives way: no sheet leaps to another place, and none moves that is not pulled', () => {
+  const wrong: string[] = [];
+  for (const width of [1024, 1280, 1440, 1700, 1920, 2560]) {
+    const plans = Array.from({ length: 460 }, (_, index) => at(width, 900, {}, { ...UNMOVED, talk: { ...UNMOVED.talk, w: 300 + index } }));
+    if (new Set(plans.map(({ stacked }) => stacked)).size > 1) wrong.push(`${width}: one over the other, or not`);
+    plans.slice(1).forEach(({ things, size }, index) => {
+      const before = plans[index]!;
+      const [now, last] = [things.talk!, before.things.talk!];
+      // The edge under the hand only ever goes one way, and the outer one is never pushed back.
+      if (now.x > last.x) wrong.push(`${width}: the edge comes back from ${last.x}`);
+      if (now.x + now.w < last.x + last.w) wrong.push(`${width}: the outer edge comes back from ${last.x + last.w}`);
+      if (size > before.size || size < 400) wrong.push(`${width}: a board of ${size}`);
+    });
+  }
+  expect(wrong).toEqual([]);
+});
+
+test('while the list is pulled the two sheets keep their place, and the talk its width as long as the board has room to give', () => {
+  for (const [width, height] of [[1700, 900], [1920, 945], [1920, 1080], [1920, 1113], [2560, 1440]] as const) {
+    for (const moved of [UNMOVED, without('score')]) {
+      const plans = Array.from({ length: 181 }, (_, index) => at(width, height, {}, { ...moved, list: { open: true, w: 220 + index } }));
+      expect(new Set(plans.map(({ stacked, things }) => `${stacked} ${things.talk!.w}`)).size).toBe(1);
+    }
+  }
+});
+
+test('while the talk is pulled beside two boards its outer edge is still, although they give way by sixteen at once', () => {
+  const right = Array.from({ length: 140 }, (_, index) => at(1440, 900, { two: 'r' }, { ...UNMOVED, talk: { ...UNMOVED.talk, w: 410 + index } }).things.talk!).map(({ x, w }) => x + w);
+  expect(new Set(right)).toEqual(new Set([1420]));
+});
+
+test('one over the other they share the height, and either can be on top', () => {
+  const under = at(1100, 800).things;
+  expect(under.score!.y).toBeLessThan(under.talk!.y);
+  expect(under.score!.h + under.talk!.h + 14).toBe(736);
+  const over = at(1100, 800, {}, { ...UNMOVED, first: 'talk' }).things;
+  expect(over.talk!.y).toBeLessThan(over.score!.y);
+  expect(over.score!.h).toBe(under.score!.h);
+  expect(at(1100, 800, {}, { ...UNMOVED, score: { ...UNMOVED.score, h: 9999 } }).things.talk!.h).toBeGreaterThanOrEqual(200);
+});
+
+test('a page has the board on it at the left, and only the list stays beside it', () => {
+  const page = at(1440, 900, { page: 'board' });
+  expect(page.size).toBe(536);
+  const { leaf, board, pill, talk, score } = page.things;
+  expect(meets(leaf!, board!) && board!.x + board!.w < leaf!.x + leaf!.w / 2).toBe(true);
+  expect(pill!.y).toBeGreaterThan(board!.y + board!.h);
+  expect([talk!.away, score!.away]).toEqual([true, true]);
+  const wide = at(1920, 1080, { page: 'board' }).things;
+  expect(wide.leaf!.x).toBe(wide.list!.x + wide.list!.w + GAP);
+  // In a large window the page and the list stand in the middle together, and the board uses the room.
+  const large = at(2560, 1440, { page: 'board' });
+  expect(2560 - (large.things.leaf!.x + large.things.leaf!.w)).toBe(large.things.list!.x);
+  expect(large.size).toBeGreaterThan(900);
+  // On a phone the board is only there when the page shows something on it.
+  expect(at(390, 844, { page: 'board' }).things.board).toMatchObject({ w: 104, h: 104 + EDGE });
+  expect(at(390, 844, { page: 'none' }).things.board!.away).toBe(true);
+});
+
+test('a page ends on the line of the list beside it, and its bar stands as far over that as its text box, on one line with it', () => {
+  // styles/library.css keeps the text box 12 over the foot of the page, and both are as high.
+  for (const [width, height] of [[1100, 800], [1440, 900], [1920, 945], [1920, 1080], [2560, 1440]] as const) {
+    const { leaf, pill, list } = at(width, height, { page: 'board' }).things;
+    const foot = leaf!.y + leaf!.h;
+    if (!list!.away) expect(foot).toBe(list!.y + list!.h);
+    expect(foot - (pill!.y + pill!.h)).toBe(12);
+  }
+});
+
+test('a phone gives a board that is worked on its width, with its pieces and what begins from it under it, and a table changes nothing for it', () => {
+  // The trays are as large as the squares, up to 72, so a tablet has them higher.
+  for (const [width, height, least, under] of [[390, 844, 384, 205], [390, 664, 320, 205], [360, 640, 280, 205], [320, 568, 216, 205], [768, 1024, 576, 261], [820, 1180, 720, 261]] as const) {
+    const { size, things } = at(width, height, { page: 'large' });
+    expect(size).toBeGreaterThanOrEqual(least);
+    expect(things.board!.away).toBeUndefined();
+    expect(things.leaf!.y).toBeGreaterThanOrEqual(things.board!.y + things.board!.h);
+    expect(things.pill!.y - things.leaf!.y).toBeGreaterThanOrEqual(under);
+  }
+  expect(at(390, 844, { page: 'large', typing: 400 }).things.board!.away).toBe(true);
+  expect(at(1440, 900, { page: 'large' })).toEqual(at(1440, 900, { page: 'board' }));
+  expect(at(844, 390, { page: 'large' })).toEqual(at(844, 390, { page: 'board' }));
+});
+
+test('what lies beside each other on a table begins on one line, in every window and before there is an app', () => {
+  const wrong: string[] = [];
+  const both: Moved = { ...UNMOVED, score: { ...UNMOVED.score, side: 'r' } };
+  for (let width = 700; width <= 2600; width += 31) {
+    for (let height = 500; height <= 1500; height += 47) {
+      const frame = { width, height };
+      if (holdOf(frame) !== 'table') continue;
+      const plans = [planAlone(frame), at(width, height), at(width, height, {}, WITH_LIST), at(width, height, {}, both), at(width, height, { two: 'l' })];
+      for (const { things, stacked, under } of plans) {
+        // Of two sheets that lie over each other the upper one is beside the board, and under two boards lies none beside them.
+        const row = [things.board, things.beside, under ? null : things.score, stacked ? null : things.talk, things.list].filter((one) => one && !one.away);
+        if (new Set(row.map((one) => one!.y)).size > 1) wrong.push(`${width} by ${height}`);
+      }
+    }
+  }
+  expect(wrong).toEqual([]);
+});
+
+test('two boards lie beside each other and are the same size, whichever is meant, and the pill stands under that one', () => {
+  const [left, right] = [at(1440, 900, { two: 'l' }), at(1440, 900, { two: 'r' })];
+  expect([left.things.board, left.things.beside]).toEqual([right.things.board, right.things.beside]);
+  expect(left.size).toBe(472);
+  const middle = (place: Place | null) => place!.x + place!.w / 2;
+  expect(middle(left.things.pill)).toBe(middle(left.things.board));
+  expect(middle(right.things.pill)).toBe(middle(right.things.beside));
+  // Under each there is room for its name, and the pill never stands out past the two.
+  for (const [width, height] of [[1100, 800], [1440, 900], [2560, 1080]] as const) {
+    const { board, beside, pill } = at(width, height, { two: 'r' }).things;
+    expect(board!.y + board!.h + LABEL).toBeLessThanOrEqual(pill!.y);
+    expect(pill!.x + pill!.w).toBeLessThanOrEqual(beside!.x + beside!.w);
+  }
+  // A phone shows the one that is meant.
+  expect(at(390, 844, { two: 'l' }).things).toEqual(at(390, 844).things);
+});
+
+test('the scoresheet lies under two boards, as wide as they are together, and the talk has the full height beside them', () => {
+  for (const [width, height, moved] of [[1440, 900, UNMOVED], [1920, 1080, UNMOVED], [1920, 1080, WITH_LIST], [1920, 945, UNMOVED], [1100, 800, UNMOVED]] as const) {
+    const plan = at(width, height, { two: 'r' }, moved);
+    const { board, beside, score, talk, pill, gripScore } = plan.things;
+    expect(plan).toMatchObject({ under: true, stacked: false });
+    expect(score).toMatchObject({ x: board!.x, w: beside!.x + beside!.w - board!.x });
+    // Under the names of the boards, and over the pill.
+    expect(score!.y).toBeGreaterThanOrEqual(board!.y + board!.h + LABEL);
+    expect(score!.y + score!.h).toBeLessThan(pill!.y);
+    expect(talk).toMatchObject({ y: TOP, h: at(width, height, { two: 'r' }, { ...moved, score: { ...moved.score, open: false } }).things.talk!.h });
+    // It takes no width from anything, so there is nothing to pull.
+    expect(gripScore).toBeNull();
+    // The boards are as large as if it were not there.
+    expect(plan.size).toBeGreaterThanOrEqual(at(width, height, { two: 'r' }, { ...moved, score: { ...moved.score, open: false } }).size);
+  }
+});
+
+test('where three rows of moves have no room under two boards, and with one board, the scoresheet lies at the side', () => {
+  expect(at(1366, 650, { two: 'l' }).under).toBeFalsy();
+  expect(at(1440, 900).under).toBeFalsy();
+  let last: Plan | null = null;
+  for (let height = 600; height <= 1200; height += 7) {
+    const plan = at(1440, height, { two: 'l' });
+    if (plan.under) expect(plan.things.score!.h).toBeGreaterThanOrEqual(44 + 12 + 3 * 28);
+    // Once there is room there is room in every higher window.
+    if (last?.under) expect(plan.under).toBe(true);
+    last = plan;
+  }
+  expect(last!.under).toBe(true);
+});
+
+test('one step back the sheets go to their own sides, and the board only looks smaller', () => {
+  const back = { board: { x: 60, y: 80, w: 320, h: 328 }, beside: null };
+  const plan = at(1440, 900, { back });
+  expect(plan.size).toBe(at(1440, 900).size);
+  expect(plan.things.board).toEqual(back.board);
+  expect(plan.things.talk).toMatchObject({ away: true, x: 1480 });
+  expect(plan.things.score).toMatchObject({ away: true });
+  expect(plan.things.score!.x).toBeLessThan(0);
+  expect(plan.things.gripTalk).toBeNull();
+  // A page goes down, and so does the talk of a phone.
+  expect(at(1440, 900, { page: 'board', back }).things.leaf!.y).toBeGreaterThan(900);
+  expect(at(390, 844, { back }).things.talk!.y).toBeGreaterThan(844);
+  // The pill comes to the middle, where the field to look for one of them is.
+  expect(plan.things.pill).toEqual({ x: 480, y: 836, w: 480, h: 52 });
+  expect(at(390, 844, { back }).things.pill).toMatchObject({ x: 10, y: 782, w: 370 });
+  // It stands on the keyboard of a phone, and over what the glass keeps at the foot.
+  expect(at(390, 844, { back, finding: 508 }).things.pill!.y).toBe(446);
+  expect(planOf({ width: 390, height: 844, safe: { top: 47, right: 0, bottom: 34, left: 0 } }, { back }).things.pill!.y).toBe(844 - 34 - 52);
+});
+
+test('the keyboard of a phone leaves the words and the text box, and the board as far as it fits', () => {
+  const typing = at(390, 844, { names: true, typing: 508 });
+  expect(typing.size).toBe(176);
+  expect(typing.things.talk!.y + typing.things.talk!.h).toBe(508);
+  expect(typing.things.pill!.away).toBe(true);
+  const low = at(320, 568, { typing: 232 }).things;
+  expect(low.board!.away).toBe(true);
+  expect(low.talk).toMatchObject({ y: 8, h: 224 });
+});
+
+describe('a phone with a notch and a bar at its foot', () => {
+  const upright = { width: 390, height: 844, safe: { top: 0, right: 0, bottom: 34, left: 0 } };
+  const onSide = { width: 844, height: 390, safe: { top: 0, right: 47, bottom: 21, left: 47 } };
+
+  test('nothing to press lies on what the glass keeps, and a sheet goes on under it', () => {
+    const { talk, pill } = planOf(upright, { names: true }).things;
+    expect(pill!.y + pill!.h).toBe(844 - 34);
+    expect(talk!.y + talk!.h).toBe(844);
+    const side = planOf(onSide);
+    expect(side.hold).toBe('side');
+    expect(side.things.board!.x).toBeGreaterThanOrEqual(47);
+    expect(side.things.talk!.x + side.things.talk!.w).toBeLessThanOrEqual(844 - 45);
+    expect(side.things.pill!.y + side.things.pill!.h).toBeLessThanOrEqual(390 - 19);
+    // A page covers the thread under it from edge to edge, with its board clear of the notch.
+    const page = planOf(onSide, { page: 'board' }).things;
+    expect(page.leaf).toEqual({ x: 0, y: 0, w: 844, h: 390 });
+    expect(page.board!.x).toBeGreaterThanOrEqual(47);
+  });
+
+  test('what is put away is off the glass, and not only off its free part', () => {
+    for (const [frame, lying] of [[upright, { names: true }], [upright, { page: 'none' }], [onSide, {}], [onSide, { typing: 200 }], [upright, { typing: 500 }]] as const) {
+      for (const [name, at] of Object.entries(planOf(frame, lying).things)) {
+        if (at?.away) expect([name, at.x + at.w <= 0 || at.x >= frame.width || at.y >= frame.height]).toEqual([name, true]);
+      }
+    }
+  });
+
+  test('a keyboard covers the foot, so that nothing is left free over it', () => {
+    const { talk } = planOf(upright, { typing: 508 }).things;
+    expect(talk!.y + talk!.h).toBe(508);
+    const menu = planOf(upright, { finding: 508 }).things;
+    expect(menu.pill!.y).toBe(508 - 62);
+  });
+
+  test('what it keeps at the top moves everything down by as much', () => {
+    const [plain, kept] = [planOf({ width: 390, height: 797 }).things, planOf({ width: 390, height: 844, safe: { top: 47, right: 0, bottom: 0, left: 0 } }).things];
+    expect(kept.board).toEqual({ ...plain.board, y: plain.board!.y + 47 });
+    expect(kept.talk).toEqual({ ...plain.talk, y: plain.talk!.y + 47 });
+  });
+
+  test('a glass that keeps nothing changes nothing', () => {
+    const none = { top: 0, right: 0, bottom: 0, left: 0 };
+    for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1440, 900]] as const) {
+      expect(planOf({ width, height, safe: none }, { names: true }).things).toEqual(at(width, height, { names: true }).things);
+    }
+    expect(planAlone({ width: 390, height: 844, safe: none }).things).toEqual(planAlone({ width: 390, height: 844 }).things);
+  });
+});
+
+test('a keyboard that came up for the menu of the pill lifts the pill, and leaves the rest where it lies', () => {
+  for (const [width, height, finding] of [[390, 844, 508], [844, 390, 200], [820, 1180, 800]] as const) {
+    const [low, lifted] = [at(width, height).things, at(width, height, { finding }).things];
+    expect(lifted.pill).toEqual({ ...low.pill, y: finding - 62 });
+    expect({ ...lifted, pill: null }).toEqual({ ...low, pill: null });
+  }
+  // A small window of a computer has no such keyboard.
+  expect(at(1100, 800, { finding: 500 })).toEqual(at(1100, 800));
+});
+
+test('between two plans a thing is as far along as the finger', () => {
+  const [low, up] = [at(390, 844).things.board!, at(390, 844, { up: true }).things.board!];
+  expect(between(low, up, 0)).toEqual({ x: low.x, y: low.y, w: low.w, h: low.h });
+  expect(between(low, up, 1)).toEqual({ x: up.x, y: up.y, w: up.w, h: up.h });
+  expect(between(low, up, 0.5).w).toBe((low.w + up.w) / 2);
+});
+
+test.each([
+  [1440, 900, 'table', 784],
+  [1100, 800, 'table', 664],
+  [390, 844, 'phone', 384],
+  // All four answers are seen.
+  [360, 740, 'phone', 296],
+  [390, 664, 'phone', 224],
+  [320, 568, 'phone', 224],
+  [844, 390, 'side', 352],
+] as const)('before there is an app, %i by %i has a board and one sheet', (width, height, hold, size) => {
+  const plan = planAlone({ width, height });
+  expect(plan).toMatchObject({ hold, size });
+  const { board, talk } = plan.things;
+  expect(meets(board!, talk!)).toBe(false);
+  expect(talk!.x + talk!.w).toBeLessThanOrEqual(width);
+  expect(talk!.y + talk!.h).toBeLessThanOrEqual(height);
 });

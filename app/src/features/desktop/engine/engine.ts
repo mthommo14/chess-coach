@@ -7,6 +7,7 @@ import type { StockfishStep } from '@/api/types';
 
 import { turnOf } from '../store/model';
 import { EngineClient, type EnginePort, type Search } from './client';
+import { keptFound } from './kept';
 import { isBeginner, pick, scoreOf, type Seen } from './steps';
 import type { EngineLine } from './uci';
 
@@ -20,7 +21,8 @@ export const STEP_DEPTH = 14;
 const FIRST_SHOWN_DEPTH = 8;
 const FULL_SKILL = 20;
 const REPLY_MS = 5000;
-const REMEMBERED = 300;
+/** So many positions it remembers. It looks at no more of them at one time, or it would forget what it is still asked for and never rest. */
+export const REMEMBERED = 300;
 
 export interface Look {
   readonly fen: string;
@@ -61,7 +63,7 @@ const longest = () => (window.matchMedia('(pointer: coarse)').matches ? 6000 : 1
 const key = (look: Pick<Look, 'fen' | 'lines'>) => `${look.lines} ${look.fen}`;
 
 export class Engine {
-  private state: EngineState = { status: 'starting', found: new Map() };
+  private state: EngineState;
   private looks: readonly Look[] = [];
   /** Everybody who waits for a move, in the order they asked. */
   private replies: readonly Reply[] = [];
@@ -71,7 +73,9 @@ export class Engine {
   private readonly listeners = new Set<() => void>();
   private readonly client: EngineClient;
 
-  constructor(open: () => EnginePort, private readonly most: () => number = longest) {
+  /** `found` is what is known already. It stays on show until there is something deeper. */
+  constructor(open: () => EnginePort, private readonly most: () => number = longest, found: ReadonlyMap<string, Analysis> = new Map()) {
+    this.state = { status: 'starting', found };
     this.client = new EngineClient(open, () => {
       this.busyWith = null;
       this.publish({ ...this.state, status: 'failed' });
@@ -88,7 +92,7 @@ export class Engine {
 
   /** The positions to look at, the one on the board first. Whatever else was being looked at is dropped at once. */
   look(looks: readonly Look[]) {
-    this.looks = looks;
+    this.looks = looks.slice(0, REMEMBERED);
     this.pump();
   }
 
@@ -162,7 +166,10 @@ export class Engine {
       onDone: () => {
         ready();
         this.busyWith = null;
-        this.remember(look, { fen: look.fen, depth, lines: lines.filter(Boolean), finished: look.depth });
+        // Its time can be over before it is as deep as an earlier look was.
+        const known = this.state.found.get(key(look));
+        const found = known && known.depth > depth ? known : { fen: look.fen, depth, lines: lines.filter(Boolean) };
+        this.remember(look, { ...found, finished: look.depth });
         this.pump();
       },
     };
@@ -200,14 +207,21 @@ export class Engine {
     const found = new Map(this.state.found);
     found.delete(key(look));
     found.set(key(look), analysis);
-    if (found.size > REMEMBERED) found.delete(found.keys().next().value!);
+    if (found.size > REMEMBERED) {
+      const wanted = new Set(this.looks.map(key));
+      found.delete([...found.keys()].find((one) => !wanted.has(one))!);
+    }
     this.publish({ ...this.state, found });
   }
 }
 
-export const engine = new Engine(() => new Worker(ENGINE_URL) as EnginePort);
+export const engine = new Engine(() => new Worker(ENGINE_URL) as EnginePort, longest, keptFound(ENGINE_URL));
 
 export const useEngine = (): EngineState => useSyncExternalStore(engine.subscribe, engine.get, engine.get);
+
+const isDown = () => engine.get().status === 'failed';
+/** Whether it did not start, for who has no use for what it finds. */
+export const useIsDown = (): boolean => useSyncExternalStore(engine.subscribe, isDown, isDown);
 
 /** What Stockfish has found for a position. Asked by position, so it is never another one's. */
 export const analysisOf = (state: EngineState, fen: string, lines = 1): Analysis | null => state.found.get(`${lines} ${fen}`) ?? null;

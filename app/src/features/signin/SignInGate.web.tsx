@@ -2,11 +2,11 @@
 // the way in. It asks the server once who is here, and again only while that does not answer.
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 
-import { api, ApiError } from '@/api/client';
+import { api } from '@/api/client';
 import { choosePlayer, chosenPlayer, isNewcomer, KEY as PLAYER_KEY, NOBODY } from '@/api/player';
 import { setSite, useSite } from '@/api/site';
 import type { Health } from '@/api/types';
-import { KEY as APPEARANCE_KEY } from '@/features/desktop/appearance';
+import { forgetAnswers, keepOnlyOf, keptAnswer } from '@/features/desktop/answers';
 import { serverText } from '@/features/desktop/coach/trouble';
 import { useOnline } from '@/features/desktop/online';
 import { Reading } from '@/features/desktop/shell/first/Reading';
@@ -14,11 +14,13 @@ import { First } from '@/features/desktop/shell/First';
 import { workspace } from '@/features/desktop/store/workspace';
 import { Btn } from '@/features/desktop/ui';
 import { offerThemBack } from '@/features/players/removed';
-import { rightChoice } from '@/features/players/usePlayers';
+import { choiceOf, rightChoice } from '@/features/players/usePlayers';
 import { timeZone } from '@/lib/time';
 
+import { keepSession, sessionHolds } from './session';
 import { Door, HalfALink, Join, SignIn } from './SignIn';
 import { inviteSecret } from './signInText';
+import { leave } from './signOut';
 import { AGAIN_MS, showTimesOf } from './zone';
 
 /** Makes the page about somebody who is here. False when the page is loaded again for that. */
@@ -45,8 +47,12 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
   const [invite] = useState(() => inviteSecret(window.location.pathname, window.location.hash));
   const [failed, setFailed] = useState(false);
   const [zone, setZone] = useState(timeZone);
-  /** What this browser has kept can be shown before the server has said who is here. */
-  const [early] = useState(() => chosenPlayer() !== NOBODY && workspace.isKept());
+  /**
+   * Somebody who was here before is shown what this browser has kept, before the server has said who is here. On the hosted
+   * copy that is for as long as the session holds by its own date. If it was ended somewhere else, the sign-in takes the
+   * place of the app.
+   */
+  const [early] = useState(() => chosenPlayer() !== NOBODY && (hosted ? invite === null && sessionHolds() : workspace.isKept() || keptAnswer('player') !== null));
   const check = useCallback(
     (open = early) =>
       api.health().then(
@@ -55,7 +61,12 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
           const { hosted: far, signed_in: signedIn } = health;
           // Someone who is in already has no use for an invite.
           if (signedIn && invite !== null) return window.location.replace('/');
-          if (signedIn && !settle(health, open)) return;
+          if (signedIn) {
+            keepSession(health.session_ends);
+            // Also of who was removed in another browser.
+            keepOnlyOf(health.players.map(({ id }) => choiceOf(id)));
+            if (!settle(health, open)) return;
+          }
           setZone(timeZone());
           setSite({ hosted: far, access: signedIn ? 'in' : 'out', players: health.players });
           if (signedIn) offerThemBack();
@@ -81,6 +92,13 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage);
   }, [check]);
 
+  // The server said so, to this question or to any other.
+  useEffect(() => {
+    if (access !== 'out') return;
+    keepSession(null);
+    forgetAnswers();
+  }, [access]);
+
   if (access === 'out') {
     if (invite === null) return <SignIn />;
     return invite === '' ? <HalfALink /> : <Join secret={invite} />;
@@ -90,7 +108,7 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
     // A first visit ends by adding somebody, and then this is about them.
     if (chosenPlayer() === NOBODY) return <First others={players} />;
   }
-  if (access === 'in' && (players !== null || early)) {
+  if (players !== null || early) {
     // Where the app is open before the server has answered, times already drawn for another zone are drawn again.
     return (
       <Fragment key={zone}>
@@ -128,24 +146,8 @@ const Empty = () => (
       <p className="about">Games are fetched and looked at on the computer ChessBrain runs on, and come here from there.</p>
       <div className="acts">
         <Btn look="quiet" onClick={() => window.location.reload()}>Look again</Btn>
-        <Btn onClick={() => void signOut().catch(() => undefined)}>Sign out</Btn>
+        <Btn onClick={() => leave()}>Sign out</Btn>
       </div>
     </div>
   </Door>
 );
-
-/** Ends the session and forgets what this browser kept of the player's, except how the app looks. */
-export async function signOut(): Promise<void> {
-  try {
-    await api.signOut();
-  } catch (error) {
-    // Already signed out is as good. Anything else, and the session would live on behind a sign-in screen.
-    if (!(error instanceof ApiError && error.code === 'unauthorized')) throw error;
-  }
-  try {
-    for (const key of Object.keys(window.localStorage)) if (key !== APPEARANCE_KEY) window.localStorage.removeItem(key);
-  } catch {
-    // No storage, so nothing was kept.
-  }
-  window.location.replace('/');
-}

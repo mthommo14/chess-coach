@@ -92,14 +92,12 @@ def build() -> Path:
     page = built / "index.html"
     sources = [
         APP / "package.json",
-        *(f for d in ("src", "public", "assets") for f in (APP / d).rglob("*") if f.is_file()),
+        *(f for d in ("src", "public", "assets", "dev") for f in (APP / d).rglob("*") if f.is_file()),
     ]
     if not page.exists() or max(f.stat().st_mtime for f in sources) > page.stat().st_mtime:
         print("Building the web app. This takes a few minutes.", flush=True)
-        npx = shutil.which("npx") or sys.exit("Node.js was not found.")
-        done = subprocess.run(
-            [npx, "expo", "export", "--platform", "web", "--output-dir", str(built)], cwd=APP, check=False
-        )
+        npm = shutil.which("npm") or sys.exit("Node.js was not found.")
+        done = subprocess.run([npm, "run", "build:web", "--", str(built)], cwd=APP, check=False)
         if done.returncode:
             sys.exit("The web build failed; its last lines are above.")
     return built

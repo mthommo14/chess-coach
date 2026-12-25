@@ -113,6 +113,8 @@ export interface PuzzleSetSummary {
   readonly rationale: string;
   readonly created_at: IsoTimestamp;
   readonly count: number;
+  /** How many of them come from the player's own games. An older backend leaves it out. */
+  readonly mine?: number | null;
   readonly attempted: number;
   readonly solved_first_try: number;
   /** The set's first position, for a small board beside it. An older backend leaves both out. */
@@ -202,29 +204,26 @@ export type PlayerChange =
 export interface Health {
   readonly ok: boolean;
   readonly version: string;
+  /** Which build of the app the server hands out. */
+  readonly build: string;
   /** Unknown until the server has found out, some seconds after it starts. */
   readonly claude: 'ready' | 'unavailable' | 'unknown';
   /** The copy on the internet, which cannot fetch or analyse games. */
   readonly hosted: boolean;
   /** Always true when it is not hosted. */
   readonly signed_in: boolean;
+  /** When the session of this browser on the hosted copy runs out by itself. */
+  readonly session_ends: string | null;
   /** Whose games are here, the usual player first. Empty until this browser has signed in. */
   readonly players: readonly Player[];
-  /** Null until this browser has signed in. */
-  readonly counts: {
-    readonly games: number;
-    readonly analysed_games: number;
-    readonly error_events: number;
-    readonly clusters: number;
-    readonly my_puzzles: number;
-    readonly library_puzzles: number;
-  } | null;
 }
 
 export interface Profile {
   readonly player: {
     readonly username: string;
-    readonly name: string;
+    /** What the coach calls the player. Null when no name is set. */
+    readonly name: string | null;
+    readonly level: PlayerLevel;
     /** Null for a player with no rapid games yet. */
     readonly rapid_rating: number | null;
     readonly analysed_games: number;
@@ -273,8 +272,8 @@ export interface BoardEvent {
 }
 
 /** Answers to press in place of typing them. */
-/** A place of the app that an answer opens: one of its pages, or the window for a new game or for a position. */
-export type AppPlace = 'games' | 'puzzles' | 'lessons' | 'ai' | 'encyclopedia' | 'progress' | 'you' | 'new_game' | 'game_for_two' | 'set_up';
+/** A place of the app that an answer opens: one of its pages, a new game with something chosen already, or a position to set up. */
+export type AppPlace = 'play' | 'games' | 'puzzles' | 'lessons' | 'ai' | 'encyclopedia' | 'progress' | 'you' | 'new_game' | 'game_for_two' | 'set_up';
 
 export interface ApiChoices {
   readonly prompt: string | null;
@@ -584,6 +583,22 @@ export interface ChatsPage {
   readonly next: string | null;
 }
 
+/** A thread of the web app as some device sent it (`store/carry.ts`). `age` is how long ago a hand changed it, in milliseconds. */
+export interface KeptThread {
+  readonly id: string;
+  readonly rev: number;
+  readonly age: number;
+  /** Null when it is deleted. What is in it is checked like everything that comes out of storage. */
+  readonly thread: Readonly<Record<string, unknown>> | null;
+}
+
+export interface KeptThreads {
+  readonly threads: readonly KeptThread[];
+  /** The number of the newest change of any thread. */
+  readonly rev: number;
+  readonly more: boolean;
+}
+
 export type AttemptResult = 'solved' | 'failed' | 'skipped';
 
 export interface AttemptRequest {
@@ -621,9 +636,11 @@ export type MoveLabel = 'Best' | 'Excellent' | 'Good' | 'Inaccuracy' | 'Mistake'
 
 export interface GameSummary {
   readonly id: string;
-  readonly url: string;
+  /** Null for a game that was pasted without an address. */
+  readonly url: string | null;
   readonly ended_at: IsoTimestamp;
-  readonly time_class: TimeClass;
+  /** `other` is a game of others that was pasted. */
+  readonly time_class: TimeClass | 'other';
   readonly time_control: string;
   readonly color: Color;
   readonly outcome: GameOutcome;
@@ -648,8 +665,22 @@ export interface GameSummary {
   readonly board: Picture | null;
 }
 
+/** How a game went: a chance to win after every move, 0 to 100, and the move that turned it. */
+export interface GameGraph {
+  readonly win: readonly number[];
+  readonly turned: number | null;
+}
+
+/** A game in the list. */
+export interface GameRow extends GameSummary {
+  /** The player's chances. Null for a game that is not analysed. */
+  readonly graph: GameGraph | null;
+}
+
+export type GameSort = 'played' | 'opponent' | 'opening' | 'accuracy';
+
 export interface GamesPage {
-  readonly games: readonly GameSummary[];
+  readonly games: readonly GameRow[];
   readonly total: number;
   readonly player: string;
   readonly newest_game: IsoTimestamp | null;
@@ -953,6 +984,35 @@ export interface ThemeRate {
   readonly rate: number | null;
 }
 
+/** An analysed game, as a dot over time. */
+export interface ProgressGame {
+  readonly id: string;
+  readonly ended_at: IsoTimestamp;
+  readonly accuracy: number;
+  readonly outcome: GameOutcome;
+}
+
+/** How the games that began with the same moves went, analysed or not. */
+export interface Beginning {
+  readonly color: Color;
+  /** "1.e4 e5 2.Nf3" */
+  readonly moves: string;
+  readonly name: string | null;
+  readonly games: number;
+  readonly won: number;
+  readonly drew: number;
+  readonly lost: number;
+  readonly board: Picture | null;
+}
+
+/** How many of the lost games were decided in one part of the game. */
+export interface LostPart {
+  readonly phase: 'opening' | 'middlegame' | 'endgame';
+  readonly games: number;
+  /** The move that turned the newest of them. */
+  readonly newest: { readonly game_id: string; readonly ply: number } | null;
+}
+
 export interface ProgressReport {
   readonly analysed_games: number;
   readonly games_needed: number;
@@ -973,6 +1033,11 @@ export interface ProgressReport {
     readonly change: 'better' | 'worse' | 'unclear' | null;
     readonly says: string | null;
   };
+  /** The analysed games one by one, the oldest first, at most the newest 400. */
+  readonly games: readonly ProgressGame[];
+  /** At most four with White, and then four with Black. */
+  readonly beginnings: readonly Beginning[];
+  readonly lost_in: { readonly games: number; readonly parts: readonly LostPart[] };
   readonly puzzles: {
     readonly tried: number;
     readonly first_try: number;
@@ -998,9 +1063,9 @@ export interface ProgressReport {
 
 /** Which step of Stockfish's strength gives away about as much a move as the player does. */
 export interface Strength {
-  /** Null until enough games are analysed. */
-  readonly level: number | null;
-  /** How surely it is that step and not the next: the player's own average is only known so well. */
+  /** From the player's level until enough games are analysed. */
+  readonly level: number;
+  /** How surely it is that step and not the next: the player's own average is only known so well. Null until enough games are analysed. */
   readonly confidence: 'good' | 'fair' | 'low' | null;
   /** Analysed rapid games of the player's it rests on, and how many it takes. */
   readonly games: number;
@@ -1143,6 +1208,8 @@ export interface AiGameRow extends AiGameSummary {
   readonly board: Picture | null;
   /** The move at `turning_ply`, such as "34.g3". */
   readonly turning_move: string | null;
+  /** White's chances. Null until the game is `done`. */
+  readonly graph: GameGraph | null;
 }
 
 export interface AiGame extends AiGameSummary {
@@ -1221,6 +1288,8 @@ export interface NoteSummary {
   readonly level: 'beginner' | 'improver' | 'club' | 'expert' | 'everyone';
   /** It has something to show on a board, so it can be taught there. */
   readonly has_board: boolean;
+  /** The position that stands for it in a list. */
+  readonly board: Picture | null;
 }
 
 export interface Encyclopedia {

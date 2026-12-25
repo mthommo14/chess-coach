@@ -168,7 +168,7 @@ def to_look_at(b: chess.Board, color: str, game_id: str | None = None) -> dict |
 
 def _told_of(rows: list[dict], i: int, color: str, game_id: str | None) -> dict:
     row = rows[i]
-    said = commentary.comment(rows, i)
+    said = commentary.comment(rows, i, set_up=events.is_set_up(rows))
     before = chess.Board(row["fen_before"])
     after = before.copy(stack=False)
     after.push_uci(row["uci"])

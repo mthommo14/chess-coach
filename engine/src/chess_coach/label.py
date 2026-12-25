@@ -15,6 +15,7 @@ from claude_agent_sdk import ClaudeSDKClient, ResultMessage
 from chess_coach import db
 from chess_coach.analyse import write_parquet
 from chess_coach.cluster import phrase
+from chess_coach.coach import chat
 from chess_coach.config import parquet_dir
 
 EXAMPLES = 5
@@ -91,10 +92,7 @@ def cluster_brief(cluster: dict, features: pl.DataFrame, events: pl.DataFrame) -
     return "\n".join(lines)
 
 
-async def ask_claude(brief: str) -> dict | None:
-    from chess_coach.coach import chat
-
-    pays = chat.WhoPays()
+async def ask_claude(brief: str, pays: chat.WhoPays) -> dict | None:
     async with pays.set_aside(MOST_A_LABEL_USD) as call:  # the day's limit, as for the chat, when a key pays
         most = MOST_A_LABEL_USD if call else None
         opts = dataclasses.replace(
@@ -120,6 +118,7 @@ async def ask_claude(brief: str) -> dict | None:
 
 
 def run() -> pl.DataFrame:
+    pays = chat.WhoPays()  # one for all the labels, because the first one says whether a key pays
     out = parquet_dir()
     clusters = pl.read_parquet(out / "clusters.parquet")
     features = pl.read_parquet(out / "cluster_features.parquet")
@@ -131,7 +130,7 @@ def run() -> pl.DataFrame:
             brief = cluster_brief(c, features, events)
             label = None
             try:
-                label = asyncio.run(ask_claude(brief))
+                label = asyncio.run(ask_claude(brief, pays))
             except Exception as err:  # Claude unavailable: keep the fallback
                 print(f"  cluster {c['cluster_id']}: Claude unavailable ({type(err).__name__}: {err})")
             problems = acceptable(label) if label else ["no answer"]

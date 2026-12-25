@@ -5,16 +5,17 @@ import type { AiGame, GameReview, Job, Lesson, LevelName, Note, Path, ReviewMove
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { formatLine } from '@/features/puzzle/moveText';
 
-import { firstSentences, plural } from '../format';
+import { lossWords, type Loss } from '../board/play/loss';
+import { firstSentences, lowerFirst, plural } from '../format';
 import { startHere } from '../lessonModel';
 import { endedOf, jobWords } from '../library/games/words';
 import { gradeOf, isBad, isBest, momentsOf, tellsBetter } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
 import { colorName, START_FEN, turnOf, type Board, type GameSubject, type LessonSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
-import { hasBegun, isAgainst, isTwo, playEnding, playFen, resultOf, winnerOf } from '../store/play';
+import { hasBegun, isAgainst, isTwo, playFen } from '../store/play';
 import { missOf, sessionOf } from '../store/subjects';
 import { endOf, isSilent, moverOf, noteOn, SILENT } from './aiTalk';
-import { mateWords } from './mate';
+import { endOfPlay } from './ended';
 import type { Told } from './messages';
 import { scoreWords } from './setEnd';
 
@@ -42,11 +43,13 @@ export interface Known {
   readonly backAfter: number | null;
   /** What the player could learn next. */
   readonly path: Path | null;
+  /** The piece that they lost a moment ago against Stockfish, where they want to hear of it. */
+  readonly lost: Loss | null;
 }
 
 /** Names that keep their capital inside a sentence. */
 const NAME = /^(?:Stockfish|White|Black|I)\b/;
-const lower = (text: string) => (NAME.test(text) ? text : `${text[0]!.toLowerCase()}${text.slice(1)}`);
+const lower = (text: string) => (NAME.test(text) ? text : lowerFirst(text));
 /** The server's sentences about a move begin with what it does ("Lets them win a knight"), with what it is, or with something else. */
 const DOES = /^(?!This |Its |Always )[A-Z][a-z]*s\b/;
 const IS = /^(?:An? |The (?:only|right|best) |Checkmate|Stalemate)/;
@@ -98,7 +101,9 @@ function aboutPuzzles({ session }: PuzzlesSubject): readonly Told[] {
     if (!result) return [];
     // Without a word for it, what was said of a skipped one seems to be about the next.
     const words = result === 'skipped' ? 'Skipped.' : result === 'solved' ? `**Yes.** ${puzzle.explanation}` : `Here it is. ${formatLine(puzzle.fen, puzzle.solution)}`;
-    return [{ id: `puzzle ${index}`, spot: { kind: 'ply', ply: index, fen: puzzle.fen, flip: puzzle.orientation === 'black' }, parts: [words.trim()] }];
+    const { fen, lead_in: lead, fen_before_lead_in: before, solution } = puzzle;
+    const line = lead && before ? { start: before, moves: [lead, ...solution] } : { start: fen, moves: solution };
+    return [{ id: `puzzle ${index}`, spot: { kind: 'ply', ply: index, fen, flip: puzzle.orientation === 'black' }, parts: [words.trim()], line }];
   });
   return [...(set.rationale ? [{ id: 'why', spot: null, parts: [set.rationale], begins: set.id }] : []), ...over];
 }
@@ -184,7 +189,13 @@ export function toldOf(board: Board, known: Known, items: readonly TranscriptIte
     case 'ai': return aboutAiGame(board, ai);
     case 'note': return row(note && note.about);
     // Nobody is asked where to start once something has been said.
-    case 'play': return wasSetUp(items) || (items.length > 0 && !hasBegun(board) && subject.label === null) ? [] : row(aboutPlay(board, subject, strength));
+    case 'play': {
+      if (wasSetUp(items) || (items.length > 0 && !hasBegun(board) && subject.label === null)) return [];
+      const { start, moves } = board.line;
+      // The moves of a game that was pasted came with it.
+      const came = { start, first: board.opponent === null && board.name !== null ? (moves[0]?.uci ?? null) : null };
+      return row(aboutPlay(board, subject, strength)).map((one) => ({ ...one, board: came }));
+    }
     // A lesson on the board speaks in the conversation itself, step by step.
     case 'walk': return [];
   }
@@ -251,7 +262,7 @@ export function standsOf(board: Board, known: Known): Told | null {
     case 'ai': return row(known.ai && endOf(known.ai, board.line));
     case 'play': {
       const end = row(endOfPlay(board, known.level));
-      return end && { ...end, ended: playFen(board) };
+      return end ? { ...end, ended: playFen(board) } : row(known.lost && lossWords(known.lost));
     }
     case 'lesson': case 'note': return null;
   }
@@ -264,17 +275,3 @@ function aboutMiss(board: Board, miss: WrongMoveAnswer | null): Told | null {
   const { puzzle, wrongMoves } = sessionOf(board)!.puzzle!;
   return { id: 'stands', spot: null, parts: [aboutMove(moveName(last.fen, last.san), miss.comment)], tried: { puzzle: puzzle.id, count: wrongMoves.length } };
 }
-
-const ENDS = { won: 'You won this one.', lost: 'Stockfish won this one.', drew: 'Nobody won this one.' } as const;
-
-/** How a game against Stockfish or between two people came out, and after a checkmate of the player's own why it is one. */
-function endOfPlay(board: Board, level: LevelName | null): string | null {
-  const winner = isTwo(board) ? winnerOf(board) : null;
-  if (winner) return winner === 'nobody' ? ENDS.drew : `${colorName(winner)} won this one.`;
-  const result = isAgainst(board) ? resultOf(board) : null;
-  if (!result) return null;
-  if (playEnding(board) === 'resigned') return `You gave up at move ${playFen(board).split(' ')[5]}.`;
-  const why = result === 'won' ? mateWords(playFen(board), level) : null;
-  return why ? `${level === 'new' ? 'Checkmate, and the game is yours.' : ENDS.won} ${why}` : ENDS[result];
-}
-

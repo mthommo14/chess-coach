@@ -8,7 +8,7 @@ import { makeShow, startShow, tryMove } from './layers';
 import { lineFrom } from './line';
 import { freeBoard, newBoard, START_FEN, type Board, type Thread, type Workspace } from './model';
 import { move } from './moves';
-import { adopt, follow, indexOf, keptThread, mergeOrder, readIndex, readThread, restore } from './persist';
+import { adopt, follow, FORMAT, indexOf, keptThread, mergeOrder, readIndex, readThread, restore } from './persist';
 import { gameFrom } from './play';
 import { actOnPuzzle, gameBoard, sessionOf, setBoard, setLoaded } from './subjects';
 import { makeThread, newWorkspace, startThread } from './threads';
@@ -20,7 +20,7 @@ const holding = (board: Board, set: Partial<Thread> = {}) => makeThread('t', 'te
 const boardAgain = (board: Board) => again(holding(board)).boards[0]!;
 
 const game = (): Board => ({
-  ...gameBoard('g', { id: '1', time_class: 'rapid', outcome: 'lost', color: 'white', opponent: 'example_friend', ended_at: '2026-12-20T10:00:00Z' }),
+  ...gameBoard('g', { id: '1', outcome: 'lost', color: 'white', opponent: 'example_friend', ended_at: '2026-12-20T10:00:00Z' }),
   line: { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'e7e5' }], 'me'), cursor: 1 },
 });
 /** A question on its way, with what has come of its answer. */
@@ -36,9 +36,16 @@ const ASKING: ChatState = {
 
 describe('after a reload', () => {
   test('a game, the moves tried in it, a name, a draft and the choices are where they were', () => {
-    const choices = { prompt: 'Which?', options: [{ label: 'This', message: 'This one', detail: null, start: null }] };
+    const choices = { prompt: 'Which?', options: [{ label: 'This', message: 'This one', detail: null, start: null }], at: 'g' };
     const thread = holding({ ...tryMove(game(), 'g8f6'), name: 'Mine' }, { name: 'Lost it', draft: 'why?', choices, used: 5, asked: 'Why?' });
     expect(again(thread)).toEqual(thread);
+  });
+
+  test('two boards lie beside each other again, and a thread hangs where it was hung', () => {
+    const thread = makeThread('t', 'teal', [game(), freeBoard('b')], { pair: ['b', 'g'], hangs: 7.5 });
+    expect(again(thread)).toEqual(thread);
+    // One that was kept before there were two, and one that somebody has broken.
+    for (const pair of [undefined, 'b', ['b']]) expect(readThread(written({ ...keptThread(thread), pair }))!.thread.pair).toBeNull();
   });
 
   test('a game against Stockfish keeps its step', () => {
@@ -100,6 +107,28 @@ describe('after a reload', () => {
   });
 });
 
+/**
+ * A page that is still open in the version before goes on sending the threads as it knows them. So whoever puts something
+ * new in a thread raises FORMAT in persist.ts, and then changes this list.
+ */
+test('what a thread can hold has a number', () => {
+  const all = ['play', 'game', 'puzzles', 'lesson', 'walk', 'ai', 'note'].map((kind) => ({ ...game(), id: kind, subject: { kind, id: 'x' } }));
+  const { boards, ...thread } = written(keptThread(readThread({ ...keptThread(holding(game())), boards: all })!.thread)) as Record<string, unknown> & { boards: readonly { subject: { kind: string } }[] };
+  const names = (one: object) => Object.keys(one).toSorted().join(' ');
+  expect([FORMAT, names(thread), ...new Set(boards.map(names)), ...boards.map(({ subject }) => `${subject.kind}: ${names(subject)}`)]).toEqual([
+    2,
+    'acted active asked carried changed choices color cut draft error hangs id items name pair session turns unread unshared used version watch',
+    'clue drawn id line name opponent orientation retry revealed runs show side subject trial',
+    'play: clock game goal kind label pasted people resigned takenTo warned warning',
+    'game: endedAt id kind moments opponent outcome players ready toSee',
+    'puzzles: count done id kind resume session title waits',
+    'lesson: branch count done drill id kind name',
+    'walk: from going id kind reply title trying walk',
+    'ai: id kind mine status title',
+    'note: after answer at id kind question text title tries verdict',
+  ]);
+});
+
 describe('what cannot be read', () => {
   const board = (value: unknown) => readThread({ id: 't', boards: [value] })?.thread.boards[0] ?? null;
 
@@ -136,7 +165,7 @@ describe('what cannot be read', () => {
 
 describe('two windows', () => {
   const FRESH = { thread: 'z', board: 'z-b' };
-  const plain = (id: string) => makeThread(id, 'teal', [gameBoard(`${id}-b`, { id, time_class: 'rapid', outcome: 'won', color: 'white', opponent: 'example_friend', ended_at: '' })]);
+  const plain = (id: string) => makeThread(id, 'teal', [gameBoard(`${id}-b`, { id, outcome: 'won', color: 'white', opponent: 'example_friend', ended_at: '' })]);
   const row = (...ids: string[]): Workspace =>
     ids.reduce((space, id, at) => startThread(space, id, { boards: plain(id).boards, active: `${id}-b` }, at), newWorkspace(ids[0]!, 'x', 0));
 

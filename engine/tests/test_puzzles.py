@@ -216,6 +216,20 @@ def test_library_convention():
     assert validate.problems(p) == []
 
 
+@pytest.mark.parametrize(
+    ("fen", "moves", "part"),
+    [
+        ("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR b KQkq - 3 3", ["f8c5", "f3f7"], "opening"),
+        (LIB_ROW["fen"], LIB_ROW["moves"], "middlegame"),
+        ("r5k1/5ppp/3b4/4P3/8/7P/5PP1/4R1K1 b - - 0 31", ["d6e5", "e1e5"], "endgame"),
+    ],
+)
+def test_a_library_puzzle_without_a_phase_has_that_of_the_game_it_is_from(fen, moves, part):
+    """It begins in the middle of a game, and the numbers of its moves count from the start of that game."""
+    row = LIB_ROW | {"fen": fen, "moves": moves, "themes": []}
+    assert catalog.library_to_api(row)["phase"] == part
+
+
 REAL_LIBRARY = (
     __import__("chess_coach.config", fromlist=["ENGINE_ROOT"]).ENGINE_ROOT / "data" / "lichess" / "library.duckdb"
 )

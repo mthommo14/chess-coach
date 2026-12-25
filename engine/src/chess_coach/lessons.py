@@ -118,11 +118,8 @@ class Eval:
 
 
 class Evaluator:
-    """Stockfish at depth 18 on a fresh hash for each position, cached on disk by EPD.
-
-    `analyse` is `SimpleEngine.analyse` or the coach's shared engine; it is called with `game=object()` so every
-    search starts from an empty hash and the result does not depend on what was searched before.
-    """
+    """Stockfish at depth 18 for each position, cached on disk by EPD. `analyse` is the coach's shared engine, unless
+    another is given."""
 
     def __init__(self, analyse: Callable | None = None, depth: int = DEPTH):
         self.depth = depth
@@ -164,7 +161,7 @@ class Evaluator:
                 sql = "SELECT cp, best FROM evals WHERE epd = ? AND depth = ?"
                 row = con.execute(sql, (epd, self.depth)).fetchone()
             if row is None:
-                info = self._engine()(board, chess.engine.Limit(depth=self.depth), game=object())
+                info = self._engine()(board, chess.engine.Limit(depth=self.depth))
                 pv = info.get("pv") or []
                 row = (info["score"].white().score(mate_score=MATE_CP), pv[0].uci() if pv else None)
                 self.searches += 1
@@ -370,7 +367,7 @@ class Drafter:
 
     def _engine_top(self, board: chess.Board) -> list[str]:
         analyse = self.ev._engine()
-        infos = analyse(board, chess.engine.Limit(depth=self.ev.depth), multipv=3, game=object())
+        infos = analyse(board, chess.engine.Limit(depth=self.ev.depth), multipv=3)
         return [i["pv"][0].uci() for i in infos if i.get("pv")]
 
     # --- where he has to choose ---

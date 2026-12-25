@@ -1,7 +1,7 @@
 import type { LessonSummary, NoteSummary, Path, PathStep, WalkSummary } from '@/api/types';
 
 import { rankOf } from '../encyclopedia/shelf';
-import { beginWords, firstLessons, howFar, inPairs, leadOf, lessonWords, lineToDrill, lineWord, metIn, offersFrom, shelfOf, stepsShown, stepWord, walksOn, walkWords, whereStopped } from './shelf';
+import { beginWords, firstLessons, howFar, inPairs, leadOf, lessonWords, lineToDrill, lineWord, metIn, offersFrom, shelfOf, stepsAfter, stepWords, walksOn, walkWords, whereStopped } from './shelf';
 
 const PARTS = [
   { id: 'moves', name: 'The moves', steps: 7, done: false },
@@ -13,7 +13,7 @@ const walk = (set: Partial<WalkSummary> = {}) =>
 const step = (set: Partial<PathStep> = {}) =>
   ({ id: 'fork', title: 'Two at once', can: 'Attack two things.', minutes: 10, state: 'open', skipped: false, why: '18 of your last 60 games had a fork.', progress: null, next: 0, do: [{ kind: 'walk', label: 'The lesson: Forks', done: false, start: { note: 'tactics/fork', how: 'together' } }], notes: [], board: null, ...set }) as PathStep;
 const path = (steps: readonly PathStep[], now: string | null = steps[0]?.id ?? null) => ({ level: 'club', kind: 'path', title: 'What costs you most', says: 'There are 3 steps.', now, taught: [], steps }) as Path;
-const note = (id: string, title: string, level: NoteSummary['level'] = 'beginner', has_board = true): NoteSummary => ({ id, topic: id.split('/')[0]!, title, about: `About ${title}.`, level, has_board });
+const note = (id: string, title: string, level: NoteSummary['level'] = 'beginner', has_board = true): NoteSummary => ({ id, topic: id.split('/')[0]!, title, about: `About ${title}.`, level, has_board, board: null });
 const due = { lesson_id: 'l1', title: 'The Vienna Gambit', line_id: 'b', name: 'Main line', last_at: '', last_mistakes: 1 } as never;
 
 test('where a lesson was left is said in words', () => {
@@ -55,21 +55,18 @@ test('what a step begins with is on its button', () => {
   expect(beginWords({ kind: 'walk', label: '3 boards without help', done: false, start: { step: 'rook', how: 'you_play' } })).toBe('Try it without help');
 });
 
-test('a step has one word', () => {
-  expect(stepWord(step(), 'fork')).toBe('Next');
-  expect(stepWord(step({ skipped: true }), 'fork')).toBe('Skipped');
-  expect(stepWord(step({ state: 'known' }), null)).toBe('Known');
-  expect(stepWord(step(), null)).toBeUndefined();
+test('a step says where one stands with it, and how long it takes as long as that matters', () => {
+  expect(stepWords(step(), 'fork')).toBe('Next, 10 min');
+  expect(stepWords(step({ skipped: true }), 'fork')).toBe('Skipped');
+  expect(stepWords(step({ state: 'known' }), null)).toBe('Known');
+  expect(stepWords(step({ state: 'going' }), null)).toBe('Started, 10 min');
+  expect(stepWords(step({ state: 'shaky' }), null)).toBe('Once more, 10 min');
+  expect(stepWords(step(), null)).toBe('10 min');
 });
 
-test('a few steps are shown from the next one on, and never fewer than fit', () => {
+test('the whole path is there, with how much of it is known', () => {
   const steps = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id, index) => step({ id, state: index < 2 ? 'known' : 'open' }));
-  const ids = (now: string | null, all = false) => stepsShown(path(steps, now), all).map((one) => one.id).join('');
-  expect(ids('b')).toBe('bcde');
-  expect(ids('g')).toBe('defg');
-  expect(ids(null)).toBe('abcd');
-  expect(ids('b', true)).toBe('abcdefg');
-  expect(stepsShown(path(steps.slice(0, 5), 'c'), false)).toHaveLength(5);
+  expect(stepsAfter(path(steps, 'c'), [])).toHaveLength(7);
   expect(howFar(path(steps))).toBe('2 of 7 known');
   expect(howFar(path([step()]))).toBeNull();
 });
@@ -96,8 +93,7 @@ describe('a path that begins with the pieces', () => {
 
   test('has them in a row, and only what follows as steps', () => {
     const now = at('pawn');
-    expect(stepsShown(now, false, firstLessons(notes, now, [])).map((one) => one.id)).toEqual(['mate', 'game']);
-    expect(stepsShown(now, true, firstLessons(notes, now, []))).toHaveLength(4);
+    expect(stepsAfter(now, firstLessons(notes, now, [])).map((one) => one.id)).toEqual(['mate', 'game']);
   });
 
   test('points at the piece whose step it is at, also when only its boards or its game are left', () => {

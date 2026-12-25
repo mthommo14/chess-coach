@@ -6,7 +6,7 @@ import { samePlace } from '@/features/puzzle/session';
 
 import { freshClock, outOfTime, pressClock, startClock, stopClock } from '../board/play/clock';
 import type { Risk } from '../board/play/risk';
-import { endingOf, extend, fenAt, shownFen, type Ending } from './line';
+import { endFen, endingOf, extend, shownFen, type Ending } from './line';
 import { freeBoard, other, PLAY, START_FEN, turnOf, type Board, type Clock, type PlaySubject } from './model';
 
 const playOf = (board: Board): PlaySubject | null => (board.subject.kind === 'play' ? board.subject : null);
@@ -14,12 +14,12 @@ const playOf = (board: Board): PlaySubject | null => (board.subject.kind === 'pl
 const change = (board: Board, set: Partial<PlaySubject>, rest: Partial<Board> = {}): Board => ({ ...board, ...rest, subject: { ...playOf(board)!, ...set } });
 
 /** The position the game has reached, whatever the player is looking back at. */
-export const playFen = (board: Board): string => fenAt({ ...board.line, cursor: board.line.moves.length });
+export const playFen = (board: Board): string => endFen(board.line);
 
 /** What a game against Stockfish is called when nothing else says where it came from. */
 export const AGAINST = 'Against Stockfish';
 /** What a game of two people is called. */
-export const TWO = 'A game for two';
+const TWO = 'A game for two';
 
 /** ", step 4", once it is known at which step Stockfish plays. */
 export const opponentStep = ({ opponent }: Board): string => (typeof opponent === 'number' ? `, step ${opponent}` : '');
@@ -124,7 +124,9 @@ export function takeBack(board: Board): Board {
   if (last === -1) return board;
   if (moves[last]!.by === 'coach') while (last > 0 && moves[last - 1]!.by === 'coach') last -= 1;
   const kept = moves.slice(0, last);
-  return change(board, { resigned: false, warning: null, takenTo: last }, { trial: null, show: null, clue: null, line: { ...board.line, moves: kept, cursor: kept.length } });
+  // A warning goes with the move that it was about.
+  const { warned } = playOf(board)!;
+  return change(board, { resigned: false, warning: null, warned: warned !== null && warned > last ? null : warned, takenTo: last }, { trial: null, show: null, clue: null, line: { ...board.line, moves: kept, cursor: kept.length } });
 }
 
 /** Nothing was played since the player took a move back. */
@@ -132,15 +134,15 @@ export const isTakenBack = (board: Board): boolean => playOf(board)?.takenTo ===
 
 export const resign = (board: Board): Board => (isGame(board) ? change(board, { resigned: true, warning: null }, { trial: null, show: null, clue: null }) : board);
 
-/** The same position again. `game` is what the server will know the new game as. */
-export function playAgain(board: Board, game: string): Board {
+/** The same position again, with the same side or the other one. `game` is what the server will know the new game as. */
+export function playAgain(board: Board, game: string, side: Color = board.side): Board {
   const play = playOf(board);
   if (!play) return board;
   return change(
     board,
     // One that began with a move on the free board has a name from now on, or without its moves it would count as nothing.
     { label: play.label ?? (isAgainst(board) ? AGAINST : null), resigned: false, warning: null, warned: null, takenTo: null, game, clock: play.clock && freshClock(play.clock) },
-    { orientation: board.side, trial: null, show: null, clue: null, revealed: false, line: { ...board.line, moves: [], cursor: 0 } },
+    { side, orientation: side, trial: null, show: null, clue: null, revealed: false, line: { ...board.line, moves: [], cursor: 0 } },
   );
 }
 
@@ -168,7 +170,6 @@ export function warn(board: Board, fen: string, risk: Risk): Board {
   return change(board, { warning: risk, warned: board.line.moves.length }, { clue, line: { ...board.line, cursor: board.line.moves.length } });
 }
 
-/** The player leaves the move as it is, and Stockfish answers. */
 /** The piece that Stockfish would move, and once that is there, where it goes. */
 export function hinted(board: Board, fen: string, uci: string): Board {
   if (shownFen(board) !== fen) return board;
@@ -177,6 +178,7 @@ export function hinted(board: Board, fen: string, uci: string): Board {
   return { ...board, clue: { fen, arrows: again ? [{ from, to, tone: 'neutral' }] : [], squares: [from] } };
 }
 
+/** The player leaves the move as it is, and Stockfish answers. */
 export const letStand = (board: Board): Board => (warningOf(board) ? change(board, { warning: null }, { clue: null }) : board);
 
 export const warningOf = (board: Board): Risk | null => playOf(board)?.warning ?? null;

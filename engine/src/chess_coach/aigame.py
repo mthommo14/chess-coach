@@ -25,7 +25,7 @@ import chess.pgn
 
 from chess_coach import analyse, commentary, rules, steps, stockfish
 from chess_coach.coach import messages
-from chess_coach.config import ENGINE_ROOT, player, shared_dir
+from chess_coach.config import ENGINE_ROOT, player, shared_dir, time_zone
 from chess_coach.lazy import sdk
 from chess_coach.stockfish import win_pct
 from chess_coach.words import numbered
@@ -293,7 +293,8 @@ async def play_on(game: dict, save: Callable[[dict], None], take_seat=seat,
 def pgn(game: dict) -> str:
     out = chess.pgn.Game()
     out.setup(game["start_fen"])
-    out.headers.update({"Event": "AI game", "Site": "ChessBrain", "Date": game["started_at"][:10].replace("-", "."),
+    day = datetime.fromisoformat(game["started_at"]).astimezone(time_zone())
+    out.headers.update({"Event": "AI game", "Site": "ChessBrain", "Date": f"{day:%Y.%m.%d}",
                         "White": name(game["white"]["id"]), "Black": name(game["black"]["id"]),
                         "Result": game["result"] or "*"})  # fmt: skip
     node: chess.pgn.GameNode = out

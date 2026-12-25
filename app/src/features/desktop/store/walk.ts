@@ -1,10 +1,11 @@
 // A lesson on the board, one step at a time. The server has the steps and judges the moves; here is what they do to the
 // board. Pure. Steps that follow each other stay one line, so the player can look back over all of it.
-import type { BoardEvent, LineMove, Walk, WalkReply } from '@/api/types';
+import type { BoardEvent, LineMove, Picture, Walk, WalkReply } from '@/api/types';
 import { samePlace } from '@/features/puzzle/session';
 
-import { extend, fenAt, lineFrom } from './line';
+import { endFen, extend, lineFrom } from './line';
 import { newBoard, type Board, type Choices, type Thread, type WalkSubject } from './model';
+import { pairOf } from './threads';
 
 /**
  * Where a lesson is: its step has yet to arrive, the coach is showing it, it waits because the player stopped it,
@@ -22,6 +23,17 @@ const set = (board: Board, change: Partial<WalkSubject>, rest: Partial<Board> = 
 
 export const walkBoard = (id: string, walk: Pick<Walk, 'id' | 'title'>): Board =>
   newBoard(id, { kind: 'walk', id: walk.id, title: walk.title, walk: null, from: 0, going: false, trying: null, reply: null });
+
+/** A lesson that was just asked for, over the position that the player was looking at. The server has yet to give it an id. */
+export const walkToCome = (id: string, title: string, { fen, orientation }: Pick<Picture, 'fen' | 'orientation'>): Board => ({
+  ...walkBoard(id, { id: '', title }),
+  line: { start: fen, moves: [], cursor: 0 },
+  side: orientation,
+  orientation,
+});
+export const isToCome = (board: Board): boolean => subjectOf(board)?.id === '';
+/** It has come, and its first step takes the place of that position. */
+export const walkCame = (board: Board, { id, title }: Pick<Walk, 'id' | 'title'>): Board => (isToCome(board) ? set(board, { id, title }) : board);
 
 const isFound = (reply: WalkReply | null): boolean => reply?.result === 'right' || reply?.result === 'shown';
 
@@ -161,15 +173,23 @@ export function walkTry(board: Board, uci: string): Board {
   return line ? set(board, { trying: uci, reply: null }, { line, clue: null }) : board;
 }
 
-const marksOn = (fen: string, reply: WalkReply) =>
-  reply.arrows.length + reply.highlights.length > 0 ? { fen, arrows: reply.arrows, squares: reply.highlights } : null;
+/** The step whose question waits for its move, also while the player looks back along the line. Null when none does, and while a move is being looked at. */
+export function openStep(board: Board): string | null {
+  const subject = subjectOf(board);
+  if (!subject?.walk || subject.trying || isFound(subject.reply)) return null;
+  const { status, board: event } = subject.walk;
+  return status === 'going' && event.kind === 'find_move' ? event.id : null;
+}
+
+/** What an answer marks. The question stands at the end of the line, and the player can be looking back from there. */
+const marksOf = ({ line }: Board, { arrows, highlights }: WalkReply) => (arrows.length + highlights.length > 0 ? { fen: endFen(line), arrows, squares: highlights } : null);
 
 /** What came of it. Only the lesson's own move stays on the board. */
 export function walkTried(board: Board, uci: string, reply: WalkReply): Board {
   if (subjectOf(board)?.trying !== uci) return board;
-  if (reply.result === 'right') return set(board, { trying: null, reply, going: true }, { clue: marksOn(fenAt(board.line), reply) });
+  if (reply.result === 'right') return set(board, { trying: null, reply, going: true }, { clue: marksOf(board, reply) });
   const back = untried(board);
-  return set(back, { reply }, { clue: marksOn(fenAt(back.line), reply) });
+  return set(back, { reply }, { clue: marksOf(back, reply) });
 }
 
 /** Takes the move back that is being looked at. */
@@ -181,9 +201,9 @@ export function untried(board: Board): Board {
 
 /** A clue, or the answer itself, which is then played. */
 export function walkHelped(board: Board, reply: WalkReply): Board {
-  if (phaseOf(board) !== 'asking') return board;
-  if (reply.result !== 'shown') return set(board, { reply }, { clue: marksOn(fenAt(board.line), reply) });
-  const answer = lineFrom(fenAt(board.line), reply.line, 'coach').moves.map((move, index) => ({ ...move, note: reply.line[index]!.says }));
+  if (!openStep(board)) return board;
+  if (reply.result !== 'shown') return set(board, { reply }, { clue: marksOf(board, reply) });
+  const answer = lineFrom(endFen(board.line), reply.line, 'coach').moves.map((move, index) => ({ ...move, note: reply.line[index]!.says }));
   return set(board, { reply, going: true, from: board.line.moves.length }, { line: { ...board.line, moves: [...board.line.moves, ...answer] }, clue: null });
 }
 
@@ -198,8 +218,33 @@ export function walkOf(thread: Pick<Thread, 'boards' | 'active'>): Board | null 
   return open.find((board) => board.id === thread.active) ?? open.at(-1) ?? null;
 }
 
+/**
+ * What the coach has offered, where that is of use: a clue for a puzzle, or the next step of a lesson, says nothing beside a
+ * game that was pasted into the same thread. It is there again with the puzzle, or beside it.
+ */
+export function choicesHere(thread: Thread): Choices | null {
+  const { choices, active } = thread;
+  const seen = pairOf(thread) ?? [active];
+  return choices?.at !== undefined && !seen.includes(choices.at) ? null : choices;
+}
+
+/** The conversation, without what the coach has asked unbidden about a puzzle that is not here: it waits with its answers. */
+export function chatHere(thread: Thread): Thread['chat'] {
+  const { chat } = thread;
+  const last = chat.items.at(-1);
+  const waits = choicesHere(thread) !== thread.choices && last?.kind === 'assistant' && last.board;
+  return waits ? { ...chat, items: chat.items.slice(0, -1) } : chat;
+}
+
 /** What can be pressed now. While a step is still being played it waits, so that nothing is asked too early. */
 export function choicesNow(thread: Thread): Choices | null {
   const board = thread.boards.find((one) => one.id === thread.active);
-  return board && !board.trial && !board.show && phaseOf(board) === 'showing' ? null : thread.choices;
+  return board && !board.trial && !board.show && phaseOf(board) === 'showing' ? null : choicesHere(thread);
+}
+
+/** The first of them in the words of a button: "Next: the queen" is "Next lesson" there, because the coach has its name. */
+export function followsOf(choices: Choices | null): string | null {
+  const label = choices?.options[0]?.label;
+  if (!label) return null;
+  return label.startsWith('Next: ') ? 'Next lesson' : label.replace(/(: | from memory$).*/, '');
 }

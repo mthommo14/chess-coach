@@ -246,7 +246,7 @@ def test_a_move_that_only_misses_something_comes_first_and_the_better_one_is_a_p
     events = chat(chat_client, "why is d3 not good here", after(LEGAL))
     event = the(events, "board")
     assert line(event)[0] == "d3" and len(line(event)) > 1 and event["point"] is None
-    assert "Misses" in event["caption"] and "Nxe5" not in event["caption"]
+    assert "It misses" in event["caption"] and "Nxe5" not in event["caption"]
     pressed = chat(chat_client, "Show me what was better.", on_show(event), events[0][1]["session_id"])
     assert line(the(pressed, "board"))[0] == "Nxe5" and len(FakeClient.instances) == 1
     assert the(pressed, "text_delta")["text"].startswith("5.Nxe5 is the best move.")

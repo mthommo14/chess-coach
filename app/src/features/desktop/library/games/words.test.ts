@@ -2,31 +2,47 @@ import type { GameSummary } from '@/api/types';
 import { setTimeZone } from '@/lib/time';
 
 import { START_FEN } from '../../store/model';
-import { endedOf, jobWords, leadOf, rowOf, sectionsOf, timeLeft } from './words';
+import { dayWord, endedOf, endWords, jobWords, rowOf, sectionsOf, timeLeft, turnWords } from './words';
 
 const game = (changes: Partial<GameSummary> = {}) =>
   ({ id: '1', outcome: 'lost', opponent: 'example_friend', opening: 'Sicilian Defense: Najdorf Variation', verdict: null, ended_at: '2026-12-22T02:53:47Z', ...changes }) as GameSummary;
 
-describe('the first sentence', () => {
-  test('is the move the last game turned on, with the numbers of the verdict', () => {
-    expect(leadOf(game({ verdict: 'Slipped away over several moves. The turn came when you played 18...Re8: your win chance went from 50% to 21%.' }))).toEqual({
-      lead: 'Your last game turned on move 18.',
-      about: 'You played 18...Re8, and your win chance went from 50% to 21%.',
-    });
-    expect(leadOf(game({ verdict: 'Won after a real fight. The turn came when they played 21.Qxd5+: their win chance went from 57% to 13%.' })).about).toBe('They played 21.Qxd5+, and their win chance went from 57% to 13%.');
+describe('under the board', () => {
+  test('stands how the game went and the move it turned on, with the numbers of the verdict', () => {
+    expect(turnWords('Slipped away over several moves. The turn came when you played 18...Re8: your win chance went from 50% to 21%.')).toBe(
+      'Slipped away over several moves. You played 18...Re8, and your win chance went from 50% to 21%.',
+    );
+    expect(turnWords("Won after a real fight. The turn came when White played 21.Qxd5+: White's win chance went from 57% to 13%.")).toBe("Won after a real fight. White played 21.Qxd5+, and White's win chance went from 57% to 13%.");
+    expect(turnWords('In trouble from the opening.')).toBe('In trouble from the opening.');
+    expect(turnWords(null)).toBe('I have not looked at it yet. This is how it ended.');
   });
 
-  test('is how the game went when it did not turn on one move', () => {
-    expect(leadOf(game({ verdict: 'In trouble from the opening.' }))).toEqual({ lead: 'In trouble from the opening.', about: 'That was your last game, against example_friend.' });
-  });
-
-  test('is only the result while nobody has looked at it', () => {
-    expect((['won', 'lost', 'drew'] as const).map((outcome) => leadOf(game({ outcome })).lead)).toEqual([
-      'You beat example_friend in your last game.',
-      'You lost your last game to example_friend.',
-      'You drew your last game with example_friend.',
+  test('stands how it ended, for the player', () => {
+    const said = (outcome: 'won' | 'lost' | 'drew', how: string | null) => endWords(game({ outcome, how, players: null, color: 'white' }));
+    expect([said('won', 'checkmated'), said('lost', 'resigned'), said('lost', 'timeout'), said('won', 'abandoned'), said('lost', 'abandoned')]).toEqual([
+      'You won by checkmate',
+      'You lost by resignation',
+      'You lost on time',
+      'They left the game',
+      'You left the game',
     ]);
+    expect([said('drew', 'repetition'), said('drew', 'agreed'), said('drew', 'stalemate')]).toEqual(['A draw by repetition', 'A draw by agreement', 'A draw by stalemate']);
+    // A pasted game does not always say it.
+    expect([said('won', 'lose'), said('drew', null)]).toEqual(['You won', 'A draw']);
   });
+
+  test('stands which side won a game of others', () => {
+    const said = (outcome: 'won' | 'lost', color: 'white' | 'black', how = 'checkmated') => endWords(game({ outcome, how, players: 'Morphy against Duke Karl', color }));
+    expect([said('won', 'white'), said('lost', 'white'), said('won', 'black', 'timeout'), said('lost', 'black', 'abandoned')]).toEqual(['White won by checkmate', 'Black won by checkmate', 'Black won on time', 'Black left the game']);
+  });
+});
+
+test('a day is said as short as it can be, with the year when that is another', () => {
+  // A Thursday.
+  const said = (day: string) => dayWord(`${day}T04:00:00Z`, new Date('2026-12-24T04:00:00Z'));
+  expect(['2026-12-24', '2026-12-23', '2026-12-21', '2026-12-20', '2026-01-02', '2025-12-31'].map(said)).toEqual(['Today', 'Yesterday', 'Mon', '20 Dec', '2 Jan', '31 Dec 2025']);
+  // In the first days of a year the last ones of the year before are still near.
+  expect(['2026-12-31', '2026-12-28', '2026-12-27'].map((day) => dayWord(`${day}T04:00:00Z`, new Date('2027-01-01T04:00:00Z')))).toEqual(['Yesterday', 'Mon', '27 Dec 2026']);
 });
 
 describe('the sections', () => {
@@ -69,7 +85,6 @@ test('a row says who, what was played and how it went', () => {
     detail: 'Sicilian. Slipped away over several moves.',
   });
   expect(rowOf(game({ outcome: 'drew' }))).toEqual({ title: 'Drew with example_friend', detail: 'Sicilian. Not looked at yet' });
-  expect(rowOf(game(), true).detail).toBe('Sicilian Defense: Najdorf Variation. Not looked at yet');
   expect(rowOf(game({ opening: null })).detail).toBe('Not looked at yet');
 });
 

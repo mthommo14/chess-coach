@@ -59,10 +59,10 @@ def _ask(board: chess.Board, until: float) -> int | None:
     searched = 0
     for depth, lines in QUESTIONS:
         limit = chess.engine.Limit(depth=depth)
-        asked = cache.question(stockfish.ENGINE_NAME, board, limit, lines)
+        asked = cache.question(stockfish.SEARCHED_BY, board, limit, lines)
         if asked and cache.find(asked):
             continue
-        engine.analyse(board, limit, lines, game=object())  # from an empty memory, so that it can be repeated
+        engine.analyse(board, limit, lines)
         searched += 1
     return searched
 

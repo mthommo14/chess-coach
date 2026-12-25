@@ -1,29 +1,43 @@
-// The talk: what the coach and the player have said, each part beside the position it is about. It scrolls by itself only
-// for somebody who is at its end, and never past the first line of what is being read.
+// The talk: what the coach and the player have said, each part beside the position it is about. How it scrolls is in
+// follow.ts and following.ts.
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import { useServer } from '@/api/server';
-import type { BoardEvent, Heard, LessonSummary, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, Color, Heard, LessonSummary, PuzzleSetSummary } from '@/api/types';
 import type { AssistantItem, ChatState, TurnError, UserItem } from '@/features/chat/chatReducer';
 
 import { plural } from '../format';
 import { Icon } from '../Icon';
-import { reducedMotion } from '../motion';
 import type { Choices } from '../store/model';
-import { Btn, Dots, IconBtn, Mini, Row as MadeRow, San, SideSquare, Sign } from '../ui';
+import { activeThread, boardOf } from '../store/threads';
+import { workspace } from '../store/workspace';
+import { Btn, Dots, IconBtn, Notation, Row as MadeRow, San, SideSquare } from '../ui';
 import { aboutByRow, type About } from './context';
-import { afterScroll, NEAR_END, wentTo } from './follow';
+import { daysOf } from './days';
+import { useDrawn } from './drawn';
+import { followTalk, type Following } from './following';
 import { canBeJudged, Judge } from './Judge';
 import { Markdown } from './Markdown';
-import { answerOf, pictureOf, soFar, whereOf, type Entry, type Made, type Row, type Spot, type Told } from './messages';
-import type { KnownLine } from './moves';
+import { answerOf, captionOf, soFar, whereOf, type Entry, type Made, type Row, type Spot, type Told } from './messages';
+import { endOfLine, type KnownLine } from './moves';
+import { rowsLeft } from './places';
+import { Plate, Print } from './Plate';
+import { placeIn, printedOf } from './printed';
+import { useSeconds } from './seconds';
 import { spokenAnswer, spokenChoices, toldSince } from './spoken';
 import { troubleText } from './trouble';
 
 /** What pressing something in the talk does. */
 export interface Hands {
   readonly show: (spot: Spot) => void;
+  /** Goes to the end of a line. */
   readonly play: (line: KnownLine) => void;
+  /** Goes to a demonstration of the coach's, after so many of its moves. */
+  readonly stand: (event: BoardEvent, at: number) => void;
+  /** Lets the coach play it once more. */
+  readonly replay: (event: BoardEvent) => void;
+  /** The player's side, which says what is good news. */
+  readonly side: Color;
   readonly openSet: (set: PuzzleSetSummary) => void;
   readonly openLesson: (lesson: LessonSummary) => void;
   readonly again: () => void;
@@ -40,7 +54,10 @@ interface Around {
   readonly hands: Hands;
 }
 
-export function Talk({ chat, read, entries, choices, answers, ...around }: Around & {
+/** From so many messages on only those near the window are painted. See `data-long` in styles/talk.css. */
+const LONG = 60;
+
+export function Talk({ chat, read, entries, choices, answers, step, ...around }: Around & {
   /** Whether all that was said in this thread is here. */
   readonly read: boolean;
   readonly chat: ChatState;
@@ -48,34 +65,44 @@ export function Talk({ chat, read, entries, choices, answers, ...around }: Aroun
   readonly entries: readonly Entry[];
   /** What the app says of the move the player has just tried, at the end of the talk. Null while there is none. */
   readonly answers: string | null;
+  /** The newest thing said in a lesson, which goes on only when the player does something. Null when this is none. */
+  readonly step: string | null;
   /** The answers to press, which are read out after the words. */
   readonly choices: Choices | null;
 }) {
-  const { scroller, list, away, toEnd } = useFollow(chat.items.findLast((item) => item.kind === 'user')?.id ?? null, answers);
+  const { scroller, list, away, toEnd } = useFollowing(chat.turn.startedAt, chat.items.findLast((item) => item.kind === 'user')?.id ?? null, answers, step);
   const keys = useTalkKeys(list);
-  const said = useSaid(chat, read);
   const last = chat.items.at(-1);
   // The message about a new player's games also goes on, and nobody has asked the coach for that.
   const thinks = last?.kind === 'assistant' && last.status === 'streaming' && chat.turn.status !== 'idle';
+  const said = useSaid(chat, read, thinks);
   // While ChessBrain is not running the question waits, and the line about that is read out.
   const { away: waits } = useServer();
   const newest = useOnce(!thinks ? said : waits ? '' : 'The coach is thinking.');
-  const offered = useOnce(said && choices && !thinks ? ` ${spokenChoices(choices)}` : '');
+  // The app asks by itself how a lesson should go, in a new thread with no words of the coach before that.
+  const stands = useStands();
+  const offered = useOnce((said || (stands && last?.kind === 'user')) && choices && !thinks ? ` ${spokenChoices(choices)}` : '');
   const told = useOnce(useTold(entries.flatMap((entry) => (entry.kind === 'told' ? [entry.row] : []))));
   const now = nowOf(entries, around.onBoard);
   const abouts = aboutByRow(chat.items, around.lines);
+  const days = daysOf(entries);
+  const from = useDrawn(entries, () => {
+    const on = entries.findLast((entry) => (entry.kind === 'told' ? isNow(entry.row, now) : entry.item.kind === 'assistant' && answerOf(entry.item).rows.some((row) => isNow(row, now))));
+    return [...rowsLeft(workspace.get().active), ...(on ? [on.kind === 'told' ? on.row.id : on.item.id] : [])];
+  });
   return (
     <>
       <div ref={scroller} className="scroll" tabIndex={-1}>
-        <ol ref={list} className="talk" aria-label="The talk" {...keys}>
-          {entries.map((entry, index) => {
-            if (entry.kind === 'told') return <Line key={entry.row.id} row={entry.row} starts now={isNow(entry.row, now)} about={{ lines: around.lines, at: whereOf(entry.row.spot, null) }} hands={around.hands} />;
+        <ol ref={list} className="talk" aria-label="The talk" data-long={entries.length > LONG || undefined} {...keys}>
+          {entries.slice(from).map((entry, index) => {
+            if (entry.kind === 'told') return <Line key={entry.row.id} row={entry.row} starts now={isNow(entry.row, now)} about={{ lines: [...(entry.row.line ? [entry.row.line] : []), ...around.lines], at: whereOf(entry.row.spot, null) }} hands={around.hands} />;
             const { item } = entry;
-            if (item.kind === 'notice') return <li key={item.id} className="aside" data-starts>{item.text}</li>;
-            if (item.kind === 'user') return <Mine key={item.id} item={item} />;
-            const before = entries[index - 1];
-            const asked = before?.kind === 'item' && before.item.kind === 'user';
-            return <Said key={item.id} item={item} starts={!asked} stopping={chat.turn.status === 'stopping' && chat.turn.assistantId === item.id} now={now} abouts={abouts} hands={around.hands} />;
+            if (item.kind === 'notice') return <li key={item.id} className="aside" data-row={item.id} data-starts>{item.text}</li>;
+            if (item.kind === 'user') return <Mine key={item.id} item={item} day={days.get(item.id) ?? null} />;
+            const before = entries[from + index - 1];
+            const question = before?.kind === 'item' && before.item.kind === 'user' ? before.item : null;
+            const turn = chat.turn.assistantId === item.id ? chat.turn : null;
+            return <Said key={item.id} item={item} question={question} since={turn?.startedAt ?? null} stopping={turn?.status === 'stopping'} now={now} abouts={abouts} hands={around.hands} />;
           })}
           {chat.error ? <Trouble error={chat.error} onAgain={around.hands.again} /> : null}
         </ol>
@@ -105,12 +132,25 @@ function useOnce(text: string): string {
   return last.taken ? '' : text;
 }
 
-/** What is read out: the newest answer, once, when all of it is there. Not what was there when the thread was opened. */
-function useSaid(chat: ChatState, read: boolean): string {
+/** False for a moment at first, because what a place for words to be read out has in it when it comes is not read out. */
+function useStands(): boolean {
+  const [stands, setStands] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setStands(true), 200);
+    return () => clearTimeout(timer);
+  }, []);
+  return stands;
+}
+
+/**
+ * What is read out: the newest answer, once, when all of it is there. Not what was there when the thread was opened, or
+ * when something else was asked: where no answer comes to that, the one before it would be read again.
+ */
+function useSaid(chat: ChatState, read: boolean, thinks: boolean): string {
   const done = chat.items.findLast((item): item is AssistantItem => item.kind === 'assistant' && item.status !== 'streaming');
   const [from, setFrom] = useState({ read, id: done?.id });
   // Words that were read from the server are old ones too.
-  if (read !== from.read) setFrom({ read, id: done?.id });
+  if (read !== from.read || (thinks && done?.id !== from.id)) setFrom({ read, id: done?.id });
   return done && done.id !== from.id ? spokenAnswer(done) : '';
 }
 
@@ -123,82 +163,54 @@ function useTold(rows: readonly Told[]): string {
   return `${heard.says}${heard.count % 2 === 1 ? '\u00a0' : ''}`;
 }
 
-/** Where the newest part starts: at the question, or at its answer where the question would take the room of the answer. */
-function readFrom(list: HTMLElement, height: number): number {
-  const starts = [...list.querySelectorAll<HTMLElement>('[data-starts]')].at(-1);
-  if (!starts) return 0;
-  const answer = starts.matches('.me') ? (starts.nextElementSibling as HTMLElement | null) : null;
-  const from = answer && answer.offsetTop - starts.offsetTop > height / 4 ? answer : starts;
-  return from.offsetTop - list.offsetTop - 16;
+/** Whether something is laid over the board of the thread on show: a line of the coach, or moves being tried. */
+function isLaidOver(): boolean {
+  const { show, trial } = boardOf(activeThread(workspace.get()));
+  return show !== null || trial !== null;
 }
 
 /**
- * Keeps the end in view while words arrive, for somebody who is at the end. It stops when the place where the newest part
- * starts is at the top, so that a long answer is read from its beginning. What the player says goes to the end always, and
- * so does a word on the move they have just tried.
+ * Tells the talk on the page (following.ts) what has come. `asked` is the turn that runs, `mine` the newest thing the
+ * player said, `answers` a word on the move they have just tried, and `step` the newest thing said in a lesson.
  */
-function useFollow(mine: string | null, answers: string | null) {
+function useFollowing(asked: string | null, mine: string | null, answers: string | null, step: string | null) {
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const [away, setAway] = useState(false);
-  const follow = useRef(wentTo(0));
-  const go = (top: number) => {
-    scroller.current!.scrollTop = top;
-    follow.current = wentTo(scroller.current!.scrollTop);
-  };
+  const following = useRef<Following>(null);
+  const known = useRef<{ asked: string | null; mine: string | null; answers: string | null; step: string | null }>(null);
+  // The talk is drawn for the thread on show, and anew for each.
+  const [opens] = useState(() => ({ thread: workspace.get().active, news: answers !== null }));
   useLayoutEffect(() => {
-    go(scroller.current!.scrollHeight);
-  }, [mine]);
+    const one = followTalk(scroller.current!, list.current!, { ...opens, onAway: setAway });
+    following.current = one;
+    return one.end;
+  }, [opens]);
   useLayoutEffect(() => {
-    if (answers === null) return;
-    go(Math.min(scroller.current!.scrollHeight, readFrom(list.current!, scroller.current!.clientHeight)));
-  }, [answers]);
-  useEffect(() => {
-    const box = scroller.current!;
-    const left = () => box.scrollHeight - box.scrollTop - box.clientHeight;
-    const onScroll = () => {
-      follow.current = afterScroll(follow.current, box.scrollTop, left());
-      setAway(left() >= NEAR_END);
-    };
-    const observer = new ResizeObserver(() => {
-      if (follow.current.along) {
-        const start = readFrom(list.current!, box.clientHeight);
-        // Somebody who has gone on from there reads at the end, and stays there.
-        const stop = box.scrollTop > start + 1 ? Infinity : start;
-        go(Math.max(box.scrollTop, Math.min(box.scrollHeight - box.clientHeight, stop)));
-      }
-      setAway(left() >= NEAR_END);
-    });
-    observer.observe(box);
-    observer.observe(list.current!);
-    box.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      observer.disconnect();
-      box.removeEventListener('scroll', onScroll);
-    };
-  }, []);
-  const last = useRef<{ now: Element | null; count: number }>(null);
-  // A step along the moves brings what was said there into view. What is new comes by the rule above.
+    const { current: before } = known;
+    known.current = { asked, mine, answers, step };
+    if (!before) return;
+    if (asked !== null && asked !== before.asked) following.current!.sent(mine);
+    else if (answers !== null && answers !== before.answers) following.current!.said();
+    else if (before.step !== null && step !== null && step !== before.step) following.current!.said();
+    else if (before.mine === null && mine !== null) following.current!.came();
+    else if (mine !== before.mine) following.current!.replaced(mine);
+  }, [asked, mine, answers, step]);
+  const last = useRef<{ now: Element | null; count: number; over: boolean }>(null);
+  // A step along the moves brings what was said there into view. What is new comes by the rules of follow.ts.
   useLayoutEffect(() => {
-    const now = list.current!.querySelector('.now');
+    const now = list.current!.querySelector<HTMLElement>('.now');
     const count = list.current!.childElementCount;
+    const over = isLaidOver();
     const { current: before } = last;
-    last.current = { now, count };
+    last.current = { now, count, over };
     // All that is said about a board comes at once when it has loaded. The board can be anywhere in it, and that is where to read.
     const arrived = before === null || (before.now === null && count > before.count + 1);
     if (!now || now === before?.now || (!arrived && count !== before.count)) return;
-    if (!arrived) {
-      // Not returned: it is a promise in the newest browsers, and an effect may only return its end.
-      now.scrollIntoView({ block: 'nearest' });
-      return;
-    }
-    const box = scroller.current!;
-    // Away from the edges, because the answers to press come up from below a moment later.
-    now.scrollIntoView({ block: now.clientHeight > box.clientHeight / 2 ? 'start' : 'center' });
-    follow.current = { along: box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END, went: box.scrollTop };
+    // What the coach shows is laid over the board and taken off again by itself, and nobody has gone anywhere.
+    if (arrived || over === before.over) following.current!.bring(now, arrived);
   });
-  const toEnd = () => scroller.current!.scrollTo({ top: scroller.current!.scrollHeight, behavior: reducedMotion() ? 'instant' : 'smooth' });
-  return { scroller, list, away, toEnd };
+  return { scroller, list, away, toEnd: () => following.current!.toEnd() };
 }
 
 const go = (row: Element | null | undefined) => {
@@ -215,12 +227,13 @@ function useTalkKeys(list: RefObject<HTMLOListElement | null>) {
   const [walking, setWalking] = useState(false);
   // A button in the talk is reached with the arrows, wherever it is drawn.
   useLayoutEffect(() => {
-    for (const one of list.current!.querySelectorAll<HTMLElement>('a, button, [tabindex="0"]')) one.tabIndex = -1;
+    for (const one of list.current!.querySelectorAll<HTMLElement>(':is(a, button):not([tabindex="-1"]), [tabindex="0"]')) one.tabIndex = -1;
   });
   return {
     tabIndex: walking ? -1 : 0,
     onFocus: (event: FocusEvent<HTMLOListElement>) => {
-      if (event.target !== event.currentTarget) return;
+      // A press on the words is no walk: it would jump to the last message, and no words could be marked.
+      if (event.target !== event.currentTarget || !event.currentTarget.matches(':focus-visible')) return;
       setWalking(true);
       go(event.currentTarget.lastElementChild);
     },
@@ -241,7 +254,7 @@ function useTalkKeys(list: RefObject<HTMLOListElement | null>) {
         End: () => go(event.currentTarget.lastElementChild),
         ArrowRight: () => inside[here + 1]?.focus(),
         ArrowLeft: () => (here > 0 ? inside[here - 1]!.focus() : go(row)),
-        ...(at === row ? { Enter: () => row.querySelector<HTMLElement>('.spot')?.click() } : {}),
+        ...(at === row ? { Enter: () => (row.querySelector<HTMLElement>('.print-press') ?? row.querySelector<HTMLElement>('.move'))?.click() } : {}),
       };
       if (!ways[event.key]) return;
       event.preventDefault();
@@ -253,16 +266,20 @@ function useTalkKeys(list: RefObject<HTMLOListElement | null>) {
 /** A message of the player's own longer than this, such as a pasted game, is cut until all of it is asked for. */
 const isLong = (text: string) => text.length > 500 || text.split('\n').length > 10;
 
-function Mine({ item }: { readonly item: UserItem }) {
+/** What the player has asked. `day` is a heading over it, where the talk goes on after a night. */
+function Mine({ item, day }: { readonly item: UserItem; readonly day: string | null }) {
   const [all, setAll] = useState(false);
   const { text, answer } = item;
   const [, number = '', san = ''] = /^(\d+\.(?:\.\.)?)(.+)$/.exec(answer?.move ?? '') ?? [];
   const cut = isLong(text) && !all;
   return (
-    <li className="me" data-starts>
-      <span className="sr-only">You: </span>
-      {san ? <San number={number} san={san} /> : cut ? <span className="long">{text}</span> : (answer?.move ?? text)}
-      {cut ? <button type="button" onClick={() => setAll(true)}>Show all of it</button> : null}
+    <li className="me" data-row={item.id} data-starts>
+      {day ? <h2 className="day">{day}</h2> : null}
+      <div className="asks">
+        <span className="sr-only">You: </span>
+        {san ? <San number={number} san={san} /> : cut ? <span className="long">{text}</span> : (answer?.move ?? text)}
+        {cut ? <button type="button" onClick={() => setAll(true)}>Show all of it</button> : null}
+      </div>
     </li>
   );
 }
@@ -282,26 +299,33 @@ function nowOf(entries: readonly Entry[], onBoard: Around['onBoard']): Spot | Bo
 
 const isNow = ({ spot }: Row, now: ReturnType<typeof nowOf>) => spot !== null && now !== null && (spot === now || (spot.kind === 'event' && spot.event === now));
 
+/** What the coach is doing, with a move in it as it is printed everywhere else. */
+const Step = ({ children }: { readonly children: string }) => (
+  <span>{children.split(/(\d+\.+\S+)/).map((words, index) => (index % 2 === 1 ? <Notation key={index} san={words} /> : words))}</span>
+);
+
 /** An answer: a row for each board in it. */
-function Said({ item, starts, stopping, abouts, now, hands }: Pick<Around, 'hands'> & {
+function Said({ item, question, since, stopping, abouts, now, hands }: Pick<Around, 'hands'> & {
   readonly item: AssistantItem;
-  readonly starts: boolean;
+  /** What it answers, right over it. Without one it is where somebody starts to read. */
+  readonly question: UserItem | null;
+  /** When it was asked, while it is being answered. */
+  readonly since: string | null;
   readonly stopping: boolean;
   readonly now: ReturnType<typeof nowOf>;
   /** What the words of each row can be about. */
   readonly abouts: ReturnType<typeof aboutByRow>;
 }) {
-  const { rows, looked, doing } = answerOf(item, stopping);
+  const { rows, looked, doing } = answerOf(item, { stopping, about: question?.about ?? null });
   if (rows.length === 0 && !doing && item.status !== 'stopped') return null;
   const drawn: readonly Row[] = rows.length > 0 ? rows : [{ id: item.id, spot: null, parts: [] }];
-  const end = doing ? <p className="doing">{doing}<Dots /></p> : item.status === 'stopped' ? <p className="aside">Stopped.</p> : canBeJudged(item) ? <Judged item={item} hands={hands} /> : null;
+  const end = doing ? <p className="doing"><Step>{doing}</Step><Dots />{since ? <Lasts since={since} /> : null}</p> : <Foot item={item} looked={looked} hands={hands} />;
   return drawn.map((row, index) => (
     <Line
       key={row.id}
       row={row}
-      starts={starts && index === 0}
+      starts={!question && index === 0}
       writing={item.status === 'streaming'}
-      over={index === 0 && row.parts.length > 0 && looked.length > 0 ? <Looked at={looked} /> : null}
       under={index === drawn.length - 1 ? end : null}
       now={isNow(row, now)}
       about={abouts.get(row.id) ?? NOTHING}
@@ -310,17 +334,36 @@ function Said({ item, starts, stopping, abouts, now, hands }: Pick<Around, 'hand
   ));
 }
 
-/** Its line is there from the first word on, so that nothing moves when the question comes. */
-function Judged({ item: { turn, status, heard = null }, hands }: Pick<Around, 'hands'> & { readonly item: AssistantItem }) {
-  if (status === 'streaming') return <div className="heard" />;
-  return status === 'done' ? <Judge heard={heard} onSay={(said) => hands.hear(turn!, said)} /> : null;
+/** How long it has been, once that is long enough for somebody to wonder. */
+function Lasts({ since }: { readonly since: string }) {
+  const seconds = useSeconds(since);
+  return seconds < WONDERS_S ? null : <span className="lasts" aria-hidden>{seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`}</span>;
+}
+const WONDERS_S = 5;
+
+/**
+ * The quiet line under an answer: what it was made from, and whether it helped. It is there from the first word on, so that
+ * nothing moves when the two come.
+ */
+function Foot({ item, looked, hands }: Pick<Around, 'hands'> & { readonly item: AssistantItem; readonly looked: readonly string[] }) {
+  const { turn, status, heard = null } = item;
+  const judged = canBeJudged(item);
+  if (status === 'streaming') return judged ? <div className="under" /> : null;
+  if (looked.length === 0 && status !== 'stopped' && !(judged && status === 'done')) return null;
+  return (
+    <div className="under">
+      {status === 'stopped' ? <span>Stopped.</span> : null}
+      {looked.length > 0 ? <Looked at={looked} /> : null}
+      {judged && status === 'done' ? <Judge heard={heard} onSay={(said) => hands.hear(turn!, said)} /> : null}
+    </div>
+  );
 }
 
 const NOTHING: About = { lines: [], at: whereOf(null, null) };
 const hasMoves = ({ lines }: About) => lines.some(({ moves }) => moves.length > 0);
 
 /** One row. It is drawn again only when something of its own changes, however long the talk is. */
-function Line({ row, now, starts = false, writing = false, over, under, about, hands }: Pick<Around, 'hands'> & {
+function Line({ row, now, starts = false, writing = false, under, about, hands }: Pick<Around, 'hands'> & {
   readonly row: Told;
   /** Whether what it is about is on the board. */
   readonly now: boolean;
@@ -329,56 +372,63 @@ function Line({ row, now, starts = false, writing = false, over, under, about, h
   readonly writing?: boolean;
   /** What its words can be about. */
   readonly about: About;
-  readonly over?: ReactNode;
   readonly under?: ReactNode;
 }) {
-  const { spot, speaker, parts, note } = row;
+  const { spot, speaker, parts, note, ends = false } = row;
   // The lines the words were about when they were said: the board goes on, and they do not. A game can come after the words.
   const [known, setKnown] = useState(about);
   if (!hasMoves(known) && hasMoves(about)) setKnown(about);
-  const moves = { ...known, onMove: hands.play };
+  const event = spot?.kind === 'event' ? spot.event : null;
+  /** A move that the row's own position or line has leads there, and any other to a line of its own. */
+  const onMove = (line: KnownLine) => {
+    const fen = endOfLine(line);
+    const at = event && !event.walk && event.kind !== 'find_move' ? placeIn(event, fen) : null;
+    if (at !== null) hands.stand(event!, at);
+    else if (spot?.kind === 'ply' && spot.fen === fen) hands.show(spot);
+    else hands.play(line);
+  };
+  const moves = { ...known, side: hands.side, onMove };
+  // A step of a lesson is what the board is for already, so it has no more than its picture. Two AIs make a move with every
+  // line, and that move can be pressed itself.
+  const plate = event && !event.walk ? <Plate event={event} moves={moves} onShow={() => hands.show(spot!)} onMove={(at) => hands.stand(event, at)} onPlay={() => hands.replay(event)} /> : null;
+  const print = spot && !plate && !speaker ? <Print of={printedOf(spot, known.lines)} onShow={() => hands.show(spot)} /> : null;
+  const said = plate && parts.length === 1 && parts[0] === captionOf(event!) ? [] : parts;
   return (
-    <li className={`say${now ? ' now' : ''}`} aria-current={now || undefined} data-starts={starts || undefined}>
-      {spot ? (
-        <button type="button" className="spot" aria-label="Show this position" data-tip="Show it on the board" onClick={() => hands.show(spot)}>
-          <Mini size={24} {...pictureOf(spot)} />
-        </button>
-      ) : (
-        <Sign />
+    <li className={`say${now ? ' now' : ''}${print ? ' beside' : ''}`} aria-current={now || undefined} data-row={row.id} data-starts={starts || undefined} data-step={event?.walk ? '' : undefined}>
+      {print}
+      {speaker ? (
+        <div className="speaker">
+          <SideSquare color={speaker.color} />
+          <span>{speaker.name}</span>
+          {speaker.seconds === null ? null : <span>{Math.round(speaker.seconds)} s</span>}
+        </div>
+      ) : null}
+      {ends ? null : plate}
+      {said.map((part, index) =>
+        typeof part === 'string' ? <Markdown key={index} text={writing ? soFar(part) : part} arriving={writing} moves={moves} /> : <Thing key={index} made={part} hands={hands} />,
       )}
-      <div>
-        {speaker ? (
-          <div className="speaker">
-            <SideSquare color={speaker.color} />
-            <span>{speaker.name}</span>
-            {speaker.seconds === null ? null : <span>{Math.round(speaker.seconds)} s</span>}
-          </div>
-        ) : null}
-        {over}
-        {parts.map((part, index) =>
-          typeof part === 'string' ? <Markdown key={index} text={writing ? soFar(part) : part} moves={moves} /> : <Thing key={index} made={part} hands={hands} />,
-        )}
-        {note ? (
-          <div className="aside">
-            <Markdown text={note} moves={moves} />
-          </div>
-        ) : null}
-        {under}
-      </div>
+      {note ? (
+        <div className="aside">
+          <Markdown text={note} moves={moves} />
+        </div>
+      ) : null}
+      {ends ? plate : null}
+      {under}
     </li>
   );
 }
 
+/** What it looked at before it answered, behind a quiet line. */
 function Looked({ at }: { readonly at: readonly string[] }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="looked">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <>
+      <button type="button" className="looked" aria-expanded={open} onClick={() => setOpen(!open)}>
         Looked at {plural(at.length, 'thing')}
         <Icon name="chevron-right" size={14} />
       </button>
-      {open ? <ul>{at.map((one) => <li key={one}>{one}</li>)}</ul> : null}
-    </div>
+      {open ? <ul className="looked-at">{at.map((one) => <li key={one}>{one}</li>)}</ul> : null}
+    </>
   );
 }
 
@@ -398,11 +448,8 @@ function Trouble({ error, onAgain }: { readonly error: TurnError; readonly onAga
   const { away } = useServer();
   return (
     <li className="say">
-      <Sign />
-      <div>
-        <p role="alert">{troubleText(error, away)}</p>
-        {error.retryOf ? <Btn look="quiet" onClick={onAgain}>Try again</Btn> : null}
-      </div>
+      <p role="alert">{troubleText(error, away)}</p>
+      {error.retryOf ? <Btn look="quiet" onClick={onAgain}>Try again</Btn> : null}
     </li>
   );
 }

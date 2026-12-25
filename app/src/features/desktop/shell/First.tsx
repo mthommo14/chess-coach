@@ -14,6 +14,8 @@ import { useNumberKeys } from '../coach/numberKeys';
 import { TextBox } from '../coach/TextBox';
 import { playTyped } from '../coach/typed';
 import { pasteBoard, playOnBoard } from '../drive/actions';
+import { holdOf } from '../geometry';
+import { SmallBoard } from '../Mini';
 import { useOver } from '../over';
 import { usePage } from '../page';
 import { shownFen, shownMove } from '../store/line';
@@ -30,6 +32,7 @@ import { tries } from './first/tries';
 import { useAnswer } from './first/useAnswer';
 import { back, factsOf, found, LEVELS, named, NEW_VISIT, noteOf, otherSite, questionOf, remedyLabel, SITE_NAME, startsFor, stepsBack, troubleOf, typedAnswer, wayOf, type Remedy, type Visit } from './first/visit';
 import { Paste } from './Paste';
+import { useViewport } from './viewport';
 
 /** How often our own server is asked for while it is away. */
 const AGAIN_MS = 5000;
@@ -107,15 +110,14 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
       failed: (error) => setVisit((now) => ({ ...now, trouble: troubleOf(now, failureOf(error)) })),
     }),
   );
-  const go = (what: string, work: () => Promise<Visit | void>) => {
-    if (!tried.go(what, work)) return;
+  const go = (what: string, work: () => Promise<Visit | void>, waited = false) => {
+    if (!tried.go(what, work, { waited })) return;
     press();
     setVisit((now) => ({ ...now, trouble: null }));
   };
-  const enter = (what: string, arrival: Arrival) => go(what, () => arrive(arrival));
+  const enter = (what: string, arrival: Arrival) => go(what, () => arrive(arrival), true);
   const turn = (next: Visit) => {
-    tried.drop();
-    setVisit(next);
+    if (tried.drop()) setVisit(next);
   };
 
   const waits = trouble?.waits ?? false;
@@ -128,7 +130,8 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
   // ---------- answers ----------
 
   const starts = step === 'start' ? startsFor(board) : [];
-  const answers: readonly { readonly id: string; readonly piece: 'P' | 'N' | 'R' | 'Q' | 'K'; readonly label: string; readonly detail: string | null; readonly run: () => void }[] =
+  const table = holdOf(useViewport()) === 'table';
+  const answers: readonly { readonly id: string; readonly piece: 'P' | 'N' | 'R' | 'Q' | 'K'; readonly fen?: string; readonly label: string; readonly detail: string | null; readonly run: () => void }[] =
     step === 'level'
       ? LEVELS.map(({ level, label, piece }) => ({
           id: level,
@@ -222,7 +225,7 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
           <div className="starts" role="group" aria-label={lead}>
             {answers.map((answer, index) => (
               <button key={answer.id} type="button" className={`opt${busy === answer.id || aimed === index ? ' pressed' : ''}`} aria-busy={busy === answer.id || undefined} onClick={answer.run}>
-                <Figurine piece={answer.piece} />
+                {table && answer.fen ? <SmallBoard fen={answer.fen} size={72} /> : <Figurine piece={answer.piece} />}
                 <span>
                   {answer.label}
                   {answer.detail ? <small>{answer.detail}</small> : null}

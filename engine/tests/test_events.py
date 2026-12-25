@@ -30,7 +30,7 @@ def test_event_kind(prev_loss, loss, before, after, kind):
     [(1, 62, "opening"), (10, 20, "opening"), (11, 26, "endgame"), (11, 27, "middlegame"), (30, 40, "middlegame")],
 )
 def test_phase(move_no, non_pawn, expected):
-    assert ev.phase(move_no, non_pawn) == expected
+    assert ev.phase(move_no, non_pawn, False) == expected
 
 
 def test_bands():

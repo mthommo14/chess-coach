@@ -104,11 +104,11 @@ Its net is by Chris Bao (sscg13).
 Its source is at `https://github.com/nmrugg/stockfish.js` under the tag of that version, and Stockfish's own at `https://github.com/official-stockfish/Stockfish`.
 It is in `app/public/engine/19.0.1/` with the full licence, `COPYING.txt`, beside it.
 
-## Schibsted Grotesk
+## Commissioner
 
-The web app's typeface is Schibsted Grotesk, copyright 2023 The Schibsted Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk), licensed under the SIL Open Font License, Version 1.1.
-The two files are the Latin and the extended Latin part of it, compressed to WOFF2.
-They are in `app/public/fonts/` with the full licence, `schibsted-grotesk-OFL.txt`.
+The web app's typeface is Commissioner, copyright 2019 The Commissioner Project Authors (https://github.com/kosbarts/Commissioner), licensed under the SIL Open Font License, Version 1.1.
+The two files are parts of it, changed by `app/dev/build-font.py`: one has the letters of western Europe and the other those of the rest of Europe and of Vietnamese, both with only the weights and shapes the app uses, compressed to WOFF2.
+They are in `app/public/fonts/` with the full licence, `commissioner-OFL.txt`.
 
 ## Lucide
 

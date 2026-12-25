@@ -8,8 +8,12 @@ import { fields, oneOf } from '@/lib/check';
 import type { Scheme } from './scheme';
 import { THREAD_COLORS, type ThreadColor } from './threads';
 
-export const PIECE_SETS = ['classic', 'flat', 'chessnut', 'celtic', 'fantasy', 'spatial'] as const;
+export const PIECE_SETS = ['chessnut', 'classic', 'flat', 'celtic', 'fantasy', 'spatial'] as const;
 export type PieceSet = (typeof PIECE_SETS)[number];
+
+/** What everything lies on. styles/tokens.css has the colours, under the same names. */
+export const TABLES = ['green', 'slate', 'oak', 'paper'] as const;
+export type Table = (typeof TABLES)[number];
 
 const BOARDS = ['threads', ...THREAD_COLORS] as const;
 const EVALUATIONS = ['numbers', 'words', 'off'] as const;
@@ -22,6 +26,7 @@ const LINES = [1, 2, 3] as const;
 export interface Appearance {
   /** Null follows the computer. */
   readonly theme: Scheme | null;
+  readonly table: Table;
   /** A colour for each thread, or one for all of them. */
   readonly board: 'threads' | ThreadColor;
   readonly pieces: PieceSet;
@@ -41,13 +46,15 @@ export interface Appearance {
 }
 
 export const KEY = 'chess-coach.desktop-appearance.v1';
-/** 1 wrote the pieces down as Flat, picked or not. 2 had a free colour for the light and for the dark squares. */
-const VERSION = 3;
+/** 1 wrote the pieces down as Flat, picked or not. 2 had a free colour for the light and for the dark squares. Up to 3 the
+ *  pieces began as Classic, and were written down with any other choice. */
+const VERSION = 4;
 
 export const DEFAULT_APPEARANCE: Appearance = {
   theme: null,
+  table: 'green',
   board: 'threads',
-  pieces: 'classic',
+  pieces: 'chessnut',
   evaluation: null,
   notation: 'pieces',
   pace: 'normal',
@@ -61,10 +68,14 @@ export const DEFAULT_APPEARANCE: Appearance = {
 export function parseAppearance(value: unknown): Appearance {
   const stored = fields(value);
   const base = DEFAULT_APPEARANCE;
+  const version = typeof stored.version === 'number' ? stored.version : 1;
+  // What everybody had without picking it. Nobody can tell any more who did pick it.
+  const begunWith = version === 1 ? 'flat' : version < VERSION ? 'classic' : null;
   return {
     theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : base.theme,
-    board: stored.version === VERSION ? oneOf(stored.board, BOARDS, base.board) : boardOfPair(fields(stored.board).dark),
-    pieces: stored.version === undefined ? base.pieces : oneOf(stored.pieces, PIECE_SETS, base.pieces),
+    table: oneOf(stored.table, TABLES, base.table),
+    board: version >= 3 ? oneOf(stored.board, BOARDS, base.board) : boardOfPair(fields(stored.board).dark),
+    pieces: stored.pieces === begunWith ? base.pieces : oneOf(stored.pieces, PIECE_SETS, base.pieces),
     evaluation: EVALUATIONS.find((one) => one === stored.evaluation) ?? null,
     notation: oneOf(stored.notation, NOTATIONS, base.notation),
     pace: oneOf(stored.pace, PACES, base.pace),
@@ -78,7 +89,7 @@ export function parseAppearance(value: unknown): Appearance {
 // ---------- the free colours of version 2 ----------
 
 const OLD_DEFAULT = '#778698';
-/** The dark square of each colour, from styles/tokens.css. */
+/** The dark square that each colour had then. */
 const DARK_SQUARES: Readonly<Record<ThreadColor, string>> = {
   blue: '#7896bf',
   walnut: '#ae8f68',
@@ -118,10 +129,6 @@ export const wornColor = ({ board }: Pick<Appearance, 'board'>, color: ThreadCol
 /** Words for who is new to the game, numbers from club level up, unless the player chose. */
 export const evaluationFor = ({ evaluation }: Pick<Appearance, 'evaluation'>, level: LevelName | null): Evaluation =>
   evaluation ?? (level === 'new' || level === 'beginner' ? 'words' : 'numbers');
-
-/** How many lines of Stockfish stand over the strip: none where they are not read, and a single one stands in it. */
-export const linesOver = (look: Pick<Appearance, 'evaluation' | 'lines'>, level: LevelName | null): number =>
-  look.lines > 1 && evaluationFor(look, level) === 'numbers' ? look.lines : 0;
 
 // ---------- the store ----------
 

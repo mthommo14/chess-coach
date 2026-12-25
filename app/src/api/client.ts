@@ -1,14 +1,14 @@
 // A small typed client for docs/api.md. Every call goes to `/api/...` on the dev server
 // the app was loaded from, which proxies to the backend.
 
-import { fetch as streamingFetch } from 'expo/fetch';
-
+import { dropEarly, takeEarly } from './early';
 import { apiOrigin } from './origin';
 import { playerHeaders } from './player';
 import { coachIs, heard, missed } from './server';
 import { isChatEvent } from './shapes';
 import { isHosted, sessionEnded } from './site';
 import { readChatStream, type ReadChatStreamResult } from './sse';
+import { streamingFetch } from './stream';
 import type {
   Account,
   AiGame,
@@ -29,6 +29,7 @@ import type {
   ErrorCode,
   GameOutcome,
   GameReview,
+  GameSort,
   GameSpeed,
   GamesPage,
   Health,
@@ -37,6 +38,8 @@ import type {
   JobRequest,
   Kept,
   KeepGame,
+  KeptThread,
+  KeptThreads,
   Lesson,
   LessonProgressRequest,
   LessonSummary,
@@ -93,9 +96,10 @@ function apiUrl(path: string): string {
   return `${apiOrigin()}/api${path}`;
 }
 
-function callerHeaders(): Record<string, string> {
+/** `player` is whom it is about, when that is not whoever the page is about. */
+function callerHeaders(player?: string | null): Record<string, string> {
   const token = process.env.EXPO_PUBLIC_CHESS_COACH_TOKEN;
-  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...playerHeaders() };
+  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...playerHeaders(player) };
 }
 
 const ERROR_CODES: ReadonlySet<string> = new Set([
@@ -173,7 +177,7 @@ function noteAnswer({ status, headers }: { readonly status: number; readonly hea
 /** A request that is given up when it takes too long. */
 async function requestJson<T>(
   path: string,
-  { limit, signal, ...init }: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; limit?: number } = {},
+  { limit, signal, ...init }: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; limit?: number; keepalive?: boolean; player?: string | null } = {},
 ): Promise<T> {
   const own = new AbortController();
   const stop = () => own.abort();
@@ -198,18 +202,28 @@ async function requestJson<T>(
   }
 }
 
-async function answerTo<T>(path: string, init: { method?: string; body?: unknown; signal: AbortSignal }): Promise<T> {
+/** The answer to what the page itself has asked for, if that went well. In every other case it is asked for again. */
+async function goodOne(early: Promise<Response>, signal: AbortSignal): Promise<Response | null> {
+  const stopped = new Promise<never>((_, stop) => signal.addEventListener('abort', () => stop(signal.reason), { once: true }));
+  const response = await Promise.race([early.catch(() => null), stopped]);
+  return response?.ok ? response : null;
+}
+
+async function answerTo<T>(path: string, init: { method?: string; body?: unknown; signal: AbortSignal; keepalive?: boolean; player?: string | null }): Promise<T> {
+  if (init.method !== undefined) dropEarly();
   let response: Response;
   try {
-    response = await fetch(apiUrl(path), {
+    const early = init.method === undefined ? takeEarly(path) : null;
+    response = (early && (await goodOne(early, init.signal))) ?? await fetch(apiUrl(path), {
       method: init.method ?? 'GET',
       headers: {
         Accept: 'application/json',
         ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...callerHeaders(),
+        ...callerHeaders(init.player),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       signal: init.signal,
+      ...(init.keepalive ? { keepalive: true } : {}),
     });
   } catch (error) {
     if (isAbort(error)) throw error;
@@ -223,6 +237,7 @@ async function answerTo<T>(path: string, init: { method?: string; body?: unknown
 
 const post = <T>(path: string, body: unknown = {}) => requestJson<T>(path, { method: 'POST', body });
 const chatPath = (id: string) => `/chat/${encodeURIComponent(id)}`;
+const threadPath = (id: string) => `/threads/${encodeURIComponent(id)}`;
 const walkPath = (id: string) => `/walks/${encodeURIComponent(id)}`;
 const aiGamePath = (id: string) => `/ai-games/${encodeURIComponent(id)}`;
 
@@ -243,8 +258,8 @@ export const api = {
   puzzleSet: (id: string) => requestJson<PuzzleSet>(`/puzzle-sets/${encodeURIComponent(id)}`),
   /** What an endless set has after the first `have` puzzles. It gets another when there is none. */
   morePuzzles: async (id: string, have: number) => (await post<{ puzzles: Puzzle[] }>(`/puzzle-sets/${encodeURIComponent(id)}/more`, { have })).puzzles,
-  postAttempt: (attempt: AttemptRequest) =>
-    requestJson<OkResponse>('/attempts', { method: 'POST', body: attempt }),
+  postAttempt: (attempt: AttemptRequest, player?: string | null) =>
+    requestJson<OkResponse>('/attempts', { method: 'POST', body: attempt, player }),
   /** The conversation, with the same events of each answer that the stream of it let through. */
   chat: async (sessionId: string) =>
     (await requestJson<{ turns: ChatTurn[] }>(chatPath(sessionId))).turns.map((turn): ChatTurn => ({ ...turn, events: turn.events.filter(isChatEvent) })),
@@ -258,6 +273,12 @@ export const api = {
     requestJson<ChatSummary>(chatPath(sessionId), { method: 'PATCH', body: change }),
   deleteChat: (sessionId: string) => requestJson<OkResponse>(chatPath(sessionId), { method: 'DELETE' }),
   restoreChat: (sessionId: string) => post<ChatSummary>(`${chatPath(sessionId)}/restore`),
+  /** The threads of the web app that some device has changed after `since`. */
+  threads: (since: number) => requestJson<KeptThreads>(`/threads?since=${since}`),
+  /** Gives `theirs` and keeps nothing when another device has changed the thread after `rev`. With `last` it still arrives when the page is being left, up to 64 KiB. */
+  keepThread: (id: string, body: { readonly rev: number; readonly age: number; readonly thread: object }, last = false, player?: string | null) =>
+    requestJson<{ rev: number; theirs: KeptThread | null }>(threadPath(id), { method: 'PUT', body, keepalive: last, player }),
+  dropThread: (id: string, last = false, player?: string | null) => requestJson<{ rev: number }>(threadPath(id), { method: 'DELETE', keepalive: last, player }),
   startWalk: (request: WalkRequest) => post<Walk>('/walks', request),
   walks: async () => (await requestJson<{ walks: WalkSummary[] }>('/walks')).walks,
   walk: (id: string) => requestJson<Walk>(walkPath(id)),
@@ -296,9 +317,12 @@ export const api = {
   lookUp: (site: PlayerSite, username: string) => post<Account>('/players/look-up', { site, username }),
   addPlayer: (player: NewPlayer) => post<PlayerDetails>('/players', player),
   /** `q` is words to find: an opponent, an opening. `yours` false gives the games of others that were kept. */
-  games: (query: { readonly q?: string; readonly outcome?: GameOutcome; readonly speed?: GameSpeed; readonly yours?: boolean; readonly limit: number; readonly offset?: number }, signal?: AbortSignal) =>
+  games: (
+    query: { readonly q?: string; readonly outcome?: GameOutcome; readonly speed?: GameSpeed; readonly yours?: boolean; readonly analysed?: boolean; readonly sort?: GameSort; readonly rising?: boolean; readonly limit: number; readonly offset?: number },
+    signal?: AbortSignal,
+  ) =>
     requestJson<GamesPage>(
-      `/games?limit=${query.limit}&offset=${query.offset ?? 0}${query.outcome ? `&outcome=${query.outcome}` : ''}${query.speed ? `&time_class=${query.speed}` : ''}${query.yours === false ? '&yours=false' : ''}${query.q ? `&q=${encodeURIComponent(query.q)}` : ''}`,
+      `/games?limit=${query.limit}&offset=${query.offset ?? 0}${query.outcome ? `&outcome=${query.outcome}` : ''}${query.speed ? `&time_class=${query.speed}` : ''}${query.yours === false ? '&yours=false' : ''}${query.analysed === undefined ? '' : `&analysed=${query.analysed}`}${query.sort ? `&sort=${query.sort}&order=${query.rising ? 'asc' : 'desc'}` : ''}${query.q ? `&q=${encodeURIComponent(query.q)}` : ''}`,
       { signal },
     ),
   game: (id: string) => requestJson<GameReview>(`/games/${encodeURIComponent(id)}`),
@@ -326,8 +350,8 @@ export const api = {
     requestJson<PuzzleSetSummary>('/training-sets', { method: 'POST', body: request }),
   lessons: async () => (await requestJson<{ lessons: LessonSummary[] }>('/lessons')).lessons,
   lesson: (id: string) => requestJson<Lesson>(`/lessons/${encodeURIComponent(id)}`),
-  postLessonProgress: (body: LessonProgressRequest) =>
-    requestJson<OkResponse>('/lesson-progress', { method: 'POST', body }),
+  postLessonProgress: (body: LessonProgressRequest, player?: string | null) =>
+    requestJson<OkResponse>('/lesson-progress', { method: 'POST', body, player }),
 };
 
 /**
@@ -341,6 +365,7 @@ export async function streamChat(
   onEvent: (event: ChatEvent) => void,
   signal?: AbortSignal,
 ): Promise<ReadChatStreamResult> {
+  dropEarly();
   let response: Awaited<ReturnType<typeof streamingFetch>>;
   try {
     response = await streamingFetch(apiUrl('/chat'), {

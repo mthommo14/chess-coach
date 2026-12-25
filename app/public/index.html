@@ -2,13 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>ChessBrain</title>
     <meta name="description" content="A chess coach you can talk to, with a board." />
-    <meta name="theme-color" content="#eaecef" />
+    <meta name="theme-color" content="#2f5546" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/commissioner.woff2" crossorigin />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
@@ -16,8 +16,10 @@
       body {
         height: 100%;
       }
-      /* These styles disable body scrolling if you are using <ScrollView> */
+      /* These styles disable body scrolling if you are using <ScrollView>. A browser's own margin would make the page higher
+        than its window, and it would slip by that much. */
       body {
+        margin: 0;
         overflow: hidden;
       }
       /* These styles make the root element full-height */
@@ -27,34 +29,78 @@
         flex: 1;
       }
     </style>
-    <!-- The right ground before the app has loaded, so a dark page does not open with a white flash. -->
+    <!-- The player's own table before the app has loaded, so that nothing flashes. The colours are --table in
+      src/features/desktop/styles/tokens.css, and served.test.ts holds them together. -->
     <style>
       html {
-        background: #eaecef;
+        background: #2f5546;
         color-scheme: light;
       }
+      html[data-table='slate'] {
+        background: #3b4e61;
+      }
+      html[data-table='oak'] {
+        background: #58493a;
+      }
+      html[data-table='paper'] {
+        background: #e6e9ea;
+      }
       html[data-theme='dark'] {
-        background: #15171b;
+        background: #15211c;
         color-scheme: dark;
+      }
+      html[data-theme='dark'][data-table='slate'] {
+        background: #181f25;
+      }
+      html[data-theme='dark'][data-table='oak'] {
+        background: #221d18;
+      }
+      html[data-theme='dark'][data-table='paper'] {
+        background: #1d1e1f;
       }
     </style>
     <script>
       (function () {
-        var theme = null;
+        var look = {};
         try {
-          theme = (JSON.parse(localStorage.getItem('chess-coach.desktop-appearance.v1')) || {}).theme;
+          look = JSON.parse(localStorage.getItem('chess-coach.desktop-appearance.v1')) || {};
         } catch (e) {}
-        var dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        if (dark) document.querySelector('meta[name="theme-color"]').content = '#15171b';
+        var dark = look.theme ? look.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        var page = document.documentElement;
+        page.dataset.theme = dark ? 'dark' : 'light';
+        page.dataset.table = look.table || 'green';
+        document.querySelector('meta[name="theme-color"]').content = getComputedStyle(page).backgroundColor;
+      })();
+    </script>
+    <!-- The first things every page asks for, asked for while the app is still on its way. src/api/early.web.ts takes the
+      answers. The names of what the browser keeps are those of src/api/player.ts and src/features/signin/session.ts. -->
+    <script>
+      (function () {
+        var player = null;
+        var holds = false;
+        try {
+          player = localStorage.getItem('chess-coach.player.v1');
+          holds = Date.parse(localStorage.getItem('chess-coach.session.v1')) > Date.now();
+        } catch (e) {}
+        if (/[?&]player=new(&|$)/.test(location.search)) player = 'new';
+        var known = player !== 'new' && (holds || document.documentElement.dataset.hosted !== 'yes');
+        var asked = {};
+        window.early = { player: player, asked: asked };
+        // By now the browser has asked for the app itself, which is what everything waits for.
+        document.addEventListener('readystatechange', function () {
+          if (document.readyState !== 'interactive') return;
+          (known ? ['/health', '/player', '/steps', '/strength'] : ['/health']).forEach(function (path) {
+            asked[path] = fetch('/api' + path, { headers: player ? { 'X-Chess-Player': player } : {}, priority: 'low' });
+            // Whoever takes it hears that it failed. Nobody has to.
+            asked[path].catch(function () {});
+          });
+        });
       })();
     </script>
   </head>
 
   <body>
-    <!-- Use static rendering with Expo Router to support running without JavaScript. -->
     <noscript>ChessBrain needs JavaScript. Turn it on in the browser's settings, and load the page again.</noscript>
-    <!-- The root element for your Expo app. -->
     <div id="root"></div>
   </body>
 </html>

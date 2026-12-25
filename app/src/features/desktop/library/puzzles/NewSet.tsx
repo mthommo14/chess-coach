@@ -3,14 +3,20 @@ import { useState } from 'react';
 
 import type { TrainingSource } from '@/api/types';
 
-import { useBrilliant, useTraining } from '../../drive/data';
+import { useBrilliant, useProgress, useStarts, useTraining } from '../../drive/data';
+import { colorName, START_FEN } from '../../store/model';
+import { positionBoard } from '../../store/play';
+import { waitingBoard } from '../../store/waiting';
+import { newId } from '../../store/workspace';
 import { THEMES } from '../../themes';
 import { Btn, Notice, Segment, Select } from '../../ui';
 import { Back } from '../Back';
-import { Page, Setting } from '../Page';
+import { Page, Setting, UnderBoard } from '../Page';
 import { useSetMaker } from '../practise';
-import { NO_END, requestOf, type Wish } from './wish';
-import { LEVELS } from './words';
+import { newestSight } from '../progress/sights';
+import { useSight, type Sight } from '../sight';
+import { firstOf, NO_END, requestOf, type Wish } from './wish';
+import { howOften, LEVELS } from './words';
 
 const SOURCES: readonly { readonly value: TrainingSource; readonly label: string }[] = [
   { value: 'mix', label: 'Both' },
@@ -25,6 +31,29 @@ const keep = (wish: Wish) => {
   last = wish;
 };
 
+/**
+ * What lies on the board beside it: the puzzle the set begins with, where a kind of mistake last happened, or the pieces at
+ * rest where only the server knows what comes.
+ */
+function useFirst(wish: Wish) {
+  const starts = useStarts(wish.level === '' ? null : wish.level);
+  const report = useProgress().data;
+  const puzzle = starts.data && firstOf(wish, starts.data);
+  const mistake = report?.mistakes.find(({ pattern }) => wish.about === `pattern:${pattern}`);
+  const request = requestOf(wish, puzzle);
+  const known = starts.data || starts.error;
+  const sight: Sight | undefined = puzzle
+    ? { id: JSON.stringify(request), boards: () => [waitingBoard(newId(), 'New puzzles', puzzle, request)] }
+    : (mistake && newestSight(mistake)) || (known ? { id: 'none', boards: () => [positionBoard(newId(), START_FEN)] } : undefined);
+  const { shown } = useSight('puzzles', sight);
+  const [title, about] = puzzle
+    ? [`${colorName(puzzle.orientation)} to move`, 'The set begins with this one.']
+    : mistake?.newest
+      ? [mistake.title, `${mistake.meaning} ${howOften(mistake)}.`]
+      : ['The puzzles come here', wish.count === NO_END ? 'One after another, for as long as you like.' : 'The first one, as soon as the set is made.'];
+  return { puzzle: puzzle ?? null, under: sight && shown === sight.id ? <UnderBoard title={title}>{about}</UnderBoard> : null };
+}
+
 export function NewSet() {
   const [wish, setWish] = useState(last);
   const patterns = useTraining().data?.patterns ?? [];
@@ -38,9 +67,11 @@ export function NewSet() {
   // A kind of mistake has only so many puzzles, so a practice without an end is not about one.
   const ends = wish.about.startsWith('pattern:');
   const count = ends && wish.count === NO_END ? 10 : wish.count;
-  const create = (asked: Wish) => void make('new', requestOf(asked));
+  const first = useFirst({ ...wish, count });
+  const create = (asked: Wish) => void make('new', requestOf(asked, asked.about === wish.about && asked.level === wish.level ? first.puzzle : null));
   return (
     <>
+      {first.under}
       <Back view="puzzles">Puzzles</Back>
       <Page lead="Make a set">
         <div className="wish">

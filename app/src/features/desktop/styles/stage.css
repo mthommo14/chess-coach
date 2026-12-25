@@ -1,5 +1,5 @@
-/* The board and all that stands around it. Colours, sizes and times are those of tokens.css; what belongs to the board
-   alone has its number here. Every square and piece is placed by a transform in whole pixels. */
+/* The board with its front edge, and what is drawn on it. Colours, sizes and times are those of tokens.css; what belongs to
+   the board alone has its number here. Every square and piece is placed by a transform in whole pixels. */
 
 /* ---------- the board ---------- */
 
@@ -12,23 +12,42 @@
   isolation: isolate;
   flex: none;
   border-radius: var(--r-board);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 16%),
-    0 14px 32px -16px color-mix(in oklab, var(--mark) 55%, transparent);
+  box-shadow: var(--shadow-board);
   /* A badge and a warning are the same deep colours in both themes, because the board hardly changes. */
   --deep-brilliant: #02717a;
   --deep-good: #27713d;
+  --deep-book: #5a5a5a;
   --deep-inaccuracy: #88640d;
   --deep-mistake: #a7520e;
   --deep-blunder: #b63039;
   /* What the player draws is of no thread, so it is told from the coach's by its colour as well as by its shape. */
   --drawn: #e88a00;
+  /* How long until the piece that has just been played stands on its square: what follows from the move waits for it. */
+  --glide: 0ms;
+  --mark-at: max(var(--mark-wait), var(--glide));
+  --arrow-at: var(--glide);
+}
+.board-wrap[data-way='press'] {
+  --glide: var(--slide-press);
+}
+.board-wrap[data-way='step'] {
+  --glide: var(--slide-step);
+}
+.board-wrap[data-way='shown'] {
+  --glide: var(--slide-shown);
+}
+.board-wrap[data-leaf] {
+  --glide: 0ms;
+}
+/* A mistake is seen first, and then what punishes it. */
+.board-wrap.marked {
+  --arrow-at: calc(var(--mark-at) + var(--arrow-wait));
 }
 .desk {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: var(--r-board);
+  border-radius: inherit;
   background: conic-gradient(var(--sq-dark) 90deg, var(--sq-light) 0 180deg, var(--sq-dark) 0 270deg, var(--sq-light) 0) 0 0 / 25% 25%;
   touch-action: none;
   user-select: none;
@@ -62,13 +81,14 @@
 .sq.held {
   background: var(--last-dark);
 }
-/* A move that waits for its turn: the same hue, and hatched, so it is not taken for one that was played. */
+/* A move that waits for its turn: another hue than one that was played, and an edge. */
 .sq.lined {
-  background: repeating-linear-gradient(135deg, var(--last-dark) 0 3px, var(--last-light) 3px 7px);
+  background: color-mix(in srgb, var(--look) 40%, transparent);
+  box-shadow: inset 0 0 0 3px var(--look);
 }
 .sq.point {
   box-shadow:
-    inset 0 0 0 4px var(--mark),
+    inset 0 0 0 4px var(--look),
     inset 0 0 0 5.5px rgb(255 255 255 / 75%);
 }
 .sq.check {
@@ -76,28 +96,46 @@
   box-shadow:
     inset 0 0 0 4px var(--deep-blunder),
     inset 0 0 0 5.5px rgb(255 255 255 / 75%);
+  animation: stage-in 60ms linear var(--glide) backwards;
 }
-.desk .rank,
-.desk .file {
-  position: absolute;
-  font: 600 11px/1 var(--font);
-  pointer-events: none;
+/* The puzzle is solved: an edge runs once round the square, and is gone. */
+.sq.won {
+  box-shadow:
+    inset 0 0 0 5px var(--deep-good),
+    inset 0 0 0 7px rgb(255 255 255 / 85%);
+  opacity: 0;
+  animation:
+    stage-round var(--round) linear var(--mark-at) backwards,
+    stage-gone calc(var(--round) + var(--back)) linear var(--mark-at);
 }
-.desk .rank {
-  left: 4px;
-  margin-top: 4px;
+@keyframes stage-round {
+  from {
+    clip-path: polygon(50% 50%, 50% 0, 50% 0, 50% 0, 50% 0, 50% 0, 50% 0);
+  }
+  12.5% {
+    clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 0, 100% 0, 100% 0, 100% 0);
+  }
+  37.5% {
+    clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 100%, 100% 100%, 100% 100%, 100% 100%);
+  }
+  62.5% {
+    clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 100%, 0 100%, 0 100%, 0 100%);
+  }
+  87.5% {
+    clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 100%, 0 100%, 0 0, 0 0);
+  }
+  to {
+    clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 0);
+  }
 }
-.desk .file {
-  bottom: 4px;
-  width: 12.5%;
-  padding-right: 4px;
-  text-align: right;
-}
-.desk b.on-l {
-  color: color-mix(in oklab, var(--mark) 85%, #000);
-}
-.desk b.on-d {
-  color: var(--on-sq-dark);
+@keyframes stage-gone {
+  from,
+  62% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 /* ---------- pieces ---------- */
@@ -111,7 +149,15 @@
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 22%));
 }
 .pc {
-  transition: transform var(--move) var(--out);
+  transition: transform var(--glide) var(--out);
+}
+/* Where somebody else's piece comes from has to be seen, so it starts gently. */
+[data-way='shown'] .pc {
+  transition-timing-function: var(--steady);
+}
+/* The rook of somebody who castled by dragging the king. */
+[data-way='drag'] .pc {
+  transition-duration: var(--slide-press);
 }
 .desk.still .pc,
 .pc.put {
@@ -121,7 +167,8 @@
   z-index: 1;
 }
 .pc.taken {
-  animation: stage-out 90ms linear 50ms forwards;
+  /* Gone as the other one arrives. */
+  animation: stage-out var(--settle) linear calc(var(--glide) - var(--settle)) forwards;
 }
 .pc.lifted {
   opacity: 0.3;
@@ -143,10 +190,17 @@
 }
 .ghost img {
   transform: scale(1.08);
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 28%));
+  animation: stage-lift var(--settle) var(--out);
 }
 /* A fingertip hides a square, so the piece is held above it and larger; the ring says which square it is over. */
 .ghost.finger img {
   transform: translateY(-52%) scale(1.7);
+}
+@keyframes stage-lift {
+  from {
+    transform: none;
+  }
 }
 @keyframes stage-out {
   to {
@@ -212,40 +266,55 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* The colour is what it means, on every board: green is better, red is a threat, blue says look here. */
 .arrow {
-  opacity: 0.92;
+  color: var(--look);
+  animation: stage-grow var(--grow) var(--out) var(--arrow-at) backwards;
+}
+.arrow.good {
+  color: var(--better);
+}
+.arrow.bad {
+  color: var(--threat);
+}
+.arrow.at-once {
   animation: stage-in var(--quick) linear;
+}
+@keyframes stage-grow {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  40% {
+    opacity: 1;
+  }
 }
 .arrow .case {
   stroke: #fff;
-  stroke-width: 0.2;
-  stroke-opacity: 0.6;
+  stroke-width: 0.17;
+  stroke-opacity: 0.85;
 }
-.arrow .case.tip {
-  stroke-width: 0.05;
+.arrow .case.arrow-tip {
+  stroke-width: 0.06;
 }
 .arrow .shaft {
-  stroke: var(--mark);
-  stroke-width: 0.15;
+  stroke: currentColor;
+  stroke-width: 0.11;
 }
 .arrow .head {
-  fill: var(--mark);
+  fill: currentColor;
 }
-.arrow.warns .shaft {
-  stroke: var(--deep-blunder);
-  stroke-dasharray: 0.2 0.24;
-}
-.arrow.warns .head {
-  fill: var(--deep-blunder);
+.arrow.bad .shaft {
+  stroke-dasharray: 0.16 0.2;
 }
 .stroke {
   color: var(--drawn);
 }
 .stroke.good {
-  color: var(--deep-good);
+  color: var(--better);
 }
 .stroke.bad {
-  color: var(--deep-blunder);
+  color: var(--threat);
 }
 .stroke :is(path, circle) {
   stroke: currentColor;
@@ -274,7 +343,20 @@
   aspect-ratio: 1;
   border-radius: 50%;
   box-shadow: 0 0 0 2px #fff;
-  animation: stage-in var(--quick) linear 90ms backwards;
+  animation: stage-pop var(--pop-time) var(--pop) var(--mark-at) backwards;
+}
+@keyframes stage-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+/* It goes when its piece goes back. */
+.missed {
+  animation: stage-out var(--back) linear calc(var(--slide-press) + var(--stands)) forwards;
+}
+.missed .badge {
+  animation-delay: var(--mark-wait);
 }
 .badge.brilliant {
   background: var(--deep-brilliant);
@@ -283,7 +365,7 @@
   background: var(--deep-good);
 }
 .badge.book {
-  background: #5a5a5a;
+  background: var(--deep-book);
 }
 .badge.inaccuracy {
   background: var(--deep-inaccuracy);
@@ -291,7 +373,7 @@
 .badge.mistake {
   background: var(--deep-mistake);
 }
-.badge.blunder {
+.badge:is(.blunder, .not-it) {
   background: var(--deep-blunder);
 }
 .badge svg {
@@ -312,13 +394,17 @@
 }
 
 /* ---------- who has the pieces ----------
-   By shape: nothing for the player, four corners for both, a whole frame for the coach. */
+   By shape: nothing for the player, four corners for both, a whole frame for the coach. It goes round the front edge too,
+   where the board has one. */
 
+.board-wrap {
+  --edge: 0px;
+}
 .board-wrap.coach::before {
   content: '';
   position: absolute;
-  inset: -4px;
-  border: 3px solid var(--accent);
+  inset: -4px -4px calc(-4px - var(--edge));
+  border: 3px solid var(--look);
   border-radius: 14px;
   pointer-events: none;
 }
@@ -326,7 +412,7 @@
   position: absolute;
   width: 28px;
   height: 28px;
-  border: 3px solid var(--accent);
+  border: 3px solid var(--look);
   pointer-events: none;
 }
 .corner.a {
@@ -345,17 +431,21 @@
 }
 .corner.c {
   left: -4px;
-  bottom: -4px;
+  bottom: calc(-4px - var(--edge));
   border-right: 0;
   border-top: 0;
   border-bottom-left-radius: 14px;
 }
 .corner.d {
   right: -4px;
-  bottom: -4px;
+  bottom: calc(-4px - var(--edge));
   border-left: 0;
   border-top: 0;
   border-bottom-right-radius: 14px;
+}
+/* On the table the line has to be seen on the colour of the table, not of a sheet. */
+.stage :is(.board-wrap.coach::before, .corner) {
+  border-color: var(--lamp);
 }
 
 /* ---------- what a pawn becomes ---------- */
@@ -373,8 +463,8 @@
   width: var(--cell);
   overflow: hidden;
   border-radius: 8px;
-  background: var(--raised);
-  box-shadow: var(--float);
+  background: var(--sheet);
+  box-shadow: var(--shadow-held);
   animation: stage-in var(--quick) linear;
 }
 .promotion > div.up {
@@ -392,10 +482,10 @@
   cursor: pointer;
 }
 .promotion button:is(:hover, :focus-visible) {
-  background: var(--tint);
+  background: var(--pen-2);
 }
 .promotion button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--pen);
   outline-offset: -3px;
   border-radius: 8px;
 }
@@ -428,559 +518,231 @@
   box-shadow: inset 0 0 0 5px #fff;
 }
 
-@media (max-width: 900px) {
-  .desk .rank,
-  .desk .file {
-    font-size: 9px;
-  }
-  .desk .rank {
-    left: 2px;
-    margin-top: 2px;
-  }
-  .desk .file {
-    bottom: 2px;
-    padding-right: 2px;
-  }
-}
-
-/* ---------- the rows around the board ----------
-   --b is the side of the board, a multiple of 8, and every row starts 18 in, level with its edge. */
+/* ---------- the board on the table ----------
+   One thing with its front edge: they have one shadow, and go everywhere together. */
 
 .stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
+  border-radius: var(--r-board);
+  box-shadow: var(--shadow-board);
 }
 .stage:focus {
   outline: none;
 }
-.stage > * {
-  flex: none;
-  width: calc(var(--b) + 18px);
+.stage > .still,
+.on-stage {
+  display: contents;
 }
-.above {
-  display: flex;
+.stage .board-wrap {
+  --edge: 18px;
+  border-radius: var(--r-board) var(--r-board) 0 0;
+  box-shadow: none;
+}
+.edge {
+  position: relative;
+  height: 18px;
+  overflow: hidden;
+  border-radius: 0 0 var(--r-board) var(--r-board);
+  background: var(--lip);
+  color: var(--on-lip);
+}
+.edge:focus-visible {
+  outline-color: var(--lamp);
+}
+.files {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  font: var(--t-tiny);
+  line-height: 18px;
+  text-align: center;
+  transition: transform var(--quick) var(--out);
+}
+/* The letters make room for what is laid into the edge over them. */
+.weighed > .files {
+  transform: translateY(2px);
+}
+.weigh {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: var(--black-side);
+}
+.edge:not(.weighed) > .weigh {
+  display: none;
+}
+.weigh > i {
+  position: absolute;
+  inset: 0;
+  background: var(--white-side);
+  transform-origin: left;
+  transition: transform var(--bar) var(--steady);
+}
+.weigh::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 1px);
+  background: var(--threat);
+}
+
+/* The numbers stand beside the board, on the table. */
+.ranks {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: 18px;
+  display: grid;
+  grid-template-rows: repeat(8, 1fr);
   align-items: center;
-  gap: 12px;
-  height: 32px;
-  padding: 0 2px 0 18px;
-  color: var(--ink-3);
+  width: 20px;
+  color: var(--on-table-2);
   font: var(--t-small);
-  white-space: nowrap;
-}
-/* A way on beside the words: no higher than the lowest this line gets, and in its letters. */
-.above .btn {
-  height: 22px;
-  padding: 0 8px;
-  font: inherit;
-}
-/* Kept free while there are none, so that the board stays where it is. */
-.lines {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  height: var(--lines);
-  overflow: hidden;
-  padding: 0 2px 0 18px;
-  color: var(--ink-3);
-  font: var(--t-small);
-}
-.lines p {
-  display: flex;
-  flex-wrap: wrap;
-  height: 20px;
-  margin: 0;
-  overflow: hidden;
-  line-height: 20px;
-}
-.lines b {
-  min-width: 48px;
-  margin-right: 6px;
-  color: var(--ink);
   font-weight: 600;
+  text-align: center;
 }
-.who {
+/* On a page they stand on that. */
+.app[data-page] .ranks {
+  color: var(--ink-3);
+}
+/* In a hand there is no room for that, and they stand in the squares. */
+.app:is([data-hold='phone'], [data-hold='side']) .ranks {
+  z-index: 1;
+  right: auto;
+  left: 3px;
+  align-items: start;
+  width: auto;
+  padding-top: 2px;
+  color: #000;
+  font: var(--t-tiny);
+  line-height: 12px;
+  pointer-events: none;
+}
+.app:is([data-hold='phone'], [data-hold='side']) .ranks > i:nth-child(odd) {
+  color: color-mix(in oklab, var(--mark) 85%, #000);
+}
+.app[data-hold='phone'][data-page] .ranks {
+  display: none;
+}
+
+/* The board is small over the sheet of a phone, and a press on it brings it back. */
+.lower {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  border-radius: inherit;
+}
+.stage:has(> .lower) .ranks {
+  display: none;
+}
+
+/* ---------- the two sides ----------
+   On the scoresheet, and over and under the board where that is put away. */
+
+.side-line {
   display: flex;
-  flex: 0 1 auto;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  color: var(--ink);
+  height: 34px;
   font: var(--t-ui);
 }
-/* As many whole moves as fit: the rest goes to a second line that nobody sees. */
-.engine {
+.side-line > b {
+  flex: 0 1 auto;
+  font-weight: 640;
+}
+.side-line > .clock {
+  order: 1;
+  margin-left: auto;
+}
+.taken {
   display: flex;
-  flex: 1 1 0;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  min-width: min-content;
+  flex: none;
   height: 18px;
-  overflow: hidden;
 }
-.engine.fact {
-  display: block;
-  min-width: 0;
-  text-align: right;
-  text-overflow: ellipsis;
+.taken > img {
+  width: 18px;
+  height: 18px;
+  margin-left: -7px;
 }
-.engine.place {
-  display: none;
-}
-.engine b {
-  margin-right: 2px;
-  color: var(--ink);
-  font-weight: 600;
-}
-.engine .depth {
-  padding: 0 4px;
-}
-:is(.engine, .lines) .next {
-  padding: 0 3px;
-}
-:is(.engine, .lines) .num {
-  margin: 0 4px 0 3px;
-}
-.play {
-  display: flex;
-  gap: 10px;
-  height: var(--b);
-  margin: 4px 0 8px;
-}
-.eval {
-  position: relative;
-  flex: none;
-  width: 8px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: #fcfbf8;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 14%);
-}
-.eval i {
-  position: absolute;
-  inset: 0;
-  background: #3b3941;
-  transform: scaleY(var(--black));
-  transform-origin: top;
-  transition: transform var(--slide) var(--out);
-}
-.eval.flip i {
-  transform-origin: bottom;
-}
-.eval.none {
-  visibility: hidden;
-}
-.track {
-  padding-left: 18px;
-}
-
-/* ---------- what it is about ---------- */
-
-.slot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 40px;
-}
-.slot .count {
-  color: var(--ink-3);
-  font: var(--t-small);
-}
-.chapters {
-  display: flex;
-  gap: 6px;
-  width: 100%;
-}
-.chapters button {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ink-3);
-  font: var(--t-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.chapters button:hover {
-  color: var(--ink-2);
-}
-.chapters button.on {
-  color: var(--ink);
-}
-.chapters button:focus-visible {
-  border-radius: 4px;
-  outline-offset: -2px;
-}
-.chapters i {
-  display: block;
-  height: 4px;
-  margin-bottom: 6px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--line);
-}
-.chapters u {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  transform-origin: left;
-  transition: transform var(--slide) var(--out);
-}
-.pips {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.pip {
-  width: 26px;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--line);
-}
-.pips.many .pip {
-  width: 10px;
-}
-.pip.yes {
-  background: var(--good);
-}
-.pip.no {
-  background: linear-gradient(var(--mistake), var(--mistake)) center / 100% 2px no-repeat;
-}
-.pip.on {
-  margin: 0 4px;
-  box-shadow:
-    0 0 0 2px var(--room),
-    0 0 0 4px var(--accent);
-}
-.slot .graph {
-  position: relative;
-  width: 100%;
-  height: 36px;
-  margin: 0;
-  border-radius: 6px;
-  background: var(--press);
-  cursor: pointer;
-  touch-action: pan-y;
-}
-.graph svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 6px;
-}
-.graph-w {
-  fill: #fcfbf8;
-}
-.graph-b {
-  fill: #3b3941;
-}
-/* As wide as the graph, so that its own percent is the graph's. The line is at its left edge. */
-.graph .here {
-  position: absolute;
-  inset: -3px 0;
-  pointer-events: none;
-}
-.graph .here::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -1px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--accent);
-}
-.graph .moment {
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  margin: -6px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: var(--g);
-}
-
-/* ---------- the moves on one line ---------- */
-
-.line {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 32px;
-  overflow: hidden;
-  color: var(--ink-3);
-  font: var(--t-ui);
-  white-space: nowrap;
-}
-.line:is([data-before], [data-after]) {
-  --cut: 0px;
-  --rest: 0px;
-  mask-image: linear-gradient(90deg, transparent, #000 var(--cut), #000 calc(100% - var(--rest)), transparent);
-}
-.line[data-before] {
-  --cut: 20px;
-}
-.line[data-after] {
-  --rest: 20px;
-}
-/* The parts of a lesson are written right over it. */
-.slot:has(.chapters) + .line > .clip {
-  visibility: hidden;
-}
-/* Room after the last move, so that it stands where every other one does. */
-.line:has(.ply)::after {
-  content: '';
-  flex: none;
-  width: 28%;
-}
-.line .num {
-  flex: none;
-  margin: 0 3px 0 7px;
-  color: var(--ink-3);
-  font: var(--t-small);
-}
-.line .num:first-child {
+.taken > img:is(:first-child, .next-kind) {
   margin-left: 0;
 }
-:is(.line, .moves) .ply {
-  flex: none;
-  padding: 3px 6px;
-  border-radius: 6px;
-  color: var(--ink);
+/* By night a black piece on what it lies on has no edge of its own that can be seen at this size. */
+[data-theme='dark'] .taken > img {
+  filter: drop-shadow(0 0 0.6px currentcolor) drop-shadow(0 0 0.4px currentcolor);
 }
-:is(.line, .moves) .ply:hover {
-  background: var(--press);
-}
-:is(.line, .moves) .ply.later {
+.ahead {
   color: var(--ink-3);
+  font: var(--t-small);
 }
-:is(.line, .moves) .ply em {
-  margin-left: 2px;
-  color: var(--g);
-  font-weight: 700;
-}
-:is(.line, .moves) .ply.on {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-:is(.line, .moves) .ply.on em {
-  color: inherit;
-}
-:is(.line, .moves) .ply:focus-visible {
-  outline-offset: -2px;
-}
-:is(.line, .moves) .ply.on:focus-visible {
-  outline-color: var(--on-accent);
-  outline-offset: -4px;
-}
-
-/* ---------- the controls ---------- */
-
-.drive {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 44px;
-  margin-left: -8px;
-}
-.drive .btn {
-  margin-left: 8px;
-}
-.drive .btn[aria-disabled='true'] {
-  opacity: 0.4;
-}
-.drive .pencil {
+/* The name has its room: on the narrowest sheet the step of Stockfish was cut by a gap before nothing. */
+.ahead:empty {
   display: none;
 }
-
-@media (max-height: 779px) {
-  .above {
-    height: 28px;
-  }
-  .play {
-    margin-bottom: 4px;
-  }
-  .slot {
-    height: 32px;
-  }
-  .line {
-    height: 28px;
-  }
-  .drive {
-    height: 40px;
-  }
+.stage .side-line {
+  position: absolute;
+  right: 0;
+  left: 0;
+  padding: 0 4px;
+  color: var(--on-table);
 }
-
-/* ---------- the phone ---------- */
-
-@media (max-width: 900px) {
-  .stage > * {
-    width: var(--b);
-  }
-  /* As wide as the board, but where a low screen makes that small they have the width of a phone, like the buttons. */
-  .above,
-  .stage .line {
-    width: max(var(--b), min(100vw, 390px) - 28px);
-  }
-  .stage .line {
-    margin-left: min(0px, (var(--b) - min(100vw, 390px) + 28px) / 2);
-  }
-  .above {
-    height: 28px;
-    padding: 0 2px;
-  }
-  .lines {
-    padding: 0 2px;
-  }
-  .engine .next,
-  .place + .fact {
-    display: none;
-  }
-  .engine.place {
-    display: block;
-  }
-  .play {
-    flex-direction: column;
-    gap: 4px;
-    height: auto;
-    margin: 0;
-  }
-  .eval {
-    width: 100%;
-    height: 4px;
-  }
-  .eval i,
-  .eval.flip i {
-    transform: scaleX(var(--black));
-    transform-origin: right;
-  }
-  .track {
-    padding: 0;
-  }
-  .stage .slot,
-  .drive .far,
-  .drive kbd {
-    display: none;
-  }
-  .slot:has(.chapters) + .line > .clip {
-    visibility: visible;
-  }
-  .line {
-    height: 34px;
-  }
-  /* The words are enough, and three buttons beside the pencil have to fit. */
-  .drive .btn > .icon:first-child {
-    display: none;
-  }
-  .drive {
-    height: 44px;
-    margin: 4px min(-3px, (var(--b) - min(100vw, 390px)) / 2) 0;
-  }
+.stage .side-line .ahead {
+  color: var(--on-table-2);
 }
-@media (max-width: 900px) and (max-height: 640px) {
-  .stage .line {
-    display: none;
-  }
-  /* Whose move it is, what is asked and that a move was wrong stand nowhere else. */
-  .above {
-    height: 22px;
-  }
-  .play {
-    margin-top: 2px;
-  }
+.stage .side-line:has(~ .board-wrap) {
+  bottom: 100%;
 }
-/* On its side the board has the whole height, and the header has the steps. */
-@media (max-width: 900px) and (max-height: 480px) and (orientation: landscape) {
-  .stage {
-    justify-content: center;
-  }
-  /* The board leaves no room over it, so it begins the sheet, in the place of the handle. */
-  .above {
-    position: absolute;
-    z-index: 1;
-    top: 54px;
-    right: 24px;
-    left: calc(var(--b) + 36px);
-    width: auto;
-  }
-  .stage .lines {
-    position: absolute;
-    z-index: 1;
-    top: 80px;
-    right: 24px;
-    left: calc(var(--b) + 36px);
-    width: auto;
-  }
-  .app:has(.above) > .sheet::before {
-    height: calc(32px + var(--lines, 0px));
-    margin-top: 0;
-    background: none;
-  }
-  .stage .track {
-    display: none;
-  }
-  .phonebar .drive {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-  }
-  .phonebar .drive .btn {
-    margin-left: 4px;
-    padding: 0 10px;
-  }
-  .phonebar:has(.drive) .which {
-    display: none;
-  }
+.stage .board-wrap ~ .side-line {
+  top: 100%;
 }
-/* A finger has no right button, so there is a pencil where there is room for it. */
-@media (pointer: coarse) and (min-width: 375px) {
-  .drive .pencil {
-    display: grid;
-  }
+/* In a column beside it, each at its own end of the board, with what it has taken under its name. */
+.on-stage:is([data-names='l'], [data-names='r']) > .side-line {
+  right: calc(100% + 28px);
+  bottom: auto;
+  left: auto;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 2px 8px;
+  width: 152px;
+  height: 50px;
+  padding: 0;
 }
-/* On a smaller phone it is in the menu of "+", and here for as long as it draws, to be put away. */
-@media (pointer: coarse) {
-  .drive .pencil[aria-pressed='true'] {
-    display: grid;
-  }
+.on-stage[data-names='r'] > .side-line {
+  right: auto;
+  left: calc(100% + 20px);
 }
-/* Beside the long button that leads back there is room for one of the two, and a pencil in use has to be put away again. */
-@media (max-width: 429px), (max-height: 480px) and (orientation: landscape) {
-  .drive:has(.grow ~ .ink) .pencil:not([aria-pressed='true']),
-  .drive:has(.grow ~ .ink):has(.pencil[aria-pressed='true']) .turn {
-    display: none;
-  }
+.on-stage:is([data-names='l'], [data-names='r']) > .side-line:has(~ .board-wrap) {
+  top: 0;
 }
-@media (max-width: 359px) {
-  .drive .turn {
-    display: none;
-  }
+.on-stage:is([data-names='l'], [data-names='r']) > .board-wrap ~ .side-line {
+  top: auto;
+  bottom: 18px;
 }
-/* A shorter phone on its side has no room for them beside the menu, so they stand under it. */
-@media (max-width: 843px) and (max-height: 480px) and (orientation: landscape) {
-  .phonebar:has(.drive) {
-    flex-wrap: wrap;
-    height: auto;
+.on-stage:is([data-names='l'], [data-names='r']) > .side-line {
+  & > b {
+    flex: 1 1 0;
   }
-  .phonebar:has(.drive) .which {
-    display: flex;
-  }
-  .phonebar .drive {
+  & > .ahead {
     order: 1;
-    flex: 1 0 100%;
   }
-  .app:has(.phonebar .drive) .above {
-    top: 94px;
+  & > .taken {
+    flex-basis: 100%;
+    order: 2;
+    padding-left: 19px;
   }
-  .app:has(.phonebar .drive) .lines {
-    top: 120px;
-  }
-  .phonebar .drive .ib {
-    width: 40px;
-  }
-  .phonebar .drive .pencil:not([aria-pressed='true']),
-  .phonebar .drive:has(.grow ~ .ink) .turn {
-    display: none;
-  }
+}
+/* As high as `PHONE.name` in geometry.ts. */
+.app[data-hold='phone'] .stage .side-line {
+  height: 30px;
+  padding: 0 8px;
+  transition: opacity var(--quick);
+}
+/* They are not there when the board is small, and go as soon as it is on its way. */
+[data-pulls='sheet'] .stage .side-line {
+  opacity: 0;
+}
+/* While a hand pulls the board is only stretched. To draw it for every size on the way took longer than a frame, and it is
+   drawn for its new size when the hand lets go. */
+[data-pulls] .stage {
+  will-change: transform;
 }

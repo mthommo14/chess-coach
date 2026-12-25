@@ -47,7 +47,7 @@ test('what the newest words ask is their last sentence', () => {
 test('trouble is said with what to do about it', () => {
   const error = (kind: Parameters<typeof troubleText>[0]['kind']) => ({ kind, message: 'From the server.', retryOf: 'u' });
   expect(troubleText(error('failed'), false, false, true)).toBe('From the server.');
-  expect(troubleText(error('unreachable'), true, false, true)).toBe('ChessBrain is not running. Start it again and this page carries on.');
+  expect(troubleText(error('unreachable'), true, false, true)).toBe('I cannot reach ChessBrain. Start it again on its computer, and this page carries on.');
   // A question can wait there since before the page was loaded again, and the server is long back.
   expect(troubleText(error('unreachable'), false, false, true)).toBe('Your question did not get through.');
   expect(troubleText(error('unreachable'), true, true, false)).toBe('You are offline. The board and Stockfish still work.');
@@ -58,10 +58,10 @@ test('what stands in the way of an answer is said before the question, one thing
   const local = { hosted: false, online: true, said: null } as const;
   expect(serverText(here, local)).toBeNull();
   expect(serverText({ ...here, coach: 'unknown' }, local)).toBeNull();
-  expect(serverText({ ...here, away: true, newer: true }, local)?.text).toBe('ChessBrain is not running. Start it again and this page carries on.');
+  expect(serverText({ ...here, away: true, newer: true }, local)?.text).toBe('I cannot reach ChessBrain. Start it again on its computer, and this page carries on.');
   expect(serverText({ ...here, away: true }, { ...local, online: false })?.text).toBe('You are offline. The board and Stockfish still work.');
   expect(serverText({ ...here, newer: true }, local)).toEqual({ text: 'ChessBrain was updated.', reload: true });
-  expect(serverText({ ...here, coach: 'unavailable' }, local)?.text).toMatch(/not signed in on this computer. Open a terminal/);
+  expect(serverText({ ...here, coach: 'unavailable' }, local)?.text).toMatch(/not signed in. On the computer that ChessBrain runs on, open a terminal/);
   expect(serverText({ ...here, coach: 'unavailable' }, { ...local, hosted: true })?.text).not.toMatch(/terminal/);
 });
 

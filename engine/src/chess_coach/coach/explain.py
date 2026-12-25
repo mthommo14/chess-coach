@@ -37,9 +37,9 @@ BEST = "best"  # in the place of a move: the one that Stockfish would play
 
 
 class _Searches:
-    """What Stockfish found, by position and depth. Kept, because a second search can differ by a few points and the
-    player sees both. For the same reason whoever asks for a search that is still going on waits for that one: the board
-    is described while its line is worked out, and both look at the same positions."""
+    """What Stockfish found, by position and depth. Kept, because a second search that its time cuts short can
+    differ by a few points and the player sees both. For the same reason whoever asks for a search that is still going
+    on waits for that one: the board is described while its line is worked out, and both look at the same positions."""
 
     def __init__(self, most: int) -> None:
         self._most = most
@@ -519,7 +519,7 @@ def _caption(san: str, label: str, why: str | None) -> str:
     verdict = {"Best": "the best move", "Excellent": "a good move", "Good": "a good move"}.get(
         label, f"{'an' if label == 'Inaccuracy' else 'a'} {label.lower()}"
     )
-    caption = f"{san} is {verdict}. {why or 'This is what comes next.'}"
+    caption = f"{san} is {verdict}. {facts.sentence(why) if why else 'This is what comes next.'}"
     return caption if len(caption) <= practice.MAX_CAPTION else f"{san} is {verdict}. This is what comes next."
 
 

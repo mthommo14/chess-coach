@@ -4,19 +4,21 @@ import { Fragment, useEffect, useId, useImperativeHandle, useRef, useState, type
 import { useServer } from '@/api/server';
 
 import { Icon, type IconName } from './Icon';
-import { Mini } from './Mini';
+import { SmallBoard } from './Mini';
 import { layOver } from './over';
 import type { ThreadColor } from './threads';
 
 export { Sign } from './Brand';
-export { Mini } from './Mini';
+export { Mini, SmallBoard } from './Mini';
 export { Figurine, Notation, San } from './San';
 
 // ---------- buttons ----------
 
 type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & {
-  /** `ink` is the one thing to do here, one on a screen. `quiet` is beside the board. `bare` is the second choice. */
-  readonly look?: 'ink' | 'quiet' | 'bare';
+  /** `ink` is the one thing to do here, one on a sheet. `quiet` stands beside it, `bare` is the way out, and `pen` is something to say or to open. */
+  readonly look?: 'ink' | 'quiet' | 'bare' | 'pen';
+  /** As high as an icon's button, where it stands beside one or in a line. */
+  readonly low?: boolean;
   readonly icon?: IconName;
   /** It keeps its width and shows three dots. */
   readonly busy?: boolean;
@@ -25,9 +27,9 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & {
   readonly ref?: Ref<HTMLButtonElement>;
 };
 
-export function Btn({ look = 'bare', icon, busy = false, hotkey, className = '', children, disabled, ...rest }: ButtonProps) {
+export function Btn({ look = 'bare', low = false, icon, busy = false, hotkey, className = '', children, disabled, ...rest }: ButtonProps) {
   return (
-    <button type="button" className={`btn ${look} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+    <button type="button" className={`btn ${look}${low ? ' low' : ''} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
       {busy && !icon ? <Dots /> : null}
       {icon ? busy ? <span className="in-place"><Dots /></span> : <Icon name={icon} /> : null}
       <span>{children}</span>
@@ -76,6 +78,18 @@ export function IconBtn(props: {
     </button>
   );
 }
+
+/** What a press does. One that opens a menu names it in `opens`: the browser opens it, and a second press closes it. */
+export interface Press {
+  readonly opens?: string;
+  readonly run: (at: Element) => void;
+}
+
+export const pressed = ({ opens, run }: Press) => ({
+  popoverTarget: opens,
+  'aria-haspopup': opens ? ('menu' as const) : undefined,
+  onClick: (event: { readonly currentTarget: Element }) => run(event.currentTarget),
+});
 
 // ---------- the keyboard in a list ----------
 
@@ -164,6 +178,11 @@ export function Segment<T extends string | number>(props: {
   );
 }
 
+/** On or off. What it switches stands beside it, and `label` says it to a screen reader. */
+export const Toggle = ({ label, on, onChange, disabled }: { readonly label: string; readonly on: boolean; readonly onChange: (on: boolean) => void; readonly disabled?: boolean }) => (
+  <button type="button" className="toggle" role="switch" aria-label={label} aria-checked={on} disabled={disabled} onClick={() => onChange(!on)} />
+);
+
 /** A line to type in, in a box of its own, with its button inside at the right. */
 export function Field({ label, bare = false, hint, problem, action, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
   readonly label: string;
@@ -234,7 +253,7 @@ interface MenuProps {
 type Spot = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 
 /** A short list over the page. The browser closes it on Escape, Back or a press outside, and puts the focus back. Tab goes on from there. */
-function MenuList({ title, items, bare = false, start = false, id, spot, listRef, onOpen }: MenuProps & {
+export function MenuList({ title, items, bare = false, start = false, id, spot, listRef, onOpen }: MenuProps & {
   readonly id: string;
   /** What it stands beside. */
   readonly spot: () => Spot;
@@ -246,9 +265,12 @@ function MenuList({ title, items, bare = false, start = false, id, spot, listRef
   useEffect(() => () => lift.current?.(), []);
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Tab') return listRef.current!.hidePopover();
+    // Held down, the press that has opened it would choose the first line.
+    if (event.repeat && event.key === 'Enter') return event.preventDefault();
     const rows = [...listRef.current!.querySelectorAll('button')];
     const at = rows.indexOf(document.activeElement as HTMLButtonElement);
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[event.key];
+    // With no line chosen yet, up is to the last one.
+    const to = { ArrowDown: at + 1, ArrowUp: Math.max(at, 0) - 1, Home: 0, End: rows.length - 1 }[event.key];
     if (to === undefined) return;
     event.preventDefault();
     event.stopPropagation();
@@ -259,26 +281,43 @@ function MenuList({ title, items, bare = false, start = false, id, spot, listRef
       ref={listRef}
       id={id}
       popover="auto"
+      tabIndex={-1}
       className="menu"
+      data-ground="ebony"
       role="menu"
       aria-label={title}
       style={place}
       onKeyDown={onKeyDown}
       onBeforeToggle={(event) => {
         if (event.newState !== 'open') return lift.current?.();
-        lift.current = layOver(() => listRef.current?.hidePopover());
+        const lower = layOver(() => listRef.current?.hidePopover());
+        // A finger that scrolls the page or pulls the coach's sheet is no press outside to the browser, and the menu stayed
+        // where it was, over what went by.
+        const onMove = ({ target }: TouchEvent) => {
+          if (!listRef.current?.contains(target as Node)) listRef.current?.hidePopover();
+        };
+        document.addEventListener('touchmove', onMove, { capture: true, passive: true });
+        lift.current = () => {
+          lower();
+          document.removeEventListener('touchmove', onMove, true);
+        };
         const box = spot();
         const { innerWidth: width, innerHeight: height } = window;
-        const across = !start && (box.left + box.right) / 2 > width / 2 ? { right: Math.max(8, width - box.right) } : { left: Math.max(8, box.left) };
+        const fromRight = !start && (box.left + box.right) / 2 > width / 2;
+        const across = fromRight ? { right: Math.max(8, width - box.right) } : { left: Math.max(8, box.left) };
         // It opens towards the longer side of the window.
         const down = height - box.bottom >= box.top;
         const room = (down ? height - box.bottom : box.top) - 14;
-        setPlace({ ...across, ...(down ? { top: box.bottom + 6 } : { bottom: height - box.top + 6 }), maxHeight: room, '--from': down ? '-4px' : '4px' });
+        setPlace({ ...across, ...(down ? { top: box.bottom + 6 } : { bottom: height - box.top + 6 }), maxHeight: room, '--from': `${down ? 'top' : 'bottom'} ${fromRight ? 'right' : 'left'}` });
       }}
       onToggle={(event) => {
         const open = event.newState === 'open';
         onOpen?.(open);
-        if (open) (listRef.current!.querySelector<HTMLElement>('[aria-checked=true]') ?? listRef.current!.querySelector('button'))?.focus();
+        if (!open) return;
+        const [list, first] = [listRef.current!, listRef.current!.querySelector<HTMLElement>('[aria-checked=true]') ?? listRef.current!.querySelector('button')];
+        first?.focus();
+        // Whoever opened it with a press has chosen nothing yet. The arrow keys go on from here all the same.
+        if (first && !first.matches(':focus-visible')) list.focus();
       }}
     >
       {bare ? null : <small>{title}</small>}
@@ -290,6 +329,9 @@ function MenuList({ title, items, bare = false, start = false, id, spot, listRef
             role={item.on === undefined ? 'menuitem' : 'menuitemradio'}
             aria-checked={item.on}
             tabIndex={-1}
+            onPointerMove={(event) => {
+              if (document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true });
+            }}
             onClick={() => {
               listRef.current!.hidePopover();
               item.run();
@@ -328,8 +370,8 @@ export function MenuBtn(props: MenuProps & {
   );
 }
 
-/** A menu that something else opens through `handle`: the right button, the menu key, a second press on a tab. */
-export function Menu({ handle, ...rest }: MenuProps & { readonly handle: Ref<MenuHandle> }) {
+/** A menu that something else opens through `handle`: the right button, the menu key, a second press on a tab. `onOpen` hears of it, and of the end. */
+export function Menu({ handle, ...rest }: MenuProps & { readonly handle: Ref<MenuHandle>; readonly onOpen?: (open: boolean) => void }) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const spot = useRef<Spot>({ left: 0, right: 0, top: 0, bottom: 0 });
@@ -345,9 +387,10 @@ export function Menu({ handle, ...rest }: MenuProps & { readonly handle: Ref<Men
 // ---------- rows ----------
 
 export interface RowProps {
-  /** The position it is about, as a mini at the left; grey until there is a thread about it. */
+  /** The position it is about, as a small board at the left. */
   readonly fen?: string | null;
   readonly flip?: boolean;
+  /** The wood of the thread that is about it. Without one it has the wood of the page. */
   readonly color?: ThreadColor | null;
   readonly title: ReactNode;
   readonly detail?: ReactNode;
@@ -357,14 +400,18 @@ export interface RowProps {
   readonly label?: string;
   /** The one that is on the board, or open. */
   readonly current?: boolean;
-  readonly onClick: () => void;
+  /** What it opens, under the name that `readAhead` in drive/data.ts knows: it is read a moment before the press. */
+  readonly ahead?: string;
+  /** The menu that a press opens. */
+  readonly opens?: string;
+  readonly onClick: Press['run'];
 }
 
 /** Something in a list that opens. */
 export function Row({ stop, ...props }: RowProps & { readonly stop?: { readonly 'data-stop': number; readonly tabIndex: number } }) {
   return (
-    <button type="button" className={`row${props.current ? ' on' : ''}`} data-thread={props.color ?? undefined} aria-label={props.label} aria-current={props.current || undefined} onClick={props.onClick} {...stop}>
-      {props.fen ? <Mini fen={props.fen} flip={props.flip} grey={!props.color} /> : null}
+    <button type="button" className={`row${props.current ? ' on' : ''}`} data-thread={props.color ?? undefined} data-ahead={props.ahead} aria-label={props.label} aria-current={props.current || undefined} {...pressed({ opens: props.opens, run: props.onClick })} {...stop}>
+      {props.fen ? <SmallBoard size={40} fen={props.fen} flip={props.flip} /> : null}
       <span className="grow">
         <b className="clip">{props.title}</b>
         {props.detail ? <small className="clip">{props.detail}</small> : null}
@@ -411,7 +458,7 @@ export function Failed({ children, onRetry }: { readonly children: ReactNode; re
   );
 }
 
-/** The shape of what is still loading: `rows` of a list, or `lines` of words. It shows itself only after a moment. */
+/** The shape of what is still loading: `rows` of a list, or `lines` of words. When it shows itself is in styles/parts.css. */
 export function Skeleton({ rows, lines = 3, label }: { readonly rows?: number; readonly lines?: number; readonly label: string }) {
   return (
     <div className={`skeleton${rows ? ' of-rows' : ''}`} role="status" aria-label={label}>

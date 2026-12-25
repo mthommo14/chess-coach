@@ -9,13 +9,14 @@ Your own page is the last one in the list, under your name or "You": your accoun
 No password is needed for an account, because only public games are read.
 "Games" fetches your new games, takes a game you paste, and goes through any of them.
 "Puzzles" has the brilliant moves, puzzles by idea and those that come back; "Lessons" has your path, the first steps, openings and endings; "AI games" lets two AIs play each other; "Encyclopedia" looks things up; "Progress" says how you are doing.
-The plus beside the text box begins a new game, against Stockfish at ten steps or between two people at this board, with a clock when you want one.
-It also sets up a position by hand, and takes a game or a position you paste.
+"Play" begins a new game when you press a king: against Stockfish, from very easy to full strength, or between two people at this board, with a clock when you want one.
+"Your own position" there sets up a position by hand on the big board.
+The plus beside the text box leads to both, and takes a game or a position you paste.
 Take back, a hint and giving up are under the board while you play.
 You can type a move as well, such as Nf3 or "knight to f3".
 
 Without a mouse: Tab goes to the board, the arrow keys move from square to square, and Enter picks a piece up and puts it down.
-Elsewhere the left and right arrows step through the moves, Home and End go to the start and the end, F turns the board, / goes to the text box, 1 to 5 choose an answer, Space pauses what plays, and Escape goes back.
-Ctrl K searches everything, Alt N begins a new thread, and Alt with the up or down arrow goes to another one.
+Elsewhere the left and right arrows step through the moves, Home and End go to the start and the end, F turns the board, A goes to the text box, 1 to 5 choose an answer, Space pauses what plays, and Escape goes back.
+/ or Ctrl K searches everything, Alt N begins a new thread, Alt with the up or down arrow goes to another one, and ? shows all the keys.
 A screen reader hears each move in words.
 To draw an arrow or mark a square, use the right mouse button.

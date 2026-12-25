@@ -62,7 +62,7 @@ export const readingItem = (doing: string, meanwhile: boolean): AssistantItem =>
 export const PUZZLES_MEANWHILE: Choices = only(begins('A few puzzles while I wait', null, { kind: 'puzzles', request: { count: 5, source: 'library' } }));
 
 /** The same message once there is nothing more to wait for. */
-export const readItem = (): AssistantItem => said(READING, 'I have read your newest games. The older ones follow by themselves.');
+export const readItem = (none = false): AssistantItem => said(READING, none ? 'I have looked for your games.' : 'I have read your newest games. The older ones follow by themselves.');
 export const stoppedItem = (why: string): AssistantItem => said(READING, `I could not go on reading your games. ${why}`);
 export const AGAIN: Choices = only(begins('Try again', null, { kind: 'reading' }));
 
@@ -77,7 +77,7 @@ export function turningPoint(review: Pick<GameReview, 'moments' | 'moves'>): Rev
 /** What the coach has found in the newest game, with the way to it. */
 export function foundIn(review: Pick<GameReview, 'id' | 'moments' | 'moves' | 'opponent'>): { readonly item: AssistantItem; readonly choices: Choices } {
   const move = turningPoint(review);
-  const words = move ? `It turned on move ${Math.ceil(move.ply / 2)}.` : 'No single move decided it.';
+  const words = move ? `It turned on move ${move.fen_before.split(' ')[5]}.` : 'No single move decided it.';
   return {
     item: said(FOUND, `I have looked at your last game, against ${review.opponent}. ${words} Shall we look?`),
     choices: only(begins('Yes, show me', null, { kind: 'game', id: review.id, ply: move?.ply ?? 0 })),
@@ -86,7 +86,7 @@ export function foundIn(review: Pick<GameReview, 'id' | 'moments' | 'moves' | 'o
 
 /** An account that nobody has played on yet. */
 export const noGamesItem = (): AssistantItem => said(FOUND, 'There are no games there yet, so let us play the first one. Yours come here by themselves once you have played.');
-export const PLAY_FIRST: Choices = only(begins('Play a game with me', 'Against Stockfish, and I go easy on you', { kind: 'play', opponent: 1 }));
+export const PLAY_FIRST: Choices = only(begins('Play a game with me', 'Against Stockfish', { kind: 'play', opponent: 1 }));
 
 // ---------- an account that could not be looked up ----------
 

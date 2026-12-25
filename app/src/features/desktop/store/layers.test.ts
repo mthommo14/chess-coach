@@ -3,14 +3,14 @@ import type { BoardEvent, TriedMove } from '@/api/types';
 import { canMove, move } from './moves';
 import { canStep, lineFrom, shownFen, shownMove, step } from './line';
 import {
-  endShow, endTrial, holdFor, isAsked, judge, leaveShow, makeShow, outOf, pauseShow, playLead, playNext, playShow, retryMove, scoreStep, showEvent, startShow, startTrial, triedFirst, tryMove,
+  endShow, endTrial, holdFor, isAsked, isShowing, judge, leaveShow, makeShow, outOf, pauseShow, playLead, playNext, playShow, pointOf, rest, retryMove, scoreStep, showEvent, startShow, startTrial, triedFirst, tryMove,
 } from './layers';
 import { freeBoard, newBoard, START_FEN, type Board } from './model';
-import { conceals } from './status';
+import { conceals, stripOf } from './status';
 
 const moves = (text: string) => text.split(' ').map((uci) => ({ uci }));
 const game = (cursor: number): Board => ({
-  ...newBoard('g', { kind: 'game', id: '1', speed: 'rapid', outcome: 'lost', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [] }),
+  ...newBoard('g', { kind: 'game', id: '1', outcome: 'lost', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [] }),
   line: { ...lineFrom(START_FEN, moves('e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7'), (index) => (index % 2 ? 'engine' : 'me')), cursor },
 });
 const steps = (text: string) => text.split(' ').map((uci) => ({ uci, san: uci, says: `${uci}.`, attacks: [] as string[], cp: null }));
@@ -51,6 +51,25 @@ describe('a trial', () => {
     const back = step(step(tried, -1), -1);
     expect(canStep(back, -1)).toBe(false);
     expect(tryMove(back, 'd2d3').trial!.line.moves.map((one) => one.san)).toEqual(['d3']);
+  });
+});
+
+describe('a board that comes to rest, because the next thing is on another one', () => {
+  test('stays in its own line where the demonstration left it, and nothing waits to go on', () => {
+    const board = game(6);
+    // The moves of the game themselves, shown up to the fourth.
+    const shown = startShow(board, makeShow({ kind: 'line', title: 'The game', ask: null, start: START_FEN, steps: steps('e2e4 e7e5 f1c4 b8c6 d1h5'), until: 4 }, true));
+    expect(isShowing(shown)).toBe(true);
+    expect(rest(shown)).toMatchObject({ show: null, trial: null, line: { cursor: 4 } });
+    // 3.Qh5 g6 is another move than the one in the game, so the last thing they have in common is 3.Qh5.
+    expect(rest(startShow(board, why(board)))).toMatchObject({ show: null, line: { cursor: 5 } });
+  });
+
+  test('keeps a line from another position, at its point and standing still', () => {
+    const elsewhere = makeShow({ kind: 'line', title: 'A rook', ask: null, start: '4k3/8/8/8/8/8/8/4K2R w K - 0 1', steps: steps('h1h8 e8d7'), until: 1 }, true);
+    const still = rest(startShow(game(4), elsewhere));
+    expect(still).toMatchObject({ show: { at: 1, playing: false }, line: { cursor: 4 } });
+    expect(isShowing(still)).toBe(false);
   });
 });
 
@@ -138,7 +157,22 @@ describe('what the coach puts on the board', () => {
   test('a line stops where it makes its point, and plays on when asked', () => {
     const at = playNext(playNext(showEvent(freeBoard('a'), event, true)));
     expect(at.show).toMatchObject({ at: 1, playing: false, event: 'e1' });
+    // It says so, and asks: nobody has to find out that a button is there.
+    expect(pointOf(at.show!)).toBe(1);
+    expect(stripOf(at).left).toBe('Here is the point. Play on?');
+    expect(stripOf(playShow(at)).left).toBe('The coach is showing you');
     expect(playNext(playShow(at)).show!.at).toBe(2);
+    expect(stripOf(step(at, 1)).left).toBe('That is the whole line');
+    expect(stripOf(step(at, -1)).left).toBe('Go on when you like.');
+  });
+
+  test('a line without a point is played whole, however long it is', () => {
+    const long = steps('e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6').map(({ uci, san }) => ({ uci, san, note: null }));
+    let at = showEvent(freeBoard('a'), { ...event, point: null, moves: long }, true);
+    expect(pointOf(at.show!)).toBeNull();
+    for (let count = 0; count < long.length; count += 1) at = playNext(at);
+    expect(at.show).toMatchObject({ at: long.length, playing: true });
+    expect(playNext(at).show).toBeNull();
   });
 
   test('a move to find is a trial of its own', () => {

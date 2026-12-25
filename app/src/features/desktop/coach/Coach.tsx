@@ -1,129 +1,162 @@
-// The sheet: the talk of the thread on show, its moves, or a page of the library, and under all of them the one text box.
-import { useState } from 'react';
+// The coach's sheet: the talk of the thread that is open, and the text box at its foot. On a table it is carried by its head.
+// On a phone it lies under the board and is pulled up over it, and has the moves too, where they have no sheet of their own.
+import { Fragment, useState } from 'react';
 
 import { useAppearance, wornColor } from '../appearance';
-import { askAgain, deleteThread, goBack, goTo, hear, openLesson, openPuzzleAt, openSet, renameThread, showBoard, showEvent, showMoves, stepTo } from '../drive/actions';
-import { useAiGame, useReview } from '../drive/data';
+import { askAgain, deleteThread, goBack, goTo, hear, openLesson, openPuzzleAt, openSet, renameThread, showBoard, showEvent, showEventAt, showMoves } from '../drive/actions';
+import type { Hold, SideOf } from '../geometry';
 import { Icon } from '../Icon';
-import { Library } from '../library/Library';
-import { gradeOf, worthMarking, type Grade } from '../reviewModel';
 import { ErrorBoundary } from '../shell/ErrorBoundary';
 import { Rename } from '../shell/Rename';
+import { wholesOf } from '../shell/pillWords';
+import { SheetHead } from '../shell/table/SheetHead';
 import { Toaster } from '../shell/Toaster';
+import { useSays } from '../shell/useSays';
 import { shownFen } from '../store/line';
 import type { Board, Thread } from '../store/model';
+import { usePick } from '../store/pick';
 import { sessionOf } from '../store/subjects';
 import { activeThread, boardOf, isUntouched } from '../store/threads';
-import { choicesNow } from '../store/walk';
-import { useWorkspace } from '../store/workspace';
-import { Failed, IconBtn, MenuBtn, Skeleton } from '../ui';
+import { chatHere, choicesNow } from '../store/walk';
+import { useThread, workspace } from '../store/workspace';
+import { alongOf } from '../take/away';
+import { Failed, MenuBtn, Skeleton } from '../ui';
 import { Composer } from './Composer';
+import { boardLines } from './context';
 import { useKnown, useWaits } from './known';
-import { Pull } from './Pull';
 import { entriesOf, type Spot } from './messages';
+import { pointIn } from './printed';
+import { Pull } from './Pull';
+import { sheetInHand, usePulledWords } from './pulled';
 import { Scoresheet } from './Scoresheet';
 import { Start } from './Start';
 import { Talk, type Hands } from './Talk';
 import { kindOf, standsOf, toldBoard, toldOf } from './told';
 import { readWords } from './turns';
 
-export interface Moves {
-  /** They stand in place of the talk. */
-  readonly on: boolean;
-  readonly onToggle: () => void;
-}
-
-export interface Raised {
-  /** It covers the board. */
+/** How the sheet lies there. */
+export interface Lies {
+  readonly hold: Hold;
+  /** The side of the window that it is on, on a table. */
+  readonly side: SideOf;
+  /** It is over the edge of the window, or under a page. */
+  readonly away: boolean;
+  /** On a phone: it is pulled up, and the board is small over it. */
   readonly up: boolean;
   readonly onUp: (up: boolean) => void;
+  /** The keyboard of a phone is open. */
+  readonly typing: boolean;
+  /** The moves lie there by themselves. */
+  readonly scored: boolean;
+  /** On a phone: the moves stand here, in place of the talk. */
+  readonly moves: boolean;
+  readonly onMoves: (moves: boolean) => void;
 }
 
-/**
- * `two` has the moves in a column of their own. `moves` is null where there are none: on a page of the library. `raised`
- * is null where the sheet is beside the board.
- */
-export function Coach({ title, two, moves, raised }: { readonly title: string; readonly two: boolean; readonly moves: Moves | null; readonly raised: Raised | null }) {
-  const space = useWorkspace();
-  const thread = activeThread(space);
-  const board = boardOf(thread);
-  const { library } = space;
-  const columns = two && library === null;
-  const inPlace = moves?.on === true && !columns;
+export function Coach({ title, lies }: { readonly title: string; readonly lies: Lies }) {
+  const thread = useThread();
+  const covered = usePick((space) => space.library !== null);
+  /** The thread whose name is being changed. */
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const { hold, side, away, up, onUp, typing, scored, moves, onMoves } = lies;
+  const phone = hold !== 'table';
+  const hands = usePulledWords(up, onUp);
+  const more = <More key={thread.id} thread={thread} onRename={() => setRenaming(thread.id)} />;
+  const name = renaming === thread.id ? (
+    <Rename
+      key={thread.id}
+      name={title}
+      label="Name of this thread"
+      onDone={(name, byKey) => {
+        if (name !== null) renameThread(thread.id, name);
+        // To where it was begun.
+        if (byKey) document.querySelector<HTMLElement>('[data-sheet="talk"] [aria-label="More"]')?.focus({ preventScroll: true });
+        setRenaming(null);
+      }}
+    />
+  ) : null;
+  const phoneHead = (
+    <div className="tabs">
+      {name ?? (
+        <>
+          <h1 className={scored ? 'clip' : 'sr-only'}>{title}</h1>
+          {scored ? null : <Tabs moves={moves} onMoves={onMoves} />}
+          <Aside />
+        </>
+      )}
+      {more}
+    </div>
+  );
   return (
-    <section className={`sheet${columns ? ' two' : ''}`} aria-label={library ? title : 'Coach'} data-up={raised?.up || undefined}>
-      {raised ? <Pull {...raised} label={library ? 'More of the page' : inPlace ? 'More of the moves' : 'More of the talk'} /> : null}
-      <Head key={library ?? thread.id} title={title} thread={library ? null : thread} moves={columns ? null : moves} />
+    <section ref={sheetInHand} className="sheet" data-sheet="talk" data-ground="paper" aria-label="Coach" data-hold={hold} data-up={up || undefined} inert={away || covered} {...hands}>
+      {hold === 'phone' ? (
+        <Pull up={up} onUp={onUp} label={moves ? 'More of the moves' : 'More of the talk'}>
+          {phoneHead}
+        </Pull>
+      ) : phone ? (
+        <header className="pull-head">{phoneHead}</header>
+      ) : (
+        <SheetHead of="talk" side={side} title={name ?? <Title thread={thread} title={title} />}>
+          {more}
+        </SheetHead>
+      )}
       <div className="middle">
-        <ErrorBoundary key={library ?? thread.id}>
-          {library ? (
-            <div className="scroll" tabIndex={-1}>
-              <Library view={library} />
-            </div>
-          ) : inPlace ? (
-            <div className="scroll" tabIndex={-1}>
-              <Score board={board} />
-            </div>
-          ) : (
-            <Conversation thread={thread} />
-          )}
+        <ErrorBoundary key={`${thread.id} ${moves}`}>
+          {moves ? <Scoresheet /> : <Conversation thread={thread} phone={phone} />}
         </ErrorBoundary>
       </div>
-      <Toaster />
-      <Composer talk={!inPlace} phone={raised !== null} />
-      {columns ? (
-        <aside className="score" aria-label="Moves">
-          <h2>Moves</h2>
-          <div className="scroll" tabIndex={-1}>
-            <Score board={board} />
-          </div>
-        </aside>
-      ) : null}
+      {typing ? <Toaster /> : null}
+      {covered ? null : <Composer talk={!moves} phone={phone} />}
     </section>
   );
 }
 
-/** `thread` is null on a page of the library, which has no name to change. */
-function Head({ title, thread, moves }: { readonly title: string; readonly thread: Thread | null; readonly moves: Moves | null }) {
-  const [renaming, setRenaming] = useState(false);
-  const kind = thread && kindOf(toldBoard(thread));
+function Title({ thread, title }: { readonly thread: Thread; readonly title: string }) {
+  const kind = kindOf(toldBoard(thread));
   return (
-    <header>
-      <div>
-        {renaming && thread ? (
-          <Rename
-            name={title}
-            label="Name of this thread"
-            onDone={(name) => {
-              if (name !== null) renameThread(thread.id, name);
-              setRenaming(false);
-            }}
-          />
-        ) : (
-          <>
-            {/* A page of the library has a heading of its own right below. */}
-            <h1 className="clip" role={thread ? undefined : 'presentation'}>{title}</h1>
-            {kind ? <small className="clip">{kind}</small> : null}
-          </>
-        )}
-      </div>
-      {moves ? <IconBtn icon="list" label="Moves" on={moves.on} onClick={moves.onToggle} /> : null}
-      {thread ? (
-        <MenuBtn
-          title="Thread"
-          label="More"
-          className="ib"
-          bare
-          items={[
-            { id: 'rename', label: 'Rename', run: () => setRenaming(true) },
-            { id: 'delete', label: 'Delete', run: () => deleteThread(thread.id) },
-          ]}
-        >
-          <Icon name="ellipsis" size={18} />
-        </MenuBtn>
-      ) : null}
-    </header>
+    <>
+      <h1 className="clip">{title}</h1>
+      {kind ? <small className="clip">{kind}</small> : null}
+    </>
   );
+}
+
+const More = ({ thread, onRename }: { readonly thread: Thread; readonly onRename: () => void }) => (
+  <MenuBtn
+    title="Thread"
+    label="More"
+    className="ib"
+    bare
+    items={[
+      { id: 'rename', label: 'Rename', run: onRename },
+      ...alongOf(boardOf(thread)),
+      { id: 'delete', label: 'Delete', run: () => deleteThread(thread.id) },
+    ]}
+  >
+    <Icon name="ellipsis" size={18} />
+  </MenuBtn>
+);
+
+/** What a phone has in its one sheet. */
+function Tabs({ moves, onMoves }: { readonly moves: boolean; readonly onMoves: (moves: boolean) => void }) {
+  const tab = (label: string, on: boolean, press: () => void) => (
+    <button type="button" className={`tab${on ? ' on' : ''}`} aria-pressed={on} onClick={press}>{label}</button>
+  );
+  return (
+    <div className="two-tabs" role="group" aria-label="The sheet">
+      {tab('Coach', !moves, () => onMoves(false))}
+      {tab('Moves', moves, () => onMoves(true))}
+    </div>
+  );
+}
+
+/**
+ * How the board stands. The pill of a phone has only room for a move, and for what goes away again. A sentence that has no
+ * room is left out as a whole: "Your move." and not "Your move. Find the...".
+ */
+function Aside() {
+  const { words } = useSays(true);
+  return <span className="says">{words.kind === 'words' ? wholesOf(words.text).map((one) => <Fragment key={one}><span className="clip">{one}</span> </Fragment>) : null}</span>;
 }
 
 const lessonStep = ({ subject }: Board) => (subject.kind === 'walk' ? (subject.walk?.board.id ?? null) : null);
@@ -138,21 +171,36 @@ function isOnBoard(board: Board, about: Board, spot: Spot): boolean {
 }
 
 /** Puts what a row is about on the board, on the one of the thread that it belongs to. */
-function put(thread: Thread, about: Board, spot: Spot) {
+function put(spot: Spot) {
+  const thread = activeThread(workspace.get());
   if (spot.kind === 'event') {
     const lesson = thread.boards.find((board) => lessonStep(board) === spot.event.id);
-    if (!lesson) return showEvent(spot.event);
+    if (!lesson) return showEventAt(spot.event, pointIn(spot.event));
     showBoard(lesson.id);
     // The step of the lesson lies under whatever is laid over it.
     return goBack();
   }
+  const about = toldBoard(thread);
   showBoard(about.id);
   if (sessionOf(about)) openPuzzleAt(spot.ply);
   else goTo(spot.ply);
 }
 
-function Conversation({ thread }: { readonly thread: Thread }) {
-  const { chat, words, boards } = thread;
+/** The same for every step, so that the words of a long talk are not read through again with each. */
+const HANDS: Omit<Hands, 'side'> = {
+  show: put,
+  play: ({ start, moves }) => showMoves(start, moves, moves.length),
+  stand: showEventAt,
+  replay: showEvent,
+  openSet,
+  openLesson,
+  again: askAgain,
+  hear,
+};
+
+function Conversation({ thread, phone }: { readonly thread: Thread; readonly phone: boolean }) {
+  const { words, boards, active } = thread;
+  const chat = chatHere(thread);
   const color = wornColor(useAppearance(), thread.color);
   const board = boardOf(thread);
   const about = toldBoard(thread);
@@ -162,32 +210,12 @@ function Conversation({ thread }: { readonly thread: Thread }) {
   if (isUntouched({ ...thread, name: null, draft: '' })) return <div className="scroll" tabIndex={-1}><Start color={color} /></div>;
   if (words === 'failed') return <div className="scroll"><div className="talk"><Failed onRetry={() => void readWords(thread.id)}>The words of this thread did not come.</Failed></div></div>;
   if (words !== 'here' && chat.items.length === 0 && chat.sessionId !== null) return <div className="scroll"><div className="talk"><Skeleton label="Reading the talk" lines={4} /></div></div>;
-  const hands: Hands = {
-    show: (spot) => put(thread, about, spot),
-    play: ({ start, moves }) => showMoves(start, moves, moves.length),
-    openSet,
-    openLesson,
-    again: askAgain,
-    hear,
-  };
-  // The board on show first: a move without a number is most likely one of its own.
-  const lines = [board, ...boards.filter((one) => one !== board)].map(({ line }) => line);
-  const stands = standsOf(about, known);
+  const hands: Hands = { ...HANDS, side: about.side };
+  const lines = boardLines({ boards, active });
+  // That a piece was lost is said once: beside a board in the bar, which has no room for it on a phone.
+  const stands = standsOf(about, phone ? known : { ...known, lost: null });
   const entries = entriesOf(chat.items, toldOf(about, known, chat.items), stands);
+  const step = about.subject.kind === 'walk' ? (chat.items.findLast((item) => item.local !== undefined)?.id ?? null) : null;
   if (entries.length === 0 && waits) return <div className="scroll"><div className="talk"><Skeleton label="Looking at it" /></div></div>;
-  return <Talk key={thread.id} chat={chat} read={words === 'here'} entries={entries} choices={choicesNow(thread)} answers={stands && (stands.tried || about.trial) ? stands.parts.join('\n') : null} lines={lines} onBoard={(spot) => isOnBoard(board, about, spot)} hands={hands} />;
-}
-
-/** The moves of the board, with those tried from it under the move they left from. */
-function Score({ board }: { readonly board: Board }) {
-  const { data: review } = useReview(board);
-  const { data: ai } = useAiGame(board);
-  const { line, trial, retry } = board;
-  const graded = review?.moves.map(gradeOf) ?? ai?.moves.map((move) => (move.label ? gradeOf({ label: move.label, mark: null }) : null)) ?? [];
-  const grades: Record<number, Grade> = {};
-  graded.forEach((grade, index) => {
-    if (grade && worthMarking(grade)) grades[index + 1] = grade;
-  });
-  const branch = trial && trial.lead === 0 && trial.line.moves.length > 0 ? { from: retry === null ? line.cursor : retry - 1, start: trial.line.start, moves: trial.line.moves } : null;
-  return <Scoresheet line={line} at={branch ? trial!.line.cursor : line.cursor} branch={branch} grades={grades} onGo={goTo} onTried={stepTo} />;
+  return <Talk key={thread.id} chat={chat} read={words === 'here'} entries={entries} choices={choicesNow(thread)} answers={stands && (stands.tried || about.trial) ? stands.parts.join('\n') : null} step={step} lines={lines} onBoard={(spot) => isOnBoard(board, about, spot)} hands={hands} />;
 }

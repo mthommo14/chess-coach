@@ -34,10 +34,11 @@ test('it stands on the board with the move that led to it, ready for a move, and
 
 test('a set of mates in one says so over the board, and any other gives nothing away', () => {
   const strip = (title: string, one = puzzle('lichess:a')) => stripOf(waitingBegun(board(), { ...set(one), title }, 5)).left;
-  expect(strip('Mate in one')).toBe('White to play. Checkmate in one move');
-  expect(strip('Checkmate in 1 (10)')).toBe('White to play. Checkmate in one move');
+  expect(strip('Mate in one')).toBe('White mates in one move');
+  expect(strip('Checkmate in 1 (10)')).toBe('White mates in one move');
   expect(strip('Checkmate in one', puzzle('lichess:a', { themes: ['mateIn2'] }))).toBe('White to play and win');
   expect(strip('Calculate')).toBe('White to play and win');
+  expect(strip('Take care', puzzle('own:a', { kind: 'safe_move', themes: [], acceptable: [{ uci: 'd1h5', san: 'Qh5#', win: 100 }, { uci: 'd1g4', san: 'Qg4', win: 60 }] }))).toBe('White has 2 good moves');
 });
 
 test('beside the lessons a position tells nothing until something is played on it', () => {
@@ -123,7 +124,7 @@ test('what a wrong try runs into is shown without a score, for it begins with th
   const shown = startShow(solving, { title: null, start: MATE, steps: [], at: 0, playing: false } as never);
   for (const one of [shown, startTrial(solving)]) {
     expect(conceals(one)).toBe(true);
-    expect(stripOf(one).right).toMatchObject({ says: 'No engine until you have solved it' });
+    expect(stripOf(one).right).toMatchObject({ says: 'Evaluation hidden until you solve it' });
   }
 });
 

@@ -5,11 +5,13 @@ import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/cha
 import { localId } from '@/lib/ids';
 
 import { newGame, newGameForTwo, setUp } from '../board/play/open';
-import { choose, drillLine, endAiGame, goOn, goTo, leaveIt, noWarnings, playStockfish, retry, showBest, showBoard, showLine, showMiss, showTried, showTry, takeBack, teach, visit } from '../drive/actions';
+import { choose, drillLine, endAiGame, goOn, goTo, leaveIt, noWarnings, playStockfish, retry, showBest, showBoard, showLine, showMiss, showTried, showTry, takeBack, visit } from '../drive/actions';
 import { keepPasted } from '../drive/keep';
 import { begin } from '../drive/path';
 import { messageOf, tell } from '../drive/walks';
+import { engine } from '../engine/engine';
 import { startJob } from '../jobs';
+import { teachPress } from '../library/teach';
 import { invalidate } from '../resource';
 import { boardForCoach } from '../store/forCoach';
 import { shownFen } from '../store/line';
@@ -90,7 +92,7 @@ function happens({ subject, trial }: Board) {
 
 const tellGame = (what: 'resume' | 'stop') => (what === 'stop' ? endAiGame() : goOn());
 
-function act(one: Act, words: string) {
+function act(one: Act, words: string, at: Element) {
   const thread = workspace.active();
   const board = workspace.onShow();
   switch (one.kind) {
@@ -101,7 +103,7 @@ function act(one: Act, words: string) {
     case 'idea': return void puzzlesOf(thread.id, { count: 10, pattern: one.pattern, source: 'mix', just_seen: { game_id: one.game, ply: one.ply } });
     case 'look': return void startJob({ kind: 'game', game: one.game }, titleOf(thread));
     case 'keep': return void alone(thread.id, () => keepPasted(board));
-    case 'opening': return teach({ opening: one.name }, one.title);
+    case 'opening': return teachPress({ opening: one.name }, one.title).run(at);
     case 'play': return playStockfish({ fen: shownFen(board), color: board.side });
     case 'games': return visit('games');
     case 'progress': return visit('progress');
@@ -109,11 +111,12 @@ function act(one: Act, words: string) {
     case 'takeBack': return takeBack();
     case 'letStand': return leaveIt();
     case 'noWarnings': return noWarnings();
+    case 'start': return engine.retry();
     case 'happens': return happens(board);
     case 'brilliant': return void whyBrilliant(thread, board, words, one.move);
     case 'board': return showBoard(one.id);
     case 'tell': return tellGame(one.what);
-    case 'teach': return teach({ note: one.note }, one.title);
+    case 'teach': return teachPress({ note: one.note }, one.title, { fen: shownFen(board), orientation: board.orientation }).run(at);
     case 'drill': return drillLine(one.line);
     case 'line': return showLine(one.lesson, one.line);
     case 'lesson': return visit('lessons', one.id);
@@ -128,8 +131,9 @@ function goThere(place: AppPlace) {
   else visit(place);
 }
 
-export function press(offer: Offer) {
-  if (offer.act) act(offer.act, offer.message);
+/** `at` is what was pressed. A lesson asks there how it should go. */
+export function press(offer: Offer, at: Element) {
+  if (offer.act) act(offer.act, offer.message, at);
   else if (offer.open) goThere(offer.open);
   else choose(offer);
 }

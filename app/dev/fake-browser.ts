@@ -99,6 +99,10 @@ class FakeLocks {
 export interface FakeWindow<App> {
   /** Does something in this window. */
   readonly run: <T>(what: (app: App) => T) => T;
+  /** Something happens in it, such as a press. */
+  readonly tell: (name: string, event?: unknown) => void;
+  /** Another tab is in front of it, or it is there again. */
+  readonly show: (visibilityState: 'visible' | 'hidden') => void;
   readonly close: () => void;
 }
 
@@ -126,6 +130,10 @@ export class FakeBrowser {
 
   private storage(map: Map<string, string>, changed: (change: Change) => void) {
     return {
+      get length() {
+        return map.size;
+      },
+      key: (at: number) => [...map.keys()][at] ?? null,
       getItem: (key: string) => map.get(key) ?? null,
       setItem: (key: string, newValue: string) => {
         const others = [...map].reduce((sum, [name, text]) => sum + (name === key ? 0 : name.length + text.length), 0);
@@ -153,13 +161,15 @@ export class FakeBrowser {
     const history = new FakeHistory(pathname, this.later, () => tell('popstate', { stopImmediatePropagation: () => undefined }));
     const location = { search, replace: jest.fn(), get pathname() { return history.url; } };
     const { locks, closed } = this.locks.of(localStorage);
+    let isOpen = true;
     const mine = {
       window: { localStorage, sessionStorage, location, history, navigator: { locks }, addEventListener },
       document: { addEventListener, visibilityState: 'visible' },
       localStorage,
       sessionStorage,
       location,
-      setTimeout: (what: () => void, ms?: number) => this.later(() => enter(what), ms),
+      // What a page still had to do goes with it.
+      setTimeout: (what: () => void, ms?: number) => this.later(() => isOpen && enter(what), ms),
     };
     const enter = <T>(what: () => T): T => {
       Object.assign(globalThis, mine);
@@ -173,8 +183,14 @@ export class FakeBrowser {
     enter(() => jest.isolateModules(() => (app = load())));
     return {
       run: (what) => enter(() => what(app)),
+      tell: (name, event = {}) => tell(name, event),
+      show: (visibilityState) => {
+        mine.document.visibilityState = visibilityState;
+        tell('visibilitychange', {});
+      },
       close: () => {
         tell('pagehide', {});
+        isOpen = false;
         closed();
         this.windows.delete(hear);
       },

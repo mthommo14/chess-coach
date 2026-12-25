@@ -204,30 +204,40 @@ ENOUGH_GAMES = 10  # fewer that began the same way say nothing
 MOST_BEGINNINGS = 8
 
 
-def by_first_moves() -> dict | None:
-    """How the player scores by the moves their games began with, in the kind of game they play most: two moves for
-    their games as Black, three as White. The names cannot be counted for this, because games that began with quite
-    different moves get the same one. None when no beginning has enough games."""
-    kind = time_class()
+def beginnings(kind: str) -> list[dict]:
+    """The player's games of one kind by the moves they began with, the most played first: two moves for their games as
+    Black, three as White. The names cannot be counted for this, because games that began with quite different moves
+    get the same one."""
     with db.connect() as con:
         if not con.execute("SELECT 1 FROM information_schema.tables WHERE table_name = 'opening_moves'").fetchone():
-            return None
-        rows = con.execute(
+            return []
+        return fetch_dicts(con.execute(
             "WITH begun AS (SELECT game_id, max(san) FILTER (ply = 1) AS a, max(san) FILTER (ply = 2) AS b, "
-            "max(san) FILTER (ply = 3) AS c FROM opening_moves WHERE ply < 4 GROUP BY game_id) "
+            "max(san) FILTER (ply = 3) AS c, list(uci ORDER BY ply) AS ucis "
+            "FROM opening_moves WHERE ply < 4 GROUP BY game_id) "
             "SELECT my_color, CASE my_color WHEN 'b' THEN '1.' || a || ' ' || b "
-            "ELSE '1.' || a || ' ' || b || ' 2.' || c END AS moves, count(*) AS games, "
+            "ELSE '1.' || a || ' ' || b || ' 2.' || c END AS moves, "
+            "ucis[:CASE my_color WHEN 'b' THEN 2 ELSE 3 END] AS ucis, count(*) AS games, "
+            "count(*) FILTER (outcome = 'W') AS won, count(*) FILTER (outcome = 'D') AS drew, "
+            "count(*) FILTER (outcome = 'L') AS lost, "
             "100 * avg(CASE outcome WHEN 'W' THEN 1 WHEN 'D' THEN 0.5 ELSE 0 END) AS score "
             "FROM games JOIN begun USING (game_id) WHERE time_class = ? AND outcome IS NOT NULL "
             "GROUP BY ALL ORDER BY games DESC, score DESC",
             [kind],
-        ).fetchall()
+        ))  # fmt: skip
+
+
+def by_first_moves() -> dict | None:
+    """How the player scores by the moves their games began with, in the kind of game they play most. None when no
+    beginning has enough games."""
+    kind = time_class()
+    rows = beginnings(kind)
 
     def side(color: str) -> list[dict]:
         found = [
-            {"moves": moves, "games": n, "score_pct": round(score)}
-            for of, moves, n, score in rows
-            if of == color and moves and n >= ENOUGH_GAMES
+            {"moves": r["moves"], "games": r["games"], "score_pct": round(r["score"])}
+            for r in rows
+            if r["my_color"] == color and r["moves"] and r["games"] >= ENOUGH_GAMES
         ]
         return found[:MOST_BEGINNINGS]
 
@@ -235,7 +245,7 @@ def by_first_moves() -> dict | None:
     if not white and not black:
         return None
     return {
-        "what": f"all {sum(n for *_, n, _ in rows)} {kind} games, analysed or not; a draw counts half",
+        "what": f"all {sum(r['games'] for r in rows)} {kind} games, analysed or not; a draw counts half",
         "as_white": white,
         "as_black": black,
         "note": "Under 30 games a score can be luck: say how many games it is. The moves are theirs and the other "

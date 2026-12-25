@@ -1,0 +1,127 @@
+/* A page of the library: one large sheet with the board on it at the left (shell/Leaf.tsx). `--b` is the side of the board. It
+   stands on the sheet itself, because one that folds back has to stay as it was while the next plan is on the table. */
+
+.leaf {
+  display: flex;
+  /* Until the table has laid it. What is on the page measures itself before that, and a list as high as all of its rows
+     would draw every one of them. */
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-leaf);
+  box-shadow: var(--shadow-sheet);
+}
+.on-leaf {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  /* The board, the room around it, and what there is between it and the words. */
+  margin-left: calc(var(--b) + 26px + 14px);
+}
+
+/* ---------- while it grows out of the pill and folds back (shell/fold/) ---------- */
+
+/* The shape cuts the sheet, and its shadow with it, so another thing of the same size has that until the sheet is there. */
+.page-shadow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 14;
+  box-shadow: var(--shadow-sheet);
+  visibility: hidden;
+  pointer-events: none;
+}
+.page-shadow[data-seen] {
+  visibility: visible;
+}
+/* It takes on the ebony of the pill on its way there. Only fold.ts writes how much of it. */
+.dusk {
+  position: absolute;
+  inset: 0;
+  background: var(--ebony);
+  opacity: 0;
+  pointer-events: none;
+}
+/* fold.ts says where the board lay. */
+.last-board {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+}
+.leaf[data-left] > .last-board {
+  display: block;
+}
+/* A page of a phone that has no room for the board has it nowhere, and nothing flies to the side when that page comes. A
+   position is put together on the large board over the page. */
+.app[data-hold='phone']:not(:has(.set-board)):has(> .leaf:not([data-boarded], [data-left])) > .stage {
+  visibility: hidden;
+}
+/* Nobody can do anything on it any more, and nothing in it goes on. */
+.leaf[data-left],
+.leaf[data-left] * {
+  pointer-events: none;
+  animation: none;
+  transition: none;
+}
+
+/* ---------- a phone ---------- */
+
+.app:not([data-hold='table']) > .leaf {
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+}
+.app[data-hold='phone'] .on-leaf {
+  margin-left: 0;
+}
+/* The pill lies over its foot. */
+.app[data-hold='phone']:not([data-typing]) .on-leaf {
+  padding-bottom: calc(66px + var(--safe-foot));
+}
+/* The board lies in the corner of the page with the title beside it, and the page scrolls under both. */
+.app[data-hold='phone'] > .leaf[data-boarded] .on-leaf {
+  padding-top: calc(var(--b) + 18px + 24px);
+}
+.band {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: calc(var(--b) + 28px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  height: calc(var(--b) + 18px + 24px);
+  padding: 12px 0 0 16px;
+  & > .way-back {
+    order: -1;
+    padding: 4px 0 10px;
+  }
+  & > .lead {
+    display: -webkit-box;
+    overflow: hidden;
+    font: var(--t-title);
+    text-wrap: balance;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+}
+/* Where the page has no board none of its rows is the one on it. */
+.app[data-hold='phone'] > .leaf:not([data-boarded]) .page {
+  & :is(.item, .row).on:not(:active) {
+    background: none;
+  }
+  & :is(.item, .row).on b {
+    color: inherit;
+  }
+  & .thumb.on:not(:focus-visible) .small-board {
+    box-shadow: var(--shadow-small);
+  }
+}
+.app[data-hold='side'] > .leaf {
+  padding-right: var(--safe-right);
+  padding-left: var(--safe-left);
+  border-radius: 0;
+}
+.app[data-hold='side']:not([data-typing]) > .leaf {
+  padding-bottom: var(--safe-foot);
+}

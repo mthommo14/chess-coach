@@ -73,9 +73,17 @@ test('a clue belongs to its position', () => {
   expect(overlayOf(board({ kind: 'play' }, { clue }), { ...known, fen: 'another' }).squares).toEqual([]);
 });
 
-test('an arrow of Stockfish is not drawn over one that is there', () => {
+test('a puzzle that was solved wears a mark on the move that solved it, and one that was shown does not', () => {
+  const puzzle = (phase: string, cursor: number) => board({ kind: 'puzzles', session: { puzzle: { phase, puzzle: {} } } }, { line: line(3, cursor) });
+  expect(overlayOf(puzzle('solved', 3), known).grade).toBe('best');
+  expect(overlayOf(puzzle('solved', 2), known).grade).toBeNull();
+  expect(overlayOf(puzzle('failed', 3), known).grade).toBeNull();
+  expect(overlayOf(puzzle('solving', 3), known).grade).toBeNull();
+});
+
+test('an arrow of Stockfish is green, and is not drawn over one that is there', () => {
   const clue = { fen: START_FEN, arrows: [arrow('e2', 'e4') as never], squares: [] };
-  expect(overlayOf(board({ kind: 'play' }, { clue }), { ...known, engine: ['e2e4', 'd2d4', 'd2d4'] }).arrows).toEqual([arrow('e2', 'e4'), arrow('d2', 'd4')]);
+  expect(overlayOf(board({ kind: 'play' }, { clue }), { ...known, engine: ['e2e4', 'd2d4', 'd2d4'] }).arrows).toEqual([arrow('e2', 'e4'), { ...arrow('d2', 'd4'), tone: 'good', quiet: true }]);
 });
 
 test('a line that is shown points at what the moved piece attacks', () => {

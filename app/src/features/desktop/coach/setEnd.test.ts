@@ -1,9 +1,11 @@
 import type { LocalResult } from '@/features/puzzle/setProgress';
 
+import { setTimeZone } from '@/lib/time';
+
 import { scoreWords } from './setEnd';
 
-/** A Wednesday, at noon where the player is. */
-const NOW = new Date(2026, 11, 23, 12).getTime();
+/** A Wednesday, at noon in Perth. */
+const NOW = Date.parse('2026-12-23T04:00:00Z');
 const YES: LocalResult = { result: 'solved', firstTry: true, mistakes: 0, hints: 0, at: NOW };
 const NO: LocalResult = { ...YES, result: 'failed', firstTry: false };
 const PAST: LocalResult = { ...NO, result: 'skipped' };
@@ -28,6 +30,15 @@ test('looked at later, the day is still true', () => {
   const later = (days: number) => words([YES, NO, NO], { now: NOW + days * 86_400_000 });
   expect(later(1)).toBe('1 of 3 the first time. The two that got away come back tomorrow.');
   expect(later(2)).toBe('1 of 3 the first time. The two that got away are ready to be tried again.');
+});
+
+test('it is the day where the player is, whatever the clock of the device says', () => {
+  const on = (zone: string) => {
+    setTimeZone(zone);
+    return words([YES, NO])!.split(' on ')[1];
+  };
+  // Noon on Friday in Perth is still Thursday in Honolulu.
+  expect([on('Pacific/Kiritimati'), on('Pacific/Honolulu'), on('Australia/Perth')]).toEqual(['Friday.', 'Thursday.', 'Friday.']);
 });
 
 test('no day is made up', () => {

@@ -1,7 +1,7 @@
 import { newBoard, PLAY, START_FEN, type Board, type Show, type Subject } from '../store/model';
-import { controlsOf, isMeant, type Control, type Facts } from './controlTable';
+import { controlsOf, isMeant, onlyLooks, type Control, type Facts } from './controlTable';
 
-const FACTS: Facts = { phase: null, back: null, can: { back: true, on: true }, over: false, graded: false, playing: false, gone: false, failed: false };
+const FACTS: Facts = { phase: null, follows: null, back: null, can: { back: true, on: true }, over: false, graded: false, slips: false, playing: false, gone: false, failed: false, down: false };
 const MOVES = [
   { uci: 'e2e4', san: 'e4', by: 'me', fen: '', note: null },
   { uci: 'e7e5', san: 'e5', by: 'engine', fen: '', note: null },
@@ -24,7 +24,12 @@ describe('a lesson on the board', () => {
   test('nothing changes its place while the move is looked at', () => expect(row(walk, { phase: 'looking' })).toBe('Hint (off), Show me (off) | '));
   test('past the moves on the board there is another step', () =>
     expect(row(walk, { phase: 'waiting', can: { back: true, on: true, start: true, end: false } })).toBe('To the start, Back one move, Go on, On one move, To the end (off) | '));
-  test('done', () => expect(row(walk, { phase: 'done' })).toBe(`${steps('Go on (off)')} | `));
+  test('done: there is what comes after it, and nothing to go on with', () => {
+    expect(row(walk, { phase: 'done', follows: 'Next lesson' })).toBe(`${steps('')} | Next lesson (ink)`);
+    expect(row(walk, { phase: 'done' })).toBe(`${steps('')} | `);
+  });
+  test('while it goes on, what the coach offers stands only over the text box', () =>
+    expect(row(walk, { phase: 'waiting', follows: 'Next lesson' })).toBe(`${steps('Go on')} | `));
 });
 
 describe('what is laid over a board', () => {
@@ -43,8 +48,11 @@ describe('what is laid over a board', () => {
 
 describe('a game', () => {
   const game = board({ kind: 'game', ready: true }, { line: at(1) });
-  test('on a move of the player that was graded', () => expect(row(game, { graded: true })).toBe(`${steps('Play')} | Try it again`));
-  test('on any other', () => expect(row(game)).toBe(`${steps('Play')} | `));
+  test('on a mistake of the player it can be tried again, and on every other move the button keeps its place', () => {
+    expect(row(game, { graded: true, slips: true })).toBe(`${steps('Play')} | Try it again`);
+    expect(row(game, { slips: true })).toBe(`${steps('Play')} | Try it again (off)`);
+  });
+  test('without a mistake there is nothing to try again', () => expect(row(game)).toBe(`${steps('Play')} | `));
   test('without moves there is nothing to play', () => expect(row(board({ kind: 'game' }), { can: { back: false, on: false } })).toContain('Play (off)'));
   test('while its moves are played', () => expect(row(game, { playing: true })).toBe(`${steps('Pause')} | `));
   test('at the ends the steps stay where they are', () => {
@@ -81,12 +89,16 @@ test('the second of two quick presses is not for the button that has come in its
 describe('a puzzle', () => {
   const puzzle = (phase: string | null, index = 0) => board({ kind: 'puzzles', session: { set: { puzzles: [{}, {}] }, index, puzzle: phase && { phase } } });
   test.each(['intro', 'solving', 'replying'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Hint, Show me | Skip'));
-  test('while it is shown', () => expect(row(puzzle('revealing'))).toBe('Hint (off), Show me (off) | Skip (off)'));
+  test('while the answer plays there is a way on and a pause, and the way on stays where it is after it', () => {
+    expect(row(puzzle('revealing'))).toBe('Next puzzle (ink) | Pause');
+    expect(row(puzzle('revealing', 1))).toBe('See how it went (ink) | Pause');
+  });
   test.each(['solved', 'failed', 'skipped'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Next puzzle (ink) | Try it again'));
   test('the last one leads to the count', () => expect(row(puzzle('solved', 1))).toBe('See how it went (ink) | Try it again'));
   test('one by itself has none after it', () => {
     const single = (phase: string) => board({ kind: 'puzzles', session: { set: { puzzles: [{}] }, index: 0, puzzle: { phase } } });
     expect(row(single('solving'))).toBe('Hint, Show me | ');
+    expect(row(single('revealing'))).toBe('Pause | ');
     expect(row(single('solved'))).toBe('Try it again | ');
   });
   test('practice without an end always has a next one', () => {
@@ -115,9 +127,15 @@ describe('against Stockfish', () => {
     expect(row(board(PLAY))).toBe('Hint | ');
     expect(row(board({ ...PLAY, people: { turns: true } }, { opponent: null }))).toBe(' | ');
   });
+  test('without Stockfish nobody gives a hint', () => {
+    expect(row(board(PLAY, { line: at(2) }), { down: true })).toBe('Hint (off), Take back | Resign');
+    expect(row(board(PLAY), { down: true })).toBe('Hint (off) | ');
+  });
   test('looking back', () => expect(row(board(PLAY, { line: at(1) }))).toBe(`${steps('')} | Go to now`));
-  test('over', () => expect(row(board(PLAY, { line: at(2) }), { over: true })).toBe('Play again (ink) | Go through it'));
-  test('and gone through', () => expect(row(board(PLAY, { line: at(0) }), { over: true })).toBe(`${steps('')} | Play again (ink)`));
+  test('over', () => expect(row(board(PLAY, { line: at(2) }), { over: true })).toBe('Again (ink) | Go through it, Other colour'));
+  test('and between two people nobody has a colour to change', () =>
+    expect(row(board({ ...PLAY, people: { turns: false } }, { line: at(2), opponent: null }), { over: true })).toBe('Again (ink) | Go through it'));
+  test('and gone through', () => expect(row(board(PLAY, { line: at(0) }), { over: true })).toBe(`${steps('')} | Again (ink)`));
   test('alone on a board, both sides move', () => {
     expect(row(board(PLAY, { line: at(2), opponent: null } as unknown as Partial<Board>))).toBe(`${steps('')} | Take back`);
     expect(row(board(PLAY, { opponent: null } as unknown as Partial<Board>))).toBe(`${steps('')} | Take back (off)`);
@@ -157,10 +175,27 @@ test('a line of an opening, and a board of a note', () => {
   expect(row(board({ kind: 'note', answer: null }))).toBe(' | ');
 });
 
+test('beside a page the moves can be gone through, and nothing is begun, skipped or helped with', () => {
+  const beside = (one: Board, facts: Partial<Facts> = {}) => {
+    const { left, right } = onlyLooks(one, controlsOf(one, { ...FACTS, ...facts }));
+    return `${left.map(name).join(', ')} | ${right.map(name).join(', ')}`;
+  };
+  expect(beside(board({ kind: 'puzzles', session: { set: { endless: false, puzzles: [{}, {}] }, index: 0, puzzle: { phase: 'intro' } } }))).toBe(' | ');
+  expect(beside(board({ kind: 'game' }, { retry: 12 }))).toBe(' | ');
+  expect(beside(board(PLAY, { opponent: 'near' } as Partial<Board>))).toBe(' | ');
+  expect(beside(board({ kind: 'game', ready: true }, { line: at(1) }), { graded: true, slips: true })).toBe(`${steps('Play')} | `);
+  const line = { start: START_FEN, moves: [], cursor: 0 };
+  expect(beside(board({ kind: 'ai', status: 'done' }, { line }))).toBe(`${steps('Play (off)')} | `);
+  expect(beside(board({ kind: 'ai', status: 'playing' }, { line }))).toBe(`${steps('')} | `);
+  expect(beside(board({ kind: 'walk' }), { phase: 'waiting' })).toBe(`${steps('')} | `);
+  // A note asks for a move on its page itself.
+  expect(beside(board({ kind: 'note', answer: { uci: 'e5d6', san: 'exd6' } }))).toBe('Hint, Show me | ');
+});
+
 test('there is never more than one ink button', () => {
   const all = [
     controlsOf(board(PLAY), { ...FACTS, over: true }),
-    controlsOf(board({ kind: 'game' }), { ...FACTS, back: 'Back to the game', graded: true }),
+    controlsOf(board({ kind: 'game' }), { ...FACTS, back: 'Back to the game', graded: true, slips: true }),
   ];
   for (const { left, right } of all) expect([...left, ...right].filter((one) => one.look === 'ink')).toHaveLength(1);
 });

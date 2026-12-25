@@ -169,6 +169,20 @@ describe('two windows on the same threads', () => {
     expect(sans(active(second))).toEqual(['d4']);
   });
 
+  test('a deleted thread that the other goes on with is there again, and only once, also with Undo', () => {
+    const [first, second] = two();
+    const { id } = active(first);
+    goes(second, id);
+    deletes(first, 0);
+    settle();
+    plays(second, 'e7e5');
+    settle();
+    expect(lines(first)).toEqual([['d4'], ['e4', 'e5']]);
+    first.run(({ workspace, threads }) => workspace.update((space) => threads.reopenThread(space, id)));
+    settle();
+    for (const page of [first, second, browser.open(load)]) expect(lines(page).toSorted()).toEqual([['d4'], ['e4', 'e5']]);
+  });
+
   test('an answer that is read in one goes on there while the other turns the board', () => {
     const [first, second] = two();
     goes(second, active(first).id);
@@ -244,6 +258,22 @@ describe('two windows on the same threads', () => {
     expect(active(first)).toMatchObject({ draft: 'And then?', later: true, chat: { turn: { status: 'running' } } });
   });
 
+  test('what is said in one stays there when the other saves a move a moment later, and both have it', () => {
+    const [first, second] = two();
+    goes(second, active(first).id);
+    const remark = (id: string, at: number) => ({ kind: 'notice', id, text: id, createdAt: new Date(Date.now() + at).toISOString(), local: 0 }) as const;
+    says(first, (thread) => ({ ...thread, asked: 'Why?', chat: { ...thread.chat, items: [remark('before', 0)] } }));
+    settle();
+    plays(second, 'e7e5');
+    jest.advanceTimersByTime(100);
+    says(first, (thread) => ({ ...thread, chat: { ...thread.chat, items: [...thread.chat.items, remark('a moment later', 1)] } }));
+    settle();
+    for (const page of [first, second, browser.open(load)]) {
+      expect(sans(active(page))).toEqual(['e4', 'e5']);
+      expect(active(page).chat.items.map((item) => item.id)).toEqual(['before', 'a moment later']);
+    }
+  });
+
   test('what each has changed since it last saved is kept, board by board, and what both changed is as in the one that saves last', () => {
     const [first, second] = two();
     goes(second, active(first).id);
@@ -264,10 +294,27 @@ describe('two windows on the same threads', () => {
   });
 });
 
+test('two windows on one thread have its boards in the order that one has hung them in, when the other has changed one of them meanwhile', () => {
+  const first = browser.open(load);
+  plays(first, 'e2e4');
+  says(first, (thread) => ({ ...thread, boards: [...thread.boards, { ...thread.boards[0]!, id: 'second', name: 'Another' }] }));
+  settle();
+  const second = browser.open(load);
+  // The one that hangs them saves last, and has not heard of the move by then.
+  plays(second, 'e7e5');
+  jest.advanceTimersByTime(100);
+  first.run(({ workspace, threads }) => workspace.update((space) => threads.moveBoard(space, 'second', 0)));
+  settle();
+  for (const page of [first, second, browser.open(load)]) {
+    expect(active(page).boards.map((board) => [board.name, board.line.moves.map((one) => one.san)])).toEqual([['Another', ['e4']], [null, ['e4', 'e5']]]);
+  }
+});
+
 describe('a browser that is full', () => {
   const size = () => [...browser.kept].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
 
-  test('keeps what is new by letting go of what the server has, from the thread used longest ago', () => {
+  /** Three threads with something said in each. */
+  function talks(): Page {
     const page = browser.open(load);
     const remark = (at: number) => ({ kind: 'notice', id: `n${at}`, text: 'x'.repeat(300), createdAt: '2026-12-24T00:00:00Z', local: 0 }) as const;
     for (const uci of ['e2e4', 'd2d4', 'c2c4']) {
@@ -276,6 +323,37 @@ describe('a browser that is full', () => {
       says(page, (thread) => ({ ...thread, chat: { ...thread.chat, sessionId: `s-${uci}`, items: [remark(1), remark(2)] } }));
       settle();
     }
+    return page;
+  }
+
+  test('does not let go of words that the server does not have', () => {
+    const page = talks();
+    browser.room = size();
+    plays(page, 'e7e5');
+    settle();
+    expect(told(page)).toMatch(/no room left/);
+    expect(all(browser.open(load)).map((thread) => thread.chat.items.length)).toEqual([2, 2, 2]);
+  });
+
+  test('lets go first of what is only there to begin sooner', () => {
+    const page = talks();
+    const spare = ['chess-coach.answer:games', 'chess-coach.answer:path@p2', 'chess-coach.first-screen.v1', 'chess-coach.pieces.v1', 'chess-coach.found.v1'];
+    for (const key of spare) browser.kept.set(key, 'x'.repeat(20));
+    browser.kept.set('chess-coach.desktop-appearance.v1', '{}');
+    browser.room = size();
+    plays(page, 'e7e5');
+    settle();
+    expect(told(page)).toBeNull();
+    expect([...browser.kept.keys()].filter((key) => spare.includes(key))).toEqual([]);
+    expect(browser.kept.has('chess-coach.desktop-appearance.v1')).toBe(true);
+    expect(lines(browser.open(load)).at(-1)).toEqual(['c4', 'e5']);
+  });
+
+  test('keeps what is new by letting go of what the server has, from the thread used longest ago', () => {
+    const page = talks();
+    // The server has all three as they are now.
+    page.run(({ workspace }) => workspace.bring((space) => ({ ...space, threads: space.threads.map((thread, at) => ({ ...thread, carried: { rev: at + 1, changed: thread.changed, parts: {} } })) })));
+    settle();
     browser.room = size();
     plays(page, 'e7e5');
     settle();

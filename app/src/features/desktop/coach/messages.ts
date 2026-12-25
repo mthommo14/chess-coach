@@ -7,6 +7,7 @@ import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/f
 
 import { READING } from '../shell/first/told';
 import { START_FEN } from '../store/model';
+import { lookingAt } from '../store/status';
 import type { KnownLine } from './moves';
 
 /** What a piece of the talk is about, for the small picture beside it, and to put it back on the board. */
@@ -17,10 +18,12 @@ export type Spot =
 
 export type Made = { readonly kind: 'set'; readonly set: PuzzleSetSummary } | { readonly kind: 'lesson'; readonly lesson: LessonSummary };
 
-/** One row: the picture at the left, and what stands beside it, in order. */
+/** One row: the position it is about, and what is said of it, in order. */
 export interface Row {
   readonly id: string;
   readonly spot: Spot | null;
+  /** The board came after these words, and stands under them. */
+  readonly ends?: boolean;
   readonly parts: readonly (string | Made)[];
 }
 
@@ -30,12 +33,16 @@ export interface Told extends Row {
   readonly speaker?: { readonly color: Color; readonly name: string; readonly seconds: number | null };
   /** A quiet line under the words. */
   readonly note?: string | null;
+  /** The moves it tells of, where the board has gone on to something else: those of a puzzle that is over. */
+  readonly line?: KnownLine;
   /** The wrong try it is about: the puzzle, and how many there were with it. What was said after that try stands after it. */
   readonly tried?: { readonly puzzle: string; readonly count: number };
   /** The position a game ended in. What was asked about that stands after the end. */
   readonly ended?: string;
   /** The set it begins. What led to the set, up to the answer that made it, stands before it. */
   readonly begins?: string;
+  /** The board it begins: its first position, and its first move where it came with moves. What was asked before that board came stands before it. */
+  readonly board?: { readonly start: string; readonly first: string | null };
 }
 
 export type Entry =
@@ -63,17 +70,28 @@ export const DOES: ReadonlySet<string> = new Set([
 const lookedAt = (parts: readonly AssistantPart[]) =>
   [...new Set(parts.flatMap((part) => (part.kind === 'tool' && part.status === 'ok' && part.summary && !DOES.has(part.name) ? [part.summary] : [])))];
 
-function doingOf({ parts, status }: AssistantItem, stopping: boolean): string | null {
+/** What is known of an answer that is not in it. */
+interface Asked {
+  readonly stopping?: boolean;
+  /** What the question was asked about (`contextOf`). */
+  readonly about?: string | null;
+}
+
+/** Never less than what is true: the question and its board are read first, then come the tools, each with what it found. */
+function doingOf({ parts, status }: AssistantItem, { stopping = false, about = null }: Asked): string | null {
   if (status !== 'streaming') return null;
   if (stopping) return 'Stopping';
   const running = parts.findLast((part) => part.kind === 'tool' && part.status === 'running');
   if (running?.kind === 'tool') return running.label;
-  const last = parts.at(-1);
-  return last?.kind === 'text' && last.text.trim() ? null : 'Thinking';
+  // Words of which none is whole yet are not there.
+  const last = parts.findLast((part) => part.kind !== 'text' || wholeWords(part.text).trim() !== '');
+  if (!last) return lookingAt(about);
+  if (last.kind === 'text') return null;
+  return last.kind === 'tool' && last.status === 'ok' && last.summary && !DOES.has(last.name) ? last.summary : 'Finding the words';
 }
 
-/** What a row about a board says when the coach put it up without a word. */
-const captionOf = (event: BoardEvent) => event.prompt ?? event.caption;
+/** What stands beside a board of the coach, and what a row says when the coach put one up without a word. */
+export const captionOf = (event: BoardEvent) => event.prompt ?? event.caption;
 
 /** Each board begins a row of its own, with the words that come after it. */
 function rowsOf(item: AssistantItem): readonly Row[] {
@@ -86,11 +104,13 @@ function rowsOf(item: AssistantItem): readonly Row[] {
     if (part.kind === 'board') rows.push({ id: part.id, spot: { kind: 'event', event: part.event }, parts: [] });
     else if (part.kind === 'puzzle_set') row().parts.push({ kind: 'set', set: part.set });
     else if (part.kind === 'lesson') row().parts.push({ kind: 'lesson', lesson: part.lesson });
-    else if (part.kind === 'text' && part.text.trim()) {
+    else if (part.kind === 'text') {
+      const text = (item.status === 'streaming' && part === item.parts.at(-1) ? wholeWords(part.text) : part.text).trim();
+      if (!text) continue;
       const { parts } = row();
       const before = parts.at(-1);
-      if (typeof before === 'string') parts[parts.length - 1] = `${before}\n\n${part.text.trim()}`;
-      else parts.push(part.text.trim());
+      if (typeof before === 'string') parts[parts.length - 1] = `${before}\n\n${text}`;
+      else parts.push(text);
     }
   }
   if (item.status === 'streaming') return rows;
@@ -99,13 +119,22 @@ function rowsOf(item: AssistantItem): readonly Row[] {
     const before = done.at(-1);
     // A board that ends the words before it is the one they are about.
     if (one.spot?.kind !== 'event' || one.parts.length > 0) done.push(one);
-    else if (before && before.spot === null) done[done.length - 1] = { ...before, spot: one.spot };
+    else if (before && before.spot === null) done[done.length - 1] = { ...before, spot: one.spot, ends: true };
     else done.push({ ...one, parts: [captionOf(one.spot.event)] });
   }
   return done;
 }
 
-export const answerOf = (item: AssistantItem, stopping = false): Answer => ({ looked: lookedAt(item.parts), rows: rowsOf(item), doing: doingOf(item, stopping) });
+/** An item never changes once it is whole, and in a long talk nothing of it is worked out or drawn a second time. */
+const whole = new WeakMap<AssistantItem, Answer>();
+
+export function answerOf(item: AssistantItem, asked: Asked = {}): Answer {
+  const known = whole.get(item);
+  if (known) return known;
+  const answer: Answer = { looked: lookedAt(item.parts), rows: rowsOf(item), doing: doingOf(item, asked) };
+  if (item.status !== 'streaming') whole.set(item, answer);
+  return answer;
+}
 
 /**
  * After which of the rows about the board something stands that was asked, or said without being asked: the move or the
@@ -125,13 +154,14 @@ function placeOf({ board }: UserItem | AssistantItem, told: readonly Told[]): nu
 /**
  * The whole talk in order. What the app says about the moves of a game stands in the order of the game, and a question
  * with its answer after the move it was about, so it reads the same after a reload. How it stands now comes last, and what
- * a wrong try runs into, or how a game ended, comes before whatever was said after it.
+ * a wrong try runs into, or how a game ended, comes before whatever was said after it. What was said before the board came
+ * stays over what is said of it.
  */
 export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[], stands: Told | null = null): readonly Entry[] {
   const after: Entry[][] = told.map(() => []);
   const rest: Entry[] = [];
-  const set = told[0]?.begins;
-  const led = set === undefined ? 0 : items.findLastIndex((item) => made(item, set)) + 1;
+  const { begins: set, board } = told[0] ?? {};
+  const led = set !== undefined ? items.findLastIndex((item) => made(item, set)) + 1 : board ? cameAt(items, board) : 0;
   let place = told.length - 1;
   let asked = false;
   const news = new Set<TranscriptItem>();
@@ -169,6 +199,13 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
 /** Whether the set was made or opened in this answer. */
 const made = (item: TranscriptItem, set: string): boolean => item.kind === 'assistant' && item.parts.some((part) => part.kind === 'puzzle_set' && part.set.id === set);
 
+/** Before which of them a board came: the first question about it, or none yet. Without a question about something else it was there from the start. */
+function cameAt(items: readonly TranscriptItem[], { start, first }: NonNullable<Told['board']>): number {
+  const about = items.findIndex((item) => item.kind === 'user' && item.board?.start_fen === start && (first === null || item.board.moves[0]?.uci === first));
+  const at = about === -1 ? items.length : about;
+  return items.slice(0, at).some((item) => item.kind === 'user') ? at : 0;
+}
+
 /** Whether it was said once that wrong try had been made, or that game was over. */
 function isAfter(item: TranscriptItem, { tried, ended }: Told): boolean {
   const board = item.kind === 'notice' ? null : item.board;
@@ -199,9 +236,6 @@ export function endOf(event: BoardEvent): string {
   }
 }
 
-export const pictureOf = (spot: Spot): { readonly fen: string; readonly flip: boolean } =>
-  spot.kind === 'ply' ? spot : { fen: endOf(spot.event), flip: spot.event.orientation === 'black' };
-
 /** An unnumbered move in the words is about this position. */
 export function whereOf(spot: Spot | null, fen: string | null): { readonly line: KnownLine; readonly length: number } {
   if (spot?.kind !== 'event') return { line: { start: spot?.fen ?? fen ?? START_FEN, moves: [] }, length: 0 };
@@ -210,6 +244,12 @@ export function whereOf(spot: Spot | null, fen: string | null): { readonly line:
 }
 
 // ---------- as it arrives ----------
+
+/**
+ * The words up to the last whole one. A move that has only begun would be words first and a button a moment later, and
+ * its number belongs to it.
+ */
+export const wholeWords = (text: string): string => text.replace(/\S+$/, (last) => (/[.,;:!?)\]"'*`\u2026]$/.test(last) && !/\d\.+$/.test(last) ? last : ''));
 
 const MARKS = ['**', '*', '`'] as const;
 

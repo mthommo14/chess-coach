@@ -2,6 +2,7 @@
 import { Chess } from 'chess.js';
 
 import type { GameOutcome, KeepGame, PlayedGame } from '@/api/types';
+import { formatDay } from '@/lib/time';
 
 import type { Board } from '../../store/model';
 import { isAgainst, opponentStep, playEnding, winnerOf } from '../../store/play';
@@ -37,11 +38,10 @@ export function keepGame(board: Board, at: Date): KeepGame {
   const mine = isAgainst(board) ? 'You' : 'White';
   const result = RESULTS[winnerOf(board) ?? 'nobody'];
   const ending = playEnding(board);
-  const day = (part: number) => String(part).padStart(2, '0');
   const headers = {
     White: board.side === 'white' ? mine : opponent,
     Black: board.side === 'white' ? opponent : mine,
-    Date: `${at.getFullYear()}.${day(at.getMonth() + 1)}.${day(at.getDate())}`,
+    Date: formatDay(at.toISOString()).replaceAll('-', '.'),
     Result: result,
     ...(ending === 'time' || ending === 'resigned' ? { Termination: `Won ${ENDS[ending]}` } : {}),
   };

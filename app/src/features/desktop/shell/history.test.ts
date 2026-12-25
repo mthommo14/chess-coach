@@ -73,6 +73,21 @@ test('Back and Forward go through pages, what they have open, and threads', () =
   expect(page.run(({ workspace }) => workspace.get())).toMatchObject({ library: null, at: null });
 });
 
+test('a page knows whether it was come back to, or opened again', () => {
+  open();
+  const wentBack = () => page.run((app) => app.wentBack());
+  begin('t2');
+  visit('puzzles');
+  later();
+  begin('t3');
+  expect(wentBack()).toBe(false);
+  go(-1);
+  expect([url(), wentBack()]).toEqual(['/puzzles', true]);
+  visit('games');
+  later();
+  expect([url(), wentBack()]).toEqual(['/games', false]);
+});
+
 test('the way out of a page is a Back, so the page is not in the way afterwards', () => {
   open();
   const thread = begin('t2');

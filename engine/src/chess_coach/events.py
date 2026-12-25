@@ -57,7 +57,7 @@ def is_set_up(rows: list[dict]) -> bool:
     return rows[0]["fen_before"].split()[:3] != chess.STARTING_FEN.split()[:3]
 
 
-def phase(move_no: int, non_pawn: int, set_up: bool = False) -> str:
+def phase(move_no: int, non_pawn: int, set_up: bool) -> str:
     """The part of the game. One from a set-up position has no opening, whatever the number of its moves."""
     if move_no <= OPENING_MOVES and not set_up:
         return "opening"

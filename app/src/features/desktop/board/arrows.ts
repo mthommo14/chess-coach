@@ -6,17 +6,19 @@ export interface ArrowShape {
   /** The line up to the head, for an arrow with a filled one. */
   readonly shaft: string;
   readonly head: string;
+  /** Where it starts, for one that grows. */
+  readonly tail: { readonly x: number; readonly y: number };
   /** The line right up to the tip and the two strokes there, for an arrow with an open head. */
   readonly line: string;
   readonly barbs: string;
 }
 
-/** How far from the centre of the first square it starts, and how far before the centre of the last it ends. */
-const START = 0.34;
+/** How far from the centre of the first square it starts, clear of the piece there, and how far before the centre of the last it ends. */
+const START = 0.44;
 const END = 0.1;
 /** How long the head is, and half of how wide. */
-const HEAD = 0.34;
-const HALF = 0.2;
+const HEAD = 0.31;
+const HALF = 0.17;
 
 interface Point {
   readonly x: number;
@@ -54,6 +56,7 @@ export function arrowShape(from: string, to: string, orientation: Color): ArrowS
   return {
     shaft: path([...points, neck]),
     head: `${path([tip, ...corners])}Z`,
+    tail: points[0]!,
     line: path([...points, tip]),
     barbs: path([corners[0], tip, corners[1]]),
   };

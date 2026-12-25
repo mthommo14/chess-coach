@@ -38,6 +38,8 @@ test('analysing one game leaves the other reviews alone', async () => {
   await jest.advanceTimersByTimeAsync(2000);
   const dropped = (invalidate as jest.Mock).mock.calls.flat();
   expect(dropped).toContain('game:5');
+  // How many were looked at, the moves worth a double exclamation mark and the puzzles come from it as well.
+  expect(dropped).toEqual(expect.arrayContaining(['games', 'player', 'progress', 'brilliant', 'sets:training', 'path', 'strength']));
   expect(dropped).not.toContain('game:');
 });
 

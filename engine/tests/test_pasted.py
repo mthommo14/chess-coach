@@ -152,7 +152,7 @@ def test_an_address_on_chess_com(client, sites):
 def quick_engine(monkeypatch):
     """No Stockfish: every fourth position is bad for White, so there are mistakes of theirs to name."""
 
-    def evaluate(_engine, board, _depth, _game_id):
+    def evaluate(_engine, board, _depth):
         return (-250 if board.ply() % 4 == 1 else 30), None, list(board.legal_moves)[:1]
 
     monkeypatch.setattr(analyse, "evaluate", evaluate)
@@ -221,7 +221,7 @@ def test_a_game_of_others_is_reviewed_and_counts_for_nothing(client, quick_engin
     assert review.titles([game_id])[game_id] == "Morphy against Duke Karl / Count Isouard"
     after = {p: client.get(p).text for p in before}
     assert after == before
-    health = client.get("/api/health").json()["counts"]
+    health = client.get("/api/health?counts=true").json()["counts"]
     assert (health["games"], health["analysed_games"], health["error_events"]) == (0, 0, 0)
     assert review.examples((), ("missed_chance",))["of_analysed_games"] == 0
     assert client.get("/api/games?time_class=all").json()["total"] == 0

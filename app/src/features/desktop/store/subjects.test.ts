@@ -3,6 +3,7 @@ import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import fixtures from '../../../../dev/fixtures/puzzles.json';
 
+import { sentOf } from './carry';
 import { boardForCoach } from './forCoach';
 import { makeShow, showEvent, startShow, startTrial } from './layers';
 import { step } from './line';
@@ -11,14 +12,32 @@ import { canMove, move } from './moves';
 import { engineMove, gameFrom, playFen, positionBoard } from './play';
 import { conceals, contextOf, controllerOf, failedOf, isGone, isLoading, stripOf, wayBack } from './status';
 import {
-  actOnPuzzle, beginDrill, chooseBranch, drillAnswer, drillOf, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, playedBoard, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
+  actOnPuzzle, answerWhole, beginDrill, chooseBranch, drillAnswer, drillOf, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, pickPuzzle, playedBoard, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
 } from './subjects';
+import { readThread } from './persist';
+import { makeThread } from './threads';
 
 const PUZZLES = fixtures as unknown as Puzzle[];
 const FORK = PUZZLES.find((one) => one.id === 'mine:143211223344:21:missed_chance')!; // Ne7+ Kh8 Nxc8
 const OTHER = PUZZLES.find((one) => one.id === 'lichess:01K7p')!;
 const SET = { id: 's1', title: 'My games', count: 2, attempted: 0, puzzles: [FORK, OTHER] } as unknown as PuzzleSet;
 const opened = () => actOnPuzzle(setLoaded(setBoard('p', 's1'), SET, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
+
+/** The board as another device has it, which has no results of the set. */
+const elsewhere = (board: Board) => setLoaded(readThread(JSON.parse(JSON.stringify(sentOf(makeThread('t', 'teal', [board])))))!.thread.boards[0]!, SET, EMPTY_PROGRESS, 9000);
+
+test('a puzzle that was solved on another device is solved here too, with what counted against it', () => {
+  const tried = actOnPuzzle(move(opened(), 'd5c7', 0), { type: 'auto_move_played', now: 0 });
+  const half = elsewhere(tried);
+  expect(sessionOf(half)).toMatchObject({ puzzle: { phase: 'intro', mistakes: 1 }, progress: { started: { id: FORK.id, mistakes: 1 } } });
+  const solved = FORK.solution.slice(0, 3).reduce((board, one, at) => (at % 2 === 0 ? move(board, one.uci, 0) : actOnPuzzle(board, { type: 'auto_move_played', now: 0 })), opened());
+  expect(sessionOf(solved)!.puzzle!.phase).toBe('solved');
+  const there = elsewhere(solved);
+  expect(sessionOf(there)).toMatchObject({ index: 0, puzzle: { phase: 'solved' }, progress: { results: { [FORK.id]: { result: 'solved', firstTry: true } } } });
+  expect(there.line).toEqual(solved.line);
+  // The next one can be opened, and nothing is sent once more.
+  expect(sessionOf(openPuzzle(there, 1, 9000))!.index).toBe(1);
+});
 
 const lessonMove = (uci: string, san: string, by: 'you' | 'opponent'): LessonMove => ({ uci, san, by, note: null, win: 50, popularity: null, games: 0, source: 'book' });
 const START = [lessonMove('e2e4', 'e4', 'you'), lessonMove('e7e5', 'e5', 'opponent')];
@@ -176,6 +195,15 @@ describe('a puzzle', () => {
     expect(contextOf(openPuzzle(skipped, 1, 0))).toMatch(/^Puzzle 2/);
   });
 
+  test('one further on can be picked, and the set comes back to those it passed over', () => {
+    const picked = pickPuzzle(opened(), 1, 0);
+    expect(contextOf(picked)).toMatch(/^Puzzle 2/);
+    const done = actOnPuzzle(picked, { type: 'skip', now: 1 });
+    expect(sessionOf(openPuzzle(done, 2, 2))!.index).toBe(0);
+    // One picked where the set stands already is left as it is.
+    expect(pickPuzzle(picked, 1, 3)).toBe(picked);
+  });
+
   test('played once more counts for nothing, and its first result stays', () => {
     const solved = [0, 1].reduce((board) => actOnPuzzle(board, { type: 'reveal', now: 1 }), opened());
     let done = solved;
@@ -186,6 +214,18 @@ describe('a puzzle', () => {
     const last = actOnPuzzle(again, { type: 'skip', now: 5 });
     expect(sessionOf(last)!.progress.results).toEqual(first.progress.results);
     expect(sessionOf(last)!.pendingAttempt).toBeNull();
+  });
+
+  test('an answer that plays can be stopped: the rest is there to step through, and it counts as shown', () => {
+    const playing = actOnPuzzle(actOnPuzzle(opened(), { type: 'reveal', now: 1 }), { type: 'auto_move_played', now: 2 });
+    expect(stripOf(playing).left).toBe('The answer');
+    const stopped = answerWhole(playing, 3);
+    expect(stopped.line.cursor).toBe(playing.line.cursor);
+    expect(stopped.line.moves.length).toBe(1 + FORK.solution.length);
+    expect(sessionOf(stopped)).toMatchObject({ puzzle: { phase: 'failed' }, pendingAttempt: { puzzle_id: FORK.id, result: 'failed' } });
+    // And nobody has to see it to its end before the next one.
+    expect(contextOf(openPuzzle(stopped, 1, 4))).toMatch(/^Puzzle 2/);
+    expect(answerWhole(opened(), 3)).toEqual(opened());
   });
 
   test('is told with its wrong tries', () => {
@@ -229,10 +269,11 @@ describe('who has the pieces, and whose turn it is', () => {
   test('is said over the board', () => {
     expect(stripOf(play)).toMatchObject({ left: 'White to move', side: 'white', right: 'engine' });
     const one = move(play, 'e2e4', 0);
-    expect(stripOf(one)).toMatchObject({ left: 'Stockfish', side: 'black', right: { says: 'thinking' } });
+    // The same whoever has the move: that Stockfish thinks is said in the bar.
+    expect(stripOf(one)).toMatchObject({ left: 'Stockfish', side: 'black', right: { says: 'Evaluation hidden while you play' } });
     expect(stripOf(engineMove(one, playFen(one), 'e7e5', 4))).toMatchObject({ left: 'Stockfish, step 4', right: { says: 'Evaluation hidden while you play' } });
     expect(stripOf(move(startTrial(play), 'e2e4', 0))).toMatchObject({ left: 'Just trying. Nothing here counts.', right: 'engine' });
-    expect(stripOf({ ...reviewed(), retry: 3 })).toMatchObject({ left: 'Your move again, in place of 2.Qh5', right: null });
+    expect(stripOf({ ...reviewed(), retry: 3 })).toMatchObject({ left: 'Your move again. The game went 2.Qh5', right: null });
     expect(stripOf(startShow(play, show))).toMatchObject({ who: 'coach', left: 'The coach is showing you' });
   });
 });

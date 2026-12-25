@@ -5,18 +5,18 @@ import { startDrill } from '../drill';
 import { lineFrom } from '../store/line';
 import { freeBoard, newBoard, PLAY, START_FEN, type Board, type GameSubject, type Subject, type WalkSubject } from '../store/model';
 import { gameFrom, positionBoard, resign } from '../store/play';
-import { offersOf, questionsAbout } from './offers';
+import { offersOf, questionsAbout, startOffers } from './offers';
 import type { Known } from './told';
 
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 0 };
-const move = (ply: number, set: Partial<ReviewMove> = {}) => ({ ply, san: 'e4', label: 'Best', mark: null, by: 'you', stop: false, puzzles: [], ...set }) as unknown as ReviewMove;
+const move = (ply: number, set: Partial<ReviewMove> = {}) => ({ ply, san: 'e4', fen_before: LINE.moves[ply - 2]?.fen ?? START_FEN, label: 'Best', mark: null, by: 'you', stop: false, puzzles: [], ...set }) as unknown as ReviewMove;
 const review = {
   analysed: true,
   moments: [{ ply: 2 }, { ply: 3 }],
   moves: [move(1), move(2, { by: 'opponent', label: 'Mistake' }), move(3, { label: 'Blunder', puzzles: ['p'] }), move(4)],
 } as unknown as GameReview;
-const KNOWN: Known = { review, lesson: null, ai: null, note: null, miss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, path: null, gone: false };
-const subject: GameSubject = { kind: 'game', id: 'g', speed: 'blitz', outcome: 'lost', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [2, 3] };
+const KNOWN: Known = { review, lesson: null, ai: null, note: null, miss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, path: null, gone: false, lost: null };
+const subject: GameSubject = { kind: 'game', id: 'g', outcome: 'lost', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [2, 3] };
 const at = (cursor: number, set: Partial<Board> = {}) => newBoard('b', subject, { line: { ...LINE, cursor }, ...set });
 const inThread = (board: Board, items: readonly TranscriptItem[] = [], ...others: readonly Board[]) => ({ boards: [board, ...others], active: board.id, chat: { ...INITIAL_CHAT_STATE, items } });
 const labels = (board: Board, items: readonly TranscriptItem[] = [], known = KNOWN, ...others: readonly Board[]) => {
@@ -27,9 +27,9 @@ const labels = (board: Board, items: readonly TranscriptItem[] = [], known = KNO
 test('a game is gone through from moment to moment', () => {
   expect(labels(at(0))).toEqual([null, 'Show me the first moment']);
   expect(labels(at(2))).toEqual(['Moment 1 of 2', 'Why is it bad?', 'Next moment']);
-  expect(labels(at(3, { subject: { ...subject, toSee: [] } }))).toEqual(['Moment 2 of 2', 'Let me try this one again', 'Why is it bad?', 'Puzzles from this game', 'Play it on from here', 'Look at another game']);
+  expect(labels(at(3, { subject: { ...subject, toSee: [] } }))).toEqual(['Moment 2 of 2', 'Why is it bad?', 'Puzzles from this game', 'Play it on from here']);
   // Opened at the last one, the others are still to be seen.
-  expect(labels(at(3))).toEqual(['Moment 2 of 2', 'Let me try this one again', 'Why is it bad?', 'Show me moment 1']);
+  expect(labels(at(3))).toEqual(['Moment 2 of 2', 'Why is it bad?', 'Show me moment 1']);
   expect(labels(at(1, { subject: { ...subject, toSee: [3] } }))).toEqual([null, 'Next moment']);
   expect(labels(at(4, { subject: { ...subject, toSee: [] } }))).toBeNull();
   expect(labels(at(4, { subject: { ...subject, toSee: [2] } }))).toEqual([null, 'Show me moment 1']);
@@ -40,12 +40,12 @@ test('while Stockfish is still looking, the moments that are there can be gone t
   const growing = { ...KNOWN, review: { ...review, analysed: false } as GameReview, job: { kind: 'game', status: 'running' } as Job };
   expect(labels(at(0), [], growing)).toEqual([null, 'Show me the first moment']);
   expect(labels(at(2), [], growing)).toEqual(['Moment 1', 'Why is it bad?', 'Next moment']);
-  expect(labels(at(3, { subject: { ...subject, toSee: [] } }), [], growing)).toEqual(['Moment 2', 'Let me try this one again', 'Why is it bad?']);
+  expect(labels(at(3, { subject: { ...subject, toSee: [] } }), [], growing)).toEqual(['Moment 2', 'Why is it bad?']);
 });
 
 test('the better move of my own slip is told when I ask for it', () => {
   const known = { ...KNOWN, review: { ...review, moves: review.moves.map((one) => ({ ...one, best: 'Nf3' })) } as GameReview };
-  expect(labels(at(3), [], known)).toEqual(['Moment 2 of 2', 'Let me try this one again', 'What was better?', 'Why is it bad?', 'Show me moment 1']);
+  expect(labels(at(3), [], known)).toEqual(['Moment 2 of 2', 'What was better?', 'Why is it bad?', 'Show me moment 1']);
   expect(labels(at(3, { subject: { ...subject, told: [3] } }), [], known)).not.toContain('What was better?');
   expect(labels(at(2), [], known)).not.toContain('What was better?');
 });
@@ -74,8 +74,27 @@ test('a pasted game has one thing to do with it, where there is a computer that 
   expect(labels(pasted, [], { ...KNOWN, analyses: false })).toBeNull();
 });
 
+test('the coach is asked about the move by its name', () => {
+  const why = (cursor: number, known = KNOWN) => offersOf(at(cursor), known, inThread(at(cursor)))!.options.find(({ label }) => label.startsWith('Why'))!;
+  expect(why(2)).toMatchObject({ label: 'Why is it bad?', message: 'Why is 1...e4 bad?' });
+  const good = { ...KNOWN, review: { ...review, moves: review.moves.map((one) => ({ ...one, label: 'Best' })) } as GameReview };
+  expect(why(3, good)).toMatchObject({ label: 'Why is it good?', message: 'Why is 2.e4 good?' });
+});
+
+test('in a game from a set-up position the move has the number and the side it had there', () => {
+  const ending = lineFrom('6k1/6pp/8/8/8/8/5PPP/3R2K1 b - - 0 34', [{ uci: 'g8f7' }, { uci: 'd1d7' }], 'me');
+  const moves = [move(1, { san: 'Kf7', label: 'Blunder', fen_before: ending.start }), move(2, { san: 'Rd7+', by: 'opponent', fen_before: ending.moves[0]!.fen })];
+  const known = { ...KNOWN, review: { ...review, start_fen: ending.start, moments: [{ ply: 1 }, { ply: 2 }], moves } as unknown as GameReview };
+  const asks = (cursor: number) => {
+    const board = at(cursor, { line: { ...ending, cursor } });
+    return offersOf(board, known, inThread(board))!.options.map(({ message }) => message);
+  };
+  expect(asks(1)).toContain('Why is 34...Kf7 bad?');
+  expect(asks(2)).toContain('Why is 35.Rd7+ good?');
+});
+
 test('a question that was asked is not offered again', () => {
-  const asked = { kind: 'user', id: 'u', text: 'Why is it bad?', createdAt: '', board: { fen: LINE.moves[1]!.fen } } as unknown as TranscriptItem;
+  const asked = { kind: 'user', id: 'u', text: 'Why is 1...e4 bad?', createdAt: '', board: { fen: LINE.moves[1]!.fen } } as unknown as TranscriptItem;
   expect(labels(at(2), [asked])).toEqual(['Moment 1 of 2', 'Next moment']);
   expect(labels(at(3), [asked])).toContain('Why is it bad?');
 });
@@ -104,6 +123,13 @@ test('a sacrifice is asked about with the move that led to it', () => {
   const played = { ...review, moves: [move(1, { uci: 'e2e4', fen_before: START_FEN }), move(2, { mark: 'brilliant', uci: 'c7c6', fen_before: LINE.moves[0]!.fen })] } as GameReview;
   const offers = offersOf(at(2), { ...KNOWN, review: { ...played, moments: [{ ply: 2 }] } as unknown as GameReview }, inThread(at(2)))!;
   expect(offers.options[0]).toMatchObject({ label: 'Why is it brilliant?', act: { kind: 'brilliant', move: { fen: LINE.moves[0]!.fen, uci: 'c7c6', before: { lead_in: 'e2e4', fen_before_lead_in: START_FEN } } } });
+});
+
+test('a Stockfish that did not start can be started where its move is waited for', () => {
+  const game = gameFrom('b', {});
+  const waits = { ...game, line: lineFrom(START_FEN, [{ uci: 'e2e4' }], 'me') };
+  expect(startOffers(waits, true)!.options).toMatchObject([{ label: 'Try again', act: { kind: 'start' } }]);
+  expect([startOffers(waits, false), startOffers(game, true), startOffers(resign(waits), true)]).toEqual([null, null, null]);
 });
 
 test('a game against Stockfish that is over can be asked about once', () => {
@@ -144,7 +170,7 @@ test('an opening lesson leads from one line to the next', () => {
   const [main, other, third] = [line('a', 'Main line', 1), line('b', 'If they play 3...d6'), line('c', 'If they take')];
   const known = { ...KNOWN, lesson: { id: 'vienna', lines: [main, other, third] } as unknown as Lesson };
   const on = (set: object) => newBoard('b', { kind: 'lesson', id: 'vienna', name: null, count: 3, done: 1, branch: 'a', drill: null, ...set } as Subject);
-  expect(labels(on({}), [], known)).toEqual([null, 'Let me play this line from memory', 'If they play 3...d6', 'If they take', 'All its lines']);
+  expect(labels(on({}), [], known)).toEqual([null, 'Let me play this line from memory', 'If they play 3...d6', 'All its lines']);
   expect(labels(on({ drill: startDrill(main!) }), [], known)).toBeNull();
   expect(labels(on({ drill: { ...startDrill(main!), at: 1 } }), [], known)).toEqual([null, 'Play the next one: If they play 3...d6', 'All its lines']);
 });

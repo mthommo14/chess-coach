@@ -14,16 +14,22 @@ export interface LastMove {
 
 export const fenAt = (line: Line): string => (line.cursor === 0 ? line.start : (line.moves[line.cursor - 1]?.fen ?? line.start));
 
+/** The position after the last move, also while an earlier one is looked back at. */
+export const endFen = ({ start, moves }: Pick<Line, 'start' | 'moves'>): string => moves.at(-1)?.fen ?? start;
+
 /** "19.Qxd4" or "19...Nf3+": a move with its number, from the position it was played in. */
 export const moveName = (fen: string, san: string): string => formatLine(fen, [{ uci: '', san }]);
 
+/** After how many moves of the line this position stands, or -1. */
+export const placeIn = ({ start, moves }: Pick<Line, 'start' | 'moves'>, fen: string): number => (start === fen ? 0 : moves.findIndex((move) => move.fen === fen) + 1 || -1);
+
 /** The move at a place in a line, with its number. */
-export function nameAt(line: Pick<Line, 'start' | 'moves'>, cursor: number): string | null {
+export function nameAt(line: { readonly start: string; readonly moves: readonly Pick<PlayedMove, 'san' | 'fen'>[] }, cursor: number): string | null {
   const move = line.moves[cursor - 1];
   return move ? moveName(cursor === 1 ? line.start : line.moves[cursor - 2]!.fen, move.san) : null;
 }
 
-export const showFen = (show: Show): string => (show.at === 0 ? show.start : show.steps[show.at - 1]!.fen);
+const showFen = (show: Show): string => (show.at === 0 ? show.start : show.steps[show.at - 1]!.fen);
 
 export const showStep = (show: Show) => (show.at === 0 ? null : show.steps[show.at - 1]!);
 
@@ -32,7 +38,8 @@ export function showName(show: Show, at = show.at): string | null {
   return step ? moveName(at === 1 ? show.start : show.steps[at - 2]!.fen, step.san) : null;
 }
 
-const ends = (uci: string): LastMove => ({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
+/** The two squares of a move. */
+export const ends = (uci: string): LastMove => ({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
 
 const before = (board: Board): PlayedMove | null => board.line.moves[board.line.cursor - 1] ?? null;
 
@@ -147,11 +154,23 @@ export function endingOf(line: Line): Ending | null {
   return ending;
 }
 
-function endOf(line: Line): Ending | null {
+/** The line played up to its cursor, which is what repetition and fifty quiet moves are counted from. */
+function playedOut(line: Line): Chess {
   const chess = new Chess(line.start);
   for (const { uci } of line.moves.slice(0, line.cursor)) {
     chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), ...(uci.length > 4 ? { promotion: uci[4]! } : {}) });
   }
+  return chess;
+}
+
+/** Why the last position of a line is a draw, when somebody still has a move there. */
+export function drawnBy(line: Line): 'material' | 'repetition' | 'fifty' | null {
+  const chess = playedOut({ ...line, cursor: line.moves.length });
+  return chess.isInsufficientMaterial() ? 'material' : chess.isThreefoldRepetition() ? 'repetition' : chess.isDrawByFiftyMoves() ? 'fifty' : null;
+}
+
+function endOf(line: Line): Ending | null {
+  const chess = playedOut(line);
   if (chess.isCheckmate()) return 'checkmate';
   if (chess.isStalemate()) return 'stalemate';
   return chess.isDraw() || chess.isThreefoldRepetition() ? 'draw' : null;

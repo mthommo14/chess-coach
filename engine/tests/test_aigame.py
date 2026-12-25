@@ -163,7 +163,7 @@ def test_stockfish_takes_a_side_at_a_step(monkeypatch):
 def reviewed(monkeypatch, game: dict, scores: list[int]) -> dict:
     """The game with its review, where Stockfish gives each position the score that is next."""
     left = iter(scores)
-    monkeypatch.setattr(analyse, "evaluate", lambda engine, b, depth, id: (next(left), None, list(b.legal_moves)[:1]))
+    monkeypatch.setattr(analyse, "evaluate", lambda engine, b, depth: (next(left), None, list(b.legal_moves)[:1]))
     monkeypatch.setattr(analyse.triage, "endings", lambda rows, deep: set())
     aigame.review(game, None)
     return game
@@ -255,3 +255,10 @@ def test_a_question_about_an_ai_game_names_it_and_its_positions():
     assert position.fen() == chess.STARTING_FEN and side == "white"
     with pytest.raises(board.Refused):
         board.game_position(SAVED, 122)
+
+
+def test_the_day_of_a_game_is_the_one_the_player_had(data_dir, monkeypatch):
+    game = aigame.new("g", "claude-a", "claude-b") | {"started_at": "2026-12-23T16:00:00Z"}
+    assert '[Date "2026.12.24"]' in aigame.pgn(game)
+    monkeypatch.setenv("CHESS_COACH_TIME_ZONE", "America/New_York")
+    assert '[Date "2026.12.23"]' in aigame.pgn(game)

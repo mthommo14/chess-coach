@@ -1,39 +1,354 @@
-/* The page of games. */
+/* The page of games (library/Games.tsx, library/games/). */
 
-/* What finds one: at the right of the first section's head. */
-.finders {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: -8px 0 -8px auto;
+/* ---------- what narrows it ---------- */
+
+.leaf[data-page='games'] .scroll {
+  container: games / inline-size;
 }
-.find {
-  max-width: 640px;
-  margin-top: 24px;
+/* It stays at the top while the games go past under it, and the heads of the table stay under it.
+   games/GameTable.tsx measures how high it is. */
+.leaf[data-page='games'] .page {
+  padding-top: 0;
 }
-.find small {
+/* While there is nothing to narrow yet, the name of the page stands where it will be. */
+.leaf[data-page='games'] .page > .lead {
+  padding: var(--head) 0 var(--s-2);
+}
+.leaf[data-page='games'] .top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-top: var(--head);
+  background: var(--sheet);
+}
+.leaf[data-page='games'] .top > .tools {
+  margin-bottom: 0;
+}
+.leaf[data-page='games'] .today {
+  margin-top: var(--s-1);
+}
+.tools > .filter {
+  height: 38px;
+  margin: 0;
+  padding-block: 0;
+}
+.tools > .find {
+  flex: 0 1 190px;
+}
+.find .box {
+  min-height: 38px;
+  padding: 1px 1px 1px var(--s-1);
+}
+.find .box > .icon {
+  margin-right: 10px;
   color: var(--ink-3);
+}
+
+/* ---------- the table ---------- */
+
+.games {
+  --cols: 26px minmax(0, 1fr) minmax(0, 1.2fr) 104px 74px 78px;
+  margin: var(--s-3) calc(-1 * var(--s-3)) 0;
+}
+.games > .heads {
+  position: sticky;
+  top: var(--under-tools, 60px);
+  z-index: 1;
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: 0 14px;
+  padding: var(--s-1) var(--s-3);
+  background: var(--sheet);
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.heads button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: var(--r-mini);
   white-space: nowrap;
 }
-.find + .section > header,
-.find + .games > .section:first-child > header {
-  margin-top: 20px;
+.heads > span:not(:has(button)) {
+  line-height: 28px;
 }
-
-/* The last list, while the next one is on its way. */
-.games {
-  transition: opacity 160ms;
+.heads button.on {
+  color: var(--ink);
 }
-.games.old {
+.heads > [role='columnheader']:nth-last-child(-n + 2) {
+  text-align: right;
+}
+/* The arrow stands before the word, so that the word stays over its numbers. */
+.heads > [role='columnheader']:nth-last-child(-n + 2) button {
+  flex-direction: row-reverse;
+}
+.games > .all {
+  position: relative;
+  transition: opacity var(--fade);
+}
+.games.old > .all {
   opacity: 0.5;
 }
-/* A player can have thousands. Those out of sight are not drawn. */
-.games .row {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 54px;
+.game {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  gap: 0 14px;
+  height: 52px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-row);
+  cursor: pointer;
+  contain: layout style;
 }
-.after {
-  padding-top: 12px;
+.game > .result {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--press);
+  color: var(--ink-2);
+  font: var(--t-key);
+  font-size: 13px;
+}
+.game > .won {
+  background: var(--ok-2);
+  color: var(--ok);
+}
+.game > .lost {
+  background: var(--red-2);
+  color: var(--red);
+}
+.game button {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  width: 100%;
+  min-width: 0;
+}
+/* The whole row is the button. */
+.game button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-row);
+}
+.game button:focus-visible {
+  outline: 0;
+}
+.game button:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.game b {
+  font: var(--t-ui);
+}
+.game small {
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.game > .opening {
+  /* Over the button, so that the pointer finds the whole name. */
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  color: var(--ink-2);
+  font: var(--t-ui);
+  font-weight: 440;
+}
+.game > .accuracy {
+  font: var(--t-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.game > .played {
+  color: var(--ink-3);
+  font: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.game > .how {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+/* Nobody has looked at it yet: a line on which nothing is written. */
+.game > .how > i {
+  width: 100%;
+  height: 1px;
+  background: var(--line);
+}
+.game.on {
+  background: var(--pen-2);
+}
+.game.on b {
+  color: var(--pen);
+}
+.game:is(.on, :active) :is(small, .played) {
+  color: var(--ink-2);
+}
+.game:active {
+  background: var(--press);
+}
+/* A narrow page has no room for the numbers of the other side. */
+@container games (max-width: 900px) {
+  .game .against small {
+    display: none;
+  }
+}
+
+/* How a game went (library/games/Went.tsx). Each side has the colour of its pieces, a shade off, so that neither is lost on
+   the paper it stands on. */
+.went {
+  --light: color-mix(in oklab, var(--white-side) 86%, var(--black-side));
+  --dark: color-mix(in oklab, var(--black-side) 92%, var(--white-side));
+  display: block;
+  width: 100%;
+  height: 26px;
+  border-radius: 3px;
+  background: var(--light);
+  forced-color-adjust: none;
+}
+/* On dark paper the dark side is darker than the paper. */
+[data-theme='dark'] .went {
+  --dark: color-mix(in oklab, var(--black-side) 55%, rgb(var(--cast)));
+}
+.went > path {
+  fill: var(--dark);
+}
+.went.of-white {
+  background: var(--dark);
+}
+.went.of-white > path {
+  fill: var(--light);
+}
+.went > rect {
+  fill: var(--threat);
+}
+
+/* On its way, in the places that it will have. */
+.to-come > :is(.result, .opening),
+.to-come > .against > button {
+  color: transparent;
+}
+.to-come > .against > button::before,
+.to-come > .opening::before {
+  content: '';
+  width: 62%;
+  height: 12px;
+  border-radius: var(--r-mark);
+  background: var(--press);
+}
+.to-come > .opening::before {
+  display: block;
+  width: 46%;
+}
+
+/* ---------- a narrow page: two lines for a game ---------- */
+
+.games.two {
+  --cols: 26px minmax(0, 1fr) 84px;
+  margin-top: var(--s-2);
+}
+.two > .heads {
+  position: absolute;
+  overflow: hidden;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.two .game {
+  grid-template-rows: 22px 20px;
+  align-content: center;
+  height: 64px;
+}
+.two .game > .result {
+  grid-row: 1 / 3;
+}
+.two .game > .against {
+  grid-area: 1 / 2;
+}
+.two .game > .opening {
+  grid-area: 2 / 2;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.two .game > .played {
+  grid-area: 1 / 3;
+}
+.two .game > .how {
+  grid-area: 2 / 3;
+}
+.two .game > .accuracy {
+  display: none;
+}
+.two .went {
+  height: 20px;
+}
+@container games (min-width: 640px) {
+  .tools > .order {
+    display: none;
+  }
+}
+@container games (max-width: 639px) {
+  .leaf[data-page='games'] .top {
+    position: relative;
+  }
+  /* What adds a game stands beside the name of the page, and leaves the line to what looks for one. */
+  .tools > .add {
+    position: absolute;
+    top: calc(var(--head) + var(--name) / 2);
+    right: -8px;
+    translate: 0 -50%;
+  }
+  .leaf[data-page='games'] .top > .tools {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+  }
+  .tools > .seg {
+    flex: 1 1 auto;
+  }
+  .tools > .find {
+    flex: 1 1 150px;
+  }
+  .leaf[data-page='games'] .today {
+    font: var(--t-ui);
+  }
+}
+/* Two lines of tools are enough: the field stands beside the name of the page as well. */
+@container games (min-width: 480px) and (max-width: 639px) {
+  .leaf[data-page='games'] .top {
+    row-gap: 24px;
+  }
+  .tools > .find {
+    position: absolute;
+    top: calc(var(--head) + var(--name) / 2);
+    right: 44px;
+    width: 230px;
+    translate: 0 -50%;
+  }
+}
+/* A phone has no board beside the page, so no row is the one on it. */
+.app[data-hold='phone'] .game.on:not(:active) {
+  background: none;
+}
+.app[data-hold='phone'] .game.on b {
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .game:not(.on, :active):hover {
+    background: var(--sunk);
+  }
+  .heads button:hover {
+    background: var(--sunk);
+    color: var(--ink);
+  }
 }
 
 /* ---------- a game that was pasted ---------- */

@@ -7,10 +7,17 @@ import { isAsked } from '../store/layers';
 import { moveName } from '../store/line';
 import type { Board } from '../store/model';
 import { brilliantAt } from '../store/subjects';
+import { solvedOf } from './onShow';
+
+/** An arrow over the board. Green is a better move, red a threat, and blue says look here. */
+export interface Pointed extends BoardArrow {
+  /** One of Stockfish's, which change while it looks: it is there or gone, and does not grow. */
+  readonly quiet?: true;
+}
 
 export interface Overlay {
   readonly grade: Grade | null;
-  readonly arrows: readonly BoardArrow[];
+  readonly arrows: readonly Pointed[];
   readonly squares: readonly string[];
 }
 
@@ -26,7 +33,7 @@ export interface Known {
 
 const NOTHING: Overlay = { grade: null, arrows: [], squares: [] };
 
-const arrow = (uci: string): BoardArrow => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), tone: 'neutral' });
+const arrow = (uci: string): Pointed => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), tone: 'neutral' });
 /** A move of a review that gave something away, and `fen` after it: the answer the words speak of, and the better move once it was told. */
 function aboutSlip(move: ReviewMove, fen: string, told: readonly number[]): readonly BoardArrow[] {
   if (!isBad(gradeOf(move))) return [];
@@ -63,7 +70,9 @@ function own(board: Board, { fen, review, label }: Known): Overlay {
       return { ...NOTHING, grade: badge(label && gradeOf({ label, mark: null })) };
     case 'puzzles': {
       const square = subject.session?.puzzle?.hintSquare;
-      return { ...NOTHING, grade: line.cursor === brilliantAt(board) ? 'brilliant' : null, squares: square ? [square] : [] };
+      // The move that solved it. One that was shown or skipped has nothing to be proud of.
+      const solved = solvedOf(board) && line.cursor === line.moves.length ? 'best' : null;
+      return { ...NOTHING, grade: line.cursor === brilliantAt(board) ? 'brilliant' : solved, squares: square ? [square] : [] };
     }
     case 'lesson': {
       const hint = subject.drill && drillHint(subject.drill);
@@ -84,8 +93,8 @@ function own(board: Board, { fen, review, label }: Known): Overlay {
 export function overlayOf(board: Board, known: Known): Overlay {
   const said = own(board, known);
   const clue = board.clue?.fen === known.fen ? board.clue : null;
-  const arrows = [...said.arrows];
+  const arrows: Pointed[] = [...said.arrows];
   // Two that lie on one another are one, and the coach's goes before Stockfish's.
-  for (const one of [...(clue?.arrows ?? []), ...known.engine.map(arrow)]) if (!arrows.some(same(one))) arrows.push(one);
+  for (const one of [...(clue?.arrows ?? []), ...known.engine.map((uci) => ({ ...arrow(uci), tone: 'good' as const, quiet: true as const }))]) if (!arrows.some(same(one))) arrows.push(one);
   return { grade: said.grade, arrows, squares: [...new Set([...said.squares, ...(clue?.squares ?? [])])] };
 }

@@ -23,6 +23,37 @@ export type Piece =
   /** A move as it was written, with its number, and the line that ends in it. */
   | { readonly kind: 'move'; readonly number: string; readonly san: string; readonly line: KnownLine };
 
+/** A move with the signs that touch it, or the words that are left without those. */
+export type Tied = Extract<Piece, { readonly kind: 'words' }> | (Extract<Piece, { readonly kind: 'move' }> & { readonly before: string; readonly after: string });
+
+/** A comma, or the end of a sentence. "..." is none, because it belongs to the next move. */
+const CLOSES = /^(?:[,;:!?)\]]|\.(?!\.))+/;
+/** The same with quotes, which can also begin a new paragraph. */
+const CLOSES_HERE = /^(?:[,;:!?)\]"\u201d]|['\u2019]s?|\.(?!\.))+/;
+const OPENS = /(?<=^|\s)["'([\u2018\u201c]+$/;
+
+/**
+ * The pieces with each move holding on to the signs that touch it. It is a button, and a browser begins a new line right
+ * after one, so that a comma could stand first in it. The sign is often in the next text, where the move is bold.
+ */
+export function tied(texts: readonly (readonly Piece[])[]): readonly (readonly Tied[])[] {
+  const all = texts.flatMap((pieces) => pieces.map((piece, index) => ({ piece, first: index === 0 })));
+  const parts = all.map(({ piece, first }, index) => {
+    if (piece.kind === 'move') return null;
+    const close = all[index - 1]?.piece.kind === 'move' ? ((first ? CLOSES : CLOSES_HERE).exec(piece.text)?.[0] ?? '') : '';
+    const rest = piece.text.slice(close.length);
+    const open = all[index + 1]?.piece.kind === 'move' ? (OPENS.exec(rest)?.[0] ?? '') : '';
+    return { close, text: rest.slice(0, rest.length - open.length), open };
+  });
+  let at = 0;
+  return texts.map((pieces) =>
+    pieces.map((piece) => {
+      const index = at++;
+      return piece.kind === 'move' ? { ...piece, before: parts[index - 1]?.open ?? '', after: parts[index + 1]?.close ?? '' } : { ...piece, text: parts[index]!.text };
+    }),
+  );
+}
+
 /** "7.", "7...", "7. ", "..." before a move; then the move; then a check sign. "!?" after it stays with the words. */
 const MOVE =
   /(?<![\w/-])(?:(\d{1,3})\s?(\.{3}|\u2026|\.(?!\.))\s?|(\.{3}|\u2026))?((?:O-O-O|O-O|0-0-0|0-0|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][1-8](?:=[QRBN])?)[+#]?)(?![\w/-])/g;
@@ -57,7 +88,7 @@ const START: KnownLine = { start: START_FEN, moves: [] };
 
 /** The positions of a line, from its start on, as far as its moves are legal. A line is played through once. */
 const positions = new WeakMap<KnownLine, readonly string[]>();
-function positionsOf(line: KnownLine): readonly string[] {
+export function positionsOf(line: KnownLine): readonly string[] {
   const known = positions.get(line);
   if (known) return known;
   const fens = [line.start];
@@ -73,6 +104,9 @@ function positionsOf(line: KnownLine): readonly string[] {
   positions.set(line, fens);
   return fens;
 }
+
+/** The position a line ends in. */
+export const endOfLine = (line: KnownLine): string => positionsOf(line).at(-1)!;
 
 /** Where the pieces stand and whose move it is. */
 const standing = (fen: string) => fen.split(' ', 2).join(' ');

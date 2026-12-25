@@ -14,7 +14,6 @@ import type {
   Move,
   PlayerSite,
   PlayStart,
-  TimeClass,
   TrainingSetRequest,
   TriedMove,
   Walk,
@@ -78,7 +77,6 @@ export interface PlaySubject {
 export interface GameSubject {
   readonly kind: 'game';
   readonly id: string;
-  readonly speed: TimeClass;
   readonly outcome: GameOutcome;
   /** Null until it is known, for a game opened by its id alone. */
   readonly opponent: string | null;
@@ -137,6 +135,7 @@ export interface LessonSubject {
 /** A lesson on the board, one step at a time (`Walk` in docs/api.md). The server keeps the place. */
 export interface WalkSubject {
   readonly kind: 'walk';
+  /** Empty until the server has begun it. */
   readonly id: string;
   readonly title: string;
   /** The step on the board, with the parts of the lesson. Null until it is here. */
@@ -319,6 +318,8 @@ export interface Choice {
 export interface Choices {
   readonly prompt: string | null;
   readonly options: readonly Choice[];
+  /** The board of the puzzle or the lesson that they are about. At another board of the thread they wait. */
+  readonly at?: string;
 }
 
 /** What the coach says by itself while the player solves or plays. */
@@ -343,6 +344,9 @@ export interface Acted {
   readonly second: string | null;
 }
 
+/** The boards that lie beside each other, by their ids: the left one and the right one. */
+export type Pair = readonly [string, string];
+
 export interface Thread {
   readonly id: string;
   readonly color: ThreadColor;
@@ -350,8 +354,10 @@ export interface Thread {
   readonly name: string | null;
   /** At least one. */
   readonly boards: readonly Board[];
-  /** The board on show. */
+  /** The board on show: the one that was touched last, where two lie beside each other. */
   readonly active: string;
+  /** Two of its boards lie beside each other whenever one of them is on show. See `pairOf` in threads.ts. */
+  readonly pair: Pair | null;
   /** The conversation. The server keeps the words; here they are only while the page is open. */
   readonly chat: ChatState;
   /** Whether the words are here: `kept` until they have been read from the server. */
@@ -373,14 +379,38 @@ export interface Thread {
   readonly unread: boolean;
   /** Grows with every visit: the largest is the thread used last. In milliseconds, like the server's times. */
   readonly used: number;
+  /** Where a hand has hung it among the other threads, in the same numbers as `used`, until it is used again. See `PUT_AWAY` in threads.ts. */
+  readonly hangs: number | null;
+  /** When a hand last changed it, in milliseconds. What changes by itself after that counts on by one, so that it is never newer than a hand. */
+  readonly changed: number;
+  /** What the server has of it, for the player's other devices. Null until it is there. */
+  readonly carried: Carried | null;
 }
 
-export type LibraryView = 'games' | 'puzzles' | 'lessons' | 'ai' | 'encyclopedia' | 'progress' | 'you';
+/** A short sum of each part of a thread, by the part's name (`parts.ts`). */
+export type Parts = Readonly<Record<string, string>>;
 
-/** What the open page of the library shows on the board. */
+export interface Carried {
+  /** The server's number for the change that this browser knows. */
+  readonly rev: number;
+  /** `Thread.changed` as it was then. While the two are the same there is nothing to send. */
+  readonly changed: number;
+  /** The thread as it was then, to tell afterwards which part has changed since, and on which device. */
+  readonly parts: Parts;
+}
+
+export type LibraryView = 'play' | 'games' | 'puzzles' | 'lessons' | 'ai' | 'encyclopedia' | 'progress' | 'you';
+
+/** Boards of which one is on show. */
 export interface Look {
   readonly boards: readonly Board[];
   readonly active: string;
+}
+
+/** What a page of the library shows on the board. */
+export interface PageLook extends Look {
+  /** The page that has put it there. Another one can be open already, whose own is still on its way. */
+  readonly of: LibraryView;
 }
 
 export interface Workspace {
@@ -393,7 +423,7 @@ export interface Workspace {
   readonly library: LibraryView | null;
   /** The one thing that page has open, such as a note's id. */
   readonly at: string | null;
-  readonly look: Look | null;
+  readonly look: PageLook | null;
   /** What is typed on a page of the library. In a thread it belongs to the thread. */
   readonly draft: string;
   /** The conversations the server has, the newest first. Those that no thread here belongs to are threads in the list too. */

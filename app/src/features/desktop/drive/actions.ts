@@ -4,8 +4,9 @@ import { Chess } from 'chess.js';
 
 import { api } from '@/api/client';
 import { serverNow } from '@/api/server';
-import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, Heard, Lesson, LessonLine, LineMove, Move, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
+import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, Heard, Lesson, LessonLine, LineMove, Move, Picture, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
 import { submitDrill } from '@/features/puzzle/attemptQueue';
+import { samePlace } from '@/features/puzzle/session';
 import { localId } from '@/lib/ids';
 
 import { setAppearance } from '../appearance';
@@ -21,24 +22,24 @@ import { engine } from '../engine/engine';
 import { followJob } from '../jobs';
 import { reducedMotion } from '../motion';
 import { sidesIn } from '../library/ai/sides';
-import { invalidate, peek, reload } from '../resource';
+import { invalidate, peek, readOnce, reload } from '../resource';
 import { judge, makeShow, outOf, pauseShow, playShow, retryMove, showEvent as laidOver, startShow, startTrial, tellBetter, triedFirst } from '../store/layers';
 import { fenIn, withoutFen } from '../store/fen';
-import { fenAt, go, hold, lineFrom, run, shownFen, step } from '../store/line';
+import { endFen, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type PlaySubject, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
-import { gameFrom, isAgainst, hinted, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
-import { actOnPuzzle, aiBoard, aiTitle, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
+import { clockOff, gameFrom, isAgainst, hinted, isGame, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
+import { actOnPuzzle, aiBoard, aiTitle, answerWhole, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
-import { phaseOf, walkBoard } from '../store/walk';
+import { phaseOf, walkBoard, walkToCome } from '../store/walk';
 import { newId, workspace } from '../store/workspace';
 import { showToast } from '../toast';
 import { putAiGame } from './aiGames';
 import { beginIn } from './begins';
 import { missKey, moreKey } from './data';
 import { bestShow, missShow, replyShow, triedShow } from './shows';
-import { goWalk, helpInWalk, messageOf, nextInWalk, showWalk, startWalk, tell, tryInWalk } from './walks';
+import { goWalk, helpInWalk, messageOf, nextInWalk, showWalk, tell, tryInWalk } from './walks';
 
 const { change, update } = workspace;
 const newThreadId = () => localId('t');
@@ -46,7 +47,7 @@ const now = () => Date.now();
 const failed = (error: unknown) => showToast(messageOf(error), { tone: 'error' });
 
 /** A demonstration starts by itself, unless the player wants less movement: then each step waits for a press. */
-export const plays = () => !reducedMotion();
+const plays = () => !reducedMotion();
 
 // ---------- threads ----------
 
@@ -60,7 +61,7 @@ function boardOfChat(chat: ChatSummary): Board {
   const title = titleAway(chat);
   switch (about?.kind) {
     case 'game':
-      return gameBoard(id, { id: about.id, time_class: 'rapid', outcome: 'drew', color: board?.orientation ?? 'white' });
+      return gameBoard(id, { id: about.id, outcome: 'drew', color: board?.orientation ?? 'white' });
     case 'ai_game':
       return aiBoard(id, { id: about.id, title });
     case 'puzzles':
@@ -74,18 +75,22 @@ function boardOfChat(chat: ChatSummary): Board {
   }
 }
 
-/** Goes to a thread. One that only the server knows is brought here first. */
-export function openThread(id: string) {
+/** Brings a thread that only the server knows into this browser, and gives its id here. Any other is here already. */
+export function bringHere(id: string): string {
   const space = workspace.get();
   const chat = threads.threadOf(space, id) ? null : space.known.find((one) => one.session_id === id);
-  if (!chat) {
-    update((before) => threads.openThread(before, id));
-    return;
-  }
-  const made = newThreadId();
+  if (!chat) return id;
+  // Every device that opens the conversation makes the same thread of it.
+  const made = `t_${chat.session_id}`;
   const base = threads.makeThread(made, colorAway(chat, space.threads), [boardOfChat(chat)], { name: chat.name, asked: chat.message || null, words: 'kept', used: Date.parse(chat.used_at) });
   const thread: Thread = { ...base, chat: { ...base.chat, sessionId: chat.session_id } };
-  update((before) => threads.openThread({ ...before, threads: [...before.threads, thread] }, made));
+  update((before) => ({ ...before, threads: [...before.threads, thread] }));
+  return made;
+}
+
+export function openThread(id: string) {
+  const here = bringHere(id);
+  update((before) => threads.openThread(before, here));
 }
 
 /** The thread above or below in the list. */
@@ -106,7 +111,9 @@ export function deleteThread(id: string) {
   const thread = workspace.thread(id);
   if (!thread) return deleteAway(id);
   stopIn(id);
-  const show = (there: boolean) => update((space) => (there ? threads.reopenThread(space, id) : threads.closeThread(space, id, { thread: newThreadId(), board: newId() }, now())));
+  // Taken back, one that was not open comes back to its place and leaves the player where they are.
+  const wasOpen = workspace.active().id === id;
+  const show = (there: boolean) => update((space) => (there ? threads.reopenThread(space, id, wasOpen) : threads.closeThread(space, id, { thread: newThreadId(), board: newId() }, now())));
   // One that nothing happened in is no loss.
   if (threads.isUntouched(thread)) return show(false);
   showToast('Deleted.', { action: { label: 'Undo', run: deleteWords(thread, show) } });
@@ -191,7 +198,16 @@ export function closeBoard(id: string) {
   if (!home || !board || home.boards.length < 2) return;
   update((space) => threads.closeBoard(space, id));
   if (threads.isBlank(board)) return;
-  showToast('Closed.', { action: { label: 'Undo', run: () => update((space) => threads.addBoard(space, home.id, board)) } });
+  // It hangs again where it hung, and is on show again if it was.
+  const at = home.boards.indexOf(board);
+  const undo = () =>
+    update((space) => {
+      const on = threads.threadOf(space, home.id)?.active;
+      const back = threads.moveBoard(threads.addBoard(space, home.id, board), id, at);
+      return home.active === id || on === undefined ? back : threads.showBoard(back, on);
+    });
+  // Among all the boards one of another thread can go, and that is said here as well.
+  showToast('Closed.', { of: home.id === workspace.active().id ? home.id : null, action: { label: 'Undo', run: undo } });
 }
 
 // ---------- opening something, in the thread that has it already or in a new one ----------
@@ -201,10 +217,12 @@ const open = (...boards: readonly Board[]) => update((space) => threads.openSubj
 export function openGame(game: Parameters<typeof gameBoard>[1] & Pick<GameSummary, 'id'>, ply?: number) {
   const known = peek<GameReview>(`game:${game.id}`);
   const board = gameBoard(newId(), game);
-  open(known ? gameLoaded(board, known) : board);
-  // A game that is already open goes to the move that was asked for; one that is loading goes there when it has.
-  const { id } = workspace.onShow();
-  if (ply !== undefined) void api.game(game.id).then((review) => change((board) => gameLoaded(board, review, ply), id), () => undefined);
+  open(known ? gameLoaded(board, known, ply) : board);
+  if (ply === undefined) return;
+  // One that was open already goes there now, and one whose moves are still on their way as soon as it has them.
+  const { id, subject } = workspace.onShow();
+  if (subject.kind === 'game' && subject.ready) goTo(ply);
+  else void readOnce(`game:${game.id}`, () => api.game(game.id)).then((review) => change((now) => gameLoaded(now, review, ply), id), () => undefined);
 }
 
 /** One that was pasted, with its moves, while Stockfish has yet to look at it. */
@@ -230,7 +248,8 @@ export const playStockfish = ({ fen, color, opponent = 'near', title, goal }: { 
 /** Any game that begins now, in a thread of its own. */
 export const startGame = (board: Board) => update((space) => threads.startThread(space, newThreadId(), { boards: [board], active: board.id }, now()));
 
-const HOW: readonly { readonly how: WalkHow; readonly label: string; readonly message: string }[] = [
+export const HOW_ASKED = 'How would you like it?';
+export const HOW: readonly { readonly how: WalkHow; readonly label: string; readonly message: string }[] = [
   { how: 'together', label: 'Walk through it together', message: 'Walk me through it together.' },
   { how: 'you_play', label: 'Let me play the moves', message: 'Let me play the moves.' },
   { how: 'watch', label: 'Play it for me', message: 'Play it for me.' },
@@ -238,16 +257,26 @@ const HOW: readonly { readonly how: WalkHow; readonly label: string; readonly me
 
 const mine = (text: string) => ({ kind: 'user', id: localId('u'), text, createdAt: new Date().toISOString() }) as const;
 
-/** A lesson on the board, in a thread of its own. Without `how` it asks first how the player would like it. */
-export function teach(source: Pick<WalkRequest, 'note' | 'opening' | 'line' | 'step'>, title: string, how?: WalkHow) {
-  const board = freeBoard(newId());
+export type LessonSource = Pick<WalkRequest, 'note' | 'opening' | 'line' | 'step'>;
+/** What the lesson is about, which stays on the board until its first step comes. */
+export type Position = Pick<Picture, 'fen' | 'orientation'>;
+
+/** What the open page has on its board. */
+function lookedAtNow(): Position {
+  const board = workspace.onShow();
+  return threads.isLooking(workspace.get()) ? { fen: shownFen(board), orientation: board.orientation } : { fen: START_FEN, orientation: 'white' };
+}
+
+/** A lesson on the board, in a thread of its own. `library/teach.tsx` asks how it should go, where it was asked for. */
+export function teach(source: LessonSource, title: string, how: WalkHow, about: Position = lookedAtNow()) {
+  const board = walkToCome(newId(), title, about);
   const asked = source.opening || /^The /.test(title) ? `Teach me the ${title.replace(/^The /, '')}` : `Teach me this: ${title}`;
   update((space) => threads.startThread(space, newThreadId(), { boards: [board], active: board.id }, now(), { asked }));
   const { id } = workspace.active();
-  tell(id, [mine(asked)], {
-    choices: how ? null : { prompt: 'How would you like it?', options: HOW.map((one) => ({ label: one.label, message: one.message, detail: null, start: { ...source, how: one.how } })) },
-  });
-  if (how) void startWalk(id, { ...source, how });
+  const options = HOW.map((one) => ({ label: one.label, message: one.message, detail: null, start: { ...source, how: one.how } }));
+  tell(id, [mine(asked)], { choices: null });
+  // When it cannot begin, the ways are offered again in the thread.
+  void beginIn(id, options.find(({ start }) => start.how === how)!, { prompt: HOW_ASKED, options });
 }
 
 // ---------- the library ----------
@@ -255,14 +284,22 @@ export function teach(source: Pick<WalkRequest, 'note' | 'opening' | 'line' | 's
 export const visit = (view: LibraryView, at: string | null = null) => update((space) => threads.openLibrary(space, view, at));
 export const leaveLibrary = () => update(threads.closeLibrary);
 export const lookAt = (boards: readonly Board[], active?: string) => update((space) => threads.lookAt(space, boards, active));
+export const lookAway = () => update(threads.lookAway);
 
 // ---------- on the board ----------
 
-/** A move by the player, whatever it means there. */
-export function playOnBoard(uci: string) {
+/** A note asks for a move on its page and says there what it does, so whoever plays it goes on reading. */
+const asksOnPage = ({ subject }: Board) => subject.kind === 'note' && subject.answer !== null;
+
+/** A move by the player, whatever it means there. `on` is a board that lies on the table, and otherwise it is the one on show. */
+export function playOnBoard(uci: string, on: string = workspace.onShow().id) {
+  if (threads.isLooking(workspace.get()) && asksOnPage(workspace.onShow())) return change((board) => move(board, uci, now()));
+  const seen = shownFen(workspace.board(on) ?? workspace.onShow());
   if (workspace.onShow().subject.kind === 'walk') lessonGoesOn();
   else settle();
-  const before = workspace.onShow();
+  // A page that gave way to the thread can have led to a board that was there already, and that can stand somewhere else.
+  const before = workspace.board(on) ?? workspace.onShow();
+  if (!samePlace(shownFen(before), seen)) return;
   const { id } = before;
   const drilled = drillOf(before);
   if (drilled && !before.trial && drillTurn(drilled) === 'you' && before.line.cursor === before.line.moves.length) {
@@ -316,7 +353,7 @@ export const goBack = () => change(outOf);
 /** Stops whatever plays by itself. */
 export function pause() {
   const { subject } = workspace.onShow();
-  change((board) => hold(pauseShow(board)));
+  change((board) => answerWhole(hold(pauseShow(board)), now()));
   if (subject.kind === 'ai' && subject.status === 'playing') void tellAiGame(subject.id, 'pause');
 }
 
@@ -356,12 +393,37 @@ function wanted(board: Board): string | null {
   return ply === null ? null : (reviewOf(board)?.moves[ply - 1]?.best_line[0]?.uci ?? null);
 }
 
-/** The last hint in a game. Asked again, Stockfish can like another move as much, and the second hint has to go with the first. */
-let hinting: { readonly fen: string; readonly uci: string } | null = null;
-const hintOf = (id: string, uci: string, fen: string) => {
-  hinting = { fen, uci };
-  change((board) => hinted(board, fen, uci), id);
-};
+/**
+ * The last hint in a game, and until it is there what ends the search for it. Asked again, Stockfish can like another move
+ * as much, and the second hint has to go with the first.
+ */
+let hinting: { readonly id: string; readonly fen: string; readonly uci: string } | { readonly id: string; readonly fen: string; readonly stop: () => void } | null = null;
+
+/** What Stockfish would play in the game on a board, once it is asked for and once more for where the piece goes. */
+function hintInGame(id: string, fen: string) {
+  const tell = (uci: string) => change((board) => hinted(board, fen, uci), id);
+  if (hinting?.fen === fen) {
+    if ('uci' in hinting) return tell(hinting.uci);
+    if (hinting.id === id) return;
+  }
+  if (hinting && 'stop' in hinting) hinting.stop();
+  const cancel = engine.play({ fen, last: null, step: null }, (uci) => {
+    leave();
+    hinting = { id, fen, uci };
+    tell(uci);
+  });
+  const stop = () => {
+    cancel();
+    leave();
+    hinting = null;
+  };
+  // Stockfish does one thing after another, so once the player has moved the hint would only keep its answer waiting.
+  const leave = workspace.subscribe(() => {
+    const board = workspace.board(id);
+    if (!board || playFen(board) !== fen) stop();
+  });
+  hinting = { id, fen, stop };
+}
 
 /** Marks the piece to move, on the position it is for. */
 const mark = (id: string, fen: string, uci: string) =>
@@ -382,10 +444,7 @@ export function hint() {
   const fen = shownFen(board);
   const move = wanted(board);
   if (move) mark(id, fen, move);
-  else if (isPlaying(board) && fen === playFen(board)) {
-    if (hinting?.fen === fen) hintOf(id, hinting.uci, fen);
-    else engine.play({ fen, last: null, step: null }, (uci) => hintOf(id, uci, fen));
-  }
+  else if (isPlaying(board) && fen === playFen(board)) hintInGame(id, fen);
 }
 
 /** The answer itself. */
@@ -412,6 +471,8 @@ function toPuzzle(how: (board: Board) => Board) {
 }
 export const openPuzzleAt = (index: number) => toPuzzle((board) => openPuzzle(board, index, now()));
 export function nextPuzzle() {
+  // Its answer can still be playing, and the puzzle counts as shown all the same.
+  change((board) => answerWhole(board, now()));
   const board = workspace.onShow();
   const session = sessionOf(board);
   const wants = wantsMore(board);
@@ -454,7 +515,8 @@ export function drillLesson(lesson: Lesson, line: LessonLine) {
 
 // ---------- against Stockfish ----------
 
-export const takeBack = () => change(takenBack);
+/** Whoever was to move has used their time all the same. */
+export const takeBack = () => change((board) => takenBack(clockOff(board, now())));
 /** The move stays, though it loses a piece. */
 export const leaveIt = () => change(letStand);
 
@@ -465,24 +527,28 @@ export function noWarnings() {
   showToast('The coach no longer speaks up by itself. You can change that under You.', { action: { label: 'Undo', run: () => setAppearance({ speaksUp: true }) } });
 }
 
+/** The board on show as it is, to come back to. Until then the clock of its game stands. */
+const asItStands = () => clockOff(workspace.onShow(), now());
+
 export function resign() {
-  const before = workspace.onShow();
+  const before = asItStands();
+  if (!isGame(before)) return;
   change(resigned);
-  if (workspace.onShow() !== before) showToast(isTwo(before) ? 'The game is over.' : 'You gave up.', { action: { label: 'Undo', run: () => change(() => before, before.id) } });
+  showToast(isTwo(before) ? 'The game is over.' : 'You gave up.', { of: workspace.active().id, action: { label: 'Undo', run: () => change(() => before, before.id) } });
 }
 
-/** The same position against Stockfish once more, or the same line of a drill. */
-export function playAgain() {
-  const before = workspace.onShow();
+/** The same position against Stockfish once more, with the same side or the other one, or the same line of a drill. */
+export function playAgain(side?: Color) {
+  const before = asItStands();
   const drill = drillOf(before);
   if (drill) return drillLine(drill.line);
   const game = newId();
-  change((board) => again(board, game));
+  change((board) => again(board, game, side));
   if (before.line.moves.length === 0 || !(isAgainst(before) || isTwo(before))) return;
   const thread = workspace.active();
   // Between what was said of the last game and what will be said of this one.
   if (thread.chat.items.length > 0) tell(thread.id, [{ kind: 'notice', id: game, text: 'A new game.', createdAt: new Date().toISOString() }]);
-  showToast('A new game.', { action: { label: 'Undo', run: () => backTo(before, thread.id, game) } });
+  showToast('A new game.', { of: thread.id, action: { label: 'Undo', run: () => backTo(before, thread.id, game) } });
 }
 
 /** The game before is on its board again, and nothing in the talk says that another one began. */
@@ -504,8 +570,8 @@ export async function goThroughIt() {
   try {
     const { id, job } = await api.keepGame(keepGame(board, new Date()));
     followJob(job, isTwo(board) ? 'your game' : `your game against ${opponent}`);
-    const review = playedBoard(newId(), { id, time_class: 'rapid', outcome, color: board.side, opponent }, board.line.start, board.line.moves);
-    update((space) => threads.putBoardAfter(space, thread, board.id, isTwo(board) ? { ...review, name: 'The game again' } : review));
+    const review = playedBoard(newId(), { id, outcome, color: board.side, opponent }, board.line.start, board.line.moves);
+    update((space) => threads.putBoardAfter(space, thread, board.id, { ...review, name: 'The game again' }));
     focusBoard();
   } catch {
     // The hosted copy looks at no games. The moves are on the board, and that is said nowhere to be missing.
@@ -617,16 +683,14 @@ export function choose(choice: Choice) {
   if (!start && !begins) return void ask(choice.message);
   const { id, choices } = workspace.active();
   tell(id, [mine(choice.message)], { choices: null });
-  void (begins ? beginIn(id, begins) : startWalk(id, start!)).then((started) => {
-    if (!started) workspace.changeThread((thread) => ({ ...thread, choices: thread.choices ?? choices }), id);
-  });
+  void beginIn(id, choice, choices);
 }
 
 export const stop = () => stopIn(workspace.active().id);
 export const askAgain = () => retryIn(workspace.active().id);
 export const hear = (turn: number, heard: Heard | null) => hearIn(workspace.active().id, turn, heard);
 
-export const show = (made: Show | null) => {
+const show = (made: Show | null) => {
   if (made) change((board) => startShow(board, made));
 };
 
@@ -653,6 +717,13 @@ export const showMiss = () => {
 /** What the coach put on the board, once more. */
 export const showEvent = (event: BoardEvent) => change((board) => laidOver(board, event, plays()));
 
+/** The same, standing still after so many of its moves. A question of the coach's has nothing to stand in the middle of. */
+export const showEventAt = (event: BoardEvent, at: number) =>
+  change((board) => {
+    const over = laidOver(board, event, false);
+    return over.show ? go(over, at) : over;
+  });
+
 /** The position after a move in the words, laid over the board. `at` is how many of the moves are played. */
 export const showMoves = (start: string, moves: readonly Pick<LineMove, 'uci' | 'san'>[], at: number) =>
   change((board) => {
@@ -663,5 +734,5 @@ export const showMoves = (start: string, moves: readonly Pick<LineMove, 'uci' | 
 /** What the last wrong try in a lesson runs into, over the step. */
 export function showTry() {
   const { subject, line } = workspace.onShow();
-  if (subject.kind === 'walk' && subject.reply) show(replyShow(fenAt({ ...line, cursor: line.moves.length }), subject.reply, plays()));
+  if (subject.kind === 'walk' && subject.reply) show(replyShow(endFen(line), subject.reply, plays()));
 }

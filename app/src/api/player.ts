@@ -35,6 +35,17 @@ export const playerHeaders = (id: string | null = chosen): Record<string, string
 /** Each player has their own chat, board and waiting results in this browser. The usual one's names stay as they were. */
 export const keyFor = (key: string, id: string | null = chosen): string => (id ? `${key}@${id}` : key);
 
+/** Everybody of whom this browser has something under one of these names. Null is the usual player. */
+export function playersWith(names: readonly string[]): readonly (string | null)[] {
+  try {
+    const { localStorage } = window;
+    const all = Array.from({ length: localStorage.length }, (_, at) => localStorage.key(at) ?? '');
+    return [...new Set(all.flatMap((key) => names.flatMap((name) => (key === name ? [null] : key.startsWith(`${name}@`) ? [key.slice(name.length + 1)] : []))))];
+  } catch {
+    return []; // no storage, so nothing was kept
+  }
+}
+
 /** Starts the app again as another player's, which clears everything on the screen and in memory. */
 export function choosePlayer(id: string | null) {
   try {

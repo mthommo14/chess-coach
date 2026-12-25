@@ -1,45 +1,27 @@
-// The still parts of the board: its letters and numbers, the arrows over it, and the squares as a screen reader has them.
-import type { BoardArrow, Color } from '@/api/types';
-import { cellToSquare, isLightSquare } from '@/features/board/geometry';
+// The still parts of the board: the arrows over it, and the squares as a screen reader has them.
+import type { Color } from '@/api/types';
+import { cellToSquare } from '@/features/board/geometry';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { arrowShape } from './arrows';
 import type { Stroke } from './hand';
+import type { Pointed } from './overlay';
 import { pieceName } from './pieces';
 
 const INDEXES = [0, 1, 2, 3, 4, 5, 6, 7];
-const shade = (square: string) => (isLightSquare(square) ? 'on-l' : 'on-d');
 
-export function Coordinates({ orientation, held }: { readonly orientation: Color; /** The square of a piece that is picked up: it is dark, whatever it was. */ readonly held?: string | null }) {
-  const on = (square: string) => (square === held ? 'on-d' : shade(square));
-  return INDEXES.map((index) => {
-    const rank = cellToSquare(0, index, orientation)!;
-    const file = cellToSquare(index, 7, orientation)!;
-    return (
-      <span key={index}>
-        <b className={`rank ${on(rank)}`} style={{ top: `${index * 12.5}%` }}>
-          {rank[1]}
-        </b>
-        <b className={`file ${on(file)}`} style={{ left: `${index * 12.5}%` }}>
-          {file[0]}
-        </b>
-      </span>
-    );
-  });
-}
-
-/** The coach's arrows: solid, with a filled head. One that warns is dashed, so it differs by shape as well. */
-export function Arrows({ arrows, orientation }: { readonly arrows: readonly BoardArrow[]; readonly orientation: Color }) {
+/** The coach's arrows: solid, with a filled head, and grown from the piece. One that warns is dashed, so it differs by shape as well. */
+export function Arrows({ arrows, orientation }: { readonly arrows: readonly Pointed[]; readonly orientation: Color }) {
   if (arrows.length === 0) return null;
   return (
     <svg className="over" viewBox="0 0 8 8" aria-hidden>
-      {arrows.map(({ from, to, tone }) => {
+      {arrows.map(({ from, to, tone, quiet }) => {
         const shape = arrowShape(from, to, orientation);
         return shape ? (
-          <g key={`${from}${to}`} className={`arrow${tone === 'bad' ? ' warns' : ''}`}>
+          <g key={`${from}${to}${tone}`} className={`arrow ${tone}${quiet ? ' at-once' : ''}`} style={{ transformOrigin: `${shape.tail.x}px ${shape.tail.y}px` }}>
             {/* A light edge keeps it apart from dark squares, from pieces and from an arrow it crosses. */}
             <path className="case" d={shape.shaft} />
-            <path className="case tip" d={shape.head} />
+            <path className="case arrow-tip" d={shape.head} />
             <path className="shaft" d={shape.shaft} />
             <path className="head" d={shape.head} />
           </g>

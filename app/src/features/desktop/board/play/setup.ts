@@ -3,7 +3,6 @@
 import { Chess } from 'chess.js';
 
 import type { Color } from '@/api/types';
-import { placementFromFen } from '@/features/board/pieces';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { colorName, other, START_FEN } from '../../store/model';
@@ -38,11 +37,25 @@ export const RIGHTS: readonly { readonly right: Right; readonly label: string }[
 
 export const EMPTY: Setup = { pieces: {}, turn: 'white', lost: [] };
 
+/** Read by hand, because the rules of chess.js refuse a board that is still without its kings. */
 export function setupFrom(fen: string): Setup {
-  const [, turn, rights = '-'] = fen.split(' ');
-  const pieces = Object.fromEntries(placementFromFen(fen).map(({ square, code }) => [square, code]));
+  const [placement = '', turn, rights = '-'] = fen.split(' ');
+  const pieces = Object.fromEntries(
+    placement.split('/').flatMap((row, down) => {
+      const squares = [...row].flatMap((one) => (Number(one) ? Array<string>(Number(one)).fill('') : [one]));
+      return squares.flatMap((one, file) => (one ? [[`${FILES[file]}${8 - down}`, `${one === one.toUpperCase() ? 'w' : 'b'}${one.toUpperCase()}` as PieceCode]] : []));
+    }),
+  );
   const setup: Setup = { pieces, turn: turn === 'b' ? 'black' : 'white', lost: [] };
   return { ...setup, lost: possible(setup).filter((right) => !rights.includes(right)) };
+}
+
+/** A position that was typed or pasted as a FEN, also one that cannot be so yet. Null when it is none. */
+export function readSetup(text: string): Setup | null {
+  const [placement = '', turn = 'w'] = text.trim().split(/\s+/);
+  const rows = placement.split('/');
+  const isRow = (row: string) => /^[1-8kqrbnp]+$/i.test(row) && [...row].reduce((sum, one) => sum + (Number(one) || 1), 0) === 8;
+  return rows.length === 8 && rows.every(isRow) && /^[wb]$/.test(turn) ? setupFrom(text.trim().split(/\s+/).join(' ')) : null;
 }
 
 /** Puts a piece on a square, or takes away what is there. Each side has one king, so a second one is the first one moved. */

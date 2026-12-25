@@ -1,28 +1,28 @@
-// The page of games: what the last one turned on, and all of them by time. The board beside it shows the game that is
-// pointed at, where it turned.
-import '../styles/games.css';
-
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+// The page of games: a table of all of them, with what narrows it over it. The board beside it shows the game one is at,
+// where it turned, and under the board stands what happened there.
+import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import { useSite } from '@/api/site';
 import type { GameReview, GameSummary, Job } from '@/api/types';
 
-import { goThroughIt, lookAt, openGame, openThread, playStockfish, showBoard, visit } from '../drive/actions';
+import { goThroughIt, lookAt, lookAway, openGame, openThread, playStockfish, showBoard, visit } from '../drive/actions';
 import { useGame, usePlayer } from '../drive/data';
-import { listKey, moreGames, refreshGames, useGameList, useGames, useOthers, type Asked, type Filter as Kind, type GameList } from '../games';
+import { AT_ONCE, EVERY, NOT_COUNTED, pageKey, refreshGames, useGamePage, useGames, type Asked } from '../games';
 import { Icon } from '../Icon';
 import { isGoing, startJob, useJobs } from '../jobs';
 import { reload } from '../resource';
-import type { Board, Subject } from '../store/model';
+import { wentBack } from '../shell/history';
+import type { Board } from '../store/model';
 import { gameBoard, gameLoaded } from '../store/subjects';
 import { newId, useWorkspace, workspace } from '../store/workspace';
-import type { ThreadColor } from '../threads';
-import { Blank, Btn, Failed, Field, IconBtn, MenuBtn, Notice, Skeleton, type MenuItem } from '../ui';
+import { Blank, Btn, Failed, Field, IconBtn, MenuBtn, Notice, Segment, Skeleton, type MenuItem } from '../ui';
 import { AddGame } from './games/AddGame';
-import { endHere, gamesHere, inWords, isStockfish, leadHere, rowHere, type GameHere } from './games/here';
-import { didTurn, filterName, FILTERS, jobWords, leadOf, rowOf, sectionsOf, timeLeft, type Mark, type Section as Part } from './games/words';
-import { Filter, Page, Rows, Section } from './Page';
-import { useThreadColors } from './sight';
+import { askedLast, keepAsked } from './games/asked';
+import { aboutHere, endHere, gamesHere, rowHere, saidHere, type GameHere } from './games/here';
+import { countWords, filterWords, KINDS, ORDERS, OTHERS, sortedBy, whichOthers, type Whose } from './games/table';
+import { GameTable, type Place, type TableHandle } from './games/GameTable';
+import { didTurn, endWords, jobWords, rowOf, timeLeft, turnWords, type Mark } from './games/words';
+import { Filter, Opened, Page, Rows, Section, UnderBoard } from './Page';
 
 // ---------- the board of the page ----------
 
@@ -34,38 +34,75 @@ const NAMES = { turned: 'Where it turned', ended: 'How it ended' } as const;
  */
 function boardFor(game: GameSummary, review: GameReview | null): Board {
   const kept = workspace.get().look?.boards.find(({ subject }) => subject.kind === 'game' && subject.id === game.id);
-  if (kept && (kept.line.moves.length > 0 || !review)) return kept;
-  const board = { ...(kept ?? gameBoard(newId(), game)), name: didTurn(game) ? NAMES.turned : NAMES.ended };
+  // Once Stockfish has looked at it, it stands where it turned and no longer where it ended.
+  const name = didTurn(review ?? game) ? NAMES.turned : NAMES.ended;
+  if (kept && kept.name === name && (kept.line.moves.length > 0 || !review)) return kept;
+  const board = { ...(kept ?? gameBoard(newId(), game)), name };
   if (review) return gameLoaded(board, review, review.report?.turning_ply ?? Number.MAX_SAFE_INTEGER);
   return game.board && board.subject.kind === 'game' ? { ...board, subject: { ...board.subject, ready: true }, line: { start: game.board.fen, moves: [], cursor: 0 } } : board;
 }
 
-/** Shows the first game until another is pointed at. */
-function useBoardOf(first: GameSummary | GameHere | null) {
-  const [pointed, setPointed] = useState<GameSummary | GameHere | null>(null);
-  const shown = pointed ?? first;
-  const here = shown && 'thread' in shown ? shown : null;
-  const game = shown && !('thread' in shown) ? shown : null;
-  const id = here?.board.id ?? game?.id ?? null;
-  const { data: review } = useGame(game?.id ?? null);
+/** The moves of a game are read once one has stayed at it for a moment: a key that is held down passes ten in a second. */
+const STAY_MS = 160;
+
+type Shown = GameSummary | GameHere;
+const isHere = (one: Shown): one is GameHere => 'thread' in one;
+
+/** Where a game stands: on a page of a list, or on a board of a thread. What is known of it can be another thing a moment later. */
+interface Listed {
+  readonly id: string;
+  readonly asked: Asked;
+  readonly page: number;
+}
+type Spot = Listed | { readonly here: string };
+const listed = (game: Pick<GameSummary, 'id'>, asked: Asked, index = 0): Listed => ({ id: game.id, asked, page: Math.floor(index / AT_ONCE) });
+
+/**
+ * A game as it is now, by its place in a list. When others have pushed it from there its review says the same of it, and
+ * that one also knows sooner than the list that Stockfish has looked at it.
+ */
+function useListed(spot: Listed | null, reads: boolean) {
+  const { data: list } = useGamePage(spot?.asked ?? EVERY, spot && spot.page);
+  const { data: review } = useGame(spot && reads ? spot.id : null);
+  const row = list?.games.find(({ id }) => id === spot?.id);
+  return { game: row && (row.analysed || !review?.analysed) ? row : review, review };
+}
+
+/** Shows the first game until another is pointed at. It is null when there is none, and undefined until that is known. */
+function useBoardOf(first: Spot | null | undefined, games: readonly GameHere[]) {
+  const [pointed, setPointed] = useState<Spot | null>(null);
+  const spot = pointed ?? first ?? null;
+  const none = pointed === null && first === null;
+  const at = spot && 'id' in spot ? spot : null;
+  const here = (spot && 'here' in spot && games.find(({ board }) => board.id === spot.here)) || null;
+  const id = at?.id ?? here?.board.id ?? null;
+  const [stayed, setStayed] = useState(id);
+  useEffect(() => {
+    const timer = setTimeout(() => setStayed(id), STAY_MS);
+    return () => clearTimeout(timer);
+  }, [id]);
+  const { game, review } = useListed(at, stayed === id || pointed === null);
+  const known = game !== null;
   const empty = useWorkspace().look === null;
-  // Before anything is drawn, so that the board of the thread is not seen for a moment.
+  const opened = use(Opened);
   useLayoutEffect(() => {
+    if (!opened) return;
     if (here) lookAt([endHere(here, newId())]);
     else if (game) lookAt([boardFor(game, review)]);
+    else if (none) lookAway();
     // Only another game, or its moves, change what is on show.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, review, empty]);
-  return { shown: id, onPoint: setPointed };
+  }, [id, known, review, empty, none, opened]);
+  return { shown: here ?? game, id, at, point: setPointed };
 }
 
 // ---------- the page ----------
 
-/** What was picked is still picked when the page opens again. */
-let lastFilter: Kind = 'all';
-const keepFilter = (filter: Kind) => {
-  lastFilter = filter;
-};
+/** What the list was narrowed to, also before the page was loaded, and where in it one was, for when it opens again. */
+let left: { readonly asked: Asked; readonly place: Place; readonly game: Listed | null } = { asked: askedLast(), place: { top: 0, row: 0 }, game: null };
+
+/** To where the player says what they are called on Chess.com or Lichess. */
+const bring = () => visit('you', 'change');
 
 export function Games() {
   const { data, error } = useGames();
@@ -74,64 +111,79 @@ export function Games() {
   const jobs = useJobs();
   const [adding, setAdding] = useState(false);
   const newest = data?.games[0] ?? null;
-  const other = useOthers(data !== null && newest === null).data?.games[0] ?? null;
+  const none = data !== null && newest === null;
+  const others = useGamePage(NOT_COUNTED, none ? 0 : null);
+  const other = others.data?.games[0] ?? null;
   const here = gamesHere(useWorkspace().threads);
-  // Who has no games of their own yet has their last one against Stockfish at the top.
-  const last = newest ? null : (here[0] ?? null);
-  const board = useBoardOf(newest ?? last ?? other);
+  const first = newest ? listed(newest, EVERY) : here[0] ? { here: here[0].board.id } : other ? listed(other, NOT_COUNTED) : none && others.data ? null : undefined;
+  const board = useBoardOf(left.game ?? first, here);
 
-  if (!data) return <Page lead="Your games">{error ? <Failed onRetry={() => reload('games:first')}>{error}</Failed> : <Skeleton label="Loading your games" rows={6} />}</Page>;
+  const failed = error && !data ? { why: error, key: pageKey(EVERY, 0) } : others.error && !others.data ? { why: others.error, key: pageKey(NOT_COUNTED, 0) } : null;
+  // Whoever has only games against Stockfish is not told first that there are none.
+  if (!data || (none && !others.data)) return <Page name="Games">{failed ? <Failed onRetry={() => reload(failed.key)}>{failed.why}</Failed> : <Skeleton label="Loading your games" rows={8} />}</Page>;
 
-  const fetching = jobs.find(({ kind }) => kind !== 'game') ?? null;
   const ways: MenuItem[] = [
-    ...(!player ? [] : player.site ? [{ id: 'look', label: 'Look for new games', icon: 'refresh-cw', run: () => void refreshGames() } as const] : [{ id: 'bring', label: 'From Chess.com or Lichess', icon: 'user', run: () => visit('you', 'change') } as const]),
+    ...(!player ? [] : player.site ? [{ id: 'look', label: 'Look for new games', icon: 'refresh-cw', run: () => void refreshGames() } as const] : [{ id: 'bring', label: 'From Chess.com or Lichess', icon: 'user', run: bring } as const]),
     { id: 'paste', label: 'Paste a game', icon: 'clipboard-paste', run: () => setAdding(true) },
   ];
-  // One of those that was gone through is with the games that count for nothing, and still the last one that was played.
-  const top = newest ?? (!last && other && isStockfish(other) ? other : null);
-  const { lead, about } = top
-    ? leadOf({ ...top, opponent: inWords(top.opponent) })
-    : last
-      ? leadHere(last)
-      : { lead: other ? 'No games of yours yet.' : 'No games yet.', about: hosted ? 'Play one, and we go through it together.' : 'Play one, or bring yours.' };
-  const lookNow = (game: GameSummary) => {
-    void startJob({ kind: 'game', game: game.id }, rowOf(game).title);
-    openGame(game);
-  };
-  const looking = top !== null && jobs.some((job) => job.game_id === top.id && isGoing(job));
-  const main = last ? (
-    <Btn look="ink" onClick={() => goThrough(last)}>Go through it</Btn>
-  ) : !top ? (
-    <Btn look="ink" onClick={() => playStockfish()}>Play now</Btn>
-  ) : top.analysed || looking || hosted ? (
-    <Btn look="ink" onClick={() => openGame(top)}>Go through it</Btn>
-  ) : (
-    <Btn look="ink" onClick={() => lookNow(top)}>Look at it now</Btn>
+  // The hosted copy has no computer that could fetch or analyse one.
+  const add = hosted ? null : (
+    <MenuBtn title="Add games" label="Add games" items={ways} bare className="ib add">
+      <Icon name="plus" />
+    </MenuBtn>
+  );
+  const fetching = jobs.find(({ kind }) => kind !== 'game') ?? null;
+  const goes = (
+    <>
+      {fetching ? <Fetching key={`${fetching.id} ${fetching.step}`} job={fetching} /> : null}
+      {here.length > 0 ? <Here games={here} few={newest ? 1 : 3} shown={board.id} onPoint={(id) => board.point({ here: id })} /> : null}
+      <Under shown={board.shown} jobs={jobs} hosted={hosted} />
+    </>
   );
   return (
     <>
-      <Page
-        lead={lead}
-        about={about}
-        acts={
-          <>
-            {main}
-            {/* The hosted copy has no computer that could fetch or analyse one. */}
-            {hosted ? null : (
-              <MenuBtn title="Add games" items={ways} bare className="btn bare">
-                <Icon name="plus" />
-                <span>Add games</span>
-              </MenuBtn>
-            )}
-          </>
-        }
-      >
-        {fetching ? <Fetching key={`${fetching.id} ${fetching.step}`} job={fetching} /> : null}
-        {here.length > 0 ? <Here games={here} {...board} /> : null}
-        {newest || other ? <List jobs={jobs} first={newest ? lastFilter : 'others'} {...board} /> : null}
-      </Page>
+      {newest || other ? (
+        <All every={newest ? EVERY : NOT_COUNTED} first={newest ? left.asked : NOT_COUNTED} jobs={jobs} seen={player?.analysed_games ?? null} add={add} board={board}>
+          {goes}
+        </All>
+      ) : (
+        <Page name="Games" lead={here.length > 0 ? 'None of your own yet.' : undefined} tools={add}>
+          {here.length > 0 ? null : (
+            <Blank
+              title="No games yet"
+              detail={hosted ? 'Play one, and we go through it together.' : 'Play one, or bring yours, and we go through them together.'}
+              action={
+                <>
+                  <Btn look="ink" onClick={() => playStockfish()}>Play now</Btn>
+                  {hosted || !player || player.site ? null : <Btn onClick={bring}>From Chess.com or Lichess</Btn>}
+                </>
+              }
+            />
+          )}
+          {goes}
+        </Page>
+      )}
       {adding ? <AddGame onClose={() => setAdding(false)} /> : null}
     </>
+  );
+}
+
+// ---------- under the board ----------
+
+/** What is on the board, and the one thing to do with it. */
+function Under({ shown, jobs, hosted }: { readonly shown: Shown | null; readonly jobs: readonly Job[]; readonly hosted: boolean }) {
+  if (!shown) return null;
+  if (isHere(shown)) return <UnderBoard title={saidHere(shown)} acts={<Btn look="ink" onClick={() => goThrough(shown)}>Go through it</Btn>}>{aboutHere(shown)}</UnderBoard>;
+  const going = jobs.find((job) => job.game_id === shown.id && isGoing(job));
+  const look = () => {
+    void startJob({ kind: 'game', game: shown.id }, rowOf(shown).title);
+    openGame(shown);
+  };
+  const waits = !shown.analysed && !going && !hosted;
+  return (
+    <UnderBoard title={endWords(shown)} acts={<Btn look="ink" onClick={waits ? look : () => openGame(shown)}>{waits ? 'Look at it now' : 'Go through it'}</Btn>}>
+      {going && !going.ready ? `${jobWords(going)}.` : turnWords(shown.verdict)}
+    </UnderBoard>
   );
 }
 
@@ -147,28 +199,27 @@ function goThrough(game: GameHere) {
   void goThroughIt();
 }
 
-/** As many as are worth a look at once. */
-const FEW = 3;
-
 /** The games that nobody has gone through yet. */
-function Here({ games, shown, onPoint }: { readonly games: readonly GameHere[]; readonly shown: string | null; readonly onPoint: (game: GameHere) => void }) {
+function Here({ games, few, shown, onPoint }: { readonly games: readonly GameHere[]; /** As many as are worth a look at once. */ readonly few: number; readonly shown: string | null; readonly onPoint: (board: string) => void }) {
   const [all, setAll] = useState(false);
   return (
-    <Section title="Against Stockfish" about="These do not count in your progress.">
+    <Section
+      title="Against Stockfish"
+      detail="These do not count in your progress."
+      filter={games.length > few && !all ? <button type="button" className="filter" onClick={() => setAll(true)}>{`All ${games.length}`}</button> : undefined}
+    >
       <Rows
         label="Against Stockfish"
-        rows={(all ? games : games.slice(0, FEW)).map((game) => ({
+        rows={(all ? games : games.slice(0, few)).map((game) => ({
           id: game.board.id,
           fen: game.board.line.moves.at(-1)!.fen,
           flip: game.board.side === 'black',
-          color: game.color,
           ...rowHere(game),
           current: game.board.id === shown,
           onClick: () => openHere(game),
         }))}
-        onPoint={(id) => onPoint(games.find(({ board }) => board.id === id)!)}
+        onPoint={onPoint}
       />
-      {games.length > FEW && !all ? <Btn look="quiet" className="more" onClick={() => setAll(true)}>{`All ${games.length}`}</Btn> : null}
     </Section>
   );
 }
@@ -183,182 +234,120 @@ function Fetching({ job }: { readonly job: Job }) {
   return <Notice>{[jobWords(job), timeLeft(first, mark, job.total)].filter(Boolean).join(', ')}</Notice>;
 }
 
-// ---------- the list ----------
+// ---------- all of them ----------
 
 const TYPING_MS = 250;
+const OUTCOMES = [{ value: 'all', label: 'All' }, { value: 'won', label: 'Won' }, { value: 'lost', label: 'Lost' }, { value: 'drew', label: 'Drawn' }] as const;
 
-function List({ jobs, first, shown: current, onPoint }: {
-  readonly jobs: readonly Job[];
+function All({ every, first, jobs, seen, add, board, children }: {
+  /** All there are: the player's own, or those of others for who has none. */
+  readonly every: Asked;
   /** What it begins with. */
-  readonly first: Kind;
-  /** The game that is on the board. */
-  readonly shown: string | null;
-  readonly onPoint: (game: GameSummary) => void;
+  readonly first: Asked;
+  readonly jobs: readonly Job[];
+  /** How many of the player's games were looked at. */
+  readonly seen: number | null;
+  readonly add: React.ReactNode;
+  readonly board: ReturnType<typeof useBoardOf>;
+  readonly children: React.ReactNode;
 }) {
-  const [filter, setFilter] = useState(first);
-  /** What is typed; null while nobody looks for anything. */
-  const [typed, setTyped] = useState<string | null>(null);
-  const [words, setWords] = useState('');
-  const asked: Asked = { filter, words };
-  const { data, error, loading } = useGameList(asked);
-  // The last list stays until the next one is here.
-  const [kept, setKept] = useState<GameList | null>(null);
-  if (data && data !== kept) setKept(data);
-  const colorOf = useThreadColors();
-  const opener = useRef<HTMLDivElement>(null);
+  const [asked, setAsked] = useState(first);
+  const [typed, setTyped] = useState(first.words);
+  const [start] = useState(left.place);
+  const [back] = useState(() => wentBack() && left.game !== null);
+  const { data, error } = useGamePage(asked, 0);
+  /** The list that stands there until the next one is here. */
+  const [list, setList] = useState<{ readonly asked: Asked; readonly total: number; readonly others: Whose } | null>(null);
+  if (data && (list?.asked !== asked || list.total !== data.total)) setList({ asked, total: data.total, others: whichOthers(data.games, data.total) });
+  // A page without games of the player's own begins with those of others, and nobody asked for that.
   useEffect(() => {
-    const timer = setTimeout(() => setWords(typed?.trim() ?? ''), typed ? TYPING_MS : 0);
+    if (asked !== NOT_COUNTED) keepAsked(asked);
+  }, [asked]);
+  // The board goes along to the first game of a list that was asked for: here, or before the page was loaded again. It
+  // begins with the game that was on it, or else with the newest of all.
+  const began = useRef(left.game === null && first !== NOT_COUNTED ? EVERY : asked);
+  const goAlong = useEffectEvent(() => {
+    if (!data || pageKey(began.current, 0) === pageKey(asked, 0)) return;
+    began.current = asked;
+    if (data.games[0]) board.point(listed(data.games[0], asked));
+  });
+  useLayoutEffect(() => goAlong(), [data, asked]);
+  const table = useRef<TableHandle>(null);
+  useEffect(() => {
+    const words = typed.trim();
+    const timer = setTimeout(() => setAsked((now) => (now.words === words ? now : { ...now, words })), words ? TYPING_MS : 0);
     return () => clearTimeout(timer);
   }, [typed]);
-
-  const pick = (next: Kind) => {
-    keepFilter(next);
-    setFilter(next);
-  };
-  const leave = () => {
-    setTyped(null);
-    opener.current?.querySelector('button')?.focus();
-  };
+  const narrow = (to: Partial<Asked>) => setAsked((now) => ({ ...now, ...to }));
   const everything = () => {
-    pick('all');
-    setTyped(null);
+    setTyped('');
+    setAsked(every);
   };
-  const list = data ?? kept;
-  const count = data?.total.toLocaleString('en');
-  const finders = (
-    <div className="finders" ref={opener}>
-      <IconBtn icon="search" size={16} label="Find a game" on={typed !== null} onClick={() => (typed === null ? setTyped('') : leave())} />
-      <Filter title="Which games" items={FILTERS.map(({ value, label, head }) => ({ id: value, label, head, on: value === filter, run: () => pick(value) }))}>
-        {filterName(filter)}
-        {filter !== 'all' && words === '' && count ? `, ${count}` : null}
-      </Filter>
-    </div>
-  );
-  const parts = list ? sectionsOf(list.games, new Date()) : [];
-  return (
+  const kinds: MenuItem[] = [
+    ...KINDS.map(({ value, label }) => ({ id: value, label, on: asked.kind === value, run: () => narrow({ kind: value }) })),
+    { id: 'both', label: 'All of them', head: 'Which', on: !asked.seen, run: () => narrow({ seen: false }) },
+    { id: 'seen', label: 'Only those I have looked at', on: asked.seen, run: () => narrow({ seen: true }) },
+    { id: 'others', label: OTHERS, head: 'Not in your progress', on: asked.kind === 'others', run: () => narrow({ kind: 'others' }) },
+  ];
+  const orders: MenuItem[] = ORDERS.map(({ id, label, sort, rising }) => ({ id, label, on: asked.sort === sort && asked.rising === rising, run: () => narrow({ sort, rising }) }));
+  const tools = (
     <>
-      {typed === null ? null : (
-        <div className="find">
-          <Field
-            label="Find a game"
-            bare
-            autoFocus
-            placeholder="An opponent or an opening"
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Escape') return;
-              event.stopPropagation();
-              event.preventDefault();
-              leave();
-            }}
-            action={
-              <>
-                <small role="status">{words && count ? `${count} found` : ''}</small>
-                <IconBtn icon="x" size={16} label="Close" onClick={leave} />
-              </>
-            }
-          />
-        </div>
-      )}
-      {error && !data ? (
-        <Section title="Your games" filter={finders}>
-          <Failed onRetry={() => reload(listKey(asked))}>{error}</Failed>
-        </Section>
-      ) : !list ? (
-        <Section title="Your games" filter={finders}>
-          <Skeleton label="Loading your games" rows={6} />
-        </Section>
-      ) : parts.length === 0 ? (
-        <Section title="Your games" filter={finders}>
-          <Blank title={filter === 'others' && words === '' ? 'You have kept no games of others.' : 'Nothing fits that.'} action={<Btn look="quiet" onClick={everything}>All games</Btn>} />
-        </Section>
-      ) : (
-        <div className={`games${data ? '' : ' old'}`} aria-busy={!data || undefined}>
-          {parts.map((part, index) => (
-            <Dated
-              key={part.title}
-              part={part}
-              filter={index === 0 ? finders : undefined}
-              current={part.games.some(({ game }) => game.id === current) ? current : null}
-              colorOf={colorOf}
-              jobs={jobs}
-              whole={words !== ''}
-              onPoint={onPoint}
-            />
-          ))}
-          {data && data.games.length < data.total ? <More key={`${filter} ${words} ${data.games.length}`} asked={asked} ready={!loading} /> : null}
-        </div>
-      )}
+      <Segment label="How they ended" value={asked.outcome ?? 'all'} options={OUTCOMES} onChange={(value) => narrow({ outcome: value === 'all' ? null : value })} />
+      <Filter title="Which games" items={kinds}>{filterWords(asked)}</Filter>
+      {/* On a narrow page the table has no heads to press. */}
+      <MenuBtn title="In which order" label="In which order" items={orders} bare className="ib order">
+        <Icon name="arrow-down-up" />
+      </MenuBtn>
+      <div className="find">
+        <Field
+          label="Find a game"
+          bare
+          placeholder="Name or opening"
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown' || event.key === 'Enter') table.current?.enter();
+            else if (event.key === 'Escape' && typed !== '') setTyped('');
+            else return;
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          action={typed === '' ? <Icon name="search" size={16} /> : <IconBtn icon="x" size={16} label="Clear" onClick={() => setTyped('')} />}
+        />
+      </div>
+      {add}
     </>
   );
-}
-
-function Dated({ part, filter, current, colorOf, jobs, whole, onPoint }: {
-  readonly part: Part<GameSummary>;
-  readonly filter: ReactNode;
-  readonly current: string | null;
-  readonly colorOf: (kind: Subject['kind'], id: string) => ThreadColor | null;
-  readonly jobs: readonly Job[];
-  /** Something was looked for, and what was found can be in the line of an opening. */
-  readonly whole: boolean;
-  readonly onPoint: (game: GameSummary) => void;
-}) {
-  const rows = part.games.map(({ game, end }) => {
-    const { title, detail } = rowOf(game, whole);
-    const job = jobs.find((one) => one.game_id === game.id && isGoing(one));
-    return {
-      id: game.id,
-      fen: game.board?.fen,
-      flip: game.board?.orientation === 'black',
-      color: colorOf('game', game.id),
-      title,
-      // Once its review is there, that says more than what is still done.
-      detail: job && !job.ready ? jobWords(job) : detail,
-      end,
-      current: game.id === current,
-      onClick: () => openGame(game),
-    };
-  });
-  const point = (id: string) => {
-    const found = part.games.find(({ game }) => game.id === id);
-    if (found) onPoint(found.game);
+  const keep = (place: Place) => {
+    left = { asked, place, game: board.at };
   };
   return (
-    <Section title={part.title} filter={filter}>
-      <Rows label={part.title} rows={rows} onPoint={point} />
-    </Section>
-  );
-}
-
-/** Starts to load before the end of the list is in sight. */
-const AHEAD = '800px';
-
-/** The games after these. They come by themselves when the end is near, and by a press. */
-function More({ asked, ready }: { readonly asked: Asked; readonly ready: boolean }) {
-  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
-  const place = useRef<HTMLDivElement>(null);
-  const load = async () => {
-    setState('loading');
-    try {
-      await moreGames(asked);
-      setState('idle');
-    } catch {
-      setState('failed');
-    }
-  };
-  useEffect(() => {
-    if (!ready || state !== 'idle') return undefined;
-    const near = new IntersectionObserver((seen) => seen.some((one) => one.isIntersecting) && void load(), { root: place.current!.closest('.scroll'), rootMargin: AHEAD });
-    near.observe(place.current!);
-    return () => near.disconnect();
-    // Which games they are after is in its key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, state]);
-  return (
-    <div className="after" ref={place}>
-      {state === 'failed' ? <small>The next games did not come. </small> : null}
-      <Btn look="quiet" busy={state === 'loading'} onClick={() => void load()}>{state === 'failed' ? 'Try again' : 'Show more'}</Btn>
-    </div>
+    <Page name="Games" lead={list ? <span role="status">{countWords(list.asked, list.total, seen, list.others)}</span> : undefined} tools={tools}>
+      {children}
+      {error && !data ? (
+        <Failed onRetry={() => reload(pageKey(asked, 0))}>{error}</Failed>
+      ) : !list ? (
+        <Skeleton label="Loading your games" rows={8} />
+      ) : list.total === 0 ? (
+        // The sentence under the name says it already.
+        <div className="acts"><Btn look="quiet" onClick={everything}>All games</Btn></div>
+      ) : (
+        <GameTable
+          asked={list.asked}
+          order={asked}
+          total={list.total}
+          old={list.asked !== asked}
+          shown={board.id}
+          jobs={jobs}
+          start={start}
+          back={back}
+          onSort={(sort) => setAsked((now) => sortedBy(now, sort))}
+          onPoint={(game, index) => board.point(listed(game, list.asked, index))}
+          onOpen={openGame}
+          onLeft={keep}
+          handle={table}
+        />
+      )}
+    </Page>
   );
 }

@@ -54,9 +54,8 @@ class Question:
 
 
 def question(engine: str, board: chess.Board, limit: chess.engine.Limit, multipv: int | None = None,
-             root_moves: list[chess.Move] | None = None, game: object = None, **other) -> Question | None:  # fmt: skip
-    """What is being asked, or None when the answer is not one to keep. `game` only says when to clear the engine's
-    memory, so it is no part of the question."""
+             root_moves: list[chess.Move] | None = None, **other) -> Question | None:  # fmt: skip
+    """What is being asked, or None when the answer is not one to keep."""
     if not _on or other or limit.depth is None or limit.depth < KEEP_FROM or board.chess960:
         return None
     if limit != chess.engine.Limit(depth=limit.depth, time=limit.time) or _came_back(board):

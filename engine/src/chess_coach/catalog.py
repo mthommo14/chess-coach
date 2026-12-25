@@ -158,7 +158,8 @@ def library_to_api(row: dict, *, strong: bool = False, new: bool = False) -> dic
     phase = next((t for t in themes if t in PHASES), None)
     if phase is None:
         non_pawn = sum(exchange.VALUES[p.piece_type] for p in board.piece_map().values() if p.piece_type != chess.PAWN)
-        phase = phase_of(board.fullmove_number, non_pawn)
+        # The game it is from began at the start, and its moves are numbered from there.
+        phase = phase_of(board.fullmove_number, non_pawn, set_up=False)
     tags = list(row["opening_tags"] or [])
     explanation = (_plainly(before, moves[0], fen, moves[1:]) if new and "equality" not in themes
                    else library_explanation(before, moves[0], fen, moves[1:], themes))  # fmt: skip

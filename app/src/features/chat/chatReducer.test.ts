@@ -227,6 +227,21 @@ describe('chatReducer', () => {
     expect(resent.sessionId).toBe('new');
   });
 
+  it('says nothing of a conversation above when the message is the first one', () => {
+    const lost = chatReducer(start(), { type: 'session_lost', noticeId: 'n1', now: NOW });
+    expect(lost.items.map((item) => item.id)).toEqual(['u1']);
+  });
+
+  it('says once that a conversation is gone, also when the new one is gone as well', () => {
+    const sent = chatReducer(run(start(), [event({ event: 'done', data: {} })]), { type: 'turn_started', user: user('Hello?', 'u2'), assistantId: 'a2', now: NOW });
+    const lost = run(sent, [
+      { type: 'session_lost', noticeId: 'n1', now: NOW },
+      { type: 'turn_started', user: user('Hello?', 'u2'), assistantId: 'a3', now: NOW, retry: true },
+      { type: 'session_lost', noticeId: 'n2', now: NOW },
+    ]);
+    expect(lost.items.map((item) => item.id)).toEqual(['u1', 'a1', 'n1', 'u2']);
+  });
+
   it('treats an early close as a dropped connection, unless the user asked to stop', () => {
     const dropped = chatReducer(start(), { type: 'stream_closed_early' });
     expect(dropped.error).toEqual({ kind: 'dropped', message: DROPPED_MESSAGE, retryOf: 'u1' });

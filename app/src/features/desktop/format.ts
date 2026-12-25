@@ -2,6 +2,10 @@
 import type { GameOutcome, GameSummary } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
+/** The same words at the beginning of a sentence, and in the middle of one. */
+export const upperFirst = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+export const lowerFirst = (words: string): string => words.charAt(0).toLowerCase() + words.slice(1);
+
 /** Turns what follows it around, or is no letter at all. Joiners stay: names in some scripts are written with them. */
 const NOT_WRITTEN = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g;
 
@@ -69,15 +73,23 @@ export function dayText(iso: string, now: Date = new Date()): string {
   return shortDay(iso, now).replace(/[A-Z][a-z]{2}(?= |$)/, (month) => MONTHS[month] ?? month);
 }
 
+/** "today", "yesterday" or "on 21 December", in the middle of a sentence. */
+export function onDay(iso: string, now?: Date): string {
+  const day = dayText(iso, now);
+  return /^\d/.test(day) ? `on ${day}` : lowerFirst(day);
+}
+
 const AGAINST: Record<GameOutcome, string> = { won: 'Beat', lost: 'Lost to', drew: 'Drew with' };
 /** What a game is called: who played, for a game of others, and else how it went. */
 export const gameTitle = ({ outcome, opponent, players }: Pick<GameSummary, 'outcome' | 'opponent' | 'players'>) => players ?? outcomeText(outcome, opponent);
 /** "Lost to Alex". */
 export const outcomeText = (outcome: GameOutcome, opponent: string) => `${AGAINST[outcome]} ${opponent}`;
 
-/** "7.Nd5#" or "6...Ke7" for the move at a ply, counting from 1. */
-export function plyName(ply: number, san: string): string {
-  return `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '...'}${san}`;
+/** "7.Nd5#" or "6...Ke7" for the move at a ply, counting from 1, of a game that began from this position. */
+export function plyName(start: string, ply: number, san: string): string {
+  const fields = start.split(' ');
+  const half = (Number(fields[5]) - 1) * 2 + (fields[1] === 'b' ? 1 : 0) + ply;
+  return `${Math.ceil(half / 2)}${half % 2 === 1 ? '.' : '...'}${san}`;
 }
 
 /** The first few sentences of a text. */

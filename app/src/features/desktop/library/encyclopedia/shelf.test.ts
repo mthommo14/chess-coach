@@ -1,4 +1,4 @@
-import { foundWords, gameWords, levelWord, paragraphs, playOut, rankOf, suits, writtenFor } from './shelf';
+import { besides, captionOf, foundWords, gameWords, groupsOf, paragraphs, playOut, pointOf, rankOf, sourceName, suits, writtenFor } from './shelf';
 
 test('a note says who it is for only when that is above the player', () => {
   expect(writtenFor('club', rankOf('beginner'))).toBe('Written for club players');
@@ -6,8 +6,41 @@ test('a note says who it is for only when that is above the player', () => {
   expect(writtenFor('improver', rankOf('new'))).toBe('Written for players who know the basics');
   expect(writtenFor('everyone', rankOf('new'))).toBeNull();
   expect(writtenFor('expert', rankOf(null))).toBe('Written for strong players');
-  expect(levelWord('club', rankOf('beginner'))).toBe('Club');
-  expect(levelWord('club', rankOf('club'))).toBeUndefined();
+});
+
+const listed = (id: string, level: string, board = true) => ({ id, topic: 'tactics', title: id, about: '', level, has_board: board, board: board ? { fen: '', orientation: 'white', last_move: null } : null }) as never;
+
+test('a topic is grouped by who it is for, and the next page of it is the next one in that order', () => {
+  const notes = [listed('hard', 'expert'), listed('words', 'beginner', false), listed('first', 'beginner'), listed('all', 'everyone')];
+  expect(groupsOf(notes).map(({ title, notes: some }) => [title, some.map((one) => one.id)])).toEqual([['To begin with', ['first', 'words']], ['For everyone', ['all']], ['For strong players', ['hard']]]);
+  expect(besides(notes, 'words')).toMatchObject({ before: { id: 'first' }, after: { id: 'all' } });
+  expect(besides(notes, 'first').before).toBeNull();
+  expect(besides(notes, 'hard').after).toBeNull();
+  expect(besides(notes, 'gone')).toEqual({ before: null, after: null });
+});
+
+test('beside a diagram stands what is so there, and never what gives a move away', () => {
+  const one = { name: null, text: 'The rook is gone.', verdict: 'White wins', question: null };
+  const about = { title: 'Forks', game: null };
+  expect(captionOf(one, about, false)).toEqual({ head: 'White wins', says: 'The rook is gone.' });
+  expect(captionOf({ ...one, name: 'The bridge' }, about, false).head).toBe('The bridge');
+  expect(captionOf({ ...one, verdict: 'Nc7+ is allowed' }, about, false).head).toBeNull();
+  expect(captionOf({ ...one, question: 'Win the rook.' }, about, true)).toEqual({ head: 'A move to find', says: 'Win the rook.' });
+  expect(captionOf({ ...one, text: 'Forks', verdict: 'About equal' }, about, false)).toEqual({ head: 'How it begins', says: 'About equal.' });
+  expect(captionOf({ ...one, text: 'Forks', verdict: null }, { ...about, game: {} as never }, false)).toEqual({ head: 'The whole game', says: null });
+});
+
+test('a diagram of a whole line shows where it leads, and any other where it begins', () => {
+  const moves = [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }];
+  expect(pointOf({ start_fen: START, moves }, false)).toBe(2);
+  expect(pointOf({ start_fen: START, moves }, true)).toBe(0);
+  expect(pointOf({ start_fen: '4k3/8/8/8/8/8/8/4K2R w - - 0 1', moves }, false)).toBe(0);
+});
+
+test('a source is called by the name people know', () => {
+  expect(sourceName('https://en.wikipedia.org/wiki/Opera_Game')).toBe('Wikipedia');
+  expect(sourceName('https://www.pgnmentor.com/files.html')).toBe('PGN Mentor');
+  expect(sourceName('https://www.example.org/a')).toBe('example.org');
 });
 
 test('what is too hard suits less than what is too easy', () => {

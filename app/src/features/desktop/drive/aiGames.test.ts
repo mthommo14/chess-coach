@@ -28,7 +28,7 @@ describe('the games that are asked after', () => {
   });
   test('the game that goes on while another is pointed at on the page', () => {
     const boards = [board(game({ id: 'live' }), 'x'), board(game({ id: 'old', status: 'done' }), 'y')];
-    expect(toFollow(space([board(game({ status: 'done' }), 'z')], { boards, active: 'y' }))).toEqual({ shown: null, elsewhere: 'live' });
+    expect(toFollow(space([board(game({ status: 'done' }), 'z')], { of: 'ai', boards, active: 'y' }))).toEqual({ shown: null, elsewhere: 'live' });
   });
 });
 

@@ -1,9 +1,12 @@
 // The size of the window, and how much of it a phone's keyboard leaves.
 import { useSyncExternalStore } from 'react';
 
+import { tallOf, type Safe } from '../geometry';
+
 export interface Viewport {
   readonly width: number;
   readonly height: number;
+  readonly safe: Safe;
   /** What the keyboard leaves to see, and how far down the page that has been pushed; null while there is none. */
   readonly above: { readonly height: number; readonly top: number } | null;
 }
@@ -13,22 +16,35 @@ const KEYBOARD_LEAST = 120;
 
 function measure(): Viewport {
   const { innerWidth: width, innerHeight: height, visualViewport: seen } = window;
+  const page = document.documentElement;
+  const tall = tallOf({ width, height });
+  page.toggleAttribute('data-scrolls', tall > height);
+  // The bar of the page takes some of its width, and the browser leaves over the keyboard what is typed in.
+  if (tall > height) return { width: page.clientWidth, height: tall, safe: safeNow(), above: null };
   // A page that is zoomed in is smaller to see too, with no keyboard.
   const open = seen !== null && seen.scale <= 1.01 && height - seen.height > KEYBOARD_LEAST;
-  return { width, height, above: open ? { height: Math.round(seen.height), top: Math.round(seen.offsetTop) } : null };
+  return { width, height, safe: safeNow(), above: open ? { height: Math.round(seen.height), top: Math.round(seen.offsetTop) } : null };
+}
+
+/** Only the styles can ask the browser for it, and `tokens.css` does. */
+function safeNow(): Safe {
+  const told = getComputedStyle(document.documentElement).getPropertyValue('--safe').trim().split(/\s+/);
+  const [top = 0, right = 0, bottom = 0, left = 0] = told.map((one) => parseFloat(one) || 0);
+  return { top, right, bottom, left };
 }
 
 /** For what lies over the page: `dvh` does not know of the keyboard, and a list under it cannot be scrolled into sight. */
 const tellStyles = ({ height, above }: Viewport) => document.documentElement.style.setProperty('--seen', `${above?.height ?? height}px`);
 
 let now: Viewport | null = null;
-const read = () => (now ??= measure());
+export const viewportNow = (): Viewport => (now ??= measure());
 const listeners = new Set<() => void>();
+
+const numbers = ({ width, height, safe, above }: Viewport) => [width, height, above?.height, above?.top, safe.top, safe.right, safe.bottom, safe.left].join(' ');
 
 function update() {
   const next = measure();
-  const last = read();
-  if (last.width === next.width && last.height === next.height && last.above?.height === next.above?.height && last.above?.top === next.above?.top) return;
+  if (numbers(viewportNow()) === numbers(next)) return;
   now = next;
   tellStyles(next);
   for (const listener of listeners) listener();
@@ -39,7 +55,7 @@ export function onViewport(listener: () => void) {
   if (listeners.size === 0) {
     // It can have changed before anything was listening.
     now = null;
-    tellStyles(read());
+    tellStyles(viewportNow());
     window.addEventListener('resize', update);
     window.visualViewport?.addEventListener('resize', update);
     window.visualViewport?.addEventListener('scroll', update);
@@ -54,5 +70,5 @@ export function onViewport(listener: () => void) {
   };
 }
 
-const NOWHERE: Viewport = { width: 1440, height: 900, above: null };
-export const useViewport = (): Viewport => useSyncExternalStore(onViewport, read, () => NOWHERE);
+const NOWHERE: Viewport = { width: 1440, height: 900, safe: { top: 0, right: 0, bottom: 0, left: 0 }, above: null };
+export const useViewport = (): Viewport => useSyncExternalStore(onViewport, viewportNow, () => NOWHERE);

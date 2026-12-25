@@ -46,6 +46,30 @@ test('nothing else is begun while a try goes on, and what failed can be tried on
   expect(failed).toHaveLength(2);
 });
 
+test('an arrival is waited for, whatever is pressed or typed meanwhile: it cannot be taken back, and a second one adds a second player', async () => {
+  const { arrivals, busy, done, arrive, visit } = slowServer();
+  visit.go('name', arrive, { waited: true });
+  // One more letter of the name, or "Back".
+  expect(visit.drop()).toBe(false);
+  expect(busy).toEqual(['name']);
+  expect(visit.go('name', arrive, { waited: true })).toBe(false);
+  expect(arrivals).toHaveLength(1);
+  arrivals[0]!.answer('example_player');
+  await settle();
+  expect(done).toEqual(['example_player']);
+});
+
+test('an arrival that failed can be given up, and is not tried again by the page after that', async () => {
+  const { arrivals, arrive, visit } = slowServer();
+  visit.go('name', arrive, { waited: true });
+  arrivals[0]!.fail();
+  await settle();
+  expect(visit.drop()).toBe(true);
+  // The page had asked already whether the server is back.
+  expect(visit.again()).toBe(false);
+  expect(arrivals).toHaveLength(1);
+});
+
 test('an answer that somebody did not wait for changes nothing, and the next thing begins at once', async () => {
   const { arrivals, busy, done, arrive, visit } = slowServer();
   visit.go('look', arrive);

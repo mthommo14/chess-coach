@@ -31,17 +31,24 @@ const bare = (text: string) =>
     .replace(/^0-0$|^o-o$/i, 'O-O')
     .replace(/[-=x]/g, (sign) => (sign === '-' ? '-' : ''));
 
+const SHAPE = /^([KQRBN]?)([a-h]?)([1-8]?)([a-h][1-8])[QRBN]?$/;
+
 /** The legal move that these words are, as UCI, and null when they are anything else. A question about a move is no move. */
 export function moveTyped(fen: string, text: string): string | null {
   const words = bare(written(text));
   if (words === '' || /\s/.test(words)) return null;
-  const moves = new Chess(fen).moves({ verbose: true }).map((move) => ({ uci: move.lan, san: bare(move.san) }));
+  const moves = new Chess(fen).moves({ verbose: true }).map((move) => ({ uci: move.lan, san: bare(move.san), piece: move.piece }));
   const squares = words.replace('-', '').toLowerCase();
   // "bc4" can be a pawn or a bishop, so the capital counts first, and without it only what can be one move alone.
   const exact = moves.find(({ uci, san }) => san === words || uci === squares);
   if (exact) return exact.uci;
   const loose = moves.filter(({ san }) => san.toLowerCase() === words.toLowerCase());
-  return loose.length === 1 ? loose[0]!.uci : null;
+  if (loose.length === 1) return loose[0]!.uci;
+  // "Ngf3" says where the knight comes from, also when only one can go there.
+  const plain = words.replace('-', '');
+  const [, letter, file = '', row = '', to] = SHAPE.exec(plain) ?? SHAPE.exec(plain.charAt(0).toUpperCase() + plain.slice(1)) ?? [];
+  const fuller = moves.filter(({ uci, piece }) => piece === (letter || 'p').toLowerCase() && uci.slice(2) === to && uci.startsWith(file) && uci.slice(1).startsWith(row));
+  return fuller.length === 1 ? fuller[0]!.uci : null;
 }
 
 /** The move typed on a board that waits for one of the player's. */
@@ -50,7 +57,14 @@ export function playTyped(board: Board, text: string): string | null {
   return free || isMyMove(board) ? moveTyped(shownFen(board), text) : null;
 }
 
-const SHAPE = /^([KQRBN]?)([a-h]?)([1-8]?)([a-h][1-8])[QRBN]?$/;
+/** What a typed move is called, and the position it leads to, for the text box to say before it is sent. */
+export function typedMove(board: Board, text: string): { readonly san: string; readonly fen: string } | null {
+  const uci = playTyped(board, text);
+  if (!uci) return null;
+  const { san, after } = new Chess(shownFen(board)).move(uci);
+  return { san, fen: after };
+}
+
 /** A slip of the finger: written like a move, to a square that no board has. */
 const NOWHERE = /^[KQRBN]?[a-h]?[1-8]?([a-z]\d)$/i;
 

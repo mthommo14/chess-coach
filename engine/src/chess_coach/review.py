@@ -124,10 +124,20 @@ def _found(con, q: str, chosen: str, params: list) -> list[str]:
     return [g["game_id"] for g in games if _fits(words, g, openings[g["opening"]], g["end_time"].astimezone(zone))]
 
 
+# What a list of games can be in the order of.
+SORTS = {
+    "played": "g.end_time",
+    "opponent": "lower(g.opp_username)",
+    "opening": "lower(nullif(g.opening, 'Undefined'))",
+    "accuracy": "r.accuracy",
+}
+
+
 def list_games(limit: int = 20, offset: int = 0, time_class: str | None = None, analysed: bool | None = None,
-               outcome: str | None = None, q: str = "", yours: bool = True) -> tuple[list[dict], int]:  # fmt: skip
-    """Newest first. `q` is words to find a game by, and `yours` false gives the games of others that were kept.
-    Returns (games, how many match)."""
+               outcome: str | None = None, q: str = "", yours: bool = True, sort: str = "played",
+               rising: bool = False) -> tuple[list[dict], int]:  # fmt: skip
+    """The newest first, or in the order of one of `SORTS`, and those that have nothing there at the end. `q` is words
+    to find a game by, and `yours` false gives the games of others that were kept. Returns (games, how many match)."""
     mine = f"{_LIST_SQL} g.rules = '{'chess' if yours else STUDY}'"
     where, params = "", []
     if time_class:
@@ -142,9 +152,25 @@ def list_games(limit: int = 20, offset: int = 0, time_class: str | None = None, 
         if q.strip():
             where, params = " AND list_contains(?, g.game_id)", [_found(con, q, mine + where, params)]
         total = con.execute(f"SELECT count(*) FROM ({mine}{where})", params).fetchone()[0]
-        page = f"{mine}{where} ORDER BY g.end_time DESC, g.game_id LIMIT ? OFFSET ?"
+        order = f"{SORTS[sort]} {'ASC' if rising else 'DESC'} NULLS LAST, g.end_time DESC, g.game_id"
+        page = f"{mine}{where} ORDER BY {order} LIMIT ? OFFSET ?"
         rows = queries.fetch_dicts(con.execute(page, [*params, limit, offset]))
     return [_summary(r) for r in rows], total
+
+
+def graphs(game_ids: list[str]) -> dict[str, dict]:
+    """How each of these games went, for those that are analysed: the player's win chance after every move, and the move
+    that turned it."""
+    if not game_ids:
+        return {}
+    with db.connect() as con:
+        rows = con.execute(
+            "SELECT m.game_id, list(round(CASE WHEN m.mine THEN m.mover_win_after ELSE 100 - m.mover_win_after END)"
+            "::INTEGER ORDER BY m.ply), any_value(r.turning_ply) "
+            "FROM moves m JOIN game_reports r USING (game_id) WHERE list_contains(?, m.game_id) GROUP BY m.game_id",
+            [game_ids],
+        ).fetchall()
+    return {game_id: {"win": win, "turned": turned} for game_id, win, turned in rows}
 
 
 _TITLES = {"W": "Win over", "L": "Loss to", "D": "Draw with"}

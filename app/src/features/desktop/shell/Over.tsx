@@ -25,7 +25,7 @@ export function Over({ label, className, onClose, children }: {
     if (event.target === event.currentTarget && !inside) event.currentTarget.close();
   };
   return (
-    <dialog ref={dialog} className={`over-all ${className}`} aria-label={label} onClose={onClose} onPointerDown={onPointerDown}>
+    <dialog ref={dialog} className={`over-all ${className}`} data-ground="paper" aria-label={label} onClose={onClose} onPointerDown={onPointerDown}>
       {children}
     </dialog>
   );

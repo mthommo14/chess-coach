@@ -5,7 +5,7 @@ import pytest
 from claude_agent_sdk import ResultMessage, SystemMessage
 
 from chess_coach import config, label, state
-from chess_coach.coach import paid
+from chess_coach.coach import chat, paid
 from tests import world
 from tests.chat_fakes import FakeClient
 
@@ -42,7 +42,7 @@ def test_cluster_brief(data_dir):
 def test_fallback_kept_when_claude_fails(data_dir, monkeypatch, answer):
     world.build(data_dir)
 
-    async def fake(brief):
+    async def fake(brief, pays):
         if isinstance(answer, Exception):
             raise answer
         return answer
@@ -66,7 +66,7 @@ def test_a_label_on_a_key_is_set_aside_before_it_and_counted_after_it(data_dir, 
     monkeypatch.setattr(label, "ClaudeSDKClient", FakeClient)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "a-key-for-the-test")
     monkeypatch.setenv("CHESS_COACH_DAILY_USD", "0.08")
-    aside, connect = [], FakeClient.connect
+    aside, connect, pays = [], FakeClient.connect, chat.WhoPays()
 
     async def connected(self):
         aside.append(state.spent_today())
@@ -74,23 +74,47 @@ def test_a_label_on_a_key_is_set_aside_before_it_and_counted_after_it(data_dir, 
 
     monkeypatch.setattr(FakeClient, "connect", connected)
     FakeClient.instances, FakeClient.script = [], labelled(0.02, "ANTHROPIC_API_KEY")
-    assert asyncio.run(label.ask_claude("a brief")) == GOOD
+    assert asyncio.run(label.ask_claude("a brief", pays)) == GOOD
     assert (
         aside == [label.MOST_A_LABEL_USD] and FakeClient.instances[0].options.max_budget_usd == label.MOST_A_LABEL_USD
     )
     assert state.spent_today() == pytest.approx(0.02)
-    assert asyncio.run(label.ask_claude("a brief")) == GOOD and state.spent_today() == pytest.approx(0.04)
+    assert asyncio.run(label.ask_claude("a brief", pays)) == GOOD and state.spent_today() == pytest.approx(0.04)
     with pytest.raises(paid.OverBudgetError):  # 0.04 is spent, and a label may cost 0.05 more
-        asyncio.run(label.ask_claude("a brief"))
+        asyncio.run(label.ask_claude("a brief", pays))
     assert len(FakeClient.instances) == 2
+
+
+def test_a_key_that_only_claude_code_knows_holds_from_the_second_label_on(data_dir, monkeypatch):
+    """No key in the environment: the first label says who pays, and the others of the run are set aside."""
+    world.build(data_dir)
+    out = config.parquet_dir()
+    clusters = pl.read_parquet(out / "clusters.parquet").with_columns(listed=pl.lit(True))
+    clusters.write_parquet(out / "clusters.parquet")
+    monkeypatch.setattr(label, "ClaudeSDKClient", FakeClient)
+    monkeypatch.setenv("CHESS_COACH_DAILY_USD", "0.08")
+    FakeClient.instances, FakeClient.script = [], labelled(0.04, "/login managed key")
+    by = label.run()["labelled_by"].to_list()
+    assert len(by) >= 2 and by == ["claude"] + ["fallback"] * (len(by) - 1)  # 0.04 is spent, and one may cost 0.05
+    assert state.spent_today() == pytest.approx(0.04)
+
+
+def test_a_label_on_a_key_is_counted_whatever_answers_in_the_chat(data_dir, monkeypatch):
+    monkeypatch.setattr(label, "ClaudeSDKClient", FakeClient)
+    monkeypatch.setenv("CHESS_COACH_PROVIDER", "openrouter")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a-key-for-the-test")
+    FakeClient.instances, FakeClient.script = [], labelled(0.02, "ANTHROPIC_API_KEY")
+    assert asyncio.run(label.ask_claude("a brief", chat.WhoPays())) == GOOD
+    assert FakeClient.instances[0].options.max_budget_usd == label.MOST_A_LABEL_USD
+    assert state.spent_today() == pytest.approx(0.02)
 
 
 def test_a_label_on_the_claude_plan_is_not_counted_and_not_capped(data_dir, monkeypatch):
     monkeypatch.setattr(label, "ClaudeSDKClient", FakeClient)
     monkeypatch.setenv("CHESS_COACH_DAILY_USD", "0.01")
-    FakeClient.instances, FakeClient.script = [], labelled(0.02, "none")
+    FakeClient.instances, FakeClient.script, pays = [], labelled(0.02, "none"), chat.WhoPays()
     for _ in range(2):
-        assert asyncio.run(label.ask_claude("a brief")) == GOOD
+        assert asyncio.run(label.ask_claude("a brief", pays)) == GOOD
     assert state.spent_today() == 0
     assert [made.options.max_budget_usd for made in FakeClient.instances] == [None, None]
 
@@ -108,7 +132,7 @@ def test_a_day_without_room_for_a_label_keeps_the_fallback_title(data_dir, monke
 def test_claude_label_stored(data_dir, monkeypatch):
     world.build(data_dir)
 
-    async def fake(brief):
+    async def fake(brief, pays):
         return GOOD
 
     monkeypatch.setattr(label, "ask_claude", fake)

@@ -1,3 +1,4 @@
+import { mateIn } from '../format';
 import { parseBestMove, parseInfo } from './uci';
 
 test('a line with its score, on White\'s side', () => {
@@ -10,6 +11,11 @@ test('mates are kept as the server keeps them', () => {
   expect(parseInfo('info depth 9 multipv 1 score mate 3 pv a1a8', 'white')!.cp).toBe(9997);
   expect(parseInfo('info depth 9 multipv 1 score mate 3 pv a1a8', 'black')!.cp).toBe(-9997);
   expect(parseInfo('info depth 9 multipv 1 score mate -2 pv a1a8', 'white')!.cp).toBe(-9998);
+});
+
+test('an ending that is surely won is no mate', () => {
+  expect(mateIn(parseInfo('info depth 20 multipv 1 score cp 9165 pv a1a8', 'white')!.cp)).toBeNull();
+  expect(mateIn(parseInfo('info depth 20 multipv 1 score cp 9165 pv a1a8', 'black')!.cp)).toBeNull();
 });
 
 test('anything that is not a finished line with a score is passed over', () => {

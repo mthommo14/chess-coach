@@ -40,6 +40,8 @@ export interface UserItem {
   readonly createdAt: string;
   /** The board as it was sent with the message, so Retry sends the same one. */
   readonly board?: BoardState | null;
+  /** The id of that board, where a conversation has several, so that Retry is about the same one. The server does not know it. */
+  readonly at?: string | null;
   /** What was on that board, in a few words. */
   readonly about?: string | null;
   readonly answer?: BoardAnswerNote | null;
@@ -241,12 +243,13 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       // Drop the empty reply and mark where the new conversation begins: before the message being resent.
       const items = state.items.filter((item) => item.id !== state.turn.assistantId);
       const userId = lastUserId({ ...state, items });
-      const at = items.findIndex((item) => item.id === userId);
+      const at = userId === null ? items.length : items.findIndex((item) => item.id === userId);
       const notice: NoticeItem = { kind: 'notice', id: action.noticeId, text: SESSION_LOST_MESSAGE, createdAt: action.now };
       return {
         ...state,
         sessionId: null,
-        items: at === -1 ? [...items, notice] : [...items.slice(0, at), notice, ...items.slice(at)],
+        // Nothing is lost where the message is the first one, or the first of the new conversation.
+        items: at === 0 || items[at - 1]!.kind === 'notice' ? items : [...items.slice(0, at), notice, ...items.slice(at)],
         turn: IDLE_TURN,
         error: null,
       };

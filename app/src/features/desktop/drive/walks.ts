@@ -8,8 +8,9 @@ import { localId } from '@/lib/ids';
 import { reducedMotion } from '../motion';
 import { fenAt, moveName } from '../store/line';
 import type { Board, Thread, WalkSubject } from '../store/model';
+import { positionBoard } from '../store/play';
 import { homeOf, isLooking, putBoard } from '../store/threads';
-import { phaseOf, untried, walkBoard, walkGoing, walkHelped, walkStep, walkTried } from '../store/walk';
+import { isToCome, openStep, phaseOf, untried, walkBoard, walkCame, walkGoing, walkHelped, walkStep, walkTried } from '../store/walk';
 import { asChoices, say, sayStep, sayWords } from '../store/words';
 import { newId, workspace } from '../store/workspace';
 import { invalidate, provide, reload } from '../resource';
@@ -41,6 +42,7 @@ export const tell = (thread: string, items: readonly TranscriptItem[], set: Part
 export const tellWords = (thread: string, text: string, set: Partial<Thread> = {}, about: BoardState | null = null) =>
   tell(thread, text.trim() ? [{ ...words(text), board: about }] : [], set);
 
+const choicesOf = ({ choices }: Pick<Walk | WalkReply, 'choices'>, board: string) => choices && asChoices(choices, board);
 const lessonOf = (board: Board | null) => (board?.subject.kind === 'walk' ? (board.subject as WalkSubject) : null);
 
 /** Puts a step on its board and into the talk. */
@@ -51,16 +53,32 @@ export function showWalk(board: string, walk: Walk, again = false) {
   for (const kind of ['walks', 'path']) invalidate(kind);
   workspace.change((now) => walkStep(now, walk, { plays: plays(board), again }), board);
   const step = sayStep(home.chat.items, walk, localId('s'), new Date().toISOString());
-  tell(home.id, step ? [step] : [], { choices: walk.choices && asChoices(walk.choices) });
+  tell(home.id, step ? [step] : [], { choices: choicesOf(walk, board) });
 }
 
-/** Starts a lesson in a thread. False when the server could not. */
-export async function startWalk(thread: string, request: WalkRequest): Promise<boolean> {
+/** Begins a lesson in a thread, on the board that waits for it when there is one. */
+export async function beginWalk(thread: string, request: WalkRequest) {
+  const waits = workspace.thread(thread)?.boards.find(isToCome)?.id;
   try {
     const walk = await api.startWalk({ ...request, session_id: workspace.thread(thread)?.chat.sessionId ?? null });
+    if (waits !== undefined) {
+      workspace.change((board) => walkCame(board, walk), waits);
+      return showWalk(waits, walk);
+    }
     const board = walkBoard(newId(), walk);
     workspace.update((space) => putBoard(space, thread, board));
     showWalk(board.id, walk);
+  } catch (error) {
+    // Nothing comes there now, and the player can go on with the position.
+    if (waits !== undefined) workspace.change(({ id, line, orientation }) => positionBoard(id, line.start, { orientation, side: orientation }), waits);
+    throw error;
+  }
+}
+
+/** The same. False when the server could not, and then the player has been told why. */
+export async function startWalk(thread: string, request: WalkRequest): Promise<boolean> {
+  try {
+    await beginWalk(thread, request);
     return true;
   } catch (error) {
     showToast(messageOf(error), { tone: 'error' });
@@ -70,7 +88,7 @@ export async function startWalk(thread: string, request: WalkRequest): Promise<b
 
 export async function goWalk(id: string, go: WalkGo) {
   const lesson = lessonOf(workspace.board(id));
-  if (!lesson || busy.has(lesson.id)) return;
+  if (!lesson?.id || busy.has(lesson.id)) return;
   busy.add(lesson.id);
   try {
     let walk = await api.goWalk(lesson.id, go);
@@ -93,39 +111,53 @@ export function nextInWalk(id: string) {
   else void goWalk(id, { to: 'next' });
 }
 
+// Another step can come while the server is still answering about this one: the player goes to a chapter, or the coach
+// goes on. Whatever the answer is, it is about a position that is no longer asked about, so nothing is done with it.
+
 /** The move the player has just played for the lesson's question, which is on the board already. */
 export async function tryInWalk(id: string) {
   const board = workspace.board(id);
   const lesson = lessonOf(board);
   const home = homeOf(workspace.get(), id);
   if (!board || !lesson?.trying || !home) return;
-  const { trying } = lesson;
+  const { trying, walk } = lesson;
   const { line } = board;
   const move = moveName(fenAt({ ...line, cursor: line.moves.length - 1 }), line.moves.at(-1)!.san);
+  const isLate = () => {
+    const now = lessonOf(workspace.board(id));
+    return now?.trying !== trying || now.walk?.board.id !== walk?.board.id;
+  };
   try {
     const reply = await api.tryInWalk(lesson.id, trying);
+    if (isLate()) return;
     workspace.change((now) => walkTried(now, trying, reply), id);
     const now = new Date().toISOString();
     const mine: TranscriptItem = { kind: 'user', id: localId('u'), text: '', createdAt: now, answer: { move, correct: reply.result === 'right' } };
-    tell(home.id, [mine, ...(reply.says.trim() ? [words(reply.says)] : [])], { choices: choicesOf(reply) });
+    tell(home.id, [mine, ...(reply.says.trim() ? [words(reply.says)] : [])], { choices: choicesOf(reply, id) });
   } catch (error) {
+    if (isLate()) return;
     workspace.change(untried, id);
     failed(error, lesson.id);
   }
 }
 
-const choicesOf = (reply: WalkReply) => reply.choices && asChoices(reply.choices);
-
 /** A clue for the move that is asked for, or the move itself. */
 export async function helpInWalk(id: string, show: boolean) {
-  const lesson = lessonOf(workspace.board(id));
+  const board = workspace.board(id);
+  const lesson = lessonOf(board);
   const home = homeOf(workspace.get(), id);
-  if (!lesson || !home) return;
+  const step = board && openStep(board);
+  if (!lesson || !home || !step) return;
+  const isLate = () => {
+    const now = workspace.board(id);
+    return !now || openStep(now) !== step;
+  };
   try {
     const reply = await api.helpInWalk(lesson.id, show);
+    if (isLate()) return;
     workspace.change((now) => walkHelped(now, reply), id);
-    tellWords(home.id, reply.says, { choices: choicesOf(reply) });
+    tellWords(home.id, reply.says, { choices: choicesOf(reply, id) });
   } catch (error) {
-    failed(error, lesson.id);
+    if (!isLate()) failed(error, lesson.id);
   }
 }

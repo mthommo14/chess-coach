@@ -1,7 +1,5 @@
 // The way into the hosted copy: an email address and the code that is sent to it, or an invite. It is the page of the
 // first visit, with a board that shows an opening while the email is on its way.
-import '@/features/desktop/styles/sign-in.css';
-
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { api, ApiError } from '@/api/client';

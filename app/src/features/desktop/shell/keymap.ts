@@ -1,8 +1,11 @@
-// What a key means for the whole page. Pure; shell/keys.ts listens and does it.
+// What a key means for the whole page. Pure; shell/pageKeys.ts listens and does it.
 // A part that uses the arrow keys itself, such as the board or a list, keeps them.
+import { PLACE_KEYS, type Goes } from './places';
 
 export type KeyAct =
+  /** The menu with the cursor in its field, and the sheet of all keys. */
   | 'search'
+  | 'keys'
   | 'new'
   | 'threadBefore'
   | 'threadAfter'
@@ -12,11 +15,23 @@ export type KeyAct =
   | 'end'
   | 'pause'
   | 'press'
+  /** To the text box, and there with the letter that was pressed. */
   | 'type'
+  | 'write'
   | 'turn'
   | 'leave'
   | 'undo'
-  | 'blur';
+  | 'blur'
+  /** Where a new thread begins, and all the boards. */
+  | 'home'
+  | 'boards'
+  /** The sheets on the table: the list, the talk, the scoresheet, and the board alone. */
+  | 'list'
+  | 'talk'
+  | 'score'
+  | 'alone'
+  /** The places of the menu. */
+  | Goes;
 
 export interface Key {
   readonly key: string;
@@ -25,6 +40,7 @@ export interface Key {
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
   readonly altKey: boolean;
+  readonly shiftKey: boolean;
   readonly repeat: boolean;
 }
 
@@ -53,10 +69,18 @@ const PLAIN: Readonly<Record<string, KeyAct>> = {
   ArrowRight: 'on',
   Home: 'start',
   End: 'end',
-  '/': 'type',
+  '/': 'search',
+  '?': 'keys',
+  a: 'type',
   f: 'turn',
-  F: 'turn',
+  t: 'talk',
+  m: 'score',
+  s: 'home',
+  b: 'boards',
+  ...Object.fromEntries(Object.entries(PLACE_KEYS).map(([goes, letter]) => [letter.toLowerCase(), goes as Goes])),
 };
+/** With Ctrl or Cmd, and from a text too: none of them writes anything there. */
+const WITH_CTRL: Readonly<Record<string, KeyAct>> = { b: 'list', j: 'alone' };
 /** These go on while the key is held down. */
 const HELD: readonly KeyAct[] = ['back', 'on', 'threadBefore', 'threadAfter'];
 
@@ -67,11 +91,19 @@ export function actOf(key: Key, where: Where): KeyAct | null {
 
 /** The keys that move in a text, and in an empty field of the page along the moves. */
 const STEPS = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+const LETTER = /^\p{L}$/u;
 
-function meaning({ key, code, ctrlKey, metaKey, altKey }: Key, { over, typing, empty, onButton, onNothing, plays }: Where): KeyAct | null {
+function meaning({ key, code, ctrlKey, metaKey, altKey, shiftKey }: Key, { over, typing, empty, onButton, onNothing, plays }: Where): KeyAct | null {
   // The Alt Gr key is Ctrl and Alt together, and writes a letter.
   if ((ctrlKey || metaKey) && altKey) return null;
-  if (ctrlKey || metaKey) return key.toLowerCase() === 'k' ? 'search' : key === 'z' && !over && (!typing || empty) ? 'undo' : null;
+  if (ctrlKey || metaKey) {
+    // With Shift as well they are the browser's: its bookmarks, its tools.
+    if (shiftKey) return null;
+    const letter = key.toLowerCase();
+    if (letter === 'k') return 'search';
+    if (over) return null;
+    return letter === 'z' ? (!typing || empty ? 'undo' : null) : (WITH_CTRL[letter] ?? null);
+  }
   if (over) return null;
   if (altKey) {
     // In a field they are its own: a Mac writes "ñ" and goes along a text with them, and Alt Down opens a list.
@@ -79,10 +111,13 @@ function meaning({ key, code, ctrlKey, metaKey, altKey }: Key, { over, typing, e
     return key === 'ArrowUp' ? 'threadBefore' : key === 'ArrowDown' ? 'threadAfter' : code === 'KeyN' ? 'new' : null;
   }
   if (key === 'Escape') return typing ? 'blur' : 'leave';
-  // Whoever was told that this key leads to the text box may be there already.
-  if (key === '/' && empty) return 'type';
+  // No question to the coach begins with this one, and on a table the focus is in the empty text box most of the time.
+  if (key === '/' && empty) return 'search';
   if (typing && !(empty && (STEPS.includes(key) || key === ' ' || key === 'Enter'))) return null;
   if (key === 'Enter') return onNothing || empty ? 'press' : null;
   if (key === ' ') return plays && !onButton ? 'pause' : null;
-  return PLAIN[key] ?? null;
+  // Somebody begins to write and thinks that the cursor is in the text box. The page's own letters are all pressed small, or
+  // "What about f5?" would lose its first three to them and arrive as "t about f5?".
+  if (LETTER.test(key) && (shiftKey || !(key.toLowerCase() in PLAIN))) return 'write';
+  return PLAIN[key.length === 1 ? key.toLowerCase() : key] ?? null;
 }

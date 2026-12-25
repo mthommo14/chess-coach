@@ -1,0 +1,214 @@
+/* One step back: every board of every thread (shell/boards/AllBoards.tsx). shell/boards/all.ts says where each lies, and
+   `--w` is how wide it is. */
+
+/* The board of the table is over it, and on its way to its place in it. */
+.everything {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--on-table) 40%, transparent) transparent;
+}
+/* What did not come forward goes. `GONE_MS` in shell/boards/back.ts has the same. */
+.everything[inert] {
+  opacity: 0;
+  transition: opacity var(--quick) linear;
+}
+/* The table is there at once then, and a frame of these names over it would be a flash. */
+@media (prefers-reduced-motion: reduce) {
+  .everything[inert] {
+    transition: none;
+  }
+}
+.everything > div:first-child {
+  position: relative;
+}
+/* The board itself gives way to the small one that lies there once it is there: any sooner, and its pieces are seen twice. */
+.app[data-back] > .stage {
+  opacity: 0;
+  transition: opacity var(--quick) linear calc(var(--slide) * 0.85);
+}
+/* The names at the board would lie over those of the threads. */
+.app[data-back] > .stage :is(.which, .side-line) {
+  visibility: hidden;
+}
+
+/* ---------- the name of a thread ---------- */
+
+.thread-head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  /* Two lines, and all names of a row are on the first. `HEAD` in all.ts has the same. */
+  height: 40px;
+  overflow: hidden;
+  padding-left: 2px;
+}
+.thread-head > h2 {
+  flex: none;
+  overflow: hidden;
+  color: var(--ink);
+  font: var(--t-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.thread-head > small {
+  color: var(--ink-2);
+  font: var(--t-small);
+}
+/* Over one board there is little room for a name, so a long one takes the line of what the thread is about too. */
+.thread-head.single > h2 {
+  display: -webkit-box;
+  overflow-wrap: break-word;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* What it is about stands beside the name. Where both have no room it goes on to the next line, which is not seen. */
+.thread-head.large {
+  flex-flow: row wrap;
+  align-items: baseline;
+  align-content: flex-start;
+  gap: 0 12px;
+  padding-top: 14px;
+}
+.thread-head.large > h2 {
+  flex: 0 1 auto;
+  font: var(--t-head);
+}
+.thread-head.large > small {
+  flex: none;
+}
+.thread-head .calls {
+  display: inline-block;
+  margin: 0 6px 1px 0;
+}
+/* The field is at its boards, and has a ring round it. */
+.thread-head:has(> .rename) {
+  justify-content: flex-end;
+  overflow: visible;
+}
+.thread-head.large:has(> .rename) {
+  justify-content: flex-start;
+}
+.thread-head > .rename {
+  flex: none;
+  margin: 0 0 2px -8px;
+  max-width: 360px;
+}
+
+/* ---------- a board ---------- */
+
+.spot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--w);
+  height: calc(var(--w) + 27px);
+  transform-origin: 0 0;
+  /* What the keyboard goes to is not under the pill. */
+  scroll-margin: 64px 0 92px;
+}
+.everything[data-closes-up] :is(.spot, .thread-head) {
+  transition: transform var(--slide) var(--drawer);
+}
+.spot > .face {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-mini);
+  text-align: left;
+}
+.spot > .face > .small-board {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--r-mark) var(--r-mark) 0 0;
+}
+.spot > .face > .lip {
+  padding-right: 34px;
+}
+.spot > .face:is(:focus-visible, [data-meant]) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.more-of-spot {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 23px;
+  border-radius: 6px;
+  color: var(--on-lip);
+  opacity: 0;
+}
+.more-of-spot::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+.spot:is(.on, .lies) > .more-of-spot {
+  color: var(--black-side);
+}
+.spot:focus-within > .more-of-spot {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .spot:hover > .face > .small-board {
+    box-shadow: var(--shadow-board);
+  }
+  .spot:hover > .more-of-spot {
+    opacity: 1;
+  }
+  .more-of-spot:hover {
+    background: color-mix(in srgb, currentcolor 18%, transparent);
+  }
+}
+/* A finger has nothing to rest on it with. */
+@media (hover: none) {
+  .more-of-spot {
+    opacity: 1;
+  }
+  .more-of-spot::after {
+    inset: -14px -3px -8px -13px;
+  }
+}
+
+/* ---------- where there is little or nothing ---------- */
+
+.only-one,
+.none-of-them {
+  position: absolute;
+  color: var(--ink-2);
+  font: var(--t-body);
+}
+.only-one {
+  bottom: 52px;
+}
+.none-of-them {
+  top: 30vh;
+  left: 50%;
+  width: min(100% - 32px, 420px);
+  text-align: center;
+  translate: -50% 0;
+}
+
+/* ---------- the field in the pill ---------- */
+
+.cc .pill .find-board {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 6px;
+  color: var(--ink);
+  font: var(--t-body);
+  text-overflow: ellipsis;
+  /* The one field here, and its caret is ring enough. */
+  outline: 0;
+}

@@ -48,12 +48,25 @@ def test_every_note_can_be_browsed_and_opened(client):
             assert board["verdict"] is None or board["answer"] is None
 
 
+def test_a_list_shows_each_note_by_one_position(client):
+    """What begins as every game does is told apart by where its moves lead."""
+    listed = {n["id"]: n for t in client.get("/api/encyclopedia").json()["topics"] for n in t["notes"]}
+    assert all(n["has_board"] == (n["board"] is not None) for n in listed.values())
+    fork = client.get("/api/encyclopedia/tactics/fork").json()["boards"][0]
+    assert listed["tactics/fork"]["board"] == {"fen": fork["start_fen"], "orientation": "white", "last_move": None}
+    caro = listed["openings/caro-kann"]["board"]
+    assert caro["orientation"] == "black" and caro["last_move"] is not None
+    assert "Qxf7" in listed["mates/scholars-mate"]["board"]["last_move"]["san"]
+    alike = [i for i, n in listed.items() if n["board"] and n["board"]["fen"].startswith("rnbqkbnr/pppppppp/8/8/8/8/")]
+    assert alike == ["rules/taking-turns"]  # its board is about that very position
+
+
 def test_a_note_comes_with_boards_puzzles_and_related_notes(client):
     note = client.get("/api/encyclopedia/games/opera-game").json()
     assert note["game"]["white"] == "Paul Morphy" and note["game"]["source"].startswith("https://")
     assert note["boards"][0]["moves"][0] == {"uci": "e2e4", "san": "e4"}
     assert note["boards"][-1]["verdict"] == "White mates in 2"
-    assert all(set(r) == {"id", "topic", "title", "about", "level", "has_board"} for r in note["related"])
+    assert all(set(r) == {"id", "topic", "title", "about", "level", "has_board", "board"} for r in note["related"])
     assert note["puzzles"] == [{"title": "Mate", "theme": "mate", "opening": None, "count": 3}]
     assert note["opening"] is None and note["lessons"] == []
 
@@ -80,6 +93,7 @@ def test_the_search_takes_a_question_and_filters(client):
 
     out = ask("q=how does the horse move")
     assert out["notes"][0]["id"] == "pieces/knight" and len(out["notes"]) == 8 and out["openings"] == []
+    assert ask("q=my horse gets trapped")["notes"][0]["title"] == "Trapped pieces"
     assert {n["topic"] for n in ask("q=king&topic=endgames&limit=3")["notes"]} == {"endgames"}
     for wrong in ("q=", "q=king&limit=21", "q=king&topic=cooking", "q=king&level=genius", f"q={'a' * 301}"):
         assert client.get(f"/api/encyclopedia/search?{wrong}").status_code == 400

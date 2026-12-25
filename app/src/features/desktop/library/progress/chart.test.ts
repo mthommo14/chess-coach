@@ -1,0 +1,84 @@
+import { averageOf, gameAfter, levelsOf, nearest, resultWords, spotsOf, ticksOf } from './chart';
+
+const at = (accuracy: number) => ({ accuracy });
+const day = (ended_at: string) => ({ ended_at });
+
+describe('how high it is', () => {
+  test('it goes from 100 down to the ten under the worst game', () => {
+    expect(levelsOf([at(91), at(73.5)]).map(({ value, top }) => [value, Math.round(top)])).toEqual([[100, 0], [90, 33], [80, 67], [70, 100]]);
+  });
+
+  test('good games do not make a small difference look large', () => {
+    expect(levelsOf([at(97), at(99)]).map(({ value }) => value)).toEqual([100, 90, 80]);
+  });
+
+  test('a very bad one makes the steps longer, and is still in the picture', () => {
+    const games = [at(88), at(31)];
+    const levels = levelsOf(games);
+    expect(levels.map(({ value }) => value)).toEqual([100, 80, 60, 40, 20]);
+    expect(Math.max(...spotsOf(games, levels).map(({ top }) => top))).toBeLessThan(100);
+  });
+});
+
+test('games stand one after another, a better one higher', () => {
+  const games = [at(90), at(80)];
+  expect(spotsOf(games, levelsOf(games))).toEqual([{ left: 25, top: 50 }, { left: 75, top: 100 }]);
+});
+
+describe('the average', () => {
+  const games = [at(80), at(90), at(100), at(90)];
+  const levels = levelsOf(games);
+
+  test('begins where there are enough games, and stands under the last of them', () => {
+    const average = averageOf(games, 3, levels);
+    expect(average.map(({ value }) => Math.round(value))).toEqual([90, 93]);
+    expect(average.map(({ left }) => left)).toEqual([62.5, 87.5]);
+    expect(averageOf(games.slice(0, 2), 3, levels)).toEqual([]);
+  });
+
+  test('has a range as wide as the server says of twenty, and none when all are the same', () => {
+    const twenty = Array.from({ length: 20 }, (_, index) => at(index % 2 === 0 ? 80 : 90));
+    const [one] = averageOf(twenty, 20, levelsOf(twenty));
+    // Half the range is 2.4 points, and the picture is 20 high.
+    expect(one!.under - one!.over).toBeCloseTo(((2 * 2.4) / 20) * 100, 0);
+    const [same] = averageOf(Array.from({ length: 20 }, () => at(85)), 20, levels);
+    expect(same!.under).toBe(same!.over);
+  });
+});
+
+describe('the days under it', () => {
+  test('a few days, as far apart as their words need', () => {
+    const games = ['2026-12-01T04:00:00Z', '2026-12-01T05:00:00Z', '2026-12-08T04:00:00Z', '2026-12-20T04:00:00Z'].map(day);
+    expect(ticksOf(games).map(({ label }) => label)).toEqual(['1 Dec', '8 Dec', '20 Dec']);
+  });
+
+  test('of a long time the months, with the year when there are two', () => {
+    const months = (from: number, to: number, year: number) => Array.from({ length: to - from + 1 }, (_, index) => day(`${year}-${String(from + index).padStart(2, '0')}-10T04:00:00Z`));
+    expect(ticksOf(months(6, 11, 2026)).map(({ label }) => label)).toEqual(['Jul', 'Sep', 'Nov']);
+    expect(ticksOf([...months(9, 12, 2025), ...months(1, 3, 2026)])[0]!.label).toBe('Oct 2025');
+  });
+
+  test('one game has one day, and none has none', () => {
+    expect(ticksOf([day('2026-12-01T04:00:00Z')])).toEqual([{ left: 50, label: '1 Dec' }]);
+    expect(ticksOf([])).toEqual([]);
+  });
+});
+
+test('the nearest game is the one that is meant, and across counts for more', () => {
+  const spots = [{ left: 10, top: 90 }, { left: 20, top: 10 }];
+  expect(nearest(spots, 12, 40, 400, 200)).toBe(0);
+  expect(nearest(spots, 18, 40, 400, 200)).toBe(1);
+  expect(nearest([spots[0]!], 99, 0, 400, 200)).toBe(0);
+});
+
+test('the keys go from game to game and stop at the ends', () => {
+  expect(['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'].map((key) => gameAfter(key, 5, 12))).toEqual([4, 6, 11, 0, 0, 11]);
+  expect(gameAfter('ArrowLeft', 0, 12)).toBe(0);
+  expect(gameAfter('a', 5, 12)).toBeNull();
+});
+
+test('a game is named by how it went and its day', () => {
+  const now = new Date('2026-12-24T04:00:00Z');
+  expect(resultWords({ outcome: 'lost', ended_at: '2026-12-22T04:00:00Z' }, now)).toBe('Lost, 22 December');
+  expect(resultWords({ outcome: 'drew', ended_at: '2026-12-24T01:00:00Z' }, now)).toBe('Drawn, today');
+});

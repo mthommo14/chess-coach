@@ -1,15 +1,16 @@
 // What the buttons under the board do. Which buttons there are is a table of its own (board/controlTable.ts).
-import type { GameReview } from '@/api/types';
+import type { GameReview, ReviewMove } from '@/api/types';
 
 import type { Act, Facts } from '../board/controlTable';
 import { gradeOf, isBad } from '../reviewModel';
 import { canStep } from '../store/line';
-import type { Board, LibraryView } from '../store/model';
+import { other, type Board, type LibraryView } from '../store/model';
 import { isAgainst, isTwo, playEnding } from '../store/play';
 import { wayBack } from '../store/status';
-import { phaseOf } from '../store/walk';
+import { choicesNow, phaseOf } from '../store/walk';
 import { workspace } from '../store/workspace';
 import {
+  choose,
   endAiGame,
   goBack,
   goOn,
@@ -54,13 +55,18 @@ const DOES: Record<Act, () => void> = {
   again: tryAgain,
   takeBack,
   resign,
-  playAgain,
+  playAgain: () => playAgain(),
+  otherColour: () => playAgain(other(workspace.onShow().side)),
   through: () => void goThroughIt(),
   close: endAiGame,
   white: () => void takeSide('white'),
   black: () => void takeSide('black'),
   others: () => visit(PAGES[workspace.onShow().subject.kind]),
   reload: () => readAgain(workspace.onShow()),
+  follow: () => {
+    const first = choicesNow(workspace.active())?.options[0];
+    if (first) choose(first);
+  },
 };
 
 export const act = (one: Act) => DOES[one]();
@@ -80,17 +86,21 @@ function stepsOf(board: Board): Facts['can'] {
   };
 }
 
-export function factsOf(board: Board, review: GameReview | null, gone: boolean, failed: boolean): Facts {
+export function factsOf(board: Board, review: GameReview | null, gone: boolean, failed: boolean, down = false, follows: string | null = null): Facts {
   const { subject, line, retry, trial, show } = board;
-  const move = subject.kind === 'game' && review?.id === subject.id && retry === null && !trial && !show ? review.moves[line.cursor - 1] : undefined;
+  const moves = subject.kind === 'game' && review?.id === subject.id && retry === null && !trial && !show ? review.moves : [];
+  const isSlip = (move: ReviewMove | undefined) => move?.by === 'you' && isBad(gradeOf(move));
   return {
     phase: phaseOf(board),
+    follows,
     back: wayBack(board),
     can: stepsOf(board),
     over: (isAgainst(board) || isTwo(board)) && playEnding(board) !== null,
-    graded: move?.by === 'you' && isBad(gradeOf(move)),
+    graded: isSlip(moves[line.cursor - 1]),
+    slips: moves.some(isSlip),
     playing: board.runs,
     gone,
     failed,
+    down,
   };
 }

@@ -1,10 +1,13 @@
-// The row that says what the board is about: Chapters, Graph or Pips.
-import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+// What the scoresheet has besides the moves, by what the board is about: Chapters, Graph or Tally.
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 
+import type { Color } from '@/api/types';
+
+import { Icon } from '../Icon';
+import { showInArea } from '../showInArea';
 import { useStops } from '../ui';
-import { plyAt, plyByKey, type Chapter, type Course, type Pips as Pipped } from './slots';
-
-export const Slot = ({ children }: { readonly children?: ReactNode }) => <div className="slot">{children}</div>;
+import { passes, plyAt, plyByKey, type Chapter, type Course, type Tally as Tallied } from './slots';
+import { buzz, playSound } from './sound';
 
 /** The parts of a lesson and how far along each is. Pressing one goes there. */
 export function Chapters({ chapters, onGo }: { readonly chapters: readonly Chapter[]; readonly onGo: (id: string) => void }) {
@@ -23,15 +26,25 @@ export function Chapters({ chapters, onGo }: { readonly chapters: readonly Chapt
   );
 }
 
-/** How the game went for White, as one filled shape, with the moments that decided it. Press or drag to go to a move. */
-export function Graph({ course, ply, onSeek }: { readonly course: Course; /** The move on the board. */ readonly ply: number; readonly onSeek: (ply: number) => void }) {
+/**
+ * How the game went, as one filled shape, with the moments that decided it. Who is at the bottom of the board is at the
+ * bottom here as well. Press to go to a move, or pull along it and the game runs under the finger.
+ */
+export function Graph({ course, orientation, ply, onSeek }: { readonly course: Course; readonly orientation: Color; /** The move on the board. */ readonly ply: number; readonly onSeek: (ply: number) => void }) {
   const root = useRef<HTMLDivElement>(null);
   const { total, moments, names } = course;
   const x = (at: number) => (total === 0 ? 0 : (at / total) * 100);
+  const y = (share: number) => (orientation === 'white' ? 100 - share : share);
   const seek = (event: PointerEvent, reach?: number) => {
     const { left, width } = root.current!.getBoundingClientRect();
     const to = plyAt(event.clientX - left, width, course, reach);
-    if (to !== ply) onSeek(to);
+    if (to === ply) return;
+    // Only while it is pulled along: a press goes there without passing anything.
+    if (reach !== undefined && passes(ply, to, moments)) {
+      playSound('tick');
+      buzz(8);
+    }
+    onSeek(to);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -64,45 +77,67 @@ export function Graph({ course, ply, onSeek }: { readonly course: Course; /** Th
         if (event.buttons === 1 && root.current!.hasPointerCapture(event.pointerId)) seek(event, 2);
       }}
     >
-      <Shape shares={course.shares} total={total} />
-      <i className="here" style={{ transform: `translateX(${x(ply)}%)` }} />
+      <Shape shares={course.shares} total={total} flip={orientation === 'black'} />
+      {isDrawn(course) ? <i className="here" style={{ transform: `translateX(${x(ply)}%)` }} /> : null}
       {moments.map((one) => (
-        <i key={one.ply} className={`moment ${one.grade}`} data-tip={one.name} style={{ left: `${x(one.ply)}%`, top: `${100 - (course.shares[one.ply] ?? 50)}%` }} />
+        <i key={one.ply} className={`moment ${one.grade}${one === moment ? ' on' : ''}`} data-tip={one.name} style={{ left: `${x(one.ply)}%`, top: `${y(course.shares[one.ply] ?? 50)}%` }} />
       ))}
     </div>
   );
 }
 
+/** A game that has just ended has no shape yet, and the line of the move on the board would stand there alone. */
+const isDrawn = ({ shares, total }: Pick<Course, 'shares' | 'total'>) => shares.length > 1 && total > 0;
+
 /** Drawn once for a game, and not again with every step. */
-function Shape({ shares, total }: { readonly shares: readonly number[]; readonly total: number }) {
-  if (shares.length < 2 || total === 0) return null;
-  const line = shares.map((share, at) => `${at ? 'L' : 'M'}${((at / total) * 100).toFixed(2)} ${(100 - share).toFixed(1)}`).join('');
+function Shape({ shares, total, flip }: { readonly shares: readonly number[]; readonly total: number; readonly flip: boolean }) {
+  if (!isDrawn({ shares, total })) return null;
+  const line = shares.map((share, at) => `${at ? 'L' : 'M'}${((at / total) * 100).toFixed(2)} ${(flip ? share : 100 - share).toFixed(1)}`).join('');
   const end = (((shares.length - 1) / total) * 100).toFixed(2);
   return (
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-      <path className="graph-w" d={`${line}L${end} 100L0 100z`} />
-      <path className="graph-b" d={`${line}L${end} 0L0 0z`} />
+      <path className="graph-w" d={`${line}L${end} ${flip ? '0L0 0z' : '100L0 100z'}`} />
+      <path className="graph-b" d={`${line}L${end} ${flip ? '100L0 100z' : '0L0 0z'}`} />
     </svg>
   );
 }
 
-/** Over this many they get narrower, and over the second number only the count is left. */
-const NARROW = 12;
-const MOST = 24;
+/** How each of them went, in words. */
+const WENT = { yes: ', solved first time', no: ', not solved first time', skipped: ', skipped' };
 
-/** The puzzles of a set: solved the first time is full, not solved a thin line, still to come pale, the one now has a ring. */
-export function Pips({ pips, now, count }: Pipped) {
-  const said = (pip: 'yes' | 'no' | 'open') => pips.filter((one) => one === pip).length;
+/** The puzzles of a set, one row each, with how they went. Pressing one opens it again. */
+export function Tally({ rows, now, count, onOpen }: Tallied & { readonly onOpen: (index: number) => void }) {
+  const root = useRef<HTMLOListElement>(null);
+  const opened = useRef(false);
+  const { list, stop } = useStops(rows.filter(({ reached }) => reached).length, now);
+  useEffect(() => {
+    showInArea(root.current?.querySelector('[aria-current]'), opened.current ? 'nearest' : 'center');
+    opened.current = true;
+  }, [now]);
   return (
-    <>
-      {pips.length > 0 && pips.length <= MOST ? (
-        <div className={`pips${pips.length > NARROW ? ' many' : ''}`} role="img" aria-label={`${said('yes')} solved first time, ${said('no')} not, ${said('open')} open`}>
-          {pips.map((pip, index) => (
-            <i key={index} className={`pip ${pip}${index === now ? ' on' : ''}`} />
+    <div className="the-set">
+      <p className="count">{count}</p>
+      {rows.length > 0 ? (
+        <ol ref={root} className="tally" aria-label="Puzzles of the set" {...list}>
+          {rows.map(({ number, about, went, reached }, index) => (
+            <li key={number}>
+              <button
+                type="button"
+                className={index === now ? 'on' : undefined}
+                aria-current={index === now || undefined}
+                aria-label={`Puzzle ${number}${/^\d/.test(about) ? `, rated ${about}` : about && `, ${about.toLowerCase()}`}${went ? WENT[went] : ''}`}
+                disabled={!reached}
+                onClick={() => onOpen(index)}
+                {...(reached ? stop(index) : null)}
+              >
+                <small>{number}</small>
+                <span className="clip">{about}</span>
+                {went === 'skipped' ? <small>Skipped</small> : <Icon name={went === 'no' ? 'x' : 'check'} size={18} className={went ?? ''} />}
+              </button>
+            </li>
           ))}
-        </div>
+        </ol>
       ) : null}
-      <span className="count">{count}</span>
-    </>
+    </div>
   );
 }
