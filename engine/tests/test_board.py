@@ -118,6 +118,13 @@ def test_the_coach_is_not_told_the_answer_of_a_puzzle_in_progress(built):
     assert "4.Qxf7#" in board.describe(board.parse_state(shown), "s1") and board.unsolved_of("s1") is None
 
 
+def test_the_coach_knows_that_a_good_move_ended_the_puzzle(built):
+    s = state.create_set("Mates", "Because.", [*state_puzzles("mine:1:7:missed_chance")], "s1")
+    puzzle = {"set_id": s["id"], "puzzle_id": "mine:1:7:missed_chance", "index": 0, "status": "good"}
+    text = board.describe(board.parse_state(board_json(mode="puzzle", puzzle=puzzle, fen=world.FEN)), "s1")
+    assert "ended it with a good move, which is not the answer: there is a better one" in text and "4.Qxf7#" in text
+
+
 def test_describe_a_game_played_on_from_a_position(built):
     """Every move by its owner, and the one that cost the most, so nobody has to work out who played what."""
     level.say("club")

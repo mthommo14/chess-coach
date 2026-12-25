@@ -227,13 +227,14 @@ class Life:
         return self
 
     def solve(self, theme: str, tries: str, band: str = "beginner", source: str = "lichess") -> "Life":
-        """`tries` is a letter for each puzzle: r for right at the first try, w for wrong, s for skipped."""
+        """`tries` is a letter for each puzzle: r for right at the first try, w for wrong, s for skipped, and g for a
+        good move that is not the answer."""
         for letter in tries:
             self.n += 1
             self.now += timedelta(seconds=1)
             puzzle = {"themes": [theme], "rating": None if source == "mine" else MIDDLE[band], "source": source}
             self.puzzles[f"p{self.n}"] = puzzle
-            result = {"r": "solved", "w": "failed", "s": "skipped"}[letter]
+            result = {"r": "solved", "w": "failed", "s": "skipped", "g": "good"}[letter]
             state.record_attempt(f"p{self.n}", result, letter == "r", int(letter == "w"), 0, 900, None)
         return self
 
@@ -315,7 +316,7 @@ def test_who_has_played_a_whole_game_is_not_sent_to_the_pawn(life):
 
 def test_puzzles_are_known_after_enough_right_on_two_days(life):
     alex = life()
-    assert alex.solve("fork", "rr").step("fork")["state"] == "open"
+    assert alex.solve("fork", "rrggggg").step("fork")["state"] == "open"  # only what was right or wrong counts
     assert alex.solve("fork", "rrrrrrrr").step("fork")["state"] == "going"
     alex.solve("fork", "rrrrrrrrrr", "new")
     step = alex.step("fork")

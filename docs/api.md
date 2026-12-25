@@ -359,6 +359,7 @@ A brilliant move from one of the player's own games: one that they played, or on
   "mine": 4,
   "attempted": 3,
   "solved_first_try": 2,
+  "good": 1,
   "first_fen": "3r2k1/rb3p2/p3p1p1/1p2P2q/1P4N1/P2B1P1Q/7P/3R1K2 w - - 1 35",
   "orientation": "white",
   "endless": false
@@ -370,7 +371,9 @@ A brilliant move from one of the player's own games: one that they played, or on
 - `attempted` is how many of the set's puzzles have at least one recorded attempt in the set, so it never exceeds `count`.
 - `first_fen` and `orientation` are those of the set's first puzzle, for a small board beside it, and `null` for a set without puzzles.
 - `solved_first_try` is how many of the set's puzzles were solved first try on their first recorded attempt in the set.
-- Playing a set again records more attempts but changes neither number; the app tracks a replay on the device.
+- `good` is how many of them ended with a good move that is not the answer on their first recorded attempt in the set.
+  They are neither right nor wrong, and the app says so where it counts the set.
+- Playing a set again records more attempts but changes none of these numbers; the app tracks a replay on the device.
 
 ### PuzzleSet
 
@@ -610,7 +613,8 @@ The Practice board as the app sends it with a chat message.
 - `event_id` is the id of the coach's `BoardEvent` for `position`, `line` and `find_move`, and `null` otherwise.
 - `puzzle` is filled for `puzzle` and `null` otherwise.
   `index` is the puzzle's place in the set from 0, and `puzzle_id` is `null` once the set is finished and its summary shows.
-  `status` is `solving`, `solved`, `failed` (the solution was shown), `skipped` or `summary`.
+  `status` is `solving`, `solved`, `good` (a good move that is not the answer ended it), `failed` (the solution was shown), `skipped` or `summary`.
+  It stays `solving` while the player is asked whether to keep playing from a good move or to look for the better one, and that move is then the last of `moves`.
   While it is `solving`, the coach is not told the solution, its tools keep the move back, and an answer that names it is cut off there and gives a clue instead.
   "Show me the answer" is answered by the app itself, with the move on the board.
   `wrong_moves` are the moves he tried that were not the answer, in order, each with the position he tried it in; they never stay on the board.
@@ -1608,7 +1612,10 @@ Records one finished attempt at one puzzle.
 - `id` is chosen by the app, one for each attempt, up to 120 characters.
   An attempt sent again under the same `id` gets the same answer and is kept once, so the app can safely repeat one whose answer got lost.
   It may be left out or `null`, and then every request counts.
-- `result` is `solved`, `failed` (the solution was revealed), or `skipped`.
+- `result` is `solved`, `good`, `failed` (the solution was revealed), or `skipped`.
+  `good` is for a puzzle that the player ended with a move that is not the answer and still holds or improves their chances.
+  It counts as done and is never a failure: it does not come back like a puzzle that went wrong, it is not right the first time, and the rates leave it out.
+  It is stored as `skipped` with `good` set to 1, so that a version from before there was such a result passes over it.
 - `first_try` is true only when the puzzle was solved with no wrong move, no hint, and no reveal.
 - `set_id` may be `null` for a puzzle played outside a set.
 - `ms` is the time from the first position to the end, at most 86,400,000 (a day): the app sends that for a puzzle that stood on the board for longer, and more gets `400` with `bad_request`.
@@ -1975,6 +1982,7 @@ Request, every field optional:
 - A set goes from easier to harder, does not ask for the same idea twice in a row when it can help it, and leaves out the library puzzles the player has tried before.
 - A puzzle that went wrong comes back: it is due 2 days later, and then 7 and 21 days after each time it is solved first try.
   After the third time it is done with, and a wrong answer on the way starts it over.
+  A good move that is not the answer is not wrong; on a puzzle that was due it means the same wait again.
   Up to one in five puzzles of a set are due ones that fit what was asked for, and the `rationale` says how many.
 - A set can hold fewer puzzles than asked for when fewer fit; when none fit the answer is `400`.
 - `{ "game_id": "143211223344", "ply": 13 }` instead makes a set of the puzzles from that one move, and without `ply` of the puzzles from the whole game, or returns the one made before.
@@ -1990,6 +1998,7 @@ Request: `{ "have": 5 }`, how many of its puzzles the app has.
 Returns `{ "puzzles": [Puzzle] }` with those after them, and adds one to the set first when there are none.
 
 - Post the attempt at the last puzzle before asking, because the next one is chosen by how the ones before it went: 40 rating points harder after one that was solved at the first try, and 100 easier after one that went wrong.
+  After a good move that is not the answer it is as hard as the last one.
 - Every fifth puzzle is one that is due to come back, when there is one, and with the source `mix` every third is from the player's own games.
 - Asking twice for the same puzzle returns the same one, so two windows stay together.
 - A set that is not endless gets `404` with `not_found`, and `400` means that there is no other puzzle like that.
@@ -2060,9 +2069,9 @@ What the Brilliant section shows.
   Start a set with `POST /api/training-sets` and `{ "brilliant": "queen", "level": "club" }`.
 - `level` is the one to choose first for this player.
 - `today` is the brilliant move of the day at the player's level, in their time zone: a `Start`, as in `GET /api/training-starts`.
-  `set_id` is its set once it was started, and `result` is `solved`, `failed`, `skipped` or `null`, from their first try at it.
+  `set_id` is its set once it was started, and `result` is `solved`, `good`, `failed`, `skipped` or `null`, from their first try at it.
   It is `null` when the puzzle library is not installed.
-- `tried` and `solved_first_try` count the puzzles with a brilliant answer that the player has tried, each once, by the first try.
+- `tried` and `solved_first_try` count the puzzles with a brilliant answer that the player has tried, each once, by the first try, without those that ended with another good move.
 - `mine` has the newest 12 of each kind from the player's analysed games: `found` are brilliant moves they played, and `missed` ones they could have played.
   `to_solve` is what a set with `{ "brilliant": "any", "source": "mine", "count": 10 }` would have now: how many puzzles, and the one it begins with, or 0 and `null`.
   Not every missed move is a puzzle, and those that were solved are not asked again, so it is often less than `missed.count`.
@@ -2178,6 +2187,7 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
     "tried": 64,
     "first_try": 38,
     "rate": 0.59,
+    "good": 3,
     "enough": 10,
     "themes": [{ "theme": "fork", "title": "Fork", "tried": 12, "first_try": 5, "rate": 0.42 }]
   },
@@ -2202,6 +2212,7 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
   They count every game of the `time_class`, analysed or not, and `name` is `null` where the opening book has none.
 - `lost_in` says in which part of the game the analysed games that were lost were decided, by the move that turned them, and `newest` is that move in the newest of them.
 - `puzzles` counts each puzzle once, by its first attempt; skipped ones are left out.
+  `good` counts those that ended with a good move which is not the answer, and they are in none of the other numbers.
   `rate` is `null` below `enough` puzzles, for all of them and for each theme, and the app then shows the count alone.
   `themes` has the ones tried most, at most 12, and leaves out those that only say how long a puzzle is, how much the answer wins or where it comes from.
 - `lessons` is about the lines of the opening lessons.

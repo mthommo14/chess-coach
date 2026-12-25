@@ -116,6 +116,13 @@ def test_a_skipped_puzzle_did_not_get_away(solving):
     assert remark(solving(None, "summary"))["say"] is None
 
 
+def test_a_good_move_that_is_not_the_answer_passes_in_silence(solving):
+    for puzzle_id in (MISSED, OTHER):
+        state.record_attempt(puzzle_id, "good", False, 2, 0, 900, solving.set_id)
+    assert remark(solving(status="good", wrong=2))["say"] is None
+    assert remark(solving(None, "summary"))["say"] is None
+
+
 def test_a_set_without_a_mistake_ends_in_silence(solving):
     for puzzle_id in (MISSED, OTHER, SAFE):
         state.record_attempt(puzzle_id, "solved", True, 0, 0, 9000, solving.set_id)

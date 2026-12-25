@@ -73,7 +73,9 @@ The steps run when the file is first opened, so a new version needs no command, 
 
 - `puzzle_sets` (`id`, `title`, `rationale`, `created_at`, `session_id`).
 - `puzzle_set_items` (`set_id`, `position`, `puzzle_id`, `puzzle_json`): each set keeps a snapshot of its puzzles, so a set still opens even if a later pipeline run drops a puzzle.
-- `attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at`, `write_id`): `write_id` comes from the sender and is unique, so a result sent twice is kept once.
+- `attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at`, `write_id`, `good`): `write_id` comes from the sender and is unique, so a result sent twice is kept once.
+  `good` is 1 for a puzzle that a good move ended which is not the answer.
+  Its `result` in the table is `skipped`, so that an older version passes over it, and `state.attempts()` says `good`.
 - `chat_sessions` (`session_id`, `sdk_session_id`, `created_at`, `updated_at`).
 - `chat_history` (`session_id`, `message`, `board_json`, `status`, `events_json`, `created_at`, `verdict`, `remark`, `heard_at`): every turn as the app was told it, so a chat can be read back after the app was closed.
   The last three are what the player said about the answer: `helped`, `wrong` or `missed`, one line of their own, and when.
@@ -359,6 +361,7 @@ Its set is found again by its title.
 - **Where from**: a mix takes up to half from the player's own games, one from each game before a second, and the rest from the library.
 - **Coming back** (`comeback.py`): a puzzle that was not solved at the first try is due again after 2 days, then 7, then 21, and after that it is done with.
   A wrong answer starts again at 2 days, and solving it before it is due changes nothing.
+  A good move that is not the answer is not wrong: it brings nothing back, and one that was due waits as long again.
   Up to one puzzle in five of a set is one that is due.
   It is worked out from `attempts`, so there is no table for it.
 - **Different ideas**: at most a third of the library puzzles turn on the same idea, when there are enough others.

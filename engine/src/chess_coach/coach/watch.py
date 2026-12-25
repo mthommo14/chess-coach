@@ -37,7 +37,7 @@ def remark(parsed: practice.BoardState, seconds: float, said: list[dict]) -> dic
     here = {s["reason"] for s in said if s["puzzle_id"] == puzzle["puzzle_id"]}
     if puzzle["status"] == "solving":
         return _silence() if here & {"second_miss", "stuck"} else _while_solving(parsed, seconds)
-    if puzzle["status"] == "skipped" or here & {"hard", "missed"} or _spoke_twice(puzzle, said):
+    if puzzle["status"] in ("skipped", "good") or here & {"hard", "missed"} or _spoke_twice(puzzle, said):
         return _silence()
     return _afterwards(parsed, puzzle)
 
@@ -116,9 +116,10 @@ def _called(theme: str) -> str:
 
 
 def missed_ideas(set_id: str) -> list[str]:
-    """The theme that more than half of the puzzles not solved at the first try have, when at least two do. One that was
-    skipped says nothing about what is hard."""
-    last = {a["puzzle_id"]: a for a in state.attempts() if a["set_id"] == set_id and a["result"] != "skipped"}
+    """The theme that more than half of the puzzles that went wrong have, when at least two do. One that was skipped, or
+    ended with a good move, says nothing about what is hard."""
+    judged = ("solved", "failed")
+    last = {a["puzzle_id"]: a for a in state.attempts() if a["set_id"] == set_id and a["result"] in judged}
     missed = [p for p in state.get_set_items(set_id) if p["id"] in last and not last[p["id"]]["first_try"]]
     shared = Counter(t for p in missed for t in ideas_of(p)).most_common(1)
     return [t for t, n in shared if n >= 2 and n > len(missed) / 2]

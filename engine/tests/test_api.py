@@ -108,7 +108,7 @@ def test_puzzle_sets_list_and_get(client):
     assert [s["id"] for s in sets] == [second["id"], first["id"]]  # newest first
     assert set(sets[0]) == {
         "id", "title", "rationale", "created_at", "count", "attempted", "solved_first_try", "first_fen", "orientation",
-        "endless", "mine",
+        "endless", "mine", "good",
     }  # fmt: skip
     assert [s["mine"] for s in sets] == [3, 1]
     got = client.get(f"/api/puzzle-sets/{second['id']}").json()
@@ -152,6 +152,14 @@ def test_attempts(client):
     assert len(state.attempts()) == 3
 
 
+def test_a_good_move_that_is_not_the_answer_is_no_failure(client):
+    s = _make_set(["lichess:tst01", "mine:1:7:missed_chance"])
+    good = ATTEMPT | {"set_id": s["id"], "result": "good", "first_try": False}
+    assert client.post("/api/attempts", json=good).json() == {"ok": True}
+    [summary] = client.get("/api/puzzle-sets").json()["sets"]
+    assert (summary["attempted"], summary["solved_first_try"], summary["good"]) == (1, 0, 1)
+
+
 def test_an_attempt_that_is_sent_again_counts_once(client):
     """The app sends it again when the answer to the first try got lost on the way."""
     for body in (ATTEMPT | {"id": "att_1"}, ATTEMPT | {"id": "att_1"}, ATTEMPT | {"id": "att_2"}, ATTEMPT, ATTEMPT):
@@ -170,6 +178,7 @@ def test_an_attempt_that_is_sent_again_counts_once(client):
         ATTEMPT | {"puzzle_id": ""},
         {k: v for k, v in ATTEMPT.items() if k != "result"},
         ATTEMPT | {"result": "failed", "first_try": True},
+        ATTEMPT | {"result": "good", "first_try": True},
     ],
 )
 def test_attempts_bad_input(client, body):

@@ -455,6 +455,7 @@ def _puzzle_block(p: dict, parsed: BoardState) -> list[str]:
         "failed": "the player did not solve it and the solution was shown",
         "skipped": "the player skipped it",
     }.get(status, status)
+        "good": "the player ended it with a good move, which is not the answer: there is a better one",
     extra = []
     if p.get("hints"):
         extra.append(f"{p['hints']} hint{'s' if p['hints'] != 1 else ''}")

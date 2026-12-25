@@ -35,7 +35,7 @@ class BoardPuzzleIn(BaseModel):
     set_id: str | None = Field(default=None, max_length=120)
     puzzle_id: str | None = Field(default=None, max_length=200)
     index: int = Field(default=0, ge=0, le=1000)
-    status: Literal["solving", "solved", "failed", "skipped", "summary"]
+    status: Literal["solving", "solved", "good", "failed", "skipped", "summary"]
     wrong_moves: list[WrongMoveIn] = Field(default_factory=list, max_length=50)
     hints: int = Field(default=0, ge=0, le=100)
     revealed: StrictBool = False

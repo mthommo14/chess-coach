@@ -16,7 +16,8 @@ Timestamps are UTC; the player is in {{TIME_ZONE}}.
 - `library.puzzles`: the Lichess library (about 6.2 million rows; always filter and LIMIT). `puzzle_id`, `rating`, `popularity`, `nb_plays`, `themes` (list), `opening_tags` (list).
 - `opening_moves`: the first 30 plies of every standard game. `game_id`, `ply`, `mine`, `uci`, `san`, `key_before` and `key_after` (piece placement and side to move, so a position reached by another move order has the same key).
 - `state.lessons` (`id`, `title`, `opening_name`, `side`, `puzzle_set_id`, `created_at`) and `state.lesson_drills` (`lesson_id`, `line_id`, `mistakes`, `completed`, `created_at` as text).
-- `state.puzzle_sets`, `state.puzzle_set_items` (`set_id`, `position`, `puzzle_id`; `position` starts at 0, so puzzle 1 in the app is position 0), `state.attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at` as text).
+- `state.puzzle_sets`, `state.puzzle_set_items` (`set_id`, `position`, `puzzle_id`; `position` starts at 0, so puzzle 1 in the app is position 0), `state.attempts` (`set_id`, `puzzle_id`, `result`, `good`, `first_try`, `mistakes`, `hints`, `ms`, `created_at` as text).
+  An attempt with `good` 1 ended with a good move that is not the answer: its `result` is `skipped`, but it was neither skipped nor wrong.
 
 List columns work with `list_contains(themes, 'fork')` and `unnest(themes)`.
 

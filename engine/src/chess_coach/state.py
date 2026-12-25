@@ -157,6 +157,10 @@ SELECT s.id, s.title, s.rationale, s.created_at, s.goes_on IS NOT NULL AS endles
          WHERE a.set_id = s.id AND a.first_try = 1 AND a.result = 'solved'
            AND a.id = (SELECT min(b.id) FROM attempts b WHERE b.set_id = s.id AND b.puzzle_id = a.puzzle_id)
        ) AS solved_first_try,
+       (SELECT count(DISTINCT a.puzzle_id) FROM attempts a
+         WHERE a.set_id = s.id AND a.good = 1
+           AND a.id = (SELECT min(b.id) FROM attempts b WHERE b.set_id = s.id AND b.puzzle_id = a.puzzle_id)
+       ) AS good,
        (SELECT puzzle_json FROM puzzle_set_items i WHERE i.set_id = s.id ORDER BY position LIMIT 1) AS first_json
 FROM puzzle_sets s
 """
@@ -165,7 +169,7 @@ FROM puzzle_sets s
 def _summary(row: sqlite3.Row) -> dict:
     """A set as the list shows it, with the position it opens on."""
     first = json.loads(row["first_json"]) if row["first_json"] else {}
-    keys = ("id", "title", "rationale", "created_at", "count", "mine", "attempted", "solved_first_try")
+    keys = ("id", "title", "rationale", "created_at", "count", "mine", "attempted", "solved_first_try", "good")
     opens = {"first_fen": first.get("fen"), "orientation": first.get("orientation")}
     return {k: row[k] for k in keys} | opens | {"endless": bool(row["endless"])}
 
@@ -204,12 +208,16 @@ def record_attempt(
     set_id: str | None,
     write_id: str | None = None,
 ) -> None:
-    """One with a `write_id` that is here already changes nothing."""
+    """`result` is solved, failed, skipped, or good: ended with a good move that is not the answer. One with a
+    `write_id` that is here already changes nothing."""
+    good = result == "good"
+    kept = "skipped" if good else result
     with connect() as con:
         con.execute(
-            "INSERT INTO attempts (set_id, puzzle_id, result, first_try, mistakes, hints, ms, created_at, write_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (write_id) DO NOTHING",
-            (set_id, puzzle_id, result, int(first_try), mistakes, hints, ms, now_iso(), write_id),
+            "INSERT INTO attempts "
+            "(set_id, puzzle_id, result, good, first_try, mistakes, hints, ms, created_at, write_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (write_id) DO NOTHING",
+            (set_id, puzzle_id, kept, int(good), int(first_try), mistakes, hints, ms, now_iso(), write_id),
         )
 
 
@@ -241,7 +249,11 @@ def solved_ids() -> set[str]:
 
 def attempts() -> list[dict]:
     with connect() as con:
-        return [dict(r) for r in con.execute("SELECT * FROM attempts ORDER BY id")]
+        rows = [dict(r) for r in con.execute("SELECT * FROM attempts ORDER BY id")]
+    for row in rows:
+        if row.pop("good"):
+            row["result"] = "good"
+    return rows
 
 
 # ---------- chat sessions ----------
@@ -708,8 +720,9 @@ def active_at() -> list[str]:
     """When the player finished a puzzle or a drill, started a practice game or asked the coach something."""
     with connect() as con:
         rows = con.execute(
-            "SELECT created_at FROM attempts WHERE result <> 'skipped' UNION SELECT created_at FROM lesson_drills "
-            "WHERE completed = 1 UNION SELECT created_at FROM simulations UNION SELECT created_at FROM chat_history"
+            "SELECT created_at FROM attempts WHERE result <> 'skipped' OR good = 1 "
+            "UNION SELECT created_at FROM lesson_drills WHERE completed = 1 "
+            "UNION SELECT created_at FROM simulations UNION SELECT created_at FROM chat_history"
         ).fetchall()
     return [r[0] for r in rows]
 

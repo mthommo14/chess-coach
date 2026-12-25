@@ -627,12 +627,13 @@ def training_history(days: int = 30) -> dict:
     known = puzzles_of(rows)
 
     def bucket() -> dict:
-        return {"attempts": 0, "solved": 0, "first_try": 0}
+        return {"attempts": 0, "solved": 0, "good_move": 0, "first_try": 0}
 
     by_theme: dict[str, dict] = {}
     by_cluster: dict[str, dict] = {}
     by_day: dict[str, dict] = {}
     by_source: dict[str, dict] = {}
+    in_all: dict[str, dict] = {}
     for r in rows:
         p = known.get(r["puzzle_id"], {})
         day = datetime.strptime(r["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).astimezone(zone)
@@ -641,29 +642,35 @@ def training_history(days: int = 30) -> dict:
             (by_cluster, p["cluster"]["title"] if p.get("cluster") else "none"),
             (by_day, day.strftime("%Y-%m-%d")),
             (by_source, r["puzzle_id"].split(":", 1)[0]),
+            (in_all, "all"),
         ]
         for table, key in keys:
             b = table.setdefault(key, bucket())
             b["attempts"] += 1
             b["solved"] += r["result"] == "solved"
+            b["good_move"] += r["result"] == "good"
             b["first_try"] += bool(r["first_try"])
 
     def finish(table: dict, top: int | None = None) -> list[dict]:
         items = sorted(table.items(), key=lambda kv: (-kv[1]["attempts"], kv[0]))[:top]
-        return [{"key": k, **v, "first_try_rate": round(v["first_try"] / v["attempts"], 2)} for k, v in items]
+        return [{"key": k, **v, "first_try_rate": rate(v)} for k, v in items]
 
-    total = len(rows)
-    first = sum(bool(r["first_try"]) for r in rows)
+    def rate(counted: dict) -> float | None:
+        judged = counted["attempts"] - counted["good_move"]  # a good move is neither right nor wrong
+        return round(counted["first_try"] / judged, 2) if judged else None
+
+    every = in_all["all"]
     return {
-        "attempts": total,
-        "first_try_rate": round(first / total, 2),
+        "attempts": every["attempts"],
+        "good_move": every["good_move"],
+        "first_try_rate": rate(every),
         "by_source": finish(by_source),
         "by_cluster": finish(by_cluster),
         "by_theme": finish(by_theme, 15),
         "by_day": sorted(finish(by_day), key=lambda d: d["key"])[-days:],
         "time_zone": zone.key,
         "lessons": lesson_part,
-        "summary": f"{total} attempts, {first} solved first try",
+        "summary": f"{every['attempts']} attempts, {every['first_try']} solved first try",
     }
 
 

@@ -88,7 +88,7 @@ class AttemptIn(BaseModel):
     id: WriteId | None = None
     set_id: str | None = None
     puzzle_id: str = Field(min_length=1, max_length=200)
-    result: Literal["solved", "failed", "skipped"]
+    result: Literal["solved", "good", "failed", "skipped"]
     first_try: StrictBool
     mistakes: int = Field(ge=0, le=1000)
     hints: int = Field(ge=0, le=1000)

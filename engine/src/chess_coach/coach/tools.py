@@ -1404,7 +1404,8 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "get_training_history",
-        "The player's puzzle attempts and first-try success rate by theme, cluster and day.",
+        "The player's puzzle attempts and first-try success rate by theme, cluster and day. `good_move` counts those "
+        "that ended with a good move which is not the answer: neither right nor wrong.",
         {"type": "object", "properties": {"days": {"type": "integer", "description": "default 30"}}},
         annotations=READ_ONLY,
         run=lambda args, _: get_training_history(args),

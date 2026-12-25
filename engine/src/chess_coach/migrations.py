@@ -343,4 +343,12 @@ CREATE TABLE threads (
 );
 """,
     ),
+    Migration(
+        14,
+        "puzzles that ended with a good move which is not the answer",
+        # Its `result` is 'skipped', so that a program from before this step passes over it as neither right nor wrong.
+        """
+ALTER TABLE attempts ADD COLUMN good INTEGER NOT NULL DEFAULT 0;  -- 1 when a good move that is not the answer ended it
+""",
+    ),
 )

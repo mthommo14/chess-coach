@@ -19,13 +19,16 @@ RATIONALE = "One after another, for as long as you like."
 
 def aim(start: int, results: list[dict]) -> int:
     """The rating the next puzzle should have, after `results`: rows of `state.attempts`, the oldest first. Only the
-    first result of a puzzle counts, and one that was skipped says nothing."""
+    first result of a puzzle counts. One that was skipped says nothing, and after a good move that is not the answer the
+    next one is as hard."""
     first: dict[str, dict] = {}
     for one in results:
         if one["result"] != "skipped":
             first.setdefault(one["puzzle_id"], one)
     rating = start
     for one in first.values():
+        if one["result"] == "good":
+            continue
         rating += UP if one["result"] == "solved" and one["first_try"] else -DOWN
         rating = min(HIGHEST, max(LOWEST, rating))
     return rating
