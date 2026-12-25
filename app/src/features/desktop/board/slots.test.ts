@@ -2,6 +2,7 @@ import type { GameReview } from '@/api/types';
 
 import { newBoard, PLAY, START_FEN, type Subject } from '../store/model';
 import { lineFrom } from '../store/line';
+import { AGAINST, positionBoard } from '../store/play';
 import { pliesOf, sentenceFor } from './plies';
 import { chaptersOf, courseOfAiGame, courseOfGame, courseOfPlay, hasCourse, passes, plyAt, plyByKey, slotOf, tallyOf, tallyToCome, type Tally } from './slots';
 
@@ -204,6 +205,9 @@ describe('the moves on one line', () => {
 
   test('before there are any it is a sentence, or nothing while they are on their way', () => {
     expect(sentenceFor(newBoard('b', PLAY))).toBe('Go on, move something. The board is always yours.');
+    // Stockfish begins, as in a game that goes on from a puzzle.
+    const theirs = positionBoard('b', '4k3/8/8/8/8/8/4P3/4K3 b - - 0 1', { side: 'white', opponent: 'near', subject: { ...PLAY, label: AGAINST } });
+    expect(sentenceFor(theirs)).toBe('The first move is on its way.');
     expect(sentenceFor(newBoard('b', { kind: 'game', ready: false } as Subject))).toBeNull();
     expect(sentenceFor(newBoard('b', { kind: 'puzzles' } as Subject))).toBeNull();
   });

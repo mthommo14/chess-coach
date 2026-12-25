@@ -17,6 +17,7 @@ test('one that keeps the chance is not said to be up', () => {
 test('there is a better one, and a mate in one move by its name', () => {
   expect(betterWords({ before: 52, best: 90, after: 71 }, false)).toBe('There is a better one.');
   expect(betterWords({ before: 52, best: 90, after: 71 }, true)).toBe('There was a better one.');
+  expect(betterWords({ before: 13, best: 100, after: 16 }, false)).toBe('There is a much better one.');
   expect(betterWords({ before: 90, best: 100, after: 100 }, false)).toBe('There is a mate in one move.');
 });
 

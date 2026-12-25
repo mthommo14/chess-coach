@@ -3,6 +3,7 @@ import type { GameReview } from '@/api/types';
 
 import { gradeOf, worthMarking, type Grade } from '../reviewModel';
 import { START_FEN, type Board, type Line } from '../store/model';
+import { isGame, owesMove } from '../store/play';
 import { brilliantAt } from '../store/subjects';
 import { chaptersOf } from './slots';
 
@@ -42,6 +43,8 @@ export function gradesFor(board: Board, review: GameReview | null, labels: reado
   return (index) => (index + 1 === brilliant ? 'brilliant' : (labels[index] ?? null));
 }
 
+const ON_ITS_WAY = 'The first move is on its way.';
+
 /** Before anything has happened the line can be a sentence. It never says what is not so, and nothing while the moves are on their way. */
 export function sentenceFor(board: Board): string | null {
   const { subject, trial, show } = board;
@@ -50,9 +53,9 @@ export function sentenceFor(board: Board): string | null {
   if (board.caption) return board.caption.under;
   switch (subject.kind) {
     case 'play':
-      return 'Go on, move something. The board is always yours.';
+      return isGame(board) && owesMove(board) ? ON_ITS_WAY : 'Go on, move something. The board is always yours.';
     case 'ai':
-      return subject.status === 'playing' ? 'The first move is on its way.' : null;
+      return subject.status === 'playing' ? ON_ITS_WAY : null;
     case 'game':
       // From another position than the first it is a picture of the game, and its moves are on their way.
       return subject.ready && board.line.start === START_FEN ? 'This game has no moves.' : null;

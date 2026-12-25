@@ -6,6 +6,8 @@ import { colorName, other } from '../store/model';
 
 /** Chances that are so near to each other are not told apart as better and worse. */
 const NEAR = 5;
+/** So far apart they are worth another look. */
+const FAR = 30;
 
 /** What the player had: before the other side's last move, or when the puzzle began, where more has been played since. */
 const before = ({ orientation }: Pick<Puzzle, 'orientation'>, later: boolean) => (later ? 'when the puzzle began' : `before ${colorName(other(orientation))}'s last move`);
@@ -22,9 +24,9 @@ export function goodWords({ before: had, after }: Chances, puzzle: Pick<Puzzle, 
 }
 
 /** That there is something better, in the words of a puzzle that goes on or is over. A mate in one move is worth its name. */
-export function betterWords({ after }: Chances, over: boolean): string {
+export function betterWords({ best, after }: Chances, over: boolean): string {
   const there = over ? 'There was' : 'There is';
-  return after === 100 ? `${there} a mate in one move.` : `${there} a better one.`;
+  return after === 100 ? `${there} a mate in one move.` : `${there} a ${best - after >= FAR ? 'much ' : ''}better one.`;
 }
 
 /** What a bad move did, from what the bar said before it. */
