@@ -4,9 +4,8 @@ import { memo } from 'react';
 
 import { squareToCell } from '@/features/board/geometry';
 
-import { useAppearance } from '../appearance';
 import { arrowShape } from '../board/arrows';
-import { pieceUrl } from '../board/pieces';
+import { PieceInPicture } from '../board/pieces';
 import { piecesOf } from '../Mini';
 import { HATCHED, type Printed } from './printed';
 
@@ -22,7 +21,6 @@ function isDark(square: string): boolean {
 }
 
 export const Diagram = memo(function Diagram({ of: { fen, flip, last, arrows, squares } }: { readonly of: Printed }) {
-  const { pieces } = useAppearance();
   const turn = (at: number) => (flip ? 7 - at : at);
   return (
     <svg className="diagram" viewBox="0 0 8 8" aria-hidden>
@@ -34,7 +32,7 @@ export const Diagram = memo(function Diagram({ of: { fen, flip, last, arrows, sq
       </g>
       <g className="men">
         {piecesOf(fen).map((one) => (
-          <image key={`${one.file}${one.row}`} href={pieceUrl(pieces, one.code)} x={turn(one.file)} y={turn(one.row)} width="1" height="1" />
+          <PieceInPicture key={`${one.file}${one.row}`} code={one.code} x={turn(one.file)} y={turn(one.row)} />
         ))}
         {arrows.map(({ from, to, tone }) => {
           const shape = arrowShape(from, to, flip ? 'black' : 'white');

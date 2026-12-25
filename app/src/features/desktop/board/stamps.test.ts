@@ -67,13 +67,18 @@ test('a board that is gone or shows something else before its pieces are there g
   expect(puts.get(board)).toEqual([[11 * 22, 0, 22, 22]]);
 });
 
-test('a set that did not come is asked for again by the next board', async () => {
-  stamp(canvas(), 176, 'celtic', [KING]);
+test('a set that did not come is asked for again by the next board, and this one has the app’s own pieces', async () => {
+  const without = canvas();
+  stamp(without, 176, 'celtic', [KING]);
   asked[0]!.onerror!();
   await settle();
+  expect(asked.slice(12).every(({ src }) => src.startsWith('data:'))).toBe(true);
+  await come();
+  expect(puts.get(without)).toEqual([[0, 88, 154, 22]]);
   const board = canvas();
   stamp(board, 176, 'celtic', [KING]);
-  expect(asked).toHaveLength(24);
+  expect(asked).toHaveLength(36);
+  expect(asked.slice(24).every(({ src }) => src.startsWith('/pieces/celtic/'))).toBe(true);
   await come();
   expect(puts.get(board)).toHaveLength(1);
 });
