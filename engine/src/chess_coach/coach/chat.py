@@ -42,6 +42,7 @@ from chess_coach.coach import (
     openrouter,
     paid,
     recap,
+    stands,
     streams,
     tools,
     trace,
@@ -155,6 +156,9 @@ def _ready(message: str, parsed: board.BoardState | None, session_id: str) -> di
         if openrouter.enabled() and parsed is not None and not live and not first.is_live(message):
             ready["drawing"] = drawn.answer(message, parsed, session_id)
             ready["only_drawn"] = bool(drawn.to_check(parsed)) and drawn.meant(message, parsed)
+            if first.only_stands(message, parsed, ready["first"]):
+                screen = ready["here"].screen
+                ready["here"] = stands.Here(screen, stands.told(screen, session_id))
         return ready
     except Exception:  # the coach has all the tools and can look by itself
         log.exception("could not tell what the question needs")

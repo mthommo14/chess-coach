@@ -309,7 +309,8 @@ def test_how_it_stands_after_a_threat_is_told_as_what_would_be(built, plays, sta
 
 @pytest.mark.parametrize(
     "answer, now, said",
-    [("3...h6 is fine. It is still about level.", "It is about level.", "3...h6 is fine. Then it would be about level."),
+    [("3...h6 is fine. It is still about level.", "It is about level.",
+      "3...h6 is fine. Then it would be about level."),
      ("3...h6 loses. They had 60% and were a little better before it; now you have 62% and are a little better. 3...a6 "
       "was better: they stay a little better.", "You have 62% and are a little better.",
       "3...h6 loses. Then you would have 62% and would be a little better. 3...a6 is better: they stay a little "

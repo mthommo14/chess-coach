@@ -14,7 +14,7 @@ import chess
 
 from chess_coach import level
 from chess_coach.coach import board as practice
-from chess_coach.coach import explain, facts, marked, planned
+from chess_coach.coach import explain, facts, marked, planned, stands
 from chess_coach.coach.unsolved import TRY_IT
 from chess_coach.words import numbered
 
@@ -64,7 +64,10 @@ _TRY_MARKS = (
 
 
 def meant(message: str, parsed: practice.BoardState) -> bool:
-    """Whether the message speaks of what is drawn: "why not this?", "does it work?"."""
+    """Whether the message speaks of what is drawn: "why not this?", "does it work?". "What are my chances here?" is
+    about the position, which the board shows a number for."""
+    if stands.of_the_position(message):
+        return False
     if parsed.arrows:
         return bool(_POINTS.search(message))
     return bool((parsed.squares or parsed.crosses) and _POINTS_AT_A_MARK.search(message))

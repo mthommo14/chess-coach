@@ -11,9 +11,9 @@ from collections.abc import Sequence
 import chess
 
 from chess_coach import events, exchange
-from chess_coach.coach import facts
+from chess_coach.coach import facts, stands
 from chess_coach.coach.facts import look_for
-from chess_coach.coach.first import CHANCES, CLUE, LINE, in_trouble
+from chess_coach.coach.first import CLUE, LINE, in_trouble
 
 LONGEST = 30  # words: a longer question asks for more than one thing
 
@@ -71,9 +71,6 @@ _TWO = re.compile(r"\b(?:better|worse) than\b|\bor\b|\bcompare", re.I)
 
 _WORST = re.compile(r"\b(?:worst|mistakes?|wrong|cost|bad)\b", re.I)
 _BACK = re.compile(r"\b(?:take|capture|win) (?:it |that )?back\b|\brecapture\b", re.I)
-_WHO = re.compile(
-    r"\bwho(?:'?s| is)? (?:\w+ )?(?:better|winning|ahead)\b|\bam i (?:\w+ )?(?:better|winning|losing|worse)\b", re.I
-)
 _LEFT = re.compile(
     r"\bwho has more\b|\bwhat'?s left\b|\bwhat (?:do|have) (?:i|they|we) (?:have|got) left\b|\bwho is up\b", re.I
 )
@@ -85,11 +82,14 @@ _BEST = re.compile(
 )
 
 
-def answer(question: str, fresh: list[dict], earlier: Sequence[dict] = (), opening: str = "") -> str | None:
+def answer(
+    question: str, fresh: list[dict], earlier: Sequence[dict] = (), opening: str = "", here: stands.Here | None = None
+) -> str | None:
     """The whole answer in ready words, or None when the question is one for the model.
 
     `fresh` are the moves explained for this question, `earlier` those explained before it, and `opening` is how a
-    played-on game went or a clue to the puzzle on the board (`first.opening`)."""
+    played-on game went or a clue to the puzzle on the board (`first.opening`). `here` is the position they see, for
+    whom that is known: an earlier move says nothing of how another position stands."""
     if in_trouble(question):
         return CARE
     question = LINE.sub(" ", question)
@@ -107,6 +107,8 @@ def answer(question: str, fresh: list[dict], earlier: Sequence[dict] = (), openi
             return _versus(question, other, wrong)
         fresh = [wrong]  # the better move is on the board, and the answer about the wrong one names it
     told = fresh[-1] if fresh else earlier[-1] if earlier else None
+    if here and not fresh and stands.asked(question) and not (told and stands.was_told(told, here.screen, question)):
+        return here.stands or None
     if told is None:
         return None
     if _BACK.search(question):
@@ -241,7 +243,7 @@ def _how_to_see_it(question: str, told: dict) -> str | None:
 
 def _field(question: str, told: dict) -> str | None:
     """A question about the move just explained, answered by the field that holds it."""
-    if _WHO.search(question) or CHANCES.search(question):
+    if stands.asked(question):
         who = told["who_is_better"]
         if told["label"] == "Best":
             return who  # the best move changes nothing about it, and they may not have asked about one
