@@ -105,7 +105,7 @@ function Shape({ shares, total, flip }: { readonly shares: readonly number[]; re
 }
 
 /** How each of them went, in words. */
-const WENT = { yes: ', solved first time', no: ', not solved first time', skipped: ', skipped' };
+const WENT = { yes: ', solved first time', no: ', not solved first time', good: ', ended with another good move', skipped: ', skipped' };
 
 /** The puzzles of a set, one row each, with how they went. Pressing one opens it again. */
 /** What it has in it is said of the position, and stands beside the count. */
@@ -135,7 +135,7 @@ export function Tally({ rows, now, count, children, onOpen }: Tallied & { readon
               >
                 <small>{number}</small>
                 <span className="clip">{about}</span>
-                {went === 'skipped' ? <small>Skipped</small> : <Icon name={went === 'no' ? 'x' : 'check'} size={18} className={went ?? ''} />}
+                {went === 'skipped' || went === 'good' ? <small>{went === 'good' ? 'Good move' : 'Skipped'}</small> : <Icon name={went === 'no' ? 'x' : 'check'} size={18} className={went ?? ''} />}
               </button>
             </li>
           ))}

@@ -186,6 +186,9 @@
   box-shadow: 0 0 0 2px var(--sheet);
   color: var(--sheet);
 }
+.thumb > .came.good {
+  background: var(--ink-2);
+}
 .thumb > .came.wrong {
   background: var(--red);
 }

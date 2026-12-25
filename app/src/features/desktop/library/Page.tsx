@@ -280,7 +280,7 @@ export interface BoardChoice {
   readonly title: string;
   readonly detail?: ReactNode;
   /** What came of it, as a mark on its corner. */
-  readonly came?: 'right' | 'wrong';
+  readonly came?: keyof typeof CAME;
   readonly current?: boolean;
   /** The menu that a press opens. */
   readonly opens?: string;
@@ -304,10 +304,13 @@ export function Boards({ label, boards, inOrder = false, onPoint }: { readonly l
   );
 }
 
-const Came = ({ how }: { readonly how: NonNullable<BoardChoice['came']> }) => (
+/** A good move that was not the answer has the tick without its green. */
+const CAME = { right: 'Right', good: 'A good move', wrong: 'Wrong' } as const;
+
+const Came = ({ how }: { readonly how: keyof typeof CAME }) => (
   <span className={`came ${how}`}>
-    <Icon name={how === 'right' ? 'check' : 'x'} size={14} />
-    <span className="sr-only">{how === 'right' ? 'Right' : 'Wrong'}</span>
+    <Icon name={how === 'wrong' ? 'x' : 'check'} size={14} />
+    <span className="sr-only">{CAME[how]}</span>
   </span>
 );
 

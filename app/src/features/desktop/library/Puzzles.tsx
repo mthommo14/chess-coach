@@ -145,7 +145,7 @@ function Choices({ page, starts, again, sets, open }: {
   const ofToday = today
     ? [{
         id: 'today', sight: today.set_id === null ? readySight(todayReady(today)) : setSight({ id: today.set_id }, 'today'), fen: today.fen, flip: today.orientation === 'black', title: 'Today’s',
-        came: today.result === 'solved' ? ('right' as const) : today.result === 'failed' ? ('wrong' as const) : undefined,
+        came: today.result === 'solved' ? ('right' as const) : today.result === 'failed' ? ('wrong' as const) : today.result === 'good' ? today.result : undefined,
         under: { title: leadOf(page, again).lead, about: leadOf(page, again).about },
         act: today.set_id === null ? { label: 'Solve it', run: () => beginPuzzle(todayReady(today).board()) } : today.result === null ? { label: 'Go on with it', run: () => openSet({ id: today.set_id! }) } : { label: 'Another one', run: () => one(own), busy: maker.making === 'one' },
         also: today.set_id === null && easier ? <Btn busy={maker.making === 'one'} onClick={() => one(easier)}>An easier one</Btn> : null,

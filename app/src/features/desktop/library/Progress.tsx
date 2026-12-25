@@ -25,7 +25,7 @@ import { resultWords } from './progress/chart';
 import { OneMistake } from './progress/OneMistake';
 import { newestSight, openById, turnSight } from './progress/sights';
 import { ideaSight, usePractice, type Practice } from './progress/usePractice';
-import { accuracyWords, costWords, countedOnly, daysWords, ideasOf, leadOf, lookWords, lostWords, PHASES, scoreWords, wonShare } from './progress/words';
+import { accuracyWords, costWords, countedOnly, daysWords, ideasOf, leadOf, lookWords, lostWords, PHASES, ratesWords, scoreWords, wonShare } from './progress/words';
 import { pictureSight } from './sight';
 import { useThings, type Thing } from './things';
 
@@ -167,7 +167,7 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
         </Section>
       ) : null}
       {ideas.length > 0 ? (
-        <Section title="Puzzles by idea" detail={puzzles.rate === null ? `${plural(puzzles.tried, 'puzzle')} so far` : `${puzzles.first_try} of ${puzzles.tried} the first time`}>
+        <Section title="Puzzles by idea" detail={ratesWords(puzzles)}>
           <Rows label="Puzzles by idea" rows={choices(ideas)} onPoint={see} />
         </Section>
       ) : null}

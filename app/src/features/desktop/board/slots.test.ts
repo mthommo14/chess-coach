@@ -175,6 +175,12 @@ describe('the puzzles of a set', () => {
     expect(went(tally)).toEqual([...Array(13).fill('yes'), 'no', null]);
     expect(tally).toMatchObject({ now: 14, count: 'Puzzle 15' });
   });
+  test('one that ended with another good move is told apart from a solved one and from a missed one', () => {
+    const results = { a: { result: 'solved', firstTry: true }, b: { result: 'good', firstTry: false } };
+    const tally = tallyOf({ ...session('good', 1), progress: { results } as never });
+    expect(tally.rows.slice(0, 2).map(({ went }) => went)).toEqual(['yes', 'good']);
+    expect(tally.count).toBe('1 of 1 solved first time');
+  });
   test('the set is over', () => expect(tallyOf(session(null, 4))).toMatchObject({ now: -1, count: '1 of 2 solved first time' }));
   test('a set that was solved on another computer has its number, and no puzzle of it looks open', () => {
     const over = session(null, 4);
