@@ -251,7 +251,9 @@ What the player draws is a question to the coach, so it is drawn as one would on
   With something drawn the first answer to press asks about it, in words that fit what it is: "What do you think of this plan?" for arrows that follow each other, "What about getting rid of this knight?" for a cross (`coach/aboutDrawing.ts`).
 - The coach plays a plan out with Stockfish's best replies and says where it goes wrong, and says of a square who looks at it and what is weak there.
   It shows both on the board while it speaks.
-  Where there is a move to find it says nothing about the drawing but "try it".
+  Its arrows and frames take the place of the player's where both are the same, so a plan turns green up to the move that spoils it, which is red.
+- Where there is a move to find it says nothing about the drawing but "try it".
+  The press plays the first move that was drawn there, and there is none for a mark.
 
 ## Stockfish
 

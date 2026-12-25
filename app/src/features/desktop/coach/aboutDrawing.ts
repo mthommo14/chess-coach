@@ -5,8 +5,12 @@ import type { TranscriptItem } from '@/features/chat/chatReducer';
 
 import { sense } from '../board/hand';
 import { pieceName } from '../board/pieces';
-import type { Drawn } from '../store/model';
-import type { Offers } from './offers';
+import type { Board, Drawn } from '../store/model';
+import { isFinding } from '../store/status';
+import type { Offer, Offers } from './offers';
+import { typedMove } from './typed';
+
+const PRESS = { detail: null, start: null };
 
 /** What a press that asks about it says. The coach has the drawing itself, so the words only say what kind of question it is. */
 export function questionAbout({ fen, strokes }: Drawn): string {
@@ -24,12 +28,25 @@ export function questionAbout({ fen, strokes }: Drawn): string {
   return marks.length === 1 ? 'What about this square?' : 'What about these squares?';
 }
 
-/** With a press that asks about what is drawn. It is the first of what the app offers by itself (`own`), and stands after the answers that the coach waits for. */
-export function withDrawing(offers: Offers | null, own: boolean, drawn: Drawn): Offers {
-  const question = questionAbout(drawn);
-  const ask = { label: question, message: question, detail: null, start: null };
-  if (offers && !own) return { ...offers, options: [...offers.options, ask] };
-  return { prompt: 'The coach sees what you drew', options: [ask, ...(offers?.options ?? [])] };
+/**
+ * The press for what is drawn: it asks the coach. Where there is a move to find, the coach does not say whether it is right, so
+ * there the press plays the first move that was drawn, and there is none for anything else.
+ */
+export function pressFor(board: Board, drawn: Drawn): Offer | null {
+  if (!isFinding(board)) return { ...PRESS, label: questionAbout(drawn), message: questionAbout(drawn) };
+  const first = drawn.strokes.find(({ from, to }) => from !== to);
+  // A pawn on the last square becomes a queen.
+  const text = ['', 'q'].map((piece) => `${first?.from}${first?.to}${piece}`).find((uci) => typedMove(board, uci));
+  if (!text) return null;
+  // That it is check or mate would say too much.
+  const label = `Play ${typedMove(board, text)!.san.replace(/[+#]$/, '')}`;
+  return { ...PRESS, label, message: label, act: { kind: 'move', uci: text } };
+}
+
+/** With that press: the first of what the app offers by itself (`own`), and after the answers that the coach waits for. */
+export function withDrawing(offers: Offers | null, own: boolean, press: Offer): Offers {
+  if (offers && !own) return { ...offers, options: [...offers.options, press] };
+  return { prompt: press.act ? 'Is that it? Play it and see' : 'The coach sees what you drew', options: [press, ...(offers?.options ?? [])] };
 }
 
 /**

@@ -1,9 +1,13 @@
+import type { PuzzleSet } from '@/api/types';
 import type { UserItem } from '@/features/chat/chatReducer';
+import { sessionAt } from '@/features/puzzle/session';
+import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import { boardForCoach } from '../store/forCoach';
-import { START_FEN, type Stroke } from '../store/model';
+import { lineFrom } from '../store/line';
+import { newBoard, START_FEN, type Stroke } from '../store/model';
 import { positionBoard } from '../store/play';
-import { drewWith, questionAbout, withDrawing } from './aboutDrawing';
+import { drewWith, pressFor, questionAbout, withDrawing } from './aboutDrawing';
 
 const mark = (from: string, tone: Stroke['tone'] = 'neutral'): Stroke => ({ from, to: from, tone });
 const arrow = (from: string, to: string): Stroke => ({ from, to, tone: 'neutral' });
@@ -32,10 +36,22 @@ test('a drawing belongs to the first question that was asked with it, and what i
 });
 
 test('one press asks about it, before what the app offers and after what the coach asks', () => {
-  const drawn = { fen: START_FEN, strokes: [arrow('g1', 'f3')] };
+  const press = pressFor(positionBoard('p', START_FEN), { fen: START_FEN, strokes: [arrow('g1', 'f3')] })!;
   const option = (label: string) => ({ label, message: label, detail: null, start: null });
   const labels = (offers: ReturnType<typeof withDrawing>) => [offers.prompt, ...offers.options.map(({ label }) => label)];
-  expect(labels(withDrawing(null, true, drawn))).toEqual(['The coach sees what you drew', 'What about this move?']);
-  expect(labels(withDrawing({ prompt: null, options: [option('Who is better?')] }, true, drawn))).toEqual(['The coach sees what you drew', 'What about this move?', 'Who is better?']);
-  expect(labels(withDrawing({ prompt: 'Shall we go on?', options: [option('Yes')] }, false, drawn))).toEqual(['Shall we go on?', 'Yes', 'What about this move?']);
+  expect(labels(withDrawing(null, true, press))).toEqual(['The coach sees what you drew', 'What about this move?']);
+  expect(labels(withDrawing({ prompt: null, options: [option('Who is better?')] }, true, press))).toEqual(['The coach sees what you drew', 'What about this move?', 'Who is better?']);
+  expect(labels(withDrawing({ prompt: 'Shall we go on?', options: [option('Yes')] }, false, press))).toEqual(['Shall we go on?', 'Yes', 'What about this move?']);
+});
+
+test('in a puzzle the press plays the first move that was drawn, says nothing of mate, and is not there for a mark', () => {
+  const fen = '6k1/P4ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1';
+  const puzzle = { id: 'a', kind: 'tactic', fen, orientation: 'white', lead_in: null, fen_before_lead_in: null, solution: [{ uci: 'd1d8', san: 'Rd8#' }], acceptable: [], themes: [], explanation: '' };
+  const board = newBoard('p', { kind: 'puzzles', id: 's', title: null, count: 1, done: 0, resume: null, waits: null, session: sessionAt({ set: { id: 's', puzzles: [puzzle] } as unknown as PuzzleSet, progress: EMPTY_PROGRESS }, 0, 0) }, { line: lineFrom(fen, [], 'me') });
+  const press = (...strokes: readonly Stroke[]) => pressFor(board, { fen, strokes });
+  expect(press(mark('g8'), arrow('d1', 'd8'), arrow('d8', 'g8'))).toMatchObject({ label: 'Play Rd8', act: { kind: 'move', uci: 'd1d8' } });
+  expect(press(arrow('a7', 'a8'))).toMatchObject({ label: 'Play a8=Q', act: { kind: 'move', uci: 'a7a8q' } });
+  expect(withDrawing(null, true, press(arrow('d1', 'd8'))!).prompt).toBe('Is that it? Play it and see');
+  expect(press(arrow('g8', 'f8'))).toBeNull();
+  expect(press(mark('g8'))).toBeNull();
 });

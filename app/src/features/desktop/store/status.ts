@@ -313,7 +313,7 @@ export function lookingAt(about: string | null): string {
 }
 
 /** Whether there is a move for the player to find, outside a puzzle: in place of a mistake, or one the coach asked for. */
-function isFinding(board: Board): boolean {
+export function isFinding(board: Board): boolean {
   if (isUnsolved(board)) return true;
   if (board.trial) return isAsked(board.trial);
   const phase = phaseOf(board);

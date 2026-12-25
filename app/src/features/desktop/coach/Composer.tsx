@@ -20,7 +20,7 @@ import { choicesHere, choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
 import { showToast } from '../toast';
 import type { MenuItem } from '../ui';
-import { withDrawing } from './aboutDrawing';
+import { pressFor, withDrawing } from './aboutDrawing';
 import { Choices } from './Choices';
 import { press } from './doing';
 import { useKnown } from './known';
@@ -57,7 +57,8 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   const offered: Offers | null = library !== null ? null : (warningOffers(board) ?? starts ?? asked ?? (talk && status === 'idle' && choicesHere(thread) === null ? byItself : null));
   const own = offered === null || offered === byItself || offered === starts;
   const drawn = library === null ? drawnNow(board) : null;
-  const offers = drawn && !drawn.asked && status === 'idle' && draft === '' ? withDrawing(offered, own, drawn) : offered;
+  const about = drawn && !drawn.asked && status === 'idle' && draft === '' ? pressFor(board, drawn) : null;
+  const offers = about ? withDrawing(offered, own, about) : offered;
   const choose = (offer: Offer, at: Element, typed: boolean) => {
     if (typed) write('');
     press(offer, at);

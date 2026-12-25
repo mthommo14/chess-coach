@@ -5,7 +5,7 @@ import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/cha
 import { localId } from '@/lib/ids';
 
 import { newGame, newGameForTwo, setUp } from '../board/play/open';
-import { choose, drillLine, endAiGame, goOn, goTo, keepPlaying, leaveIt, noWarnings, playStockfish, retry, showBest, showBoard, showLine, showMiss, showSolution, showTried, showTry, takeBack, visit } from '../drive/actions';
+import { choose, drillLine, endAiGame, goOn, goTo, keepPlaying, leaveIt, noWarnings, playOnBoard, playStockfish, retry, showBest, showBoard, showLine, showMiss, showSolution, showTried, showTry, takeBack, visit } from '../drive/actions';
 import { keepPasted } from '../drive/keep';
 import { begin } from '../drive/path';
 import { messageOf, tell } from '../drive/walks';
@@ -104,6 +104,7 @@ function act(one: Act, words: string, at: Element) {
     case 'look': return void startJob({ kind: 'game', game: one.game }, titleOf(thread));
     case 'keep': return void alone(thread.id, () => keepPasted(board));
     case 'opening': return teachPress({ opening: one.name }, one.title).run(at);
+    case 'move': return playOnBoard(one.uci);
     case 'play': return playStockfish({ fen: shownFen(board), color: board.side });
     case 'games': return visit('games');
     case 'progress': return visit('progress');

@@ -72,6 +72,8 @@ export type Act =
   | { readonly kind: 'line'; readonly lesson: Lesson; readonly line: LessonLine }
   /** The page of an opening lesson, with all its lines. */
   | { readonly kind: 'lesson'; readonly id: string }
+  /** A move that was drawn on the board, where it is the player's to find. */
+  | { readonly kind: 'move'; readonly uci: string }
   /** Something that a step of the player's path opens. */
   | { readonly kind: 'path'; readonly what: PathDo };
 
