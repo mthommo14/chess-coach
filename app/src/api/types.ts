@@ -119,6 +119,8 @@ export interface PuzzleSetSummary {
   readonly mine?: number | null;
   readonly attempted: number;
   readonly solved_first_try: number;
+  /** How many ended with a good move that was not the answer. An older backend leaves it out. */
+  readonly good?: number;
   /** The set's first position, for a small board beside it. An older backend leaves both out. */
   readonly first_fen?: string | null;
   readonly orientation?: Color | null;
@@ -457,7 +459,7 @@ export interface WrongMove extends Move {
   readonly fen: string;
 }
 
-export type BoardPuzzleStatus = 'solving' | 'solved' | 'failed' | 'skipped' | 'summary';
+export type BoardPuzzleStatus = 'solving' | 'solved' | 'good' | 'failed' | 'skipped' | 'summary';
 
 export interface BoardPuzzle {
   /** Null while the puzzle is on the board of the library, before there is a set with it. */
@@ -601,7 +603,8 @@ export interface KeptThreads {
   readonly more: boolean;
 }
 
-export type AttemptResult = 'solved' | 'failed' | 'skipped';
+/** `good` is a move that is not the answer and keeps the chances the player had. It is neither solved nor failed. */
+export type AttemptResult = 'solved' | 'good' | 'failed' | 'skipped';
 
 export interface AttemptRequest {
   /** The same each time this result is sent, so that a repeat counts once. */
@@ -1041,7 +1044,9 @@ export interface ProgressReport {
   readonly beginnings: readonly Beginning[];
   readonly lost_in: { readonly games: number; readonly parts: readonly LostPart[] };
   readonly puzzles: {
+    /** Without those that ended with a good move, which `good` counts. An older backend leaves that out. */
     readonly tried: number;
+    readonly good?: number;
     readonly first_try: number;
     readonly rate: number | null;
     readonly enough: number;

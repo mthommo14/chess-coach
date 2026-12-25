@@ -124,7 +124,7 @@ describe('set progress', () => {
         [PUZZLES[2]!.id]: { result: 'skipped', firstTry: false, mistakes: 0, hints: 0 },
       },
     };
-    expect(summarise(SET.puzzles, progress)).toEqual({ total: 3, firstTry: 1, solvedWithHelp: 0, failed: 1, skipped: 1, earlier: 0 });
+    expect(summarise(SET.puzzles, progress)).toEqual({ total: 3, firstTry: 1, solvedWithHelp: 0, good: 0, failed: 1, skipped: 1, earlier: 0 });
     expect(coachSummaryMessage(SET, progress)).toBe(
       'Finished "Forks and traps": 1 of 3 first try, 1 failed and 1 skipped. What should I work on next?',
     );
@@ -205,7 +205,7 @@ describe('progress as the device kept it', () => {
   const KEY = 'chess-coach.set.set_1.v1';
   const [first, second, third] = PUZZLES.map((puzzle) => puzzle.id) as [string, string, string];
   const solved = { result: 'solved', firstTry: true, mistakes: 0, hints: 0, revealed: false, at: 5 } as const;
-  const started = { id: third, mistakes: 1, hints: 0, revealed: false, wrongMoves: [] };
+  const started = { id: third, mistakes: 1, hints: 0, revealed: false, good: false, wrongMoves: [] };
   const keep = (stored: unknown) => AsyncStorage.setItem(KEY, JSON.stringify(stored));
 
   it('comes back as it was', async () => {

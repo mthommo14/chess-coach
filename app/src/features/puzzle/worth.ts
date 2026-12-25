@@ -1,0 +1,30 @@
+// What a move in a puzzle is worth that is not the answer, by what it does to the chances of whoever solves it. A move that
+// keeps what they had before the other side's last move is good enough. Pure.
+import type { Puzzle } from '@/api/types';
+
+/** In whole percent, for the side that solves. Only a mate that cannot be stopped is 100, and only being mated is 0. */
+export interface Chances {
+  /** Before the other side's last move, or in the puzzle's own position when nobody knows that move. */
+  readonly before: number;
+  /** In the position the move was made in, for whoever finds the best one. */
+  readonly best: number;
+  readonly after: number;
+}
+
+/** `right` is as good as the answer, and `good` leaves a better move to find. */
+export type Worth = 'right' | 'good' | 'bad';
+
+/** Two chances that are not further apart than this count as the same. */
+const SAME = 5;
+
+const MATE = 100;
+const MATED = 0;
+
+/** Of a move that is neither the answer nor checkmate: where there is a mate in one move, none of the others is right. */
+export function worthOf({ before, best, after }: Chances, { themes }: Pick<Puzzle, 'themes'>): Worth {
+  if (after === MATED && before > MATED) return 'bad';
+  // Winning by a lot is not yet a mate, however near the two numbers are.
+  const right = best === MATE ? after === MATE && !themes.includes('mateIn1') : after >= best - SAME;
+  if (right) return 'right';
+  return after >= before - SAME ? 'good' : 'bad';
+}

@@ -7,6 +7,7 @@ import {
   createPuzzleState,
   expectedMove,
   isFirstTry,
+  ownOf,
   puzzleReducer,
   restoreFinished,
   type PuzzleAction,
@@ -213,5 +214,97 @@ describe('puzzle state machine', () => {
     expect(failed.played[1]!.by).toBe('puzzle');
     const skipped = restoreFinished(SAFE, { result: 'skipped', mistakes: 0, hints: 0 }, 9000);
     expect(skipped).toMatchObject({ phase: 'skipped', fen: SAFE.fen });
+  });
+});
+
+describe('a move that is not the answer, where its worth can be found out', () => {
+  const tried = (puzzle: Puzzle, uci: string) => puzzleReducer(opened(puzzle), { type: 'move', uci, now: 2000, weigh: true });
+  const weighed = (state: PuzzleState, before: number, best: number, after: number) => puzzleReducer(state, { type: 'weighed', chances: { before, best, after }, now: 3000 });
+  const good = () => weighed(tried(FORK, 'd5f6'), 52, 84, 71);
+
+  it('stands on the board until its worth is known, and counts for nothing yet', () => {
+    const state = tried(FORK, 'd5f6');
+    expect(state).toMatchObject({ phase: 'weighing', mistakes: 0, ply: 0, lastMove: { from: 'd5', to: 'f6' }, other: { fen: FORK.fen, uci: 'd5f6', san: 'Nxf6+' } });
+    expect(state.played.at(-1)).toMatchObject({ san: 'Nxf6+', by: 'me', fen: state.fen });
+    expect(attemptPayload(state, 'set_1')).toBeNull();
+    expect(puzzleReducer(state, { type: 'move', uci: 'g7f6', now: 2100, weigh: true })).toBe(state);
+  });
+
+  it('is not needed for the answer, nor for checkmate', () => {
+    expect(tried(FORK, 'd5e7').phase).toBe('replying');
+    expect(tried(SAFE, 'e1g1').phase).toBe('solved');
+    expect(tried(TWO_MATES, 'a1a8').phase).toBe('solved');
+  });
+
+  it('solves the puzzle when it is as good as the answer', () => {
+    const state = weighed(tried(FORK, 'd5f6'), 52, 84, 82);
+    expect(state).toMatchObject({ phase: 'solved', other: { uci: 'd5f6', chances: { after: 82 } } });
+    expect(attemptPayload(state, 'set_1')).toMatchObject({ result: 'solved', first_try: true, mistakes: 0 });
+  });
+
+  it('leaves the choice when it is a good one, and ends neither solved nor failed when that is enough', () => {
+    const state = good();
+    expect(state).toMatchObject({ phase: 'choosing', mistakes: 0, other: { chances: { before: 52, best: 84, after: 71 } } });
+    expect(attemptPayload(state, 'set_1')).toBeNull();
+    const kept = puzzleReducer(state, { type: 'keep', now: 4000 });
+    expect(kept).toMatchObject({ phase: 'good', fen: state.fen });
+    expect(attemptPayload(kept, 'set_1')).toMatchObject({ result: 'good', first_try: false, mistakes: 0, ms: 2500 });
+    // Whoever goes on to the next puzzle has left it at that too.
+    expect(puzzleReducer(state, { type: 'skip', now: 4000 })).toEqual(kept);
+  });
+
+  it('is taken back to look for the better one, which counts as no mistake', () => {
+    const again = puzzleReducer(good(), { type: 'better' });
+    expect(again).toMatchObject({ phase: 'solving', fen: FORK.fen, mistakes: 0, wrongMoves: [], lastMove: { from: 'd8', to: 'c8' }, other: { uci: 'd5f6' } });
+    const solved = run(again, [
+      { type: 'move', uci: 'd5e7', now: 5000, weigh: true },
+      { type: 'auto_move_played', now: 5400 },
+      { type: 'move', uci: 'e7c8', now: 6000, weigh: true },
+    ]);
+    expect(solved.other).toBeNull();
+    expect(attemptPayload(solved, 'set_1')).toMatchObject({ result: 'solved', first_try: true });
+  });
+
+  it('did not fail once a good move was found, also when the better one is shown or passed over', () => {
+    const again = puzzleReducer(good(), { type: 'better' });
+    const shown = run(again, [{ type: 'reveal', now: 5000 }, { type: 'auto_move_played', now: 5500 }, { type: 'auto_move_played', now: 6000 }, { type: 'auto_move_played', now: 6500 }]);
+    expect(shown.phase).toBe('failed');
+    expect(attemptPayload(shown, 'set_1')).toMatchObject({ result: 'good', first_try: false });
+    expect(attemptPayload(puzzleReducer(again, { type: 'skip', now: 5000 }), 'set_1')).toMatchObject({ result: 'good' });
+  });
+
+  it('stands for a moment when it gives away what there was, with what it did, and goes back', () => {
+    const chances = { before: 52, best: 84, after: 24 };
+    const state = puzzleReducer(tried(FORK, 'd5f6'), { type: 'weighed', chances, reply: 'g7f6', now: 3000 });
+    const wrong = { fen: FORK.fen, uci: 'd5f6', san: 'Nxf6+', chances, reply: 'g7f6' };
+    expect(state).toMatchObject({ phase: 'refuted', mistakes: 1, wrongCount: 1, good: false, other: wrong, wrongMoves: [wrong] });
+    expect(state.played.at(-1)?.uci).toBe('d5f6');
+    expect(puzzleReducer(state, { type: 'taken_back' })).toMatchObject({ phase: 'solving', fen: FORK.fen, mistakes: 1, other: null, lastMove: { from: 'd8', to: 'c8' } });
+  });
+
+  it('is wrong like any other when nobody could find out what it does', () => {
+    const state = run(tried(FORK, 'd5f6'), [{ type: 'weighed', chances: null, now: 3000 }, { type: 'taken_back' }]);
+    expect(state).toMatchObject({ phase: 'solving', mistakes: 1, wrongCount: 1 });
+    expect(state.wrongMoves).toEqual([{ fen: FORK.fen, uci: 'd5f6', san: 'Nxf6+' }]);
+  });
+
+  it('is off the board before the answer is shown or the puzzle is passed over', () => {
+    const shown = puzzleReducer(tried(FORK, 'd5f6'), { type: 'reveal', now: 2500 });
+    expect(shown).toMatchObject({ phase: 'revealing', fen: FORK.fen });
+    expect(shown.played).toHaveLength(1);
+    expect(puzzleReducer(tried(FORK, 'd5f6'), { type: 'skip', now: 2500 })).toMatchObject({ phase: 'skipped', fen: FORK.fen });
+  });
+
+  it('is on the board again when the finished puzzle is rebuilt', () => {
+    const start = run(opened(FORK), [{ type: 'move', uci: 'd5e7', now: 2000, weigh: true }, { type: 'auto_move_played', now: 2400 }, { type: 'move', uci: 'e7f5', now: 3000, weigh: true }]);
+    for (const [after, phase] of [[71, 'good'], [83, 'solved']] as const) {
+      const ended = run(start, [{ type: 'weighed', chances: { before: 52, best: 84, after }, now: 3500 }, { type: 'keep', now: 4000 }]);
+      expect(ended.phase).toBe(phase);
+      expect(ownOf(ended)).toEqual({ ply: 2, uci: 'e7f5', chances: { before: 52, best: 84, after } });
+      const again = restoreFinished(FORK, { result: attemptPayload(ended, null)!.result, mistakes: 0, hints: 0, revealed: false, own: ownOf(ended)! }, 9000);
+      expect(again).toMatchObject({ phase, fen: ended.fen, played: ended.played, other: ended.other, ply: 2, good: phase === 'good' });
+    }
+    // The better one was looked for in vain.
+    expect(restoreFinished(FORK, { result: 'good', mistakes: 1, hints: 0 }, 9000)).toMatchObject({ phase: 'skipped', good: true, fen: FORK.fen });
   });
 });
