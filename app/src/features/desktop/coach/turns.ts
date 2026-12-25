@@ -502,6 +502,7 @@ export function askIn(id: string, text: string): boolean {
   const board = boardOf(thread);
   workspace.changeThread((now) => ({ ...now, draft: '' }), id);
   send(id, board.id, userItem(board, thread, { text: words }));
+  if (board.drawn) change((now) => ({ ...now, drawn: now.drawn && { ...now.drawn, asked: true } }), board.id);
   return true;
 }
 

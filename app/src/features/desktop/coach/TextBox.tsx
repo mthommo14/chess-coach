@@ -3,10 +3,11 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { sayMove } from '../format';
 import { Icon } from '../Icon';
-import { SmallBoard } from '../Mini';
 import { Notation } from '../San';
 import { isComposing } from '../shell/keymap';
+import type { Stroke } from '../store/model';
 import { MenuBtn, type MenuItem } from '../ui';
+import { SmallWithDrawing } from './SmallWithDrawing';
 
 const MOST_HEIGHT = 144;
 
@@ -27,11 +28,11 @@ export function backToText() {
   else (document.activeElement as HTMLElement | null)?.blur();
 }
 
-export function TextBox({ value, placeholder, position = null, move = null, state, menu, onWrite, onSend, onLater, onStop, onPaste, children }: {
+export function TextBox({ value, placeholder, position = null, move = null, state, menu, onWrite, onSend, onAsk = null, onLater, onStop, onPaste, children }: {
   readonly value: string;
   readonly placeholder: string;
-  /** What goes with the words: the position on the board, or the one that a typed move leads to. */
-  readonly position?: { readonly fen: string; readonly flip: boolean } | null;
+  /** What goes with the words: the position on the board with what is drawn on it, or the one that a typed move leads to. */
+  readonly position?: { readonly fen: string; readonly flip: boolean; readonly strokes: readonly Stroke[] } | null;
   /** The move that these words are. Sending it plays it. */
   readonly move?: string | null;
   /** While the coach answers, sending gives way to stopping, and what is typed waits. */
@@ -40,6 +41,8 @@ export function TextBox({ value, placeholder, position = null, move = null, stat
   readonly menu: readonly MenuItem[];
   readonly onWrite: (words: string) => void;
   readonly onSend: () => void;
+  /** Asks about what is drawn, while nothing is written. Null when there is nothing to ask. */
+  readonly onAsk?: (() => void) | null;
   /** Sent while the coach answers. */
   readonly onLater: () => void;
   readonly onStop: () => void;
@@ -102,14 +105,16 @@ export function TextBox({ value, placeholder, position = null, move = null, stat
             }}
           />
           {position ? (
-            <span className="goes" data-tip={move ? 'The board after it' : 'The coach sees this position'}>
-              <SmallBoard size={40} fen={position.fen} flip={position.flip} />
-            </span>
+            <SmallWithDrawing className="goes" tip={move ? 'The board after it' : position.strokes.length > 0 ? 'The coach sees this position and what you drew' : 'The coach sees this position'} size={40} {...position} />
           ) : null}
           {/* The focus stays in the text, so on a phone the keyboard stays up for what cannot be sent. */}
           {state === 'ready' && move ? (
-            <button key="play" type="submit" className="send plays" aria-label={`Play ${sayMove(move)}`} data-tip="Play it on the board" data-key="Enter" onPointerDown={(event) => event.preventDefault()}>
+            <button key="play" type="submit" className="send wide" aria-label={`Play ${sayMove(move)}`} data-tip="Play it on the board" data-key="Enter" onPointerDown={(event) => event.preventDefault()}>
               Play <Notation san={move} />
+            </button>
+          ) : state === 'ready' && empty && onAsk ? (
+            <button key="ask" type="button" className="send wide" data-tip="Ask the coach about what you drew" onPointerDown={(event) => event.preventDefault()} onClick={onAsk}>
+              Ask about it
             </button>
           ) : state === 'ready' ? (
             <button key="send" type="submit" className="send" aria-label="Send" data-tip="Send" data-key="Enter" onPointerDown={(event) => event.preventDefault()}>

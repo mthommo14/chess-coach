@@ -10,7 +10,7 @@ const next: Control = { act: 'next', look: 'ink', label: 'Next puzzle', hotkey: 
 const step = (far = false): Control => ({ act: 'back', look: 'step', label: 'Back one move', icon: 'chevron-left', far });
 const pause: Control = { act: 'pause', look: 'main', label: 'Pause', icon: 'pause' };
 
-const BAR: Bar = { left: [], right: [], next: null, saying: null, finds: null, pencil: null, turn: true, home: null, ask: false, keys: true };
+const BAR: Bar = { left: [], right: [], next: null, saying: null, finds: null, pencil: null, rubs: false, turn: true, home: null, ask: false, keys: true };
 const says = (text: string, what: 'state' | 'toast' = 'state', label?: string): Bar['saying'] => ({ what, words: { kind: 'words', text }, button: label ? { label } : null });
 const gives = (bar: Partial<Bar>, room: number) => [...givesFor({ ...BAR, ...bar }, room, eight)];
 
@@ -94,5 +94,15 @@ test.each([300, 370, 440, 516, 560, 640])('at %i nothing is longer than its plac
     const all = { ...BAR, ...bar };
     const least = lengthOf(partsOf(all, room, eight), givesFor(all, room, eight));
     expect(least).toBeLessThanOrEqual(room);
+  }
+});
+
+test('while something is drawn there is what takes it back, on the smallest phone too', () => {
+  const game = { left: [hint, back], right: [resign], ask: true };
+  for (const room of [300, 370, 640]) {
+    const long = (rubs: boolean, given: ReturnType<typeof givesFor>) => lengthOf(partsOf({ ...BAR, ...game, rubs }, room, eight), given);
+    const given = givesFor({ ...BAR, ...game, rubs: true }, room, eight);
+    expect(long(true, given)).toBeLessThanOrEqual(room);
+    expect(long(true, given)).toBeGreaterThan(long(false, given));
   }
 });

@@ -6,7 +6,7 @@ import { isLightSquare, squareToCell } from '@/features/board/geometry';
 import { checkSquare, diffPieces } from '@/features/board/pieces';
 
 import { appearance } from '../appearance';
-import { arrowShape } from '../board/arrows';
+import { arrowShape, crossShape } from '../board/arrows';
 import { BADGE, ON_BADGE } from '../board/GradeMark';
 import { bestOn, labelOn } from '../board/onShow';
 import { overlayOf, type Overlay } from '../board/overlay';
@@ -155,9 +155,10 @@ export async function pictureOf(board: Board): Promise<Blob> {
   const inkOf = ({ tone }: BoardArrow) => color(tone === 'good' ? '--better' : tone === 'bad' ? '--threat' : '--drawn');
   for (const stroke of drawn?.fen === fen ? drawn.strokes : []) {
     const shape = arrowShape(stroke.from, stroke.to, orientation);
-    const way = new Path2D(shape ? shape.line + shape.barbs : undefined);
+    const crossed = !shape && stroke.tone === 'bad';
+    const way = new Path2D(shape ? shape.line + shape.barbs : crossed ? crossShape(stroke.from, orientation) : undefined);
     const { x, y } = at(stroke.from);
-    if (!shape) way.arc(x / CELL + 0.5, y / CELL + 0.5, 0.43, 0, 2 * Math.PI);
+    if (!shape && !crossed) way.arc(x / CELL + 0.5, y / CELL + 0.5, 0.43, 0, 2 * Math.PI);
     pen.strokeStyle = 'rgb(255 255 255 / 80%)';
     pen.lineWidth = 0.16;
     pen.stroke(way);

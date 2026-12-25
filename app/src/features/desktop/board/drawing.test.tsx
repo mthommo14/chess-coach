@@ -96,7 +96,7 @@ test('two lines across a square are a cross on it, also when the first looked li
   expect(strokes()).toEqual(['e7 bad', 'c6d4']);
   line([mid('d5', 0.5, -0.45), mid('d5', -0.45, 0.45)], { after: 200 });
   expect(strokes()).toEqual(['e7 bad', 'd5 bad']);
-  expect(page.box.querySelectorAll('.stroke.bad:not(.by-hand) path')).toHaveLength(8);
+  expect(page.box.querySelectorAll('.stroke.bad:not(.by-hand) path')).toHaveLength(4);
 });
 
 test('a shape that nobody can read leaves nothing', () => {

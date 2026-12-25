@@ -1,6 +1,7 @@
 // Joins the one text box to the thread on show, or to the page of the library over it.
 import { useState } from 'react';
 
+import { drawnNow } from '../board/hand';
 import { lossOffers } from '../board/play/loss';
 import { newGame, setUp } from '../board/play/open';
 import { warningOffers } from '../board/play/warning';
@@ -19,6 +20,7 @@ import { choicesHere, choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
 import { showToast } from '../toast';
 import type { MenuItem } from '../ui';
+import { questionAbout } from './aboutDrawing';
 import { Choices } from './Choices';
 import { press } from './doing';
 import { useKnown } from './known';
@@ -97,18 +99,21 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   ];
   const typed = library === null && !offerTyped(offers?.options ?? [], draft) ? typedMove(board, draft) : null;
   const fen = typed?.fen ?? shownFen(board);
+  const drawn = library === null && !typed ? drawnNow(board) : null;
+  const toAsk = drawn && !drawn.asked ? drawn : null;
   return (
     <>
       <TextBox
         value={draft}
-        placeholder={placeholderOf(library, board, offers)}
+        placeholder={toAsk ? 'The coach sees your drawing' : placeholderOf(library, board, offers)}
         // Every question goes with the position on the board. The one that all games begin with says nothing.
-        position={library === null && fen !== START_FEN ? { fen, flip: board.orientation === 'black' } : null}
+        position={library === null && (fen !== START_FEN || drawn) ? { fen, flip: board.orientation === 'black', strokes: drawn?.strokes ?? [] } : null}
         move={typed?.san}
         state={STATES[status]}
         menu={menu}
         onWrite={write}
         onSend={send}
+        onAsk={toAsk && (() => void (ask(questionAbout(toAsk)) && backToText()))}
         onLater={later}
         onStop={stop}
         onPaste={pasteBoard}

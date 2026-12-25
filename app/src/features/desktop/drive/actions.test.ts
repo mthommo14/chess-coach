@@ -375,3 +375,18 @@ describe('a name given while the server is away', () => {
     expect(toast()).toMatchObject({ tone: 'error', text: 'Nobody there.' });
   });
 });
+
+test('a question marks what is drawn as asked about, and the next drawing is not', async () => {
+  const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
+  const strokes = [{ from: 'f1', to: 'b5', tone: 'neutral' }] as const;
+  page.run(({ workspace }) => workspace.change((board) => ({ ...board, subject: { ...board.subject }, line: { ...board.line, start: fen, moves: [], cursor: 0 }, drawn: { fen, strokes } })));
+  const drawn = () => page.run(({ workspace }) => workspace.onShow().drawn);
+  asks('What about this move?');
+  await wait();
+  expect(drawn()).toEqual({ fen, strokes, asked: true });
+  expect(thread().chat.items[0]).toMatchObject({ board: { drawn: { arrows: [{ from: 'f1', to: 'b5' }], squares: [], crosses: [] } } });
+  page.run(({ draw }) => draw({ fen, strokes: [{ from: 'd2', to: 'd4', tone: 'neutral' }] }));
+  expect(drawn()!.asked).toBeUndefined();
+  page.run(({ rubOut }) => rubOut());
+  expect(drawn()).toBeNull();
+});

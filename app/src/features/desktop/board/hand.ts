@@ -5,7 +5,8 @@ import { FILES, squareToCell } from '@/features/board/geometry';
 import { isPromotionMove, legalDestinations, placementFromFen } from '@/features/board/pieces';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
-import { turnOf, type Drawn, type Stroke } from '../store/model';
+import { shownFen } from '../store/line';
+import { turnOf, type Board, type Drawn, type Stroke } from '../store/model';
 import type { Shape } from './ink';
 
 export type { Drawn as Drawing, Stroke } from '../store/model';
@@ -156,6 +157,9 @@ export function sense(fen: string, strokes: readonly Stroke[]): (from: string, t
   return (from, to) => at.has(from) && goes(at.get(from)!, from, to, rightsOf(fen));
 }
 
+/** What is drawn on the position that is on the board now. */
+export const drawnNow = (board: Board): Drawn | null => (board.drawn?.fen === shownFen(board) ? board.drawn : null);
+
 /** The contract takes this many of each, the newest. */
 const MOST_DRAWN = 20;
 
@@ -170,3 +174,10 @@ export function drawnOn(drawing: Drawn | null, fen: string): BoardState['drawn']
     crosses: marked(true),
   };
 }
+
+/** The same as it is drawn, for a question that was sent with it. */
+export const strokesFrom = ({ arrows = [], squares = [], crosses = [] }: NonNullable<BoardState['drawn']>): readonly Stroke[] => [
+  ...arrows.map(({ from, to }): Stroke => ({ from, to, tone: 'neutral' })),
+  ...squares.map((square): Stroke => ({ from: square, to: square, tone: 'neutral' })),
+  ...crosses.map((square): Stroke => ({ from: square, to: square, tone: 'bad' })),
+];

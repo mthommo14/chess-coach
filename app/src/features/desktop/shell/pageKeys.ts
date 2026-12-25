@@ -1,6 +1,7 @@
 // Listens to the keys of the whole page. What each means is in shell/keymap.ts, and what it does comes from outside.
 import { useEffect, useEffectEvent } from 'react';
 
+import { rubOut } from '../drive/actions';
 import { canUndo, pressToast, toastNow } from '../toast';
 import { back } from './boards/back';
 import { menu } from './fold/menu';
@@ -15,6 +16,13 @@ const theInkButton = () => usable('.btn.ink:not(.to-ask, .to-board)');
 /** The round one that plays and pauses, so that the key does what the button says. */
 const theRoundButton = () => usable('.ib.main');
 
+/** Takes back what was done last, while the page says so, or what was drawn last. False when there is neither. */
+function undo(): boolean {
+  if (!canUndo(toastNow())) return rubOut();
+  pressToast();
+  return true;
+}
+
 export function usePageKeys(acts: KeyActs) {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || isComposing(event)) return;
@@ -28,16 +36,14 @@ export function usePageKeys(acts: KeyActs) {
       onNothing: at === document.body || at === document.documentElement || at.matches('main, section, [role=gridcell]'),
       plays: theRoundButton() !== null,
     });
-    // What was done last can be taken back while the page says so.
-    if (act === null || (act === 'undo' && !canUndo(toastNow()))) return;
+    if (act === null || (act === 'undo' && !undo())) return;
     // The browser writes the letter where the cursor is after this.
     if (act === 'write') return acts.type();
     // A lesson that waits has only the round one to go on with, and a new thread the one on its page, unless another page lies over it.
     if (act === 'press') (theInkButton() ?? theRoundButton() ?? document.querySelector<HTMLElement>('[data-goes-on]:not(:disabled, [inert] *)'))?.click();
     else if (act === 'pause') theRoundButton()?.click();
-    else if (act === 'undo') pressToast();
     else if (act === 'blur') (at as HTMLElement).blur();
-    else acts[act]();
+    else if (act !== 'undo') acts[act]();
     event.preventDefault();
   });
   useEffect(() => {

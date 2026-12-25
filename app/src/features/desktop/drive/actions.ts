@@ -11,6 +11,7 @@ import { localId } from '@/lib/ids';
 
 import { setAppearance } from '../appearance';
 import { canLookThrough, keepGame, lookedAt } from '../board/play/kept';
+import { drawnNow, withoutLast } from '../board/hand';
 import { focusBoard } from '../board/play/open';
 import { lineIn } from '../coach/moves';
 import { CLUE, withoutLateClue } from '../coach/late';
@@ -376,6 +377,12 @@ export const flip = () => change((board) => ({ ...board, orientation: other(boar
 /** Arrows and squares of the player's own, on the position on the board. */
 export const draw = (drawn: Drawn) => change((board) => ({ ...board, drawn: drawn.strokes.length > 0 ? drawn : null }));
 export const retry = (ply: number) => change((board) => retryMove(board, ply));
+/** Takes the last of them back. False when nothing is drawn. */
+export function rubOut(): boolean {
+  const drawn = drawnNow(workspace.onShow());
+  if (drawn) draw({ ...drawn, strokes: withoutLast(drawn.strokes) });
+  return drawn !== null;
+}
 
 // ---------- puzzles, drills and questions ----------
 

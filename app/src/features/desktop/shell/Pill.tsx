@@ -4,10 +4,11 @@
 import { useEffect, useLayoutEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
 
 import { isMeant, type Act, type Control } from '../board/controlTable';
+import { drawnNow } from '../board/hand';
 import { setPen, usePen } from '../board/pen';
 import { useLoss } from '../board/play/loss';
 import { act } from '../drive/acts';
-import { flip, leaveLibrary } from '../drive/actions';
+import { flip, leaveLibrary, rubOut } from '../drive/actions';
 import { useAiGame } from '../drive/data';
 import { Icon } from '../Icon';
 import { GRADE_SYMBOL } from '../reviewModel';
@@ -93,10 +94,12 @@ export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
   const [before, after] = at < 0 ? [left, []] : [left.slice(0, at), left.slice(at)];
 
   const pencil = row === null ? null : pen ? 'on' : isFinger() ? 'off' : null;
+  // A mouse wipes with a press beside the pieces, and has the keyboard beside it.
+  const rubs = pencil !== null && drawnNow(board) !== null;
   const finds = saying || left.length + right.length > 0 ? null : fieldWords(phone);
   const onTable = !onPage && !stepped;
   // The way to the text box goes while that is in sight, and leaves its room to the others: nothing else comes or goes for it.
-  const bar: Bar = { left, right, next, saying, finds, pencil, turn: row !== null, home: onTable ? null : HOME, ask: onAsk !== null && onTable, keys: !phone };
+  const bar: Bar = { left, right, next, saying, finds, pencil, rubs, turn: row !== null, home: onTable ? null : HOME, ask: onAsk !== null && onTable, keys: !phone };
   const gives = givesFor(bar, room, textWidth);
 
   // Before anything is drawn, so that what was said of one thread is never seen in another.
@@ -141,6 +144,7 @@ export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
           <div className="ends" inert={open}>
             {right.map((control) => <One key={keyOf(control)} control={control} names={names} />)}
             {pencil ? <IconBtn className="pencil" icon="pencil" label="Draw with your finger" on={pen} onClick={() => setPen(!pen)} /> : null}
+            {rubs ? <IconBtn className="rubs" icon="eraser" label="Take back the last thing drawn" onClick={rubOut} /> : null}
             {row ? <IconBtn className="flips" icon="arrow-down-up" label="Turn the board" hotkey="F" onClick={flip} /> : null}
             {onTable ? null : <Btn className="to-board" look={next ? 'bare' : 'ink'} icon="undo-2" aria-label={HOME} onClick={stepped ? back.leave : leaveLibrary}>{gives.has('home') ? SHORT_HOME : HOME}</Btn>}
             {next ? <One key="next" control={next} label={labelOf(next, bar, gives)} /> : null}

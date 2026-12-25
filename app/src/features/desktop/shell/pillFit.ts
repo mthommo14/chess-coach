@@ -31,6 +31,8 @@ export interface Bar {
   readonly finds: string | null;
   /** In use it can always be put away. */
   readonly pencil: 'on' | 'off' | null;
+  /** What takes back the last thing drawn, while something is. */
+  readonly rubs: boolean;
   readonly turn: boolean;
   /** The way back from a page. */
   readonly home: string | null;
@@ -72,7 +74,7 @@ export type Measure = (text: string) => number;
 /** How wide a part is with this left out. */
 type Part = (given: Given) => number;
 
-export function partsOf({ left, right, next, saying, finds, pencil, turn, home, ask, keys }: Bar, room: number, wide: Measure): readonly Part[] {
+export function partsOf({ left, right, next, saying, finds, pencil, rubs, turn, home, ask, keys }: Bar, room: number, wide: Measure): readonly Part[] {
   const tight = room <= TIGHT;
   const icon = tight ? ICON_TIGHT : ICON;
   const key = (hotkey: string | undefined) => (keys && hotkey ? Math.max(20, wide(hotkey) * 0.8 + 10) + 4 : 0);
@@ -105,6 +107,7 @@ export function partsOf({ left, right, next, saying, finds, pencil, turn, home, 
     ...said(),
     ...right.map((one) => control(one, 'others')),
     ...(pencil ? [pencil === 'on' ? () => icon : unless('pencil', () => icon)] : []),
+    ...(rubs ? [() => icon] : []),
     ...(turn ? [unless('turn', () => icon)] : []),
     ...(home === null ? [] : [(given: Given) => back(given.has('home') ? SHORT_HOME : home)(given)]),
     ...(next ? [(given: Given) => light(labelOf(next, { home, keys }, given), next.icon !== undefined, next.hotkey === 'Enter' ? next.hotkey : undefined)(given)] : []),

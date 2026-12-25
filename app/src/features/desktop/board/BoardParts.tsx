@@ -3,7 +3,7 @@ import type { Color } from '@/api/types';
 import { cellToSquare, squareToCell } from '@/features/board/geometry';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
-import { arrowShape } from './arrows';
+import { arrowShape, crossShape } from './arrows';
 import type { Stroke } from './hand';
 import type { Pointed } from './overlay';
 import { pieceName } from './pieces';
@@ -31,22 +31,17 @@ export function Arrows({ arrows, orientation }: { readonly arrows: readonly Poin
   );
 }
 
-/** From corner to corner of a square, as far as a ring on it goes. */
-const CROSS = 0.3;
-
 /** What the player draws: a thinner line with an open head, as from a pen, a ring on a square, and a cross on one that is to go. */
 export function Strokes({ strokes, live = null, orientation }: { readonly strokes: readonly Stroke[]; /** The one that is being drawn. */ readonly live?: Stroke | null; readonly orientation: Color }) {
   if (strokes.length === 0 && !live) return null;
   const one = ({ from, to, tone }: Stroke, className = '') => {
     const shape = arrowShape(from, to, orientation);
     const { col, row } = squareToCell(from, orientation);
-    const [x, y] = [col + 0.5, row + 0.5];
-    const cross = [`M${x - CROSS} ${y - CROSS}L${x + CROSS} ${y + CROSS}`, `M${x + CROSS} ${y - CROSS}L${x - CROSS} ${y + CROSS}`];
-    const lines = shape ? [shape.line, shape.barbs] : tone === 'bad' ? cross : [];
+    const lines = shape ? [shape.line, shape.barbs] : tone === 'bad' ? [crossShape(from, orientation)] : [];
     return (
       <g key={`${from}${to}${className}`} className={`stroke ${tone}${className}`}>
         {['case', undefined].map((layer) =>
-          lines.length > 0 ? lines.map((line) => <path key={`${layer}${line}`} className={layer} d={line} />) : <circle key={`${layer}`} className={layer} cx={x} cy={y} r={0.43} />,
+          lines.length > 0 ? lines.map((line) => <path key={`${layer}${line}`} className={layer} d={line} />) : <circle key={`${layer}`} className={layer} cx={col + 0.5} cy={row + 0.5} r={0.43} />,
         )}
       </g>
     );
