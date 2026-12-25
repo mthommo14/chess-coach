@@ -324,6 +324,9 @@ def test_a_move_that_the_app_called_good_is_not_called_anything_else():
         whole = f"{said} {rest} 9.c3 was better: it protects your pawn on d4."
         assert ready.answer("Was that a good move?", [told, best], opening=said) == whole
     assert ready.answer("Was that a good move?", [best, best], opening=said) == said
+    # The two moves are looked at to different depths, so the first can have nothing better beside another best move.
+    alone = {k: v for k, v in fine.items() if k != "better"}
+    assert ready.answer("Was that a good move?", [alone, best], opening=said) == said
 
 
 def test_a_bishop_that_was_taken_can_be_taken_back_only_when_something_can():
