@@ -1,0 +1,85 @@
+"""Runs the server of a checkout on the day that the measure says, and with the same luck each time.
+
+`visits.py` hands the text of this file to the Python of the checkout. The day comes with each request, in the header
+X-Learner-Now (milliseconds since 1970). Whatever the app draws by lot depends on where it draws it, on how often it has
+drawn there and on LEARNER_SEED, so that two checkouts give the same player the same puzzles as long as they ask for
+them in the same way.
+
+No model can be asked: what the app answers by itself works, such as the steps of a lesson, and for anything else the
+coach is not there. Without this the server would use Claude on the login of this computer.
+"""
+
+import datetime
+import hashlib
+import os
+import random
+import secrets
+import sys
+import threading
+import time
+from collections import Counter
+
+import claude_agent_sdk
+import duckdb  # noqa: F401  these three look at the real clock, so they have to be here before it is changed
+import pydantic  # noqa: F401
+import uvicorn
+
+_real, _now = datetime.datetime, time.time
+_ahead = float(os.environ["LEARNER_NOW"]) - _now()
+_seed, _drawn, _lock = os.environ["LEARNER_SEED"], Counter(), threading.Lock()
+
+
+class _Same(type):
+    def __instancecheck__(cls, one: object) -> bool:
+        return isinstance(one, _real)
+
+
+class _Datetime(_real, metaclass=_Same):
+    @classmethod
+    def now(cls, tz=None):
+        return _real.fromtimestamp(time.time(), tz)
+
+
+def _luck() -> random.Random:
+    """The next draw of whoever asks for it."""
+    asks = sys._getframe(2)
+    where = f"{asks.f_code.co_filename.replace(os.sep, '/').split('/src/')[-1]}:{asks.f_code.co_name}"
+    with _lock:
+        _drawn[where] += 1
+        return random.Random(hashlib.sha256(f"{_seed}:{where}:{_drawn[where]}".encode()).digest())
+
+
+def _token_hex(nbytes: int | None = None) -> str:
+    return _luck().randbytes(nbytes or 32).hex()
+
+
+def _choice(of):
+    return _luck().choice(of)
+
+
+class _Nobody(claude_agent_sdk.ClaudeSDKClient):
+    async def connect(self, *_, **__) -> None:
+        raise claude_agent_sdk.CLIConnectionError("There is no coach in this measure.")
+
+
+def app():
+    from chess_coach.server import create_app
+
+    made = create_app()
+
+    async def on_its_day(scope, receive, send):
+        global _ahead
+        if said := dict(scope.get("headers") or ()).get(b"x-learner-now"):
+            _ahead = int(said) / 1000 - _now()
+        await made(scope, receive, send)
+
+    return on_its_day
+
+
+if __name__ == "__main__":
+    time.time = lambda: _now() + _ahead
+    datetime.datetime = _Datetime
+    secrets.token_hex, secrets.choice = _token_hex, _choice
+    claude_agent_sdk.ClaudeSDKClient = _Nobody
+    random.seed(_seed)
+    uvicorn.run(app(), host="127.0.0.1", port=int(sys.argv[1]), log_level="warning")
