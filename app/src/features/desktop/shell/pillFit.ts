@@ -10,7 +10,7 @@ export type Give =
   | 'pencil' | 'far' | 'turn'
   /** The words of the buttons that have a sign, and the sign and the key on the light one. */
   | 'words' | 'key'
-  /** The way to the text box, the long name of the way back, from a page or from what lies on the board, and the long words of the menu's field. */
+  /** The way to the text box, the long name of a way back, from a page, from what lies on the board or from a move, and the long words of the menu's field. */
   | 'ask' | 'home' | 'finds'
   /** A sentence that can be said in fewer words. */
   | 'short'
@@ -45,7 +45,10 @@ export interface Bar {
 export const SHORT_HOME = 'Board';
 /** "Back to the game" on the light button. On a page it would say as little as "Board" beside it, and a phone has its own order. */
 const SHORT_BACK = 'Back';
-export const labelOf = ({ act, label }: Control, { home, keys }: Pick<Bar, 'home' | 'keys'>, given: Given): string => (act === 'leave' && home === null && keys && given.has('home') ? SHORT_BACK : label);
+export function labelOf({ act, label, short = label }: Control, { home, keys }: Pick<Bar, 'home' | 'keys'>, given: Given): string {
+  if (!given.has('home')) return label;
+  return act === 'leave' && home === null && keys ? SHORT_BACK : short;
+}
 export const SHORT_FINDS = fieldWords(true);
 
 /** `pill.css` has the same: the button of an icon, the room between two things, and at both ends. */
@@ -87,7 +90,7 @@ export function partsOf({ left, right, next, saying, finds, pencil, rubs, turn, 
   const control = (one: Control, goes: 'middle' | 'others'): Part => {
     if (one.look === 'main') return () => icon + (tight ? 0 : 4);
     const step: Part = (given) => (one.far && given.has('far') ? 0 : icon);
-    return unless(goes, one.look === 'step' ? step : quiet(one.label, one.icon !== undefined));
+    return unless(goes, one.look === 'step' ? step : (given) => quiet(labelOf(one, { home, keys }, given), one.icon !== undefined)(given));
   };
   const said = (): readonly Part[] => {
     if (!saying) return finds === null ? [] : [(given) => (given.has('lines') ? FINDS : wide(given.has('finds') ? SHORT_FINDS : finds) + FOUND)];
@@ -127,6 +130,8 @@ export const lengthOf = (parts: readonly Part[], given: Given): number => parts.
  * only where they alone are too many, as on a page beside the board of a small phone on its side.
  */
 const STANDS: readonly Give[] = ['pencil', 'far', 'turn', 'home', 'finds', 'words', 'key', 'ask', 'short', 'lines', 'middle', 'others'];
+/** Of two things to choose between both can be read, before anything else has its place. */
+const CHOOSES: readonly Give[] = ['pencil', 'ask', 'turn', 'far', 'key', 'home', 'finds', 'words', 'short', 'lines', 'middle', 'others'];
 const PASSES: readonly Give[] = ['pencil', 'far', 'middle', 'turn', 'others', 'home', 'words', 'key', 'ask', 'lines'];
 
 /** What is left out so that the rest has room: no more than it takes. */
@@ -138,7 +143,8 @@ export function givesFor(bar: Bar, room: number, wide: Measure): Given {
     ...(bar.next === null ? (['ask'] as const) : []),
     ...(bar.saying?.words.kind === 'words' ? (['middle', 'others'] as const) : []),
   ]);
-  const order = passes ? PASSES : STANDS.filter((give) => !stays.has(give));
+  const stands = bar.left.some(({ short }) => short !== undefined) ? CHOOSES : STANDS;
+  const order = passes ? PASSES : stands.filter((give) => !stays.has(give));
   const given = new Set<Give>();
   const fits = () => lengthOf(parts, given) <= room;
   for (const give of order) {

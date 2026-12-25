@@ -70,6 +70,22 @@ test('the bar has one length for all that is said from move to move, and for a m
   expect(start).toBe(long({ what: 'state', words: { kind: 'move', number: '1.', san: 'e4', grade: null, bad: false }, button: null }));
 });
 
+test('of two things to choose between both can be read, on the smallest phone too', () => {
+  const better: Control = { act: 'better', look: 'quiet', label: 'Find the better one', short: 'Find it', icon: 'undo-2' };
+  const keep: Control = { act: 'keep', look: 'ink', label: 'Keep playing', hotkey: 'Enter' };
+  const chooses = { left: [step(true), better], next: keep };
+  const tablet = { ...chooses, saying: says('Good move'), pencil: 'off' as const };
+  expect(gives(tablet, 680)).toEqual([]);
+  for (const [bar, rooms] of [[tablet, [440, 500, 560, 640]], [{ ...chooses, ask: true, keys: false }, [300, 340, 370, 410]]] as const) {
+    for (const room of rooms) {
+      const given = givesFor({ ...BAR, ...bar }, room, eight);
+      expect(given.has('words')).toBe(false);
+      expect(lengthOf(partsOf({ ...BAR, ...bar }, room, eight), given)).toBeLessThanOrEqual(room);
+    }
+  }
+  expect(labelOf(better, BAR, givesFor({ ...BAR, ...chooses, ask: true, keys: false }, 340, eight))).toBe('Find it');
+});
+
 test('something that was left out is there again when there is room for it after all', () => {
   // Without their words the buttons leave room for turning the board, which was given up before them.
   const game = { left: [hint, back], right: [resign], saying: says('Your move') };

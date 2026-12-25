@@ -38,7 +38,7 @@ test('a set of mates in one says so over the board, and any other gives nothing 
   expect(strip('Checkmate in 1 (10)')).toBe('White mates in one move');
   expect(strip('Checkmate in one', puzzle('lichess:a', { themes: ['mateIn2'] }))).toBe('White to play and win');
   expect(strip('Calculate')).toBe('White to play and win');
-  expect(strip('Take care', puzzle('own:a', { kind: 'safe_move', themes: [], acceptable: [{ uci: 'd1h5', san: 'Qh5#', win: 100 }, { uci: 'd1g4', san: 'Qg4', win: 60 }] }))).toBe('White has 2 good moves');
+  expect(strip('Take care', puzzle('own:a', { kind: 'safe_move', themes: [], acceptable: [{ uci: 'd1h5', san: 'Qh5#', win: 100 }, { uci: 'd1g4', san: 'Qg4', win: 60 }] }))).toBe('White has 2 right moves');
 });
 
 test('beside the lessons a position tells nothing until something is played on it', () => {

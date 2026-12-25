@@ -89,22 +89,22 @@ const MISSED = 'Not that one. Your move';
 /** One move of the answer was found, and there are more. */
 const FOUND = 'Right. Your move';
 const LOOKING = 'Looking at your move';
-const GOOD = 'Good move, not the best';
+const GOOD = 'Good move';
 /** The good move was taken back to look for it. */
 const BETTER = 'Find the better one';
 
 /** What there is to find in a puzzle, in words that fit at the head of the sheet of a phone 360 wide. */
 function asksFor({ kind, acceptable, themes, orientation }: PuzzleState['puzzle'], set: string): string {
   const side = colorName(orientation);
-  if (kind === 'safe_move' && acceptable.length > 1) return `${side} has ${acceptable.length} good moves`;
+  if (kind === 'safe_move' && acceptable.length > 1) return `${side} has ${acceptable.length} right moves`;
   if (MATE_IN_ONE.test(set) && themes.includes('mateIn1')) return `${side} mates in one move`;
   return themes.some((theme) => WINS.test(theme)) ? `${side} to play and win` : `${side} to play`;
 }
 
-/** What is said beside the board from try to try, until the puzzle is over. */
+/** What is said beside the board from try to try, until the puzzle is over or a good move asks how to go on. */
 export function saidInPuzzle({ subject }: Board): readonly string[] {
   const { puzzle = null, set } = (subject.kind === 'puzzles' && subject.session) || {};
-  return puzzle && set && !isFinished(puzzle) ? [asksFor(puzzle.puzzle, set.title), MISSED, FOUND, LOOKING, GOOD, BETTER] : [];
+  return puzzle && set && puzzle.phase !== 'choosing' && !isFinished(puzzle) ? [asksFor(puzzle.puzzle, set.title), MISSED, FOUND, LOOKING, BETTER] : [];
 }
 
 function aboutPuzzle(state: PuzzleState, missed: boolean, set: string): Pick<Strip, 'left' | 'right'> {
@@ -113,7 +113,7 @@ function aboutPuzzle(state: PuzzleState, missed: boolean, set: string): Pick<Str
     const { game, rating } = puzzle;
     const from = game ? fact(`Your game against ${game.opponent}, move ${game.move_no}`) : rating ? fact(`Puzzle rating ${rating}, from a real game`) : null;
     // Also where it was given up after a good move.
-    const over = phase === 'failed' ? 'The answer' : good && phase !== 'solved' ? 'Good move' : phase === 'skipped' ? 'Skipped' : isMated(fen) ? 'Checkmate' : 'Solved';
+    const over = phase === 'failed' ? 'The answer' : good && phase !== 'solved' ? GOOD : phase === 'skipped' ? 'Skipped' : isMated(fen) ? 'Checkmate' : 'Solved';
     return { left: over, right: from };
   }
   const right = revealed ? 'engine' : NO_ENGINE;

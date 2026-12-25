@@ -136,7 +136,7 @@ export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
         <div className="bar">
           <Burger open={open} />
           <div className="mid" inert={open} {...held}>
-            {before.map((control) => <One key={keyOf(control)} control={control} />)}
+            {before.map((control) => <One key={keyOf(control)} control={control} label={labelOf(control, bar, gives)} />)}
             {saying ? <Told key={saying.what === 'toast' ? id : saying.what} saying={saying} short={gives.has('short')} /> : null}
             {after.map((control) => <One key={keyOf(control)} control={control} />)}
             {finds === null ? null : stepped ? <FindBoard phone={phone} /> : <Finds words={gives.has('finds') ? SHORT_FINDS : finds} />}

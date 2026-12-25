@@ -29,7 +29,7 @@ describe('a puzzle', () => {
   test('says of a wrong try only that', () => expect(said(wrong)).toBe('Not that one. Your move.'));
   test('says a move of the player while it is looked at, and then that it was good', () => {
     expect(said(actOnPuzzle(begun, { type: 'move', uci: 'a2a3', now: 1, weigh: true }))).toBe('White, pawn a3.');
-    expect(said(weighed(60))).toBe('White, pawn a3. Good move, not the best.');
+    expect(said(weighed(60))).toBe('White, pawn a3. Good move.');
     // Nor does the puzzle begin again when the move is taken back for a better one.
     expect(said(actOnPuzzle(weighed(60), { type: 'better' }))).toMatch(/^Black, .+\. Find the better one\.$/);
   });

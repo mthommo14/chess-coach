@@ -77,12 +77,14 @@ test('after a wrong try in a puzzle the words are others, and the buttons beside
   const good = weighed(60);
   const again = actOnPuzzle(good, { type: 'better' });
   const all = [asked, tried, missed, good, again];
-  expect(all.map((of) => read(of))).toEqual(['White to play', 'Looking at your move', 'Not that one. Your move', 'Good move, not the best', 'Find the better one']);
+  expect(all.map((of) => read(of))).toEqual(['White to play', 'Looking at your move', 'Not that one. Your move', 'Good move', 'Find the better one']);
   const { among } = words(asked) as { among: readonly string[] };
-  for (const of of all) {
+  for (const of of [asked, tried, missed, again]) {
     expect(words(of)).toMatchObject({ among });
     expect(among).toContain(read(of));
   }
+  // There the buttons are others, and need the room.
+  expect(words(good)).toEqual({ kind: 'words', text: 'Good move' });
   expect(words(move(missed, 'e2e4', 0))).toEqual({ kind: 'words', text: 'Solved' });
 });
 

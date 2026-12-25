@@ -16,6 +16,8 @@ export interface Control {
   readonly act: Exclude<Act, 'white' | 'black'> | 'sides';
   readonly look: 'step' | 'main' | 'quiet' | 'bare' | 'ink';
   readonly label: string;
+  /** What is written on it where there is little room. It is one half of a choice, so it keeps its words longer than the rest. */
+  readonly short?: string;
   readonly icon?: IconName;
   readonly hotkey?: string;
   /** Drawn at 40%, where it is. */
@@ -94,7 +96,7 @@ const TO_PUZZLE: Control = { act: 'now', look: 'ink', label: 'Back to the puzzle
 const NEXT: Control = { act: 'next', look: 'ink', label: 'Next puzzle', hotkey: 'Enter' };
 /** After a good move that was not the answer. */
 const KEEP: Control = { act: 'keep', look: 'ink', label: 'Keep playing', hotkey: 'Enter' };
-const BETTER: Control = { act: 'better', look: 'quiet', label: 'Find the better one', icon: 'undo-2' };
+const BETTER: Control = { act: 'better', look: 'quiet', label: 'Find the better one', short: 'Find it', icon: 'undo-2' };
 
 /** What comes after the puzzle of a set that is on the board. Null for one by itself. */
 function nextIn({ session }: PuzzlesSubject): Control | null {
@@ -151,7 +153,7 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       // Nobody has to watch the answer to its end, and the way on is where it will be after it.
       if (phase === 'revealing') return next ? { left: [next], right: [PAUSE] } : { left: [PAUSE], right: [] };
       // There is nothing to play on with where the move has ended the game.
-      if (phase === 'choosing') return { left: [stepBack(facts), BETTER, isOver(fenAt(line)) ? { ...KEEP, label: 'Leave it at that' } : KEEP], right: [] };
+      if (phase === 'choosing') return { left: [{ ...stepBack(facts), far: true }, BETTER, isOver(fenAt(line)) ? { ...KEEP, label: 'Leave it at that' } : KEEP], right: [] };
       if (phase === 'solved' || phase === 'good' || phase === 'failed' || phase === 'skipped') {
         const goes = line.cursor < line.moves.length ? steps(facts, null) : [stepBack(facts)];
         if (!next) return { left: [...goes, { act: 'again', look: 'quiet', label: 'Try it again', icon: 'rotate-ccw' }], right: [] };
