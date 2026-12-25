@@ -524,6 +524,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
   Without one it begins with the brilliant move of the day.
 - Any puzzle of the set can be opened from there.
   Those that were passed over stay open, and the set comes back to them after the last one.
+  The button on the last one is "Next puzzle" until then, and "See how it went" when none is left.
 - After that come what the player's own games are good for, the motifs, the brilliant moves and the other sets.
 - A motif is shown by the position that explains it in the encyclopedia, and says how many of its puzzles were right the first time.
 - "Make a set" has the puzzle on the board that the set begins with, or the pieces at rest where only the server can say which it is.

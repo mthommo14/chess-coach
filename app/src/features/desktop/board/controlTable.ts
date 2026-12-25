@@ -1,4 +1,6 @@
 // What stands under the board: the table of SPEC section 10 as one function from a board to its buttons. Pure.
+import { goesOnAfter } from '@/features/puzzle/setProgress';
+
 import type { IconName } from '../Icon';
 import { fenAt, isOver } from '../store/line';
 import type { Board, PuzzlesSubject } from '../store/model';
@@ -101,8 +103,8 @@ const BETTER: Control = { act: 'better', look: 'quiet', label: 'Find the better 
 /** What comes after the puzzle of a set that is on the board. Null for one by itself. */
 function nextIn({ session }: PuzzlesSubject): Control | null {
   if (!session) return null;
-  const { set, index } = session;
-  if (set.endless || index < set.puzzles.length - 1) return NEXT;
+  const { set, index, progress } = session;
+  if (set.endless || goesOnAfter(index, set, progress)) return NEXT;
   return set.puzzles.length === 1 ? null : { ...NEXT, label: 'See how it went' };
 }
 

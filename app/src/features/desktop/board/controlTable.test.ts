@@ -1,3 +1,5 @@
+import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
+
 import { newBoard, PLAY, START_FEN, type Board, type Show, type Subject } from '../store/model';
 import { controlsOf, isMeant, onlyLooks, type Control, type Facts } from './controlTable';
 
@@ -87,7 +89,7 @@ test('the second of two quick presses is not for the button that has come in its
 });
 
 describe('a puzzle', () => {
-  const puzzle = (phase: string | null, index = 0) => board({ kind: 'puzzles', session: { set: { puzzles: [{}, {}] }, index, puzzle: phase && { phase } } });
+  const puzzle = (phase: string | null, index = 0, progress: object = EMPTY_PROGRESS) => board({ kind: 'puzzles', session: { set: { puzzles: [{ id: 'a' }, { id: 'b' }] }, index, progress, puzzle: phase && { phase } } });
   test.each(['intro', 'solving', 'replying'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Back one move, Hint, Show me | Skip'));
   test.each(['weighing', 'refuted'])('nothing changes its place while a move is looked at, or goes back: %s', (phase) => expect(row(puzzle(phase))).toBe('Back one move, Hint (off), Show me (off) | Skip (off)'));
   test('after a good move it can be played on, or the better one looked for', () => {
@@ -101,14 +103,22 @@ describe('a puzzle', () => {
   });
   test.each(['solved', 'good', 'failed', 'skipped'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Back one move, Next puzzle (ink) | Try it again'));
   test('the last one leads to the count', () => expect(row(puzzle('solved', 1))).toBe('Back one move, See how it went (ink) | Try it again'));
+  test('and from the last one it goes on to those that were passed over, until none is left', () => {
+    const [left, none] = [{ picked: true, results: {} }, { picked: true, results: { a: {} } }];
+    expect(row(puzzle('revealing', 1, left))).toBe('Next puzzle (ink) | Pause');
+    expect(row(puzzle('solved', 1, { picked: true, results: { b: {} } }))).toBe('Back one move, Next puzzle (ink) | Try it again');
+    // The one on the board gets its result only when its answer has been played.
+    expect(row(puzzle('revealing', 1, none))).toBe('See how it went (ink) | Pause');
+    expect(row(puzzle('solved', 1, { picked: true, results: { a: {}, b: {} } }))).toBe('Back one move, See how it went (ink) | Try it again');
+  });
   test('one by itself has none after it', () => {
-    const single = (phase: string) => board({ kind: 'puzzles', session: { set: { puzzles: [{}] }, index: 0, puzzle: { phase } } });
+    const single = (phase: string) => board({ kind: 'puzzles', session: { set: { puzzles: [{}] }, index: 0, progress: EMPTY_PROGRESS, puzzle: { phase } } });
     expect(row(single('solving'))).toBe('Back one move, Hint, Show me | ');
     expect(row(single('revealing'))).toBe('Pause | ');
     expect(row(single('solved'))).toBe('Back one move, Try it again | ');
   });
   test('practice without an end always has a next one', () => {
-    const endless = (phase: string | null) => board({ kind: 'puzzles', session: { set: { puzzles: [{}], endless: true }, index: 0, puzzle: phase && { phase } } });
+    const endless = (phase: string | null) => board({ kind: 'puzzles', session: { set: { puzzles: [{}], endless: true }, index: 0, progress: EMPTY_PROGRESS, puzzle: phase && { phase } } });
     expect(row(endless('solving'))).toBe('Back one move, Hint, Show me | Skip');
     expect(row(endless('solved'))).toBe('Back one move, Next puzzle (ink) | Try it again');
     expect(row(endless(null))).toBe('Next puzzle (ink) | ');
@@ -159,7 +169,7 @@ describe('against Stockfish', () => {
 });
 
 describe('a game that goes on from a puzzle', () => {
-  const on = (index: number, count: number, cursor = 2) => board({ ...PLAY, after: { kind: 'puzzles', session: { set: { puzzles: Array(count).fill({}) }, index, puzzle: { phase: 'good' } } } }, { line: at(cursor) });
+  const on = (index: number, count: number, cursor = 2) => board({ ...PLAY, after: { kind: 'puzzles', session: { set: { puzzles: Array(count).fill({}) }, index, progress: EMPTY_PROGRESS, puzzle: { phase: 'good' } } } }, { line: at(cursor) });
   test('has the way to the next puzzle at hand, in place of giving up', () => {
     expect(row(on(0, 2))).toBe('Hint, Take back | Next puzzle');
     expect(row(on(1, 2))).toBe('Hint, Take back | See how it went');
@@ -210,7 +220,7 @@ test('beside a page the moves can be gone through, and nothing is begun, skipped
     const { left, right } = onlyLooks(one, controlsOf(one, { ...FACTS, ...facts }));
     return `${left.map(name).join(', ')} | ${right.map(name).join(', ')}`;
   };
-  expect(beside(board({ kind: 'puzzles', session: { set: { endless: false, puzzles: [{}, {}] }, index: 0, puzzle: { phase: 'intro' } } }))).toBe(' | ');
+  expect(beside(board({ kind: 'puzzles', session: { set: { endless: false, puzzles: [{}, {}] }, index: 0, progress: EMPTY_PROGRESS, puzzle: { phase: 'intro' } } }))).toBe(' | ');
   expect(beside(board({ kind: 'game' }, { retry: 12 }))).toBe(' | ');
   expect(beside(board(PLAY, { opponent: 'near' } as Partial<Board>))).toBe(' | ');
   expect(beside(board({ kind: 'game', ready: true }, { line: at(1) }), { graded: true, slips: true })).toBe(`${steps('Play')} | `);

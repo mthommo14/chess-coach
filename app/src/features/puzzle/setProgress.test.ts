@@ -10,6 +10,7 @@ import {
   puzzlePrompt,
   puzzleSourceLabel,
   furthestIndex,
+  goesOnAfter,
   loadProgress,
   mergeProgress,
   restartedProgress,
@@ -64,6 +65,9 @@ describe('set progress', () => {
     expect(furthestIndex(SET, { ...picked, results: {} })).toBe(2);
     expect(resumeIndex(SET, { ...picked, results: { [second]: done, [third]: done } })).toBe(0);
     expect(resumeIndex(SET, { ...picked, results: { [first]: done, [second]: done, [third]: done } })).toBe(3);
+    // So the last one is not the end of the set while there is one of them.
+    expect([{ [third]: done }, { [second]: done, [third]: done }, { [first]: done, [second]: done }].map((results) => goesOnAfter(2, SET, { ...picked, results }))).toEqual([true, true, false]);
+    expect([goesOnAfter(1, SET, EMPTY_PROGRESS), goesOnAfter(2, SET, EMPTY_PROGRESS)]).toEqual([true, false]);
   });
 
   it('resumes a set that is being played again from this device only', () => {

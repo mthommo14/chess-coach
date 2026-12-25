@@ -120,6 +120,11 @@ export function resumeIndex(set: PuzzleSet, progress: SetProgress): number {
   return passed === -1 ? set.puzzles.length : passed;
 }
 
+/** Whether the set goes on after the puzzle at this place: to the one behind it, and from the last one to any that was passed over. */
+export function goesOnAfter(index: number, { puzzles }: Pick<PuzzleSet, 'puzzles'>, { picked, results }: SetProgress): boolean {
+  return index < puzzles.length - 1 || (picked === true && puzzles.some(({ id }, at) => at !== index && !results[id]));
+}
+
 /**
  * The furthest puzzle that can be opened: where the set goes on, or the one after the last that was finished. Once the
  * player has picked one, all of them.
