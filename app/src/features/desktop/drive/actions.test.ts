@@ -2,10 +2,16 @@
 import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
 
 import type * as ClientModule from '@/api/client';
-import type { ChatEvent, ChatSummary, ChatTurn } from '@/api/types';
+import type { ChatEvent, ChatSummary, ChatTurn, KeepGame, Puzzle, PuzzleSet } from '@/api/types';
+import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
+
+import fixtures from '../../../../dev/fixtures/puzzles.json';
 
 import type * as ToastModule from '../toast';
 import type * as TurnsModule from '../coach/turns';
+import { move } from '../store/moves';
+import { engineMove, playFen, resign } from '../store/play';
+import { actOnPuzzle, playOn, setBoard, setLoaded } from '../store/subjects';
 import type * as WorkspaceModule from '../store/workspace';
 import type * as ActionsModule from './actions';
 
@@ -21,6 +27,7 @@ const mockApi = {
   restoreChat: jest.fn(),
   makeTrainingSet: jest.fn(),
   startWalk: jest.fn(),
+  keepGame: jest.fn(),
 };
 jest.mock('@/api/client', () => ({ ...jest.requireActual<object>('@/api/client'), streamChat: (...args: unknown[]) => mockStream(...args) as unknown, api: mockApi }));
 jest.mock('../engine/engine', () => ({ engine: { play: jest.fn(), look: jest.fn(), rest: jest.fn() }, useEngine: jest.fn() }));
@@ -389,4 +396,29 @@ test('a question marks what is drawn as asked about, and the next drawing is not
   expect(drawn()!.asked).toBeUndefined();
   page.run(({ rubOut }) => rubOut());
   expect(drawn()).toBeNull();
+});
+
+test('a game that goes on from a good move in a puzzle is gone through from after that move', async () => {
+  const puzzle = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!;
+  const set = { id: 's1', title: '', count: 1, attempted: 0, puzzles: [puzzle] } as unknown as PuzzleSet;
+  const tried = move(actOnPuzzle(setLoaded(setBoard('p', 's1'), set, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 }), 'd5f6', 0);
+  const good = actOnPuzzle(actOnPuzzle(tried, { type: 'weighed', chances: { before: 50, best: 85, after: 60 }, reply: 'g7f6', now: 1 }), { type: 'keep', now: 2 });
+  const began = playOn(good, 'game1');
+  const after = playFen(began);
+  mockApi.keepGame.mockResolvedValue({ id: 'k1', job: { id: 'j1', kind: 'game', game_id: 'k1', status: 'done', step: null, done: 1, total: 1, error: null, ready: 1, created_at: NOW, updated_at: NOW } });
+  const show = (board: typeof began) => page.run(({ workspace }) => workspace.change((now) => ({ ...board, id: now.id })));
+
+  // With nothing played since, there is nothing to look at.
+  show(resign(began));
+  await page.run(({ goThroughIt }) => goThroughIt());
+  expect(mockApi.keepGame).not.toHaveBeenCalled();
+
+  show(resign(move(engineMove(began, after, 'g7f6', 3), 'f3h4', 5)));
+  await page.run(({ goThroughIt }) => goThroughIt());
+  const [{ pgn }] = mockApi.keepGame.mock.calls[0] as [KeepGame];
+  expect(pgn).toContain(`[FEN "${after}"]`);
+  expect(pgn).toMatch(/\n\d+\. \.\.\. gxf6 \d+\. Nh4 0-1$/);
+  const [game, review] = thread().boards;
+  expect(review!.line).toMatchObject({ start: after, moves: [{ san: 'gxf6' }, { san: 'Nh4' }] });
+  expect(game!.line).toMatchObject({ start: puzzle.fen, cursor: 1, moves: [{ san: 'Nxf6+' }, { san: 'gxf6' }, { san: 'Nh4' }] });
 });

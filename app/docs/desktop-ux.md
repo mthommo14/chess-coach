@@ -335,6 +335,7 @@ In a puzzle a move that is not the answer is no mistake as long as it keeps what
   The set waits under the game (`after` in `store/model.ts`), so the thread keeps its name and "Next puzzle" is in the bar all the time.
   To leave the game for that can be undone.
   The good move is the first of the game, so one can step back to it, and "Take back" and "Again" leave it where it is (`leadOf` in `store/play.ts`).
+  It has been judged already, so "Go through it" begins after it (`lookedThrough` in `board/play/kept.ts`).
   What each side has taken is counted from the beginning of a game, as it was beside the puzzle.
   "Play on from here" is offered over the text box after a solved puzzle too.
 - A puzzle that ended with a good move is neither solved nor missed: it is not right the first time, it does not come back as one that went wrong, and the numbers of a set and of the player's progress say it by itself.

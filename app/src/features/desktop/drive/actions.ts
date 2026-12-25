@@ -10,7 +10,7 @@ import { samePlace } from '@/features/puzzle/session';
 import { localId } from '@/lib/ids';
 
 import { setAppearance } from '../appearance';
-import { canLookThrough, keepGame, lookedAt } from '../board/play/kept';
+import { canLookThrough, keepGame, lookedAt, lookedThrough } from '../board/play/kept';
 import { drawnNow, withoutLast } from '../board/hand';
 import { focusBoard } from '../board/play/open';
 import { keep } from '../board/play/playing';
@@ -31,7 +31,7 @@ import { endFen, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type PlaySubject, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
-import { clockOff, gameFrom, hasMoved, isAgainst, hinted, isGame, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
+import { clockOff, gameFrom, hasMoved, isAgainst, hinted, isGame, isPlaying, isTwo, leadOf, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
 import { isBeforeQuestion } from '../store/soFar';
 import { actOnPuzzle, aiBoard, aiTitle, answerWhole, backToGame, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playOn, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
@@ -581,19 +581,21 @@ function backTo(before: Board, thread: string, game: string) {
 }
 
 /**
- * The game that is over, from its first move. The browser's own Stockfish says what each move is worth, and where a whole
- * game can be looked at, a board with the moves that turned it comes beside this one.
+ * The game that is over, from its first move, or from the good move of a puzzle that it goes on from. The browser's own
+ * Stockfish says what each move is worth, and where a whole game can be looked at, a board with the moves that turned it
+ * comes beside this one.
  */
 export async function goThroughIt() {
   const board = workspace.onShow();
   const { id: thread } = workspace.active();
-  toStart();
+  stepTo(leadOf(board));
   if (!canLookThrough(board)) return;
   const { opponent, outcome } = lookedAt(board);
   try {
     const { id, job } = await api.keepGame(keepGame(board, new Date()));
     followJob(job, isTwo(board) ? 'your game' : `your game against ${opponent}`);
-    const review = playedBoard(newId(), { id, outcome, color: board.side, opponent }, board.line.start, board.line.moves);
+    const { start, moves } = lookedThrough(board);
+    const review = playedBoard(newId(), { id, outcome, color: board.side, opponent }, start, moves);
     update((space) => threads.putBoardAfter(space, thread, board.id, { ...review, name: 'The game again' }));
     focusBoard();
   } catch {
