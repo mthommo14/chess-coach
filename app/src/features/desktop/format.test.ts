@@ -1,4 +1,4 @@
-import { barPercent, dayText, evaluationNumber, evaluationWords, firstSentences, lowerFirst, onDay, outcomeText, plainName, plyName, sayMove, upperFirst } from './format';
+import { barPercent, chanceOf, dayText, evaluationNumber, evaluationWords, firstSentences, lowerFirst, onDay, outcomeText, plainName, plyName, sayMove, upperFirst, winChance } from './format';
 
 test('the bar and the graph fill as the design has them, and only a mate fills them whole', () => {
   expect(barPercent(0)).toBe(50);
@@ -7,6 +7,14 @@ test('the bar and the graph fill as the design has them, and only a mate fills t
   expect(barPercent(5000)).toBe(98);
   expect(barPercent(9998)).toBe(100);
   expect(barPercent(-9998)).toBe(0);
+});
+
+test('the chances of both sides come to 100, by the formula of the server, and only a mate is 100 and 0', () => {
+  // stockfish.win_pct(100), of -100 and of 300.
+  expect([winChance(100), winChance(-100), winChance(300)].map((one) => one.toFixed(4))).toEqual(['59.1026', '40.8974', '75.1126']);
+  expect([0, 13, 14, 136, -136, 1300, -8999, 9997, -9998, 10000, -10000].map((cp) => Object.values(chanceOf(cp)))).toEqual([
+    [50, 50], [51, 49], [51, 49], [62, 38], [38, 62], [99, 1], [1, 99], [100, 0], [0, 100], [100, 0], [0, 100],
+  ]);
 });
 
 test('names lose what turns the words around them and what is no letter, and keep every script', () => {

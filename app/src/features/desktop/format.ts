@@ -25,6 +25,24 @@ export function mateIn(cp: number): number | null {
   return (MATE - Math.abs(cp)) * Math.sign(cp);
 }
 
+/**
+ * White's chance to win in percent, as Lichess reads it from the games of strong players. Half of the draws count for each
+ * side. The server has the same (`win_pct` in stockfish.py).
+ */
+export const winChance = (cp: number): number => 100 / (1 + Math.exp(-0.00368208 * cp));
+
+export interface Chance {
+  readonly white: number;
+  readonly black: number;
+}
+
+/** What each side is told, in whole percent that come to 100 together. Only a mate is 100 and 0. */
+export function chanceOf(cp: number): Chance {
+  const mate = mateIn(cp) !== null;
+  const white = mate ? (cp > 0 ? 100 : 0) : Math.min(99, Math.max(1, Math.round(winChance(cp))));
+  return { white, black: 100 - white };
+}
+
 /** How far a pawn's worth moves the bar: a lead of a few pawns nearly fills it. */
 const BAR_SCALE = 370;
 
