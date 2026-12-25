@@ -77,7 +77,7 @@ export function saidOn(board: Board, strip: Pick<Strip, 'left'>): Said {
   }
   const session = sessionOf(board);
   const missed = missOf(board) !== null;
-  const begins = session?.puzzle?.phase === 'solving' && board.line.moves.length <= 1 && !missed;
+  const begins = session?.puzzle?.phase === 'solving' && session.puzzle.played.length <= 1 && !missed;
   const over = sayMoves(strip.left);
   // After a wrong try the move before it is no news, and a move that mates has said so itself.
   return { news: missed ? '' : sentences([begins ? `Puzzle ${session.index + 1}` : '', move]), asks: sentences([move.endsWith(over.toLowerCase()) ? '' : over, clueOf(board)]) };

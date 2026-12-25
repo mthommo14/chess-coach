@@ -3,6 +3,7 @@ import type { IconName } from '../Icon';
 import { fenAt, isOver } from '../store/line';
 import type { Board } from '../store/model';
 import { canTakeBack } from '../store/play';
+import { isBeforeQuestion } from '../store/soFar';
 import { isMyAiGame } from '../store/subjects';
 
 export type Act =
@@ -70,9 +71,11 @@ const NOW: Control = { act: 'now', look: 'quiet', label: 'Go to now', icon: 'ski
 
 const off = (control: Control, yes: boolean): Control => (yes ? { ...control, off: true } : control);
 
-const steps = ({ can }: Facts, main: Control | null): Control[] => [
+const stepBack = ({ can }: Facts): Control => off({ act: 'back', look: 'step', label: 'Back one move', icon: 'chevron-left', hotkey: '←' }, !can.back);
+
+const steps = (facts: Facts, main: Control | null, { can } = facts): Control[] => [
   off({ act: 'start', look: 'step', label: 'To the start', icon: 'skip-back', hotkey: 'Home', far: true }, !(can.start ?? can.back)),
-  off({ act: 'back', look: 'step', label: 'Back one move', icon: 'chevron-left', hotkey: '←' }, !can.back),
+  stepBack(facts),
   ...(main ? [main] : []),
   off({ act: 'on', look: 'step', label: 'On one move', icon: 'chevron-right', hotkey: '→' }, !can.on),
   off({ act: 'end', look: 'step', label: 'To the end', icon: 'skip-forward', hotkey: 'End', far: true }, !(can.end ?? can.on)),
@@ -84,6 +87,8 @@ const runs = ({ line }: Board, { playing }: Facts): Control => (playing ? STOP :
 /** Where there is more of what a board was about. */
 const OTHERS = { game: 'Other games', puzzles: 'Other puzzles', lesson: 'Other lessons', walk: 'Other lessons', ai: 'Other AI games', play: '', note: '' } as const;
 
+/** Out of the game that led to a puzzle. */
+const TO_PUZZLE: Control = { act: 'now', look: 'ink', label: 'Back to the puzzle', icon: 'undo-2', hotkey: 'Enter' };
 const NEXT: Control = { act: 'next', look: 'ink', label: 'Next puzzle', hotkey: 'Enter' };
 
 export function controlsOf(board: Board, facts: Facts): ControlRow {
@@ -131,13 +136,16 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       const single = !session.set.endless && session.set.puzzles.length === 1;
       const last = !session.set.endless && session.index >= session.set.puzzles.length - 1;
       const next = last ? { ...NEXT, label: 'See how it went' } : NEXT;
+      // How it came about can be looked at, which is no try and gives nothing away.
+      if (isBeforeQuestion(board)) return { left: steps(facts, null), right: [TO_PUZZLE] };
       // Nobody has to watch the answer to its end, and the way on is where it will be after it.
       if (phase === 'revealing') return single ? { left: [PAUSE], right: [] } : { left: [next], right: [PAUSE] };
       if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
-        if (single) return { left: [{ act: 'again', look: 'quiet', label: 'Try it again', icon: 'rotate-ccw' }], right: [] };
-        return { left: [next], right: [{ act: 'again', look: 'bare', label: 'Try it again', icon: 'rotate-ccw' }] };
+        const goes = line.cursor < line.moves.length ? steps(facts, null) : [stepBack(facts)];
+        if (single) return { left: [...goes, { act: 'again', look: 'quiet', label: 'Try it again', icon: 'rotate-ccw' }], right: [] };
+        return { left: [...goes, next], right: [{ act: 'again', look: 'bare', label: 'Try it again', icon: 'rotate-ccw' }] };
       }
-      return { left: [HINT, SHOW], right: single ? [] : [{ act: 'skip', look: 'bare', label: 'Skip' }] };
+      return { left: [stepBack(facts), HINT, SHOW], right: single ? [] : [{ act: 'skip', look: 'bare', label: 'Skip' }] };
     }
 
     case 'lesson': {
@@ -198,5 +206,7 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
  */
 export function onlyLooks({ subject, show }: Board, { left, right }: ControlRow): ControlRow {
   if (subject.kind === 'note' || show) return { left, right };
-  return { left: left.filter(({ act, look }) => look === 'step' || act === 'play' || act === 'stop'), right: [] };
+  // The one step of a puzzle leads away from its question, and the way back to it is among the others.
+  const goes = left.some(({ act }) => act === 'on');
+  return { left: left.filter(({ act, look }) => (goes && look === 'step') || act === 'play' || act === 'stop'), right: [] };
 }

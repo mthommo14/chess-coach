@@ -13,6 +13,7 @@ import { table } from '../shell/table/things';
 import { viewportNow } from '../shell/viewport';
 import { shownFen, shownMove } from '../store/line';
 import type { Board, Workspace } from '../store/model';
+import { ownLine } from '../store/soFar';
 import { isLoading } from '../store/status';
 import { sessionOf } from '../store/subjects';
 import { activeThread, boardOnShow, pairOf, tintOf } from '../store/threads';
@@ -28,7 +29,7 @@ const isPlayed = (board: Board) => {
 };
 
 function boardNote(shown: Board): BoardNote {
-  const board = isPlayed(shown) ? { ...shown, line: { ...shown.line, moves: [], cursor: 0 } } : shown;
+  const board = isPlayed(shown) ? { ...shown, line: { ...ownLine(shown), moves: [], cursor: 0 } } : shown;
   const fen = isLoading(board) ? null : shownFen(board);
   const last = fen && shownMove(board);
   return { fen, turned: board.orientation === 'black', last: last ? [last.from, last.to] : null, check: fen && checkSquare(fen) };

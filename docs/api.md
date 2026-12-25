@@ -640,6 +640,8 @@ The Practice board as the app sends it with a chat message.
   The coach can read a lesson's lines, so in `learn` the line's own moves count as seen and only the moves he plays off the line are sent.
   It is empty when nothing was played.
   A question about a game played on against Stockfish carries that whole game, on a `free` board: `start_fen` is where it started and `moves` are all its moves by `me` and `engine`, so the coach can say which of the player's moves cost the most.
+  A question asked while the player looks back from a puzzle into the game it is from carries that game from its first move, by `puzzle`, and after it what was played in the puzzle.
+  With the question on the board the moves before the puzzle are left out.
 - A game on the board belongs to the board.
   A move typed there ("Nf3", "knight to f3") is played on the board by the app, or refused by it with the reason, and is never sent as a message: the coach in the app has no way to play a move for the player, so there is never a second game.
 - When the coach puts one of the open puzzle's own positions on the board before it is solved, the app keeps the puzzle where it was and offers the way back to it.

@@ -11,6 +11,7 @@ import { isThreadColor, nextColor } from '../threads';
 import { hold } from './line';
 import { newBoard, PLAY, type Acted, type Board, type Carried, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Parts, type Subject, type Thread, type Waiting, type Watch, type Workspace } from './model';
 import { isLeft, joined, partsOf, whoseOf, type Thing } from './parts';
+import { ownLine } from './soFar';
 import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readMarks, readMoves, readResume, readShow, readTrial } from './stored';
 import { makeThread, newWorkspace } from './threads';
 import { untried } from './walk';
@@ -58,7 +59,7 @@ export function keptThread(thread: Thread) {
   return {
     ...rest,
     version: FORMAT,
-    boards: boards.map((board) => ({ ...board, subject: keptSubject(board.subject) })),
+    boards: boards.map((board) => ({ ...board, line: ownLine(board), subject: keptSubject(board.subject) })),
     session: chat.sessionId,
     turns: words === 'here' ? askedOf(chat) : null,
     items: keptItems(chat),

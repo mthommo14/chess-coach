@@ -7,6 +7,7 @@ import { drawnOn } from '../board/hand';
 import { drillTurn, type Drill } from '../drill';
 import { lineFrom, shownFen } from './line';
 import { START_FEN, type Board, type Line, type Thread } from './model';
+import { isInGameBefore, ownLine } from './soFar';
 import { drillOf, sessionOf } from './subjects';
 import { waitingOf } from './waiting';
 import { walkOf } from './walk';
@@ -67,6 +68,7 @@ export function boardForCoach(board: Board, around: Around | null = null, answer
   if (session) {
     const { puzzle } = session;
     const id = puzzle?.puzzle.id ?? null;
+    const at = isInGameBefore(board) ? line : ownLine(board);
     const said = around?.watch.said.filter((one) => one.set === session.set.id && one.puzzle === id).map((one) => one.text) ?? [];
     return {
       ...base,
@@ -81,7 +83,8 @@ export function boardForCoach(board: Board, around: Around | null = null, answer
         revealed: puzzle?.revealed ?? false,
         ...(said.length > 0 ? { said } : {}),
       },
-      ...(layer ?? { start_fen: line.start, moves: told(line.moves) }),
+      // The moves before the puzzle are only told where one of them is on the board, and the question is about that.
+      ...(layer ?? { start_fen: at.start, moves: told(at.moves) }),
     };
   }
   if (subject.kind === 'lesson' && subject.branch) {

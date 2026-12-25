@@ -69,9 +69,11 @@ function own(board: Board, { fen, review, label }: Known): Overlay {
     case 'ai':
       return { ...NOTHING, grade: badge(label && gradeOf({ label, mark: null })) };
     case 'puzzles': {
-      const square = subject.session?.puzzle?.hintSquare;
+      const now = line.cursor === line.moves.length;
+      // The square is one of the question, and says nothing of a position before it.
+      const square = now && subject.session?.puzzle?.hintSquare;
       // The move that solved it. One that was shown or skipped has nothing to be proud of.
-      const solved = solvedOf(board) && line.cursor === line.moves.length ? 'best' : null;
+      const solved = now && solvedOf(board) ? 'best' : null;
       return { ...NOTHING, grade: line.cursor === brilliantAt(board) ? 'brilliant' : solved, squares: square ? [square] : [] };
     }
     case 'lesson': {

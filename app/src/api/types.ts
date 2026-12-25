@@ -64,6 +64,8 @@ export interface Puzzle {
   readonly orientation: Color;
   readonly lead_in: Move | null;
   readonly fen_before_lead_in: string | null;
+  /** The player's own game from its first move up to `fen_before_lead_in`, in UCI. Only a set that is asked for by itself has it. */
+  readonly game_so_far?: { readonly start_fen: string; readonly moves: readonly string[] } | null;
   readonly solution: readonly Move[];
   readonly acceptable: readonly AcceptableMove[];
   readonly played: PlayedMove | null;

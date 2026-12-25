@@ -8,6 +8,7 @@ import { drillMove, drillReply, drillShow, startDrill, type Drill } from '../dri
 import { momentsOf } from '../reviewModel';
 import { extend, fenAt, lineFrom } from './line';
 import { newBoard, START_FEN, turnOf, type AiSubject, type Board, type GameSubject, type LessonSubject, type Line, type NoteSubject, type PuzzlesSubject } from './model';
+import { movesBefore, wholeLine } from './soFar';
 
 // ---------- a finished game ----------
 
@@ -104,7 +105,8 @@ export function withPuzzle(board: Board, session: PuzzleSession): Board {
   const clean = { ...board, subject: withSession(session), trial: null, show: null, revealed: false };
   if (!puzzle) return clean;
   const side = puzzle.puzzle.orientation;
-  return { ...clean, side, orientation: side, line: { start: puzzle.startFen, moves: puzzle.played, cursor: puzzle.played.length } };
+  const line = wholeLine(puzzle);
+  return { ...clean, side, orientation: side, line: { ...line, cursor: line.moves.length } };
 }
 
 /** The set has loaded, with what this browser knows of it. One that was left goes on where it was. */
@@ -175,7 +177,7 @@ export function morePuzzles(board: Board, more: readonly Puzzle[], have: number,
 export function brilliantAt(board: Board): number | null {
   const state = sessionOf(board)?.puzzle;
   if (!state?.puzzle.brilliant || !isFinished(state)) return null;
-  const at = state.puzzle.lead_in ? 1 : 0;
+  const at = movesBefore(board) + (state.puzzle.lead_in ? 1 : 0);
   return board.line.moves[at]?.uci === state.puzzle.solution[0]?.uci ? at + 1 : null;
 }
 
@@ -196,7 +198,7 @@ export function actOnPuzzle(board: Board, action: PuzzleAction): Board {
   if (!session) return board;
   const next = actOnSession(session, action);
   if (next === session || !next.puzzle) return board;
-  const moves = next.puzzle.played;
+  const { moves } = wholeLine(next.puzzle);
   const atEnd = board.line.cursor >= board.line.moves.length;
   return { ...board, subject: withSession(next), line: { ...board.line, moves, cursor: atEnd ? moves.length : Math.min(board.line.cursor, moves.length) } };
 }

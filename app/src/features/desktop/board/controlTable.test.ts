@@ -88,25 +88,31 @@ test('the second of two quick presses is not for the button that has come in its
 
 describe('a puzzle', () => {
   const puzzle = (phase: string | null, index = 0) => board({ kind: 'puzzles', session: { set: { puzzles: [{}, {}] }, index, puzzle: phase && { phase } } });
-  test.each(['intro', 'solving', 'replying'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Hint, Show me | Skip'));
+  test.each(['intro', 'solving', 'replying'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Back one move, Hint, Show me | Skip'));
   test('while the answer plays there is a way on and a pause, and the way on stays where it is after it', () => {
     expect(row(puzzle('revealing'))).toBe('Next puzzle (ink) | Pause');
     expect(row(puzzle('revealing', 1))).toBe('See how it went (ink) | Pause');
   });
-  test.each(['solved', 'failed', 'skipped'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Next puzzle (ink) | Try it again'));
-  test('the last one leads to the count', () => expect(row(puzzle('solved', 1))).toBe('See how it went (ink) | Try it again'));
+  test.each(['solved', 'failed', 'skipped'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Back one move, Next puzzle (ink) | Try it again'));
+  test('the last one leads to the count', () => expect(row(puzzle('solved', 1))).toBe('Back one move, See how it went (ink) | Try it again'));
   test('one by itself has none after it', () => {
     const single = (phase: string) => board({ kind: 'puzzles', session: { set: { puzzles: [{}] }, index: 0, puzzle: { phase } } });
-    expect(row(single('solving'))).toBe('Hint, Show me | ');
+    expect(row(single('solving'))).toBe('Back one move, Hint, Show me | ');
     expect(row(single('revealing'))).toBe('Pause | ');
-    expect(row(single('solved'))).toBe('Try it again | ');
+    expect(row(single('solved'))).toBe('Back one move, Try it again | ');
   });
   test('practice without an end always has a next one', () => {
     const endless = (phase: string | null) => board({ kind: 'puzzles', session: { set: { puzzles: [{}], endless: true }, index: 0, puzzle: phase && { phase } } });
-    expect(row(endless('solving'))).toBe('Hint, Show me | Skip');
-    expect(row(endless('solved'))).toBe('Next puzzle (ink) | Try it again');
+    expect(row(endless('solving'))).toBe('Back one move, Hint, Show me | Skip');
+    expect(row(endless('solved'))).toBe('Back one move, Next puzzle (ink) | Try it again');
     expect(row(endless(null))).toBe('Next puzzle (ink) | ');
   });
+  test('at an earlier move there are the steps, and the way back to the question or on from it', () => {
+    const earlier = (phase: string) => ({ ...puzzle(phase), line: at(1) });
+    expect(row(earlier('solving'))).toBe(`${steps('')} | Back to the puzzle (ink)`);
+    expect(row(earlier('solved'))).toBe(`${steps('')}, Next puzzle (ink) | Try it again`);
+  });
+  test('before anything was played there is no step back', () => expect(row(puzzle('intro'), { can: { back: false, on: false } })).toBe('Back one move (off), Hint, Show me | Skip'));
   test('the set is over, or not here yet', () => {
     expect(row(puzzle(null, 2))).toBe('Once more (ink) | ');
     expect(row(board({ kind: 'puzzles', session: null, waits: null }))).toBe(' | ');

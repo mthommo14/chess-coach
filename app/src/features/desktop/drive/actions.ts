@@ -30,6 +30,7 @@ import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn,
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
 import { clockOff, gameFrom, isAgainst, hinted, isGame, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
+import { isBeforeQuestion } from '../store/soFar';
 import { actOnPuzzle, aiBoard, aiTitle, answerWhole, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
 import { phaseOf, walkBoard, walkToCome } from '../store/walk';
@@ -378,7 +379,8 @@ export const retry = (ply: number) => change((board) => retryMove(board, ply));
 
 // ---------- puzzles, drills and questions ----------
 
-const puzzleAct = (type: 'reveal' | 'hint') => change((board) => actOnPuzzle(board, type === 'hint' ? { type } : { type, now: now() }));
+/** What is shown of the answer is shown on the question, also to who is looking at the game before it. */
+const puzzleAct = (type: 'reveal' | 'hint') => change((board) => actOnPuzzle(isBeforeQuestion(board) ? go(board, board.line.moves.length) : board, type === 'hint' ? { type } : { type, now: now() }));
 
 /** The review of the game on a board, once it has been read. */
 const reviewOf = ({ subject }: Board) => (subject.kind === 'game' ? peek<GameReview>(`game:${subject.id}`) : null);
