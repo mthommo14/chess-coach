@@ -408,10 +408,11 @@ def _played_on(question: str, fresh: list[dict], opening: str) -> str:
         opening = opening.removeprefix("You did well: ") if _WORST.search(question) else opening
         return f"{opening[0].upper()}{opening[1:]}{' There was nothing you had to spot.' if looked else ''}"
     told, *best = fresh
-    if best and best[0]["move"] == told["move"]:
+    better = told.get("better")
+    if best and (best[0]["move"] == told["move"] or not isinstance(better, dict)):
         return opening  # Stockfish finds nothing better this time, and that would only confuse
     said = re.sub(rf"^{re.escape(told['move'])} is (?:an? \w+|fine)\. ", "", told["answer"])  # how good it was is said
     said = re.sub(rf"^{re.escape(told['move'])} ", "It ", said)
     if best and best[0]["move"] not in said:
-        said += f" {told['better']['in_short']}"
+        said += f" {better['in_short']}"
     return f"{opening} {said} {look_for(told)}" if looked else f"{opening} {said}"
