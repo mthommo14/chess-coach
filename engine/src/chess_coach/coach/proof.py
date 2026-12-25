@@ -8,7 +8,6 @@ of them goes back to the model once, with what is wrong; what is still wrong aft
 import contextlib
 import json
 import re
-from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 import chess
@@ -170,26 +169,20 @@ def _lines(text: str) -> list[tuple[chess.Board, list[chess.Board]]]:
                 boards.append(b.copy(stack=False))
             if boards:
                 out.append((start, boards))
-    return out + list(_on_the_board(payload))
+    return out + (_on_the_board(payload) if isinstance(payload, dict) else [])
 
 
-def _on_the_board(value) -> Iterator[tuple[chess.Board, list[chess.Board]]]:
-    """The lines that a tool plays on the board: a `board` event with its moves."""
-    if not isinstance(value, dict):
-        return
-    fen, moves = value.get("fen"), value.get("moves")
-    if isinstance(fen, str) and isinstance(moves, list):
-        b, boards = chess.Board(fen), []
-        with contextlib.suppress(ValueError):
-            for step in moves:
-                if not isinstance(step, dict) or "uci" not in step:
-                    break
-                b.push_uci(step["uci"])
-                boards.append(b.copy(stack=False))
-        if boards:
-            yield chess.Board(fen), boards
-    for one in value.values():
-        yield from _on_the_board(one)
+def _on_the_board(call: dict) -> list[tuple[chess.Board, list[chess.Board]]]:
+    """The line that `show_line` was asked to play on the board. It tells no more of it than the moves."""
+    if not isinstance(call.get("fen"), str) or not isinstance(call.get("line"), list):
+        return []
+    boards = []
+    with contextlib.suppress(ValueError):
+        b = chess.Board(call["fen"])
+        for move in call["line"]:
+            b.push_san(str(move))
+            boards.append(b.copy(stack=False))
+    return [(chess.Board(call["fen"]), boards)] if boards else []
 
 
 def _falls(text: str) -> list[tuple[str, int, int]]:

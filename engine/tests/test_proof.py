@@ -216,9 +216,9 @@ def test_talk_about_the_board_they_are_looking_at_goes(said, shown):
 
 
 def test_a_line_on_the_board_may_be_told_like_any_other():
-    line = [("h5e5", "Qxe5+"), ("c6e5", "Nxe5"), ("d2d4", "d4")]
+    """The model does not get the board, so it is known from what `show_line` was asked."""
     seen = proof.Seen(side=chess.WHITE)
-    seen.add(json.dumps({"board": {"fen": HANGS, "moves": [{"uci": uci, "san": san} for uci, san in line]}}))
+    seen.add(json.dumps({"fen": HANGS, "line": ["Qxe5+", "Nxe5", "d4"]}))
     assert proof.wrong("Your queen on e5 goes to their knight on c6, and you are 8 points behind.", seen) == []
     assert proof.wrong("Then their knight on e5 looks at your pawn on d4.", seen) == []
     assert [words for words, _ in proof.wrong("Your bishop on g5 is attacked.", seen)] == ["Your bishop on g5"]
