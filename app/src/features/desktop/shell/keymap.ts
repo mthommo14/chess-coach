@@ -54,7 +54,7 @@ export interface Where {
   readonly empty: boolean;
   /** The focus is on something that Enter and Space press or use. */
   readonly onButton: boolean;
-  /** The focus is on nothing, or on a square that had no use for the key. */
+  /** The focus is on nothing, or on a square or a move that had no use for the key. */
   readonly onNothing: boolean;
   /** Something plays, or was playing and can go on. */
   readonly plays: boolean;

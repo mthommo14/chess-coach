@@ -29,6 +29,17 @@ test('Enter on a page does not press what lies under the page', () => {
   expect(went).not.toHaveBeenCalled();
 });
 
+test('Enter on a move of the scoresheet goes to it, and once it is on the board Enter goes on', () => {
+  page = draw(<><App covered={false} /><button type="button" className="ply">Nf3</button></>);
+  const move = page.box.querySelector<HTMLButtonElement>('.ply')!;
+  move.focus();
+  press('Enter');
+  expect(went).not.toHaveBeenCalled();
+  move.setAttribute('aria-current', 'true');
+  press('Enter');
+  expect(went).toHaveBeenCalledTimes(1);
+});
+
 test('Ctrl Z takes back what was just done, then what was drawn, the last first, and then it is the browser’s', () => {
   page = draw(<App covered={false} />);
   const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';

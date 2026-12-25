@@ -27,13 +27,15 @@ export function usePageKeys(acts: KeyActs) {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || isComposing(event)) return;
     const at = event.target instanceof Element ? event.target : document.body;
+    // A press on the move that is on the board does nothing, so the key means there what it means on the board.
+    const there = at.matches('.ply[aria-current]');
     const act = actOf(event, {
       // One step back a letter looks for a board (boards/AllBoards.tsx), and only a new thread or the next one is still meant.
       over: menu.now() !== null || (back.now() !== null && !event.altKey) || document.querySelector(':popover-open, dialog[open]') !== null,
       typing: at.matches('input:not([type=checkbox], [type=range]), textarea, select'),
       empty: at.matches('textarea') && (at as HTMLTextAreaElement).value === '',
-      onButton: at.closest('button, a, input, summary, [role=slider]') !== null,
-      onNothing: at === document.body || at === document.documentElement || at.matches('main, section, [role=gridcell]'),
+      onButton: !there && at.closest('button, a, input, summary, [role=slider]') !== null,
+      onNothing: there || at === document.body || at === document.documentElement || at.matches('main, section, [role=gridcell]'),
       plays: theRoundButton() !== null,
     });
     if (act === null || (act === 'undo' && !undo())) return;
