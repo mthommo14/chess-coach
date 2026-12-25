@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, type MouseEvent, type PointerEvent 
 
 import { isMeant, type Act, type Control } from '../board/controlTable';
 import { drawnNow } from '../board/hand';
-import { setPen, usePen } from '../board/pen';
+import { isFinger, setPen, usePen } from '../board/pen';
 import { useLoss } from '../board/play/loss';
 import { act } from '../drive/acts';
 import { flip, leaveLibrary, rubOut } from '../drive/actions';
@@ -39,9 +39,6 @@ type Names = { readonly white: string; readonly black: string };
 const leaveFocus = (event: MouseEvent) => {
   if (event.target instanceof Element && event.target.closest('button')) event.preventDefault();
 };
-
-/** A finger has no right button to draw with, so there is a pencil where there is room for it. */
-const isFinger = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
 export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
   readonly phone: boolean;
@@ -93,6 +90,7 @@ export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
   const at = left.findIndex(({ act }) => act === 'on');
   const [before, after] = at < 0 ? [left, []] : [left.slice(0, at), left.slice(at)];
 
+  // A finger has no right button to draw with, so there is a pencil where there is room for it. A phone has it in the menu of its sheet too.
   const pencil = row === null ? null : pen ? 'on' : isFinger() ? 'off' : null;
   // A mouse wipes with a press beside the pieces, and has the keyboard beside it.
   const rubs = pencil !== null && drawnNow(board) !== null;

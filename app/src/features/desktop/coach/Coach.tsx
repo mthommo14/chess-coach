@@ -3,6 +3,7 @@
 import { Fragment, useState } from 'react';
 
 import { useAppearance, wornColor } from '../appearance';
+import { isFinger, setPen } from '../board/pen';
 import { askAgain, deleteThread, goBack, goTo, hear, openLesson, openPuzzleAt, openSet, renameThread, showBoard, showEvent, showEventAt, showMoves } from '../drive/actions';
 import type { Hold, SideOf } from '../geometry';
 import { Icon } from '../Icon';
@@ -61,7 +62,7 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
   const { hold, side, away, up, onUp, typing, scored, moves, onMoves } = lies;
   const phone = hold !== 'table';
   const hands = usePulledWords(up, onUp);
-  const more = <More key={thread.id} thread={thread} onRename={() => setRenaming(thread.id)} />;
+  const more = <More key={thread.id} thread={thread} phone={phone} onRename={() => setRenaming(thread.id)} />;
   const name = renaming === thread.id ? (
     <Rename
       key={thread.id}
@@ -121,13 +122,15 @@ function Title({ thread, title }: { readonly thread: Thread; readonly title: str
   );
 }
 
-const More = ({ thread, onRename }: { readonly thread: Thread; readonly onRename: () => void }) => (
+export const More = ({ thread, phone, onRename }: { readonly thread: Thread; readonly phone: boolean; readonly onRename: () => void }) => (
   <MenuBtn
     title="Thread"
     label="More"
     className="ib"
     bare
     items={[
+      // The bar of a phone is often full, as in every puzzle, and has no pencil then.
+      ...(phone && isFinger() ? [{ id: 'draw', label: 'Draw on the board', run: () => setPen(true) }] : []),
       { id: 'rename', label: 'Rename', run: onRename },
       ...alongOf(boardOf(thread)),
       { id: 'delete', label: 'Delete', run: () => deleteThread(thread.id) },

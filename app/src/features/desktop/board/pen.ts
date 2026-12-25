@@ -4,6 +4,9 @@ import { useSyncExternalStore } from 'react';
 /** Whether a pen made the touch. Only Safari has to say so: in other browsers a pen makes none. */
 export const isPen = (touch: Touch): boolean => 'touchType' in touch && touch.touchType === 'stylus';
 
+/** Whether the board is touched with a finger. */
+export const isFinger = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
 let on = false;
 const listeners = new Set<() => void>();
 

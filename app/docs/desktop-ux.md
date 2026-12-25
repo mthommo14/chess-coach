@@ -236,6 +236,7 @@ What the player draws is a question to the coach, so it is drawn as one would on
 - A pen draws as soon as it touches the board, and a finger moves the pieces.
   A tap of the pen picks a piece up and puts it down like any other tap.
   Where there is neither a pen nor a right button, the pencil in the bar lets a finger draw (`board/pen.ts`).
+  The bar of a phone has no room for it in a puzzle, so "Draw on the board" is in the menu of the sheet as well.
 - With the right button the arrows and squares are pulled as on other boards: Shift is green, Ctrl or Alt is red.
 - The side of the hand comes down with the pen, so a touch in the half second after the pen was over the board is not a finger, and one that is there already lets go of its piece.
 - The line is seen as it is drawn, and becomes the shape that was meant (`board/ink.ts` reads it, `board/inkHand.ts` draws it):
