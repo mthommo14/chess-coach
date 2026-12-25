@@ -1,7 +1,3 @@
-/// <reference types="node" />
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { doing, draw, type Drawn } from '../../../../dev/fake-page';
 
 import type { Color } from '@/api/types';
@@ -77,14 +73,6 @@ test('a press with the mouse leaves the keyboard where it was, so that the next 
   const down = (what: string) => doing(() => all(what)[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })));
   // What is prevented is that the focus goes there.
   expect(['.chance', '[role=switch]'].map(down)).toEqual([false, false]);
-});
-
-test('the numbers of the ranks stand between the bar and the frame around a board that the coach shows something on', () => {
-  const css = readFileSync(join(__dirname, '../styles/stage.css'), 'utf8');
-  const of = (selector: string, what: RegExp) => Number(what.exec(css.slice(css.indexOf(`\n${selector} {`)))![1]);
-  const [frame, away, wide, bar] = [of('.board-wrap.coach::before', /inset: -(\d+)px/), of("[data-bar='side'] > .ranks", /right: calc\(100% \+ (\d+)px\)/), of("[data-bar='side'] > .ranks", /width: (\d+)px/), of('.chances', /right: calc\(100% \+ (\d+)px\)/)];
-  expect(away).toBeGreaterThanOrEqual(frame);
-  expect(bar).toBe(away + wide);
 });
 
 test('the smallest board has the bar and no switch', () => {

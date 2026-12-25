@@ -7,6 +7,7 @@ import { drawnOn } from '../board/hand';
 import { drillTurn, type Drill } from '../drill';
 import { lineFrom, shownFen } from './line';
 import { START_FEN, type Board, type Line, type Thread } from './model';
+import { leadOf } from './play';
 import { isInGameBefore, ownLine } from './soFar';
 import { drillOf, sessionOf } from './subjects';
 import { waitingOf } from './waiting';
@@ -120,5 +121,6 @@ export function boardForCoach(board: Board, around: Around | null = null, answer
   // The server knows the lesson's step, and what a note's board shows is all there is to it.
   if (subject.kind === 'walk') return { ...base, mode: 'free', ...(layer ?? { start_fen: base.fen, moves: [] }) };
   if (subject.kind === 'note') return { ...base, mode: 'free', ...(layer ?? { start_fen: line.start, moves: told(line.moves.slice(0, line.cursor)) }) };
-  return { ...base, mode: 'free', ...(layer ?? { start_fen: line.start, moves: told(line.moves) }) };
+  const lead = line.cursor < leadOf(board) ? 0 : leadOf(board);
+  return { ...base, mode: 'free', ...(layer ?? { start_fen: line.moves[lead - 1]?.fen ?? line.start, moves: told(line.moves.slice(lead)) }) };
 }

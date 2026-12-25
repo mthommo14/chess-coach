@@ -27,8 +27,8 @@ export function toWeigh(board: Board): readonly string[] {
   if (!puzzle) return [];
   const { phase, fen, startFen, other } = puzzle;
   if (isUnnumbered(board)) return [fen, other!.fen, startFen];
-  if (puzzle.revealed || isFinished(puzzle)) return [];
   if (phase === 'weighing') return [fen, other!.fen, startFen];
+  if (puzzle.revealed || isFinished(puzzle)) return [];
   return phase === 'solving' || phase === 'replying' ? [fen, startFen] : [];
 }
 

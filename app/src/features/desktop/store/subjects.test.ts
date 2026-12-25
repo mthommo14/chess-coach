@@ -286,7 +286,15 @@ describe('a game that goes on from a puzzle', () => {
     expect(shownMove(game)).toEqual({ from: 'd5', to: 'f6' });
     expect(conceals(game)).toBe(true);
     // To the coach it is a game from a position.
-    expect(boardForCoach(game)).toMatchObject({ mode: 'free', puzzle: null, fen: playFen(game), start_fen: FORK.fen, moves: [{ uci: 'd5f6', by: 'me' }] });
+    expect(boardForCoach(game)).toMatchObject({ mode: 'free', puzzle: null, fen: playFen(game), start_fen: playFen(game), moves: [] });
+  });
+
+  test('is told to the coach without the good move, unless the player has gone back to before it', () => {
+    const game = move(engineMove(on(), playFen(on()), 'g7f6', 3), 'f3h4', 5);
+    const since = [{ uci: 'g7f6', by: 'engine' }, { uci: 'f3h4', by: 'me' }];
+    expect(boardForCoach(game)).toMatchObject({ fen: playFen(game), start_fen: playFen(on()), moves: since });
+    expect(boardForCoach(step(game, -2))).toMatchObject({ fen: playFen(on()), start_fen: playFen(on()), moves: since });
+    expect(boardForCoach(step(game, -3))).toMatchObject({ fen: FORK.fen, start_fen: FORK.fen, moves: [{ uci: 'd5f6', by: 'me' }, ...since] });
   });
 
   test('one can go back to the good move, and what led to it is marked there', () => {

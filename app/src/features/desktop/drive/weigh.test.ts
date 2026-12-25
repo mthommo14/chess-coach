@@ -72,6 +72,13 @@ test('nothing is looked at for a puzzle that is over, or whose answer is told', 
   expect(toWeigh(startTrial(opened()))).toEqual([]);
 });
 
+test('a move made after the answer was told is weighed like any other, also with the engine off', () => {
+  const after = move(actOnPuzzle(opened(), { type: 'told' }), 'd5f6', 0);
+  expect(stateOf(after)).toMatchObject({ phase: 'weighing', revealed: true });
+  const short = looksFor([{ board: after, review: null }], { engine: false, lines: 1 }).filter(({ depth }) => depth === STEP_DEPTH);
+  expect(short.map(({ fen }) => fen)).toEqual([AFTER, QUESTION, BEFORE]);
+});
+
 test('the chances are those that the board tells, for the side that solves', () => {
   const { chances, reply } = settled(seen([BEFORE, 0.2], [QUESTION, 5], [AFTER, 1.5])).other!;
   expect(chances).toEqual({ before: chanceOf(20).white, best: chanceOf(500).white, after: chanceOf(150).white });
