@@ -714,9 +714,9 @@ def _of_others(parsed: BoardState) -> str | None:
     return None if _took_part(parsed) or not parsed.game else review.of_others(parsed.game["game_id"])
 
 
-def describe(parsed: BoardState, session_id: str | None) -> str:
+def describe(parsed: BoardState, session_id: str | None, *, check: bool = True) -> str:
     """The board as the coach reads it at the start of its turn. Runs Stockfish for an answer, a wrong try or a drawn
-    move."""
+    move, and without `check` not for what is drawn: it may be a plan for a game they are playing somewhere else."""
     from chess_coach.coach import drawn
 
     path, beneath = parsed.path(), seat(parsed, session_id)
@@ -774,7 +774,7 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     if danger := _in_danger(parsed, voice):
         lines.append(f"In danger now: {danger}. Only when the question is about this position, warn the player, who "
                      "may have overlooked it.")  # fmt: skip
-    lines += drawn.describe(parsed, voice, session_id)
+    lines += drawn.describe(parsed, voice, session_id, check=check)
     if parsed.answer is not None and parsed.answer_event is not None:
         event = parsed.answer_event
         at = chess.Board(event["fen"])

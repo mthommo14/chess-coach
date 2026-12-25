@@ -168,7 +168,7 @@ def test_stop_ends_a_turn_whose_board_is_still_being_looked_at(client, monkeypat
     """Stockfish may need seconds for the board. The coach that got ready meanwhile is asked nothing and goes away."""
     looking, go_on = threading.Event(), threading.Event()
 
-    def slow(*_):
+    def slow(*_, **__):
         looking.set()
         go_on.wait(10)
         return "[A board]"

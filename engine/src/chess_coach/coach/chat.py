@@ -124,14 +124,15 @@ def _prompt(message: str, parsed: board.BoardState | None, session_id: str, reme
     `remembers` says whether Claude has its own record of the conversation."""
     # A model from OpenRouter has the whole conversation in the app's record already (`_by_itself`).
     parts = [] if openrouter.enabled() else [recap.missed(session_id, remembers)]
+    live = first.is_live(message) or _in_a_live_game(session_id)
     if parsed is not None:
         try:
-            parts.append(board.describe(parsed, session_id))
+            parts.append(board.describe(parsed, session_id, check=not live))
         except Exception as err:  # the message still goes through with the bare position
             log.warning("could not describe the board: %s", err)
             parts.append(f"[The Practice board: {parsed.screen.fen()} on screen, mode {parsed.mode}.]")
     try:
-        parts.append(typed.describe(message, session_id, check=not first.is_live(message)))
+        parts.append(typed.describe(message, session_id, check=not live))
     except Exception as err:
         log.warning("could not describe what was pasted: %s", err)
     if (rated := level.named(message)) and not level.is_kept(*rated):

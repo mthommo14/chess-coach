@@ -100,13 +100,15 @@ def looks(parsed: practice.BoardState) -> list[tuple[str, dict]]:
     return [("show_position", marked.shown(screen, squares, voice) | {"orientation": parsed.orientation})]
 
 
-def describe(parsed: practice.BoardState, voice: facts.Voice, session_id: str | None) -> list[str]:
-    """The drawing in words, for the coach."""
+def describe(
+    parsed: practice.BoardState, voice: facts.Voice, session_id: str | None, *, check: bool = True
+) -> list[str]:
+    """The drawing in words, for the coach. Without `check` nothing is said of what Stockfish thinks of it."""
     kept = practice.asks_for_a_move(parsed) or practice.is_solving(session_id, parsed.screen)
-    plan = None if kept else _plan(parsed)
+    plan = _plan(parsed) if check and not kept else None
     out = [*_the_arrows(parsed, voice, plan=plan is not None, kept=kept), *_the_marks(parsed, voice)]
-    if not out:
-        return []
+    if not out or not check:
+        return out
     found = [] if kept else list(_looked_at(parsed, plan, voice, session_id))
     unsolved = practice.unsolved_of(session_id)
     if kept or (unsolved and unsolved.told_by(found)):  # the puzzle may wait beneath the board they drew on

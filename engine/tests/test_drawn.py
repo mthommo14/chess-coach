@@ -7,7 +7,7 @@ from chess_coach import state
 from chess_coach.coach import board, chat, drawn, engine, explain, facts, first, marked, plan, planned, ready, walks
 from chess_coach.coach.unsolved import TRY_IT
 from tests import world
-from tests.chat_fakes import FakeClient, result, text_block_events
+from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
 
 # White's queen can take a pawn that a knight guards.
 HANGS = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
@@ -444,6 +444,16 @@ def test_the_drawing_goes_with_the_message_and_is_kept_with_it(chat_client):
     [session] = [c["session_id"] for c in chat_client.get("/api/chats").json()["chats"]]
     [turn] = chat_client.get(f"/api/chat/{session}").json()["turns"]
     assert turn["board"]["drawn"] == body["board"]["drawn"]
+
+
+def test_nothing_is_checked_for_a_game_they_are_playing_somewhere_else(chat_client):
+    FakeClient.script = [*text_block_events("Play your game first."), result()]
+    session = None
+    for message in ("I'm playing right now, what about this?", "And this?"):
+        body = {"session_id": session, "message": message, "board": sent("h5e5", squares=["e5"])}
+        session = parse_stream(chat_client.post("/api/chat", json=body).text)[0][1]["session_id"]
+        asked = FakeClient.instances[-1].prompt
+        assert "from h5 to e5" in asked and "Nxe5" not in asked and "guards it" not in asked
 
 
 @pytest.mark.parametrize(
