@@ -302,7 +302,7 @@ In a puzzle a move that is not the answer is no mistake as long as it keeps what
 | | When | What happens |
 |---|---|---|
 | Right | It is the answer, or its chance is within 5 points of the best move's | The puzzle is solved, or goes on |
-| Good | Its chance is no more than 5 points under what the player had before the other side's last move | It stays on the board, and the player is asked how to go on |
+| Good | Its chance is no more than 5 points under what the player had before the other side's last move, and it leaves them level (45% or more) or with more than half of the best move's chance | It stays on the board, and the player is asked how to go on |
 | Bad | Everything else | It goes back, with what it did to the chance |
 
 - The rule is one pure function (`worthOf` in `features/puzzle/worth.ts`), and `puzzleMachine.ts` has a phase for each part of it: `weighing`, then `choosing` or `refuted`.

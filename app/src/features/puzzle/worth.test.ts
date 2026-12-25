@@ -36,7 +36,16 @@ test('another mate that cannot be stopped is right, unless there was one in one 
 
 test('a move that lets the player be mated is never good, however little there was to lose', () => {
   expect(worthOf(chances(4, 60, 0), OPEN)).toBe('bad');
-  expect(worthOf(chances(4, 60, 2), OPEN)).toBe('good');
+  expect(worthOf(chances(4, 10, 0), OPEN)).toBe('bad');
+});
+
+test('who stood badly has not found a good move by staying there while the best one saves or wins the game', () => {
+  expect(worthOf(chances(15, 92, 18), OPEN)).toBe('bad');
+  expect(worthOf(chances(8, 10, 4), OPEN)).toBe('bad');
+  expect(worthOf(chances(4, 60, 2), OPEN)).toBe('bad');
+  expect(worthOf(chances(15, 92, 45), OPEN)).toBe('good');
+  expect(worthOf(chances(15, 40, 21), OPEN)).toBe('good');
+  expect(worthOf(chances(15, 40, 20), OPEN)).toBe('bad');
 });
 
 test('a good move that lost a little is only good enough', () => {

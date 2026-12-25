@@ -1,5 +1,5 @@
 // What a move in a puzzle is worth that is not the answer, by what it does to the chances of whoever solves it. A move that
-// keeps what they had before the other side's last move is good enough. Pure.
+// keeps what they had before the other side's last move, and does not throw the game away, is good enough. Pure.
 import type { Puzzle } from '@/api/types';
 
 /** In whole percent, for the side that solves. Only a mate that cannot be stopped is 100, and only being mated is 0. */
@@ -16,6 +16,8 @@ export type Worth = 'right' | 'good' | 'bad';
 
 /** Two chances that are not further apart than this count as the same. */
 const SAME = 5;
+/** From here on the two sides are about level. */
+const LEVEL = 45;
 
 const MATE = 100;
 const MATED = 0;
@@ -26,7 +28,9 @@ export function worthOf({ before, best, after }: Chances, { themes }: Pick<Puzzl
   // Winning by a lot is not yet a mate, however near the two numbers are.
   const right = best === MATE ? after === MATE && !themes.includes('mateIn1') : after >= best - SAME;
   if (right) return 'right';
-  return after >= before - SAME ? 'good' : 'bad';
+  // Who stood badly loses nothing by nearly any move, so there it has to keep more than half of what could be had.
+  const holds = after >= LEVEL || after > best / 2;
+  return after >= before - SAME && holds ? 'good' : 'bad';
 }
 
 /** What a good move is called. One that lost a little is let pass, and nobody is praised for it. */
