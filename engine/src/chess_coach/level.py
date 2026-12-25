@@ -34,7 +34,8 @@ STEPS: dict[str, Step] = {
     "master": Step(2200, 4000, 2350),
 }
 UNKNOWN = "beginner"  # nothing said and no rating: too easy puts fewer people off than too hard
-BY_NUMBER = ("strong", "master")  # they think in numbers, so for them the chance comes first and the word after it
+BY_NUMBER = ("club", "strong", "master")  # the chance comes first for them, and the word after it
+STRONG = ("strong", "master")  # they weigh up lines themselves, so for them there are more of them, and deeper
 # Lichess ratings run higher. Players of both report from about 100 points to over 300, so this is a rough middle.
 LICHESS_ABOVE = 250
 
@@ -83,6 +84,10 @@ def current() -> Level:
 
 def reads_numbers() -> bool:
     return current().name in BY_NUMBER
+
+
+def is_strong() -> bool:
+    return current().name in STRONG
 
 
 def say(name: str | None) -> None:

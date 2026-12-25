@@ -457,9 +457,9 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
     if pos.is_game_over():
         return {"fen": pos.fen(), "result": pos.result(), "summary": f"Game over: {pos.result()}"}
     lines = max(1, min(int(args.get("lines", 3)), 5))
-    voice = facts.Voice(None, by_number=level.reads_numbers())
+    voice, strong = facts.Voice(None, by_number=level.reads_numbers()), level.is_strong()
     depth = max(10, min(int(args.get("depth") or explain.deep_enough(pos)), 26))
-    if voice.by_number:  # they check what they are told, and play the lines on their own board
+    if strong:  # they check what they are told, and play the lines on their own board
         depth = max(depth, 22)
     infos = engine.analyse(pos, chess.engine.Limit(depth=depth, time=SEARCH_SECONDS), multipv=lines)
     scores = [info["score"].white().score(mate_score=MATE_CP) for info in infos]
@@ -488,7 +488,7 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
                 "next": f"Say once that this is Stockfish at depth {infos[0].get('depth', depth)}. For what comes "
                 "after the last move of a line, and for a move that is not here, call this again with `moves`."
             }
-            if voice.by_number
+            if strong
             else {}
         ),
         "summary": f"Stockfish prefers {pos.san(infos[0]['pv'][0])}" if infos[0].get("pv") else "Stockfish has no line",

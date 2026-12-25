@@ -10,7 +10,7 @@ of four sources, in this order of preference:
 3. `games`: what was played at this position in his own games as the lesson's side, by position, in any move order.
 4. `engine`: Stockfish's best move at depth 18, past the end of the book and where his games say too little.
 
-The lines of a lesson part where the opponent has a choice. For somebody who reads numbers (`level.reads_numbers`) they
+The lines of a lesson part where the opponent has a choice. For a strong player (`level.is_strong`) they
 part where the player has one: the first position with more than one good move, and a line for each of them.
 
 The Lichess opening explorer would add games at his level, but since 2025 it answers 401 without an account, and
@@ -509,7 +509,7 @@ def draft(name: str, side: str, max_lines: int = DEFAULT_LINES, evaluator: Evalu
     """The draft of a lesson for the opening named `name` (as the dataset names it), with him playing `side`."""
     opening = find_opening(name)
     drafter = Drafter(openings.book(), openings.game_index(side), evaluator or Evaluator(), opening, side, in_notes)
-    return drafter.draft(max_lines, by_choice=level.reads_numbers())
+    return drafter.draft(max_lines, by_choice=level.is_strong())
 
 
 # ---------- his record in a lesson ----------

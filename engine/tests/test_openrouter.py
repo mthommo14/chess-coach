@@ -357,7 +357,7 @@ def test_a_plain_question_about_a_move_never_reaches_the_model(server, built):
     follow_up = body | {"session_id": events[0][1]["session_id"], "message": "so whos better?"}
     events = parse_stream(client.post("/api/chat", json=follow_up).text)
     said = "".join(d["text"] for n, d in events if n == "text_delta")
-    assert said.startswith("After 3.Qxe5+, they are ") and "a queen for a pawn" in said and sent == []
+    assert re.match(r"After 3\.Qxe5\+, you have \d%, and they are winning: .*a queen for a pawn", said) and sent == []
 
 
 def _asked_with_a_drawing(client, message: str, drawn: dict, fen: str) -> list[tuple[str, dict]]:

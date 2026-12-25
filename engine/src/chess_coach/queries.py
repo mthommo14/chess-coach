@@ -393,7 +393,7 @@ def _from_library(rows: list[dict]) -> list[dict]:
 
     if not rows:
         return []
-    strong, new = level.reads_numbers(), level.current().name == "new"
+    strong, new = level.is_strong(), level.current().name == "new"
     return [catalog.library_to_api(row, strong=strong, new=new) for row in rows]
 
 

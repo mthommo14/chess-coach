@@ -55,7 +55,7 @@ def test_a_bad_move_comes_with_what_it_loses(built):
     )
     assert "you are 8 points behind" in out["at_the_end"]
     assert out["how_it_ends"].startswith("The line stops here, ")
-    assert out["who_is_better"].startswith("They are ") and "points behind" in out["who_is_better"]
+    assert re.match(r"You have \d%, and they are winning: .* points behind", out["who_is_better"])
     assert out["better"]["move"] != out["move"] and out["better"]["what_follows"]
 
 
