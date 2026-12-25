@@ -319,6 +319,9 @@ In a puzzle a move that is not the answer is no mistake as long as it keeps what
 - Of an answer with several moves, what the player had stays the chance from the beginning.
 - Stockfish looks at the puzzle and at the position before it while the player thinks, first a short look at both and then a long one (`drive/weigh.ts`).
   So a move is settled half a second after it stands, and within two and a half where a longer look could still change what comes of it.
+  Of a good move that settles only what it is worth and what it is called.
+  Until the long look at all three positions is done the talk says "Good move. There is a better one." without a number, and the bar beside the board goes with Stockfish (`giveNumbers` in `drive/weigh.ts`).
+  Then the numbers are told, and "Good move" stays "Good move" whatever they are.
   When Stockfish did not start, only the answer counts.
 - After a good move the talk says "Good move: you keep 71%. The best one keeps 80%.", and the bar has "Find the better one" and "Keep playing".
   The second number is the one that stood in the bar, and what the player had before is not named beside it (`coach/chanceWords.ts`).

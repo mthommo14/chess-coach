@@ -38,6 +38,16 @@ test('somebody who is new to chess is told the same without a number', () => {
   expect(goodWords({ before: 23, best: 100, after: 49 }, WHITE, plain)).toBe('Good move. There is a mate.');
 });
 
+test('on a short look a good move is called what it is, without a number or how much better the best one is', () => {
+  const rough = { before: 52, best: 90, after: 55, rough: true } as const;
+  expect(goodWords(rough, WHITE, now)).toBe('Good move. There is a better one.');
+  expect(goodWords(rough, WHITE, over)).toBe('Good move. There was a better one.');
+  expect(goodWords({ ...rough, after: 48 }, WHITE, plain)).toBe('Good enough. There is a better one.');
+  expect(goodWords({ ...rough, best: 100 }, WHITE, now)).toBe('Good move. There is a mate.');
+  // The full look finds that it has lost a little, and it stays what it was called.
+  expect(goodWords({ before: 52, best: 84, after: 49, called: 'Good move' }, WHITE, now)).toBe('Good move: you keep 49%. The best one keeps 84%.');
+});
+
 test('for everything that counts as good the best one is named, and it is better', () => {
   const percents = Array.from({ length: 101 }, (_, percent) => percent);
   const good = [WHITE, MATE_IN_1].flatMap((puzzle) =>

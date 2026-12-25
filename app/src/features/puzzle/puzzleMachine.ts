@@ -15,7 +15,7 @@ import { Chess } from 'chess.js';
 import type { AttemptRequest, AttemptResult, LastMoveBefore, Move, MoveBy, Puzzle, WrongMove } from '@/api/types';
 import { fields, text } from '@/lib/check';
 
-import { worthOf, type Chances } from './worth';
+import { goodName, worthOf, type Chances } from './worth';
 
 export type PuzzlePhase =
   | 'intro' // showing fen_before_lead_in, about to play the lead-in
@@ -87,6 +87,8 @@ export type PuzzleAction =
   | { readonly type: 'move'; readonly uci: string; readonly now: number; readonly weigh?: boolean }
   /** What the move on the board does. Null when nobody could find out, and then only the answer counts. */
   | { readonly type: 'weighed'; readonly chances: Chances | null; readonly reply?: string | null; readonly now: number }
+  /** The numbers of the full look for a good move that a short one has settled. What it is worth and called stays. */
+  | { readonly type: 'numbered'; readonly chances: Chances }
   | { readonly type: 'keep'; readonly now: number }
   | { readonly type: 'better' }
   | { readonly type: 'taken_back' }
@@ -203,6 +205,12 @@ export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleS
       if (worth === 'bad') return wrong({ ...state, phase: 'refuted', other }, other);
       const found = { ...state, other, clued: false, hintSquare: null };
       return worth === 'right' ? { ...found, phase: 'solved', finishedAt: now } : { ...found, phase: 'choosing', good: true };
+    }
+
+    case 'numbered': {
+      const { phase, other } = state;
+      if (phase !== 'choosing' || !other?.chances?.rough) return state;
+      return { ...state, other: { ...other, chances: { ...action.chances, called: goodName(other.chances) } } };
     }
 
     case 'keep':

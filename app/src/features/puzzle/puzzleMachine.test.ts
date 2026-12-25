@@ -15,6 +15,7 @@ import {
   type PuzzleAction,
   type PuzzleState,
 } from './puzzleMachine';
+import { goodName } from './worth';
 
 const PUZZLES = fixtures as unknown as Puzzle[];
 const byId = (id: string) => PUZZLES.find((puzzle) => puzzle.id === id)!;
@@ -266,6 +267,21 @@ describe('a move that is not the answer, where its worth can be found out', () =
     expect(attemptPayload(kept, 'set_1')).toMatchObject({ result: 'good', first_try: false, mistakes: 0, ms: 2500 });
     // Whoever goes on to the next puzzle has left it at that too.
     expect(puzzleReducer(state, { type: 'skip', now: 4000 })).toEqual(kept);
+  });
+
+  it('gets the numbers of a longer look once, and stays what it was called', () => {
+    const rough = puzzleReducer(tried(FORK, 'd5f6'), { type: 'weighed', chances: { before: 52, best: 84, after: 57, rough: true }, now: 3000 });
+    const full = { before: 53, best: 80, after: 46 };
+    const state = puzzleReducer(rough, { type: 'numbered', chances: full });
+    expect(state).toMatchObject({ phase: 'choosing', mistakes: 0, good: true });
+    expect(state.other!.chances).toEqual({ ...full, called: 'Good move' });
+    expect(goodName(state.other!.chances)).toBe('Good move');
+    // Those stand, and a move whose first numbers were the full ones never gets others.
+    expect(puzzleReducer(state, { type: 'numbered', chances: { ...full, after: 20 } })).toBe(state);
+    expect(puzzleReducer(good(), { type: 'numbered', chances: full })).toEqual(good());
+    // Who has gone on from it by then is told no numbers.
+    const kept = puzzleReducer(rough, { type: 'keep', now: 3100 });
+    expect(puzzleReducer(kept, { type: 'numbered', chances: full })).toBe(kept);
   });
 
   it('is taken back to look for the better one, which counts as no mistake', () => {

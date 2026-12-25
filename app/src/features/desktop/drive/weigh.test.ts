@@ -11,7 +11,7 @@ import { freeBoard, START_FEN, type Board } from '../store/model';
 import { move } from '../store/moves';
 import { actOnPuzzle, playOn, sessionOf, setBoard, setLoaded } from '../store/subjects';
 import { evaluationOf, looksFor } from './evaluation';
-import { isWeighing, toWeigh, weigh } from './weigh';
+import { giveNumbers, isUnnumbered, isWeighing, toWeigh, weigh } from './weigh';
 
 const FORK = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!; // White: Ne7+ Kh8 Nxc8
 const load = (puzzle: Puzzle) => setLoaded(setBoard('p', 's1'), { id: 's1', title: '', count: 1, attempted: 0, puzzles: [puzzle] } as unknown as PuzzleSet, EMPTY_PROGRESS, 0);
@@ -106,6 +106,32 @@ test('what comes of it: as good as the answer, good enough, or bad', () => {
   expect(settled(seen([BEFORE, 0], [QUESTION, 5], [AFTER, 4.9])).phase).toBe('solved');
   expect(settled(seen([BEFORE, 0], [QUESTION, 5], [AFTER, 1])).phase).toBe('choosing');
   expect(settled(seen([BEFORE, 0], [QUESTION, 5], [AFTER, -2])).phase).toBe('refuted');
+});
+
+test('a good move is settled on a short look, and told no numbers but those of the full one', () => {
+  const short = seen([BEFORE, 0, 14], [QUESTION, 5, 14], [AFTER, 1.7, 14]);
+  const settled = weigh(tried(), short, 1, 600, 9);
+  expect(stateOf(settled)).toMatchObject({ phase: 'choosing', other: { chances: { after: 65, rough: true } } });
+  // Until then the bar goes with Stockfish, and all three are looked at to the end, also with the engine off.
+  const white = (board: ReturnType<typeof opened>, engine: EngineState) => chanceOf(evaluationOf(board, engine, null, 1).cp!).white;
+  expect(white(settled, seen([AFTER, 0.9, 16]))).toBe(chanceOf(90).white);
+  expect(isUnnumbered(settled)).toBe(true);
+  const asked = looksFor([{ board: settled, review: null }], { engine: false, lines: 1 }).filter(({ depth }) => depth === FULL_DEPTH);
+  expect(asked.map(({ fen }) => fen)).toEqual([AFTER, QUESTION, BEFORE]);
+  // One of them is not done.
+  expect(giveNumbers(settled, seen([BEFORE, 0.1], [QUESTION, 4.6], [AFTER, 0.5, 17]), 1)).toBe(settled);
+  const full = seen([BEFORE, 0.1], [QUESTION, 4.6], [AFTER, 0.5]);
+  const told = giveNumbers(settled, full, 1);
+  expect(stateOf(told).other!.chances).toEqual({ before: chanceOf(10).white, best: chanceOf(460).white, after: chanceOf(50).white, called: 'Good move' });
+  expect([isUnnumbered(told), toWeigh(told)]).toEqual([false, []]);
+  // From then on that is the number, here and in the bar.
+  const other = seen([BEFORE, 0], [QUESTION, 5], [AFTER, 1.7]);
+  expect(giveNumbers(told, other, 1)).toBe(told);
+  expect(white(told, other)).toBe(chanceOf(50).white);
+  // What is bad has its numbers at once, and so has what was looked at in full before it was played.
+  const bad = weigh(tried(), seen([BEFORE, 0, 14], [QUESTION, 5, 14], [AFTER, -4, 14]), 1, 600, 9);
+  expect(stateOf(bad).wrongMoves[0]!.chances).toEqual({ before: 50, best: 86, after: chanceOf(-400).white });
+  expect(isUnnumbered(weigh(tried(), full, 1, 600, 9))).toBe(false);
 });
 
 test('it waits until the move is seen to arrive, and then no longer than the answer can still change', () => {

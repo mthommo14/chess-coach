@@ -24,10 +24,12 @@ export interface TellingGood extends Telling {
  * the first, so those are the numbers to name. A best one that mates is said to be a mate, and never which move it is.
  *
  * A longer look can come to other numbers once the move is called good. Where the best one is no better by them, the words say
- * what the move is up from instead.
+ * what the move is up from instead. Until that look is over there are no numbers, and nothing is said that they could deny.
  */
-export function goodWords(chances: Chances, { orientation, themes }: Pick<Puzzle, 'orientation' | 'themes'>, { numbers, over, later }: TellingGood): string {
-  const { before, best, after } = chances;
+export function goodWords(chances: Chances, { orientation, themes }: Pick<Puzzle, 'orientation' | 'themes'>, telling: TellingGood): string {
+  const { before, best, after, rough = false } = chances;
+  const { over, later } = telling;
+  const numbers = telling.numbers && !rough;
   const name = goodName(chances);
   const there = over ? 'There was' : 'There is';
   const own = numbers ? `${name}: you ${over ? 'kept' : 'keep'} ${after}%.` : `${name}.`;
@@ -37,7 +39,7 @@ export function goodWords(chances: Chances, { orientation, themes }: Pick<Puzzle
   }
   if (after >= best) return numbers && after > before ? `${name}: ${after}%, up from ${before}% ${later ? 'when the puzzle began' : `before ${colorName(other(orientation))}'s last move`}.` : own;
   if (numbers) return `${own} The best one ${over ? 'would have kept' : 'keeps'} ${best}%.`;
-  return `${own} ${there} a ${best - after >= FAR ? 'much ' : ''}better one.`;
+  return `${own} ${there} a ${!rough && best - after >= FAR ? 'much ' : ''}better one.`;
 }
 
 /** What a bad move did, from what the bar said before it. */

@@ -39,7 +39,7 @@ import { carryOn, comeIn } from './carry';
 import { moreKey, readAhead, useLesson, useMorePuzzles, useReview, useSet, useSteps, useStrength, useWalk } from './data';
 import { looksFor } from './evaluation';
 import { useServerWatch } from './serverWatch';
-import { isWeighing, weigh } from './weigh';
+import { giveNumbers, isUnnumbered, isWeighing, weigh } from './weigh';
 import { beginWaiting } from './waiting';
 import { withoutWalk } from '../store/walk';
 import { goWalk, showWalk } from './walks';
@@ -251,22 +251,23 @@ function usePuzzle(board: Board) {
 
 const WEIGH_TICK_MS = 100;
 
-/** A move that is not the answer stands on the board until Stockfish has seen what it does. */
+/** A move that is not the answer stands on the board until Stockfish has seen what it does. A good one may get its numbers after that. */
 function useWeighing(board: Board) {
   const { id } = board;
   const { lines } = useAppearance();
   const weighs = isWeighing(board);
+  const unnumbered = isUnnumbered(board);
   useEffect(() => {
-    if (!weighs) return undefined;
+    if (!weighs && !unnumbered) return undefined;
     let waited = 0;
     const timer = setInterval(() => {
       // Stockfish rests while nobody sees the page.
       if (document.visibilityState === 'hidden') return;
       waited += WEIGH_TICK_MS;
-      change((now) => weigh(now, engine.get(), lines, waited, Date.now()), id);
+      change((now) => (weighs ? weigh(now, engine.get(), lines, waited, Date.now()) : giveNumbers(now, engine.get(), lines)), id);
     }, WEIGH_TICK_MS);
     return () => clearInterval(timer);
-  }, [weighs, lines, id]);
+  }, [weighs, unnumbered, lines, id]);
 }
 
 /** A practice without an end gets its next puzzle while the last one is still looked at. */

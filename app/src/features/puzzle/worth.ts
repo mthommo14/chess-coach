@@ -9,6 +9,10 @@ export interface Chances {
   /** In the position the move was made in, for whoever finds the best one. */
   readonly best: number;
   readonly after: number;
+  /** Seen on a short look, of a move that is good. That settles what the move is worth and is called, and nobody is told the numbers. */
+  readonly rough?: true;
+  /** What the move was called on that look. The numbers of the full one do not change it. */
+  readonly called?: string;
 }
 
 /** `right` is as good as the answer, and `good` leaves a better move to find. */
@@ -34,4 +38,4 @@ export function worthOf({ before, best, after }: Chances, { themes }: Pick<Puzzl
 }
 
 /** What a good move is called. One that lost a little is let pass, and nobody is praised for it. */
-export const goodName = (chances: Chances | undefined): string => (chances && chances.after < chances.before ? 'Good enough' : 'Good move');
+export const goodName = (chances: Chances | undefined): string => chances?.called ?? (chances && chances.after < chances.before ? 'Good enough' : 'Good move');
