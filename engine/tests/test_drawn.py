@@ -269,6 +269,22 @@ def test_a_plan_has_its_answer_in_ready_words(built, arrows, fen, said):
     assert answered(*arrows, fen=fen, message="What do you think of this plan?").startswith(said)
 
 
+@pytest.mark.parametrize(
+    "arrows, fen, said",
+    [(("a1d1", "d1d8"), "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", "1.Rd1 wins, but 1.Ra8# is mate. "),
+     (("e8e7", "a8a1"), "r2qk3/8/8/8/8/8/5PPP/6K1 b q - 0 1", "1...Ke7 wins, but 1...Ra1# is mate. "),
+     (("g1f1", "b7b1"), "7k/1R6/8/8/8/8/R7/6K1 w - - 0 1", "1.Kf1 wins, but 1.Ra8# is mate. "),
+     (("h2h3", "g1h2"), "6k1/3r1ppp/8/8/7Q/8/5PPP/R5K1 w - - 0 1", "1.h3 wins, but 1.Ra8+ is mate in 2. ")],
+)  # fmt: skip
+def test_a_mate_that_a_won_plan_passes_by_is_named(built, arrows, fen, said):
+    """Hardly any chance is lost by it, so by its label "no move of that plan is a mistake"."""
+    side = "white" if chess.Board(fen).turn else "black"
+    answer = answered(*arrows, fen=fen, orientation=side, message="What do you think of this plan?")
+    assert answer.startswith(said + "With the best replies the plan goes 1.")
+    assert "No move of that plan is a mistake" not in answer
+    assert said.strip() in told(*arrows, fen=fen, orientation=side)
+
+
 def test_a_drawn_threat_has_its_answer_in_ready_words(built):
     said = answered(
         "c6e5", fen="r1bqkbnr/pppp1ppp/2n5/4N3/4P3/8/PPPP1PPP/RNBQKB1R w KQkq - 0 3", message="What about this?"

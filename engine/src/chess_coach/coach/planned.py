@@ -15,11 +15,12 @@ from chess_coach import commentary, exchange
 from chess_coach.analyse import classify
 from chess_coach.coach import board as practice
 from chess_coach.coach import explain, facts
-from chess_coach.stockfish import MATE_CP, win_pct
+from chess_coach.stockfish import MATE_CP, MATE_FROM, win_pct
 from chess_coach.words import numbered
 
 MOST = 4  # drawn moves that are played out: each takes a search or two, and the player is waiting
 WRONG = ("Mistake", "Blunder")  # an inaccuracy does not end a plan
+NEAR = 2  # moves: a mate as near as this is named when a plan passes it by, however well it stands afterwards
 _IS = {
     "Best": "the best move there is", "Excellent": "a good move", "Good": "a good move",
     "Inaccuracy": "not the best move, though it costs little", "Mistake": "a mistake", "Blunder": "a blunder",
@@ -34,6 +35,8 @@ class Step:
     move: chess.Move
     cp: int = 0  # after the move, White's
     label: str = ""  # only of a move that was drawn: the ones between them are Stockfish's
+    mate: chess.Move | None = None  # what would have mated, or begun to, where the move that was drawn lets that go
+    mate_in: int = 0
 
 
 @dataclass(frozen=True)
@@ -135,7 +138,12 @@ def _judged(b: chess.Board, played: chess.Move, depth: int) -> Step:
         cp = explain._search(then, depth)["score"].white().score(mate_score=MATE_CP)
     before, now = found["score"].white().score(mate_score=MATE_CP), cp
     lost = win_pct(before) - win_pct(now) if b.turn else win_pct(now) - win_pct(before)
-    return Step(b, played, cp, classify(max(0.0, lost / 100), then.is_checkmate() or played == found["pv"][0]))
+    label = classify(max(0.0, lost / 100), then.is_checkmate() or played == found["pv"][0])
+    # From a won game hardly any chance can be lost, so the label says nothing of a mate that was there.
+    mate_in, keeps_one = found["score"].pov(b.turn).mate() or 0, (cp if b.turn else -cp) >= MATE_FROM
+    if not then.is_checkmate() and 0 < mate_in <= (1 if keeps_one else NEAR):
+        return Step(b, played, cp, label, found["pv"][0], mate_in)
+    return Step(b, played, cp, label)
 
 
 def told(plan: Plan, voice: facts.Voice, session_id: str | None) -> list[str]:
@@ -151,6 +159,8 @@ def told(plan: Plan, voice: facts.Voice, session_id: str | None) -> list[str]:
             out.append(f"{_named(step)} is {_IS[step.label]}: {facts.move(step.before, step.move, voice)}.")
             if not after(step.before, step.move).is_game_over():
                 out[-1] += f" After it {explain._stands(step.cp, voice, about=True)}."
+            if step.mate:
+                out[-1] += f" {_passed_by(step)}"
     if wrong := plan.wrong:
         out.append(f"The plan goes wrong with {_named(wrong)}, and that is what the answer is about. "
                    f"{_why(wrong, session_id)}")  # fmt: skip
@@ -178,9 +188,11 @@ def answer(plan: Plan, voice: facts.Voice, session_id: str | None) -> str:
         return f"{first}{_stopped(plan, voice)}"
     if plan.end.is_checkmate():
         return f"{first}That works: {moves}. {explain._mated(plan.end, voice)}"
+    stands = explain._stands(plan.steps[-1].cp, voice, about=True)
+    if passed := next((step for step in plan.drawn if step.mate), None):
+        return f"{first}{_passed_by(passed)} With the best replies the plan goes {moves}, and then {stands}."
     slow = next((step for step in plan.drawn if step.label == "Inaccuracy"), None)
     slow = f" {_named(slow)} is {_IS[slow.label]}." if slow else ""
-    stands = explain._stands(plan.steps[-1].cp, voice, about=True)
     return f"{first}No move of that plan is a mistake. With the best replies it goes {moves}, and then {stands}.{slow}"
 
 
@@ -188,6 +200,12 @@ def _first_to_move(plan: Plan, voice: facts.Voice) -> str:
     first, verb = plan.steps[0], "moves" if voice.player is None else "move"
     who = facts.capital(voice.who(first.before.turn))
     return f"{who} {verb} first here, and the best move is {_named(first)}."
+
+
+def _passed_by(step: Step) -> str:
+    """The mate that was there. A move that is no mistake keeps the game won, or it would have lost more than that."""
+    there = numbered(step.before.fen(), [step.mate.uci()]) if step.mate else ""
+    return f"{_named(step)} wins, but {there} is mate{f' in {step.mate_in}' if step.mate_in > 1 else ''}."
 
 
 def _why(wrong: Step, session_id: str | None) -> str:
