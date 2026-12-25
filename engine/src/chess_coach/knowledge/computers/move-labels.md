@@ -31,7 +31,7 @@ It goes up in wild games and down in quiet ones, so compare it over many games.
 - The engine wanted another move than mine. Was mine a mistake?
   Not by that alone.
   Several moves are often about equally good, and the engine has to put one first.
-  Only when the number drops clearly, by half a pawn or more, is there something to look at.
+  Only when your chance drops clearly, by 5 percent or more, is there something to look at.
 - What is a miss in the game review?
   On Chess.com it means that your opponent made a mistake and you did not use it.
   Your move need not be bad in itself, but a chance was there and went by.
