@@ -7,7 +7,11 @@ does not know is in `loops/learn.md`.
 import re
 from collections.abc import Callable
 
-ASKS = re.compile(r"\byour move\b|\bto play\b|\bto move\b|\bwhat do you play\b|\bright moves?$|\bfind\b", re.I)
+import chess
+
+ASKS = re.compile(
+    r"\byour move\b|\bto play\b|\bto move\b|\bwhat do you play\b|\bright moves?$|\bfind\b|\ba new game\b", re.I
+)
 OVER = re.compile(r"^(solved|checkmate|\d+ of \d+ done|you won|you lost|a draw|stalemate)", re.I)
 REPEATS = re.compile(r"\bonce more\b|\btry it again\b|\bplay it again\b", re.I)
 SHOWS = re.compile(r"^(show me|show the answer|show me the answer)$", re.I)
@@ -17,9 +21,40 @@ TO_THE_COACH = re.compile(r"\?$|^(two|three|four|five|ten) more\b", re.I)  # ans
 FRAME = re.compile(
     r"^(menu|hint|clue|skip|engine|turn the board|put |something new|new thread|all boards|more$|send$|add a |"
     r"show this|rename|delete|to the |back one move|on one move|play$|pause$|to the start|to the end|back to the board|"
-    r"play on from here|puzzle \d|your game$|undo|take back|helped|wrong$|not what|close|copy|\d+[. ]|\W*$|.$)",
+    r"play on from here|puzzle \d|your game$|undo|take back|helped|wrong$|not what|close|copy|\d+[. ]|\W*$|.$|"
+    r"ask$|coach$|moves$|more of the |draw with )",
     re.I,
 )
+
+
+NAMED = re.compile(
+    r"\b(?:move|jump|with) (?:with )?(?:your|the|that) (?:other )?(pawn|knight|bishop|rook|queen|king)\b", re.I
+)
+TELLS = re.compile(r"(^|[.!?:] )(move|take|jump|go|find|attack|look|play|put|give|bring|which|what)\b", re.I)
+FAR = re.compile(r"\b(one|two|three) squares?\b", re.I)
+HIDDEN = re.compile(r"^(more of the talk|coach)$", re.I)  # on a phone, where what leads on can be out of sight
+
+
+def told_to(told: str, board: chess.Board) -> frozenset[str]:
+    """The moves that do what a lesson tells them in plain words ("Move your pawn two squares ahead"), for who reads it.
+    Empty when it names no piece and nothing to take."""
+    named, far = NAMED.search(told), FAR.search(told)
+    takes = re.search(r"\btake\b", told, re.I)
+    if not named and not takes:
+        return frozenset()
+    kind = named and chess.PIECE_NAMES.index(named[1].lower())
+    moves = [m for m in board.legal_moves if not kind or board.piece_type_at(m.from_square) == kind]
+    moves = [m for m in moves if board.is_capture(m)] if takes else moves
+    if re.search(r"\bto the last row\b", told, re.I):
+        moves = [m for m in moves if chess.square_rank(m.to_square) == (7 if board.turn else 0)]
+    steps = far and ("one", "two", "three").index(far[1].lower()) + 1
+    right = [m for m in moves if not steps or chess.square_distance(m.from_square, m.to_square) == steps]
+    return frozenset(m.uci() for m in right or moves)
+
+
+def is_free(told: str) -> bool:
+    """Whether they may play what they like, in a game or on a board that is simply there. A lesson asks for a move."""
+    return not TELLS.search(told)
 
 
 def offers(screen: dict) -> list[dict]:
@@ -50,4 +85,5 @@ def on(screen: dict, reads: bool, enough: Callable[[dict], bool] = lambda button
     main, others = screen["main"], offers(screen)
     later = main and reads and REPEATS.search(main["label"])
     every = [*others, main] if later or not main else [main, *others]
+    every += [b for b in screen["buttons"] if HIDDEN.match(b["label"])]
     return next((b for b in every if b and not enough(b)), None)

@@ -16,6 +16,7 @@ import shutil
 import sys
 import tempfile
 import time
+import zlib
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -37,17 +38,20 @@ AT = 9  # hours after the last game of theirs, when they come back the next day
 LONG = 12 * 60  # seconds of their time in one visit
 AT_MOST = 60  # things done in one visit, whatever they are
 TRIES = 2  # wrong moves before they ask for the answer
-GAME = 8  # moves of their own in a game against Stockfish, and then they have had enough of it
+GAME = 8  # moves of their own in one visit in games against Stockfish, and then they have had enough of that
 ENOUGH = 2  # presses of the same button in the same place, and then it is one that leads round in a circle
 LOST = 2  # times that they look for something else after a dead end, before they give up
 PATIENCE = 1.5  # seconds of the clock on the wall after which a press that changed nothing has done nothing
 LONGEST = 20.0  # and as long for something that says it is on its way
+SLOW = 6.0  # a request that takes longer is one that stays open, and nobody waits for it
 MOVES = 8.0  # and for a move that has to come before it is their turn
 
 CLOCK = """(() => { const real = Date; let ahead = %d - real.now(); const now = () => real.now() + ahead;
   globalThis.Date = new Proxy(real, { construct: (of, given) => (given.length ? new of(...given) : new of(now())),
     apply: () => new real(now()).toString(), get: (of, key) => (key === 'now' ? now : Reflect.get(of, key)) });
-  globalThis.__later = (ms) => { ahead += ms; }; })()"""
+  let luck = 1;
+  Math.random = () => { luck = (luck * 48271) % 2147483647; return luck / 2147483647; };
+  globalThis.__later = (ms, draw) => { ahead += ms; luck = draw; }; })()"""
 
 
 class Visits:
@@ -63,7 +67,10 @@ class Visits:
         self.puzzles: dict[str, dict] = {}
         self.places: dict[str, tuple[dict, int]] = {}  # each position in which one of them asks for a move
         self.unknown: set[str] = set()
+        self.under_way: dict = {}  # requests of the page that have no answer yet, and since when
         self.pressed: Counter = Counter()  # in this visit: a button in one place of the app
+        self.last: tuple | None = None  # the one that was pressed last
+        self.played = 0  # and moves of their own in games
         self.tried: dict[str, set[str]] = defaultdict(set)  # and moves in one position
         self.began = time.time()
         self.page: Page | None = None
@@ -74,7 +81,8 @@ class Visits:
         """So much of the learner's own time goes by, for the page and for the server."""
         self.now += seconds * 1000
         self.spent += seconds
-        self.page.evaluate("(ms) => globalThis.__later?.(ms)", seconds * 1000)
+        luck = 1 + zlib.crc32(f"{self.who.seed}:{self.day}:{len(self.log)}".encode()) % 2_147_483_645
+        self.page.evaluate("([ms, luck]) => globalThis.__later?.(ms, luck)", [seconds * 1000, luck])
         self.page.context.set_extra_http_headers({"X-Learner-Now": str(int(self.now))})
 
     # ---------- what is on the page ----------
@@ -85,7 +93,8 @@ class Visits:
                 return self.page.evaluate(SCREEN)
             except PlaywrightError:  # it went to another address while it was read
                 self.page.wait_for_timeout(200)
-        return {"url": "", "fen": None, "told": "", "main": None, "buttons": [], "lines": [], "busy": False}
+        return {"url": "", "fen": None, "told": "", "main": None, "buttons": [], "lines": [], "busy": False,
+                "below": "w", "more": None}  # fmt: skip
 
     @staticmethod
     def _sign(screen: dict) -> tuple:
@@ -100,7 +109,8 @@ class Visits:
             sign = self._sign(screen)
             same = same + 1 if sign == last else 0
             last = sign
-            still = same >= 2 and not screen["busy"] and not ways.WAITS.search(screen["told"])
+            asked = [at for at in self.under_way.values() if time.time() - at < SLOW]
+            still = same >= 2 and not asked and not screen["busy"] and not ways.WAITS.search(screen["told"])
             if ways.comes(screen) and gone < MOVES:
                 still = False
             if still and (before is None or sign != self._sign(before) or gone > PATIENCE):
@@ -223,6 +233,10 @@ class Visits:
         self.page = self.page_of(self.now)
         self.page.on("pageerror", lambda error: self.trouble.append(f"day {day}: {error}"[:300]))
         self.page.on("response", lambda got: self._answered(got.status, got.url))
+        self.under_way.clear()
+        self.page.on("request", lambda one: self.under_way.update({one: time.time()}))
+        self.page.on("requestfinished", lambda one: self.under_way.pop(one, None))
+        self.page.on("requestfailed", lambda one: self.under_way.pop(one, None))
         self.page.goto(self.url, wait_until="load")
         self.page.wait_for_timeout(700)
         screen = self.settled()
@@ -232,6 +246,7 @@ class Visits:
         self.picture("opens")
         self.pressed.clear()
         self.tried.clear()
+        self.last, self.played = None, 0
         moves, lost = 0, 0
         for _ in range(AT_MOST):
             if self.spent > LONG:
@@ -239,14 +254,20 @@ class Visits:
             asked = self.asks(screen)
             if asked and (found := self.known_puzzle(screen["fen"])):
                 screen, moves = self.solve(screen, found[0]), 0
-            elif asked and moves < GAME and not (screen["main"] and moves == 0):  # a free board is there on most pages
+            elif asked and self.wants(screen, moves):
+                self.played += ways.is_free(screen["told"])
                 screen, moves = self.move(screen), moves + 1
             elif way := ways.on(screen, self.who.reads, lambda b: self.pressed[self._where(b, screen)] >= ENOUGH):  # noqa: B023
                 if ways.REPEATS.search(way["label"]):
                     self.picture("set-over")
-                self.pressed[self._where(way, screen)] += 1
+                self.last = self._where(way, screen)
+                self.pressed[self.last] += 1
                 screen, moves = self.press(way, screen), 0
+            elif screen["more"] and not self.pressed[self._where({"label": "down"}, screen)]:
+                self.pressed[self._where({"label": "down"}, screen)] += 1
+                screen = self.down(screen)
             else:
+                self.pressed[self.last] = ENOUGH  # nobody goes twice where it leads nowhere
                 self.note("dead end", screen)
                 self.picture("dead-end")
                 if lost == LOST:
@@ -255,6 +276,20 @@ class Visits:
         self.note("leave", screen)
         self.picture("leaves")
         self.page.close()
+
+    def wants(self, screen: dict, moves: int) -> bool:
+        """Whether they move a piece where one can be moved: not when they have had enough of playing, and not on the
+        free board that is there on most pages while something else is offered."""
+        had = self.played if ways.is_free(screen["told"]) else moves
+        return had < GAME and not (screen["main"] and moves == 0)
+
+    def down(self, screen: dict) -> dict:
+        """Nothing in sight leads on, so they look at what is further down."""
+        self.note("scroll", screen)
+        self.later(2)
+        self.page.mouse.move(screen["more"]["x"], screen["more"]["y"])
+        self.page.mouse.wheel(0, 400)
+        return self.settled(screen)
 
     @staticmethod
     def _where(button: dict, screen: dict) -> tuple:
@@ -265,7 +300,10 @@ class Visits:
         taken here, or that they took back."""
         tried = self.tried[_place(screen["fen"])]
         self.later(self.who.thinks / 2)
-        uci = self.learner.move(chess.Board(screen["fen"]), without=frozenset(tried))
+        board, left_out = chess.Board(screen["fen"]), set(tried)
+        if self.who.reads and (told := ways.told_to(screen["told"], board) - tried):
+            left_out |= {m.uci() for m in board.legal_moves} - told
+        uci = self.learner.move(board, without=frozenset(left_out))
         tried.add(uci)
         self.note("move", screen, uci=uci)
         after = self.play(uci, screen)

@@ -16,7 +16,8 @@
   const top = (square) => board?.querySelector(`[data-square=${square}]`)?.getBoundingClientRect().top;
   const frame = document.querySelector('[role=group][aria-label="The board"]');
   // The words between the buttons there: "Black to play and win", "Your move".
-  const told = frame ? clean([...frame.querySelectorAll('span')].filter((one) => !one.closest('button, [aria-hidden=true]') && one.children.length === 0 && inSight(one) && getComputedStyle(one).visibility === 'visible').map((one) => one.textContent).join(' ')) : '';
+  // A phone has them at the head of the talk.
+  const told = clean([...document.querySelectorAll('[role=group][aria-label="The board"] span, span.says span')].filter((one) => !one.closest('button, [aria-hidden=true]') && one.children.length === 0 && inSight(one) && getComputedStyle(one).visibility === 'visible').map((one) => one.textContent).join(' '));
   const enter = [...document.querySelectorAll('kbd')].find((one) => clean(one.textContent) === 'Enter' && one.closest('button') && inSight(one.closest('button')));
   const buttons = [...document.querySelectorAll('button, a[href], [role=button]')]
     .filter((one) => !one.disabled && !one.closest('[role=grid], [role=tablist], [inert], [role=menu]'))
@@ -26,7 +27,12 @@
       const lines = one.innerText.split('\n').map(clean).filter(Boolean);
       return [{ ...at, label: lines[0] ?? clean(one.getAttribute('aria-label')), whole: clean(lines.join('. ')), named: clean(one.getAttribute('aria-label')), pressed: one.getAttribute('aria-checked') ?? one.getAttribute('aria-pressed') }];
     });
-  const main = enter ? enter.closest('button') : null;
+  // A phone has no Enter: there it is the light button at the right end of the pill.
+  const light = [...(frame?.querySelectorAll('.main, .ink') ?? [])].find((one) => one.tagName === 'BUTTON' && !one.disabled && clean(one.innerText) !== 'Ask' && inSight(one));
+  const main = enter ? enter.closest('button') : (light ?? null);
+  // Where there is more to press below the edge of something that scrolls, such as the talk.
+  const scrolls = (one) => { for (let at = one.parentElement; at; at = at.parentElement) if (at.scrollHeight > at.clientHeight + 8 && /auto|scroll/.test(getComputedStyle(at).overflowY)) return at; return null; };
+  const under = [...document.querySelectorAll('button, a[href]')].find((one) => !one.disabled && one.innerText.trim() && !one.closest('[role=grid], [role=tablist], [inert], [role=menu]') && scrolls(one) && inSight(scrolls(one)) && one.getBoundingClientRect().top + one.getBoundingClientRect().height / 2 > scrolls(one).getBoundingClientRect().bottom);
   // Each line of text that is in sight, without the board, the frame and the sheet of moves.
   const lines = [];
   for (const one of document.querySelectorAll('h1, h2, h3, p, li, small, b')) {
@@ -43,6 +49,7 @@
     told,
     main: main ? { ...inSight(main), label: clean(main.innerText).replace(/ ?Enter$/, '') } : null,
     buttons,
+    more: under ? inSight(scrolls(under)) : null,
     lines: [...new Set(lines)],
   };
 }

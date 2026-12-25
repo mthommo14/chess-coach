@@ -61,7 +61,7 @@ It can tell:
 - whether a change did that on purpose or by accident, because both versions meet the same eight people with the same luck.
 
 It cannot tell:
-- whether anybody has fun. Nothing here smiles, gets bored or tells a friend. A change that is only for the fun of it moves no number, and this loop turns it down;
+- whether anybody has fun. Nothing here smiles, gets bored or tells a friend. A change that is only for the fun of it moves no number, and this loop turns it down. A blind panel, in which Claude as five different learners compares both versions, was planned for this and is not built;
 - whether a real player gets better. "Learned and kept" is a model of memory from the research, with guessed numbers in it. It is good for comparing two versions, and says nothing about a rating;
 - what somebody does who reads slowly, asks the coach, or presses something unexpected. The coach's model is never asked here;
 - the very first visit of somebody without any games. The newcomer here is the made-up player who told the app that they are new;
@@ -79,7 +79,7 @@ Idea 8 is about keeping it.
 - The coach's harness and the knowledge: other loops have them.
 - A changed table, except as a new step at the end of `migrations.py`. A player's history is never thrown away.
 - Anything that leaves the player's own data. What is kept about them is for them, and is not sent anywhere.
-- New words for the main things of the page without need. The learners know the light button with "Enter" on it, "Your move", "... to play", "Show me" and "Once more". They press any other button by its place, so a new one works, but a light button that is no longer marked is not seen.
+- New words for the main things of the page without need. The learners know the light button (the one that Enter presses, or the light one of a phone's pill), "Your move", "... to play", "Show me", "Once more" and "More of the talk". They press any other button by its place, so a new one works, but a light button that is no longer marked is not seen.
 
 ## First ideas
 

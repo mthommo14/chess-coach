@@ -10,7 +10,7 @@ from chess_coach.words import IDEAS
 from loops.learning.claims import Checked, Claims, turn_is_right
 from loops.learning.head import LATER, Trace, line_of
 
-PRESSES = {"press", "shown", "dead end"}
+PRESSES = {"press", "shown", "scroll", "dead end"}
 NEVER = 20  # presses that a visit counts for in which the board never asked for a move
 LONG = 720  # and seconds
 WITHIN = (1, 3, 7)  # days in which a slip should be back

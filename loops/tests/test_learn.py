@@ -122,6 +122,17 @@ def test_nothing_that_the_model_answers_is_pressed():
     assert ways.on(_screen("", None, "What was better?", "Three more like this", "Menu"), reads=True) is None
 
 
+@pytest.mark.parametrize(("told", "fen", "moves"), [
+    ("Your move. Move your pawn two squares ahead.", "k7/8/8/8/8/8/4P3/7K w - - 0 1", {"e2e4"}),
+    ("Take the black pawn with yours.", "k7/8/8/3p4/4P3/8/8/7K w - - 0 1", {"e4d5"}),
+    ("Move your king two squares towards the rook.", "4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1", {"e1g1"}),
+    ("Your move", START, set()),
+])  # fmt: skip
+def test_who_reads_does_what_a_lesson_tells_them(told, fen, moves):
+    assert ways.told_to(told, chess.Board(fen)) == moves
+    assert ways.is_free(told) == (not moves)
+
+
 # ---------- what is counted ----------
 
 

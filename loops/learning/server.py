@@ -5,8 +5,8 @@ X-Learner-Now (milliseconds since 1970). Whatever the app draws by lot depends o
 drawn there and on LEARNER_SEED, so that two checkouts give the same player the same puzzles as long as they ask for
 them in the same way.
 
-No model can be asked: what the app answers by itself works, such as the steps of a lesson, and for anything else the
-coach is not there. Without this the server would use Claude on the login of this computer.
+No model can be asked: what the app answers by itself works, such as the steps of a lesson, and any other question ends
+with an error. Without this the server would use Claude on the login of this computer, once when it starts already.
 """
 
 import datetime
@@ -53,13 +53,29 @@ def _token_hex(nbytes: int | None = None) -> str:
     return _luck().randbytes(nbytes or 32).hex()
 
 
-def _choice(of):
-    return _luck().choice(of)
+def _by_lot(how: str):
+    """`random.<how>` with the luck of its place."""
+    return lambda *given, **named: getattr(_luck(), how)(*given, **named)
 
 
 class _Nobody(claude_agent_sdk.ClaudeSDKClient):
+    """Says that it is there, which the server asks once, and has no answer to anything else."""
+
     async def connect(self, *_, **__) -> None:
-        raise claude_agent_sdk.CLIConnectionError("There is no coach in this measure.")
+        self._asked = ""
+
+    async def query(self, prompt, *_, **__) -> None:
+        self._asked = str(prompt)
+
+    async def receive_response(self):
+        there = self._asked.endswith("the single word: ready")
+        yield claude_agent_sdk.ResultMessage(
+            subtype="success" if there else "error_during_execution", duration_ms=1, duration_api_ms=1,
+            is_error=not there, num_turns=1, session_id="nobody",
+        )  # fmt: skip
+
+    async def disconnect(self) -> None:
+        pass
 
 
 def app():
@@ -79,7 +95,8 @@ def app():
 if __name__ == "__main__":
     time.time = lambda: _now() + _ahead
     datetime.datetime = _Datetime
-    secrets.token_hex, secrets.choice = _token_hex, _choice
+    secrets.token_hex, secrets.choice = _token_hex, _by_lot("choice")
+    for how in ("random", "gauss", "choice", "choices", "sample", "shuffle", "randint", "uniform"):
+        setattr(random, how, _by_lot(how))
     claude_agent_sdk.ClaudeSDKClient = _Nobody
-    random.seed(_seed)
     uvicorn.run(app(), host="127.0.0.1", port=int(sys.argv[1]), log_level="warning")
