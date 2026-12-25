@@ -31,8 +31,8 @@ function fake() {
 }
 
 const sheet = (x: number, w = 300) => ({ x, y: 40, w, h: 600 });
-/** As React lays it. */
-const lay = (mover: Mover, place: Place, how: How = 'travel') => mover.lay(place, how, true);
+/** As React lays it on the table, where a board is as wide as it was drawn. */
+const lay = (mover: Mover, place: Place, how: How = 'travel') => mover.lay(place, how, place.w);
 
 test('it has its place at once when it is first there, and goes to the next one from where it is seen', () => {
   const { node, went, style } = fake();
@@ -59,7 +59,7 @@ test('a board comes forward from where it hung, and is sent back from wherever i
   expect(went[0]).toMatchObject({ from: 'translate(40px, 6px) scale(0.17)', to: 'translate(200px, 40px) scale(1)', ms: 320 });
   went[0]!.progress = 0.5;
   expect(mover.seen()).toMatchObject({ x: 120, y: 23, w: 468 });
-  mover.lay({ x: 60, y: 80, w: 320, h: 328 }, 'travel', false);
+  mover.lay({ x: 60, y: 80, w: 320, h: 328 }, 'travel', null);
   expect(went[1]!.from).toBe('translate(120px, 23px) scale(0.585)');
   expect(went[1]!.to).toBe('translate(60px, 80px) scale(0.4)');
 });
@@ -139,12 +139,12 @@ test('while a hand moves its place it goes along, and what is left of an earlier
   const { node, went, style } = fake();
   const mover = makeMover(node, false);
   lay(mover, sheet(20));
-  mover.lay(sheet(30), 'along', false);
+  mover.lay(sheet(30), 'along', null);
   expect(style.transform).toBe('translate(30px, 40px) scale(1)');
   expect(went).toHaveLength(0);
-  mover.lay(sheet(430), 'travel', false);
+  mover.lay(sheet(430), 'travel', null);
   went[0]!.currentTime = 90;
-  mover.lay(sheet(440), 'along', false);
+  mover.lay(sheet(440), 'along', null);
   // As far from its place as before, and at the same moment of its way.
   expect(went).toHaveLength(2);
   expect(went[1]).toMatchObject({ from: 'translate(40px, 40px) scale(1)', to: 'translate(440px, 40px) scale(1)', ms: 280, currentTime: 90 });
@@ -166,7 +166,7 @@ test('a board is only drawn larger or smaller by a hand, and drawn anew by React
   const mover = makeMover(node, true);
   lay(mover, board(800));
   expect(style).toMatchObject({ width: '', transform: 'translate(100px, 40px) scale(1)' });
-  mover.lay(board(400), 'along', false);
+  mover.lay(board(400), 'along', null);
   expect(style.transform).toBe('translate(100px, 40px) scale(0.5)');
   // The hand lets go, and React has drawn it for the size that it has by now: it is seen as large as before.
   lay(mover, board(400));
@@ -174,6 +174,19 @@ test('a board is only drawn larger or smaller by a hand, and drawn anew by React
   expect(went).toHaveLength(0);
   lay(mover, board(800));
   expect(went[0]).toMatchObject({ from: 'translate(100px, 40px) scale(0.5)', to: 'translate(100px, 40px) scale(1)' });
+});
+
+test('a board that is drawn for another size on its way is seen as large as before, and is as large as its place in the end', () => {
+  const { node, went, style } = fake();
+  const mover = makeMover(node, true);
+  lay(mover, { x: 66, y: 70, w: 536, h: 554 });
+  // One step back from a page: drawn as on the table, and seen among all the boards.
+  mover.lay({ x: 40, y: 84, w: 360, h: 378 }, 'travel', 760);
+  expect(went[0]).toMatchObject({ from: `translate(66px, 70px) scale(${(536 / 360) * (360 / 760)})`, to: `translate(40px, 84px) scale(${360 / 760})` });
+  expect(style.transform).toBe(`translate(40px, 84px) scale(${360 / 760})`);
+  // Drawn once more for the same size, it goes on.
+  mover.lay({ x: 40, y: 84, w: 360, h: 378 }, 'travel', 760);
+  expect(went).toHaveLength(1);
 });
 
 test('what goes over the edge says so, and goes faster', () => {
@@ -193,7 +206,7 @@ test('in the hand it stays with the hand, whatever becomes of its place, and is 
   lay(mover, sheet(20));
   mover.hold(300, 90);
   expect(style.transform).toBe('translate(300px, 90px) scale(1)');
-  mover.lay(sheet(1000, 340), 'travel', false);
+  mover.lay(sheet(1000, 340), 'travel', null);
   expect(style).toMatchObject({ width: '340px', transform: 'translate(300px, 90px) scale(1)' });
   expect(went).toHaveLength(0);
   mover.drop(220, 'ease');

@@ -3,7 +3,7 @@ import type { ReviewMoment, ReviewMove } from '@/api/types';
 import { AGAIN, doingWords, foundIn, isYours, laterWords, noGamesItem, PLAY_FIRST, PUZZLES_MEANWHILE, READING, readingItem, readItem, stoppedItem, suits, turningPoint } from './told';
 
 /** A game of which only the player's chances after each move matter here. */
-const move = (ply: number, win: number) => ({ ply, win, stop: true }) as unknown as ReviewMove;
+const move = (ply: number, win: number, from = 0) => ({ ply, win, stop: true, fen_before: `8/8/8/8/8/8/8/8 ${ply % 2 === 1 ? 'w' : 'b'} - - 0 ${from + Math.ceil(ply / 2)}` }) as unknown as ReviewMove;
 const review = (wins: readonly number[], moments: readonly number[]) => ({ id: 'g1', opponent: 'example_friend', moments: moments.map((ply) => ({ ply }) as ReviewMoment), moves: wins.map((win, index) => move(index + 1, win)) });
 
 const textOf = (item: ReturnType<typeof readItem>) => item.parts.map((part) => (part.kind === 'text' ? part.text : part.kind === 'tool' ? `[${part.label}]` : '')).join(' ');
@@ -65,6 +65,11 @@ describe('what the newest game turned on', () => {
     const { item, choices } = foundIn(review([52, 50, 48, 20, 22, 60], [4, 6]));
     expect(textOf(item)).toBe('I have looked at your last game, against example_friend. It turned on move 3. Shall we look?');
     expect(choices.options[0]!.begins).toEqual({ kind: 'game', id: 'g1', ply: 6 });
+  });
+
+  it('counts from where a game from a set-up position began', () => {
+    const game = review([52, 10], [2]);
+    expect(textOf(foundIn({ ...game, moves: [move(1, 52, 33), move(2, 10, 33)] }).item)).toContain('It turned on move 34.');
   });
 
   it('says so when nothing decided it', () => {

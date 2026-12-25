@@ -9,7 +9,7 @@ import { offersOf, questionsAbout, startOffers } from './offers';
 import type { Known } from './told';
 
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 0 };
-const move = (ply: number, set: Partial<ReviewMove> = {}) => ({ ply, san: 'e4', label: 'Best', mark: null, by: 'you', stop: false, puzzles: [], ...set }) as unknown as ReviewMove;
+const move = (ply: number, set: Partial<ReviewMove> = {}) => ({ ply, san: 'e4', fen_before: LINE.moves[ply - 2]?.fen ?? START_FEN, label: 'Best', mark: null, by: 'you', stop: false, puzzles: [], ...set }) as unknown as ReviewMove;
 const review = {
   analysed: true,
   moments: [{ ply: 2 }, { ply: 3 }],
@@ -79,6 +79,18 @@ test('the coach is asked about the move by its name', () => {
   expect(why(2)).toMatchObject({ label: 'Why is it bad?', message: 'Why is 1...e4 bad?' });
   const good = { ...KNOWN, review: { ...review, moves: review.moves.map((one) => ({ ...one, label: 'Best' })) } as GameReview };
   expect(why(3, good)).toMatchObject({ label: 'Why is it good?', message: 'Why is 2.e4 good?' });
+});
+
+test('in a game from a set-up position the move has the number and the side it had there', () => {
+  const ending = lineFrom('6k1/6pp/8/8/8/8/5PPP/3R2K1 b - - 0 34', [{ uci: 'g8f7' }, { uci: 'd1d7' }], 'me');
+  const moves = [move(1, { san: 'Kf7', label: 'Blunder', fen_before: ending.start }), move(2, { san: 'Rd7+', by: 'opponent', fen_before: ending.moves[0]!.fen })];
+  const known = { ...KNOWN, review: { ...review, start_fen: ending.start, moments: [{ ply: 1 }, { ply: 2 }], moves } as unknown as GameReview };
+  const asks = (cursor: number) => {
+    const board = at(cursor, { line: { ...ending, cursor } });
+    return offersOf(board, known, inThread(board))!.options.map(({ message }) => message);
+  };
+  expect(asks(1)).toContain('Why is 34...Kf7 bad?');
+  expect(asks(2)).toContain('Why is 35.Rd7+ good?');
 });
 
 test('a question that was asked is not offered again', () => {

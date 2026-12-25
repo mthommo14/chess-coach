@@ -93,16 +93,23 @@ def _run_start(rows: list[dict], i: int) -> int:
 
 
 def comment(
-    rows: list[dict], i: int, book: str | None = None, ending: str | None = None, *, others: bool = False
+    rows: list[dict],
+    i: int,
+    book: str | None = None,
+    ending: str | None = None,
+    *,
+    others: bool = False,
+    set_up: bool = False,
 ) -> dict:
     """`mark`, `comment`, and the lines to play out: `best_line` from before the move, `reply_line` from after it.
-    A game of `others` is told of White and Black, and no move of it is the player's.
+    A game of `others` is told of White and Black, and no move of it is the player's. One that is `set_up` began from
+    another position than the usual one.
 
     Whether a move is brilliant takes a search (`brilliant.judge`), so the row says so: its `brilliant` is what
     `brilliant.describe` gives, and `missed_brilliant` the same for Stockfish's choice."""
     row, nxt = rows[i], rows[i + 1] if i + 1 < len(rows) else None
     mine = row["mine"]
-    move = _Move(rows, i, others)
+    move = _Move(rows, i, others, set_up)
     brilliant = None if book else row.get("brilliant")
     text, mate = _text(move, book, brilliant)
     if nxt is None and ending and not move.after.is_game_over():
@@ -131,8 +138,9 @@ def comment(
 class _Move:
     """One move with the lines around it, and what each of them wins."""
 
-    def __init__(self, rows: list[dict], i: int, others: bool = False):
+    def __init__(self, rows: list[dict], i: int, others: bool = False, set_up: bool = False):
         row = rows[i]
+        self.set_up = set_up
         nxt = rows[i + 1] if i + 1 < len(rows) else None
         self.row = row
         self.prev = rows[i - 1] if i else None
@@ -172,6 +180,11 @@ class _Move:
         for uci in line[:ply]:
             end.push_uci(uci)
         return exchange.haul(self.before_run if whole_trade else self.board, end, color)
+
+    def develops(self, move: chess.Move) -> bool:
+        """Whether `move`, played here, brings out a piece in the opening."""
+        part = events.phase(self.row["move_no"], self.row["non_pawn"], self.set_up)
+        return part == "opening" and _develops(self.board, move)
 
     def took_on(self) -> chess.Square | None:
         """The square the other side has just captured on."""
@@ -228,7 +241,7 @@ def _text(m: _Move, book: str | None, brilliant: dict | None) -> tuple[str, str 
         return "The game is already lost here.", None
     if win >= 95:
         return "Completely winning.", None
-    if events.phase(row["move_no"], row["non_pawn"]) == "opening" and _develops(board, m.move):
+    if m.develops(m.move):
         return f"Develops the {PIECES[board.piece_type_at(m.move.from_square)]}.", None
     if row["cls"] == "Good":
         return f"Fine, though Stockfish prefers {words.numbered(board.fen(), [row['best_uci']])}.", None
@@ -376,7 +389,7 @@ def _bad(m: _Move) -> str:
         verb, rest = idea.split(" ", 1)
         return f"There was a move that {PAST[verb]} {rest}. {change}"
     traits = events.move_traits(board, best)
-    if events.phase(row["move_no"], row["non_pawn"]) == "opening" and _develops(board, best):
+    if m.develops(best):
         return f"There was a piece still to develop. {change}"
     kind = "a check" if traits["check"] else "a capture" if traits["capture"] else "a quiet move"
     return f"There was {kind} that was better. {change}"
@@ -580,7 +593,7 @@ PLAIN = ("The right answer to", "Keeps the ", "Completely winning", "The best th
          "Takes back.", "The only legal move")  # fmt: skip
 
 
-def best_comment(rows: list[dict], i: int, *, others: bool = False) -> str | None:
+def best_comment(rows: list[dict], i: int, *, others: bool = False, set_up: bool = False) -> str | None:
     """What Stockfish's choice would have done, when it was not played and there is something to say about it."""
     row = rows[i]
     if row["uci"] == row["best_uci"] or not row["best_uci"] or row["san"].endswith("#"):
@@ -593,12 +606,12 @@ def best_comment(rows: list[dict], i: int, *, others: bool = False) -> str | Non
     board.push(best)
     rest = [chess.Move.from_uci(u) for u in events.line_ucis(row["fen_before"], row["best_line"])[1:]]
     reply = {"fen_before": board.fen(), "best_line": board.variation_san(rest) if rest else None, "san": ""}
-    said = comment([*rows[:i], tried, reply], i, others=others)["comment"]
+    said = comment([*rows[:i], tried, reply], i, others=others, set_up=set_up)["comment"]
     if tried["brilliant"]:
         return f"A brilliant move: {said[0].lower()}{said[1:]}"
     if said.endswith(NOTHING_BETTER):  # what a piece was given for does not show in the move
         return None
-    here = _Move(rows, i, others)
+    here = _Move(rows, i, others, set_up)
     won = here.missed.last + min(here.run, 0) if here.missed.ply else 0
     if won >= 1 and here.cp_before < MATE_FROM and not said.startswith("Forks"):
         # The same count, in the same words, as the sentence that says the player missed it.
@@ -627,13 +640,14 @@ def book_names(ucis: list[str]) -> list[str | None]:
 def comments(rows: list[dict], ending: str | None = None, *, others: bool = False) -> list[dict]:
     """For a whole game, in order. `ending` says how it ended when the last move does not show it.
 
-    A game that did not start from the usual position has no book."""
-    usual = bool(rows) and rows[0]["ply"] == 1 and not events.is_set_up(rows)
-    names = book_names([r["uci"] for r in rows]) if usual else [None] * len(rows)
-    out = [comment(rows, i, names[i] if r["cls"] not in BAD else None, ending, others=others)
+    A game that did not start from the usual position has no book and no opening."""
+    whole = bool(rows) and rows[0]["ply"] == 1
+    set_up = whole and events.is_set_up(rows)
+    names = book_names([r["uci"] for r in rows]) if whole and not set_up else [None] * len(rows)
+    out = [comment(rows, i, names[i] if r["cls"] not in BAD else None, ending, others=others, set_up=set_up)
            for i, r in enumerate(rows)]  # fmt: skip
     for i, o in enumerate(out):
-        o["best_comment"] = best_comment(rows, i, others=others)
+        o["best_comment"] = best_comment(rows, i, others=others, set_up=set_up)
     # The answer to a mistake is where the mistake shows, so a review that stops at one stops at the other. Not when all
     # it does is to take what has just moved: anybody plays that.
     for i in range(1, len(rows)):

@@ -26,7 +26,7 @@ export function Grip({ of: name, size, flat }: { readonly of: SheetName; /** How
         // Pulled too narrow it goes, and comes back with a hand that turns round.
         now = next.gone ? withSheet(next.moved, name, false) : next.moved;
         const draft = table.draft(now);
-        // Where a list that is pulled wide leaves no room for both sheets beside the board, one goes over the other.
+        // Where two boards become so small that there is room under them, the scoresheet goes there from over the talk.
         table.lay(draft, draft.stacked === stacked && next.gone === gone ? 'along' : 'travel');
         [stacked, gone] = [draft.stacked, next.gone];
         document.documentElement.dataset.pulls = gone ? 'gone' : 'edge';

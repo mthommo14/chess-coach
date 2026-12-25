@@ -1,10 +1,12 @@
 // What is said once every puzzle of a set was on the board. Pure.
 import type { PuzzleSession } from '@/features/puzzle/session';
+import { formatDay } from '@/lib/time';
 
 import { countWord } from '../format';
 
 const DAY_MS = 86_400_000;
-const dayOf = (ms: number) => new Date(ms).setHours(0, 0, 0, 0);
+/** The day it is for the player at a time, as the midnight in UTC that it begins with. */
+const dayOf = (ms: number) => Date.parse(formatDay(new Date(ms).toISOString()));
 
 /** "come back on Friday". A puzzle that was finished before that was noted comes back another day. */
 function backWords(one: boolean, last: number, afterDays: number | null, now: number): string {
@@ -13,7 +15,7 @@ function backWords(one: boolean, last: number, afterDays: number | null, now: nu
   const due = last + afterDays * DAY_MS;
   const days = Math.round((dayOf(due) - dayOf(now)) / DAY_MS);
   if (days <= 0) return `${one ? 'is' : 'are'} ready to be tried again`;
-  return days === 1 ? `${comes} tomorrow` : `${comes} on ${new Date(due).toLocaleDateString('en', { weekday: 'long' })}`;
+  return days === 1 ? `${comes} tomorrow` : `${comes} on ${new Date(dayOf(due)).toLocaleDateString('en', { weekday: 'long', timeZone: 'UTC' })}`;
 }
 
 /** "7 of 10 the first time. The three that got away come back on Friday." Null while the set goes on. */

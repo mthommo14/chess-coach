@@ -47,16 +47,25 @@ export function noteThing(note: NoteSummary, does: 'teach' | 'read', detail: str
   };
 }
 
+/** What a thing puts on the board, and the thing as it was then. */
+interface Laid extends Sight {
+  readonly thing: Thing;
+}
+const laidBy = (thing: Thing): Laid | null => thing.sight && { ...thing.sight, thing };
+
 /** `next` is what the page begins with, and lies on the board first. Null when there is nothing, and undefined until that is known. */
 export function useThings(view: LibraryView, things: readonly Thing[], next: Thing | null | undefined) {
-  const { shown, point } = useSight(view, next && next.sight);
-  const on = things.find(({ id }) => id === (shown ?? next?.id));
+  const { laid, shown, point } = useSight(view, next && laidBy(next), things.map(laidBy));
+  const now = things.find(({ id }) => id === (shown ?? next?.id));
+  // What the button opens is what the board shows, also when the row has something else by now, or is gone.
+  const on = laid && !(now && now.sight?.of === laid.of) ? laid.thing : now;
   return {
     shown,
     /** Rows, entries or boards for some of them: each knows whether it is on the board, and what a press does. */
     choices: <T extends Thing>(some: readonly T[]) => some.map((thing) => ({ ...thing, current: shown === thing.id, ...(thing.open ? { onClick: thing.open } : { onClick: thing.act.run, opens: thing.act.opens }) })),
     see: (id: string) => {
-      const sight = things.find((thing) => thing.id === id)?.sight;
+      const thing = things.find((one) => one.id === id);
+      const sight = thing && laidBy(thing);
       if (sight) void point(sight);
     },
     /** For `begin` of the page, which a phone shows. */

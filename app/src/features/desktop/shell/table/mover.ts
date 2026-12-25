@@ -19,10 +19,10 @@ export type How = 'travel' | 'now' | 'along';
 
 export interface Mover {
   /**
-   * Its place is this from now on. `fresh` is when React has just drawn it for this very size; in a hand's draft of the table
-   * a board is only drawn larger or smaller.
+   * Its place is this from now on. `size` is how wide React has just drawn the boards, which one step back is not how wide
+   * they are seen. It is null in a hand's draft of the table, where a board is only drawn larger or smaller.
    */
-  readonly lay: (place: Place, how: How, fresh: boolean) => void;
+  readonly lay: (place: Place, how: How, size: number | null) => void;
   /** Where it is seen now, which is not its place while it is on its way. */
   readonly seen: () => Rect | null;
   /** Somebody has it in the hand, with its corner here in the window. It stays there, whatever becomes of its place. */
@@ -57,7 +57,7 @@ function doneOf({ animation, ms, ease, begun }: Going): number {
 /** `scales` is for a board, and `middle` for what stands in the middle of its place. */
 export function makeMover(node: Node, scales: boolean, middle = false): Mover {
   let place: Place | null = null;
-  /** The width that it was last drawn for. */
+  /** The width that it was last drawn for, if it is a board. */
   let drawnFor = 0;
   let going: Going | null = null;
   let hand: { readonly x: number; readonly y: number } | null = null;
@@ -95,8 +95,8 @@ export function makeMover(node: Node, scales: boolean, middle = false): Mover {
   };
 
   return {
-    lay(to, how, fresh) {
-      if (place && isSame(place, to) && place.away === to.away && (!fresh || !scales || drawnFor === to.w)) {
+    lay(to, how, size) {
+      if (place && isSame(place, to) && place.away === to.away && (size === null || !scales || drawnFor === size)) {
         if (how === 'now') stop();
         return;
       }
@@ -108,7 +108,7 @@ export function makeMover(node: Node, scales: boolean, middle = false): Mover {
       if (!scales && place?.w !== to.w) node.style.width = `${to.w}px`;
       if (!scales && place?.h !== to.h) node.style.height = `${to.h}px`;
       place = to;
-      if (fresh || drawnFor === 0) drawnFor = to.w;
+      if (size !== null) drawnFor = size;
       // The style sheet hides it, but not before it is over the edge.
       node.toggleAttribute('data-away', to.away === true);
       settle(to);

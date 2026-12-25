@@ -1,4 +1,4 @@
-import { formatDate, formatDateTime, formatElapsed, formatTime, setTimeZone, timeZone, timeZoneLabel } from './time';
+import { formatDate, formatDateTime, formatDay, formatElapsed, formatTime, setTimeZone, timeZone, timeZoneLabel } from './time';
 
 afterEach(() => setTimeZone('Australia/Perth'));
 
@@ -11,6 +11,7 @@ describe('Perth time', () => {
   it('rolls over to the next Perth day', () => {
     expect(formatDateTime('2026-11-12T18:41:00Z')).toBe('13 Nov 2026, 2:41 am');
     expect(formatDate('2026-12-31T16:00:00Z')).toBe('1 Jan 2027');
+    expect(formatDay('2026-12-31T16:00:00Z')).toBe('2027-01-01');
   });
 
   it('shows noon and midnight as 12', () => {
@@ -41,5 +42,6 @@ describe("another player's time zone", () => {
     setTimeZone('Mars/Olympus');
     expect(timeZone()).toBe('Europe/London');
     expect(formatDateTime('soon')).toBe('');
+    expect(formatDay('soon')).toBe('');
   });
 });

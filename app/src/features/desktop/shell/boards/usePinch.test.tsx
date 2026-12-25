@@ -1,4 +1,4 @@
-import { doing, draw, type Drawn } from '../../../../../dev/fake-page';
+import { doing, draw, press, type Drawn } from '../../../../../dev/fake-page';
 
 import { back } from './back';
 import { usePinch } from './usePinch';
@@ -66,6 +66,23 @@ describe('two fingers on the table', () => {
     expect(did).toEqual(['let go', 'let go']);
   });
 
+  it('leave everything where it was after Escape, and when the browser takes them away', () => {
+    const stage = on('.stage');
+    touch('touchstart', stage, 0, 200);
+    touch('touchmove', stage, 0, 100);
+    // It is no step out of anything else, and the page goes on keeping the fingers from the browser.
+    expect(press('Escape')).toBe(false);
+    expect(touch('touchmove', stage, 0, 80)).toBe(true);
+    touch('touchend', stage, 0);
+    expect(press('Escape')).toBe(true);
+    touch('touchstart', stage, 0, 200);
+    touch('touchmove', stage, 0, 100);
+    touch('touchcancel', stage);
+    expect(did).toEqual([]);
+    pinch(stage, 200, 100);
+    expect(did).toEqual(['let go', 'step back']);
+  });
+
   it('are the browser’s on a sheet, where they make the page larger', () => {
     expect(pinch(on('section'), 200, 100)).toBe(false);
     expect(did).toEqual([]);
@@ -82,6 +99,16 @@ describe('two fingers on the table', () => {
     touch('touchmove', spot, 0, 160);
     touch('touchend', spot);
     expect(did).toEqual(['open a']);
+  });
+
+  it('open nothing any more after Escape', () => {
+    jest.spyOn(back, 'now').mockReturnValue({ turn: 1, board: { x: 0, y: 0, w: 1, h: 1 }, beside: null, down: 0 });
+    document.elementFromPoint = () => on('[data-spot]');
+    touch('touchstart', on('[data-spot]'), 0, 100);
+    press('Escape');
+    touch('touchmove', on('[data-spot]'), 0, 160);
+    touch('touchend', on('[data-spot]'));
+    expect(did).toEqual([]);
   });
 
   it('go back to the table where no board is between them', () => {

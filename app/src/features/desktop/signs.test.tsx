@@ -46,9 +46,31 @@ test('a failure as well', async () => {
   expect(page.box.textContent).toBe('Something went wrong while loading this.');
 });
 
+const ms = (time: string) => parseFloat(time) * (time.endsWith('ms') ? 1 : 1000);
+
+/** How the shape comes in, by the style that it has on a page with its sheets: what it waits before, and what it takes then. */
+function comesIn(motion: 'usual' | 'less') {
+  const styles = ['base.css', 'parts.css'].map((name) => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = readFileSync(join(__dirname, 'styles', name), 'utf8');
+    return style;
+  });
+  const rules = styles.flatMap(({ sheet }) => [...sheet!.cssRules]);
+  // jsdom knows of no wish for less motion, and takes only what is said for a screen.
+  const wishes = rules.flatMap((rule) => ('media' in rule ? [rule.media as MediaList] : [])).filter(({ mediaText }) => mediaText.includes('prefers-reduced-motion'));
+  if (motion === 'less') for (const wish of wishes) wish.appendMedium('screen');
+  page = draw(<div className="cc"><Skeleton label="Loading" /></div>);
+  const { animation, animationDelay, animationDuration } = getComputedStyle(page.box.querySelector('.skeleton')!);
+  const [takes, waits] = animation.match(/[\d.]+m?s/g)!;
+  const steps = rules.find((rule) => 'name' in rule && rule.name === animation.split(' ')[0]) as CSSKeyframesRule;
+  for (const style of styles) style.remove();
+  // Until then it is as in the first step, which is not to be seen.
+  expect([animation.split(' ').at(-1), (steps.cssRules[0] as CSSKeyframeRule).style.opacity]).toEqual(['backwards', '0']);
+  return { waits: ms(animationDelay || waits!), takes: ms(animationDuration || takes!) };
+}
+
 test('the shape is not seen at first and comes in slowly, and with less motion it is there at once but later', () => {
-  const css = readFileSync(join(__dirname, 'styles/parts.css'), 'utf8');
-  expect(css).toMatch(/\n\.skeleton \{[^}]*animation: late 500ms 200ms ease-in backwards;/);
-  // Less motion makes every animation 1 ms long. The delay before it stays.
-  expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.skeleton \{\s*animation-delay: 500ms;/);
+  expect(comesIn('usual')).toEqual({ waits: 200, takes: 500 });
+  page.end();
+  expect(comesIn('less')).toEqual({ waits: 500, takes: 1 });
 });

@@ -70,6 +70,7 @@ function All() {
   const opened = use(Opened);
   useLayoutEffect(() => {
     if (!opened) return;
+    pointed.current = firstId;
     if (first) lookAt([boardFor(first)]);
     else if (known) lookAway();
     // The game itself changes with every look at the list, and the board follows it by itself.

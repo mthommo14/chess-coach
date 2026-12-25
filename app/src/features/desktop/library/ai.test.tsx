@@ -1,12 +1,18 @@
 /** What the page of AI games is made of, in a document: the game that goes on, who plays whom, and who leads. */
 import { doing, draw, type Drawn } from '../../../../dev/fake-page';
 
-import type { AiGame, AiPlayers } from '@/api/types';
+import { act } from 'react';
 
+import type { AiGame, AiGameRow, AiPlayers } from '@/api/types';
+
+import { visit } from '../drive/actions';
+import { provide } from '../resource';
+import { workspace } from '../store/workspace';
 import { Live, type Judged } from './ai/Live';
 import { Standings } from './ai/Standings';
 import { Start } from './ai/Start';
 import { standingsOf } from './ai/words';
+import { AiGames } from './AiGames';
 
 const side = (id: string, name: string) => ({ id, name, accuracy: 90, labels: {}, refused: 0 });
 const [OPUS, FISH] = [side('claude-a', 'Opus 5.6'), side('stockfish-3', 'Stockfish, step 3')];
@@ -99,4 +105,31 @@ test('those with as many points share their place', () => {
   drawn = draw(<Standings standings={standingsOf([{ white: OPUS, black: FISH, result: '1/2-1/2' }])} />);
   expect([...drawn.box.querySelectorAll('tbody td:first-child')].map((cell) => cell.textContent)).toEqual(['1', '1']);
   expect([...drawn.box.querySelectorAll('tbody td:last-child')].map((cell) => cell.textContent)).toEqual(['½', '½']);
+});
+
+test('a game that was on the board comes back to it when it is pointed at again, after a new game has taken its place', async () => {
+  globalThis.fetch = () => new Promise(() => undefined);
+  const row = (id: string, status: AiGameRow['status']) => ({ id, white: OPUS, black: FISH, status, result: status === 'done' ? '1-0' : null, started_at: '2026-12-23T10:00:00Z', plies: 0, board: null, graph: null, turning_move: null, reviewed: 0, start_fen: START, thinking: null }) as unknown as AiGameRow;
+  const list = (...games: readonly AiGameRow[]) => {
+    for (const game of games) provide(`ai-game:${game.id}`, { ...game, moves: [] });
+    provide('ai-games', { games, running: null });
+  };
+  const onBoard = () => workspace.get().look?.boards.at(-1)?.subject;
+  const point = (at: number) =>
+    act(async () => {
+      drawn.box.querySelectorAll<HTMLElement>('[aria-label="Finished"] button')[at]!.focus();
+      jest.advanceTimersByTime(100);
+    });
+  const [first, second] = [row('a1', 'done'), row('a2', 'done')];
+  list(first, second);
+  provide('ai-players', { can_start: false, why_not: 'Claude is not here.', efforts: [], players: [], defaults: { white: OPUS.id, black: FISH.id, effort: 'medium' } });
+  doing(() => visit('ai'));
+  await act(async () => void (drawn = draw(<AiGames />)));
+  await point(1);
+  expect(onBoard()).toMatchObject({ id: 'a2' });
+  await act(async () => list(row('a3', 'paused'), first, second));
+  expect(onBoard()).toMatchObject({ id: 'a3' });
+  await point(1);
+  expect(onBoard()).toMatchObject({ id: 'a2' });
+  workspace.keepNow();
 });

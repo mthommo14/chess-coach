@@ -62,7 +62,7 @@ test('the filter says what it is set to', () => {
 });
 
 describe('the sentence over the table', () => {
-  const said = (set: Partial<Asked>, total: number, seen: number | null = 45) => countWords({ ...EVERY, ...set }, total, seen, '');
+  const said = (set: Partial<Asked>, total: number, seen: number | null = 45) => countWords({ ...EVERY, ...set }, total, seen, 'either');
 
   test('says how many there are, and how many were looked at', () => {
     expect(said({}, 3665)).toBe('3,665 games, and I have looked at 45 of them.');
@@ -72,6 +72,8 @@ describe('the sentence over the table', () => {
     expect(said({}, 1, 0)).toBe('One game, and I have not looked at it yet.');
     expect(said({}, 1, 1)).toBe('One game, and I have looked at it.');
     expect(said({}, 12, null)).toBe('12 games.');
+    // Somebody who has only games of others can ask for their own.
+    expect(said({}, 0, 0)).toBe('No games of your own yet.');
   });
 
   test('says which of them, when it is not all', () => {
@@ -83,17 +85,45 @@ describe('the sentence over the table', () => {
     expect(said({ outcome: 'drew' }, 0)).toBe('No games that you drew.');
   });
 
-  test('does not call a game the player had against Stockfish one of others', () => {
+  describe('of those that count for nothing', () => {
     const stockfish = { opponent: 'Stockfish, step 1', players: null };
     const morphy = { opponent: '', players: 'Morphy against Duke Karl' };
     const others = (games: Parameters<typeof whichOthers>[0], total = games.length, set: Partial<Asked> = {}) => countWords({ ...EVERY, kind: 'others', ...set }, total, null, whichOthers(games, total));
-    expect(others([stockfish])).toBe('1 game against Stockfish.');
-    expect(others([morphy, morphy])).toBe('2 games of others.');
-    expect(others([stockfish, morphy])).toBe('2 games against Stockfish and of others.');
-    // More of them than were read.
-    expect(others([stockfish], 80)).toBe('80 games against Stockfish and of others.');
-    expect(others([stockfish], 1, { outcome: 'won' })).toBe('1 game you won against Stockfish.');
-    expect(others([])).toBe('No games against Stockfish or of others.');
+
+    test('does not call a game the player had against Stockfish one of others', () => {
+      expect(others([stockfish])).toBe('1 game against Stockfish.');
+      expect(others([morphy, morphy])).toBe('2 games of others.');
+      expect(others([stockfish, morphy])).toBe('2 games against Stockfish and of others.');
+      expect(others([stockfish], 1, { outcome: 'won' })).toBe('1 game you won against Stockfish.');
+      expect(others([])).toBe('No games against Stockfish or of others.');
+    });
+
+    test('does not say what those are that were not read', () => {
+      expect(others([stockfish], 80)).toBe('80 games against Stockfish or of others.');
+      expect(others([stockfish, morphy], 80)).toBe('80 games against Stockfish and of others.');
+      expect(others([stockfish], 80, { outcome: 'won' })).toBe('80 games against Stockfish or of others that our side won.');
+    });
+
+    test('never tells the player that they won, lost or drew a game of others', () => {
+      expect(others([morphy], 1, { outcome: 'won' })).toBe('1 game of others that our side won.');
+      expect(others([stockfish, morphy], 2, { outcome: 'lost' })).toBe('2 games against Stockfish and of others that our side lost.');
+      expect(others([morphy], 1, { outcome: 'drew' })).toBe('1 game of others that ended in a draw.');
+      const sets = [{}, { seen: true }, { words: 'morphy' }, { seen: true, words: 'morphy' }];
+      for (const outcome of ['won', 'lost', 'drew'] as const) {
+        for (const games of [[], [morphy], [morphy, stockfish]]) {
+          for (const set of sets) expect(others(games, games.length, { ...set, outcome })).not.toMatch(/\byou\b/i);
+        }
+      }
+    });
+
+    test('says all that they are narrowed to', () => {
+      expect(others([morphy], 1, { outcome: 'won', seen: true })).toBe('1 game of others that our side won and that I have looked at.');
+      expect(others([morphy], 1, { outcome: 'won', words: 'morphy' })).toBe('1 game of others that our side won, with “morphy”.');
+      expect(others([], 0, { outcome: 'lost' })).toBe('No games against Stockfish or of others that our side lost.');
+      expect(others([], 0, { outcome: 'won', words: 'zzz' })).toBe('No game against Stockfish or of others that our side won fits “zzz”.');
+      expect(others([stockfish], 1, { outcome: 'won', seen: true })).toBe('1 game you won against Stockfish and that I have looked at.');
+      expect(others([morphy], 1, { seen: true })).toBe('1 game of others that I have looked at.');
+    });
   });
 
   test('says what was looked for', () => {

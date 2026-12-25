@@ -30,8 +30,7 @@ function lay(next: Plan, how: How, fresh: boolean) {
     const place = next.things[name];
     if (!place) continue;
     const start = still ? undefined : starts.get(name);
-    // One step back a board is only seen smaller, and still drawn as it was on the table.
-    mover.lay(place, still || start ? 'now' : how, fresh && (!SCALES.includes(name) || place.w === next.size));
+    mover.lay(place, still || start ? 'now' : how, fresh ? next.size : null);
     if (start) mover.come(start, FORWARD_MS, DRAWER);
   }
   starts.clear();
@@ -48,7 +47,7 @@ export function thing(name: Thing): RefCallback<HTMLElement> {
     const mover = makeMover(node, SCALES.includes(name), name === 'pill');
     movers.set(name, mover);
     const place = plan?.things[name];
-    if (place) mover.lay(place, 'now', true);
+    if (plan && place) mover.lay(place, 'now', plan.size);
     return () => {
       mover.end();
       if (movers.get(name) === mover) movers.delete(name);
@@ -93,7 +92,7 @@ export const table = {
   lay: (draft: Plan, how: 'travel' | 'along') => lay(draft, how, false),
   /** Lays only some things, somewhere between two plans, as while a finger pulls. */
   put(places: Partial<Record<Thing, Rect>>) {
-    for (const [name, place] of Object.entries(places) as [Thing, Rect][]) movers.get(name)?.lay(place, 'now', false);
+    for (const [name, place] of Object.entries(places) as [Thing, Rect][]) movers.get(name)?.lay(place, 'now', null);
   },
   /** `commit` tells React what has become of it. Where nothing has, everything goes back to where React has it. */
   release(commit: () => void) {

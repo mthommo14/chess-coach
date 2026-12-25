@@ -1,8 +1,7 @@
 // Every colour of the page is checked for what is written or drawn with it: on all four tables in both themes, on each
-// thing the words can stand on, and on the wood of every thread. And no part names a colour, a size or a time that is not
-// there.
+// thing the words can stand on, and on the wood of every thread. dev/check-styles.js looks at who names them.
 /// <reference types="node" />
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { TABLES } from './appearance';
@@ -124,25 +123,4 @@ test.each(Object.entries(EYES))('no two threads look alike to an eye %s', (_, ey
     const alike = colours.flatMap(([one, a], at) => colours.slice(at + 1).filter(([, b]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.035).map(([other]) => `${name}: ${one} and ${other}`));
     expect(alike).toEqual([]);
   }
-});
-
-// ---------- the names ----------
-
-const files = (folder: string): readonly string[] =>
-  readdirSync(folder, { withFileTypes: true }).flatMap((one) => (one.isDirectory() ? files(join(folder, one.name)) : /\.(css|tsx?)$/.test(one.name) && !/\.test\./.test(one.name) ? [join(folder, one.name)] : []));
-const SOURCES = [...files(__dirname), ...files(join(__dirname, '../signin'))].map((path) => ({ path: path.slice(__dirname.length + 1), text: readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
-const TOKENS = new Set([...css.matchAll(/--([\w-]+):/g)].map(([, name]) => name!));
-/** What a sheet or a script gives a value itself, such as the side of the board. */
-const own = (text: string) => [...text.matchAll(/--([\w-]+)(?:'(?: as string)?\]?)?\s*[:,]/g)].map(([, name]) => name!);
-
-test('nothing names a colour, a size or a time that is not there', () => {
-  const given = new Set([...TOKENS, ...SOURCES.flatMap(({ text }) => own(text.replace(/var\([^()]*\)/g, '')))]);
-  // With something after the comma it may be missing: it is there only now and then.
-  const missing = SOURCES.flatMap(({ path, text }) => [...text.matchAll(/var\(--([\w-]+)\)|\('--([\w-]+)'\)/g)].map(([, one, other]) => one ?? other!).filter((name) => !given.has(name)).map((name) => `${path}: --${name}`));
-  expect(missing).toEqual([]);
-});
-
-test('only tokens.css gives them their values', () => {
-  const twice = SOURCES.filter(({ path }) => path.endsWith('.css') && !path.endsWith('tokens.css')).flatMap(({ path, text }) => own(text.replace(/var\([^()]*\)/g, '')).filter((name) => TOKENS.has(name)).map((name) => `${path}: --${name}`));
-  expect(twice).toEqual([]);
 });

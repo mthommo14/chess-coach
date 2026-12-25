@@ -5,8 +5,8 @@
      data-thread  the wood of a thread's boards, on anything
      data-ground  what the words here stand on: paper (which needs no attribute), copy, table or ebony
    A part names --sheet for its ground, --sunk and --press for the two steps down from it, and --ink, --ink-2 and --ink-3
-   for its words, and is right on all four grounds. tokens.test.ts checks the contrast, and that no name is used that is
-   not here. ../../../../../docs/DESIGN.md says what each colour is for. */
+   for its words, and is right on all four grounds. tokens.test.ts checks the contrast, and dev/check-styles.js that no name is
+   used that is not here. ../../../../../docs/DESIGN.md says what each colour is for. */
 @font-face {
   font-family: 'Commissioner';
   src: url('/fonts/commissioner.woff2') format('woff2');

@@ -1,7 +1,7 @@
 /** What every page of the library is made of, in a document: a name that stays, a list that points, and the words under the board. */
 import { draw, type Drawn } from '../../../../dev/fake-page';
 
-import { act, useLayoutEffect } from 'react';
+import { act, useLayoutEffect, useState } from 'react';
 
 import { visit } from '../drive/actions';
 import { freeBoard } from '../store/model';
@@ -69,12 +69,62 @@ describe('a page that opens', () => {
     expect(drawn.box.querySelector('.skeleton')).toBeNull();
   });
 
+  describe('while an answer is on its way', () => {
+    let went: string[];
+    /** A part that says when it goes, and one that brings the answer as soon as it is there. */
+    function Told({ name, onCome }: { readonly name: string; readonly onCome?: () => void }) {
+      useLayoutEffect(() => {
+        onCome?.();
+        return () => void went.push(name);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return <section>{name}</section>;
+    }
+    beforeEach(() => (went = []));
+    const parts = () => [...drawn.box.querySelectorAll('section')].map((one) => one.textContent);
+
+    test('has a part that comes last of all over the others, and takes none of them out for it', async () => {
+      const page = (answer: boolean) => <Opening><Page name="Lessons">{answer ? <Told name="Next" /> : null}<Told name="Openings" /><Told name="Endings" /></Page></Opening>;
+      drawn = draw(page(false));
+      await nextFrame();
+      const [openings, endings] = drawn.box.querySelectorAll('section');
+      drawn.again(page(true));
+      expect(parts()).toEqual(['Next', 'Openings', 'Endings']);
+      expect(went).toEqual([]);
+      expect([...drawn.box.querySelectorAll('section')].slice(1)).toEqual([openings, endings]);
+      expect(drawn.box.querySelector('.skeleton')).toBeNull();
+    });
+
+    test('has one that comes among them before all are there, and keeps those that are', async () => {
+      function Growing() {
+        const [answer, setAnswer] = useState(false);
+        return <Page name="Lessons"><Told name="Path" />{answer ? <Told name="Next" /> : null}<Told name="Openings" onCome={() => setAnswer(true)} /><Told name="Endings" /></Page>;
+      }
+      drawn = draw(<Opening><Growing /></Opening>);
+      await nextFrame();
+      expect(parts()).toEqual(['Path', 'Next', 'Openings', 'Endings']);
+      expect(went).toEqual([]);
+    });
+  });
+
   test('is there at once for who comes back to it, so that it can be scrolled to where it was', () => {
     mockBack = true;
     drawn = draw(<Opening><Lessons /></Opening>);
     expect(drawn.box.textContent).toBe('LessonsAll of them.NextOpenings');
     expect(came).toEqual([2, 2]);
   });
+});
+
+test('a list that is come back to with the keyboard is pointed at again, for something else can be on the board by then', () => {
+  const pointed: string[] = [];
+  const list = (...ids: readonly string[]) => <Entries label={ids[0]!} entries={ids.map((id) => ({ id, title: id, onClick: () => undefined }))} onPoint={(id) => pointed.push(id)} />;
+  drawn = draw(<>{list('pins', 'forks')}{list('mates')}</>);
+  const [pins, , mates] = drawn.box.querySelectorAll('button');
+  for (const to of [pins!, mates!, pins!]) {
+    act(() => to.focus());
+    act(() => void jest.advanceTimersByTime(100));
+  }
+  expect(pointed).toEqual(['pins', 'mates', 'pins']);
 });
 
 test('what is pointed at with the keyboard is told once the focus has rested on it', () => {

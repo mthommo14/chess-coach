@@ -3,11 +3,11 @@
 import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import { useSite } from '@/api/site';
-import type { GameReview, GameRow, GameSummary, Job } from '@/api/types';
+import type { GameReview, GameSummary, Job } from '@/api/types';
 
 import { goThroughIt, lookAt, lookAway, openGame, openThread, playStockfish, showBoard, visit } from '../drive/actions';
 import { useGame, usePlayer } from '../drive/data';
-import { EVERY, NOT_COUNTED, pageKey, refreshGames, useGamePage, useGames, type Asked } from '../games';
+import { AT_ONCE, EVERY, NOT_COUNTED, pageKey, refreshGames, useGamePage, useGames, type Asked } from '../games';
 import { Icon } from '../Icon';
 import { isGoing, startJob, useJobs } from '../jobs';
 import { reload } from '../resource';
@@ -19,7 +19,7 @@ import { Blank, Btn, Failed, Field, IconBtn, MenuBtn, Notice, Segment, Skeleton,
 import { AddGame } from './games/AddGame';
 import { askedLast, keepAsked } from './games/asked';
 import { aboutHere, endHere, gamesHere, rowHere, saidHere, type GameHere } from './games/here';
-import { countWords, filterWords, KINDS, ORDERS, OTHERS, sortedBy, whichOthers } from './games/table';
+import { countWords, filterWords, KINDS, ORDERS, OTHERS, sortedBy, whichOthers, type Whose } from './games/table';
 import { GameTable, type Place, type TableHandle } from './games/GameTable';
 import { didTurn, endWords, jobWords, rowOf, timeLeft, turnWords, type Mark } from './games/words';
 import { Filter, Opened, Page, Rows, Section, UnderBoard } from './Page';
@@ -34,8 +34,10 @@ const NAMES = { turned: 'Where it turned', ended: 'How it ended' } as const;
  */
 function boardFor(game: GameSummary, review: GameReview | null): Board {
   const kept = workspace.get().look?.boards.find(({ subject }) => subject.kind === 'game' && subject.id === game.id);
-  if (kept && (kept.line.moves.length > 0 || !review)) return kept;
-  const board = { ...(kept ?? gameBoard(newId(), game)), name: didTurn(game) ? NAMES.turned : NAMES.ended };
+  // Once Stockfish has looked at it, it stands where it turned and no longer where it ended.
+  const name = didTurn(review ?? game) ? NAMES.turned : NAMES.ended;
+  if (kept && kept.name === name && (kept.line.moves.length > 0 || !review)) return kept;
+  const board = { ...(kept ?? gameBoard(newId(), game)), name };
   if (review) return gameLoaded(board, review, review.report?.turning_ply ?? Number.MAX_SAFE_INTEGER);
   return game.board && board.subject.kind === 'game' ? { ...board, subject: { ...board.subject, ready: true }, line: { start: game.board.fen, moves: [], cursor: 0 } } : board;
 }
@@ -43,23 +45,44 @@ function boardFor(game: GameSummary, review: GameReview | null): Board {
 /** The moves of a game are read once one has stayed at it for a moment: a key that is held down passes ten in a second. */
 const STAY_MS = 160;
 
-type Shown = GameRow | GameHere;
+type Shown = GameSummary | GameHere;
 const isHere = (one: Shown): one is GameHere => 'thread' in one;
 
+/** Where a game stands: on a page of a list, or on a board of a thread. What is known of it can be another thing a moment later. */
+interface Listed {
+  readonly id: string;
+  readonly asked: Asked;
+  readonly page: number;
+}
+type Spot = Listed | { readonly here: string };
+const listed = (game: Pick<GameSummary, 'id'>, asked: Asked, index = 0): Listed => ({ id: game.id, asked, page: Math.floor(index / AT_ONCE) });
+
+/**
+ * A game as it is now, by its place in a list. When others have pushed it from there its review says the same of it, and
+ * that one also knows sooner than the list that Stockfish has looked at it.
+ */
+function useListed(spot: Listed | null, reads: boolean) {
+  const { data: list } = useGamePage(spot?.asked ?? EVERY, spot && spot.page);
+  const { data: review } = useGame(spot && reads ? spot.id : null);
+  const row = list?.games.find(({ id }) => id === spot?.id);
+  return { game: row && (row.analysed || !review?.analysed) ? row : review, review };
+}
+
 /** Shows the first game until another is pointed at. It is null when there is none, and undefined until that is known. */
-function useBoardOf(first: Shown | null | undefined) {
-  const [pointed, setPointed] = useState<Shown | null>(null);
-  const shown = pointed ?? first ?? null;
+function useBoardOf(first: Spot | null | undefined, games: readonly GameHere[]) {
+  const [pointed, setPointed] = useState<Spot | null>(null);
+  const spot = pointed ?? first ?? null;
   const none = pointed === null && first === null;
-  const here = shown && isHere(shown) ? shown : null;
-  const game = shown && !isHere(shown) ? shown : null;
-  const id = here?.board.id ?? game?.id ?? null;
+  const at = spot && 'id' in spot ? spot : null;
+  const here = (spot && 'here' in spot && games.find(({ board }) => board.id === spot.here)) || null;
+  const id = at?.id ?? here?.board.id ?? null;
   const [stayed, setStayed] = useState(id);
   useEffect(() => {
     const timer = setTimeout(() => setStayed(id), STAY_MS);
     return () => clearTimeout(timer);
   }, [id]);
-  const { data: review } = useGame(game && (stayed === id || pointed === null) ? game.id : null);
+  const { game, review } = useListed(at, stayed === id || pointed === null);
+  const known = game !== null;
   const empty = useWorkspace().look === null;
   const opened = use(Opened);
   useLayoutEffect(() => {
@@ -69,14 +92,14 @@ function useBoardOf(first: Shown | null | undefined) {
     else if (none) lookAway();
     // Only another game, or its moves, change what is on show.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, review, empty, none, opened]);
-  return { shown, id, point: setPointed };
+  }, [id, known, review, empty, none, opened]);
+  return { shown: here ?? game, id, at, point: setPointed };
 }
 
 // ---------- the page ----------
 
 /** What the list was narrowed to, also before the page was loaded, and where in it one was, for when it opens again. */
-let left: { readonly asked: Asked; readonly place: Place; readonly game: GameRow | null } = { asked: askedLast(), place: { top: 0, row: 0 }, game: null };
+let left: { readonly asked: Asked; readonly place: Place; readonly game: Listed | null } = { asked: askedLast(), place: { top: 0, row: 0 }, game: null };
 
 /** To where the player says what they are called on Chess.com or Lichess. */
 const bring = () => visit('you', 'change');
@@ -92,7 +115,8 @@ export function Games() {
   const others = useGamePage(NOT_COUNTED, none ? 0 : null);
   const other = others.data?.games[0] ?? null;
   const here = gamesHere(useWorkspace().threads);
-  const board = useBoardOf(left.game ?? newest ?? here[0] ?? other ?? (none && others.data ? null : undefined));
+  const first = newest ? listed(newest, EVERY) : here[0] ? { here: here[0].board.id } : other ? listed(other, NOT_COUNTED) : none && others.data ? null : undefined;
+  const board = useBoardOf(left.game ?? first, here);
 
   const failed = error && !data ? { why: error, key: pageKey(EVERY, 0) } : others.error && !others.data ? { why: others.error, key: pageKey(NOT_COUNTED, 0) } : null;
   // Whoever has only games against Stockfish is not told first that there are none.
@@ -112,14 +136,14 @@ export function Games() {
   const goes = (
     <>
       {fetching ? <Fetching key={`${fetching.id} ${fetching.step}`} job={fetching} /> : null}
-      {here.length > 0 ? <Here games={here} few={newest ? 1 : 3} shown={board.id} onPoint={board.point} /> : null}
+      {here.length > 0 ? <Here games={here} few={newest ? 1 : 3} shown={board.id} onPoint={(id) => board.point({ here: id })} /> : null}
       <Under shown={board.shown} jobs={jobs} hosted={hosted} />
     </>
   );
   return (
     <>
       {newest || other ? (
-        <All first={newest ? left.asked : NOT_COUNTED} jobs={jobs} seen={player?.analysed_games ?? null} add={add} board={board}>
+        <All every={newest ? EVERY : NOT_COUNTED} first={newest ? left.asked : NOT_COUNTED} jobs={jobs} seen={player?.analysed_games ?? null} add={add} board={board}>
           {goes}
         </All>
       ) : (
@@ -176,7 +200,7 @@ function goThrough(game: GameHere) {
 }
 
 /** The games that nobody has gone through yet. */
-function Here({ games, few, shown, onPoint }: { readonly games: readonly GameHere[]; /** As many as are worth a look at once. */ readonly few: number; readonly shown: string | null; readonly onPoint: (game: GameHere) => void }) {
+function Here({ games, few, shown, onPoint }: { readonly games: readonly GameHere[]; /** As many as are worth a look at once. */ readonly few: number; readonly shown: string | null; readonly onPoint: (board: string) => void }) {
   const [all, setAll] = useState(false);
   return (
     <Section
@@ -194,7 +218,7 @@ function Here({ games, few, shown, onPoint }: { readonly games: readonly GameHer
           current: game.board.id === shown,
           onClick: () => openHere(game),
         }))}
-        onPoint={(id) => onPoint(games.find(({ board }) => board.id === id)!)}
+        onPoint={onPoint}
       />
     </Section>
   );
@@ -215,7 +239,9 @@ function Fetching({ job }: { readonly job: Job }) {
 const TYPING_MS = 250;
 const OUTCOMES = [{ value: 'all', label: 'All' }, { value: 'won', label: 'Won' }, { value: 'lost', label: 'Lost' }, { value: 'drew', label: 'Drawn' }] as const;
 
-function All({ first, jobs, seen, add, board, children }: {
+function All({ every, first, jobs, seen, add, board, children }: {
+  /** All there are: the player's own, or those of others for who has none. */
+  readonly every: Asked;
   /** What it begins with. */
   readonly first: Asked;
   readonly jobs: readonly Job[];
@@ -231,7 +257,7 @@ function All({ first, jobs, seen, add, board, children }: {
   const [back] = useState(() => wentBack() && left.game !== null);
   const { data, error } = useGamePage(asked, 0);
   /** The list that stands there until the next one is here. */
-  const [list, setList] = useState<{ readonly asked: Asked; readonly total: number; readonly others: string } | null>(null);
+  const [list, setList] = useState<{ readonly asked: Asked; readonly total: number; readonly others: Whose } | null>(null);
   if (data && (list?.asked !== asked || list.total !== data.total)) setList({ asked, total: data.total, others: whichOthers(data.games, data.total) });
   // A page without games of the player's own begins with those of others, and nobody asked for that.
   useEffect(() => {
@@ -243,7 +269,7 @@ function All({ first, jobs, seen, add, board, children }: {
   const goAlong = useEffectEvent(() => {
     if (!data || pageKey(began.current, 0) === pageKey(asked, 0)) return;
     began.current = asked;
-    if (data.games[0]) board.point(data.games[0]);
+    if (data.games[0]) board.point(listed(data.games[0], asked));
   });
   useLayoutEffect(() => goAlong(), [data, asked]);
   const table = useRef<TableHandle>(null);
@@ -255,7 +281,7 @@ function All({ first, jobs, seen, add, board, children }: {
   const narrow = (to: Partial<Asked>) => setAsked((now) => ({ ...now, ...to }));
   const everything = () => {
     setTyped('');
-    setAsked(EVERY);
+    setAsked(every);
   };
   const kinds: MenuItem[] = [
     ...KINDS.map(({ value, label }) => ({ id: value, label, on: asked.kind === value, run: () => narrow({ kind: value }) })),
@@ -293,7 +319,7 @@ function All({ first, jobs, seen, add, board, children }: {
     </>
   );
   const keep = (place: Place) => {
-    left = { asked, place, game: board.shown && !isHere(board.shown) ? board.shown : null };
+    left = { asked, place, game: board.at };
   };
   return (
     <Page name="Games" lead={list ? <span role="status">{countWords(list.asked, list.total, seen, list.others)}</span> : undefined} tools={tools}>
@@ -316,7 +342,7 @@ function All({ first, jobs, seen, add, board, children }: {
           start={start}
           back={back}
           onSort={(sort) => setAsked((now) => sortedBy(now, sort))}
-          onPoint={board.point}
+          onPoint={(game, index) => board.point(listed(game, list.asked, index))}
           onOpen={openGame}
           onLeft={keep}
           handle={table}

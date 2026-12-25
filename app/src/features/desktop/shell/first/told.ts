@@ -77,7 +77,7 @@ export function turningPoint(review: Pick<GameReview, 'moments' | 'moves'>): Rev
 /** What the coach has found in the newest game, with the way to it. */
 export function foundIn(review: Pick<GameReview, 'id' | 'moments' | 'moves' | 'opponent'>): { readonly item: AssistantItem; readonly choices: Choices } {
   const move = turningPoint(review);
-  const words = move ? `It turned on move ${Math.ceil(move.ply / 2)}.` : 'No single move decided it.';
+  const words = move ? `It turned on move ${move.fen_before.split(' ')[5]}.` : 'No single move decided it.';
   return {
     item: said(FOUND, `I have looked at your last game, against ${review.opponent}. ${words} Shall we look?`),
     choices: only(begins('Yes, show me', null, { kind: 'game', id: review.id, ply: move?.ply ?? 0 })),

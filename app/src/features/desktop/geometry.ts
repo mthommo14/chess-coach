@@ -128,7 +128,7 @@ export const LABEL = 34;
 const LEAST_UNDER = 44 + 12 + 3 * 28;
 
 /** The least a board has on a window that is wide enough for a sheet beside it. */
-const LEAST_BOARD = 400;
+export const LEAST_BOARD = 400;
 /** From this width the list lies there from the beginning. */
 const LIST_FROM = 1700;
 /** Up to this height a phone lies on its side, and up to this width it is one. */
@@ -303,15 +303,20 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
 
   /** What is left beside the largest board and a talk of this width. */
   const leftBy = (width: number) => room - squares(highest) * count - between - (talk ? width + GAP : 0) - GAP;
+  // The window says how wide the talk is by itself and whether the two fit beside each other, and no edge that is pulled:
+  // then the board gives way, and nothing leaps to another place under the hand.
+  const leftWith = (width: number) => leftBy(width) + (list ? lw - LIST.w : 0);
   // The best width of the talk, which gives some of it to a scoresheet that would have no room else.
   const wish = clamp(Math.round(W * TALK.share), TALK.from, TALK.to);
-  const best = leftBy(wish) < SCORE.from && leftBy(TALK.easy) >= SCORE.from ? wish - (SCORE.from - leftBy(wish)) : wish;
-  // The window says whether they fit beside each other, and no edge that is pulled: then the board gives way, and nothing
-  // leaps to another place under the hand.
-  const stacked = talk && scored && (moved.score.side === moved.talk.side || leftBy(best) < SCORE.from);
-  const most = room - GAP - lip - LEAST_BOARD - (scored && !stacked ? SCORE.from + GAP : 0);
-  const tw = clamp(moved.talk.w ?? best, TALK.least, Math.max(TALK.least, Math.min(TALK.most, most)));
-  const beside = moved.score.w === null ? clamp(leftBy(tw), SCORE.from, SCORE.to) : clamp(moved.score.w, SCORE.least, clamp(room - LEAST_BOARD - GAP - (talk ? tw + GAP : 0), SCORE.least, SCORE.most));
+  const best = leftWith(wish) < SCORE.from && leftWith(TALK.easy) >= SCORE.from ? wish - (SCORE.from - leftWith(wish)) : wish;
+  const stacked = talk && scored && (moved.score.side === moved.talk.side || leftWith(best) < SCORE.from);
+  // A hand leaves each board its least. Where they have less by themselves already, it makes no sheet wider than that.
+  const kept = LEAST_BOARD * count + between;
+  const mostOfTalk = (boards: number) => clamp(room - GAP - lip - boards - (scored && !stacked ? SCORE.from + GAP : 0), TALK.least, TALK.most);
+  const ownTalk = Math.min(best, mostOfTalk(LEAST_BOARD));
+  const tw = moved.talk.w === null ? ownTalk : clamp(moved.talk.w, TALK.least, Math.max(ownTalk, mostOfTalk(kept)));
+  const ownScore = clamp(leftBy(tw), SCORE.from, SCORE.to);
+  const beside = moved.score.w === null ? ownScore : clamp(moved.score.w, SCORE.least, clamp(room - GAP - lip - kept - (talk ? tw + GAP : 0), ownScore, SCORE.most));
 
   // The names stand on the scoresheet. Without it they stand at the board, where they take the least from it. Two boards
   // have their own names under them instead.
@@ -332,7 +337,7 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   // All of it stands in the middle. What is less than a row of squares goes to both sides of the board, so that the outer
   // edges are still while the board becomes smaller by whole squares.
   const spare = Math.max(0, room - cols - boards);
-  const outer = Math.max(0, Math.round((spare - 7) / 2));
+  const outer = Math.max(0, Math.round((spare - (8 * count - 1)) / 2));
   const x0 = GAP + outer;
   const xl = x0 + listed;
   const bx = Math.max(GAP + lip, xl + (col.l ? col.l + GAP : 0) + Math.floor((spare - 2 * outer) / 2));

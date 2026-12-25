@@ -33,7 +33,7 @@ function put(job: Job) {
 
 /** What it changed is read again. */
 function changed(job: Job) {
-  for (const prefix of ['games', 'progress', 'patterns', 'path', 'strength']) invalidate(prefix);
+  for (const prefix of ['games', 'player', 'progress', 'brilliant', 'sets:training', 'path', 'strength']) invalidate(prefix);
   // A refresh can analyse any game, so none that is kept can be trusted.
   invalidate(job.game_id ? `game:${job.game_id}` : 'game:');
 }

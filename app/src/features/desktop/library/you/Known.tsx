@@ -5,7 +5,7 @@ import { startTransition, useOptimistic, useState, type FormEvent } from 'react'
 import { useSite } from '@/api/site';
 import type { PlayerDetails } from '@/api/types';
 import { changePlayer } from '@/features/players/change';
-import { signOut } from '@/features/signin/SignInGate';
+import { leave } from '@/features/signin/signOut';
 
 import { messageOf } from '../../drive/walks';
 import { refreshGames } from '../../games';
@@ -15,7 +15,7 @@ import { showToast } from '../../toast';
 import { Btn, Field, pickByKey, Segment } from '../../ui';
 import { Section, Setting } from '../Page';
 import { Account } from './Account';
-import { accountWords, fetchingWords, leavingWords, levelChoices, pickedLevel, speedChoices } from './words';
+import { accountWords, fetchingWords, levelChoices, pickedLevel, speedChoices } from './words';
 
 /** One change at a time. What goes wrong is said, and nothing has changed then. */
 function useChange() {
@@ -29,14 +29,6 @@ function useChange() {
   return { busy, change };
 }
 
-const leave = (meant: boolean) =>
-  void signOut(meant).then(
-    (left) => {
-      if (left.length > 0) showToast(leavingWords(left), { action: { label: 'Sign out anyway', run: () => leave(true) } });
-    },
-    () => showToast('You are still signed in. Try again.', { tone: 'error' }),
-  );
-
 export function Known({ player }: { readonly player: PlayerDetails }) {
   const { hosted } = useSite();
   // The hosted copy keeps a level, and everything else is where the games are.
@@ -45,7 +37,7 @@ export function Known({ player }: { readonly player: PlayerDetails }) {
       <>
         <Level player={player} />
         <Section title="Your account">
-          <Setting title={player.site ? accountWords(player) : 'You are signed in'}><Btn look="quiet" onClick={() => leave(false)}>Sign out</Btn></Setting>
+          <Setting title={player.site ? accountWords(player) : 'You are signed in'}><Btn look="quiet" onClick={() => leave()}>Sign out</Btn></Setting>
         </Section>
       </>
     );

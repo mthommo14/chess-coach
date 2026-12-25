@@ -1,7 +1,5 @@
 // A hanging board in the hand. Along the edge the others make room for it. Pulled down, one of the open thread lies beside
 // the board on the table, which makes room for it while it is in the hand; one of another thread is opened.
-import { useRef } from 'react';
-
 import type { Plan, Rect, SideOf } from '../../geometry';
 import { table } from '../table/things';
 import { usePulled } from '../table/usePulled';
@@ -45,9 +43,7 @@ export function usePulledDown({ id, row, fixed = false, beside, onHeld, onHang, 
   readonly onLay: (side: SideOf) => void;
   readonly onOpen: () => void;
 }) {
-  /** A click follows on the end of a pull, and is none. */
-  const pulled = useRef(false);
-  const { onPointerDown } = usePulled(
+  return usePulled(
     () => {
       const card = cards.node(id);
       const plan = table.plan();
@@ -58,7 +54,6 @@ export function usePulledDown({ id, row, fixed = false, beside, onHeld, onHang, 
       const middle = (board.x + (second ?? board).x + (second ?? board).w) / 2;
       const first: Held = { id, to: row.indexOf(id), off: false, room: null };
       let now = first;
-      pulled.current = true;
       onHeld(now);
       return {
         cursor: 'grabbing',
@@ -77,7 +72,6 @@ export function usePulledDown({ id, row, fixed = false, beside, onHeld, onHang, 
         end: (done) => {
           const place = rectOf(card);
           card.style.removeProperty('transform');
-          setTimeout(() => (pulled.current = false));
           table.release(() => {
             onHeld(null);
             if (!done) return;
@@ -96,5 +90,4 @@ export function usePulledDown({ id, row, fixed = false, beside, onHeld, onHang, 
     },
     { after: STILL },
   );
-  return { onPointerDown, isPulled: () => pulled.current };
 }

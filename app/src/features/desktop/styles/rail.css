@@ -22,14 +22,15 @@
   --end: inherit;
 }
 
-/* It covers the window, so that a board can go from here to anywhere, and nothing of it but the boards is there to press. */
+/* It covers the window, so that a board can go from here to anywhere, and nothing of it but the boards and the menus is there
+   to press. */
 .rail,
 .along {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-.rail :is(button, .rename) {
+.rail :is(button, .rename, .menu) {
   pointer-events: auto;
 }
 .card {

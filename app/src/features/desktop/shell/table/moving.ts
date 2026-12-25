@@ -1,6 +1,6 @@
 // What becomes of the table when a hand pulls an edge or carries a sheet. Pure: from how things lay when the hand came, and
 // how far it has gone.
-import { clamp, LIST, listOpen, SCORE, TALK, type Frame, type Moved, type Plan, type SheetName, type SideOf } from '../../geometry';
+import { clamp, LEAST_BOARD, LIST, listOpen, SCORE, TALK, type Frame, type Moved, type Plan, type SheetName, type SideOf } from '../../geometry';
 
 /** Narrower than this share of its least, a sheet is not wanted there, and goes. */
 const NOT_WANTED = 0.62;
@@ -8,14 +8,20 @@ const NOT_WANTED = 0.62;
 const OVER_THE_EDGE = 14;
 /** One press of an arrow key on a grip. */
 export const STEP = 16;
+/** So many pixels at once the width under the hand is looked for, and then closer. All of it is done in every frame of a pull. */
+const STRIDES = [16, 4, 1] as const;
 
 const LIMITS = { talk: TALK, score: SCORE, list: LIST } as const;
+const SHEETS: readonly SheetName[] = ['talk', 'score', 'list'];
 
 /** The side of the window that a sheet lies on: one that lies under another has the other's side. */
 export const sideOf = (name: SheetName, { stacked }: Pick<Plan, 'stacked'>, moved: Moved): SideOf => (name === 'list' ? 'l' : stacked ? moved.talk.side : moved[name].side);
 
 /** Whether the grip of this sheet is pulled up and down: it lies between two sheets. */
 export const isFlat = (name: SheetName, { stacked }: Pick<Plan, 'stacked'>): boolean => name === 'score' && stacked;
+
+/** Whether a sheet is as wide as a hand makes it. The scoresheet has the width of what it lies with, over or under the talk and under two boards. */
+export const hasWidth = (name: SheetName, { stacked, under }: Pick<Plan, 'stacked' | 'under'>): boolean => name !== 'score' || !(stacked || under);
 
 export interface Pulled {
   readonly moved: Moved;
@@ -25,7 +31,8 @@ export interface Pulled {
 
 /**
  * An edge is `x` and `y` away from where it was taken, in the plan that was there then. Everything on the table stands in the
- * middle, so a sheet that becomes wider moves as well: its width is the one that brings the edge to the hand.
+ * middle, so a sheet that becomes wider moves as well: its width is the one that brings the edge to the hand. It stops where a
+ * board would have too little, or where another sheet would have no place any more.
  */
 export function pulled(name: SheetName, by: { readonly x: number; readonly y: number }, plan: Plan, moved: Moved, draft: (moved: Moved) => Plan): Pulled {
   const from = plan.things[name];
@@ -35,21 +42,32 @@ export function pulled(name: SheetName, by: { readonly x: number; readonly y: nu
     const column = (plan.things.talk?.h ?? 0) + from.h;
     return { moved: { ...moved, score: { ...moved.score, h: Math.round(clamp(h, SCORE.low, Math.max(SCORE.low, column - SCORE.talk))) } }, gone: false };
   }
-  const { least, most } = LIMITS[name];
   const left = sideOf(name, plan, moved) === 'l';
   const way = left ? by.x : -by.x;
   const to = (width: number | null): Moved => ({ ...moved, [name]: { ...moved[name], w: width } });
-  if (from.w + way < least * NOT_WANTED) return { moved: to(null), gone: true };
-  /** How far the edge is into the table. It never comes back while the sheet becomes wider, so its width can be looked for. */
+  if (from.w + way < LIMITS[name].least * NOT_WANTED) return { moved: to(null), gone: true };
+  const lies = SHEETS.filter((one) => isInSight(one, plan));
+  const open = (one: SheetName) => ({ ...moved[one], open: lies.includes(one) });
+  // A sheet that waits for room goes on waiting while the width is looked for, or it would push the edge as it comes.
+  const still = { ...moved, talk: open('talk'), score: open('score'), list: open('list') } as Moved;
+  /** How far the edge is into the table. */
   const edge = ({ things }: Plan) => (left ? things[name]!.x + things[name]!.w : -things[name]!.x);
   const wanted = edge(plan) + way;
-  let [low, high] = [least as number, most as number];
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    if (edge(draft(to(middle))) < wanted) low = middle + 1;
-    else high = middle;
+  const isShort = (there: Plan) => (way < 0 ? edge(there) > wanted : edge(there) < wanted);
+  /** Whether the sheet has not had its least or its most before this, each board still has enough, and the other sheets a place. */
+  const fits = (there: Plan, width: number) => there.things[name]!.w === width && there.size >= Math.min(LEAST_BOARD, plan.size) && lies.every((one) => isInSight(one, there));
+  let width = from.w;
+  // From the width that it has, because the edge does not go as far with each pixel, and only where everything still fits.
+  // The last pixel is the one that brings the edge to the hand, and no longer stride goes that far.
+  for (const stride of STRIDES) {
+    for (let there = plan; isShort(there); ) {
+      const next = width + (way < 0 ? -stride : stride);
+      there = draft({ ...still, [name]: { ...still[name], w: next } });
+      if (!fits(there, next) || (stride > 1 && !isShort(there))) break;
+      width = next;
+    }
   }
-  return { moved: to(low), gone: false };
+  return { moved: width === from.w ? moved : to(width), gone: false };
 }
 
 /** Back to the best size for the window. */

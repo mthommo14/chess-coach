@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 
 import type { AiGame, Move } from '@/api/types';
+import { setTimeZone } from '@/lib/time';
 
 import { fenAt, go } from '../store/line';
 import { freeBoard, PLAY, type Board } from '../store/model';
@@ -28,6 +29,20 @@ test('a game of the player says who they are, when it was and how it came out, w
   expect(read(pgnOf(board, who))).toMatchObject({
     moves: ['e4', 'e5', 'Qh5', 'Ke7', 'Qxe5#'],
     headers: { White: 'example_friend', Black: 'Alex', Date: '2026.11.12', Result: '1-0' },
+  });
+});
+
+describe('the day of a game is the one the player reads in the app,', () => {
+  afterEach(() => setTimeZone('Australia/Perth'));
+  const dayOf = (ended_at: string) => read(pgnOf(others(line('e4', 'e5'), { ended_at }), who)).headers.Date;
+  test('which begins at midnight in Perth', () => {
+    expect(dayOf('2026-11-12T15:59:00Z')).toBe('2026.11.12');
+    expect(dayOf('2026-11-12T16:00:00Z')).toBe('2026.11.13');
+    expect(dayOf('2026-12-31T23:30:00Z')).toBe('2027.01.01');
+  });
+  test('and elsewhere when they are elsewhere', () => {
+    setTimeZone('America/New_York');
+    expect(dayOf('2026-11-12T03:00:00Z')).toBe('2026.11.11');
   });
 });
 

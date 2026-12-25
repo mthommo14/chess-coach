@@ -29,6 +29,9 @@ interface Pinch {
   readonly end: (share: number) => void;
 }
 
+/** Fingers that have nothing between them any more. */
+const NOTHING: Pinch = { to: () => undefined, end: () => undefined };
+
 const fingersOf = ([a, b]: readonly Touch[]): Fingers => ({
   gap: Math.max(1, Math.hypot(a!.clientX - b!.clientX, a!.clientY - b!.clientY)),
   x: (a!.clientX + b!.clientX) / 2,
@@ -88,6 +91,22 @@ export function usePinch(onBack: () => void) {
       pinch = null;
       last?.end(last.share);
     };
+    /** The browser or Escape takes it from them, and it goes back. Until they are lifted they are still not the browser's. */
+    const drop = () => {
+      if (!pinch) return;
+      pinch.end(1);
+      pinch = { ...pinch, ...NOTHING };
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !pinch) return;
+      event.preventDefault();
+      event.stopPropagation();
+      drop();
+    };
+    const onCancel = () => {
+      drop();
+      end();
+    };
     const onStart = (event: TouchEvent) => {
       end();
       const touches = [...event.touches];
@@ -112,7 +131,8 @@ export function usePinch(onBack: () => void) {
     // The browser would make the whole page larger or smaller.
     document.addEventListener('touchmove', onMove, { passive: false });
     document.addEventListener('touchend', end);
-    document.addEventListener('touchcancel', end);
+    document.addEventListener('touchcancel', onCancel);
+    document.addEventListener('keydown', onKey, true);
     return () => {
       end();
       document.removeEventListener('pointerdown', onDown, true);
@@ -121,7 +141,8 @@ export function usePinch(onBack: () => void) {
       document.removeEventListener('touchstart', onStart);
       document.removeEventListener('touchmove', onMove);
       document.removeEventListener('touchend', end);
-      document.removeEventListener('touchcancel', end);
+      document.removeEventListener('touchcancel', onCancel);
+      document.removeEventListener('keydown', onKey, true);
     };
   }, []);
 }

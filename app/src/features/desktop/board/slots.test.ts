@@ -109,12 +109,19 @@ describe('the course of a game', () => {
 
   test('a game that is still going on has room at the right, and no press goes past its last move', () => {
     const moves = [{ ply: 1, san: 'e4' }, { ply: 2, san: 'e5' }] as never[];
-    const live = courseOfAiGame({ moves, status: 'playing' }, [25, null]);
+    const live = courseOfAiGame({ start_fen: START_FEN, moves, status: 'playing' }, [25, null]);
     expect(live.shares).toHaveLength(2);
     expect(live.total).toBe(60);
     expect(plyAt(590, 600, live)).toBe(2);
-    expect(courseOfAiGame({ moves: Array(67).fill(moves[0]) as never[], status: 'playing' }).total).toBe(90);
-    expect(courseOfAiGame({ moves, status: 'done' }).total).toBe(2);
+    expect(courseOfAiGame({ start_fen: START_FEN, moves: Array(67).fill(moves[0]) as never[], status: 'playing' }).total).toBe(90);
+    expect(courseOfAiGame({ start_fen: START_FEN, moves, status: 'done' }).total).toBe(2);
+  });
+
+  test('a game between AIs that began from a position counts its moves from there', () => {
+    const moves = [{ ply: 1, san: 'Kf7', label: 'Blunder' }, { ply: 2, san: 'Rd7+' }, { ply: 3, san: 'Ke6' }] as never[];
+    const { names, moments } = courseOfAiGame({ start_fen: '6k1/6pp/8/8/8/8/5PPP/3R2K1 b - - 0 34', moves, status: 'done' });
+    expect(names).toEqual(['34...Kf7', '35.Rd7+', '35...Ke6']);
+    expect(moments).toMatchObject([{ ply: 1, name: '34...Kf7, blunder' }]);
   });
 });
 

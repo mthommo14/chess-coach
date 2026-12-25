@@ -179,6 +179,20 @@ test('what a hand has made wider stays within what the sheet and the board can b
   expect(at(1920, 1080, {}, { ...UNMOVED, talk: { ...UNMOVED.talk, w: 520 } }).things.talk!.w).toBe(520);
 });
 
+test('what a hand has made wider leaves two boards 400 each as well, and sends no sheet away', () => {
+  const wide: Moved = { ...UNMOVED, talk: { ...UNMOVED.talk, w: 760 }, score: { ...UNMOVED.score, w: 420 } };
+  for (const newest of ['talk', 'score'] as const) {
+    const plan = at(1440, 900, { two: 'r' }, { ...wide, newest });
+    expect([plan.size, plan.things.talk!.w, plan.things.talk!.away, plan.things.score!.away]).toEqual([400, 552, undefined, undefined]);
+    // Too low for the scoresheet to lie under them.
+    const low = at(1800, 650, { two: 'r' }, { ...wide, newest, list: { open: false, w: null } });
+    expect(low).toMatchObject({ size: 400, under: false, stacked: false });
+    expect([low.things.talk!.away, low.things.score!.away]).toEqual([undefined, undefined]);
+  }
+  // Where they have less than that already the talk goes no further than it is by itself.
+  expect(at(1100, 800, { two: 'r' }, wide).things.talk!.w).toBe(at(1100, 800, { two: 'r' }).things.talk!.w);
+});
+
 test('while an edge is pulled the board gives way: no sheet leaps to another place, and none moves that is not pulled', () => {
   const wrong: string[] = [];
   for (const width of [1024, 1280, 1440, 1700, 1920, 2560]) {
@@ -194,6 +208,20 @@ test('while an edge is pulled the board gives way: no sheet leaps to another pla
     });
   }
   expect(wrong).toEqual([]);
+});
+
+test('while the list is pulled the two sheets keep their place, and the talk its width as long as the board has room to give', () => {
+  for (const [width, height] of [[1700, 900], [1920, 945], [1920, 1080], [1920, 1113], [2560, 1440]] as const) {
+    for (const moved of [UNMOVED, without('score')]) {
+      const plans = Array.from({ length: 181 }, (_, index) => at(width, height, {}, { ...moved, list: { open: true, w: 220 + index } }));
+      expect(new Set(plans.map(({ stacked, things }) => `${stacked} ${things.talk!.w}`)).size).toBe(1);
+    }
+  }
+});
+
+test('while the talk is pulled beside two boards its outer edge is still, although they give way by sixteen at once', () => {
+  const right = Array.from({ length: 140 }, (_, index) => at(1440, 900, { two: 'r' }, { ...UNMOVED, talk: { ...UNMOVED.talk, w: 410 + index } }).things.talk!).map(({ x, w }) => x + w);
+  expect(new Set(right)).toEqual(new Set([1420]));
 });
 
 test('one over the other they share the height, and either can be on top', () => {

@@ -12,6 +12,7 @@ afterEach(() => {
 });
 
 function set(options?: Parameters<typeof usePulled>[1]) {
+  const clicks: string[] = [];
   const went: (string | [number, number])[] = [];
   const ends: { done: boolean; speed: { x: number; y: number } }[] = [];
   const begin = jest.fn((): Pull => ({
@@ -22,11 +23,20 @@ function set(options?: Parameters<typeof usePulled>[1]) {
     end: (done, _at, speed) => ends.push({ done, speed }),
   }));
   function Handle() {
-    return <header {...usePulled(begin, options)}><button type="button">Away</button></header>;
+    return <><header {...usePulled(begin, options)} onClick={() => clicks.push('head')}><button type="button">Away</button></header><footer onClick={() => clicks.push('foot')} /></>;
   }
   page = draw(<Handle />);
-  return { went, ends, begin, head: page.box.querySelector('header')! };
+  return { went, ends, begin, clicks, head: page.box.querySelector('header')!, foot: page.box.querySelector('footer')! };
 }
+/** The browser takes the end of every press for a click, on what has the pointer. */
+const letGo = (x: number, on: HTMLElement) => {
+  hand('pointerup', x);
+  doing(() => on.click());
+};
+const pressOn = (on: HTMLElement) => {
+  hand('pointerdown', 0, 0, 10, {}, on);
+  letGo(0, on);
+};
 
 test('what is pulled hears once a frame how far the pointer is, wherever on the page that is', () => {
   const { went, ends, head } = set();
@@ -93,6 +103,63 @@ test('what is pulled can say that it is over, and a second finger does nothing',
   hand('pointermove', 600);
   frame();
   expect(ends).toHaveLength(1);
+});
+
+test('the end of a pull is no press, and the next one is, with the pointer or with a key', () => {
+  const { clicks, head } = set();
+  hand('pointerdown', 0, 0, 0, {}, head);
+  hand('pointermove', 50);
+  letGo(50, head);
+  expect(clicks).toEqual([]);
+  pressOn(head);
+  expect(clicks).toEqual(['head']);
+  hand('pointerdown', 0, 0, 10, {}, head);
+  hand('pointermove', 50);
+  hand('pointerup', 50);
+  // Enter on a button is a click of its own.
+  press('Enter', {}, head);
+  doing(() => head.click());
+  expect(clicks).toEqual(['head', 'head']);
+});
+
+test('what was let go after Escape is no press either, however long that took, and nothing is chosen until then', () => {
+  const { clicks, ends, head, foot } = set();
+  const kept = (type: string) => doing(() => head.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })));
+  hand('pointerdown', 0, 0, 0, {}, head);
+  hand('pointermove', 50);
+  press('Escape');
+  press('Escape', { repeat: true });
+  doing(() => jest.advanceTimersByTime(3000));
+  hand('pointermove', 90);
+  expect([kept('selectstart'), kept('dragstart')]).toEqual([false, false]);
+  // A second finger has nothing to do with it.
+  hand('pointerdown', 0, 0, 10, { pointerId: 2 }, foot);
+  hand('pointerup', 0, 0, 10, { pointerId: 2 });
+  doing(() => foot.click());
+  expect(clicks).toEqual(['foot']);
+  letGo(90, head);
+  expect(clicks).toEqual(['foot']);
+  expect(ends).toHaveLength(1);
+  pressOn(head);
+  expect(clicks).toEqual(['foot', 'head']);
+  expect(kept('selectstart')).toBe(true);
+});
+
+test('where there is nothing to pull after all a press stays a press', () => {
+  const { clicks, head } = set({ after: 6 });
+  hand('pointerdown', 0, 0, 0, {}, head);
+  hand('pointermove', 5);
+  letGo(5, head);
+  // What is pulled says that it is over.
+  hand('pointerdown', 0, 0, 10, {}, head);
+  hand('pointermove', 600);
+  frame();
+  letGo(600, head);
+  // The same before the next frame has come.
+  hand('pointerdown', 0, 0, 10, {}, head);
+  hand('pointermove', 600);
+  letGo(600, head);
+  expect(clicks).toEqual(['head', 'head', 'head']);
 });
 
 test('no text is chosen on the way, and none that was chosen before is carried off', () => {

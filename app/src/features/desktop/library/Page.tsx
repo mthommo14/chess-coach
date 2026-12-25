@@ -1,6 +1,6 @@
 // What a page of the library is made of: its name, one true sentence, and parts with rows, small boards or entries. What is
 // pointed at in one of them is on the board beside the page, and `UnderBoard` says what that is.
-import { Children, createContext, startTransition, use, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from 'react';
+import { Children, createContext, isValidElement, startTransition, use, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useAppearance, wornColor } from '../appearance';
@@ -62,16 +62,24 @@ export function Opening({ children }: { readonly children: ReactNode }) {
   return <Opened value={opened}>{children}</Opened>;
 }
 
-/** The parts of a page that opens, one after another. Each is a frame of its own, so that the page goes on growing meanwhile. */
+const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * The parts of a page that opens, one after another. Each is a frame of its own, so that the page goes on growing meanwhile.
+ * One that is there stays, wherever an answer brings another one in, and once all of them are there a later one comes at once.
+ */
 function useParts(children: ReactNode) {
   const opened = use(Opened);
   const parts = Children.toArray(children);
-  const [many, setMany] = useState(opened ? Infinity : 0);
-  const more = many < parts.length;
+  /** Those that are there, by their keys. Null once all of them are. */
+  const [here, setHere] = useState(opened ? null : NONE);
+  const waits = here === null ? [] : parts.flatMap((part) => (isValidElement(part) && !here.has(part.key!) ? [part.key!] : []));
+  if (opened && here !== null && waits.length === 0) setHere(null);
+  const next = waits[0];
   useEffect(() => {
-    if (opened && more) startTransition(() => setMany(many + 1));
-  }, [opened, more, many]);
-  return { drawn: more ? parts.slice(0, many) : parts, more };
+    if (opened && next !== undefined) startTransition(() => setHere((now) => now && new Set([...now, next])));
+  }, [opened, next]);
+  return { drawn: parts.filter((part) => !isValidElement(part) || !waits.includes(part.key!)), more: waits.length > 0 };
 }
 
 /**
@@ -192,6 +200,10 @@ function usePointed(onPoint: ((index: number) => void) | undefined) {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => onPoint?.(Number(stop)), POINT_MS);
   };
+  const leave = () => {
+    clearTimeout(timer.current);
+    last.current = undefined;
+  };
   if (!onPoint) return {};
   return {
     // Only a pointer that moves points: a row can also come up under one that lies still, where something was pressed.
@@ -200,10 +212,11 @@ function usePointed(onPoint: ((index: number) => void) | undefined) {
       if (event.pointerType !== 'touch') at(event.target);
     },
     onFocusCapture: (event: FocusEvent<HTMLElement>) => at(event.target),
-    onPointerLeave: () => {
-      clearTimeout(timer.current);
-      last.current = undefined;
+    // Something else can be on the board by the time one comes back to the same one.
+    onBlurCapture: (event: FocusEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) leave();
     },
+    onPointerLeave: leave,
   };
 }
 

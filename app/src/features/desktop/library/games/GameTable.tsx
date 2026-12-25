@@ -54,21 +54,24 @@ const REST_MS = 60;
 /** While an arrow key is held down the board follows this often. */
 const HELD_MS = 120;
 
-function usePointing(onPoint: (game: GameRow) => void) {
+/** `shown` is the game that is on the board. */
+function usePointing(shown: string | null, gameAt: (index: number) => GameRow | null, onPoint: (game: GameRow, index: number) => void) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const told = useRef({ id: '', at: 0 });
+  /** When the board was last asked to follow. */
+  const told = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const later = (game: GameRow | null, wait: number) => {
+  const later = (index: number, wait: number) => {
     clearTimeout(timer.current);
-    if (!game || game.id === told.current.id) return;
+    const game = gameAt(index);
+    if (!game || game.id === shown) return;
     timer.current = setTimeout(() => {
-      told.current = { id: game.id, at: performance.now() };
-      onPoint(game);
+      told.current = performance.now();
+      onPoint(game, index);
     }, wait);
   };
   return {
-    byPointer: (game: GameRow | null) => later(game, REST_MS),
-    byKey: (game: GameRow | null) => later(game, Math.max(0, HELD_MS - (performance.now() - told.current.at))),
+    byPointer: (index: number) => later(index, REST_MS),
+    byKey: (index: number) => later(index, Math.max(0, HELD_MS - (performance.now() - told.current))),
     leave: () => clearTimeout(timer.current),
   };
 }
@@ -113,7 +116,7 @@ export function GameTable({ asked, order, total, old, shown, jobs, start, back =
   /** Somebody comes back from the game that was opened there, and goes on with the keys from its row. */
   readonly back?: boolean;
   readonly onSort: (sort: GameSort) => void;
-  readonly onPoint: (game: GameRow) => void;
+  readonly onPoint: (game: GameRow, index: number) => void;
   readonly onOpen: (game: GameRow) => void;
   readonly onLeft: (place: Place) => void;
   readonly handle: Ref<TableHandle>;
@@ -126,11 +129,11 @@ export function GameTable({ asked, order, total, old, shown, jobs, start, back =
   const { gameAt, error, again } = useGameRows(asked, seen.from, seen.to);
   const row = seen.two ? ROW_OF_TWO : ROW;
 
-  const point = usePointing(onPoint);
+  const point = usePointing(shown, gameAt, onPoint);
   // The keys were faster than the server: the row one is at is shown once it is here.
   const waited = gameAt(at);
   const arrived = useEffectEvent(() => {
-    if (box.current!.contains(document.activeElement)) point.byKey(waited);
+    if (box.current!.contains(document.activeElement)) point.byKey(at);
   });
   useEffect(() => arrived(), [waited?.id]);
 
@@ -235,12 +238,12 @@ export function GameTable({ asked, order, total, old, shown, jobs, start, back =
     const index = indexOf(event.target);
     if (index < 0) return;
     setAt(index);
-    point.byKey(gameAt(index));
+    point.byKey(index);
   };
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     // A finger that scrolls points at nothing, and neither does a mouse that lies still while the rows go past.
     const index = event.pointerType === 'touch' || (event.movementX === 0 && event.movementY === 0) ? -1 : indexOf(event.target);
-    if (index >= 0) point.byPointer(gameAt(index));
+    if (index >= 0) point.byPointer(index);
   };
 
   const { from, to } = seen;

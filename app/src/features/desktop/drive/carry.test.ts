@@ -773,6 +773,78 @@ describe('two windows of one browser', () => {
   });
 });
 
+describe('the threads of a player this page is not about, before the browser forgets them', () => {
+  /** A window about the friend with a game in it, and beside it one about the usual player that asks for nothing by itself. */
+  async function besides(): Promise<[Page, Page]> {
+    atHome.kept.set('chess-coach.player.v1', 'friend');
+    const theirs = await opens(atHome);
+    plays(theirs, 'e2e4');
+    names(theirs, 'Evening');
+    await wait();
+    atHome.kept.delete('chess-coach.player.v1');
+    return [theirs, atHome.open(load)];
+  }
+  /** What the friend does is written down, and does not go up by itself. */
+  const quietly = async (what: () => void) => {
+    mockServer.away = true;
+    what();
+    await wait(3000);
+    mockServer.away = false;
+  };
+  const goUp = async (page: Page) => {
+    const names = page.run(({ allGoUp }) => allGoUp('friend'));
+    await wait(1000);
+    return names;
+  };
+
+  test('go up from here, and the window that is open on them goes on from there', async () => {
+    const [theirs, mine] = await besides();
+    await quietly(() => plays(theirs, 'e7e5'));
+    expect(await goUp(mine)).toEqual([]);
+    expect(sent('Evening').boards[0]!.line.moves).toHaveLength(2);
+    expect(list(mine)).toEqual([]);
+    const before = kept().length;
+    await wait();
+    expect(sans(named(theirs, 'Evening'))).toEqual(['e4', 'e5']);
+    expect(kept().length).toBe(before);
+    plays(theirs, 'g1f3');
+    await wait();
+    expect(sent('Evening').boards[0]!.line.moves).toHaveLength(3);
+    expect(kept().length).toBe(before + 1);
+  });
+
+  test('are put together with what another device has made of them', async () => {
+    const [theirs, mine] = await besides();
+    onPhone.kept.set('chess-coach.player.v1', 'friend');
+    const phone = await opens(onPhone);
+    await quietly(() => plays(theirs, 'e7e5'));
+    theirs.close();
+    names(phone, 'Nothing');
+    goes(phone, 'Evening');
+    names(phone, 'At the bus stop');
+    await wait();
+    expect(await goUp(mine)).toEqual([]);
+    expect(sent('At the bus stop').boards[0]!.line.moves).toHaveLength(2);
+    atHome.kept.set('chess-coach.player.v1', 'friend');
+    const again = await opens(atHome);
+    expect(sans(named(again, 'At the bus stop'))).toEqual(['e4', 'e5']);
+  });
+
+  test('that another device has deleted go without a word on this page', async () => {
+    const [theirs, mine] = await besides();
+    onPhone.kept.set('chess-coach.player.v1', 'friend');
+    const phone = await opens(onPhone);
+    await quietly(() => plays(theirs, 'e7e5'));
+    theirs.close();
+    deletes(phone, 'Evening');
+    await wait();
+    expect(await goUp(mine)).toEqual([]);
+    expect([told(mine), list(mine)]).toEqual([null, []]);
+    expect([...mockServer.rows.values()].map((row) => row.text)).toEqual([null]);
+    expect([...atHome.kept.values()].some((text) => text.includes('Evening'))).toBe(false);
+  });
+});
+
 test('words that a full browser had to let go of stay on the server', async () => {
   const laptop = await opens(atHome);
   plays(laptop, 'e2e4');

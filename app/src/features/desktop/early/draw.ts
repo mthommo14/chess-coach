@@ -109,12 +109,12 @@ const SCALES = new Set<Thing>(['board', 'beside']);
 const looks = () => parseAppearance(parsed(LOOK));
 
 /** Lays the things of a frame where the plan has them, and takes away what is not there. */
-function lay(app: HTMLElement, { things }: Plan) {
+function lay(app: HTMLElement, { things, size: side }: Plan) {
   for (const node of app.querySelectorAll<HTMLElement>('[data-thing]')) {
     const name = node.dataset.thing as Thing;
     const place = things[name];
     if (!place || place.away) node.remove();
-    else makeMover(node, SCALES.has(name)).lay(place, 'now', true);
+    else makeMover(node, SCALES.has(name)).lay(place, 'now', side);
   }
 }
 

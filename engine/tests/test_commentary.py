@@ -385,3 +385,21 @@ def test_somebody_new_reads_no_number():
     slip = row(HANGS, "c3e4", 300, -300, "Nxd5 Kd7 Kd2")
     said = commentary.runs_into([slip, after(slip, "dxe4 Kd2 Ke7")], 0, by_number=None)[0]
     assert said == "Lets them win a knight: the pawn on d5 guarded e4."
+
+
+def test_a_game_from_a_set_up_position_develops_nothing():
+    """It has no opening, whatever the number of its moves."""
+    ending = "4k3/pppp4/8/8/8/8/4PPPP/1N2K3 w - - 0 1"
+    usual = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+    quiet = {"cls": "Good"}
+    played = row(ending, "b1c3", 40, 40, "1. Kf1", ply=1) | quiet
+    slip = row(ending, "e1f1", 100, -100, "1. Nc3", ply=1)
+    assert slip["cls"] in commentary.BAD
+    for r in (played, slip):
+        assert "evelop" in commentary.comment([r], 0)["comment"]
+        assert "evelop" not in commentary.comments([r])[0]["comment"]
+    assert commentary.best_comment([slip], 0) == "Develops the knight."
+    assert commentary.comments([slip])[0]["best_comment"] is None
+    # A few moves from the middle of a usual game do not show how it began.
+    later = row(usual, "b1c3", 40, 40, "2. Nf3", ply=3) | quiet
+    assert commentary.comments([later])[0]["comment"] == "Develops the knight."

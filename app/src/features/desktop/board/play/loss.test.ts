@@ -5,7 +5,7 @@ import type { TranscriptItem } from '@/features/chat/chatReducer';
 import type { EngineState } from '../../engine/engine';
 import { go } from '../../store/line';
 import type { Board } from '../../store/model';
-import { engineMove, gameFrom, playFen, playMove, warn } from '../../store/play';
+import { engineMove, gameFrom, playFen, playMove, takeBack, warn } from '../../store/play';
 import { freshClock } from './clock';
 import { isLoss, lossOf, lossOffers, lossWords, type Loss } from './loss';
 import { riskOf } from './risk';
@@ -51,6 +51,14 @@ test('never by the clock, and not for who was warned and left it', () => {
   const moved = playMove(before, 'h5f7', 0);
   const warned = warn(moved, playFen(moved), riskOf(playFen(before), 'h5f7')!);
   expect(lossOf(engineMove({ ...warned, subject: { ...warned.subject, warning: null } as Board['subject'] }, playFen(warned), 'e8f7', 4))).toBeNull();
+});
+
+test('who took the move back after a warning is told of the piece they lose with the next one', () => {
+  const before = game('e4 e6 Qh5 d5');
+  const moved = playMove(before, 'h5f7', 0);
+  const back = takeBack(warn(moved, playFen(moved), riskOf(playFen(before), 'h5f7')!));
+  const next = playMove(back, 'h5d5', 0);
+  expect(lossOf(engineMove(next, playFen(next), 'e6d5', 4))).toMatchObject({ piece: 'q', square: 'd5', got: 'p' });
 });
 
 describe('Stockfish has the last word', () => {

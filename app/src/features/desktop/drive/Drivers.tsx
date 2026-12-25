@@ -110,10 +110,10 @@ function useLoading(board: Board) {
 /** At the two positions on the table first, and then at what is around each. */
 function useLooking(board: Board, beside: Board | null) {
   const { lines } = useAppearance();
-  const looks = looksFor(board, useReview(board).data, lines);
-  const { data: review } = useReview(beside ?? board);
-  const others = beside ? looksFor(beside, review, lines) : [];
-  const asked = JSON.stringify([...looks.slice(0, 1), ...others.slice(0, 1), ...looks.slice(1), ...others.slice(1)]);
+  const { data: review } = useReview(board);
+  const { data: other } = useReview(beside ?? board);
+  const looks = looksFor([{ board, review }, ...(beside ? [{ board: beside, review: other }] : [])], lines);
+  const asked = JSON.stringify(looks);
   useEffect(() => engine.look(JSON.parse(asked)), [asked]);
 
   // Each move of a line that is being shown keeps the score it was given first.

@@ -12,14 +12,20 @@ import { showToast } from '../toast';
 import { asNew, goneIn, isAhead, stamped, withoutItems } from './carry';
 import { lastHand } from './hands';
 import type { Board, Thread, Workspace } from './model';
-import { adopt, follow, indexOf, keptThread, mergeOrder, readHeard, readIndex, readThread, restore, withOwn, type Heard } from './persist';
+import { adopt, follow, indexOf, keptThread, mergeOrder, readHeard, readIndex, readThread, restore, withOwn, type Heard, type Index } from './persist';
 import { activeThread, boardOnShow, changeBoard, changeThread, homeOf, isLooking, threadOf } from './threads';
 import { BOARD_1, INDEX_1, readRow, threadsFrom } from './version1';
 
-// Each player's own, and worked out when it is used: a first visit ends in the same page with a player.
-const indexKey = () => keyFor('chess-coach.threads.v2');
-const heardKey = () => keyFor('chess-coach.carried.v1');
-const threadKey = (id: string) => `${keyFor('chess-coach.thread.v2')}:${id}`;
+/** Under these names a browser has the threads of a player, and what it has heard of them. Each thread has an entry of its own besides. */
+const [INDEX, HEARD] = ['chess-coach.threads.v2', 'chess-coach.carried.v1'];
+export const THREADS_KEYS: readonly string[] = [INDEX, HEARD, INDEX_1];
+
+// Each player's own. Where none is named it is the one the page is about, worked out when it is used: a first visit ends
+// in the same page with a player.
+type Whose = string | null | undefined;
+const indexKey = (player?: Whose) => keyFor(INDEX, player);
+const heardKey = (player?: Whose) => keyFor(HEARD, player);
+const threadKey = (id: string, player?: Whose) => `${keyFor('chess-coach.thread.v2', player)}:${id}`;
 const SAVE_MS = 300;
 
 let state: Workspace | null = null;
@@ -67,10 +73,26 @@ function forget(key: string) {
 
 const textOf = (thread: Thread) => JSON.stringify(keptThread(thread));
 
-function readKept(id: string) {
-  const found = readThread(load(threadKey(id)));
-  if (found) saved.set(id, { thread: found.thread, text: textOf(found.thread) });
-  return found;
+const noteSaved = (thread: Thread) => saved.set(thread.id, { thread, text: textOf(thread) });
+
+function readKept(id: string): Thread | null {
+  const thread = readThread(load(threadKey(id)))?.thread ?? null;
+  if (thread) noteSaved(thread);
+  return thread;
+}
+
+/** What is written down of a player's threads. `before` are the entries of version 1, where there is nothing newer. */
+function writtenOf(player: Whose, now: number): { readonly index: Index | null; readonly threads: readonly Thread[]; readonly before: readonly string[] } {
+  const index = readIndex(load(indexKey(player)));
+  if (index) return { index, threads: index.order.flatMap((id) => readThread(load(threadKey(id, player)))?.thread ?? []), before: [] };
+  const row = readRow(load(keyFor(INDEX_1, player)));
+  if (!row) return { index, threads: [], before: [] };
+  const boardKey = (id: string) => `${keyFor(BOARD_1, player)}:${id}`;
+  return {
+    index: { version: 2, order: [], active: row.active ?? '', library: row.library, at: null, draft: '', visits: 0 },
+    threads: threadsFrom(row, (id) => load(boardKey(id)), newId, now),
+    before: [...row.order.map(boardKey), keyFor(INDEX_1, player)],
+  };
 }
 
 function read(): Workspace {
@@ -79,21 +101,13 @@ function read(): Workspace {
   // Each window has its own thread on show.
   const active = load(indexKey(), () => window.sessionStorage);
   const mine = typeof active === 'string' ? active : null;
-  const index = readIndex(load(indexKey()));
-  if (index) {
-    seen = index.order;
-    const found = index.order.flatMap((id) => readKept(id)?.thread ?? []);
-    state = restore(index, found, freshIds(), now, mine);
-    return state;
-  }
-  const row = readRow(load(keyFor(INDEX_1)));
-  const boardKey = (id: string) => `${keyFor(BOARD_1)}:${id}`;
-  const threads = row ? threadsFrom(row, (id) => load(boardKey(id)), newId, now) : [];
-  const before = row && { version: 2, order: [], active: row.active ?? '', library: row.library, at: null, draft: '', visits: 0 };
-  state = restore(before, threads, freshIds(), now, mine);
-  if (row) {
-    leftovers = [...row.order.map(boardKey), keyFor(INDEX_1)];
-    later();
+  const { index, threads, before } = writtenOf(undefined, now);
+  state = restore(index, threads, freshIds(), now, mine);
+  leftovers = before;
+  if (before.length > 0) later();
+  else {
+    seen = index?.order ?? [];
+    threads.forEach(noteSaved);
   }
   return state;
 }
@@ -190,13 +204,17 @@ function forgetAll() {
   forgetHere();
 }
 
-const heard = (): Heard => readHeard(load(heardKey()));
-
-function hear(how: (before: Heard) => Heard) {
-  const before = heard();
-  const after = how(before);
-  if (after !== before && !over) keep(heardKey(), JSON.stringify(after));
+/** What this browser has heard of a player's threads on the server. It is written down at once, and after the threads that it is about. */
+function heardOf(player?: Whose) {
+  const heard = (): Heard => readHeard(load(heardKey(player)));
+  const hear = (how: (before: Heard) => Heard) => {
+    const before = heard();
+    const after = how(before);
+    if (after !== before && !over) keep(heardKey(player), JSON.stringify(after));
+  };
+  return { heard, hear };
 }
+const { heard, hear } = heardOf();
 
 function set(next: Workspace) {
   state = next;
@@ -210,7 +228,7 @@ function onStorage({ key, newValue }: StorageEvent) {
   if (key === indexKey()) {
     const stored = readIndex(load(key));
     if (!stored) return;
-    const next = follow(space, seen, stored.order, (id) => readKept(id)?.thread ?? null);
+    const next = follow(space, seen, stored.order, readKept);
     seen = stored.order;
     if (next !== space) set(next);
     return;
@@ -276,7 +294,6 @@ export const workspace = {
     set(after);
     later();
   },
-  /** What this browser has heard of the threads on the server. It is written down at once, and after the threads that it is about. */
   heard,
   hear,
   /** Applies a rule to one board, the one on show unless another is named. */
@@ -332,6 +349,47 @@ export const workspace = {
     save();
   },
 };
+
+/** The threads of a player for what goes to the server and comes from it, wherever this browser has them. */
+export type Shelf = Pick<typeof workspace, 'get' | 'thread' | 'bring' | 'heard' | 'hear' | 'keepNow'>;
+
+/**
+ * The threads that are written down for a player the page is not about. Another window can be open on them, so they are
+ * read each time they are asked for, and what a rule changes is written down at once.
+ */
+export function shelfOf(player: string | null): Shelf {
+  const write = (key: string, text: string) => !over && (keep(key, text) || (forgetSpare() && keep(key, text)));
+  const get = (): Workspace => {
+    const { index, threads } = writtenOf(player, Date.now());
+    return restore(index, threads, freshIds(), Date.now());
+  };
+  const ids = ({ threads }: Workspace) => threads.map((thread) => thread.id);
+  /** False when there is no room for it. */
+  const put = (was: Workspace | null, space: Workspace): boolean => {
+    const changed = space.threads.filter((thread) => !was?.threads.includes(thread));
+    if (!changed.every((thread) => write(threadKey(thread.id, player), textOf(thread)))) return false;
+    const gone = was ? ids(was).filter((id) => threadOf(space, id) === null) : [];
+    if (was && gone.length === 0 && space.threads.length === was.threads.length) return true;
+    const order = mergeOrder(ids(space), was ? ids(was) : [], readIndex(load(indexKey(player)))?.order ?? []);
+    if (!write(indexKey(player), JSON.stringify({ ...indexOf(space), order }))) return false;
+    for (const id of gone) forget(threadKey(id, player));
+    return true;
+  };
+  // Reading version 1 names its threads anew each time, and the server is told of a thread by its name.
+  const { index, threads, before } = writtenOf(player, Date.now());
+  if (threads.length > 0 && before.length > 0 && put(null, restore(index, threads, freshIds(), Date.now()))) before.forEach(forget);
+  return {
+    get,
+    thread: (id) => readThread(load(threadKey(id, player)))?.thread ?? null,
+    bring(how) {
+      const was = get();
+      const space = how(was);
+      if (space !== was) put(was, space);
+    },
+    ...heardOf(player),
+    keepNow: () => true,
+  };
+}
 
 /** The whole workspace. The value is the store's own, so React and its compiler see every change. */
 export const useWorkspace = (): Workspace => useSyncExternalStore(workspace.subscribe, read, read);

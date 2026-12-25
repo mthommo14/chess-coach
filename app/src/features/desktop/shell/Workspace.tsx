@@ -202,7 +202,7 @@ export function Workspace() {
         <span className="sr-only" role="status">{here.moved ? title : ''}</span>
         {/* The title of a thread stands on the coach's sheet, and here while that is put away. */}
         {library === null && !stepped && (!inSight.talk || listOver) ? <h1 className="sr-only">{title}</h1> : null}
-        {hold === 'side' || stepped ? null : <ThreadRail width={frame.width} phone={phone} beside={beside} worn={worn} onNew={begin} onAll={stepBack} />}
+        {hold === 'side' || stepped ? null : <ThreadRail width={frame.width} phone={phone} beside={beside} worn={worn} onPaste={() => setPasting(true)} onNew={begin} onAll={stepBack} />}
         <EveryThread frame={frame} hold={hold} beside={beside} />
         <OnTable at="board" id={left} meant={left === board} away={listOver || stepped !== null || things.board?.away === true} under={up || pressed} {...lies}>
           {up ? <button type="button" className="lower" aria-label="Back to the board" onClick={() => setRaised(false)} /> : null}

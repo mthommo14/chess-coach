@@ -2,14 +2,12 @@
 // the way in. It asks the server once who is here, and again only while that does not answer.
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 
-import { api, ApiError } from '@/api/client';
+import { api } from '@/api/client';
 import { choosePlayer, chosenPlayer, isNewcomer, KEY as PLAYER_KEY, NOBODY } from '@/api/player';
 import { setSite, useSite } from '@/api/site';
 import type { Health } from '@/api/types';
 import { forgetAnswers, keepOnlyOf, keptAnswer } from '@/features/desktop/answers';
-import { KEY as APPEARANCE_KEY } from '@/features/desktop/appearance';
 import { serverText } from '@/features/desktop/coach/trouble';
-import { allGoUp } from '@/features/desktop/drive/carry';
 import { useOnline } from '@/features/desktop/online';
 import { Reading } from '@/features/desktop/shell/first/Reading';
 import { First } from '@/features/desktop/shell/First';
@@ -17,12 +15,12 @@ import { workspace } from '@/features/desktop/store/workspace';
 import { Btn } from '@/features/desktop/ui';
 import { offerThemBack } from '@/features/players/removed';
 import { choiceOf, rightChoice } from '@/features/players/usePlayers';
-import { settleAttempts } from '@/features/puzzle/attemptQueue';
 import { timeZone } from '@/lib/time';
 
 import { keepSession, sessionHolds } from './session';
 import { Door, HalfALink, Join, SignIn } from './SignIn';
 import { inviteSecret } from './signInText';
+import { leave } from './signOut';
 import { AGAIN_MS, showTimesOf } from './zone';
 
 /** Makes the page about somebody who is here. False when the page is loaded again for that. */
@@ -148,37 +146,8 @@ const Empty = () => (
       <p className="about">Games are fetched and looked at on the computer ChessBrain runs on, and come here from there.</p>
       <div className="acts">
         <Btn look="quiet" onClick={() => window.location.reload()}>Look again</Btn>
-        <Btn onClick={() => void signOut().catch(() => undefined)}>Sign out</Btn>
+        <Btn onClick={() => leave()}>Sign out</Btn>
       </div>
     </div>
   </Door>
 );
-
-/**
- * Ends the session and forgets what this browser kept of the player's, except how the app looks. The threads and the
- * results of puzzles that the server does not have yet go there first, as this browser can have the only ones. With
- * threads that did not go it gives their names and ends nothing, unless that is `meant`.
- */
-export async function signOut(meant = false): Promise<readonly string[]> {
-  try {
-    const left = await allGoUp();
-    if (left.length > 0 && !meant) return left;
-    await settleAttempts();
-    await api.signOut();
-  } catch (error) {
-    // Already signed out is as good. Anything else, and the session would live on behind a sign-in screen.
-    if (!(error instanceof ApiError && error.code === 'unauthorized')) throw error;
-  }
-  // First of all, so that nothing that is still on its way is kept after this, or written down as the page goes.
-  forgetAnswers();
-  workspace.end();
-  try {
-    for (const key of Object.keys(window.localStorage)) if (key !== APPEARANCE_KEY) window.localStorage.removeItem(key);
-    // Where they were in this window, and what they looked for there.
-    window.sessionStorage.clear();
-  } catch {
-    // No storage, so nothing was kept.
-  }
-  window.location.replace('/');
-  return [];
-}

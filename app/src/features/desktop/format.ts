@@ -85,9 +85,11 @@ export const gameTitle = ({ outcome, opponent, players }: Pick<GameSummary, 'out
 /** "Lost to Alex". */
 export const outcomeText = (outcome: GameOutcome, opponent: string) => `${AGAINST[outcome]} ${opponent}`;
 
-/** "7.Nd5#" or "6...Ke7" for the move at a ply, counting from 1. */
-export function plyName(ply: number, san: string): string {
-  return `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '...'}${san}`;
+/** "7.Nd5#" or "6...Ke7" for the move at a ply, counting from 1, of a game that began from this position. */
+export function plyName(start: string, ply: number, san: string): string {
+  const fields = start.split(' ');
+  const half = (Number(fields[5]) - 1) * 2 + (fields[1] === 'b' ? 1 : 0) + ply;
+  return `${Math.ceil(half / 2)}${half % 2 === 1 ? '.' : '...'}${san}`;
 }
 
 /** The first few sentences of a text. */

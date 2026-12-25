@@ -3,6 +3,7 @@
 import { Chess } from 'chess.js';
 
 import type { AiGame, Color } from '@/api/types';
+import { formatDay } from '@/lib/time';
 
 import { lineOn } from '../board/onShow';
 import { upperFirst } from '../format';
@@ -44,7 +45,7 @@ function headerOf(board: Board, me: string): Header {
       const winner = outcome === 'drew' ? 'nobody' : outcome === 'won' ? side : other(side);
       return {
         ...(players ? between(players) : opponent ? sides(side, me, opponent) : {}),
-        ...(endedAt ? { Date: endedAt.slice(0, 10).replaceAll('-', '.') } : {}),
+        ...(endedAt ? { Date: formatDay(endedAt).replaceAll('-', '.') } : {}),
         Result: RESULTS[winner],
       };
     }

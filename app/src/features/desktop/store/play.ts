@@ -124,7 +124,9 @@ export function takeBack(board: Board): Board {
   if (last === -1) return board;
   if (moves[last]!.by === 'coach') while (last > 0 && moves[last - 1]!.by === 'coach') last -= 1;
   const kept = moves.slice(0, last);
-  return change(board, { resigned: false, warning: null, takenTo: last }, { trial: null, show: null, clue: null, line: { ...board.line, moves: kept, cursor: kept.length } });
+  // A warning goes with the move that it was about.
+  const { warned } = playOf(board)!;
+  return change(board, { resigned: false, warning: null, warned: warned !== null && warned > last ? null : warned, takenTo: last }, { trial: null, show: null, clue: null, line: { ...board.line, moves: kept, cursor: kept.length } });
 }
 
 /** Nothing was played since the player took a move back. */

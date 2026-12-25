@@ -102,8 +102,8 @@ function upToGap(scores: readonly (number | null)[]): readonly number[] {
 const ROOM = 60;
 
 /** A game between AIs has Stockfish's numbers only once it is over. Before that `found` has what this browser worked out. */
-export function courseOfAiGame(game: Pick<AiGame, 'moves' | 'status'>, found: readonly (number | null)[] = []): Course {
-  const { moves, status } = game;
+export function courseOfAiGame(game: Pick<AiGame, 'start_fen' | 'moves' | 'status'>, found: readonly (number | null)[] = []): Course {
+  const { start_fen: start, moves, status } = game;
   const scores = moves.map((move, index) => move.eval_cp ?? found[index] ?? null);
   const over = status === 'done' || status === 'reviewing';
   return {
@@ -111,9 +111,9 @@ export function courseOfAiGame(game: Pick<AiGame, 'moves' | 'status'>, found: re
     total: over ? moves.length : Math.max(ROOM, Math.ceil((moves.length + 1) / 20) * 20 + 10),
     moments: moves.flatMap((move) => {
       const grade = move.label ? gradeOf({ label: move.label, mark: null }) : null;
-      return grade && (grade === 'mistake' || grade === 'blunder') ? [{ ply: move.ply, grade, name: `${plyName(move.ply, move.san)}, ${gradeName(grade).toLowerCase()}` }] : [];
+      return grade && (grade === 'mistake' || grade === 'blunder') ? [{ ply: move.ply, grade, name: `${plyName(start, move.ply, move.san)}, ${gradeName(grade).toLowerCase()}` }] : [];
     }),
-    names: moves.map((move) => plyName(move.ply, move.san)),
+    names: moves.map((move) => plyName(start, move.ply, move.san)),
   };
 }
 

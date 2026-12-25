@@ -1,4 +1,6 @@
 /** A game at this board from its first move to its end: the rules of the store, and what is said, asked and kept of it. */
+import { setTimeZone } from '@/lib/time';
+
 import { DEFAULT_APPEARANCE } from '../../appearance';
 import { howItEnded, conceals, NO_STOCKFISH, stripOf } from '../../store/status';
 import { freeBoard, START_FEN, type Board } from '../../store/model';
@@ -77,6 +79,22 @@ describe('a word before a piece is lost', () => {
     const soon = plays(left, 'f8a3 b1a3 g8f6 g1f3');
     expect(toCheck(soon)).toMatchObject({ soon: true });
     expect(toCheck(plays(soon, 'b8c6 e2e3 a7a6 d2d3'))).toMatchObject({ soon: false });
+  });
+
+  test('after taking back the next move is looked at like any other', () => {
+    const board = move(takeBack(warned()), 'a1a3', 0);
+    expect(toCheck(board)).toMatchObject({ uci: 'a1a3', soon: false });
+    const { fen, uci } = toCheck(board)!;
+    expect(warningOf(warn(board, playFen(board), riskOf(fen, uci)!))).toMatchObject({ piece: 'r', square: 'a3' });
+  });
+
+  test('one that was left counts for as long as its move stands', () => {
+    const later = plays(letStand(warned()), 'f8a3 b1a3 g8f6 g1f3');
+    const back = takeBack(later);
+    expect(toCheck(move(back, 'e2e3', 0))).toMatchObject({ soon: true });
+    const before = takeBack(takeBack(back));
+    expect(before.line.moves.map(({ san }) => san)).toEqual(['a4', 'e5']);
+    expect(toCheck(move(before, 'e2e3', 0))).toMatchObject({ soon: false });
   });
 
   test('one that comes late is dropped', () => {
@@ -227,7 +245,7 @@ describe('for the server', () => {
   });
 
   test('a game that is over can be looked through, with its result and as none of the player\'s own', () => {
-    const at = new Date(2026, 11, 24);
+    const at = new Date('2026-12-24T04:00:00Z');
     const lost = plays(against(), MATE);
     expect([canLookThrough(plays(against(), 'e2e4')), canLookThrough(lost)]).toEqual([false, true]);
     expect(lookedAt(lost)).toEqual({ opponent: 'Stockfish, step 3', outcome: 'lost' });
@@ -242,11 +260,22 @@ describe('for the server', () => {
     expect(given).toMatchObject({ side: 'white', result: '1-0' });
   });
 
+  test('its day is the one it is for the player, whatever the clock of the device says', () => {
+    const lost = plays(against(), MATE);
+    const dayAt = (at: string) => /\[Date "(.+)"\]/.exec(keepGame(lost, new Date(at)).pgn)![1];
+    expect([dayAt('2026-12-23T15:59:00Z'), dayAt('2026-12-23T16:00:00Z')]).toEqual(['2026.12.23', '2026.12.24']);
+    setTimeZone('Pacific/Kiritimati');
+    expect(dayAt('2026-12-23T10:00:00Z')).toBe('2026.12.24');
+    setTimeZone('Pacific/Honolulu');
+    expect(dayAt('2026-12-24T09:59:00Z')).toBe('2026.12.23');
+    setTimeZone('Australia/Perth');
+  });
+
   test('one from a set-up position says where it began', () => {
     const fen = '8/8/4k3/8/8/4K3/4P3/8 b - - 0 40';
     const over = resign(plays(gameFrom('b', { fen, level: 3 }), 'e6e5'));
     expect(canLookThrough(over)).toBe(true);
-    const { pgn } = keepGame(over, new Date(2026, 11, 24));
+    const { pgn } = keepGame(over, new Date('2026-12-24T04:00:00Z'));
     expect(pgn).toContain(`[FEN "${fen}"]`);
     expect(pgn).toContain('[SetUp "1"]');
     expect(pgn).toContain('40. ... Ke5');

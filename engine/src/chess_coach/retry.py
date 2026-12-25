@@ -68,7 +68,8 @@ def try_move(game_id: str, ply: int, text: str) -> dict:
     reply = {"fen_before": after.fen(), "best_line": line, "san": ""}
     around = [r for r in (by_ply.get(ply - 1), tried, reply) if r]
     others = review.of_others(game_id) is not None
-    said = commentary.comment(around, 1 if ply - 1 in by_ply else 0, others=others)
+    set_up = events.is_set_up(review.review(game_id)["moves"])
+    said = commentary.comment(around, 1 if ply - 1 in by_ply else 0, others=others, set_up=set_up)
     return {
         "san": tried["san"], "uci": tried["uci"], "fen": after.fen(), "label": tried["cls"], "mark": said["mark"],
         "brilliant": said["brilliant"], "eval_cp": cp, "comment": said["comment"], "reply_line": said["reply_line"],

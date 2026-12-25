@@ -1,5 +1,5 @@
 /** The hosted copy for somebody who has been here before: open at once while the session holds, and closed when it does not. */
-import { draw, type Drawn } from '../../../dev/fake-page';
+import { doing, draw, type Drawn } from '../../../dev/fake-page';
 
 import { act } from 'react';
 
@@ -9,7 +9,8 @@ import type { Health, Player } from '@/api/types';
 import { keepAnswer } from '@/features/desktop/answers';
 import { workspace } from '@/features/desktop/store/workspace';
 
-import { SignInGate, signOut } from './SignInGate.web';
+import { SignInGate } from './SignInGate.web';
+import { signOut } from './signOut';
 
 jest.mock('@/features/desktop/shell/first/Reading', () => ({ Reading: () => null }));
 jest.mock('@/features/desktop/shell/First', () => ({ First: () => null }));
@@ -91,7 +92,7 @@ describe('signing out', () => {
     const { name } = workspace.active();
     jest.spyOn(api, 'keepThread').mockRejectedValue(new ApiError('bad_request', 'too many', 400));
     const out = jest.spyOn(api, 'signOut').mockResolvedValue({ ok: true } as never);
-    expect(await signOut()).toEqual([name]);
+    expect(await signOut()).toEqual({ threads: [name], results: 0 });
     expect(out).not.toHaveBeenCalled();
     expect(window.localStorage.getItem(SESSION)).toBe(soon);
 
@@ -100,6 +101,32 @@ describe('signing out', () => {
     await signOut(true).catch(() => undefined);
     expect(out).toHaveBeenCalledTimes(1);
     expect(window.localStorage.getItem(SESSION)).toBeNull();
+  });
+
+  test('where nobody is left it names what is here of somebody who was, and a yes signs out', async () => {
+    open(soon);
+    // Nothing is left of the tests before.
+    workspace.keepNow();
+    window.localStorage.clear();
+    workspace.openAs('friend');
+    evening();
+    const { name } = workspace.active();
+    workspace.openAs(null);
+    await say({ ...inside, players: [] });
+    expect(page.box.textContent).toContain('There is nobody here yet.');
+    const out = jest.spyOn(api, 'signOut').mockResolvedValue({ ok: true } as never);
+    jest.spyOn(workspace, 'end').mockReturnValue(undefined);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined); // jsdom cannot go to another page
+    const press = async (label: string) => {
+      doing(() => [...page.box.querySelectorAll('button')].find((button) => button.textContent === label)!.click());
+      await act(async () => new Promise((done) => setTimeout(done, 0)));
+    };
+    await press('Sign out');
+    expect(page.box.querySelector('.toast span')!.textContent).toBe(`Signing out loses part of "${name}". It could not be saved.`);
+    expect(out).not.toHaveBeenCalled();
+    await press('Sign out anyway');
+    expect(out).toHaveBeenCalledTimes(1);
+    expect(Object.keys(window.localStorage).filter((key) => key.includes('@friend'))).toEqual([]);
   });
 });
 

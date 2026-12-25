@@ -14,7 +14,6 @@ import { Face, ON_TABLE, wordsOf } from './boards/Face';
 import { cards, rectOf } from './boards/forward';
 import { useComesDown } from './boards/useComesDown';
 import { usePulledDown, type Held } from './boards/usePulledDown';
-import { Paste } from './Paste';
 import { Rename } from './Rename';
 import { CALLS } from './Side';
 
@@ -31,8 +30,8 @@ export interface BoardEdit {
   readonly onAdd: (which: 'same' | 'start') => void;
   /** Not from a puzzle that is to be solved: on a board of its own Stockfish would say the answer. */
   readonly canCopy: boolean;
-  /** False when it is neither a game nor a position. */
-  readonly onPaste: (text: string) => boolean;
+  /** Asks for a game or a position from somewhere else, in a window of the page. */
+  readonly onPaste: () => void;
   /** A game against somebody, and a position that is put together by hand. */
   readonly onGame: () => void;
   readonly onSetUp: () => void;
@@ -75,7 +74,6 @@ export function Rail({ width, phone, color, boards, active, beside = null, edit,
 }) {
   const rail = useRef<HTMLDivElement>(null);
   const [held, setHeld] = useState<Held | null>(null);
-  const [pasting, setPasting] = useState(false);
   const hover = useComesDown();
 
   const own = held ? movedTo(boards, held.id, held.to) : boards;
@@ -111,7 +109,7 @@ export function Rail({ width, phone, color, boards, active, beside = null, edit,
         {held?.room ? <i className={`room${beside === null ? '' : ' over'}`} style={{ left: held.room.at.x, top: held.room.at.y, width: held.room.at.w, height: held.room.at.h }} /> : null}
         {edge.own.length > 0 ? <BoardTabs edge={edge} color={color} boards={own} active={active} beside={beside} edit={edit} hover={hover} onHeld={setHeld} onOpen={onBoard} /> : null}
         {edge.others.length > 0 ? <Threads edge={edge} threads={others} of={of} hover={hover} onHeld={setHeld} /> : null}
-        <MenuBtn title="Something new" label="Something new" className="something-new" bare items={newItems({ edit, onNew, onPaste: () => setPasting(true) })}>
+        <MenuBtn title="Something new" label="Something new" className="something-new" bare items={newItems({ edit, onNew })}>
           <Icon name="plus" size={16} />
         </MenuBtn>
       </div>
@@ -120,7 +118,6 @@ export function Rail({ width, phone, color, boards, active, beside = null, edit,
         <span>All boards</span>
         {waits ? <i className="calls" /> : null}
       </button>
-      {pasting && edit ? <Paste onPaste={edit.onPaste} onClose={() => setPasting(false)} /> : null}
     </div>
   );
 }
@@ -131,14 +128,14 @@ const ROOM_FOR_ALL = 48;
 /** The board that comes forward with a thread is in front, and its others look out from behind it. */
 const pileOf = ({ active, boards }: HungThread): readonly string[] => [active, ...boards.flatMap(({ id }) => (id === active ? [] : id))];
 
-function newItems({ edit, onNew, onPaste }: { readonly edit?: BoardEdit; readonly onNew: () => void; readonly onPaste: () => void }): readonly MenuItem[] {
+function newItems({ edit, onNew }: { readonly edit?: BoardEdit; readonly onNew: () => void }): readonly MenuItem[] {
   const thread: MenuItem = { id: 'new', label: 'New thread', icon: 'square-pen', hotkey: 'Alt N', run: onNew };
   if (!edit) return [thread];
   return [
     thread,
     ...(edit.canCopy ? [{ id: 'same', head: 'A board in this thread', label: 'Same position', run: () => edit.onAdd('same') }] : []),
     { id: 'start', head: edit.canCopy ? undefined : 'A board in this thread', label: 'From the start', run: () => edit.onAdd('start') },
-    { id: 'paste', label: 'Paste a game or a position', run: onPaste },
+    { id: 'paste', label: 'Paste a game or a position', run: edit.onPaste },
     { id: 'setup', label: 'Set up a position', run: edit.onSetUp },
     { id: 'game', label: 'A new game', run: edit.onGame },
   ];
@@ -286,8 +283,8 @@ function Pulled({ set, children, hover, lies = false, onOpen, onMore, onMiddle, 
   readonly onMore: ((where: Parameters<MenuHandle['open']>[0]) => void) | null;
   readonly onMiddle: (() => void) | null;
 }) {
-  const { onPointerDown, isPulled } = usePulledDown({ ...pull, onOpen });
-  /** A finger that had stayed has the menu now, and the click after it opens nothing. */
+  const { onPointerDown } = usePulledDown({ ...pull, onOpen });
+  /** A finger that had stayed has the menu now, and the click after it opens nothing. That of a key counts no presses. */
   const stayed = useRef(false);
   const down = hover.on(pull.id);
   return (
@@ -309,7 +306,7 @@ function Pulled({ set, children, hover, lies = false, onOpen, onMore, onMiddle, 
         requestAnimationFrame(() => onMore?.(button));
       }}
       onClick={(event) => {
-        if (isPulled() || stayed.current) return;
+        if (stayed.current && event.detail > 0) return;
         if (lies && onMore) return onMore(event.currentTarget);
         const place = rectOf(event.currentTarget);
         onOpen();

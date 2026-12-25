@@ -19,12 +19,14 @@ export const USUAL = 10;
 /** Something of the page that is a puzzle on the board right away: pointing shows it, pressing begins it. */
 export interface Ready {
   readonly id: string;
+  /** Which puzzle it is, and the set that it begins. */
+  readonly of: string;
   readonly board: () => Board;
 }
 
-const ready = (id: string, title: string, start: Start, makes: Exclude<TrainingSetRequest, { readonly game_id: string }> | null): Ready => ({ id, board: () => waitingBoard(newId(), title, start, makes && { ...makes, title }) });
+const ready = (id: string, title: string, start: Start, makes: Exclude<TrainingSetRequest, { readonly game_id: string }> | null): Ready => ({ id, of: JSON.stringify([start.puzzle_id, makes]), board: () => waitingBoard(newId(), title, start, makes && { ...makes, title }) });
 
-export const readySight = ({ id, board }: Ready): Sight => ({ id, boards: () => [board()] });
+export const readySight = ({ id, of, board }: Ready): Sight => ({ id, of, boards: () => [board()] });
 
 /** The brilliant move of the day, while nobody has begun it. */
 export const todayReady = (today: NonNullable<BrilliantPage['today']>): Ready => ready('today', 'Today’s brilliant move', today, null);
@@ -42,6 +44,7 @@ export const missedReady = (first: Start, count: number): Ready => ready('missed
 /** A set where the player left it. */
 export const setSight = (set: Pick<PuzzleSetSummary, 'id'> & Partial<Pick<PuzzleSetSummary, 'title'>>, row = set.id): Sight => ({
   id: row,
+  of: set.id,
   boards: async () => {
     const [whole, progress] = [await readOnce<PuzzleSet>(`set:${set.id}`, () => api.puzzleSet(set.id)), await loadProgress(set.id)];
     return [setLoaded(setBoard(newId(), set.id, set.title ?? null), whole, progress, Date.now())];
@@ -67,6 +70,7 @@ export function openPuzzleOf(set: PuzzleSet, progress: SetProgress, index: numbe
 /** A brilliant move that was played, in its game. */
 export const foundSight = ({ game, ply }: BrilliantMove): Sight => ({
   id: `${game.id} ${ply}`,
+  of: `${game.id} ${ply}`,
   boards: async () => {
     const review = await readOnce<GameReview>(`game:${game.id}`, () => api.game(game.id));
     return [gameLoaded(gameBoard(newId(), { id: game.id, outcome: review.outcome, color: game.my_color }), review, ply)];

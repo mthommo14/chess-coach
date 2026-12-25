@@ -1,12 +1,15 @@
-// Builds the web app into a folder, `dist` unless another one is named, and finishes the page for it. Everything that needs
-// a build comes here: scripts/start.sh, scripts/start.ps1, scripts/deploy.sh and the verify skill.
+// Builds the web app into a folder, `dist` unless another one is named, looks at what has come out (check-script.js and
+// check-styles.js) and finishes the page for it. A build with a fault gets no page, so nobody is served it. Everything that
+// needs a build comes here: scripts/start.sh, scripts/start.ps1, scripts/deploy.sh and the verify skill.
 //
 //   npm run build:web
 //   npm run build:web -- ../.scratch_mine/dist
 const { spawnSync } = require('node:child_process');
-const { readFileSync, writeFileSync } = require('node:fs');
-const { dirname, join, resolve } = require('node:path');
+const { readdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { basename, dirname, join, resolve } = require('node:path');
 
+const { faultsOfPackages, filesIn, namesInScript, withoutMap } = require('./check-script');
+const { faultsOfNames, faultsOfOrder, faultsOfPage, sheetsInOrder, sheetsThere } = require('./check-styles');
 const { withFirstScreen } = require('./first-screen');
 
 const app = dirname(require.resolve('../package.json'));
@@ -24,14 +27,46 @@ function withScriptFirst(page) {
   return page.replace(head, () => `${head}\n    ${lines.join('\n    ')}`);
 }
 
+const inFolder = (folder, ending) => readdirSync(folder, { recursive: true }).filter((name) => name.endsWith(ending)).map((name) => join(folder, name));
+
+/** The script of an export, and the files that are in it. The source map that says so goes: it is not for the site. */
+function takeScript(folder) {
+  const parts = inFolder(join(folder, '_expo', 'static', 'js'), '.js').map((path) => {
+    const map = `${path}.map`;
+    const code = withoutMap(readFileSync(path, 'utf8'));
+    const files = filesIn(JSON.parse(readFileSync(map, 'utf8')));
+    writeFileSync(path, code);
+    rmSync(map);
+    return { code, files };
+  });
+  return { code: parts.map(({ code }) => code).join('\n'), files: parts.flatMap(({ files }) => files) };
+}
+
+/** The style sheets of an export, by the names that they have in the source: Expo adds what stands for the text of each. */
+const takeSheets = (folder) =>
+  inFolder(join(folder, '_expo', 'static', 'css'), '.css').map((path) => ({ name: basename(path).replace(/-[0-9a-f]{32}\.css$/, '.css'), css: readFileSync(path, 'utf8') }));
+
+function stopAt(faults) {
+  if (faults.length === 0) return;
+  console.error(['The build has no page, because of this:', ...faults].join('\n  '));
+  process.exit(1);
+}
+
 async function build(folder) {
   // The project's own Expo, without a shell: a name with a space in it stays one name.
   const cli = join(app, 'node_modules', 'expo', 'bin', 'cli');
-  const { status } = spawnSync(process.execPath, [cli, 'export', '--platform', 'web', '--output-dir', folder], { cwd: app, stdio: 'inherit' });
+  const { status } = spawnSync(process.execPath, [cli, 'export', '--platform', 'web', '--source-maps', 'external', '--output-dir', folder], { cwd: app, stdio: 'inherit' });
   if (status !== 0) process.exit(status ?? 1);
   const page = join(folder, 'index.html');
   const read = (path) => readFileSync(join(folder, path), 'utf8');
-  writeFileSync(page, withScriptFirst(await withFirstScreen(read('index.html'), read)));
+  const exported = read('index.html');
+  // Where there is a page, scripts/start.sh and the others take it for a build that went well.
+  rmSync(page);
+  const [script, sheets, order] = [takeScript(folder), takeSheets(folder), sheetsInOrder()];
+  stopAt([...faultsOfPackages(script.files), ...faultsOfOrder(order, sheetsThere()), ...faultsOfNames(sheets, namesInScript(script.code))]);
+  const finished = withScriptFirst(await withFirstScreen(exported, read));
+  stopAt(faultsOfPage(finished, sheets, order));
+  writeFileSync(page, finished);
 }
 
 if (require.main === module) {
@@ -45,4 +80,4 @@ if (require.main === module) {
   );
 }
 
-module.exports = { withScriptFirst };
+module.exports = { takeScript, takeSheets, withScriptFirst };

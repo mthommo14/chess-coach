@@ -21,7 +21,8 @@ export const STEP_DEPTH = 14;
 const FIRST_SHOWN_DEPTH = 8;
 const FULL_SKILL = 20;
 const REPLY_MS = 5000;
-const REMEMBERED = 300;
+/** So many positions it remembers. It looks at no more of them at one time, or it would forget what it is still asked for and never rest. */
+export const REMEMBERED = 300;
 
 export interface Look {
   readonly fen: string;
@@ -91,7 +92,7 @@ export class Engine {
 
   /** The positions to look at, the one on the board first. Whatever else was being looked at is dropped at once. */
   look(looks: readonly Look[]) {
-    this.looks = looks;
+    this.looks = looks.slice(0, REMEMBERED);
     this.pump();
   }
 
@@ -206,7 +207,10 @@ export class Engine {
     const found = new Map(this.state.found);
     found.delete(key(look));
     found.set(key(look), analysis);
-    if (found.size > REMEMBERED) found.delete(found.keys().next().value!);
+    if (found.size > REMEMBERED) {
+      const wanted = new Set(this.looks.map(key));
+      found.delete([...found.keys()].find((one) => !wanted.has(one))!);
+    }
     this.publish({ ...this.state, found });
   }
 }

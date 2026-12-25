@@ -11,6 +11,7 @@ import { Tongue } from './Tongue';
 
 const WINDOW: Frame = { width: 1440, height: 900 };
 const NOTHING: Lying = {};
+const TWO: Lying = { two: 'r' };
 let page: Drawn;
 
 /** The table with its two sheets, as the page lays it (shell/Workspace.tsx). */
@@ -207,6 +208,64 @@ test('a sheet that was put away is pulled in again by what looks out of it, and 
   hand('pointerup', 1000, 170);
   expect(kept.get().talk).toMatchObject({ open: true, side: 'r', w: Number.parseInt(sheet('talk').style.width, 10) });
   expect(find('[data-tongue="talk"]')).toBeNull();
+});
+
+test('a sheet that was only taken by what looks out of it comes with the next press, also with one of a key', () => {
+  doing(() => toggleSheet('talk'));
+  const tongue = find('[data-tongue="talk"]');
+  pull(tongue, [1434, 170], [1000, 170]);
+  press('Escape');
+  frame();
+  hand('pointerup', 1000, 170);
+  doing(() => tongue.click());
+  expect(kept.get().talk.open).toBe(false);
+  tongue.focus();
+  press('Enter');
+  doing(() => tongue.click());
+  expect(kept.get().talk).toEqual(UNMOVED.talk);
+});
+
+test.each(['r', 'l'] as const)('the scoresheet is pulled in under two boards, where it has no edge, and keeps no width from that (%s)', (two) => {
+  const lying: Lying = { two };
+  page.again(<Table lying={lying} />);
+  doing(() => toggleSheet('score'));
+  const under = planOf(WINDOW, lying, { ...kept.get(), score: UNMOVED.score }).things.score!;
+  for (const to of [60, 300, 900]) {
+    doing(() => kept.set({ ...UNMOVED, score: { ...UNMOVED.score, open: false } }));
+    pull(find('[data-tongue="score"]'), [6, 300], [to, 300]);
+    expect([place(sheet('score')), sheet('score').style.width]).toEqual([[under.x, under.y], `${under.w}px`]);
+    hand('pointerup', to, 300);
+    expect(kept.get()).toEqual({ ...UNMOVED, newest: 'score' });
+  }
+  // Beside one board it is as wide as if nobody had touched it.
+  page.again(<Table />);
+  expect(sheet('score').style.width).toBe(`${planOf(WINDOW).things.score!.w}px`);
+});
+
+test.each([
+  // Window, and the talk while each of the two boards has 400.
+  [1280, 720, 392],
+  [1440, 900, 552],
+])('beside two boards on %i by %i the coach stays on the table however wide a hand or a key makes it', (width, height, most) => {
+  const size: Frame = { width, height };
+  page.again(<Table window={size} lying={TWO} />);
+  // It is not the one that was opened last, so it would be the first to go.
+  doing(() => toggleSheet('score'));
+  doing(() => toggleSheet('score'));
+  const from = planOf(size, TWO, kept.get()).things.talk!;
+  const grip = find('.grip');
+  const now = () => [sheet('talk').hasAttribute('data-away'), Number.parseInt(sheet('talk').style.width, 10)];
+  pull(grip, [from.x - 10, 400], [from.x - 11, 400]);
+  expect(now()).toEqual([false, from.w + 1]);
+  hand('pointermove', from.x - 600, 400, 100);
+  frame();
+  expect(now()).toEqual([false, most]);
+  hand('pointerup', from.x - 600, 400);
+  expect([...now(), kept.get().talk.w]).toEqual([false, most, most]);
+  press('ArrowLeft', {}, grip);
+  expect(now()).toEqual([false, most]);
+  press('ArrowRight', {}, grip);
+  expect(now()).toEqual([false, most - 16]);
 });
 
 test('the arrow keys pull it as well, and Enter gives the best size', () => {

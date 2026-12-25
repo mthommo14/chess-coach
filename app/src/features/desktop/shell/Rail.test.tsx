@@ -1,10 +1,17 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { useState } from 'react';
 
 import { doing, draw, hold, press, type Drawn } from '../../../../dev/fake-page';
+import { frame, hand, newHand, pull } from '../../../../dev/fake-hand';
 
+import { planOf, UNMOVED, type Lying } from '../geometry';
 import type { HungBoard, HungThread } from '../store/hanging';
 import { START_FEN } from '../store/model';
 import { Rail, type BoardEdit, type ThreadEdit } from './Rail';
+import { HOLD_MS } from './table/pace';
+import { thing, useTable } from './table/things';
 
 const boardOf = (name: string): HungBoard => ({ id: name, name, about: '', state: null, fen: START_FEN, flip: false, last: null });
 const threadOf = (title: string, hangs: number, state: HungThread['state'] = null, more: readonly string[] = []): HungThread => ({ id: `t-${title}`, title, about: 'A game', state, color: 'walnut', hangs, boards: [title, ...more].map(boardOf), active: title });
@@ -12,7 +19,7 @@ const threadOf = (title: string, hangs: number, state: HungThread['state'] = nul
 const BOARDS = ['The game', 'A try', 'Another try', 'The ending'].map(boardOf);
 const THREADS = [threadOf('Vienna', 30, 'Your move', ['A try in it', 'One more']), threadOf('London', 20), threadOf('Sicilian', 10)];
 const nothing = () => undefined;
-const EDIT: BoardEdit = { onRename: nothing, onClose: nothing, onHang: nothing, onBack: nothing, onAdd: nothing, canCopy: true, onPaste: () => false, onGame: nothing, onSetUp: nothing };
+const EDIT: BoardEdit = { onRename: nothing, onClose: nothing, onHang: nothing, onBack: nothing, onAdd: nothing, canCopy: true, onPaste: nothing, onGame: nothing, onSetUp: nothing };
 const OF: ThreadEdit = { onOpen: nothing, onRename: nothing, onDelete: nothing, onAway: nothing, onHang: nothing };
 
 /** The rail as the page has it: a board that is closed is gone, and the one after it is on show. */
@@ -117,6 +124,99 @@ test('Shift and an arrow key hang a board one place on, and a thread between the
   expect(hung).toEqual([['The game', 1], ['t-Vienna', 20, 10], ['t-London', null, 30]]);
 });
 
+describe('a menu of the edge', () => {
+  let style: HTMLStyleElement;
+  beforeEach(() => {
+    // The page of the tests has no popovers. The menus are always in it, so opening and closing have nothing to do.
+    Object.assign(HTMLElement.prototype, { showPopover: nothing, hidePopover: nothing });
+    style = document.head.appendChild(document.createElement('style'));
+    // It cannot read a rule within a rule either.
+    style.textContent = readFileSync(join(__dirname, '../styles/rail.css'), 'utf8').replace(/&[^{}]*\{[^{}]*\}/g, '');
+  });
+  afterEach(() => style.remove());
+  const menu = (title: string) => page.box.querySelector<HTMLElement>(`[role="menu"][aria-label="${title}"]`)!;
+  const heard = (of: Element) => getComputedStyle(of).pointerEvents;
+
+  test('leads to the window for something from somewhere else, and opens none of its own where nothing can be pressed', () => {
+    const pastes = jest.fn();
+    page = draw(<Page edit={{ onPaste: pastes }} />);
+    const item = [...menu('Something new').querySelectorAll<HTMLElement>('[role="menuitem"]')].find((one) => one.textContent === 'Paste a game or a position')!;
+    doing(() => item.click());
+    expect(pastes).toHaveBeenCalledTimes(1);
+    const [rail] = page.box.children;
+    expect(heard(rail!)).toBe('none');
+    expect(rail!.querySelector('dialog, textarea')).toBeNull();
+  });
+
+  test('takes every press on it, also beside what can be chosen, and the edge around it lets them through', () => {
+    page = draw(<Page />);
+    for (const title of ['Something new', 'Board', 'Thread']) {
+      expect([title, heard(menu(title)), heard(menu(title).parentElement!)]).toEqual([title, 'auto', 'none']);
+    }
+    expect(heard(menu('Something new').querySelector('small')!)).toBe('auto');
+  });
+});
+
+describe('a board that is pulled off the edge', () => {
+  const ALONE: Lying = {};
+  let did: string[];
+  /** The rail over the table that a board is pulled down to. */
+  function OverTable() {
+    useTable(planOf({ width: 1440, height: 900 }), ALONE, UNMOVED);
+    const say = (what: string) => (id: string) => void did.push(`${what} ${id}`);
+    return <><main ref={thing('board')} /><Page edit={{ onBeside: say('beside'), onHang: say('hang') }} of={{ onOpen: say('open') }} /></>;
+  }
+  beforeEach(() => {
+    newHand();
+    did = [];
+    page = draw(<OverTable />);
+  });
+  afterEach(() => jest.useRealTimers());
+
+  /** The pointer goes up over the board, and the browser takes the whole for a click on it. */
+  const letGo = (card: HTMLElement) => {
+    hand('pointerup', 900, 300);
+    doing(() => card.click());
+  };
+  const onShow = () => page.box.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('data-board');
+  const lies = () => page.box.querySelector<HTMLElement>('main')!.style.transform;
+
+  test('lies beside the one on the table where it is let go, and one of another thread is opened, once', () => {
+    pull(tab('A try'), [200, 20], [900, 300]);
+    letGo(tab('A try'));
+    const [vienna] = others();
+    pull(vienna!, [700, 20], [900, 300]);
+    letGo(vienna!);
+    expect(did).toEqual(['beside A try', 'open t-Vienna']);
+    expect(onShow()).toBe('The game');
+  });
+
+  test('is put back by Escape with everything where it was, and what is let go after that opens nothing', () => {
+    const before = lies();
+    for (const card of [tab('A try'), others()[0]!]) {
+      pull(card, [200, 20], [900, 300]);
+      press('Escape');
+      expect([lies(), page.box.querySelector('.room'), card.style.transform]).toEqual([before, null, '']);
+      doing(() => jest.advanceTimersByTime(2000));
+      letGo(card);
+    }
+    expect(did).toEqual([]);
+    expect(onShow()).toBe('The game');
+    // The next press is one, and so is Enter.
+    hand('pointerdown', 200, 20, 10, {}, tab('A try'));
+    letGo(tab('A try'));
+    expect(onShow()).toBe('A try');
+    pull(others()[0]!, [700, 20], [900, 300]);
+    press('Escape');
+    hand('pointerup', 900, 300);
+    frame();
+    goTo(others()[0]!);
+    press('Enter');
+    doing(() => others()[0]!.click());
+    expect(did).toEqual(['open t-Vienna']);
+  });
+});
+
 test('a board comes down under a pointer that rests on it, and the next one at once', () => {
   jest.useFakeTimers();
   page = draw(<Page first={BOARDS.slice(0, 1)} />);
@@ -131,5 +231,22 @@ test('a board comes down under a pointer that rests on it, and the next one at o
   expect(isDown()).toEqual([true, false, false]);
   out(0, others()[1]!);
   expect(isDown()).toEqual([false, true, false]);
+  jest.useRealTimers();
+});
+
+test('a finger that stayed on a board opens its menu and not the board, and Enter opens the board after that', () => {
+  jest.useFakeTimers();
+  const opened: string[] = [];
+  page = draw(<Page of={{ onOpen: (id) => opened.push(id) }} />);
+  const [vienna] = others();
+  const finger = { clientX: 700, clientY: 20, pointerType: 'touch' };
+  doing(() => vienna!.dispatchEvent(at('pointerdown', finger)));
+  doing(() => jest.advanceTimersByTime(HOLD_MS));
+  doing(() => vienna!.dispatchEvent(at('pointerup', finger)));
+  doing(() => vienna!.dispatchEvent(at('click', { ...finger, detail: 1 })));
+  expect(opened).toEqual([]);
+  // A key makes a click without a pointer, and the browser counts none.
+  doing(() => vienna!.click());
+  expect(opened).toEqual(['t-Vienna']);
   jest.useRealTimers();
 });

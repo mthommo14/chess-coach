@@ -14,7 +14,7 @@ import chess
 
 from chess_coach import config, db, openings, pictures, queries, state
 from chess_coach.classify import MIN_GAMES
-from chess_coach.events import EVAL_TAGS, phase
+from chess_coach.events import EVAL_TAGS, is_set_up, phase
 from chess_coach.review import OUTCOMES
 from chess_coach.tagger import LENGTH_TAGS
 
@@ -119,14 +119,18 @@ def lost_in() -> dict:
     """In which part of the game the analysed games that the player lost were decided."""
     with db.connect() as con:
         rows = con.execute(
-            "SELECT game_id, r.turning_ply, m.move_no, m.non_pawn FROM game_reports r JOIN games g USING (game_id) "
+            "SELECT game_id, r.turning_ply, m.move_no, m.non_pawn, f.began "
+            "FROM game_reports r JOIN games g USING (game_id) "
             "JOIN moves m ON m.game_id = r.game_id AND m.ply = r.turning_ply "
+            "JOIN (SELECT game_id, arg_min(fen_before, ply) AS began FROM moves GROUP BY game_id) f "
+            "USING (game_id) "
             "WHERE r.time_class = ? AND g.outcome = 'L' ORDER BY r.end_time DESC, game_id",
             [config.time_class()],
         ).fetchall()
     parts: dict[str, list[dict]] = {"opening": [], "middlegame": [], "endgame": []}
-    for game_id, ply, move_no, non_pawn in rows:
-        parts[phase(move_no, non_pawn)].append({"game_id": game_id, "ply": ply})
+    for game_id, ply, move_no, non_pawn, began in rows:
+        part = phase(move_no, non_pawn, is_set_up([{"fen_before": began}]))
+        parts[part].append({"game_id": game_id, "ply": ply})
     return {
         "games": len(rows),
         "parts": [

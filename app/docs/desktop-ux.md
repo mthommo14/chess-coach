@@ -28,6 +28,7 @@ Where the code and this page disagree, one of them has a mistake.
   Everything else makes room while the sheet is still in the hand.
 - Their edges are pulled, with the pointer or with the arrow keys, and a double press gives the best size for the window again.
   The edge stays under the hand and the board gives way by whole squares: whether the two sheets fit beside each other is said by the window, and never by a pull.
+  An edge that is pulled sends no sheet away: it stops where a board would have less than 400, or where another sheet would have no place any more.
 - Without the scoresheet the two sides stand at the board, with what they took and their clocks: in a column beside it where there is room, so that the board stays as large as it was, and over and under it elsewhere.
 - One that is pushed over the edge of the window, pulled very narrow, or put away with its button leaves a tongue there, and a press on that brings it back, or a hand that pulls it in.
   As long as a hand has it, it comes back with a hand that turns round.
@@ -71,7 +72,7 @@ The one board of a thread has the name of the thread on its edge, and names of t
 ### All the boards, one step back
 
 B, "All boards" at the end of the edge, the menu, or two fingers that come together on the board: the board becomes smaller and goes to its place among all the boards of all threads.
-Two fingers have it between them on the way, and let go before it is clearly smaller it goes back to the table (`shell/boards/usePinch.ts`).
+Two fingers have it between them on the way, and let go before it is clearly smaller it goes back to the table, as it does with Escape (`shell/boards/usePinch.ts`).
 Over all the boards, two that go apart bring forward the one between them.
 Those that hang at the edge come down from there, and all of them go back the same way.
 `shell/boards/all.ts` works out where each lies, and `shell/boards/AllBoards.tsx` draws them.
@@ -95,6 +96,7 @@ Those that hang at the edge come down from there, and all of them go back the sa
 
 - A board of the open thread that is pulled down off the edge lies beside the one on the table, at the side where it is let go.
   The table makes room while it is still in the hand, and Escape or the way back up puts everything where it was.
+  What is let go after Escape opens nothing.
   "Put it beside" in its menu does the same, and so does the coach with a second board that belongs to the first.
 - The two lie in the order in which they hang at the edge, the first at the left.
   One that a hand lays at the other side hangs on that side from then on, and hanging one of them before the other lays them the other way round.
@@ -112,7 +114,7 @@ Those that hang at the edge come down from there, and all of them go back the sa
   Its moves have as many columns as there is room for, and at the right of them stand the two sides, Stockfish and the graph.
   At its head is the name of the board that is meant.
   Where fewer than three rows of moves have room over the pill, as in a window of 1366 by 650, it lies where it lies with one board (`seat` in `geometry.ts`).
-  It takes nothing from the boards there, so it has no edge to pull.
+  It takes nothing from the boards there, so it has no edge to pull, and pulled in by its tongue it keeps no width.
 - From one board to two and back is one movement: the ground of the scoresheet is drawn from the one shape to the other, and what is written on it comes when that is nearly there (`isTurned` in `shell/table/way.ts`).
 - A third one takes the place of the one on its side, and another board of the thread lies there alone.
   The two are there again when the player comes back to either (`pairOf` in `store/threads.ts`), also after the page was closed.
@@ -226,7 +228,9 @@ It is the same build that analyses the games on the server.
 
 - One place owns it, with a row of askers: the opponent's move goes before the look at the position on the board.
 - A new position stops the search for the old one, and a result is only shown for the position it belongs to.
-- It rests while the page is hidden.
+- It rests while the page is hidden, and when it has been through all that the boards on the table ask for.
+  Two boards share what it remembers: the position on each has its place first, and what a short game does not need is for the long one (`looksFor` in `drive/evaluation.ts`).
+  A graph without room for its end leaves that empty until the server has gone through the game.
 - When it did not start, its place on the scoresheet says "Stockfish did not start" with "Try again" under it, and in a game against it the words of the pill say it too.
   On a phone the talk says it at its head, and has the same button over the text box while a move of Stockfish is waited for.
   "Hint" is pale then, because in a game it is Stockfish that gives the hints.
@@ -275,6 +279,7 @@ At most one thing at a time, and only on the board on show, or on the one of two
   The coach beside a board says nothing about it until somebody asks, and offers only "Why did I lose my queen?" and "Stop telling me".
   The rules say what was taken, and Stockfish has to agree that it cost something, so a sacrifice is never called a loss.
   It goes with the next move, "Speaks up" under You turns it off, and who was warned before the piece was taken is not told again.
+  A warning goes with its move: after taking back, the next move is looked at like any other.
 - A message in the pill that is about one thread, such as "You gave up" with its Undo, is only seen in that thread, and Ctrl Z does nothing for it elsewhere (`toast.ts`).
 - How strong Stockfish plays is said by how often it blunders, as measured in `engine/README.md`, and never by the number of a step alone.
 
@@ -352,6 +357,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
   The names of all pages stand on one line, whatever stands beside them: a button there is higher than the name, and reaches over its line as far as under it.
 - What is pointed at, or has the focus, for 60 ms lies on the board beside the page.
   Its name, one or two lines about it and what begins it stand under the board, between the board and the pill (`UnderBoard`).
+  What that button opens is what the board shows, always: when a row comes to have something else, because another level was picked or a puzzle was solved, the board follows, and until it does the words and the button stay with what lies there.
   A phone has no room there and has the main button in the page.
 - On a phone a page has a board only when it is about one thing: a lesson, a note, or how the board looks (`showsOne` in `shell/places.ts`).
   It lies in the corner at the top and stays there, with the way back and the title beside it (`BandPlace`), and the rest of the page is scrolled under them.
@@ -383,8 +389,10 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
   The board beside the page follows at most every 120 ms and shows where the game turned, and under the board stands how it ended, what turned it and what goes through it.
 - How it went is a small picture in the colours of the two sides, with the player's own rising from the foot and a red line where it turned (`library/games/Went.tsx`).
   A game nobody has looked at has a thin line there and no accuracy, and under the board "Look at it now".
+  Once it was looked at, the board of the page shows where it turned, also on the way back to the page.
 - What narrows the table stays at the top, and the sentence under the name says in words what is in the table now.
   It is kept for the window (`library/games/asked.ts`): a page that is loaded again has the same list in the same order, with its first game on the board.
+  Of games of others it never says that the player won: it says what "our side" won, which is the side that was taken when they were pasted.
 - A press on a head sorts by it, and a second press turns the order round.
   Games without an accuracy come last either way.
 - The way back leads to the same row of the same list.
@@ -481,6 +489,7 @@ The bar grows into the menu, the menu into a page, and both fold back the same w
 - By key everything is in its place at once.
 - A page has its head in the first frame, and beside it still the board of before.
   Its own board and what hangs at the edge come after that, and then its parts one after another, each in a frame of its own, so the shape goes on growing meanwhile (`Opening` in `library/Page.tsx`).
+  A part that is there stays, wherever an answer brings another one in, and once all of them are there a later one comes at once.
   Whoever comes back with the browser's Back finds all of it at once, down to where they were in it.
 - The board of the thread goes back to the edge from under that of the page.
   The scoresheet keeps the moves that were seen on it until it is over the edge.
@@ -551,13 +560,15 @@ The menu of a thread and the search copy the game as a PGN and the position as a
 That menu is at the head of the coach's sheet, on a phone too.
 
 - All three are about what is on the board now, but the game is always the whole game.
-- The picture is drawn from what the board is, not from the page: its colours and pieces, the last move, the arrows and what the player drew, with the last move and who is to move under it.
+  Its date is the day in the player's time zone.
+- The picture is drawn from what the board is, not from the page: its colours and pieces, the last move with its badge, the arrows and what the player drew, with the last move and who is to move under it.
+  Stockfish's arrows are on it for who has them on the board, and what the board keeps from the player is not on it either.
 - A computer puts it with the downloads, and a phone opens its share sheet.
 
 ## Nobody waits for the server
 
 - A browser begins at `index.web.tsx`, with the workspace and nothing of the phone app: no router, no React Native.
-  `web.test.ts` holds it to that.
+  The build holds it to that (`dev/check-script.js`).
 - `public/index.html` asks for the first four answers itself while the app is still on its way, and never for more, because everything waits for the script.
   `api/early.web.ts` hands each of them over once.
 - The last good answers to the light questions are kept in the browser, for each player apart (`answers.ts`).
@@ -568,8 +579,10 @@ That menu is at the head of the coach's sheet, on a phone too.
   What is new comes with the next new thread.
 - The hosted copy opens at once for somebody who was here before, as long as their session holds by its own date (`signin/session.ts`).
   If it was ended somewhere else, the sign-in takes the place of the app as soon as the server says so.
-- Signing out sends what only this browser has, and clears all of this after it, also what is kept for the window alone.
-  Without the server nobody is signed out, and what the server does not take is named before it goes.
+- Signing out sends what only this browser has, of every player who has used it and each as theirs, and clears all of this after it, also what is kept for the window alone (`signin/signOut.ts`).
+  When something does not go for a reason that may pass, such as no network, nobody is signed out.
+  What the server does not take is named before it goes, and so is what is here of a player who was removed.
+  When the session has ended already, what was not sent stays in the browser until somebody is in again.
   The answers about a player who was removed go at the next start.
 - What somebody is about to open is read before they do: after 60 ms under the pointer or with the focus, and at once when the pointer goes down.
   A row or a button gets this with `data-ahead` and the name of what it opens (`ahead.ts`, and `readAhead` in `drive/data.ts`).
@@ -642,7 +655,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | 480 high and less, and up to 960 wide | A phone on its side | The board at the left, the talk and the pill at the right |
 | The same, with less than 240 left beside the board, as at 400 % | As a phone, 568 high, and the page scrolls | Nothing; the talk under the board |
 
-- What a hand has pulled stays between 300 and 760 for the talk, 168 and 420 for the scoresheet and 220 and 400 for the list, and the board keeps 400.
+- What a hand has pulled stays between 300 and 760 for the talk, 168 and 420 for the scoresheet and 220 and 400 for the list, and each board keeps 400, also where two lie there.
 - The scoresheet goes by the room it has itself: from 320 it has two moves of each side in a row, and a low one keeps the moves before everything else.
   Where moves are out of sight, the last row that is seen fades, at the top and at the foot, and where none are no row does.
   A game that Stockfish has not looked at keeps no place for a graph, and its moves have that (`hasCourse` in `board/slots.ts`).
@@ -674,6 +687,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
   The parts in `styles/parts.css` then have the right colours by themselves.
 - `tokens.test.ts` holds every pair to its contrast, on each ground of each table, by day and by night: 4.5 for words, 3 for the ring of the focus.
   It also holds the eight woods apart for eyes without one of the three cones.
+- `dev/check-styles.js` holds every sheet to the names that are there and to their one place, in the lint step and in the build.
 - A sheet has one main button at most.
 - A button is 40 high and an icon's 36, and both are 44 on a phone and for a finger.
 - From 40 pixels on, a small board shows which piece is which.

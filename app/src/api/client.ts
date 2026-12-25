@@ -96,9 +96,10 @@ function apiUrl(path: string): string {
   return `${apiOrigin()}/api${path}`;
 }
 
-function callerHeaders(): Record<string, string> {
+/** `player` is whom it is about, when that is not whoever the page is about. */
+function callerHeaders(player?: string | null): Record<string, string> {
   const token = process.env.EXPO_PUBLIC_CHESS_COACH_TOKEN;
-  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...playerHeaders() };
+  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...playerHeaders(player) };
 }
 
 const ERROR_CODES: ReadonlySet<string> = new Set([
@@ -176,7 +177,7 @@ function noteAnswer({ status, headers }: { readonly status: number; readonly hea
 /** A request that is given up when it takes too long. */
 async function requestJson<T>(
   path: string,
-  { limit, signal, ...init }: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; limit?: number; keepalive?: boolean } = {},
+  { limit, signal, ...init }: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; limit?: number; keepalive?: boolean; player?: string | null } = {},
 ): Promise<T> {
   const own = new AbortController();
   const stop = () => own.abort();
@@ -208,7 +209,7 @@ async function goodOne(early: Promise<Response>, signal: AbortSignal): Promise<R
   return response?.ok ? response : null;
 }
 
-async function answerTo<T>(path: string, init: { method?: string; body?: unknown; signal: AbortSignal; keepalive?: boolean }): Promise<T> {
+async function answerTo<T>(path: string, init: { method?: string; body?: unknown; signal: AbortSignal; keepalive?: boolean; player?: string | null }): Promise<T> {
   if (init.method !== undefined) dropEarly();
   let response: Response;
   try {
@@ -218,7 +219,7 @@ async function answerTo<T>(path: string, init: { method?: string; body?: unknown
       headers: {
         Accept: 'application/json',
         ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...callerHeaders(),
+        ...callerHeaders(init.player),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       signal: init.signal,
@@ -257,8 +258,8 @@ export const api = {
   puzzleSet: (id: string) => requestJson<PuzzleSet>(`/puzzle-sets/${encodeURIComponent(id)}`),
   /** What an endless set has after the first `have` puzzles. It gets another when there is none. */
   morePuzzles: async (id: string, have: number) => (await post<{ puzzles: Puzzle[] }>(`/puzzle-sets/${encodeURIComponent(id)}/more`, { have })).puzzles,
-  postAttempt: (attempt: AttemptRequest) =>
-    requestJson<OkResponse>('/attempts', { method: 'POST', body: attempt }),
+  postAttempt: (attempt: AttemptRequest, player?: string | null) =>
+    requestJson<OkResponse>('/attempts', { method: 'POST', body: attempt, player }),
   /** The conversation, with the same events of each answer that the stream of it let through. */
   chat: async (sessionId: string) =>
     (await requestJson<{ turns: ChatTurn[] }>(chatPath(sessionId))).turns.map((turn): ChatTurn => ({ ...turn, events: turn.events.filter(isChatEvent) })),
@@ -275,9 +276,9 @@ export const api = {
   /** The threads of the web app that some device has changed after `since`. */
   threads: (since: number) => requestJson<KeptThreads>(`/threads?since=${since}`),
   /** Gives `theirs` and keeps nothing when another device has changed the thread after `rev`. With `last` it still arrives when the page is being left, up to 64 KiB. */
-  keepThread: (id: string, body: { readonly rev: number; readonly age: number; readonly thread: object }, last = false) =>
-    requestJson<{ rev: number; theirs: KeptThread | null }>(threadPath(id), { method: 'PUT', body, keepalive: last }),
-  dropThread: (id: string, last = false) => requestJson<{ rev: number }>(threadPath(id), { method: 'DELETE', keepalive: last }),
+  keepThread: (id: string, body: { readonly rev: number; readonly age: number; readonly thread: object }, last = false, player?: string | null) =>
+    requestJson<{ rev: number; theirs: KeptThread | null }>(threadPath(id), { method: 'PUT', body, keepalive: last, player }),
+  dropThread: (id: string, last = false, player?: string | null) => requestJson<{ rev: number }>(threadPath(id), { method: 'DELETE', keepalive: last, player }),
   startWalk: (request: WalkRequest) => post<Walk>('/walks', request),
   walks: async () => (await requestJson<{ walks: WalkSummary[] }>('/walks')).walks,
   walk: (id: string) => requestJson<Walk>(walkPath(id)),
@@ -349,8 +350,8 @@ export const api = {
     requestJson<PuzzleSetSummary>('/training-sets', { method: 'POST', body: request }),
   lessons: async () => (await requestJson<{ lessons: LessonSummary[] }>('/lessons')).lessons,
   lesson: (id: string) => requestJson<Lesson>(`/lessons/${encodeURIComponent(id)}`),
-  postLessonProgress: (body: LessonProgressRequest) =>
-    requestJson<OkResponse>('/lesson-progress', { method: 'POST', body }),
+  postLessonProgress: (body: LessonProgressRequest, player?: string | null) =>
+    requestJson<OkResponse>('/lesson-progress', { method: 'POST', body, player }),
 };
 
 /**

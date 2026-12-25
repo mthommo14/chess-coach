@@ -1,15 +1,22 @@
-// A picture of the board as it is on show: its colours and pieces, the last move, the arrows, and a line under it that says
-// where the game is. It is drawn from what the board is, so it is the same on a phone where the talk covers the board.
-import type { BoardArrow } from '@/api/types';
+// A picture of the board as it is on show: its colours and pieces, the last move and its badge, the arrows, and a line under
+// it that says where the game is. It is drawn from what the board is, so it is the same on a phone where the talk covers the
+// board.
+import type { AiGame, BoardArrow, GameReview } from '@/api/types';
 import { isLightSquare, squareToCell } from '@/features/board/geometry';
 import { checkSquare, diffPieces } from '@/features/board/pieces';
 
 import { appearance } from '../appearance';
 import { arrowShape } from '../board/arrows';
-import { overlayOf } from '../board/overlay';
+import { BADGE, ON_BADGE } from '../board/GradeMark';
+import { bestOn, labelOn } from '../board/onShow';
+import { overlayOf, type Overlay } from '../board/overlay';
 import { pieceUrl } from '../board/pieces';
+import { evaluationOf } from '../drive/evaluation';
+import { engine } from '../engine/engine';
+import { peek } from '../resource';
 import { shownFen, shownMove } from '../store/line';
 import type { Board } from '../store/model';
+import { workspace } from '../store/workspace';
 import { underPicture } from './take';
 
 /** Large enough to be read on any screen it is sent to, and a whole number of pixels for each square. */
@@ -19,6 +26,10 @@ const SIDE = CELL * 8;
 const LIP = 36;
 const FOOT = 84;
 const PAD = 28;
+/** A badge as it is on a square 80 wide: how far it hangs over the corner, one of its twenty parts, and the white edge in those. */
+const HANGS = CELL * 0.08;
+const PART = (CELL * 0.38) / 20;
+const RIM = 4 / 3;
 
 const FILES = 'abcdefgh';
 const SQUARES = [...FILES].flatMap((file) => [1, 2, 3, 4, 5, 6, 7, 8].map((rank) => `${file}${rank}`));
@@ -39,6 +50,16 @@ async function load(url: string): Promise<HTMLImageElement> {
   return image;
 }
 
+/** What lies over the board on the page, from what has been read for it and what Stockfish has found. */
+function overlayNow(board: Board): Overlay {
+  const { subject } = board;
+  const review = subject.kind === 'game' ? peek<GameReview>(`game:${subject.id}`) : null;
+  const ai = subject.kind === 'ai' ? peek<AiGame>(`ai-game:${subject.id}`) : null;
+  const { arrows, lines } = appearance();
+  const best = arrows ? bestOn(board, workspace.get().library, evaluationOf(board, engine.get(), review, lines).lines) : [];
+  return overlayOf(board, { fen: shownFen(board), review, label: labelOn(board, ai), engine: best });
+}
+
 /** The board as a PNG. */
 export async function pictureOf(board: Board): Promise<Blob> {
   const canvas = document.createElement('canvas');
@@ -49,6 +70,7 @@ export async function pictureOf(board: Board): Promise<Blob> {
 
   const { orientation, drawn } = board;
   const fen = shownFen(board);
+  const over = overlayNow(board);
   const { pieces: set } = appearance();
   const pieces = diffPieces([], fen);
   const codes = [...new Set(pieces.map(({ code }) => code))];
@@ -80,7 +102,6 @@ export async function pictureOf(board: Board): Promise<Blob> {
   for (const square of SQUARES) fill(square, color(isLightSquare(square) ? '--sq-light' : '--sq-dark'));
   const last = shownMove(board);
   for (const square of last ? [last.from, last.to] : []) fill(square, color(isLightSquare(square) ? '--last-light' : '--last-dark'));
-  const over = overlayOf(board, { fen, review: null, label: null, engine: [] });
   for (const square of over.squares) ring(square, color('--look'));
   const check = checkSquare(fen);
   if (check) ring(check, color('--threat'));
@@ -146,6 +167,35 @@ export async function pictureOf(board: Board): Promise<Blob> {
   }
   pen.restore();
 
+  if (over.grade && last) {
+    const badge = BADGE[over.grade];
+    const on = ON_BADGE[badge];
+    const { x, y } = at(last.to);
+    pen.save();
+    // On the last file and the last rank it stays within the picture.
+    pen.translate(Math.min(x + CELL + HANGS, SIDE - RIM * PART) - 20 * PART, Math.max(y - HANGS, RIM * PART));
+    pen.scale(PART, PART);
+    for (const [paint, radius] of [['#fff', 10 + RIM], [color(`--deep-${badge}`), 10]] as const) {
+      pen.fillStyle = paint;
+      pen.beginPath();
+      pen.arc(10, 10, radius, 0, 2 * Math.PI);
+      pen.fill();
+    }
+    if ('lines' in on) {
+      pen.strokeStyle = '#fff';
+      pen.lineWidth = badge === 'book' ? 1.4 : 2;
+      pen.lineCap = 'round';
+      pen.lineJoin = 'round';
+      pen.stroke(new Path2D(on.lines));
+    } else {
+      pen.fillStyle = '#fff';
+      pen.font = `700 11px ${font}`;
+      pen.textAlign = 'center';
+      pen.textBaseline = 'alphabetic';
+      pen.fillText(on.sign, 10, 14);
+    }
+    pen.restore();
+  }
   const middle = SIDE + LIP + FOOT / 2;
   pen.fillStyle = color('--sheet');
   pen.fillRect(0, SIDE + LIP, SIDE, FOOT);

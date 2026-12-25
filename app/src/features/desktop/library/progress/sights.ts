@@ -34,7 +34,7 @@ const read = (id: string) => readOnce(`game:${id}`, () => api.game(id));
 
 /** Where it last happened. */
 export const newestSight = ({ pattern, newest }: ProgressMistake): Sight | null =>
-  newest && { id: pattern, boards: async () => [mistakeBoard(newId(), await read(newest.game_id), newest.ply)] };
+  newest && { id: pattern, of: `${newest.game_id} ${newest.ply}`, boards: async () => [mistakeBoard(newId(), await read(newest.game_id), newest.ply)] };
 
 /** Where it happened in one game, or where that game turned when it is none of its moments. */
 export const gameSight = ({ id }: Pick<GameSummary, 'id'>, kind: Kind): Sight => ({
@@ -59,6 +59,7 @@ export function openThere(game: GameSummary, kind: Kind) {
 /** A game where it turned, or at the move that is named. */
 export const turnSight = (row: string, id: string, ply?: number): Sight => ({
   id: row,
+  of: `${id} ${ply ?? ''}`,
   boards: async () => {
     const review = await read(id);
     const turned = ply ?? review.report?.turning_ply;

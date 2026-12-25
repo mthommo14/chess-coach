@@ -63,6 +63,13 @@ export function formatDate(iso: string): string {
   return `${parts.day} ${MONTHS[parts.month]} ${parts.year}`;
 }
 
+/** "2026-11-12". */
+export function formatDay(iso: string): string {
+  const parts = partsOf(iso);
+  if (!parts) return '';
+  return [parts.year, parts.month + 1, parts.day].map((part) => String(part).padStart(2, '0')).join('-');
+}
+
 /** "12 Nov 2026, 6:41 pm". */
 export function formatDateTime(iso: string): string {
   const date = formatDate(iso);

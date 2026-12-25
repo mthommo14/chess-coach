@@ -20,7 +20,7 @@ import { useBoard } from '../store/workspace';
 import { DeskBoard } from './DeskBoard';
 import { Edge, Ranks } from './Edge';
 import { useGlimpse } from './glimpse';
-import { aheadOf, courseOn, frameOf, refusedOf, solvedOf } from './onShow';
+import { aheadOf, bestOn, courseOn, frameOf, labelOn, refusedOf, solvedOf } from './onShow';
 import { overlayOf } from './overlay';
 import { usePen } from './pen';
 import { isSettingUp } from './play/open';
@@ -67,9 +67,10 @@ function Weighed({ orientation }: { readonly orientation: Color }) {
 }
 
 /** The best moves as one word: they are seldom another move, however often Stockfish speaks. */
-function useBest(board: Board, wanted: boolean): string {
-  const asks = wanted && !board.show && !isLoading(board);
-  return useEvaluation(({ lines }) => (asks ? lines.flatMap((line) => line.moves[0]?.uci ?? []).join(' ') : ''));
+function useBest(board: Board): string {
+  const library = usePick((space) => space.library);
+  const { arrows } = useAppearance();
+  return useEvaluation(({ lines }) => (arrows ? bestOn(board, library, lines).join(' ') : ''));
 }
 
 /** The board itself, with what is drawn on it. */
@@ -79,13 +80,10 @@ function Position({ size, name }: { readonly size: number; readonly name: string
   const { data: ai } = useAiGame(board);
   // What it is about is no longer there, so a move would be an answer to nobody.
   const gone = useGone(board);
-  const hidden = useHidden(board);
-  const { arrows } = useAppearance();
-  const best = useBest(board, arrows && !hidden);
+  const best = useBest(board);
   const pen = usePen();
   const fen = shownFen(board);
-  const label = ai && !board.show && !board.trial ? (ai.moves[board.line.cursor - 1]?.label ?? null) : null;
-  const over = overlayOf(board, { fen, review, label, engine: best ? best.split(' ') : [] });
+  const over = overlayOf(board, { fen, review, label: labelOn(board, ai), engine: best ? best.split(' ') : [] });
   const ahead = aheadOf(board, ai);
   const meant = usePick((space) => boardOnShow(space).id) === board.id;
   const glimpse = useGlimpse();

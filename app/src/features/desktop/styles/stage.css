@@ -16,6 +16,7 @@
   /* A badge and a warning are the same deep colours in both themes, because the board hardly changes. */
   --deep-brilliant: #02717a;
   --deep-good: #27713d;
+  --deep-book: #5a5a5a;
   --deep-inaccuracy: #88640d;
   --deep-mistake: #a7520e;
   --deep-blunder: #b63039;
@@ -364,7 +365,7 @@
   background: var(--deep-good);
 }
 .badge.book {
-  background: #5a5a5a;
+  background: var(--deep-book);
 }
 .badge.inaccuracy {
   background: var(--deep-inaccuracy);

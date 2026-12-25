@@ -1,5 +1,5 @@
 import type { EnginePort } from './client';
-import { analysisOf, Engine } from './engine';
+import { analysisOf, Engine, REMEMBERED } from './engine';
 
 const A = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const B = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
@@ -84,6 +84,41 @@ test('what the engine still says about the last position is never taken for the 
   port().say(info(40));
   expect(analysisOf(engine.get(), B)!.lines[0]!.cp).toBe(-40);
   expect(analysisOf(engine.get(), A)).toBeNull();
+});
+
+describe('a long list of positions', () => {
+  const positions = (count: number, name: string) => Array.from({ length: count }, (_, at) => look(`${A} ${name}${at}`, 1, 12));
+  /** Finds something for whatever it is asked, until it is asked for nothing. An engine that never rests is stopped. */
+  const answer = ({ port }: ReturnType<typeof open>) => {
+    for (let last = -1; last < port().searches.length && last < 2000; ) {
+      last = port().searches.length;
+      port().say(info(20));
+      port().say('bestmove e2e4');
+    }
+  };
+
+  test('is gone through once, and then the engine rests, also when it is longer than what it remembers', () => {
+    const one = open();
+    const looks = positions(REMEMBERED + 50, 'a');
+    one.engine.look(looks);
+    answer(one);
+    expect(one.port().searches).toEqual(looks.slice(0, REMEMBERED).map(({ fen }) => fen));
+  });
+
+  test('is not forgotten while it is asked for: what goes is what nobody asks for any more', () => {
+    const one = open();
+    const looks = positions(REMEMBERED - 50, 'a');
+    one.engine.look(looks);
+    answer(one);
+    one.engine.look(positions(50, 'b'));
+    answer(one);
+    // The first list is what it has known for longest.
+    one.engine.look([look(B), ...looks]);
+    answer(one);
+    expect(one.port().searches).toHaveLength(REMEMBERED + 1);
+    expect(one.port().searches.at(-1)).toBe(B);
+    expect(one.engine.get().found.size).toBe(REMEMBERED);
+  });
 });
 
 test('one search at a time, and only the last position asked for', () => {

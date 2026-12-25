@@ -47,7 +47,7 @@
     "web": "expo start --web",
     "build:web": "node dev/build-web.js",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint",
+    "lint": "node dev/check-styles.js && expo lint",
     "test": "jest",
     "doctor": "npx expo-doctor",
     "check": "npm run typecheck && npm run lint && npm test",

@@ -15,7 +15,7 @@ The phone app needs no custom native build, and a browser no longer shows it.
 
 `src/features/desktop/` is plain DOM with its own stylesheets, scoped under `.cc`.
 A browser begins in `index.web.tsx`, which loads this and nothing of the phone app, and Expo Go in `index.ts`, which loads the phone app and nothing of this.
-`src/web.test.ts` holds it to that.
+The build holds it to that ("What the build and the lint step look at" below).
 [docs/desktop-ux.md](docs/desktop-ux.md) is its design.
 
 - The threads are on the left, the board in the middle, and the talk with the coach or a page of the library on the right.
@@ -68,11 +68,11 @@ All commands run from `app/`.
 |---|---|
 | `npm start` | Start the Expo dev server, proxying `/api` to the backend on `127.0.0.1:8000`. |
 | `npm run start:mock` | Start the mock backend and the Expo dev server proxying to it. Extra arguments go to `expo start`, for example `npm run start:mock -- --tunnel`. The mock serves the phone app only; the web workspace needs the real backend. |
-| `npm run build:web` | Build the web app into `dist/`, which `chess-coach serve` serves, or into a folder of your own: `npm run build:web -- <folder>`. It is Expo's export and what `dev/build-web.js` does to the page after it, so do not call the export by itself. |
+| `npm run build:web` | Build the web app into `dist/`, which `chess-coach serve` serves, or into a folder of your own: `npm run build:web -- <folder>`. It is Expo's export and what `dev/build-web.js` does to the page and looks at after it, so do not call the export by itself. |
 | `npm run web` | Start the dev server and open the web target. |
 | `npm run mock` | Start only the mock backend on `127.0.0.1:8010` (`--port` or `MOCK_API_PORT` to change it). |
 | `npm run typecheck` | Type check with `tsc --noEmit`. |
-| `npm run lint` | Lint with ESLint (`expo lint`). |
+| `npm run lint` | Look at the style sheets (`dev/check-styles.js`) and lint with ESLint (`expo lint`). |
 | `npm test` | Run the unit tests with Jest (`jest-expo` preset). |
 | `npm run check` | Type check, lint and tests in one go. |
 | `npm run doctor` | Run `expo-doctor`. |
@@ -82,6 +82,20 @@ All commands run from `app/`.
 | `npm run icons` | Draw the app's icons and the favicon from the mark in `Brand.tsx`. It needs `CHROME=/path/to/chrome`. |
 | `npm run about` | Rebuild `public/about.html` from `THIRD_PARTY_NOTICES.md`. |
 | `npx expo export --platform ios` | Prove the iOS bundle builds (output in `dist/`). |
+
+### What the build and the lint step look at
+
+- `npm run build:web` looks at what it has built, and leaves no page when something is wrong, so a bad build is never served:
+  - The script has only the packages of the workspace in it, which are `PACKAGES` in `dev/check-script.js`, and what React and Expo bring with them.
+    A source map that Expo writes for this says what is in the script, and is not in the folder afterwards.
+  - Every style sheet is in the page once, in the order of `styles/index.ts`.
+  - Every colour, size or time that a style or the script asks for has a value.
+  - Only `tokens.css` gives its names a value.
+- `npm run lint` takes each style sheet through the same part of Expo, in about a second, and looks at the last two in the styles alone.
+  Which names only a script gives a value it has in a list, `BY_SCRIPTS` in `dev/check-styles.js`.
+  It also finds a sheet that `styles/index.ts` does not load or loads twice.
+- ESLint lets no file but `styles/index.ts` import a style sheet, and no file of the workspace import another package.
+  A package that comes by way of a file outside of the workspace is only found by the build.
 
 ## How the app reaches the backend
 
@@ -140,7 +154,7 @@ Text streams in small chunks, with `: ping` comments every 2 seconds; Stop (inte
 | `src/features/board/` | The chess board: geometry, piece tracking for animation, tap and drag, promotion picker, the coach's arrows and highlighted squares, pieces. |
 | `src/features/puzzle/` | The puzzle state machine (with the moves on the board and his wrong tries), the puzzle's parts in the pane, set progress and the attempt queue. |
 | `src/theme/`, `src/ui/` | Colour tokens, type scale and the small UI kit ported from T3 Code's mobile app. |
-| `dev/` | The mock backend, the `/api` proxy, the fixture, piece, icon, typeface (`build-font.py`) and About page generators, and what the tests of the web workspace stand on: a browser with several windows (`fake-browser.ts`) and a real document to draw a part of the page in (`fake-page.ts`). |
+| `dev/` | The mock backend, the `/api` proxy, the fixture, piece, icon, typeface (`build-font.py`) and About page generators, the build and what looks at it (`build-web.js`, `check-script.js`, `check-styles.js`), and what the tests of the web workspace stand on: a browser with several windows (`fake-browser.ts`) and a real document to draw a part of the page in (`fake-page.ts`). |
 | `docs/t3-port-notes.md` | Which T3 Code files informed which of ours, and what was swapped to stay inside Expo Go. |
 | `docs/desktop-ux.md` | The design of the web workspace. |
 | `public/` | What the site serves as it is: Stockfish, piece sets, the typeface, the icons and the About page. |

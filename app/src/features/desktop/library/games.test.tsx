@@ -109,7 +109,7 @@ test('the wheel does not take the focus from the row one is at', () => {
 });
 
 test('somebody without games of their own is told so only once it is known that there are none against Stockfish either', () => {
-  jest.spyOn(api, 'games').mockReturnValue(new Promise(() => undefined));
+  for (const ask of ['games', 'game', 'player'] as const) jest.spyOn(api, ask).mockReturnValue(new Promise<never>(() => undefined));
   provide(pageKey(EVERY, 0), { games: [], total: 0 });
   drawn = draw(<div className="scroll"><Games /></div>);
   expect(drawn.box.textContent).not.toContain('No games yet');
@@ -117,6 +117,29 @@ test('somebody without games of their own is told so only once it is known that 
   expect(drawn.box.textContent).toContain('No games yet');
   doing(() => provide(pageKey(NOT_COUNTED, 0), { games: [{ ...game(1), opponent: 'Stockfish, step 1' }], total: 1 }));
   expect(drawn.box.textContent).toContain('1 game against Stockfish.');
+});
+
+test('somebody who has only a pasted game of others is told whose win it was, and always finds the way back to it', () => {
+  for (const ask of ['games', 'game', 'player'] as const) jest.spyOn(api, ask).mockReturnValue(new Promise<never>(() => undefined));
+  Object.assign(HTMLElement.prototype, { showPopover: () => undefined, hidePopover: () => undefined });
+  const button = (words: string) => [...drawn.box.querySelectorAll<HTMLElement>('button')].find((one) => one.textContent === words)!;
+  const today = () => drawn.box.querySelector('.today')?.textContent;
+  provide(pageKey(EVERY, 0), { games: [], total: 0 });
+  provide(pageKey(NOT_COUNTED, 0), { games: [{ ...game(1), players: 'Alex against Sam', yours: false }], total: 1 });
+  provide(pageKey({ ...NOT_COUNTED, outcome: 'won' }, 0), { games: [{ ...game(1), players: 'Alex against Sam', yours: false }], total: 1 });
+  provide(pageKey({ ...NOT_COUNTED, outcome: 'lost' }, 0), { games: [], total: 0 });
+  drawn = draw(<div className="scroll"><Games /></div>);
+  expect(today()).toBe('1 game of others.');
+  doing(() => button('Won').click());
+  expect(today()).toBe('1 game of others that our side won.');
+  doing(() => button('Lost').click());
+  expect(today()).toBe('No games against Stockfish or of others that our side lost.');
+  doing(() => button('All games').click());
+  expect(today()).toBe('1 game of others.');
+  doing(() => button('Every speed').click());
+  expect(today()).toBe('No games of your own yet.');
+  doing(() => button('All games').click());
+  expect(today()).toBe('1 game of others.');
 });
 
 test('a head sorts, and a row opens its game', () => {

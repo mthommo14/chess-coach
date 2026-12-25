@@ -4,7 +4,7 @@ import { useDeferredValue, useMemo } from 'react';
 
 import { useAppearance, wornColor } from '../appearance';
 import { newGame, setUp } from '../board/play/open';
-import { addBoard, closeBoard, deleteThread, openThread, pasteBoard, renameBoard, renameThread, showBoard, visit } from '../drive/actions';
+import { addBoard, closeBoard, deleteThread, openThread, renameBoard, renameThread, showBoard, visit } from '../drive/actions';
 import { hangBoard, hangThread, layBeside, putAway, putBack } from '../drive/boards';
 import { useAiGames, usePlayer, useRows, useTraining } from '../drive/data';
 import type { Frame, Hold } from '../geometry';
@@ -31,7 +31,7 @@ export function usePlaces() {
   return sidePlaces({ name: player ? player.name || player.username : null, games: player?.games ?? null, due: training?.again.due ?? null, live: Boolean(aiGames?.running) });
 }
 
-export function ThreadRail({ width, phone, beside, worn, onNew, onAll }: { readonly width: number; readonly phone: boolean; readonly beside: string | null; readonly worn: ThreadColor; readonly onNew: () => void; readonly onAll: () => void }) {
+export function ThreadRail({ width, phone, beside, worn, onPaste, onNew, onAll }: { readonly width: number; readonly phone: boolean; readonly beside: string | null; readonly worn: ThreadColor; readonly onPaste: () => void; readonly onNew: () => void; readonly onAll: () => void }) {
   const look = useAppearance();
   const looking = usePick(isLooking);
   const open = usePick((space) => space.active);
@@ -63,7 +63,7 @@ export function ThreadRail({ width, phone, beside, worn, onNew, onAll }: { reado
               onBack: putBack,
               onAdd: addBoard,
               canCopy,
-              onPaste: pasteBoard,
+              onPaste,
               onGame: () => newGame(),
               onSetUp: setUp,
             }
