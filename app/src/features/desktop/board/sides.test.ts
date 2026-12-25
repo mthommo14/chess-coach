@@ -69,6 +69,13 @@ describe('a puzzle', () => {
   });
 });
 
+test('a game that goes on from a puzzle has the taken pieces that stood beside the puzzle', () => {
+  const start = '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 30';
+  const line = { start, moves: [], cursor: 0 };
+  const after = { kind: 'puzzles', id: 's1' } as unknown as PuzzlesSubject;
+  expect([takenSince(board({ subject: after, line })), takenSince(board({ subject: { ...PLAY, after }, line })), takenSince(board({ line }))]).toEqual([START_FEN, START_FEN, start]);
+});
+
 test('two AIs have their names once the game is here', () => {
   const live = board({ subject: { kind: 'ai', id: 'a_1', title: 'Opus against Stockfish', status: 'playing', mine: null } });
   expect(namesOf(live, {})).toEqual({ white: '', black: '' });

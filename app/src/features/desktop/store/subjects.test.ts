@@ -3,6 +3,8 @@ import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import fixtures from '../../../../dev/fixtures/puzzles.json';
 
+import { lossOf } from '../board/play/loss';
+import { beginningOf, saidInGame } from '../board/play/said';
 import { sentOf } from './carry';
 import { boardForCoach } from './forCoach';
 import { makeShow, showEvent, startShow, startTrial } from './layers';
@@ -10,7 +12,7 @@ import { shownMove, step } from './line';
 import { freeBoard, START_FEN, type Board } from './model';
 import { canMove, move } from './moves';
 import { aboutOf, stateOf, tabNames, titleOf } from './names';
-import { engineMove, gameFrom, isGame, owesMove, playAgain, playFen, positionBoard } from './play';
+import { canTakeBack, engineMove, gameFrom, hasMoved, isGame, owesMove, playAgain, playFen, positionBoard, takeBack, toCheck } from './play';
 import { conceals, contextOf, controllerOf, failedOf, isGone, isLoading, stripOf, wayBack } from './status';
 import {
   actOnPuzzle, answerWhole, attemptSaved, backToGame, beginDrill, chooseBranch, drillAnswer, drillOf, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, pickPuzzle, playedBoard, playOn, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
@@ -275,16 +277,49 @@ describe('a game that goes on from a puzzle', () => {
   const good = () => actOnPuzzle(weighed(move(opened(), 'd5f6', 0), 60), { type: 'keep', now: 2 });
   const on = () => playOn(good(), 'game1');
 
-  test('begins where the puzzle ended, against Stockfish near the player, who has the same side', () => {
+  test('begins with the good move that ended the puzzle, against Stockfish near the player, who has the same side', () => {
     const game = on();
-    expect(game).toMatchObject({ side: 'white', orientation: 'white', opponent: 'near', line: { moves: [], cursor: 0 }, subject: { kind: 'play', game: 'game1', after: { id: 's1' } } });
+    expect(game).toMatchObject({ side: 'white', orientation: 'white', opponent: 'near', line: { start: FORK.fen, moves: [{ san: 'Nxf6+', by: 'me' }], cursor: 1 }, subject: { kind: 'play', game: 'game1', after: { id: 's1' } } });
     expect(playFen(game)).toBe(sessionOf(good())!.puzzle!.fen);
     expect(isGame(game) && owesMove(game)).toBe(true);
     // The move that led there keeps its mark, and what is thought of the position is kept back like in any game.
     expect(shownMove(game)).toEqual({ from: 'd5', to: 'f6' });
     expect(conceals(game)).toBe(true);
     // To the coach it is a game from a position.
-    expect(boardForCoach(game)).toMatchObject({ mode: 'free', puzzle: null, start_fen: playFen(game) });
+    expect(boardForCoach(game)).toMatchObject({ mode: 'free', puzzle: null, fen: playFen(game), start_fen: FORK.fen, moves: [{ uci: 'd5f6', by: 'me' }] });
+  });
+
+  test('one can go back to the good move, and what led to it is marked there', () => {
+    const before = step(engineMove(on(), playFen(on()), 'g7f6', 3), -2);
+    expect(before.line.cursor).toBe(0);
+    expect(shownMove(before)).toEqual({ from: FORK.lead_in!.uci.slice(0, 2), to: FORK.lead_in!.uci.slice(2, 4) });
+  });
+
+  test('"Take back" stops at the good move, which is neither warned about nor counted as lost', () => {
+    const taken = engineMove(on(), playFen(on()), 'g7f6', 3);
+    expect([toCheck(on()), lossOf(taken)]).toEqual([null, null]);
+    expect([on(), taken].map(canTakeBack)).toEqual([false, false]);
+    expect(takeBack(taken)).toBe(taken);
+    const further = move(taken, 'f3h4', 5);
+    expect([hasMoved(taken), hasMoved(further), toCheck(further)?.uci]).toEqual([false, true, 'f3h4']);
+    expect(takeBack(further).line.moves.map(({ san }) => san)).toEqual(['Nxf6+', 'gxf6']);
+    // Whoever plays it again begins there too, on either side.
+    expect(playAgain(further, 'game2').line).toEqual(on().line);
+    expect(owesMove(playAgain(further, 'game2', 'black'))).toBe(false);
+  });
+
+  test('is told as a game that begins, and then move by move', () => {
+    expect([beginningOf(on()), saidInGame(on())]).toEqual(['A game against Stockfish. You are White. Stockfish begins.', '']);
+    const taken = engineMove(on(), playFen(on()), 'g7f6', 3);
+    expect([beginningOf(taken), saidInGame(taken)]).toEqual(['', 'Stockfish: pawn from g takes f6. Your move.']);
+  });
+
+  test('one that was kept before the good move was its first goes on as it was', () => {
+    const old: Board = { ...on(), line: { start: playFen(on()), moves: [], cursor: 0 } };
+    expect(shownMove(old)).toEqual({ from: 'd5', to: 'f6' });
+    const further = move(engineMove(old, playFen(old), 'g7f6', 3), 'f3h4', 5);
+    expect(takeBack(further).line.moves.map(({ san }) => san)).toEqual(['gxf6']);
+    expect(playAgain(further, 'game2').line.moves).toEqual([]);
   });
 
   test('is there after a solved one too, but not where the game is over or the puzzle is not', () => {
@@ -301,7 +336,7 @@ describe('a game that goes on from a puzzle', () => {
 
   test('the next puzzle takes its place, and the game can be had back with all that was solved since', () => {
     const game = move(engineMove(on(), playFen(on()), 'g7f6', 3), 'f3h4', 5);
-    expect(game.line.moves.map(({ san }) => san)).toEqual(['gxf6', 'Nh4']);
+    expect(game.line.moves.map(({ san }) => san)).toEqual(['Nxf6+', 'gxf6', 'Nh4']);
     const next = openPuzzle(attemptSaved(game), 1, 6);
     expect(next).toMatchObject({ opponent: 'near', subject: { kind: 'puzzles', done: 1 } });
     expect(sessionOf(next)).toMatchObject({ index: 1, puzzle: { phase: 'intro' }, pendingAttempt: null });

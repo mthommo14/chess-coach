@@ -64,14 +64,15 @@ export function shownMove(board: Board): LastMove | null {
   }
   const move = board.trial ? (board.trial.line.moves[board.trial.line.cursor - 1] ?? board.trial.before) : before(board);
   if (move) return ends(move.uci);
-  return (board.line.cursor === 0 ? ledTo(board.subject) : null) ?? pushed(shownFen(board));
+  return (board.line.cursor === 0 ? ledTo(board) : null) ?? pushed(shownFen(board));
 }
 
 /** The move that led to the first position on the board, where it is not one of the board's own: before a puzzle that waits, and before a game that goes on from one. */
-function ledTo(subject: Board['subject']): LastMove | null {
+function ledTo({ subject, line }: Board): LastMove | null {
   if (subject.kind === 'puzzles') return subject.waits?.last ?? null;
   const from = subject.kind === 'play' ? subject.after : null;
-  return (from?.session ?? from?.resume)?.puzzle?.lastMove ?? null;
+  const move = (from?.session ?? from?.resume)?.puzzle?.played.findLast(({ fen }) => fen === line.start);
+  return move ? ends(move.uci) : null;
 }
 
 /** The line the board's own arrows step through. */

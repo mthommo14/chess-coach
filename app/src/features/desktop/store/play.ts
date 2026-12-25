@@ -2,6 +2,7 @@
 // clock, a warning before that answer, taking back, giving up and what the coach plays on it. Pure. A move made by a
 // machine names the position it was thought out for, so one that comes late is dropped.
 import type { BoardEvent, Color, PlayStart } from '@/api/types';
+import type { PlayedMove } from '@/features/puzzle/puzzleMachine';
 import { samePlace } from '@/features/puzzle/session';
 
 import { freshClock, outOfTime, pressClock, startClock, stopClock } from '../board/play/clock';
@@ -34,6 +35,22 @@ export const isTwo = (board: Board): boolean => Boolean(playOf(board)?.people);
 
 /** What the server knows the game on this board as. */
 export const gameId = (board: Board): string => playOf(board)?.game ?? board.id;
+
+/**
+ * How many moves the game began with: the good move that ended the puzzle it goes on from. It can be looked back at like
+ * any other, and what is counted, said or taken back in the game comes after it.
+ */
+export function leadOf(board: Board): number {
+  const after = playOf(board)?.after;
+  const puzzle = (after?.session ?? after?.resume)?.puzzle;
+  return puzzle?.phase === 'good' && puzzle.other?.fen === board.line.start ? 1 : 0;
+}
+
+/** What was played since. */
+const ownMoves = (board: Board): readonly PlayedMove[] => board.line.moves.slice(leadOf(board));
+
+/** Whether the player has made a move in it. */
+export const hasMoved = (board: Board): boolean => ownMoves(board).some(({ by }) => by === 'me');
 
 const atEnd = (board: Board) => board.line.cursor === board.line.moves.length;
 
@@ -114,14 +131,13 @@ export function engineMove(board: Board, fen: string, uci: string, step: number,
 }
 
 /** Whether there is a move of the player's to take back. */
-export const canTakeBack = (board: Board): boolean => isPlaying(board) && board.line.moves.some((move) => move.by !== 'engine');
+export const canTakeBack = (board: Board): boolean => isPlaying(board) && ownMoves(board).some((move) => move.by !== 'engine');
 
 /** Back to before the player's last move, with Stockfish's answer to it. What the coach played in one go goes in one go. */
 export function takeBack(board: Board): Board {
-  if (!isPlaying(board)) return board;
+  if (!canTakeBack(board)) return board;
   const { moves } = board.line;
   let last = moves.findLastIndex((move) => move.by !== 'engine');
-  if (last === -1) return board;
   if (moves[last]!.by === 'coach') while (last > 0 && moves[last - 1]!.by === 'coach') last -= 1;
   const kept = moves.slice(0, last);
   // A warning goes with the move that it was about.
@@ -138,11 +154,12 @@ export const resign = (board: Board): Board => (isGame(board) ? change(board, { 
 export function playAgain(board: Board, game: string, side: Color = board.side): Board {
   const play = playOf(board);
   if (!play) return board;
+  const lead = leadOf(board);
   return change(
     board,
     // One that began with a move on the free board has a name from now on, or without its moves it would count as nothing.
     { label: play.label ?? (isAgainst(board) ? AGAINST : null), resigned: false, warning: null, warned: null, takenTo: null, game, clock: play.clock && freshClock(play.clock) },
-    { side, orientation: side, trial: null, show: null, clue: null, revealed: false, line: { ...board.line, moves: [], cursor: 0 } },
+    { side, orientation: side, trial: null, show: null, clue: null, revealed: false, line: { ...board.line, moves: board.line.moves.slice(0, lead), cursor: lead } },
   );
 }
 
@@ -158,7 +175,7 @@ const APART = 8;
 export function toCheck(board: Board): { readonly fen: string; readonly uci: string; readonly soon: boolean } | null {
   const { moves, start } = board.line;
   const last = moves.at(-1);
-  if (!owesMove(board) || last?.by !== 'me') return null;
+  if (!owesMove(board) || last?.by !== 'me' || moves.length === leadOf(board)) return null;
   const { warned } = playOf(board)!;
   return warned === moves.length ? null : { fen: moves.at(-2)?.fen ?? start, uci: last.uci, soon: warned !== null && moves.length - warned < APART };
 }

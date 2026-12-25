@@ -6,6 +6,7 @@ import type { PieceCode } from '@/features/board/pieceSvgs';
 import { plainName, plural } from '../format';
 import { other, START_FEN, type Board } from '../store/model';
 import { isAgainst, isTwo, opponentStep } from '../store/play';
+import { setOf } from '../store/subjects';
 
 export type Names = Readonly<Record<Color, string>>;
 
@@ -76,8 +77,8 @@ export function takenBy(side: Color, start: string, now: string): readonly Piece
   });
 }
 
-/** Where the taking is counted from. A puzzle of the library begins in the middle of a game that nobody has seen. */
-export const takenSince = ({ subject, line }: Board): string => (subject.kind === 'puzzles' ? START_FEN : line.start);
+/** Where the taking is counted from. A puzzle of the library begins in the middle of a game that nobody has seen, and so does a game that goes on from it. */
+export const takenSince = (board: Board): string => (setOf(board) ? START_FEN : board.line.start);
 
 /** Neither side has a queen, which is the first thing that is missed on a board nobody has seen before. */
 export const queensAreOff = (fen: string): boolean => !/q/i.test(fen.split(' ')[0]!);

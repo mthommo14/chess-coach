@@ -31,7 +31,7 @@ import { endFen, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type PlaySubject, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
-import { clockOff, gameFrom, isAgainst, hinted, isGame, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
+import { clockOff, gameFrom, hasMoved, isAgainst, hinted, isGame, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
 import { isBeforeQuestion } from '../store/soFar';
 import { actOnPuzzle, aiBoard, aiTitle, answerWhole, backToGame, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playOn, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
@@ -484,7 +484,7 @@ function toPuzzle(how: (board: Board) => Board) {
 /** The game that went on from a puzzle has given way to another puzzle. It is kept like any that is left. */
 function gameLeft(game: Board) {
   keep(game);
-  if (!isGame(game) || !game.line.moves.some(({ by }) => by === 'me')) return;
+  if (!isGame(game) || !hasMoved(game)) return;
   showToast('You left your game.', { of: workspace.active().id, action: { label: 'Undo', run: () => change((board) => backToGame(board, game), game.id) } });
 }
 export const openPuzzleAt = (index: number) => toPuzzle((board) => openPuzzle(board, index, now()));

@@ -232,18 +232,21 @@ export function attemptSaved(board: Board): Board {
 }
 
 /**
- * From a puzzle that is over the player goes on against Stockfish, from the position it ended in and at the same side.
- * `game` is what the server will know the game as.
+ * From a puzzle that is over the player goes on against Stockfish, from the position it ended in and at the same side. The
+ * good move that ended it is the first of the game (`leadOf` in play.ts), so that one can go back to it. `game` is what the
+ * server will know the game as.
  */
 export function playOn(board: Board, game: string): Board {
   const { subject } = board;
   const session = subject.kind === 'puzzles' ? subject.session : null;
   if (subject.kind !== 'puzzles' || !session?.puzzle || !canPlayOn(session.puzzle)) return board;
+  const { fen, phase, other } = session.puzzle;
+  const ended: Line = { start: fen, moves: [], cursor: 0 };
   return {
     ...board,
     subject: { ...PLAY, label: `Puzzle ${session.index + 1}`, game, after: subject },
     opponent: 'near',
-    line: { start: session.puzzle.fen, moves: [], cursor: 0 },
+    line: phase === 'good' && other ? (extend({ ...ended, start: other.fen }, other.uci, 'me') ?? ended) : ended,
     side: session.puzzle.puzzle.orientation,
     trial: null,
     show: null,
