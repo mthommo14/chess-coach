@@ -263,6 +263,7 @@ It is the same build that analyses the games on the server.
 
 - One place owns it, with a row of askers: the opponent's move goes before the look at the position on the board.
 - A new position stops the search for the old one, and a result is only shown for the position it belongs to.
+- While a move in a puzzle is weighed, what settles that goes before everything else, also when the player steps back meanwhile (`wantedOn` in `drive/evaluation.ts`).
 - It rests while the page is hidden, and when it has been through all that the boards on the table ask for.
   Two boards share what it remembers: the position on each has its place first, and what a short game does not need is for the long one (`looksFor` in `drive/evaluation.ts`).
   A graph without room for its end leaves that empty until the server has gone through the game.
@@ -271,6 +272,7 @@ It is the same build that analyses the games on the server.
   "Hint" is pale then, because in a game it is Stockfish that gives the hints.
   It is started again by itself when the tab is looked at again, the browser is online again or the server is back.
 - A game that was analysed on the server shows those numbers, so the review, the scoresheet and the bar beside the board agree.
+  In a try from it a position that the game had keeps its number.
 - With each depth a score goes up and down a little, and nobody can read a number that does.
   So the first one that is told, from depth 10 on, stands until it is 3 percent off or a mate, and once more when Stockfish has finished (`steady` in `engine/engine.ts`).
   Everything that shows the score of a position shows that one.
@@ -296,7 +298,7 @@ Nobody has to know what a pawn is worth: a score is said as how likely each side
   The best line and the arrows are kept back there, and the scoresheet says so (`conceals` in `store/status.ts`).
 - One switch, "Engine", turns it off and on: under the bar, with `V`, at the foot of the menu, in the search and under You.
   Off takes the bar, the lines and the arrows away, and nothing else moves: the switch stays where it is and the board as large as it was.
-  Stockfish then only looks at what something else needs: a game against it, in which it warns when a piece was lost, a try in a puzzle, and the graph of a game that is over.
+  Stockfish then only looks at what something else needs: a game against it, in which it warns when a piece was lost, a try in a puzzle, and the graph of a game that is over or that AIs still play.
 
 ### A good move is good enough
 

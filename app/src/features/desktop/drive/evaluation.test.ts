@@ -3,7 +3,7 @@ import type { GameReview } from '@/api/types';
 import { overlayOf } from '../board/overlay';
 import { FULL_DEPTH, REMEMBERED, STEP_DEPTH, type EngineState } from '../engine/engine';
 import { makeShow, startShow, tryMove } from '../store/layers';
-import { lineFrom, shownFen } from '../store/line';
+import { lineFrom, shownFen, step } from '../store/line';
 import { freeBoard, newBoard, START_FEN, type Board } from '../store/model';
 import { gameFrom, resign } from '../store/play';
 import { evaluationOf, looksFor, scoresOf, type OnTable } from './evaluation';
@@ -39,6 +39,19 @@ test('an analysed game shows the numbers kept with it, and asks the engine for n
   const board = game(2);
   expect(evaluationOf(board, NOTHING, REVIEW, 1)).toMatchObject({ cp: 40, depth: 18, status: 'ready' });
   expect(asks(board, REVIEW, 1)).toEqual([]);
+});
+
+test('a try from an analysed game keeps the numbers of the game for every position that the game had', () => {
+  const tried = tryMove(game(2), 'g1f3');
+  const back = step(tried, -1);
+  expect(shownFen(back)).toBe(fenAfter(2));
+  const other = found(fenAfter(2), 99, 'b8c6');
+  expect(evaluationOf(back, other, REVIEW, 1)).toMatchObject({ cp: 40, depth: 18, status: 'ready' });
+  expect(asks(back, REVIEW, 1)).toEqual([]);
+  // The game's own move, tried, leads to the game's own position.
+  expect(evaluationOf(tryMove(game(2), 'd1h5'), other, REVIEW, 1)).toMatchObject({ cp: -20, depth: 18 });
+  // Nobody has its number where the review is of another game.
+  expect(evaluationOf(back, other, { ...REVIEW, id: 'g2' }, 1)).toMatchObject({ cp: 99 });
 });
 
 test('a position the engine has not reached has no score, whatever it found for the one before', () => {
@@ -121,7 +134,7 @@ test('while more lines are looked for, the score there was stays', () => {
   expect(evaluationOf(board, found(shownFen(board), 10, 'b8c6'), null, 3)).toMatchObject({ cp: 10, lines: [{ cp: 10 }] });
 });
 
-test('with the engine off nothing is looked at but what a game against Stockfish needs, and the graph of one that is over', () => {
+test('with the engine off nothing is looked at but what a game against Stockfish needs, and the graph of a game that is over or that AIs still play', () => {
   expect(asks(tryMove(game(2), 'g1f3'), REVIEW, 1, false)).toEqual([]);
   expect(asks(freeBoard('f'), null, 3, false)).toEqual([]);
   const show = makeShow({ kind: 'line', title: 'Line', start: fenAfter(3), startCp: null, steps: [{ uci: 'g8f6', san: 'Nf6', says: null, attacks: [], cp: null }] }, true);
@@ -129,6 +142,8 @@ test('with the engine off nothing is looked at but what a game against Stockfish
   const played = { ...gameFrom('p', {}), line: { ...line, cursor: 4 } };
   expect(asks(played, null, 1, false)).toMatchObject([{ fen: fenAfter(4) }]);
   expect(asks(resign(played), null, 1, false).filter(({ depth }) => depth === 12)).toHaveLength(4);
+  const ai: Board = { ...newBoard('t', { kind: 'ai', id: 'a1', status: 'playing', mine: null } as unknown as Board['subject']), line: { ...line, cursor: 3 } };
+  expect(asks(ai, null, 1, false).map(({ fen, depth }) => [fen, depth])).toEqual([1, 2, 3, 4].map((ply) => [fenAfter(ply), 12]));
 });
 
 test('with more than one line wanted the engine looks at an analysed game too', () => {

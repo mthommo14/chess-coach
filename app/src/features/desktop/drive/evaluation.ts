@@ -10,7 +10,7 @@ import { endingOf, isOver, shownFen, showStep } from '../store/line';
 import { START_FEN, turnOf, type Board } from '../store/model';
 import { isAgainst, isGame, isTwo, playEnding } from '../store/play';
 import { isLoading } from '../store/status';
-import { toldOf, toWeigh } from './weigh';
+import { isWeighing, toldOf, toWeigh } from './weigh';
 
 const MATED = 10_000;
 /** Enough for a line that is 36 high. */
@@ -49,12 +49,13 @@ function named(fen: string, ucis: readonly string[]): Move[] {
   return out;
 }
 
-/** The numbers kept with an analysed game for the position on the board. */
+/** The numbers kept with an analysed game for the position on the board, also where a try begins at one of the game's or comes back to one. */
 function storedFor(board: Board, review: GameReview | null): { readonly cp: number; readonly line: readonly Move[] } | null {
   const { subject, line, trial, show } = board;
-  if (subject.kind !== 'game' || trial || show || review?.id !== subject.id) return null;
+  if (subject.kind !== 'game' || show || review?.id !== subject.id) return null;
+  const at = trial ? line.moves.findIndex(({ fen }) => fen === shownFen(board)) : line.cursor - 1;
   // Before it is analysed, not every move was searched deeply enough for that.
-  const move = review.analysed ? review.moves[line.cursor - 1] : undefined;
+  const move = review.analysed ? review.moves[at] : undefined;
   if (!move || typeof move.eval_cp !== 'number') return null;
   return { cp: move.eval_cp, line: move.reply_line };
 }
@@ -132,7 +133,7 @@ export interface OnTable {
 }
 
 interface Wanted {
-  /** The position on the board, or nothing when there is nothing to find out about it. */
+  /** The position on the board, or nothing when there is nothing to find out about it. While a move is weighed it is what settles that. */
   readonly here: readonly Look[];
   /** What is around it, in the order in which it is looked at. */
   readonly around: readonly Look[];
@@ -158,8 +159,12 @@ function wantedOn({ board, review }: OnTable, { engine, lines }: Wish, most: num
   }
   // Of these there is a short look at each first, and the position on the board is one of them.
   const weighed = toWeigh(board);
-  const around = [...coursePositions(board, most), ...[STEP_DEPTH, FULL_DEPTH].flatMap((depth) => weighed.map((one) => ({ fen: one, lines, depth })))];
-  if (isOver(fen) || isEmpty(board) || !(engine || (isGame(board) && isAgainst(board)))) return { here: [], around };
+  const [short, full] = [STEP_DEPTH, FULL_DEPTH].map((depth) => weighed.map((one) => ({ fen: one, lines, depth }))) as [Look[], Look[]];
+  const around = [...coursePositions(board, most), ...short, ...full];
+  const looks = !isOver(fen) && !isEmpty(board) && (engine || (isGame(board) && isAgainst(board)));
+  // The player can step back while their move is weighed. A long look at what they came to would keep the verdict waiting.
+  if (isWeighing(board)) return { here: short, around: looks && !weighed.includes(fen) ? [{ fen, lines, depth: FULL_DEPTH }, ...full] : full };
+  if (!looks) return { here: [], around };
   const stored = storedFor(board, review);
   if (stored && stored.line.length > 0 && lines === 1) return { here: [], around: [] };
   return { here: [{ fen, lines, depth: weighed.includes(fen) ? STEP_DEPTH : FULL_DEPTH }], around, ended: wasPlayed(board) && line.cursor === line.moves.length };
@@ -188,7 +193,8 @@ export function looksFor(table: readonly OnTable[], wish: Wish, most = ASKED): L
   const looks = wanted.map(({ here, around, ended }, at) => {
     const first = here.slice(0, places[at]);
     const rest = around.slice(0, places[at]! - first.length);
-    return ended ? [...rest, ...first] : [...first, ...rest];
+    const [all, before] = ended ? [[...rest, ...first], 1] : [[...first, ...rest], Math.max(1, first.length)];
+    return { before: all.slice(0, before), after: all.slice(before) };
   });
-  return [...looks.flatMap((of) => of.slice(0, 1)), ...looks.flatMap((of) => of.slice(1))];
+  return [...looks.flatMap(({ before }) => before), ...looks.flatMap(({ after }) => after)];
 }

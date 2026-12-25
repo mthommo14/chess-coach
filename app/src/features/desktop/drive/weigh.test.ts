@@ -6,7 +6,8 @@ import fixtures from '../../../../dev/fixtures/puzzles.json';
 import { FULL_DEPTH, STEP_DEPTH, type Analysis, type EngineState } from '../engine/engine';
 import { chanceOf } from '../format';
 import { startTrial } from '../store/layers';
-import { step } from '../store/line';
+import { lineFrom, shownFen, step } from '../store/line';
+import { freeBoard, START_FEN, type Board } from '../store/model';
 import { move } from '../store/moves';
 import { actOnPuzzle, playOn, sessionOf, setBoard, setLoaded } from '../store/subjects';
 import { evaluationOf, looksFor } from './evaluation';
@@ -46,6 +47,23 @@ test('the puzzle and the position before it are looked at while the player think
   expect(asked(tried(), true)).toEqual([AFTER, QUESTION, BEFORE].map(short).concat([AFTER, QUESTION, BEFORE].map(deep)));
   // It is there for the rules, so also for who does not want to see what Stockfish thinks.
   expect(asked(opened(), false)).toEqual(asked(opened(), true));
+});
+
+test('while a move is weighed nothing goes before what settles it, also when the player steps back or has another board beside it', () => {
+  // A puzzle out of a game, whose earlier moves can be gone back through: 1.e4 e5 2.Qh5 Nf6, and now 3.Qxe5+.
+  const game = ['e2e4', 'e7e5', 'd1h5', 'g8f6'];
+  const [, early, before, question] = lineFrom(START_FEN, game.map((uci) => ({ uci })), 'puzzle').moves.map(({ fen }) => fen) as [string, string, string, string];
+  const puzzle = { ...FORK, fen: question, fen_before_lead_in: before, lead_in: { uci: 'g8f6', san: 'Nf6' }, solution: [{ uci: 'h5e5', san: 'Qxe5+' }], game_so_far: { start_fen: START_FEN, moves: game.slice(0, 3) } } as unknown as Puzzle;
+  const weighed = move(actOnPuzzle(load(puzzle), { type: 'lead_in_played', now: 0 }), 'h5f3', 0);
+  const three = [stateOf(weighed).fen, question, before];
+  const [short, deep] = [STEP_DEPTH, FULL_DEPTH].map((depth) => three.map((fen) => `${depth} ${fen}`)) as [string[], string[]];
+  const looks = (engine: boolean, ...table: readonly Board[]) => looksFor(table.map((board) => ({ board, review: null })), { engine, lines: 1 }).map(({ fen, depth }) => `${depth} ${fen}`);
+  const back = step(weighed, -3);
+  expect(shownFen(back)).toBe(early);
+  expect(looks(true, back)).toEqual([...short, `${FULL_DEPTH} ${early}`, ...deep]);
+  expect(looks(false, back)).toEqual([...short, ...deep]);
+  expect(looks(true, weighed)).toEqual([...short, ...deep]);
+  expect(looks(true, weighed, freeBoard('f'))).toEqual([...short, `${FULL_DEPTH} ${START_FEN}`, ...deep]);
 });
 
 test('nothing is looked at for a puzzle that is over, or whose answer is told', () => {
