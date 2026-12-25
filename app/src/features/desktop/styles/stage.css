@@ -357,6 +357,10 @@
   box-shadow: 0 0 0 2px #fff;
   animation: stage-pop var(--pop-time) var(--pop) var(--mark-at) backwards;
 }
+/* The board of a phone reaches the edge of the window, which would cut it. */
+.app[data-hold='phone'] .at-badge[data-last] .badge {
+  right: 2px;
+}
 @keyframes stage-pop {
   from {
     opacity: 0;

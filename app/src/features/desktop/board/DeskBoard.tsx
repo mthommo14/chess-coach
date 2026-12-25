@@ -210,6 +210,8 @@ export function DeskBoard(props: DeskBoardProps) {
     const { col, row } = squareToCell(square, orientation);
     return `translate(${col * cell}px, ${row * cell}px)`;
   };
+  /** The corner of a square for its badge. In the last column that is the edge of the board. */
+  const corner = (square: string) => ({ style: { transform: place(square) }, 'data-last': squareToCell(square, orientation).col === 7 ? '' : undefined });
   const aim = (from: string, to: string | null): string | null => {
     if (!fen || !to || from === to) return null;
     const reach = reachOf(fen, early);
@@ -630,12 +632,12 @@ export function DeskBoard(props: DeskBoardProps) {
       </div>
 
       {props.grade && last ? (
-        <i key={`${fen}${props.grade}`} className="sq at-badge" style={{ transform: place(last.to) }}>
+        <i key={`${fen}${props.grade}`} className="sq at-badge" {...corner(last.to)}>
           <GradeMark grade={props.grade} />
         </i>
       ) : null}
       {miss ? (
-        <i key={refused} className="sq at-badge missed" style={{ transform: place(miss.to) }}>
+        <i key={refused} className="sq at-badge missed" {...corner(miss.to)}>
           <WrongMark />
         </i>
       ) : null}
