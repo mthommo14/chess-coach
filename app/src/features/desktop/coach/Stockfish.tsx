@@ -42,11 +42,7 @@ function Foot({ tip, children }: { readonly tip?: string; readonly children?: Re
 const Again = () => <Btn look="quiet" onClick={startAgain}>Try again</Btn>;
 
 /** The chance in a line, of the side that is ahead now, so that the lines can be told apart by one number. */
-function chanceIn(line: number, now: number): string {
-  const mate = mateIn(line);
-  if (mate !== null) return `Mate in ${Math.abs(mate)}`;
-  return `${now < 0 ? chanceOf(line).black : chanceOf(line).white}%`;
-}
+const chanceIn = (line: number, now: number): string => (mateIn(line) !== null ? chanceWords(line) : `${now < 0 ? chanceOf(line).black : chanceOf(line).white}%`);
 
 function Evaluated() {
   const { cp, fen, lines, depth, status } = useEvaluation();

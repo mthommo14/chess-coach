@@ -53,7 +53,7 @@ test('an evaluation in words, from 55, 70 and 85 percent on, as on the server', 
 });
 
 test('an evaluation as a number is of the side that is ahead', () => {
-  expect([42, -221, 13, -13, 0, 9997, -9998, -10000].map(chanceWords)).toEqual(['White 54%', 'Black 69%', 'White 51%', 'Black 51%', '50% each', 'White mates in 3', 'Black mates in 2', 'Checkmate']);
+  expect([42, -221, 13, -13, 0, 9997, -9998, -10000].map(chanceWords)).toEqual(['White 54%', 'Black 69%', 'White 51%', 'Black 51%', '50% each', 'Mate in 3', 'Mate in 2', 'Checkmate']);
 });
 
 test('a day in the middle of a sentence', () => {

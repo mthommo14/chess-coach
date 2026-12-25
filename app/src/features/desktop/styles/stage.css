@@ -20,12 +20,15 @@
   --deep-inaccuracy: #88640d;
   --deep-mistake: #a7520e;
   --deep-blunder: #b63039;
-  /* What the player draws is of no thread, so it is told from the coach's by its colour as well as by its shape. */
-  --drawn: #e88a00;
   /* How long until the piece that has just been played stands on its square: what follows from the move waits for it. */
   --glide: 0ms;
   --mark-at: max(var(--mark-wait), var(--glide));
   --arrow-at: var(--glide);
+}
+/* What the player draws is of no thread, so it is told from the coach's by its colour as well as by its shape. */
+.board-wrap,
+.small-drawn {
+  --drawn: #e88a00;
 }
 .board-wrap[data-way='press'] {
   --glide: var(--slide-press);
@@ -580,7 +583,7 @@
 }
 /* Between the board and the chances. */
 [data-bar='side'] > .ranks {
-  width: 14px;
+  width: 12px;
 }
 /* On a page they stand on that. */
 .app[data-page] .ranks {
@@ -630,9 +633,9 @@
 .chances {
   position: absolute;
   top: 0;
-  right: calc(100% + 14px);
+  right: calc(100% + 12px);
   bottom: 0;
-  width: 30px;
+  width: 32px;
 }
 /* As high as `EDGE` in geometry.ts. */
 .chances > .chance {
@@ -656,7 +659,7 @@
   border-radius: 5px;
   background: var(--black-side);
   /* So much of it has each side at the least, so that its number stands on its own colour. Only a mate leaves nothing. */
-  --end: 24px;
+  --least: 24px;
   font: var(--t-small);
   font-variant-numeric: tabular-nums;
 }
@@ -664,7 +667,7 @@
   position: absolute;
   inset: 0;
   background: var(--white-side);
-  transform: translateY(calc(100% - clamp(var(--end), var(--share), 100% - var(--end))));
+  transform: translateY(calc(100% - clamp(var(--least), var(--share), 100% - var(--least))));
   transition:
     transform var(--bar) var(--steady),
     opacity var(--move);
@@ -689,9 +692,10 @@
   grid-auto-flow: column;
   place-content: center;
   align-items: baseline;
-  height: var(--end);
+  height: var(--least);
   color: var(--white-side);
   font-weight: 650;
+  letter-spacing: -0.02em;
 }
 .shares > b[data-side='white'] {
   color: var(--black-side);
@@ -700,7 +704,7 @@
   font: var(--t-tiny);
 }
 .shares > b > .dots {
-  height: var(--end);
+  height: var(--least);
   animation: stage-in var(--quick) linear 200ms backwards;
 }
 /* What it says is of a position that is gone. It takes a moment to say so: the next one is mostly there by then. */
@@ -721,10 +725,10 @@
 
 .shares.across {
   flex-direction: row-reverse;
-  --end: 36px;
+  --least: 36px;
 }
 .shares.across > i {
-  transform: translateX(calc(clamp(var(--end), var(--share), 100% - var(--end)) - 100%));
+  transform: translateX(calc(clamp(var(--least), var(--share), 100% - var(--least)) - 100%));
 }
 .shares.across[data-all] > i {
   transform: translateX(calc(var(--share) - 100%));
@@ -733,7 +737,7 @@
   inset: 0 calc(50% - 1px);
 }
 .shares.across > b {
-  width: var(--end);
+  width: var(--least);
   height: 100%;
 }
 .shares.across > b > .dots {

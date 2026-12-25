@@ -24,6 +24,22 @@ test('the line at the move on the board comes with the shape of the game, and ne
   expect(page.box.querySelector('svg + .here')).not.toBeNull();
 });
 
+test('the graph says the move at which it is, what it was, and the chance that White has after it', () => {
+  const moments = [{ ply: 2, grade: 'blunder', name: '1...e5, blunder' }] as const;
+  const at = (ply: number) => <Graph course={{ shares: [50, 53.4, 71.6], total: 3, moments, names: ['1.e4', '1...e5', '2.Qh5'] }} orientation="white" ply={ply} onSeek={() => undefined} />;
+  page = draw(at(0));
+  const says = () => page.box.querySelector('[role=slider]')!.getAttribute('aria-valuetext');
+  expect(says()).toBe('The start, White 50%');
+  page.again(at(1));
+  expect(says()).toBe('1.e4, White 53%');
+  page.again(at(2));
+  expect(says()).toBe('1...e5, blunder, White 72%');
+  expect(page.box.querySelector<HTMLElement>('.moment')!.dataset.tip).toBe('1...e5, blunder, White 72%');
+  // Stockfish has not come so far.
+  page.again(at(3));
+  expect(says()).toBe('2.Qh5');
+});
+
 test('each puzzle of a set says what it is and how it went, and the one on the board is marked', () => {
   page = draw(<Tally rows={ROWS} now={3} count="Puzzle 4 of 5" onOpen={() => undefined} />);
   expect(page.box.querySelector('.count')?.textContent).toBe('Puzzle 4 of 5');

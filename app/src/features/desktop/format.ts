@@ -64,9 +64,10 @@ export function evaluationWords(cp: number): string {
   return mate === 0 ? 'Checkmate' : `${cp > 0 ? 'White' : 'Black'} mates in ${Math.abs(mate)}`;
 }
 
-/** The same as a number, of the side that is ahead: "White 62%", "50% each", or how soon it is mate. */
+/** The same as a number, of the side that is ahead: "White 62%", "50% each", or "Mate in 3". */
 export function chanceWords(cp: number): string {
-  if (mateIn(cp) !== null) return evaluationWords(cp);
+  const mate = mateIn(cp);
+  if (mate !== null) return mate === 0 ? 'Checkmate' : `Mate in ${Math.abs(mate)}`;
   const { white, black } = chanceOf(cp);
   if (white === black) return '50% each';
   return white > black ? `White ${white}%` : `Black ${black}%`;

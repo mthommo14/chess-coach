@@ -55,6 +55,8 @@ export function Graph({ course, orientation, ply, onSeek }: { readonly course: C
     if (to !== ply) onSeek(to);
   };
   const moment = moments.find((one) => one.ply === ply);
+  /** The move, or what it was, with White's chance after it. */
+  const said = (at: number, name: string) => (course.shares[at] === undefined ? name : `${name}, White ${Math.round(course.shares[at])}%`);
   return (
     <div
       ref={root}
@@ -65,7 +67,7 @@ export function Graph({ course, orientation, ply, onSeek }: { readonly course: C
       aria-valuemin={0}
       aria-valuemax={names.length}
       aria-valuenow={ply}
-      aria-valuetext={moment?.name ?? names[ply - 1] ?? 'The start'}
+      aria-valuetext={said(ply, moment?.name ?? names[ply - 1] ?? 'The start')}
       onKeyDown={onKeyDown}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
@@ -80,7 +82,7 @@ export function Graph({ course, orientation, ply, onSeek }: { readonly course: C
       <Shape shares={course.shares} total={total} flip={orientation === 'black'} />
       {isDrawn(course) ? <i className="here" style={{ transform: `translateX(${x(ply)}%)` }} /> : null}
       {moments.map((one) => (
-        <i key={one.ply} className={`moment ${one.grade}${one === moment ? ' on' : ''}`} data-tip={one.name} style={{ left: `${x(one.ply)}%`, top: `${y(course.shares[one.ply] ?? 50)}%` }} />
+        <i key={one.ply} className={`moment ${one.grade}${one === moment ? ' on' : ''}`} data-tip={said(one.ply, one.name)} style={{ left: `${x(one.ply)}%`, top: `${y(course.shares[one.ply] ?? 50)}%` }} />
       ))}
     </div>
   );

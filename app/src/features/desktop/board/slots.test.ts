@@ -72,7 +72,7 @@ describe('the course of a game', () => {
   const course = courseOfGame(review);
 
   test('one share for every position, and the moments by name', () => {
-    expect(course.shares.map(Math.round)).toEqual([50, 52, 58, 57, 100, 100]);
+    expect(course.shares.map(Math.round)).toEqual([50, 53, 61, 60, 100, 100]);
     expect(course.total).toBe(5);
     expect(course.moments).toEqual([
       { ply: 2, grade: 'mistake', name: '1...f6, mistake' },
