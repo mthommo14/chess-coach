@@ -1,0 +1,95 @@
+"""The files a person reads and changes: one for each loop, and one ledger of what its rounds tried.
+
+A loop is `loops/<name>.md`: what it is for, in words, under a few settings between two lines of +++ . Its ledger is
+`loops/ledger/<name>.jsonl`, a line for each round, kept or not, so that nobody tries the same thing twice.
+"""
+
+import json
+import re
+import tomllib
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+
+HERE = Path(__file__).parent
+LEDGER = HERE / "ledger"
+NOT_LOOPS = {"README", "ROUND", "SHIP"}
+
+# What says how a change is judged. The one that is judged never changes it.
+JUDGES = (
+    "loops/**", ".no-mistakes.yaml", "docs/REVIEW.md", "AGENTS.md", "CLAUDE.md",
+    "engine/evals/judge.py", "engine/evals/marking.py", "engine/evals/ruler.py", "engine/evals/compare.py",
+    "engine/evals/checks.py", "engine/evals/truth.py", "engine/evals/labels.jsonl", "engine/evals/bank/**",
+    "engine/evals/threads/**", "engine/evals/finding.jsonl", "engine/evals/choosing.jsonl",
+    "engine/src/chess_coach/harness/7-mark.md",
+)  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Loop:
+    name: str
+    goal: str  # one sentence, for a person
+    may: tuple[str, ...]  # the files a round may change
+    weight: float = 1.0  # how often it has a turn, beside the others
+    measure: str = ""  # the module in `measures/` that takes its numbers
+    proof: bool = False  # a round has to bring a test, or a script, that fails without its change
+    most_lines: int = 400  # that came or went in one round
+    words_free: bool = False  # whether lines of Markdown count towards that
+    fewer_tests: bool = False  # whether a round may take tests away
+    beside: bool = False  # whether it may run while another loop has the same files open
+    alone: bool = False  # whether it needs the computer for itself
+    tries: int = 3  # how often one round may be judged
+    rest_after: int = 4  # rounds in a row that brought nothing, and then it rests for a day
+    paused: str = ""  # why it has no turns for now
+
+
+def loop(name: str) -> Loop:
+    text = (HERE / f"{name}.md").read_text(encoding="utf-8")
+    _, head, _ = text.split("+++", 2)
+    told = tomllib.loads(head)
+    return Loop(name=name, **told | {"may": tuple(told["may"])})
+
+
+def loops() -> list[Loop]:
+    return [loop(f.stem) for f in sorted(HERE.glob("*.md")) if f.stem not in NOT_LOOPS]
+
+
+def rows(name: str) -> list[dict]:
+    file = LEDGER / f"{name}.jsonl"
+    return [json.loads(x) for x in file.read_text(encoding="utf-8").splitlines() if x] if file.exists() else []
+
+
+def add(name: str, row: dict) -> None:
+    LEDGER.mkdir(exist_ok=True)
+    with (LEDGER / f"{name}.jsonl").open("a", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+# ---------- which files ----------
+
+
+@cache
+def _pattern(glob: str) -> re.Pattern:
+    out = re.escape(glob).replace(r"\*\*/", "(?:.*/)?").replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
+    return re.compile(out + r"\Z")
+
+
+def fits(name: str, glob: str) -> bool:
+    return bool(_pattern(glob).match(name))
+
+
+def allowed(name: str, may: tuple[str, ...]) -> bool:
+    """A glob with ! before it takes away what one before it gave."""
+    out = False
+    for glob in may:
+        if fits(name, glob.removeprefix("!")):
+            out = not glob.startswith("!")
+    return out
+
+
+def overlap(a: str, b: str) -> bool:
+    """Whether two globs could name the same file, judged by the folders they begin with."""
+    if a.startswith("!") or b.startswith("!"):
+        return False
+    a, b = (re.split(r"[*]", glob)[0] for glob in (a, b))
+    return a.startswith(b) or b.startswith(a)
