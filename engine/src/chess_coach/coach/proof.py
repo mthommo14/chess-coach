@@ -8,6 +8,7 @@ of them goes back to the model once, with what is wrong; what is still wrong aft
 import contextlib
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 import chess
@@ -169,7 +170,26 @@ def _lines(text: str) -> list[tuple[chess.Board, list[chess.Board]]]:
                 boards.append(b.copy(stack=False))
             if boards:
                 out.append((start, boards))
-    return out
+    return out + list(_on_the_board(payload))
+
+
+def _on_the_board(value) -> Iterator[tuple[chess.Board, list[chess.Board]]]:
+    """The lines that a tool plays on the board: a `board` event with its moves."""
+    if not isinstance(value, dict):
+        return
+    fen, moves = value.get("fen"), value.get("moves")
+    if isinstance(fen, str) and isinstance(moves, list):
+        b, boards = chess.Board(fen), []
+        with contextlib.suppress(ValueError):
+            for step in moves:
+                if not isinstance(step, dict) or "uci" not in step:
+                    break
+                b.push_uci(step["uci"])
+                boards.append(b.copy(stack=False))
+        if boards:
+            yield chess.Board(fen), boards
+    for one in value.values():
+        yield from _on_the_board(one)
 
 
 def _falls(text: str) -> list[tuple[str, int, int]]:

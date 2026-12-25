@@ -215,6 +215,16 @@ def test_talk_about_the_board_they_are_looking_at_goes(said, shown):
     assert proof.without_offer(said) == shown
 
 
+def test_a_line_on_the_board_may_be_told_like_any_other():
+    line = [("h5e5", "Qxe5+"), ("c6e5", "Nxe5"), ("d2d4", "d4")]
+    seen = proof.Seen(side=chess.WHITE)
+    seen.add(json.dumps({"board": {"fen": HANGS, "moves": [{"uci": uci, "san": san} for uci, san in line]}}))
+    assert proof.wrong("Your queen on e5 goes to their knight on c6, and you are 8 points behind.", seen) == []
+    assert proof.wrong("Then their knight on e5 looks at your pawn on d4.", seen) == []
+    assert [words for words, _ in proof.wrong("Your bishop on g5 is attacked.", seen)] == ["Your bishop on g5"]
+    assert [words for words, _ in proof.wrong("You are a rook down.", seen)] == ["a rook down"]
+
+
 def test_a_trade_has_to_be_the_one_a_tool_told_of():
     seen = proof.Seen()
     seen.add("Lets them win a rook for a bishop, starting with 19.Bxh8.")
