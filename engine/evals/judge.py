@@ -70,6 +70,8 @@ def _on(b: chess.Board, squares: chess.SquareSet) -> str:
 def position_facts(fen: str, moves: list[str]) -> str:
     """The board in words after `moves`: every piece with what attacks and guards it, and Stockfish's two best lines."""
     from chess_coach.coach import engine
+    from chess_coach.coach.board import chance_text
+    from chess_coach.stockfish import MATE_CP
     from chess_coach.words import numbered
 
     b = chess.Board(fen)
@@ -87,7 +89,8 @@ def position_facts(fen: str, moves: list[str]) -> str:
         return "\n".join([*out, f"The game is over: {b.result()}, {b.outcome().termination.name.lower()}"])
     for info in engine.analyse(b, chess.engine.Limit(depth=DEPTH), multipv=2):
         line = numbered(b.fen(), [m.uci() for m in info["pv"][:8]])
-        out.append(f"Stockfish at depth {DEPTH}: {info['score'].white()} for White: {line}")
+        stands = chance_text(info["score"].white().score(mate_score=MATE_CP))
+        out.append(f"Stockfish at depth {DEPTH}: {stands}: {line}")
     return "\n".join(out)
 
 
