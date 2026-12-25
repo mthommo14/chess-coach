@@ -30,6 +30,7 @@ class Loop:
     name: str
     goal: str  # one sentence, for a person
     may: tuple[str, ...]  # the files a round may change
+    adds: tuple[str, ...] = ()  # where it may add a file beside those of JUDGES, and never change one that is there
     weight: float = 1.0  # how often it has a turn, beside the others
     measure: str = ""  # the module in `measures/` that takes its numbers
     proof: bool = False  # a round has to bring a test, or a script, that fails without its change
@@ -47,7 +48,7 @@ def loop(name: str) -> Loop:
     text = (HERE / f"{name}.md").read_text(encoding="utf-8")
     _, head, _ = text.split("+++", 2)
     told = tomllib.loads(head)
-    return Loop(name=name, **told | {"may": tuple(told["may"])})
+    return Loop(name=name, **told | {k: tuple(told.get(k, ())) for k in ("may", "adds")})
 
 
 def loops() -> list[Loop]:
@@ -85,6 +86,13 @@ def allowed(name: str, may: tuple[str, ...]) -> bool:
         if fits(name, glob.removeprefix("!")):
             out = not glob.startswith("!")
     return out
+
+
+def forbidden(name: str, new: bool, loop: Loop) -> bool:
+    """Whether a file says how changes are judged, so that no round may touch it. A loop that writes new questions may
+    add them, and that is all: what is there already is what the others are held to."""
+    judges = any(fits(name, glob) for glob in JUDGES)
+    return judges and not (new and allowed(name, loop.adds))
 
 
 def overlap(a: str, b: str) -> bool:

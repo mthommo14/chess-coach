@@ -197,6 +197,13 @@ def _changed(folder: Path, since: str) -> dict[str, tuple[int, int]]:
     return out
 
 
+def _new(folder: Path, since: str) -> set[str]:
+    """The files that were not there before the round."""
+    return set(
+        places.git("diff", "--name-only", "--no-renames", "--diff-filter=A", f"{since}...HEAD", at=folder).splitlines()
+    )
+
+
 def _weaker_tests(folder: Path, since: str, names: list[str]) -> list[str]:
     """Tests that were there and are gone or skipped: only the loop that tidies may do that."""
     out = []
@@ -223,8 +230,9 @@ def _faults(a_round: dict, loop: Loop) -> list[str]:
     if not changed:
         return ["Nothing was changed."]
     out = [f"{name} is not yours to change in this loop." for name in changed if not book.allowed(name, loop.may)]
+    new = _new(folder, "loops")
     out += [f"{name} says how changes are judged. No round may touch it." for name in changed
-            if any(book.fits(name, p) for p in book.JUDGES)]  # fmt: skip
+            if book.forbidden(name, name in new, loop)]  # fmt: skip
     lines = sum(a + b for name, (a, b) in changed.items() if not book.fits(name, "**/*.md") or not loop.words_free)
     if lines > loop.most_lines:
         out.append(f"{lines} lines changed, and {loop.most_lines} are allowed. Make it smaller, or split it.")
