@@ -66,8 +66,9 @@ def _false(board: chess.Board, move: chess.Move, said: str) -> str:
             there = after.piece_at(at)
             if there is None or there.piece_type != KIND[name] or (there.color != me) != theirs:
                 return f"no such {name} stands on {square}"
-            # A piece is protected too by one that steps between it and what attacks it.
-            shut = not theirs and len(after.attackers(not me, at)) < len(board.attackers(not me, at))
+            # A piece is protected too by one that steps in between, or that pins what attacks it.
+            were, are = (len(b.attackers(not me, at)) for b in (board, after))
+            shut = not theirs and were and (are < were or not any(m.to_square == at for m in after.legal_moves))
             if not after.attackers(me, at) and not shut:
                 return f"nothing {'attacks' if theirs else 'protects'} {square}"
     return ""

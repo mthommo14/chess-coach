@@ -27,6 +27,8 @@ next -> a checkout of its own -> one change -> judge -> keep or drop -> the ledg
 | `ROUND.md`, `SHIP.md` | What an agent does in one round, and in one that brings changes to `main` | A person |
 | `ideas/<loop>.jsonl` | What could be tried next | `idea`, from any round |
 | `ledger/<loop>.jsonl` | What was tried, the numbers, what was learned | `keep` and `drop` |
+| `proofs/open/`, `proofs/mended/` | The list of bugs, each a script that shows it, and those that are mended | The loop `walks`, and `keep` |
+| `walking/` | Hands and eyes on the app in a browser: what finds bugs and runs their scripts | A person |
 | `measures/<loop>.py` | How a loop is measured: `run(a, b, work)` gives numbers of both sides | A person |
 | `run.py`, `verdict.py` | Whose turn it is, and what the numbers mean | A person |
 | `places.py`, `stand.py`, `heavy.py`, `limits.py` | Checkouts, servers for a measure, heavy jobs one after the other, the Claude plan's limit | A person |

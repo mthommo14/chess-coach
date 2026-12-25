@@ -289,7 +289,7 @@ class Player:
             """Nothing on the page has changed at all, and nothing was asked of the server."""
             quiet = (
                 one["role"] in ("text", "thing", "separator", "img")
-                or one["on"]
+                or (one["on"] and one["role"] not in ("switch", "checkbox"))  # the one that is chosen already
                 or before["path"] != after["path"]
                 or name == "Send"
             )
@@ -323,20 +323,26 @@ class Player:
 
     def key(self, *keys: str) -> None:
         """Keys as Playwright names them: "Escape", "ArrowLeft", "Control+z", "g"."""
+        had: list[dict | None] = [None]
 
         def go() -> None:
-            for key in keys:
+            for key in keys[:-1]:
                 self._page.keyboard.press(key)
+            if keys[-1] in ("Enter", "Space", "Delete"):
+                had[0] = self._look()["focus"]
+            self._page.keyboard.press(keys[-1])
 
-        def lost(before: dict, after: dict) -> list[Fault]:
-            had = before.get("focus")
-            if keys[-1] not in ("Enter", "Space", "Escape", "Delete") or not had or after["focus"]:
+        def lost(_: dict, after: dict) -> list[Fault]:
+            """A press on a button by the keyboard, after which the next Tab begins at the top. Out of a text the keyboard
+            may go to nothing: then the letters are for the board."""  # noqa: E501
+            on = had[0]
+            if not on or on["role"] == "text" or after["focus"]:
                 return []
             return [
                 Fault(
                     "focus lost",
-                    f"{keys[-1]} on {had['name']}",
-                    f"{keys[-1]} on the {had['role']} “{had['name']}” left the keyboard nowhere.",
+                    f"{keys[-1]} on {on['name']}",
+                    f"{keys[-1]} on the {on['role']} “{on['name']}” left the keyboard nowhere.",
                 )
             ]
 
@@ -362,6 +368,8 @@ class Player:
         move = chess.Move.from_uci(uci)
         legal = move in position.legal_moves
         here, there = self._middle(board, uci[:2]), self._middle(board, uci[2:4])
+        if how != "keys" and any(c["name"].startswith("Draw with") and c["on"] for c in self._controls()):
+            raise CannotError("The hand draws now, and moves nothing.")
         if not self._page.evaluate(REACHES, [here, there]):
             raise CannotError("Something lies over the board.")
 

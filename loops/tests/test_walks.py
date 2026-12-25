@@ -7,7 +7,7 @@ import pytest
 
 from loops.measures import walks
 from loops.tests.test_bugs import GOOD, LOST, RIGHT, WRONG
-from loops.walking import checks, kinds, listed, tour, truth, writing
+from loops.walking import checks, ground, kinds, listed, tour, truth, writing
 from loops.walking.checks import Fault
 from loops.walking.steps import CannotError, Finding, Step, do, shorten
 
@@ -185,6 +185,25 @@ def test_a_step_that_is_not_possible_is_passed_over():
 
     assert not do(Nobody(), Step("presses", ("x",)))
     assert do(Nobody(), Step("waits", (1,)))
+
+
+def test_a_walk_that_changed_more_than_what_is_saved_gets_another_server(tmp_path):
+    begun = []
+
+    def begins():
+        data = tmp_path / str(len(begun))
+        data.mkdir()
+        (data / "games.parquet").write_text("30 games", encoding="utf-8")
+        begun.append(data)
+        return f"http://127.0.0.1:{len(begun)}", data
+
+    ended = []
+    on = ground.Ground(begins, lambda: ended.append(on.url))
+    on.begin()
+    (on.data / "server.log").write_text("", encoding="utf-8")
+    (on.data / "player.json").write_text("{}", encoding="utf-8")
+    on.fresh()
+    assert (ended, on.url, on.data) == (["http://127.0.0.1:1"], "http://127.0.0.1:2", begun[1])
 
 
 def test_the_tour_asks_only_for_what_a_person_does():

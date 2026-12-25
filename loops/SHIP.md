@@ -6,7 +6,7 @@ This round brings it into `main` through the gate and a pull request, and stops 
 Your checkout is on a branch of its own that starts at `loops`.
 
 1. **See what is in it.** `git log --first-parent --oneline origin/main..HEAD` and the new lines of `loops/ledger/`. Read the whole diff once: do the changes fit together?
-2. **Test the whole.** Every test of `engine/` and `app/`, types, lint and the web build, through `loops/heavy.py`; the proofs under `loops/proofs/`, when there are any. Each round was tested alone, and two that are fine alone can break each other.
+2. **Test the whole.** Every test of `engine/` and `app/`, types, lint and the web build, through `loops/heavy.py`; the bugs that were mended, when there are any: `python -m loops.walking.ground loops.walking.proving <checkout> mended`. Each round was tested alone, and two that are fine alone can break each other.
 3. **Look at it.** Serve it with `python -m loops.stand`, open every page at 1440x900, 1024x768 and 390x844 in light and dark, and play through what changed. Keep the pictures that show a change, before and after, in your work folder.
 4. **Look for what is private**: `.scratch_loops/private.py origin/main HEAD`. Anything it finds stops the round.
 5. **When something is wrong**, mend it here if it is small. Otherwise take that round's merge out (`git revert -m 1 <merge>`), and write an `idea` for its loop that says what broke.

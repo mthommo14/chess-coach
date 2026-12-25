@@ -144,21 +144,21 @@ def tests_in(changed) -> list[str]:
     return [n for n in changed if any(fits(n, glob) for glob in TESTS)]
 
 
-def prove(folder: Path, changed, log: Path) -> tuple[list[str], str]:
+def prove(folder: Path, changed, log: Path, before: str = "loops") -> tuple[list[str], str]:
     """The changed tests of `folder` on the code of `loops`, and on its own."""
     tests = [n for n in tests_in(changed) if (folder / n).exists()]
     with_them = [n for n in changed if (folder / n).exists() and any(fits(n, glob) for glob in (*TESTS, *HELPERS))]
     old = places.HOME / "tmp" / f"before-{folder.name}"
     if old.exists():  # from a judge that was stopped
         places.remove(old, "")
-    places.git("worktree", "add", "-q", "--detach", str(old), "loops")
+    places.git("worktree", "add", "-q", "--detach", str(old), before)
     try:
         places.link(old)
         for name in with_them:
             (old / name).parent.mkdir(parents=True, exist_ok=True)
             (old / name).write_bytes((folder / name).read_bytes())
-        before = [_run(old, tests, log) for _ in range(TIMES)]
+        were = [_run(old, tests, log) for _ in range(TIMES)]
     finally:
         places.unlink(old)
         places.git("worktree", "remove", "--force", str(old), fails=True)
-    return shown(before, [_run(folder, tests, log) for _ in range(TIMES)])
+    return shown(were, [_run(folder, tests, log) for _ in range(TIMES)])
