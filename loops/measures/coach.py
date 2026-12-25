@@ -141,9 +141,9 @@ def _seconds(a: Stand, b: Stand, names: list[str], work: Path) -> dict:
     found: dict[str, list[float]] = {"a": [], "b": []}
     asks = [(name, OTHER_WORDS) for name in names]
     with heavy.slots(heavy.SLOTS):
-        for time in range(TIMES):
+        for turn in range(TIMES):
             for side, stand in (("a", a), ("b", b)):
-                again = Stand(stand.checkout, work / f"time-{side}{time}")
+                again = Stand(stand.checkout, work / f"time-{side}{turn}")
                 ask(again, asks, against=stand, workers=1)
                 found[side] += [_own_seconds(again.talk(one)) for one in asks]
     return found
