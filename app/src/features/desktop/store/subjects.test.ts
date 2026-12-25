@@ -185,6 +185,7 @@ describe('a puzzle', () => {
     const good = weighed(move(opened(), 'd5f6', 0), 60);
     expect(good.line.moves).toHaveLength(2);
     expect(stripOf(good).left).toBe('Good move');
+    expect(stripOf(weighed(move(opened(), 'd5f6', 0), 47)).left).toBe('Good enough');
     expect(canMove(good)).toBe(false);
     // Nobody is told the best move while it can still be looked for.
     expect(conceals(good)).toBe(true);

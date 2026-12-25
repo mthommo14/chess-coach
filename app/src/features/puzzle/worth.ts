@@ -28,3 +28,6 @@ export function worthOf({ before, best, after }: Chances, { themes }: Pick<Puzzl
   if (right) return 'right';
   return after >= before - SAME ? 'good' : 'bad';
 }
+
+/** What a good move is called. One that lost a little is let pass, and nobody is praised for it. */
+export const goodName = (chances: Chances | undefined): string => (chances && chances.after < chances.before ? 'Good enough' : 'Good move');

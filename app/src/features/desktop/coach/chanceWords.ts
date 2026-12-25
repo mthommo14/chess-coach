@@ -1,6 +1,6 @@
 // What a move in a puzzle that is not the answer does to the player's chances, in words. Pure.
 import type { Puzzle } from '@/api/types';
-import type { Chances } from '@/features/puzzle/worth';
+import { goodName, type Chances } from '@/features/puzzle/worth';
 
 import { colorName, other } from '../store/model';
 
@@ -16,11 +16,12 @@ const before = ({ orientation }: Pick<Puzzle, 'orientation'>, later: boolean) =>
  * "Good move: 71%, up from 52% before Black's last move." The bar beside the board has just gone down from what the best move
  * is worth, so it says what the number is up from. `later` is for a move that is not the first of the answer.
  */
-export function goodWords({ before: had, after }: Chances, puzzle: Pick<Puzzle, 'orientation'>, later: boolean): string {
+export function goodWords({ before: had, best, after }: Chances, puzzle: Pick<Puzzle, 'orientation'>, later: boolean): string {
   const then = before(puzzle, later);
-  if (after === had) return `Good move: still ${after}%, as ${then}.`;
-  if (after > had) return `Good move: ${after}%, up from ${had}% ${then}.`;
-  return had - after <= NEAR ? `Good move: ${after}%, about as much as the ${had}% ${then}.` : `Good move: ${after}%.`;
+  const now = `${goodName({ before: had, best, after })}: `;
+  if (after === had) return `${now}still ${after}%, as ${then}.`;
+  if (after > had) return `${now}${after}%, up from ${had}% ${then}.`;
+  return had - after <= NEAR ? `${now}${after}%, about as much as the ${had}% ${then}.` : `${now}${after}%.`;
 }
 
 /** That there is something better, in the words of a puzzle that goes on or is over. A mate in one move is worth its name. */

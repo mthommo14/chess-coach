@@ -11,7 +11,7 @@ test('a good move says what the chance is, what it was, and since when', () => {
 
 test('one that keeps the chance is not said to be up', () => {
   expect(goodWords({ before: 52, best: 90, after: 52 }, WHITE, false)).toBe("Good move: still 52%, as before Black's last move.");
-  expect(goodWords({ before: 52, best: 90, after: 48 }, WHITE, false)).toBe("Good move: 48%, about as much as the 52% before Black's last move.");
+  expect(goodWords({ before: 52, best: 90, after: 48 }, WHITE, false)).toBe("Good enough: 48%, about as much as the 52% before Black's last move.");
 });
 
 test('there is a better one, and a mate in one move by its name', () => {

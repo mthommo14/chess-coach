@@ -1,4 +1,4 @@
-import { worthOf, type Chances } from './worth';
+import { goodName, worthOf, type Chances } from './worth';
 
 const OPEN = { themes: [] };
 const MATE_IN_ONE = { themes: ['mate', 'mateIn1'] };
@@ -37,4 +37,10 @@ test('another mate that cannot be stopped is right, unless there was one in one 
 test('a move that lets the player be mated is never good, however little there was to lose', () => {
   expect(worthOf(chances(4, 60, 0), OPEN)).toBe('bad');
   expect(worthOf(chances(4, 60, 2), OPEN)).toBe('good');
+});
+
+test('a good move that lost a little is only good enough', () => {
+  expect([71, 52, 48].map((after) => goodName({ before: 52, best: 90, after }))).toEqual(['Good move', 'Good move', 'Good enough']);
+  // One that was kept without its chances is good all the same.
+  expect(goodName(undefined)).toBe('Good move');
 });

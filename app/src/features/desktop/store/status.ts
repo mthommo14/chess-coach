@@ -2,6 +2,7 @@
 import type { AiGame, Color, GameReview } from '@/api/types';
 import { checkSquare } from '@/features/board/pieces';
 import { isFinished, type PuzzleState } from '@/features/puzzle/puzzleMachine';
+import { goodName } from '@/features/puzzle/worth';
 
 import { endingWords, pauseWords, wonBy } from '../aiModel';
 import { riskTitle } from '../board/play/risk';
@@ -89,7 +90,6 @@ const MISSED = 'Not that one. Your move';
 /** One move of the answer was found, and there are more. */
 const FOUND = 'Right. Your move';
 const LOOKING = 'Looking at your move';
-const GOOD = 'Good move';
 /** The good move was taken back to look for it. */
 const BETTER = 'Find the better one';
 
@@ -113,14 +113,14 @@ function aboutPuzzle(state: PuzzleState, missed: boolean, set: string): Pick<Str
     const { game, rating } = puzzle;
     const from = game ? fact(`Your game against ${game.opponent}, move ${game.move_no}`) : rating ? fact(`Puzzle rating ${rating}, from a real game`) : null;
     // Also where it was given up after a good move.
-    const over = phase === 'failed' ? 'The answer' : good && phase !== 'solved' ? GOOD : phase === 'skipped' ? 'Skipped' : isMated(fen) ? 'Checkmate' : 'Solved';
+    const over = phase === 'failed' ? 'The answer' : good && phase !== 'solved' ? goodName(other?.chances) : phase === 'skipped' ? 'Skipped' : isMated(fen) ? 'Checkmate' : 'Solved';
     return { left: over, right: from };
   }
   const right = revealed ? 'engine' : NO_ENGINE;
   switch (phase) {
     case 'revealing': return { left: 'The answer', right };
     case 'weighing': return { left: LOOKING, right };
-    case 'choosing': return { left: GOOD, right };
+    case 'choosing': return { left: goodName(other?.chances), right };
     default: return { left: missed ? MISSED : other ? BETTER : ply > 0 ? FOUND : asksFor(puzzle, set), right };
   }
 }

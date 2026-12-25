@@ -312,7 +312,8 @@ In a puzzle a move that is not the answer is no mistake as long as it keeps what
   So a move is settled half a second after it stands, and within two and a half where a longer look could still change what comes of it.
   When Stockfish did not start, only the answer counts.
 - After a good move the talk says "Good move: 71%, up from 52% before Black's last move. There is a better one.", and the bar has "Find the better one" and "Keep playing".
-  Both keep their words where there is little room, and everything else goes first (`CHOOSES` in `shell/pillFit.ts`).
+  One that is a little under what the player had is "Good enough" instead.
+  Both buttons keep their words where there is little room, and everything else goes first (`CHOOSES` in `shell/pillFit.ts`).
 - "Find the better one" takes the move back, and that is no mistake.
 - "Keep playing" ends the puzzle with the good move and goes on from there against Stockfish near the player's strength, on the same board and in the same thread.
   The set waits under the game (`after` in `store/model.ts`), so the thread keeps its name and "Next puzzle" is in the bar all the time.
@@ -802,8 +803,8 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | Ctrl or Cmd B | The list, and away with it |
 | T | The coach's sheet, and away with it |
 | M | The scoresheet, and away with it |
-| Ctrl or Cmd J | The board alone, and everything as it was |
 | Ctrl or Cmd Z | Undoes what was just done, as long as the bar offers it, and otherwise the last thing drawn |
+| Ctrl or Cmd J | The board alone, and everything as it was |
 | F2, Delete | On a thread or a hanging board: a new name, and delete or close, once for each press |
 | Shift Left, Shift Right | On a hanging board: hangs it one place on |
 | Escape | One step out of what was entered last: a menu, the search, what is laid over the board, a place inside a page to where it was entered from, and the page (`library/out.ts`) |
