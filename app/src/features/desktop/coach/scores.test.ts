@@ -22,6 +22,9 @@ test('whose a chance is can be said in many ways', () => {
   expect(whose('You would still have 88% with 22.Qh5, or 12% for White without it.')).toEqual(['88% good', '12% bad']);
   expect(whose("White's chance stays at 81%. They'd have 19%.")).toEqual(['81% good', '19% good']);
   expect(whose('There your opponent has 90%')).toEqual(['90% bad']);
+  expect(whose('It keeps your 20%: they stay clearly better.')).toEqual(['20% bad']);
+  expect(whose('It cuts their 80% to 45%.')).toEqual(['80% bad', '45% good']);
+  expect(whose('It dropped you from about level at 53% to 15%, and they win a knight.')).toEqual(['53% null', '15% bad']);
 });
 
 test('in a table the head of the column can say whose the chances are', () => {

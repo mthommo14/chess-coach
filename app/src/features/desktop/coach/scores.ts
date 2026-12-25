@@ -27,8 +27,8 @@ const SIDE = 'they|them|white|black|(?:your|the) opponent';
 const PERCENT = String.raw`\d{1,3}(?:\.\d+)?%`;
 /** What may stand between "you" and the number: "you would still have about", "takes you from 62% to". */
 const BETWEEN =
-  'have|has|had|would|will|still|now|then|only|just|about|around|roughly|nearly|almost|even|and|an?|at|from|with|to|on|is|are|was|were|be|go|goes|went|falls?|fell|drops?|dropped|down|up|stays?|stayed|keeps?|kept|gets?|got';
-const HAS = new RegExp(String.raw`\b(?<who>you|yours|theirs|${SIDE})(?:['\u2019](?:ve|d|re|s))?(?:[\s,:(]+(?:${BETWEEN}|${PERCENT}))*[\s:(]+$`, 'i');
+  'have|has|had|would|will|still|now|then|only|just|about|around|roughly|nearly|almost|even|and|an?|at|from|with|to|on|is|are|was|were|be|go|goes|went|falls?|fell|drops?|dropped|down|up|stays?|stayed|keeps?|kept|gets?|got|stand|level';
+const HAS = new RegExp(String.raw`\b(?<who>you|yours?|theirs?|${SIDE})(?:['\u2019](?:ve|d|re|s))?(?:[\s,:(]+(?:${BETWEEN}|${PERCENT}))*[\s:(]+$`, 'i');
 /** "62% chance for White". */
 const FOR = new RegExp(String.raw`^(?:\s(?:win(?:ning)?\s)?chances?)?(?:\s(?:to win|of winning))?\sfor\s(?<who>you|${SIDE})\b`, 'i');
 /** "Your win chance", "the chance for Black", with the number further on in the sentence. */
