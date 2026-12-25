@@ -1,11 +1,12 @@
 /** The picture of a board has on it what the board has. */
 import '../../../../dev/fake-page';
 
-import type { AiGame, GameReview } from '@/api/types';
+import type { AiGame, GameReview, WrongMoveAnswer } from '@/api/types';
 
 import { setAppearance } from '../appearance';
 import { arrowShape } from '../board/arrows';
 import { ON_BADGE } from '../board/GradeMark';
+import { missKey } from '../drive/data';
 import { engine } from '../engine/engine';
 import { provide } from '../resource';
 import { go, lineFrom, shownFen } from '../store/line';
@@ -102,6 +103,20 @@ test('a good move of a puzzle has the thumb that it has on the board', async () 
   expect(painted.discs).toContain('deep-good-move');
   const thumb = ON_BADGE['good-move'];
   expect(painted.paths).toContainEqual(['#fff', 'lines' in thumb ? thumb.lines : null]);
+});
+
+test('a wrong try at a puzzle has the answer to it that the board points at', async () => {
+  // White has a queen on h5, and has moved the pawn beside it.
+  const { fen } = LINE.moves[3]!;
+  const tried = { fen, uci: 'g2g4', san: 'g4', reply: 'f6g4', chances: { before: 60, best: 90, after: 20 } };
+  const session = { set: { id: 's1', title: 'Mixed', puzzles: [] }, index: 0, progress: { results: {} }, puzzle: { puzzle: { id: 'p1', fen, orientation: 'white', solution: [] }, startFen: fen, fen, played: [], wrongMoves: [tried], phase: 'solving', other: null, hintSquare: null } };
+  const empty = setBoard('b', { id: 's1', title: 'Mixed', count: 1 } as never);
+  const board = { ...empty, subject: { ...empty.subject, session } as never, line: { start: fen, moves: [], cursor: 0 } };
+  await pictureOf(board);
+  expect(arrowed('f6', 'g4')).toEqual([]);
+  provide(missKey(tried), { uci: 'g2g4', san: 'g4', comment: '', line: [{ uci: 'g2g4' }, { uci: 'f6h5' }] } as unknown as WrongMoveAnswer);
+  await pictureOf(board);
+  expect([arrowed('f6', 'g4'), arrowed('f6', 'h5')]).toEqual([[], ['threat']]);
 });
 
 test('a badge in the corner of the board is whole', async () => {

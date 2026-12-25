@@ -219,6 +219,8 @@ The times are in `styles/tokens.css`, and `board/track.ts` says whose move it wa
 - A mark comes when the piece stands, 120 ms after the move at the earliest, and the arrow of what punishes it 200 ms later.
 - A move in a puzzle that was looked at and is bad stands for 1.1 seconds with its mark and the arrow of the reply to it, and then comes back.
   One that nobody could look at has a red cross for a mark.
+  The arrow is the one that the words speak of, so the server is asked for it while the move is weighed, and there is none until it answers.
+  After four seconds the arrow is the answer of the Stockfish in the browser (`useAnswer` in `board/Stage.tsx`).
 - A puzzle that is solved has one moment of about half a second: an edge runs once round the square, a green mark appears, and two notes rise.
   Nothing waits for it.
 - One move can be lined up while the other side thinks.

@@ -1,7 +1,7 @@
 // A picture of the board as it is on show: its colours and pieces, the last move and its badge, the arrows, and a line under
 // it that says where the game is. It is drawn from what the board is, so it is the same on a phone where the talk covers the
 // board.
-import type { AiGame, BoardArrow, GameReview } from '@/api/types';
+import type { AiGame, BoardArrow, GameReview, WrongMoveAnswer } from '@/api/types';
 import { isLightSquare, squareToCell } from '@/features/board/geometry';
 import { checkSquare, diffPieces } from '@/features/board/pieces';
 
@@ -11,11 +11,13 @@ import { BADGE, ON_BADGE } from '../board/GradeMark';
 import { bestOn, labelOn } from '../board/onShow';
 import { overlayOf, type Overlay } from '../board/overlay';
 import { pieceUrl } from '../board/pieces';
+import { missKey } from '../drive/data';
 import { evaluationOf } from '../drive/evaluation';
 import { engine } from '../engine/engine';
-import { peek } from '../resource';
+import { peek, stateOf } from '../resource';
 import { shownFen, shownMove } from '../store/line';
 import type { Board } from '../store/model';
+import { missOf } from '../store/subjects';
 import { workspace } from '../store/workspace';
 import { underPicture } from './take';
 
@@ -57,7 +59,9 @@ function overlayNow(board: Board): Overlay {
   const ai = subject.kind === 'ai' ? peek<AiGame>(`ai-game:${subject.id}`) : null;
   const { arrows, engine: on, lines } = appearance();
   const best = on && arrows ? bestOn(board, workspace.get().library, evaluationOf(board, engine.get(), review, lines).lines) : [];
-  return overlayOf(board, { fen: shownFen(board), review, label: labelOn(board, ai), engine: best });
+  const tried = missOf(board);
+  const answer = tried && stateOf<WrongMoveAnswer>(missKey(tried));
+  return overlayOf(board, { fen: shownFen(board), review, label: labelOn(board, ai), miss: answer?.data, missComes: answer?.loading, engine: best });
 }
 
 /** The board as a PNG. */

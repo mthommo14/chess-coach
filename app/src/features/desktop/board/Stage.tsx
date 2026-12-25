@@ -1,10 +1,10 @@
 // The board on show, with its front edge and what is drawn on it. What is said of it is on the pill, on the scoresheet and
 // in the talk. A step draws this again and little else, so each part takes only what it needs.
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { useAppearance } from '../appearance';
 import { draw, pause, playOnBoard } from '../drive/actions';
-import { useAiGame, useFailed, useGone, useMiss, useReview } from '../drive/data';
+import { missKey, useAiGame, useFailed, useGone, useMiss, useReview } from '../drive/data';
 import { useEvaluation } from '../drive/useEvaluation';
 import { SMALL, type Plan } from '../geometry';
 import { shownFen, shownMove } from '../store/line';
@@ -12,6 +12,7 @@ import { other, type Board } from '../store/model';
 import { canMove } from '../store/moves';
 import { usePick } from '../store/pick';
 import { isLoading, stripOf } from '../store/status';
+import { missOf } from '../store/subjects';
 import { boardOnShow } from '../store/threads';
 import { isToCome } from '../store/walk';
 import { useBoard } from '../store/workspace';
@@ -60,6 +61,23 @@ function useBest(board: Board): string {
   return useEvaluation(({ lines }) => (engine && arrows ? bestOn(board, library, lines).join(' ') : ''));
 }
 
+/** So long the arrow of what punishes a try waits for the server, whose words say why. */
+const ANSWER_MS = 4000;
+
+/** What the server says of the last wrong try, and whether it is worth waiting for. */
+function useAnswer(board: Board) {
+  const { data, loading } = useMiss(board);
+  const last = missOf(board);
+  const awaited = last && !data && loading ? missKey(last) : null;
+  const [late, setLate] = useState<string | null>(null);
+  useEffect(() => {
+    if (awaited === null) return undefined;
+    const timer = setTimeout(() => setLate(awaited), ANSWER_MS);
+    return () => clearTimeout(timer);
+  }, [awaited]);
+  return { miss: data, missComes: awaited !== null && awaited !== late };
+}
+
 /** The board itself, with what is drawn on it. */
 function Position({ size, name }: { readonly size: number; readonly name: string | null }) {
   const board = useBoard();
@@ -70,8 +88,8 @@ function Position({ size, name }: { readonly size: number; readonly name: string
   const best = useBest(board);
   const pen = usePen();
   const fen = shownFen(board);
-  const { data: miss } = useMiss(board);
-  const over = overlayOf(board, { fen, review, label: labelOn(board, ai), miss, engine: best ? best.split(' ') : [] });
+  const answer = useAnswer(board);
+  const over = overlayOf(board, { fen, review, label: labelOn(board, ai), ...answer, engine: best ? best.split(' ') : [] });
   const ahead = aheadOf(board, ai);
   const meant = usePick((space) => boardOnShow(space).id) === board.id;
   const glimpse = useGlimpse();

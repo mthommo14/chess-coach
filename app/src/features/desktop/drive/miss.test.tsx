@@ -30,3 +30,18 @@ test('it is told the move before the question, so that a piece which was not tak
   expect(asked).toEqual([{ url: expect.stringMatching(/\/wrong-move$/), body: { fen: FORK.fen, move: 'd5c7', lead_in: FORK.lead_in!.uci, fen_before_lead_in: FORK.fen_before_lead_in } }]);
   drawn.end();
 });
+
+test('it is asked while the move is weighed, and once', () => {
+  const asked: string[] = [];
+  globalThis.fetch = ((_: string, init?: RequestInit) => {
+    asked.push((JSON.parse(String(init?.body)) as { move: string }).move);
+    return new Promise(() => undefined);
+  }) as typeof fetch;
+  const opened = actOnPuzzle(setLoaded(setBoard('p', 's1'), SET, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
+  const weighing = actOnPuzzle(opened, { type: 'move', uci: 'd5f6', now: 1, weigh: true });
+  const drawn = draw(<Miss board={weighing} />);
+  expect(asked).toEqual(['d5f6']);
+  drawn.again(<Miss board={actOnPuzzle(weighing, { type: 'weighed', chances: { before: 90, best: 90, after: 20 }, now: 2 })} />);
+  expect(asked).toEqual(['d5f6']);
+  drawn.end();
+});

@@ -105,6 +105,13 @@ describe('a try at a puzzle that was not the answer', () => {
     expect(overlayOf(puzzle('solving'), { ...known, miss }).arrows).toEqual([arrow('g2', 'g4'), { ...arrow('d7', 'd5'), tone: 'bad' }]);
     expect(overlayOf(puzzle('solving'), { ...known, miss: { ...miss, uci: 'a2a3' } }).arrows).toEqual([arrow('g2', 'g4'), reply]);
   });
+  test('while the server is still asked no other answer is pointed at, so that the arrow does not go from one piece to another', () => {
+    const waits = { ...known, missComes: true };
+    expect(overlayOf(puzzle('refuted'), waits)).toMatchObject({ grade: 'mistake', arrows: [] });
+    expect(overlayOf(puzzle('solving'), waits).arrows).toEqual([]);
+    const miss = { uci: 'g2g4', san: 'g4', comment: '', line: [{ uci: 'g2g4' }, { uci: 'd7d5' }] } as unknown as WrongMoveAnswer;
+    expect(overlayOf(puzzle('refuted'), { ...waits, miss }).arrows).toEqual([{ ...arrow('d7', 'd5'), tone: 'bad' }]);
+  });
   test('a good one wears a mark of its own, and not the one of the answer', () => {
     expect(overlayOf(puzzle('choosing', { wrongMoves: [] }), known)).toMatchObject({ grade: 'good-move', arrows: [] });
     expect(overlayOf(puzzle('good', { wrongMoves: [] }), known).grade).toBe('good-move');

@@ -54,10 +54,13 @@ export function readAgain({ subject }: Board) {
 }
 
 export const missKey = ({ fen, uci }: Pick<WrongMove, 'fen' | 'uci'>) => `miss:${fen} ${uci}`;
-/** What is wrong with the last try at the puzzle on the board. */
+/**
+ * What is wrong with the last try at the puzzle on the board. It is asked for while the try is weighed, so that the reason and
+ * the arrow are there when it turns out to be bad.
+ */
 export function useMiss(board: Board) {
-  const miss = missOf(board);
   const puzzle = sessionOf(board)?.puzzle;
+  const miss = missOf(board) ?? (puzzle?.phase === 'weighing' ? puzzle.other : null);
   return useResource(miss && missKey(miss), () => api.wrongMove(miss?.fen ?? '', miss?.uci ?? '', miss && puzzle ? ledTo(puzzle, miss.fen) : null));
 }
 
