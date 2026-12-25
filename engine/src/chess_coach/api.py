@@ -33,6 +33,7 @@ from chess_coach import (
     players_api,
     published,
     queries,
+    so_far,
     state,
     stockfish,
     threads_api,
@@ -213,7 +214,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
         found = queries.puzzle_set(set_id)
         if found is None:
             raise ApiError(404, "not_found", f"Puzzle set {set_id} does not exist.")
-        return found
+        return found | {"puzzles": so_far.with_games(found["puzzles"])}
 
     @api.post("/attempts")
     def attempts(body: AttemptIn) -> dict:

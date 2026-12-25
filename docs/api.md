@@ -195,6 +195,7 @@ A `Player` plus:
   "orientation": "white",
   "lead_in": { "uci": "h6g7", "san": "Bg7" },
   "fen_before_lead_in": "r1bq1rk1/pp2pp1p/2np1npb/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R b KQ - 0 8",
+  "game_so_far": { "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "moves": ["e2e4", "c7c5", "..."] },
   "solution": [
     { "uci": "d4c6", "san": "Nxc6" },
     { "uci": "b7c6", "san": "bxc6" },
@@ -241,6 +242,11 @@ Field rules:
 - `lead_in` is the move that produced `fen`, and `fen_before_lead_in` is the position before it.
   The app animates the lead-in so the solver sees what just happened.
   Both are `null` when unknown.
+- `game_so_far` is how that position came about: the moves of the player's own game from its first one up to `fen_before_lead_in`, in UCI.
+  The app lets the solver step back through them.
+  What was played afterwards is not in it, because that can be the answer.
+  It is `null` for a library puzzle, and for one whose game is not known from its first move to that very position.
+  Only `GET /api/puzzle-sets/{id}` and `POST /api/puzzle-sets/{id}/more` give it.
 - `acceptable` lists every accepted first move for `safe_move` puzzles as `{ "uci", "san", "win" }`, where `win` is the mover's win chance from 0 to 100 after that move at depth 18.
   A move is accepted when the engine puts it within 5 points of win chance of the best; `engine/README.md` gives the full rule.
   It is sorted best first and is empty for `tactic`.

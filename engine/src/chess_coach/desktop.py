@@ -27,6 +27,7 @@ from chess_coach import (
     progress,
     retry,
     review,
+    so_far,
     starts,
     state,
     steps,
@@ -344,7 +345,7 @@ def router() -> APIRouter:
         found = attempt(practice.more, set_id, body.have)
         if found is None:
             raise ApiError(404, "not_found", "There is no practice of that name that goes on.")
-        return {"puzzles": found}
+        return {"puzzles": so_far.with_games(found)}
 
     @r.get("/progress")
     def progress_report() -> dict:

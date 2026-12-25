@@ -6,8 +6,9 @@ import time
 
 import pytest
 
-from chess_coach import config, db, library, openings, players, published, queries, review
+from chess_coach import config, db, library, openings, players, published, queries, review, so_far
 from chess_coach import supabase as storage
+from tests import world
 
 
 @pytest.fixture
@@ -69,6 +70,12 @@ def test_the_hosted_copy_reads_what_was_published(there):
         assert con.execute("SELECT count(*) FROM games").fetchone()[0] > 0
     assert openings.book() and queries.rapid_rating() == 1130
     assert review.freshness()["fetched_at"] == "2023-11-14T22:13:20Z"  # when they were fetched, not published
+
+
+def test_the_hosted_copy_knows_how_a_puzzle_came_about(there):
+    published.ensure()
+    puzzle = {"game": {"id": "1"}, "lead_in": {"uci": "e7e5"}, "fen_before_lead_in": world.AFTER_E4}
+    assert so_far.with_games([puzzle])[0]["game_so_far"] == {"start_fen": world.START, "moves": ["e2e4"]}
 
 
 def test_the_library_waits_until_it_is_needed(there):
