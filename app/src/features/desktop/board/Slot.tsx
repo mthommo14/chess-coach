@@ -135,7 +135,7 @@ export function Tally({ rows, now, count, children, onOpen }: Tallied & { readon
               >
                 <small>{number}</small>
                 <span className="clip">{about}</span>
-                {went === 'skipped' || went === 'good' ? <small>{went === 'good' ? 'Good move' : 'Skipped'}</small> : <Icon name={went === 'no' ? 'x' : 'check'} size={18} className={went ?? ''} />}
+                {went === 'skipped' || went === 'good' ? <small>{went === 'good' ? 'Good' : 'Skipped'}</small> : <Icon name={went === 'no' ? 'x' : 'check'} size={18} className={went ?? ''} />}
               </button>
             </li>
           ))}
