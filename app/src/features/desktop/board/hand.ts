@@ -8,6 +8,7 @@ import type { PieceCode } from '@/features/board/pieceSvgs';
 import { shownFen } from '../store/line';
 import { turnOf, type Board, type Drawn, type Stroke } from '../store/model';
 import type { Shape } from './ink';
+import type { Pointed } from './overlay';
 
 export type { Drawn as Drawing, Stroke } from '../store/model';
 
@@ -148,6 +149,17 @@ export function withoutLast(strokes: readonly Stroke[]): readonly Stroke[] {
 export function drawMore({ strokes, asked }: Pick<Drawn, 'strokes' | 'asked'>, drawn: readonly Stroke[]): readonly Stroke[] {
   const goesOn = strokes.some(({ from, to }) => from !== to && drawn.some((one) => one.from !== one.to && one.from === to));
   return addStrokes(asked && !goesOn && !drawn.every((one) => strokes.some((other) => sameWay(one, other))) ? [] : strokes, drawn);
+}
+
+/**
+ * What there is to see of a drawing beside the coach's own marks. Where its answer has the same arrow or the same square, the
+ * coach's stands there alone: a plan that was drawn turns green and red, move by move.
+ */
+export function besides({ strokes, asked }: Pick<Drawn, 'strokes' | 'asked'>, arrows: readonly Pointed[], squares: readonly string[]): readonly Stroke[] {
+  if (!asked) return strokes;
+  const answered = ({ from, to, tone }: Stroke) =>
+    from === to ? tone !== 'bad' && squares.includes(from) : arrows.some((one) => !one.quiet && one.from === from && one.to === to);
+  return strokes.filter((one) => !answered(one));
 }
 
 /** Whether a piece could go so, among what is drawn already: the second arrow of a plan begins where the first one brought the piece. */

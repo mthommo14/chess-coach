@@ -57,6 +57,16 @@ const cross = (square: string) => {
 const strokes = () => (drawing?.strokes ?? []).map(({ from, to, tone }: Stroke) => `${from}${to === from ? '' : to}${tone === 'neutral' ? '' : ` ${tone}`}`);
 const lifted = () => page.box.querySelector('.sq.held') !== null;
 
+test('what the coach answers with takes the place of the same arrow and square of the player', () => {
+  const strokes: readonly Stroke[] = [{ from: 'g1', to: 'f3', tone: 'neutral' }, { from: 'e5', to: 'e5', tone: 'neutral' }];
+  const seen = () => page.box.querySelectorAll('.stroke:not(.by-hand)').length;
+  const answered = (drawn: Drawing) => page.again(<DeskBoard fen={START_FEN} orientation="white" size={8 * CELL} interactive drawing={drawn} onMove={() => undefined} arrows={[{ from: 'g1', to: 'f3', tone: 'good' }]} squares={['e5']} />);
+  answered({ fen: START_FEN, strokes });
+  expect(seen()).toBe(2);
+  answered({ fen: START_FEN, strokes, asked: true });
+  expect(seen()).toBe(0);
+});
+
 test('a pen draws an arrow where a finger moves the piece', () => {
   line([mid('g1'), mid('f3', 0.3, 0.3), mid('f3')]);
   expect([strokes(), moves]).toEqual([['g1f3'], []]);

@@ -1,7 +1,7 @@
 import { legalDestinations } from '@/features/board/pieces';
 
 import { START_FEN } from '../store/model';
-import { aheadDestinations, aheadNow, addStrokes, aimedAt, drawMore, drawnOn, isNext, lonePiece, ownSquares, reachOf, sense, strokesOf, toneOf, withoutLast, type Stroke } from './hand';
+import { aheadDestinations, aheadNow, addStrokes, aimedAt, besides, drawMore, drawnOn, isNext, lonePiece, ownSquares, reachOf, sense, strokesOf, toneOf, withoutLast, type Stroke } from './hand';
 
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
@@ -118,6 +118,15 @@ test('after a question about it a new drawing begins, and an arrow from where on
   expect(more(stroke('e5', 'f7'), true)).toEqual([...plan, stroke('e5', 'f7')]);
   // To take one away is no new drawing.
   expect(more(stroke('f3', 'e5'), true)).toEqual([stroke('g1', 'f3')]);
+});
+
+test('the answer of the coach takes the place of what was drawn and asked about, and Stockfish by itself does not', () => {
+  const strokes = [stroke('f3', 'g5'), stroke('g5', 'f7'), stroke('d5', 'd5'), stroke('c6', 'c6', 'bad')];
+  const arrows = [{ from: 'f3', to: 'g5', tone: 'good' as const }, { from: 'g5', to: 'f7', tone: 'bad' as const }];
+  const squares = ['d5', 'c6'];
+  expect(besides({ strokes, asked: true }, arrows, squares)).toEqual([strokes[3]]);
+  expect(besides({ strokes, asked: true }, arrows.map((one) => ({ ...one, quiet: true as const })), [])).toEqual(strokes);
+  expect(besides({ strokes }, arrows, squares)).toEqual(strokes);
 });
 
 test('a line makes sense where a piece goes so, also one that an arrow has brought there', () => {

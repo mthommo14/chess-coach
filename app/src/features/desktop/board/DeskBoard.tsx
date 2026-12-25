@@ -13,7 +13,7 @@ import { colorName, turnOf } from '../store/model';
 import { Arrows, SquareGrid, Strokes } from './BoardParts';
 import { easingOf, isLeafing, msOf } from './glide';
 import { GradeMark, WrongMark, type Marked } from './GradeMark';
-import { aheadNow, aimedAt, drawMore, isNext, lonePiece, ownSquares, reachOf, toneOf, type Ahead, type Drawing, type Stroke } from './hand';
+import { aheadNow, aimedAt, besides, drawMore, isNext, lonePiece, ownSquares, reachOf, toneOf, type Ahead, type Drawing, type Stroke } from './hand';
 import type { Point } from './ink';
 import { makeInkHand } from './inkHand';
 import type { Pointed } from './overlay';
@@ -616,7 +616,7 @@ export function DeskBoard(props: DeskBoardProps) {
         </div>
 
         <Arrows arrows={props.arrows ?? []} orientation={orientation} />
-        <Strokes strokes={drawn.strokes} live={live} orientation={orientation} />
+        <Strokes strokes={besides(drawn, props.arrows ?? [], props.squares ?? [])} live={live} orientation={orientation} />
         <svg ref={picture} className="over" viewBox="0 0 8 8" aria-hidden />
         <SquareGrid
           about="P says where the pieces are"

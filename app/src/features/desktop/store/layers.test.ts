@@ -132,6 +132,13 @@ describe('a demonstration', () => {
     expect(holdFor({ ...show, at: 2 })).toBe(2000);
   });
 
+  test('lets the arrows of a plan be read before its first move', () => {
+    const arrows = [{ from: 'e2', to: 'e4', tone: 'good' as const }, { from: 'e4', to: 'e5', tone: 'bad' as const }];
+    const plan = makeShow({ kind: 'why', title: '', start: START_FEN, steps: steps('e2e4 e7e5'), arrows }, true);
+    expect(holdFor(plan)).toBe(2000);
+    expect(holdFor({ ...plan, arrows: arrows.slice(1) })).toBe(700);
+  });
+
   test('stops after six half-moves and leaves the rest to step through', () => {
     const show = makeShow({ kind: 'why', title: '', start: START_FEN, steps: steps('e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6') }, true);
     expect(show).toMatchObject({ until: 6 });

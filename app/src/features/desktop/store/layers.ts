@@ -114,7 +114,8 @@ export function startShow(board: Board, show: Show): Board {
 
 /** How long the step on the board stays before the next, or before the board is handed back. */
 export function holdFor(show: Show): number {
-  if (show.at === 0) return FIRST_MS;
+  // The arrows of a plan are there to be read before its first move is played.
+  if (show.at === 0) return show.arrows.length > 1 ? HOLD_MS : FIRST_MS;
   return (showStepAt(show)?.attacks.length ?? 0) > 1 ? LONG_HOLD_MS : HOLD_MS;
 }
 
