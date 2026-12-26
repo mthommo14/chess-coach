@@ -32,15 +32,20 @@ Claude Opus marks both, twice for each conversation, and a third time where the 
 - With no gain it ends there.
   With a gain it asks what the change touched once more.
 
-What it can see, worked out from the spread of the coach as it was on 26 December 2026:
+What it can see, worked out from the spread of the coach as it was on 26 December 2026 (one answer moves by 0.12 when nothing changes):
 
-| Asked | A gain that it finds 8 times of 10, when the change touches every answer |
-|---|---|
-| Once with every wording | 0.055 |
-| Twice | 0.039 |
+| Conversations that the change touches | What it gains in each | Called better |
+|---|---|---|
+| 3 | 0.30 | never |
+| 5 | 0.10 | 36 of 100 |
+| 5 | 0.20 | 96 of 100 |
+| 8 | 0.10 | 75 of 100 |
+| 15 | 0.05 | 52 of 100 |
+| 15 | 0.10 | 96 of 100 |
+| 54 | 0.05 | 95 of 100 |
+| any number | nothing | 0 to 4 of 100 |
 
-A change that touches few conversations has less luck in it, and much smaller gains show.
-But it has to help at least four or five of the 54, so go after what happens often.
+So a mend has to help at least five of the 54, and a small gain has to be broad: go after what happens often.
 
 The stand-in is no copy of the paid model.
 On an older version that both were asked, its mean was 0.60 and that of the paid model 0.68, over 51 conversations.
