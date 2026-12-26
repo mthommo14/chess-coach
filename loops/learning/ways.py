@@ -12,6 +12,7 @@ import chess
 ASKS = re.compile(
     r"\byour move\b|\bto play\b|\bto move\b|\bwhat do you play\b|\bright moves?$|\bfind\b|\ba new game\b", re.I
 )
+LEFT = re.compile(r"\bleft your game\b", re.I)
 OVER = re.compile(r"^(solved|checkmate|\d+ of \d+ done|you won|you lost|a draw|stalemate)", re.I)
 REPEATS = re.compile(r"\bonce more\b|\btry it again\b|\bplay it again\b", re.I)
 SHOWS = re.compile(r"^(show me|show the answer|show me the answer)$", re.I)
@@ -22,7 +23,8 @@ FRAME = re.compile(
     r"^(menu|hint|clue|skip|engine|turn the board|put |something new|new thread|all boards|more$|send$|add a |"
     r"show this|rename|delete|to the |back one move|on one move|play$|pause$|to the start|to the end|back to the board|"
     r"play on from here|puzzle \d|your game$|undo|take back|helped|wrong$|not what|close|copy|\d+[. ]|\W*$|.$|"
-    r"ask$|coach$|moves$|more of the |draw with )",
+    r"ask$|coach$|moves$|more of the |draw with |"
+    r"find anything|all$|won$|lost$|drawn$|every speed|in which order|add games|all games)",  # what a list is sorted by
     re.I,
 )
 
@@ -71,8 +73,10 @@ def asks(screen: dict, is_puzzle: Callable[[], bool]) -> bool:
 
 
 def comes(screen: dict) -> bool:
-    """Whether a move is still on its way: the board says that it waits for one side, and it is the other's turn."""
-    if not screen["fen"] or OVER.search(screen["told"]) or not ASKS.search(screen["told"]):
+    """Whether a move is still on its way: the board says that it waits for one side, and it is the other's turn. For
+    some seconds there can be a word about the game that was left in the place of that."""
+    left = LEFT.search(screen["told"]) and not screen["main"]
+    if not screen["fen"] or OVER.search(screen["told"]) or not (left or ASKS.search(screen["told"])):
         return False
     said = re.match(r"(White|Black)\b", screen["told"])
     return screen["fen"].split()[1] != (said[1][0].lower() if said else screen["below"])

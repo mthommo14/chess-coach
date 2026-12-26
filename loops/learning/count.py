@@ -1,7 +1,7 @@
 """What the days of one made-up learner come to, in numbers. All of it is read from the log that `visits.py` writes."""
 
 import re
-from collections import defaultdict
+from collections import defaultdict, deque
 from statistics import fmean
 
 import chess
@@ -13,6 +13,7 @@ from loops.learning.head import LATER, Trace, line_of
 PRESSES = {"press", "shown", "scroll", "dead end"}
 NEVER = 20  # presses that a visit counts for in which the board never asked for a move
 LONG = 720  # and seconds
+BEFORE = 6  # things that happened, back to which a sentence on the page can belong
 WITHIN = (1, 3, 7)  # days in which a slip should be back
 FITS = (0.4, 0.9)  # a puzzle that they solve about this often teaches the most: neither hopeless nor given away
 # What somebody could write on a slip of paper as they leave: a thing with a name or a number to it, or a day.
@@ -115,8 +116,8 @@ def _said(event: dict) -> list[str]:
 
 
 def _boards(event: dict, log: dict, games: dict[str, list[str]]) -> tuple[list[chess.Board], bool]:
-    """The positions that a sentence can be about: those of the puzzle, those of the game, and the one on the board. And
-    whether that is all of them: in a lesson the words may be about a position that was there before."""
+    """The positions that belong to one thing that happened: those of the puzzle, those of the game, and the one on the
+    board. And whether a piece that is named has to stand in one of them: a lesson also speaks of what is to come."""
     out = [chess.Board(event["fen"])]
     if event.get("uci"):
         after = out[0].copy()
@@ -133,7 +134,7 @@ def _boards(event: dict, log: dict, games: dict[str, list[str]]) -> tuple[list[c
             out.append(board.copy(stack=False))
     if game:
         out += [chess.Board(fen) for fen in game]
-    return (out, True) if puzzle or game else ([*out, chess.Board()], False)
+    return out, bool(puzzle or game) and "Lesson" not in event["lines"]
 
 
 def place(fen: str) -> str:
@@ -156,20 +157,21 @@ def game_places(games: list[list[str]]) -> dict[str, list[str]]:
 
 
 def claims(log: dict, games: dict[str, list[str]], checker: Claims) -> Checked:
-    """Every sentence once for each day, beside the position it was said about. `games` are from `game_places`."""
-    out, seen = Checked(), set()
+    """Every sentence once, when it is first seen, beside what was on the board then and shortly before: the words about
+    a puzzle stay in sight while the next one comes. `games` are from `game_places`."""
+    out, seen, before = Checked(), set(), deque([[chess.Board()]], maxlen=BEFORE)
     for event in log["log"]:
         if not event["fen"]:
             continue
-        right = turn_is_right(event["told"], event["fen"])
+        right = turn_is_right(event["told"], event["fen"]) if event["does"] == "move" else None
         if right is not None:
             out.say(right, f"{event['told']}: {event['fen']}")
         fell = (chess.Board(event["fen"]), event["uci"]) if event["does"] == "wrong" else None
-        boards = None
+        boards, stands = _boards(event, log, games)
+        around = [*boards, *(board for some in before for board in some)]
         for line in (event["told"], *event["lines"]):
-            if (event["day"], line) in seen or line in event.get("begun", ()):
-                continue
-            seen.add((event["day"], line))
-            boards = boards or _boards(event, log, games)
-            checker.check(line, boards[0], out, boards[1], fell)
+            if line not in seen:
+                seen.add(line)
+                checker.check(line, around, out, stands, fell)
+        before.append(boards)
     return out

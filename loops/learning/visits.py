@@ -48,7 +48,9 @@ LONGEST = 20.0  # and as long for something that says it is on its way
 SLOW = 6.0  # a request that takes longer is one that stays open, and nobody waits for it
 MOVES = 8.0  # and for a move that has to come before it is their turn
 
-CLOCK = """(() => { const real = Date; let ahead = START - real.now(); const now = () => real.now() + ahead;
+# The page's own clock and luck, and a Stockfish whose answers do not hang on what else the computer does: a depth in
+# place of a time. The slips of its own Skill Level come from the clock too, so the upper steps play without them.
+CLOCK = r"""(() => { const real = Date; let ahead = START - real.now(); const now = () => real.now() + ahead;
   globalThis.Date = new Proxy(real, { construct: (of, given) => (given.length ? new of(...given) : new of(now())),
     apply: () => new real(now()).toString(), get: (of, key) => (key === 'now' ? now : Reflect.get(of, key)) });
   let luck = 1;
@@ -59,10 +61,10 @@ CLOCK = """(() => { const real = Date; let ahead = START - real.now(); const now
     if (typeof said === 'string') {
       if (said.startsWith('setoption name Skill Level')) return;
       if (said.startsWith('position ')) send.call(this, 'ucinewgame');
-      said = said.replace(/^(go depth ([1-9]|1[0-6])) movetime .*/, '$1');
+      said = said.replace(/^go depth (\d+) movetime .*/, (_, depth) => `go depth ${Math.min(depth, 12)}`);
     }
     send.call(this, said, ...more);
-  }; })()"""  # the slips of Stockfish's own Skill Level come from the clock, so the upper steps play here without them
+  }; })()"""
 
 
 class Visits:
@@ -194,7 +196,7 @@ class Visits:
         knows, wrong, tried = self.learner.begins(puzzle["id"], when), 0, set()
         meeting, themes = self.learner.met[puzzle["id"]], frozenset(puzzle["themes"])
         about = {"puzzle": puzzle["id"], "meeting": meeting, "themes": puzzle["themes"], "rating": puzzle["rating"]}
-        begun, knows_now = screen, False
+        knows_now = False
         self.picture("asked")
         for _ in range(16):
             at = self._at(screen, puzzle)
@@ -222,7 +224,7 @@ class Visits:
         screen = self.settled()
         if knows_now:
             self.learner.ends(puzzle["id"], when, knows)
-        self.note("solved" if wrong == 0 else "met", screen, first=wrong == 0, begun=begun["lines"], **about)
+        self.note("solved" if wrong == 0 else "met", screen, first=wrong == 0, **about)
         self.picture("answered")
         return screen
 
@@ -274,15 +276,18 @@ class Visits:
             elif asked and self.wants(screen, moves):
                 self.played += ways.is_free(screen["told"])
                 screen, moves = self.move(screen), moves + 1
-            elif way := ways.on(screen, self.who.reads, partial(self.had_enough, screen)):
+            elif (way := ways.on(screen, self.who.reads, partial(self.had_enough, screen))) and not (
+                self.who.reads and ways.REPEATS.search(way["label"]) and self.can_go_down(screen)
+            ):
                 if ways.REPEATS.search(way["label"]):
                     self.picture("set-over")
                 self.last = self._where(way, screen)
                 self.pressed[self.last] += 1
                 screen, moves = self.press(way, screen), 0
-            elif screen["more"] and not self.pressed[self._where({"label": "down"}, screen)]:
-                self.pressed[self._where({"label": "down"}, screen)] += 1
+            elif self.can_go_down(screen):
                 screen = self.down(screen)
+            elif (after := self.waited(screen)) is not screen:
+                screen = after
             else:
                 self.pressed[self.last] = ENOUGH  # nobody goes twice where it leads nowhere
                 self.note("dead end", screen)
@@ -294,6 +299,12 @@ class Visits:
         self.picture("leaves")
         self.page.close()
 
+    def waited(self, screen: dict) -> dict:
+        """Nothing leads on, so they wait a moment. The same screen when that changes nothing."""
+        self.page.wait_for_timeout(2500)
+        after = self.settled()
+        return screen if self._sign(after) == self._sign(screen) else after
+
     def had_enough(self, screen: dict, button: dict) -> bool:
         return self.pressed[self._where(button, screen)] >= (1 if ways.HIDDEN.match(button["label"]) else ENOUGH)
 
@@ -303,8 +314,12 @@ class Visits:
         had = self.played if ways.is_free(screen["told"]) else moves
         return had < GAME and not (screen["main"] and moves == 0)
 
+    def can_go_down(self, screen: dict) -> bool:
+        return bool(screen["more"]) and not self.pressed[self._where({"label": "down"}, screen)]
+
     def down(self, screen: dict) -> dict:
-        """Nothing in sight leads on, so they look at what is further down."""
+        """Nothing in sight leads on to something new, so they look at what is further down."""
+        self.pressed[self._where({"label": "down"}, screen)] += 1
         self.note("scroll", screen)
         self.later(2)
         self.page.mouse.move(screen["more"]["x"], screen["more"]["y"])

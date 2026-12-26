@@ -5,7 +5,8 @@ X-Learner-Now (milliseconds since 1970). Whatever the app draws by lot depends o
 drawn there and on LEARNER_SEED, so that two checkouts give the same player the same puzzles as long as they ask for
 them in the same way.
 
-Stockfish is given no time but only a depth, because what it finds in a time hangs on what else the computer does.
+Stockfish is given no time but only a depth, because what it finds in a time hangs on what else the computer does. That
+depth is a little less than the app asks for, because eight servers share the computer.
 
 No model can be asked: what the app answers by itself works, such as the steps of a lesson, and any other question ends
 with an error. Without this the server would use Claude on the login of this computer, once when it starts already.
@@ -28,6 +29,7 @@ import duckdb  # noqa: F401  these three look at the real clock, so they have to
 import pydantic  # noqa: F401
 import uvicorn
 
+DEEPEST = 16
 _real, _now = datetime.datetime, time.time
 _ahead = float(os.environ["LEARNER_NOW"]) - _now()
 _seed, _drawn, _lock = os.environ["LEARNER_SEED"], Counter(), threading.Lock()
@@ -65,7 +67,7 @@ def _by_lot(how: str):
 def _without_time(search):
     def asked(self, board, limit, *given, **named):
         if limit is not None and limit.depth is not None:
-            limit = dataclasses.replace(limit, time=None)
+            limit = dataclasses.replace(limit, time=None, depth=min(limit.depth, DEEPEST))
         return search(self, board, limit, *given, **named)
 
     return asked

@@ -20,6 +20,7 @@ A round makes one thing about learning, or about the fun of it, better, and a pl
 Eight made-up learners use the version as it is and the one with the change, for a week of their time, in a real browser.
 `loops/learning/cast.py` says who they are: a newcomer, a child, somebody bored on the sofa, a club player, somebody who only plays blitz, a strong player, one on a phone, and one who comes now and then.
 They press what the page offers and move the pieces.
+Who reads does what a lesson tells them, and who does not read presses the light button.
 Their moves come from Stockfish held back: it does not think of some moves, does not see what some run into, and is worse at quiet moves, defence and loose pieces, which is what the made-up player's own games show.
 What they forget follows the curve that spaced repetition goes by.
 Everything that is luck hangs on a seed, so both versions meet the same person.
@@ -66,6 +67,8 @@ It cannot tell:
 - what somebody does who reads slowly, asks the coach, or presses something unexpected. The coach's model is never asked here;
 - the very first visit of somebody without any games. The newcomer here is the made-up player who told the app that they are new;
 - lessons that are given by the coach. They are the loop `coach`'s.
+- how well the easiest puzzles do. The library of the made-up player begins at a rating of 800, so a set for somebody new is refused there, which is not counted as an error;
+- how good a game against Stockfish is. From step 4 on its slips come from the clock and cannot be repeated, so it plays here without them, and a learner has had enough of it after eight moves a day.
 
 The best number of all is missing: what the two real players do from one week to the next.
 Idea 8 is about keeping it.
@@ -83,7 +86,7 @@ Idea 8 is about keeping it.
 
 ## First ideas
 
-They come from playing the app as a club player, as a newcomer and as somebody who does not read.
+They come from the logs and the pictures of a club player, of a newcomer and of a child who does not read, read beside docs/DESIGN.md and what the owner asked for.
 The list that a round is handed is `loops/ideas/learn.jsonl`, with the same numbers.
 
 | | What | Why it should help | What should move |
@@ -102,3 +105,7 @@ The list that a round is handed is `loops/ideas/learn.jsonl`, with the same numb
 | 12 | New puzzles are chosen so that about two of three go right the first time, by how the last ones went and not only by the rating. | Sets come out with 7 or 8 of 8 right for some and with 3 of 8 for others. What is always right teaches nothing, and what never is makes people stop. | puzzles that fit, learned and kept |
 | 13 | Enter works after a press on the talk. | After a click on the words of the coach the focus is on the sheet, and Enter does nothing until one clicks elsewhere. The light button promises it. | none here: show it with a test. It is a fault that everybody meets who reads |
 | 14 | A mistake that they make again and again gets one page of its own: "You leave the back rank open: 4 games", with the positions to solve, one after the other, and how it goes from week to week. | "Identify recurring mistakes" is the owner's first wish. The clusters are there (GET /api/progress), as text and numbers. | own game mistakes practised, neighbours with another idea must not fall |
+| 15 | In a first lesson everything that is said after a move comes at once, so that the next board is one press away and not two. | After each right move somebody new presses "Go on" twice: once after "Yes. There it goes." and once after the rest of the same thought. There are 29 such steps in the first eight lessons, and the newcomer goes through all of them in three days. | moves for each press, presses until a piece moves |
+| 16 | A set is never two puzzles long: the puzzles from one game are filled up to six with others of the same idea, from their own games first and then from the library. | The last game gives two. They are done in a minute, and then the page says "2 of 2 done" and "Once more", so the child does the same two again and again, all week. | same puzzle again that day, own game mistakes practised, learned and kept |
+| 17 | On a tablet and on a phone the start page shows what is worth doing today without scrolling. | On a screen of 1024 by 768, and on a phone, only the card of the last game is in sight. The puzzles, the lesson and the game against Stockfish are below the edge, and who does not scroll never learns that they are there. | presses until a piece moves, own slips put right |
+| 18 | A game against Stockfish that is over or was given up offers one thing from it: the move where it turned, to be found on the board. | The light button starts the next game, and nothing else is in sight. So the child plays, gives up and has an empty board again, and what went wrong in that game is never looked at. | own game mistakes practised, dead ends |

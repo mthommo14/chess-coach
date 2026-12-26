@@ -104,6 +104,7 @@ def test_a_move_is_on_its_way_while_it_is_the_other_sides_turn():
     assert ways.comes(_screen("Right. Your move", fen=black) | {"below": "w"})
     assert not ways.comes(_screen("Right. Your move", fen=black) | {"below": "b"})
     assert not ways.comes(_screen("Solved", fen=black) | {"below": "w"})
+    assert ways.comes(_screen("Left your game", fen=black) | {"below": "w"})
 
 
 def test_who_reads_takes_the_next_step_and_who_does_not_takes_the_light_button():
@@ -263,6 +264,20 @@ def test_a_win_chance_has_to_be_near_what_stockfish_says():
     fell = (chess.Board(), "e2e4")
     assert _says("That takes you from 52% to 48%.", fell=fell).wrong == []
     assert len(_says("That takes you from 90% to 48%.", fell=fell).wrong) == 1
+
+
+def test_the_words_about_a_puzzle_are_held_against_it_while_the_next_one_is_there():
+    said, wrong = "After 4.Qxf7# the queen on f7 is safe.", "The rook on f7 is safe."
+    log = _log(
+        _event("solved", puzzle="one", fen=FORK["fen"]),
+        _event("open", puzzle="two", lines=[said, wrong]),
+        _event("press", puzzle="two", lines=[said, wrong]),
+    )
+    other = {"id": "two", "fen": "6k1/8/8/8/8/8/8/K6R w - - 0 1", "solution": [{"uci": "h1h7", "san": "Rh7"}]}
+    log["puzzles"] = {"one": FORK, "two": FORK | other}
+    checked = count.claims(log, {}, Knows(chess.engine.Cp(0)))
+    assert checked.many == 3  # each sentence once: the move, and where the queen and the rook stand
+    assert len(checked.wrong) == 1
 
 
 def test_whose_move_it_is():
