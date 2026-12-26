@@ -60,7 +60,7 @@ People who ran agents for days and wrote down what happened agree on a few thing
 - **What was dropped is written down.** Otherwise every agent finds the same bug again.
 - **Somebody tries to prove an idea wrong before it is built.** A round costs an hour, and that costs minutes.
 - **Few loops, each with its own files.** Many agents on the same code wait for each other and break each other's work.
-- **No waiting for the clock.** Half the hours of the agents that built this went into waiting for tools, most of it for fixed pauses and for all the tests, run again and again.
+- **No waiting for the clock.** Half the hours of the agents that built this went into waiting for tools, and fixed pauses and whole test suites were the largest parts of it.
 - **A loop rests when it brings nothing.** Finished loops polish for ever.
 
 ## To add a loop
