@@ -29,18 +29,18 @@ Claude Opus marks both, twice for each conversation, and a third time where the 
 - A round reads the 27 conversations of the kinds `rule`, `endgame`, `game`, `puzzle`, `nerves`, `meant` and `talk`, as they are written.
 - What decides are the other 27, in two wordings, and the first 27 in other words: 81 conversations on each side, counted as 54 pairs.
 - A request that both versions send alike has one answer for both, so a change only shows where it does something.
-- With no gain it ends there.
-  With a gain it asks what the change touched once more.
+- With a gain under 0.005 it ends there.
+  With more it asks what the change touched once more.
 
 What it can see, worked out from the spread of the coach as it was on 26 December 2026 (one answer moves by 0.12 when nothing changes):
 
 | Conversations that the change touches | What it gains in each | Called better |
 |---|---|---|
 | 3 | 0.30 | never |
-| 5 | 0.10 | 36 of 100 |
-| 5 | 0.20 | 96 of 100 |
-| 8 | 0.10 | 75 of 100 |
-| 15 | 0.05 | 52 of 100 |
+| 5 | 0.10 | 34 of 100 |
+| 5 | 0.20 | 95 of 100 |
+| 8 | 0.10 | 73 of 100 |
+| 15 | 0.05 | 50 of 100 |
 | 15 | 0.10 | 96 of 100 |
 | 54 | 0.05 | 95 of 100 |
 | any number | nothing | 0 to 4 of 100 |

@@ -8,8 +8,8 @@ Both versions get the same conversations through the app's own chat, with Claude
 - The conversations to try on, as they are written, are what a round reads. They only have to get no worse: the worst
   of them would do better by luck alone the next time.
 - A request that both versions send alike has one answer for both, so what a change does not touch differs by nothing.
-- It asks once with every wording. Without a gain it stops there. With one it asks again as often, and all of it is
-  counted together: nobody stops at a lucky moment.
+- It asks once with every wording. Without a gain that counts it stops there. With one it asks what the change touched
+  again as often, and all of it is counted together: nobody stops at a lucky moment.
 - The base is asked once a day for each state of its code, and afresh after every change that landed.
 
     python -m loops.measures.coach try <name> [...]   the coach of this checkout as it lies there, beside the one that
@@ -35,6 +35,7 @@ TRY_ON = ("rule", "endgame", "game", "puzzle", "nerves", "meant", "talk")  # as 
 AS_WRITTEN, OTHER_WORDS = 1, 2
 AGAIN = 2  # the second time round has the numbers 3 and 4
 REAL = 0.01  # of the mark, which goes from 0 to 1
+WORTH_MORE = REAL / 2  # what the first time round has to gain before the second is asked
 TIMED = 6  # conversations that are played again for the time the code takes
 TIMES = 2
 GOAL = "mark of what the round has not read"
@@ -129,11 +130,15 @@ def touched(a: Stand, b: Stand, asks: Iterable[Ask]) -> set[str]:
 # ---------- the measure ----------
 
 
-def _both(a: Stand, b: Stand, asks: list[Ask]) -> tuple[dict[Ask, dict], dict[Ask, dict]]:
-    for stand, against in ((a, None), (b, a)):
+def _asked(*pairs: tuple[Stand, Stand, list[Ask]]) -> list[tuple[dict[Ask, dict], dict[Ask, dict]]]:
+    """The marks of both versions for each list of asks. It waits for its turn on this computer once, and only when
+    something was not asked yet."""
+    todo = [(stand, against, asks) for a, b, asks in pairs for stand, against in ((a, None), (b, a))]
+    if any(not stand.has(one) for stand, _, asks in todo for one in asks):
         with heavy.slots(1):
-            ask(stand, asks, against=against)
-    return marks.mark(a, asks), marks.mark(b, asks)
+            for stand, against, asks in todo:
+                ask(stand, asks, against=against)
+    return [(marks.mark(a, asks), marks.mark(b, asks)) for a, b, asks in pairs]
 
 
 def _seconds(a: Stand, b: Stand, names: list[str], work: Path) -> dict:
@@ -157,13 +162,11 @@ def run(a: Path, b: Path, work: Path) -> dict:
     base_shown, new_shown = Stand(a, kept / "shown"), Stand(b, mine / "shown")
 
     asks = apart(about)
-    was, now = _both(base, new, asks)
-    was_shown, now_shown = _both(base_shown, new_shown, shown(about))
-    gained = statistics.fmean(now[one]["mark"] - was[one]["mark"] for one in asks) > 0
-    if gained:
+    (was, now), (was_shown, now_shown) = _asked((base, new, asks), (base_shown, new_shown, shown(about)))
+    if statistics.fmean(now[one]["mark"] - was[one]["mark"] for one in asks) >= WORTH_MORE:
         moved = touched(base, new, asks)
         more = [one for one in apart(about, AGAIN) if one[0] in moved]
-        was_too, now_too = _both(base, new, more)
+        [(was_too, now_too)] = _asked((base, new, more))
         was, now, asks = was | was_too, now | now_too, asks + more
 
     def mark(of: dict[Ask, dict]) -> Callable[[Ask], float]:

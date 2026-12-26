@@ -209,6 +209,38 @@ def test_only_what_the_change_touched_is_asked_again(tmp_path):
     assert coach.touched(a, b, [("same", 2), ("other", 2)]) == {"other"}
 
 
+def _judged(tmp_path, monkeypatch, gain: float) -> list[set[int]]:
+    """Which numbers of asks a judgement asked for, when the new version gains so much in every conversation."""
+    numbers: list[set[int]] = []
+
+    def asked(*pairs):
+        numbers.append({n for _, _, asks in pairs for _, n in asks})
+        told = lambda mark, asks: {one: {"mark": mark, "false": []} for one in asks}  # noqa: E731
+        return [(told(0.5, asks), told(0.5 + gain, asks)) for _, _, asks in pairs]
+
+    monkeypatch.setattr(coach, "_asked", asked)
+    monkeypatch.setattr(coach, "key", lambda _: "x")
+    monkeypatch.setattr(coach, "COUNTS", {})
+    monkeypatch.setattr(coach, "_seconds", lambda *_: {"a": [1.0], "b": [1.0]})
+    monkeypatch.setattr(coach, "touched", lambda *_: set(coach.kinds()))
+    coach.run(tmp_path, tmp_path, tmp_path)
+    return numbers
+
+
+def test_it_asks_a_second_time_only_after_a_gain_that_counts(tmp_path, monkeypatch):
+    assert _judged(tmp_path, monkeypatch, 0.001) == [{1, 2}]
+    assert _judged(tmp_path, monkeypatch, -0.1) == [{1, 2}]
+    assert _judged(tmp_path, monkeypatch, 0.1) == [{1, 2}, {3, 4}]
+
+
+def test_what_was_asked_before_does_not_wait_for_the_computer(tmp_path, monkeypatch):
+    stand = Stand(tmp_path, tmp_path / "home")
+    places.write(stand.talks / "t0.1.json", "{}")
+    monkeypatch.setattr(coach.heavy, "slots", lambda _: pytest.fail("it waited"))
+    monkeypatch.setattr(coach.marks, "mark", lambda _, asks: {one: {"mark": 1} for one in asks})
+    assert coach._asked((stand, stand, [("t0", 1)])) == [({("t0", 1): {"mark": 1}},) * 2]
+
+
 def test_the_page_of_the_loop_gives_tools_and_code_and_keeps_the_rules_for_truth_out():
     may = book.loop("coach").may
     source = "engine/src/chess_coach/coach"
