@@ -86,6 +86,7 @@ class Visits:
         self.played = 0  # and moves of their own in games
         self.read: set[str] = set()  # lines
         self.tried: dict[str, set[str]] = defaultdict(set)  # and moves that were not taken in one position
+        self.made: tuple[str, str] | None = None  # the last move of theirs outside a puzzle, and where
         self.right: dict[str, str] = {}  # what a lesson took or showed in one position, for good
         self.began = time.time()
         self.page: Page | None = None
@@ -153,6 +154,8 @@ class Visits:
 
     def press(self, button: dict, screen: dict, what: str = "press") -> dict:
         self.note(what, screen, label=button["label"])
+        if self.made and ways.TAKES_BACK.match(button["label"]):
+            self.tried[self.made[0]].add(self.made[1])
         new = {line for line in screen["lines"] if line not in self.read}
         self.read |= new
         self.later(1.0 + min(sum(len(line.split()) for line in new) / 4 if self.who.reads else 1.5, 20))
@@ -333,7 +336,7 @@ class Visits:
 
     def move(self, screen: dict) -> dict:
         """A move that belongs to no puzzle: in a lesson, or in a game against Stockfish. Not one again that was not
-        taken here, and in a lesson the one that was right the last time."""
+        taken here or that they took back, and in a lesson the one that was right the last time."""
         at, lesson = _place(screen["fen"]), not ways.is_free(screen["told"])
         tried = self.tried[at]
         self.later(self.who.thinks / 2)
@@ -342,6 +345,7 @@ class Visits:
             left_out |= {m.uci() for m in board.legal_moves} - told
         uci = (lesson and self.right.get(at)) or self.learner.move(board, without=frozenset(left_out))
         self.note("move", screen, uci=uci)
+        self.made = at, uci
         after = self.play(uci, screen)
         if after["fen"] == screen["fen"] and self.asks(after):
             tried.add(uci)

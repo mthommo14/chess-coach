@@ -92,7 +92,7 @@ def test_the_board_waits_for_them_when_it_says_so(told):
     assert ways.asks(_screen(told), lambda: False)
 
 
-@pytest.mark.parametrize("told", ["Solved", "8 of 8 done", "You won"])
+@pytest.mark.parametrize("told", ["Solved", "The answer", "8 of 8 done", "You won"])
 def test_what_is_over_asks_for_nothing(told):
     assert not ways.asks(_screen(told), lambda: True)
 

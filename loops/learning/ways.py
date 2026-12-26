@@ -13,8 +13,9 @@ ASKS = re.compile(
     r"\byour move\b|\bto play\b|\bto move\b|\bwhat do you play\b|\bright moves?$|\bfind\b|\ba new game\b", re.I
 )
 LEFT = re.compile(r"\bleft your game\b", re.I)
-OVER = re.compile(r"^(solved|checkmate|\d+ of \d+ done|you won|you lost|a draw|stalemate)", re.I)
+OVER = re.compile(r"^(solved|the answer|checkmate|\d+ of \d+ done|you won|you lost|a draw|stalemate)", re.I)
 REPEATS = re.compile(r"\bonce more\b|\btry it again\b|\bplay it again\b", re.I)
+TAKES_BACK = re.compile(r"^take (it|that) back$", re.I)
 SHOWS = re.compile(r"^(show me|show the answer|show me the answer)$", re.I)
 WAITS = re.compile(r"^(getting|looking|making)\b|\bis thinking\b|\bshowing you\b", re.I)
 SAN = re.compile(r"^(\d+\.+ ?)?([KQRBN♔-♟]? ?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?|O-O(-O)?)[+#?!]*$")
