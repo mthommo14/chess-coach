@@ -79,7 +79,8 @@ def on_the_board(board: dict, art: dict[str, str]) -> list[Fault]:
                 Fault("wrong board", "beside its square", f"The piece of {piece['on']} stands beside its square.")
             )
         drawn[where] = art.setdefault(piece["art"], meant.get(piece["on"], "?"))
-    if drawn != meant and not any(f.at in ("two on a square", "no picture") for f in out):
+    # When it is read out in the same wrong way, that is one fault and stands above already.
+    if drawn not in (meant, heard) and not any(f.at in ("two on a square", "no picture") for f in out):
         out.append(Fault("wrong board", "drawn", f"What is drawn is not the position: {_differ(meant, drawn)}"))
     return out
 
