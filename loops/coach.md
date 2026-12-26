@@ -46,6 +46,8 @@ What it can see, worked out from the spread of the coach as it was on 26 Decembe
 | any number | nothing | 0 to 4 of 100 |
 
 So a mend has to help at least five of the 54, and a small gain has to be broad: go after what happens often.
+It is as blind to harm in a few: a planted fault that ruined two conversations and left the others alone was called "same".
+So look with `try` at what the change does to the conversations that it was not meant for.
 
 The stand-in is no copy of the paid model.
 On an older version that both were asked, its mean was 0.60 and that of the paid model 0.68, over 51 conversations.
@@ -64,7 +66,8 @@ It agrees with the paid model about which conversations are hard as well as it a
 6. Write a test for it, and try the same conversations again.
    One answer is mostly luck, so look at whether the cause is gone and not at the mark.
 7. Commit, merge `loops`, and judge.
-   A judgement takes about an hour, and two with a gain, so do not use it to find out whether something works.
+   A judgement works for about 25 minutes when the change touches everything, as long again when the base has to be asked first, and 45 minutes more after a gain.
+   Waiting for the other heavy programs comes on top and can take longer than all of it, so do not use a judgement to find out whether something works.
 
 ## What to try first
 
