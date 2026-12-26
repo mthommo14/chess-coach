@@ -1,6 +1,7 @@
-"""Somebody asks "Why is it bad?" about a mistake in their game and then opens "Puzzles from this game". The first puzzle
-is that position, and "Castling was better" from before stands open under it, while the scoresheet says that the best move
-is hidden until it is solved. It is so when the question got no answer, such as where no Claude is signed in."""
+"""Somebody asks "Why is it bad?" about a mistake in their game and then opens "Puzzles from this game". The first
+puzzle is that position, and "Castling was better" from before stands open under it, while the scoresheet says that
+the best move is hidden until it is solved. It is so when the question got no answer, such as where no Claude is
+signed in."""
 
 KIND = "says something wrong"
 DEVICE = "desk"

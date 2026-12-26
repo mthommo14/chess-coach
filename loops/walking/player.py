@@ -606,8 +606,10 @@ class Player:
         return " ".join(self._look()["read"])
 
     def tip_of(self, words: str) -> str:
-        """What comes up in a small box when the pointer rests on exactly these words, the last of them on the page."""
-        said = self._page.get_by_text(words, exact=True).last
+        """What comes up in a small box when the pointer rests on exactly these words, the last of them on the page. The
+        app prints a real minus sign, and a hyphen finds it."""
+        printed = "[-\u2212]".join(map(re.escape, words.split("-")))
+        said = self._page.get_by_text(re.compile(f"^{printed}$")).last
         try:
             said.hover(timeout=self._patience * 1000)
             tip = self._page.locator('[role="tooltip"], .tip').last
