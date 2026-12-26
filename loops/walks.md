@@ -55,7 +55,7 @@ What `people` report is a lead, with the steps that led to it, and nothing more.
 
 1. **People where nobody was yet.**
    The six began at the start page each time.
-   Give them a goal at Progress, in the encyclopedia, in "You" and in a game against the computer that is nearly over.
+   Send them to Progress, the encyclopedia, "You" and a game against the computer that is nearly over, with `--at progress --goal "..."`.
    Of the ten leads that six people brought on 26 December, five were true, for four bugs, and no check had met one of them.
 2. **The states of the server at small sizes**: no connection, a coach that is away, a page that takes long.
    Three of the first bugs are such notices that take the room of something else on a phone 360 wide.

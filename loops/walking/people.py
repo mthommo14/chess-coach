@@ -1,6 +1,7 @@
 """Walks by Claude as a person: somebody with a goal, a device and habits, who sees pictures of the page and has hands.
 
     python -m loops.walking.ground loops.walking.people <checkout> [eleven hurry ...] [--steps 45] [--port 8131]
+        [--at progress] [--goal "what they want this time"]
 
 It finds what no check can tell: words that make no sense, a way that leads nowhere, a thing that is not what it says.
 What it reports is a lead and no bug. Each lead has the steps that led there, so that a round can write a script and see
@@ -14,7 +15,7 @@ import json
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from loops import places
@@ -102,7 +103,7 @@ class Lead:
 class Walk:
     """One person's browser, which lives in a thread of its own, as Playwright wants it."""
 
-    def __init__(self, name: str, person: Person, browser, on: ground.Ground, out: Path):
+    def __init__(self, name: str, person: Person, browser, on: ground.Ground, out: Path, at: str = ""):
         from loops.walking.player import Player
 
         self.name, self.person, self.on, self.out = name, person, on, out
@@ -110,7 +111,7 @@ class Walk:
         self.steps: list[Step] = []
         self.leads: list[Lead] = []
         self.words = ""
-        for step in (Step("opens", ("",)), *person.first):
+        for step in (Step("opens", (at,)), *person.first):
             self.does(step)
 
     def does(self, step: Step) -> str:
@@ -292,6 +293,8 @@ def main() -> None:
     ap.add_argument("who", nargs="*", help=f"some of {', '.join(PEOPLE)}; all of them when nobody is named")
     ap.add_argument("--port", type=int, default=0)
     ap.add_argument("--steps", type=int, default=45)
+    ap.add_argument("--at", default="", help="the address where they begin, such as progress or puzzles")
+    ap.add_argument("--goal", help="another goal than their own, for all who are named")
     ap.add_argument("--out", type=Path, default=places.HOME / "walks" / f"people-{time.strftime('%m%d-%H%M%S')}")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -304,7 +307,8 @@ def main() -> None:
                 began = time.monotonic()
                 on.fresh()
                 browser = here(_launch, playwright)
-                walk = here(Walk, name, PEOPLE[name], browser, on, args.out)
+                person = replace(PEOPLE[name], goal=args.goal or PEOPLE[name].goal)
+                walk = here(Walk, name, person, browser, on, args.out, args.at)
                 try:
                     said = asyncio.run(_goes(walk, pool, args.steps))
                 except Exception as error:
