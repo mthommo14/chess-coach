@@ -44,7 +44,8 @@ Code and Stockfish decide it, and nobody's opinion.
 By yourself: `python -m loops.measures.learn <the checkout of loops> <yours> <your work folder>`, through `loops/heavy.py`.
 Each learner leaves `log.json` there, with everything they saw and did, and the first five leave pictures of day 0 and day 3.
 A run takes about 25 minutes, and the wait for the heavy slot comes on top.
-The same version twice gives the same numbers, so a difference comes from the change.
+The same version twice gives nearly the same numbers: all eight did the same things in the last check, and only one page had scrolled a little further.
+So a difference that is more than a hair comes from the change.
 But one press more or less also changes what a learner does after it, so a number counts only when it moved for most of the eight.
 Read the log of one learner before you believe a number.
 
