@@ -6,7 +6,6 @@ from claude_agent_sdk import ResultMessage, SystemMessage
 
 from chess_coach import config, label, state
 from chess_coach.coach import chat, paid
-from tests import world
 from tests.chat_fakes import FakeClient
 
 GOOD = {
@@ -25,8 +24,7 @@ def test_acceptable():
     assert label.acceptable(GOOD | {"advice": "Look at checks \u2014 always."})
 
 
-def test_cluster_brief(data_dir):
-    world.build(data_dir)
+def test_cluster_brief(built):
     out = config.parquet_dir()
     clusters = pl.read_parquet(out / "clusters.parquet")
     brief = label.cluster_brief(
@@ -39,9 +37,7 @@ def test_cluster_brief(data_dir):
 
 
 @pytest.mark.parametrize("answer", [RuntimeError("no login"), None, {"title": "x", "summary": "bad", "advice": "a"}])
-def test_fallback_kept_when_claude_fails(data_dir, monkeypatch, answer):
-    world.build(data_dir)
-
+def test_fallback_kept_when_claude_fails(built, monkeypatch, answer):
     async def fake(brief, pays):
         if isinstance(answer, Exception):
             raise answer
@@ -85,9 +81,8 @@ def test_a_label_on_a_key_is_set_aside_before_it_and_counted_after_it(data_dir, 
     assert len(FakeClient.instances) == 2
 
 
-def test_a_key_that_only_claude_code_knows_holds_from_the_second_label_on(data_dir, monkeypatch):
+def test_a_key_that_only_claude_code_knows_holds_from_the_second_label_on(built, monkeypatch):
     """No key in the environment: the first label says who pays, and the others of the run are set aside."""
-    world.build(data_dir)
     out = config.parquet_dir()
     clusters = pl.read_parquet(out / "clusters.parquet").with_columns(listed=pl.lit(True))
     clusters.write_parquet(out / "clusters.parquet")
@@ -119,8 +114,7 @@ def test_a_label_on_the_claude_plan_is_not_counted_and_not_capped(data_dir, monk
     assert [made.options.max_budget_usd for made in FakeClient.instances] == [None, None]
 
 
-def test_a_day_without_room_for_a_label_keeps_the_fallback_title(data_dir, monkeypatch):
-    world.build(data_dir)
+def test_a_day_without_room_for_a_label_keeps_the_fallback_title(built, monkeypatch):
     monkeypatch.setattr(label, "ClaudeSDKClient", FakeClient)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "a-key-for-the-test")
     monkeypatch.setenv("CHESS_COACH_DAILY_USD", "0.01")
@@ -129,9 +123,7 @@ def test_a_day_without_room_for_a_label_keeps_the_fallback_title(data_dir, monke
     assert (listed["labelled_by"] == "fallback").all() and FakeClient.instances == []
 
 
-def test_claude_label_stored(data_dir, monkeypatch):
-    world.build(data_dir)
-
+def test_claude_label_stored(built, monkeypatch):
     async def fake(brief, pays):
         return GOOD
 

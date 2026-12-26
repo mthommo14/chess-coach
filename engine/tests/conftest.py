@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 
 import httpx
@@ -87,9 +88,20 @@ def sites(data_dir, monkeypatch):
     return fake
 
 
+@pytest.fixture(scope="session")
+def one_world(tmp_path_factory):
+    """What `world.build` makes, made once: it takes a second, and more than a thousand tests want it."""
+    folder = tmp_path_factory.mktemp("world")
+    with pytest.MonkeyPatch.context() as here:
+        here.setenv("CHESS_COACH_DATA_DIR", str(folder))
+        world.build(folder)
+    return folder
+
+
 @pytest.fixture
-def built(data_dir):
-    world.build(data_dir)
+def built(data_dir, one_world):
+    """A copy of it, for the test to change as it likes."""
+    shutil.copytree(one_world, data_dir, dirs_exist_ok=True)
     return data_dir
 
 
