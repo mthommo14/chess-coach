@@ -306,8 +306,9 @@ class Player:
         self._step(go, dead)
 
     def _press(self, one: dict) -> None:
-        until = time.monotonic() + self._patience
-        while not one["inSight"] or "at" not in one:
+        until, half = time.monotonic() + self._patience, one.get("edge")
+        while not one["inSight"] or "at" not in one or half:  # half under the head of a list: a person scrolls first
+            half = False
             if time.monotonic() > until:
                 raise CannotError(f"“{one['name']}” cannot be reached with a pointer.")
             self._page.evaluate(SCROLL_TO, [_press_list(), one["id"]])
