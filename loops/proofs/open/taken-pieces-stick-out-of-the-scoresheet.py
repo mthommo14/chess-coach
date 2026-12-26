@@ -9,5 +9,5 @@ DARK = False
 def proof(player):
     player.opens("games")
     player.presses("sparring_partner_14")
-    player.key("End")
+    player.presses("44... queen takes d6")
     player.must_have_met_no("cut off", "pictures of taken")

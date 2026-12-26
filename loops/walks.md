@@ -46,6 +46,9 @@ What `people` report is a lead, with the steps that led to it, and nothing more.
 4. Run it: `python -m loops.walking.ground loops.walking.proving <your checkout> <file> --port <your port>`.
    Three times "wrong" in the same words, and it is a bug.
    Otherwise find out what the step was that made it so, or let it go.
+   A script must not end with "right" because it never got to the place.
+   A key goes nowhere while the page still opens, and nobody notices; a button that is not there stops the script.
+   So go there by names, and ask with `must_read` or `box` for what has to be there before the look.
 5. Make the script short and its words plain, for the one who mends it: what the player does, what they meet, what should be there.
    Put it in `loops/proofs/open/` under a name that says what it is.
 6. Commit and judge.
