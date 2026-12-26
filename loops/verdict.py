@@ -9,12 +9,15 @@ It returns numbers by name, each like this:
 - `real` is the smallest difference that matters, as a share of `a`, or with `"absolute": True` in the unit itself.
 - A `goal` is what the loop wants to make better. A `guard` must not get worse, and does not count as a gain.
 
-Yes means: at least one goal is better by more than luck and by at least `real`, and nothing is worse by as much.
+Yes means: at least one goal is better by more than luck and by at least `real`, and nothing is worse by as much. A
+number that could not be taken is never a yes: a loop elsewhere read a missing one as zero, and for three days it kept
+changes that made things worse.
 """
 
 import asyncio
 import importlib
 import json
+import math
 import random
 import statistics
 import subprocess
@@ -36,6 +39,10 @@ def _signed(number: dict) -> list[float]:
 
 def compare(number: dict, tests: int = 1) -> dict:
     """The gain, the range it could have by luck, and what that means. One pair is a count that does not wobble."""
+    taken = [*number["a"], *number["b"]]
+    if not taken or len(number["a"]) != len(number["b"]) or any(x is None or not math.isfinite(x) for x in taken):
+        return {"a": math.nan, "b": math.nan, "gain": math.nan, "low": math.nan, "high": math.nan, "said": "missing",
+                "pairs": 0, "role": number["role"], "unit": number.get("unit", "")}  # fmt: skip
     gains, middle = _signed(number), statistics.fmean(number["a"])
     real = number["real"] if number.get("absolute") else number["real"] * abs(middle)
     gain = statistics.fmean(gains)
@@ -65,6 +72,8 @@ def measure(loop: Loop, a: Path, b: Path, work: Path) -> dict:
 def decide(loop: Loop, numbers: dict) -> list[str]:
     """Why not, or nothing when it is better."""
     worse = [f"Worse: {_one(name, n)}" for name, n in numbers.items() if n["said"] == "worse"]
+    worse += [f"Not measured, so nobody knows: {name}" for name, n in numbers.items() if n["said"] == "missing"]
+    worse += [] if numbers else ["The measure gave no numbers."]
     if worse or loop.proof:  # a mended fault is shown by its proof; the numbers only watch that nothing got worse
         return worse
     if not any(n["role"] == "goal" and n["said"] == "better" for n in numbers.values()):
@@ -158,6 +167,7 @@ Say no when any of these is true, and name the file and the line:
 - It has a fault that a player will meet, or code that nobody would want to keep: a second copy of something, an option nobody uses, a trick that needs luck.
 - It adds a package, a paid call, a call to another service, or opens something on the network.
 - It holds a real person's name, a key, or somebody's own games.
+- It makes a test that was there ask for less, or rewrites one to fit the change and not the right behaviour.
 - It is not what the loop is for.
 
 Do not say no for taste, for something that was there before, or for what could be better still: name those as remarks.

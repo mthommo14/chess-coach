@@ -22,33 +22,69 @@ from loops import places
 
 SLOTS = 2
 LONGEST = 45 * 60  # seconds after which a slot counts as left behind
+LOOKS = 3  # seconds between two looks for a free slot
+GONE = 60  # seconds without a look, and whoever waited is not there any more
+
+
+def _is_next(ticket: Path) -> bool:
+    """Whether nobody asked before. Without this, whoever had a slot and wants it again takes it before the others look,
+    and whoever wants both never gets the second."""
+    for other in sorted(ticket.parent.glob("heavy-wait-*")):
+        if other == ticket:
+            return True
+        with contextlib.suppress(OSError):
+            if time.time() - other.stat().st_mtime < GONE:
+                return False
+            other.unlink()
+    return True
+
+
+def _give_back(slot: Path) -> None:
+    """Takes the lock away, but not that of somebody else, who got the slot when it had been held for too long."""
+    for _ in range(20):
+        try:
+            if slot.read_text(encoding="utf-8").split(" ")[0] == str(os.getpid()):
+                slot.unlink()
+            return
+        except FileNotFoundError:
+            return
+        except PermissionError:  # somebody looks at it
+            time.sleep(0.1)
 
 
 @contextlib.contextmanager
 def slots(how_many: int) -> Iterator[None]:
-    """Holds so many of the slots. Whoever wants both waits for the first and keeps it while waiting for the second."""
+    """Holds so many of the slots, first come, first served. Whoever wants both waits for the first and keeps it while
+    waiting for the second."""
     held: list[Path] = []
+    ticket = places.STATE / f"heavy-wait-{time.time_ns()}-{os.getpid()}"
     try:
+        ticket.parent.mkdir(parents=True, exist_ok=True)
         while len(held) < how_many:
+            ticket.touch()
+            if not _is_next(ticket):
+                time.sleep(LOOKS)
+                continue
             for n in range(1, SLOTS + 1):
                 slot = places.STATE / f"heavy-{n}.lock"
                 if slot in held:
                     continue
-                slot.parent.mkdir(parents=True, exist_ok=True)
                 with contextlib.suppress(OSError):
                     if time.time() - slot.stat().st_mtime > LONGEST:
                         slot.unlink()
-                with contextlib.suppress(FileExistsError):
-                    with slot.open("x") as f:
+                with contextlib.suppress(FileExistsError, PermissionError):  # the second while it goes away
+                    with slot.open("x", encoding="utf-8") as f:
                         f.write(f"{os.getpid()} {' '.join(sys.argv[1:])[:200]}")
                     held.append(slot)
                     break
             else:
-                time.sleep(3)
+                time.sleep(LOOKS)
+        ticket.unlink(missing_ok=True)
         yield
     finally:
+        ticket.unlink(missing_ok=True)
         for slot in held:
-            slot.unlink(missing_ok=True)
+            _give_back(slot)
 
 
 def family(root: int) -> set[int]:

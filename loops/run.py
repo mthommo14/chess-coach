@@ -5,6 +5,9 @@ own, decides by numbers whether a change is better, and lands it or throws it aw
     python -m loops.run judge <round>            holds the change against what it replaces; prints yes or no, and why
     python -m loops.run keep <round> --did ...   lands a change that `judge` said yes to on the branch `loops`
     python -m loops.run drop <round> --did ... --learned ...   throws it away and writes down what was learned
+    python -m loops.run idea <loop> --what ... --why ... --worth 1..5   something a later round could try
+    python -m loops.run planned <round>          ends a round that only wrote ideas
+    python -m loops.run shipped <round>          ends a round that brought `loops` into `main`
     python -m loops.run status                   the loops, their last rounds and what is open
 
 Run it from the top of the checkout of the branch `loops`, with the Python of `engine/.venv`. README.md beside this file
@@ -14,19 +17,26 @@ says how the pieces fit together, and ROUND.md is what an agent does in one roun
 import argparse
 import json
 import os
-import random
 import re
 import subprocess
 import sys
 import time
+import traceback
 from datetime import datetime
 from pathlib import Path
 
 from loops import book, limits, places, verdict
 from loops.book import Loop
 
-BUSY_FOR = 5 * 3600  # seconds after which a round that nobody closed counts as left behind
+BUSY_FOR = 6 * 3600  # seconds after which a round that nobody closed is thrown away
+HANDED_ON = 2  # how often a round whose agent stopped is given to another one
 RESTS_FOR = 24 * 3600  # seconds a loop rests after several rounds in a row that brought nothing
+FEW_IDEAS = 3  # with fewer open ones, the next round of a loop only looks for ideas
+SHIP_AT, SHIP_AFTER = 5, 8 * 3600  # so many kept changes, and so many seconds since the last time
+SHIP_ANY = 24 * 3600  # after so long, any kept change is enough
+LONGEST = 3 * 3600  # seconds that judging may take
+PATIENCE = 540  # seconds that `judge` waits before it says that it is still at work
+SHIP = "ship"
 PARTS = {  # what is tested when a file under it has changed
     "engine": ("engine/", "docs/shared.json"),
     "app": ("app/", "docs/shared.json"),
@@ -96,10 +106,23 @@ def turns(loops: list[Loop], rows: dict[str, list[dict]], busy: set[str], now: f
 
 
 def _left_behind(rounds: list[dict], now: float) -> None:
-    """A round whose agent died is thrown away, so that its loop and its lane go on. Its patch is kept."""
+    """A round that nobody closed is thrown away, so that its loop goes on. Its patch is kept."""
     for r in rounds:
         if now - r["at"] > BUSY_FOR:
             _drop(r, "nothing was handed in", "The agent of this round stopped before the end.", kind="left behind")
+
+
+def _ship_due(now: float) -> bool:
+    """Whether what the loops kept should go to `main` now."""
+    if any(r["loop"] == SHIP for r in open_rounds()):
+        return False
+    file = places.STATE / "shipped.json"
+    if not file.exists():  # the clock begins with the first round
+        places.write(file, json.dumps({"at": now, "commit": ""}))
+    last = json.loads(file.read_text(encoding="utf-8"))["at"]
+    rows = [r for loop in book.loops() for r in book.rows(loop.name)]
+    kept = sum(r["kept"] and r["kind"] != "planned" and r["at"] > last for r in rows)
+    return (kept >= SHIP_AT and now - last > SHIP_AFTER) or (kept > 0 and now - last > SHIP_ANY)
 
 
 def next_round(lane: int, only: str | None) -> dict:
@@ -111,22 +134,30 @@ def next_round(lane: int, only: str | None) -> dict:
         now = time.time()
         _left_behind(open_rounds(), now)
         rounds = open_rounds()
-        if mine := [r for r in rounds if r["lane"] == lane]:
-            raise Stop(f"Lane {lane} is busy with {mine[0]['name']}, since {_when(mine[0]['at'])}. Do nothing.")
-        loops = book.loops()
-        rows = {loop.name: book.rows(loop.name) for loop in loops}
-        due = turns(loops, rows, {r["loop"] for r in rounds}, now)
-        if only:
-            due = [t for t in due if t[1].name == only]
-        if not due:
-            raise Stop("No loop has a turn now. Do nothing.")
-        loop = due[0][1]
-        name = f"{loop.name}-{datetime.now():%m%d-%H%M%S}"
-        a_round = {
-            "name": name, "loop": loop.name, "lane": lane, "state": "open", "at": now, "port": 8100 + 10 * lane,
-            "from": places.git("rev-parse", "HEAD"), "folder": str(places.ROUNDS / name),
-        }  # fmt: skip
-        places.checkout(places.ROUNDS / name, f"round/{name}", a_round["from"])
+        # A lane runs one agent at a time, so an open round of this lane is one whose agent has stopped.
+        for r in (r for r in rounds if r["lane"] == lane):
+            r["handed_on"] = r.get("handed_on", 0) + 1
+            if r["handed_on"] <= HANDED_ON:
+                save(r)
+                return r
+            _drop(r, "nothing was handed in", "Several agents stopped before the end.", kind="left behind")
+        name, commit = f"{datetime.now():%m%d-%H%M%S}", places.git("rev-parse", "HEAD")
+        a_round = {"lane": lane, "state": "open", "at": now, "port": 8100 + 10 * lane, "from": commit}
+        if only == SHIP or (not only and _ship_due(now)):
+            a_round |= {"name": f"ship-{name}", "loop": SHIP, "kind": "ship", "branch": f"loops-{name}"}
+        else:
+            loops = book.loops()
+            rows = {loop.name: book.rows(loop.name) for loop in loops}
+            due = turns(loops, rows, {r["loop"] for r in open_rounds()}, now)
+            due = [t for t in due if only in (None, t[1].name)]
+            if not due:
+                raise Stop("No loop has a turn now. Do nothing.")
+            loop = due[0][1].name
+            few = len(book.open_ideas(loop)) < FEW_IDEAS
+            a_round |= {"name": f"{loop}-{name}", "loop": loop, "kind": "plan" if few else "change",
+                        "branch": f"round/{loop}-{name}"}  # fmt: skip
+        a_round["folder"] = str(places.ROUNDS / a_round["name"])
+        places.checkout(Path(a_round["folder"]), a_round["branch"], commit)
         save(a_round)
     return a_round
 
@@ -150,27 +181,39 @@ def _behind(folder: Path) -> bool:
 
 
 def brief(a_round: dict) -> str:
-    loop = book.loop(a_round["loop"])
-    folder = Path(a_round["folder"])
-    rows = [_told(r) for r in book.rows(loop.name)[-12:]]
-    lines = [
-        f"# Round {a_round['name']} of the loop `{loop.name}`",
-        "",
-        f"- Your checkout: `{folder.as_posix()}` (branch `round/{a_round['name']}`). Change nothing outside it.",
-        f"- Your notes, pictures and test data: `{(places.HOME / 'work' / a_round['name']).as_posix()}`.",
+    """All that a fresh agent needs to know about its round, and where the rest is."""
+    folder, work = Path(a_round["folder"]), places.HOME / "work" / a_round["name"]
+    work.mkdir(parents=True, exist_ok=True)
+    top = [f"# Round {a_round['name']}", ""]
+    if a_round.get("handed_on"):
+        top += ["**An agent before you began this round and stopped.** Look at `git log loops..HEAD`, `git status` and "
+                "its notes, then finish it, or drop it when it leads nowhere.", ""]  # fmt: skip
+    top += [
+        f"- Your checkout: `{folder.as_posix()}` (branch `{a_round['branch']}`). Change nothing outside it.",
+        f"- Your notes, pictures and test data: `{work.as_posix()}`.",
         f"- Your ports: {a_round['port']} to {a_round['port'] + 9}.",
+    ]
+    if a_round["kind"] == "ship":
+        return "\n".join([*top, "", "This round brings what the loops kept into `main`. Do what `loops/SHIP.md` says."])
+    loop = book.loop(a_round["loop"])
+    read = f"Read now, in this order: `loops/ROUND.md`, `loops/{loop.name}.md` (your loop), then `AGENTS.md`."
+    rows = [_told(r) for r in book.rows(loop.name)[-12:]] or ["None yet: you are the first."]
+    past = ["## The last rounds of this loop, the newest last", "", *rows, ""]
+    if a_round["kind"] == "plan":
+        known = [f"- {i['what']}{' (done: ' + i['done'] + ')' if i['done'] else ''}" for i in book.ideas(loop.name)]
+        return "\n".join([
+            *top, "", read, "",
+            "**This round only looks for ideas and changes no code.** Look at the app, its numbers and its code as "
+            "`loops/ROUND.md` says under \"A round that plans\".", "",
+            *past, "## Ideas there were before", "", *(known or ["None."]),
+        ])  # fmt: skip
+    ideas = book.open_ideas(loop.name)[:8]
+    top += [
         f"- You may change: {', '.join(f'`{m}`' for m in loop.may)}, at most {loop.most_lines} lines.",
-        f"- It is measured by: {loop.measure or 'a test that fails before the change and passes after it'}.",
-        "",
-        "Read now, in this order: `loops/ROUND.md`, "
-        f"`loops/{loop.name}.md` (your loop), then `AGENTS.md`, all in your checkout.",
-        "",
-        "## The last rounds of this loop, the newest last",
-        "",
-        *(rows or ["None yet: you are the first."]),
-    ]  # fmt: skip
-    (places.HOME / "work" / a_round["name"]).mkdir(parents=True, exist_ok=True)
-    return "\n".join(lines)
+        f"- It is measured by: {loop.measure or 'a proof that fails before the change and passes after it'}.",
+    ]
+    told = [f"- {i['id']} (worth {i['worth']}): {i['what']} Why: {i['why']}" for i in ideas]
+    return "\n".join([*top, "", read, "", *past, "## Ideas nobody took yet, the most valuable first", "", *told])
 
 
 # ---------- is it better? ----------
@@ -233,15 +276,17 @@ def _faults(a_round: dict, loop: Loop) -> list[str]:
     new = _new(folder, "loops")
     out += [f"{name} says how changes are judged. No round may touch it." for name in changed
             if book.forbidden(name, name in new, loop)]  # fmt: skip
+    out += [f"{name} waits for the owner. Write it as an `idea` with `--owner`, and leave the file." for name in changed
+            if any(book.fits(name, p) for p in book.OWNERS)]  # fmt: skip
     lines = sum(a + b for name, (a, b) in changed.items() if not book.fits(name, "**/*.md") or not loop.words_free)
     if lines > loop.most_lines:
         out.append(f"{lines} lines changed, and {loop.most_lines} are allowed. Make it smaller, or split it.")
     if not loop.fewer_tests:
         out += _weaker_tests(folder, "loops", list(changed))
-    said = places.git("log", "--format=%an <%ae>%n%B", "loops..HEAD", at=folder)
-    if re.search(r"co-authored-by|generated with|claude|\bagent\b", said, re.I):
-        out.append("A commit message names an agent or a co-author.")
-    if "—" in said or "—" in places.git("diff", "loops...HEAD", at=folder):
+    said = places.git("log", "--no-merges", "--format=%B", "loops..HEAD", at=folder)
+    if re.search(r"co-authored-by|generated with|\N{ROBOT FACE}", said, re.I):
+        out.append("A commit message names a co-author or what it was made with.")
+    if re.search(r"^\+.*\N{EM DASH}", places.git("diff", "loops...HEAD", at=folder), re.M) or "\N{EM DASH}" in said:
         out.append("There is an em dash in the change.")
     out += places.private(folder, "loops")
     if since != places.git("merge-base", since, "loops"):
@@ -269,7 +314,44 @@ def _checks(folder: Path, changed: dict, log: Path) -> list[str]:
     return [what for what, command, where in todo if not _run(command, where, log, env)]
 
 
-def judge(name: str) -> dict:
+def judge(name: str) -> dict | None:
+    """Starts judging, or finds the one that runs, and waits for a while. None while it is still at work: a program that
+    an agent starts may not run for as long as this takes."""
+    a_round = load(name)
+    answer, running = places.HOME / "work" / name / "answer.json", places.HOME / "work" / name / "judging"
+    if not running.exists():
+        answer.unlink(missing_ok=True)
+        places.write(running, a_round["name"])
+        how = {"creationflags": 0x00000200 | places.QUIET} if os.name == "nt" else {"start_new_session": True}
+        with (running.parent / "judging.log").open("w", encoding="utf-8") as log:
+            subprocess.Popen([sys.executable, "-m", "loops.run", "judging", name], cwd=places.BASE, stdout=log,
+                             stderr=subprocess.STDOUT, **how)  # fmt: skip
+    until = time.time() + PATIENCE
+    while time.time() < until:
+        if answer.exists() and not running.exists():
+            return json.loads(answer.read_text(encoding="utf-8"))
+        if time.time() - running.stat().st_mtime > LONGEST if running.exists() else not answer.exists():
+            running.unlink(missing_ok=True)
+            raise Stop(f"Judging stopped without an answer. See {(running.parent / 'judging.log').as_posix()}.")
+        time.sleep(2)
+    return None
+
+
+def judging(name: str) -> None:
+    """What `judge` starts: writes the answer into the work folder of the round, also when it goes wrong."""
+    work = places.HOME / "work" / name
+    try:
+        said = _judge(name)
+    except Stop as stop:
+        said = {"yes": False, "why": [str(stop)], "numbers": {}}
+    except Exception as wrong:
+        traceback.print_exc()
+        said = {"yes": False, "why": [f"The judge itself broke: {type(wrong).__name__}: {wrong}"], "numbers": {}}
+    places.write(work / "answer.json", json.dumps(said, indent=1))
+    (work / "judging").unlink(missing_ok=True)
+
+
+def _judge(name: str) -> dict:
     """Yes or no, by the rules of the loop as they stand on `loops`, and never as the round left them."""
     a_round = load(name)
     loop, folder = book.loop(a_round["loop"]), Path(a_round["folder"])
@@ -311,20 +393,28 @@ def judge(name: str) -> dict:
 # ---------- the end of a round ----------
 
 
-def _close(a_round: dict, *, kept: bool, did: str, learned: str, kind: str) -> None:
+def _close(a_round: dict, *, kept: bool, did: str, learned: str, kind: str, idea: int = 0) -> None:
     folder = Path(a_round["folder"])
+    if a_round["loop"] == SHIP:
+        a_round |= {"state": kind, "closed": time.time()}
+        save(a_round)
+        places.remove(folder, a_round["branch"])
+        return
     last = (a_round.get("judged") or [{}])[-1]
     book.add(a_round["loop"], {
         "at": time.time(), "round": a_round["name"], "kept": kept, "did": did, "learned": learned, "kind": kind,
         "numbers": verdict.in_words(last.get("numbers") or {}), "minutes": round((time.time() - a_round["at"]) / 60),
     })  # fmt: skip
-    places.commit(["loops/ledger"], f"loops: {'keep' if kept else 'drop'} {a_round['name']}")
+    if idea:
+        book.close_idea(a_round["loop"], idea, f"{'kept' if kept else 'dropped'} in {a_round['name']}")
+    ended = kind if kind == "planned" else "kept" if kept else "dropped"
+    places.commit(["loops/ledger", "loops/ideas"], f"loops: {ended} {a_round['name']}")
     a_round |= {"state": "kept" if kept else "dropped", "closed": time.time()}
     save(a_round)
-    places.remove(folder, f"round/{a_round['name']}")
+    places.remove(folder, a_round["branch"])
 
 
-def keep(name: str, did: str, learned: str) -> str:
+def keep(name: str, did: str, learned: str, idea: int) -> str:
     a_round = load(name)
     folder = Path(a_round["folder"])
     last = (a_round.get("judged") or [{}])[-1]
@@ -334,30 +424,59 @@ def keep(name: str, did: str, learned: str) -> str:
         raise Stop("`judge` has not said yes to the last commit of this round.")
     with places.locked("landing"):
         if _behind(folder):
-            theirs = set(_changed(places.BASE, f"round/{name}"))
+            theirs = set(_changed(places.BASE, a_round["branch"]))
             if theirs & set(_changed(folder, "loops")):
                 raise Stop("Somebody landed a change of the same files since. Merge `loops` and judge again.")
-        places.git("merge", "--no-ff", "-m", f"{did}", f"round/{name}")
-        _close(a_round, kept=True, did=did, learned=learned, kind="better")
+        places.git("merge", "--no-ff", "-m", did, a_round["branch"])
+        _close(a_round, kept=True, did=did, learned=learned, kind="better", idea=idea)
     return f"Landed on `loops`: {did}"
 
 
-def _drop(a_round: dict, did: str, learned: str, kind: str = "no better") -> None:
+def _drop(a_round: dict, did: str, learned: str, kind: str = "no better", idea: int = 0) -> None:
     folder = Path(a_round["folder"])
     if folder.exists():
         patch = places.HOME / "dropped" / f"{a_round['name']}.patch"
         text = places.git("diff", f"{a_round['from']}", at=folder, fails=True) or ""
         places.write(patch, text + "\n")
     with places.locked("landing"):
-        _close(a_round, kept=False, did=did, learned=learned, kind=kind)
+        _close(a_round, kept=False, did=did, learned=learned, kind=kind, idea=idea)
 
 
-def drop(name: str, did: str, learned: str) -> str:
+def drop(name: str, did: str, learned: str, idea: int) -> str:
     a_round = load(name)
     if a_round["state"] != "open":
         raise Stop(f"{name} is closed already.")
-    _drop(a_round, did, learned)
+    _drop(a_round, did, learned, idea=idea)
     return f"Dropped. The patch is in {(places.HOME / 'dropped').as_posix()}."
+
+
+def planned(name: str) -> str:
+    a_round = load(name)
+    if a_round["state"] != "open" or a_round["kind"] != "plan":
+        raise Stop(f"{name} is not an open round that plans.")
+    new = [i for i in book.ideas(a_round["loop"]) if i["from"] == name]
+    if len(new) < FEW_IDEAS:
+        raise Stop(f"It wrote {len(new)} ideas. Write them with `idea {a_round['loop']} --by {name} ...` first.")
+    with places.locked("landing"):
+        _close(a_round, kept=True, did=f"Wrote {len(new)} ideas.", learned="", kind="planned")
+    return f"{len(new)} ideas are on the list."
+
+
+def shipped(name: str) -> str:
+    """After the pull request was merged: `loops` and the main checkout take in what `main` is now."""
+    a_round = load(name)
+    if a_round["state"] != "open" or a_round["loop"] != SHIP:
+        raise Stop(f"{name} is not an open round that ships.")
+    places.git("fetch", "origin")
+    if places.git("merge-base", "--is-ancestor", a_round["from"], "origin/main", fails=True) is None:
+        raise Stop("What this round took from `loops` is not in `origin/main`. Merge the pull request first.")
+    with places.locked("landing"):
+        places.git("merge", "-m", "Take in main", "origin/main")
+        if places.git("branch", "--show-current", at=places.MAIN) == "main":
+            places.git("merge", "--ff-only", "origin/main", at=places.MAIN)
+        places.write(places.STATE / "shipped.json", json.dumps({"at": a_round["at"], "commit": a_round["from"]}))
+        _close(a_round, kept=True, did="", learned="", kind="shipped")
+    return f"`main` has everything up to {a_round['from'][:8]}."
 
 
 # ---------- for a person ----------
@@ -368,16 +487,34 @@ def status() -> str:
     lines = [f"The week's limit: {limits.words()}", ""]
     if places.PAUSE.exists():
         lines += ["PAUSED: " + places.PAUSE.read_text(encoding="utf-8").strip(), ""]
-    lines += ["| Loop | Rounds | Kept | The last one | Now |", "|---|---|---|---|---|"]
+    lines += ["| Loop | Rounds | Kept | Ideas left | The last one | Now |", "|---|---|---|---|---|---|"]
     busy = {r["loop"]: r for r in open_rounds()}
     for loop in book.loops():
         rows = book.rows(loop.name)
         last = f"{_when(rows[-1]['at'])}: {_end(rows[-1])}, {rows[-1]['did']}" if rows else "-"
         here = busy.get(loop.name)
         state = f"{here['name']}, since {_when(here['at'])}" if here else _rests(loop, rows, now)
-        lines.append(f"| {loop.name} | {len(rows)} | {sum(r['kept'] for r in rows)} | {last} | {state or 'waits'} |")
+        left = len(book.open_ideas(loop.name))
+        kept = sum(r["kept"] and r["kind"] != "planned" for r in rows)
+        lines.append(f"| {loop.name} | {len(rows)} | {kept} | {left} | {last} | {state or 'waits'} |")
+    if SHIP in busy:
+        lines.append(f"| {SHIP} | | | | | {busy[SHIP]['name']}, since {_when(busy[SHIP]['at'])} |")
+    waits = [f"- {loop.name} {i['id']}: {i['what']}" for loop in book.loops() for i in book.ideas(loop.name)
+             if i.get("owner") and not i["done"]]  # fmt: skip
+    lines += ["", "Waits for the owner:", *waits] if waits else []
     ahead = places.git("rev-list", "--count", "--no-merges", "main..loops")
     return "\n".join([*lines, "", f"`loops` is {ahead} commits ahead of `main`."])
+
+
+def _answer(name: str, said: dict | None) -> str:
+    if said is None:
+        return "Still judging. Run the same command again; it goes on where it is."
+    lines = ["YES" if said["yes"] else "NO", *(f"- {w}" for w in said["why"])]
+    lines += ["- Better, and nothing else got worse."] if said["yes"] else []
+    lines += [f"- Remark for later: {r}" for r in said.get("look", {}).get("remarks", [])]
+    if said["numbers"]:
+        lines.append(verdict.table(said["numbers"]))
+    return "\n".join([*lines, "", f"More in {(places.HOME / 'work' / name).as_posix()}."])
 
 
 def main() -> None:
@@ -393,23 +530,38 @@ def main() -> None:
         if what != "judge":
             p.add_argument("--did", required=True, help="what was changed, in one sentence")
             p.add_argument("--learned", required=what == "drop", default="", help="what the next round should know")
+            p.add_argument("--idea", type=int, default=0, help="the number of the idea on the list, if it was one")
+    for what in ("planned", "shipped", "judging"):
+        sub.add_parser(what).add_argument("round")
+    i = sub.add_parser("idea")
+    i.add_argument("loop", choices=[loop.name for loop in book.loops()])
+    i.add_argument("--what", dest="text", required=True, help="the one thing to do")
+    i.add_argument("--why", required=True, help="what a player gains, and which number should move")
+    i.add_argument("--worth", type=int, choices=range(1, 6), required=True, help="5: a player would tell a friend")
+    i.add_argument("--by", default="somebody", help="the round that saw it")
+    i.add_argument("--owner", action="store_true", help="no round may do it: the owner has to say yes first")
     sub.add_parser("status")
     args = ap.parse_args()
-    random.seed()
     os.chdir(places.BASE)
     try:
-        if args.what == "next":
-            print(brief(next_round(args.lane, args.only)))
-        elif args.what == "judge":
-            said = judge(args.round)
-            print("YES" if said["yes"] else "NO")
-            print("\n".join(f"- {w}" for w in said["why"]) or "- Better, and nothing else got worse.")
-            if said["numbers"]:
-                print(verdict.table(said["numbers"]))
-        elif args.what == "status":
-            print(status())
-        else:
-            print((keep if args.what == "keep" else drop)(args.round, args.did, args.learned))
+        match args.what:
+            case "next":
+                print(brief(next_round(args.lane, args.only)))
+            case "judge":
+                print(_answer(args.round, judge(args.round)))
+            case "judging":
+                judging(args.round)
+            case "status":
+                print(status())
+            case "idea":
+                with places.locked("landing"):
+                    idea = book.add_idea(args.loop, args.text, args.why, args.worth, args.by, owner=args.owner)
+                    places.commit(["loops/ideas"], f"loops: an idea for {args.loop}")
+                print(f"Idea {idea['id']} of `{args.loop}`.")
+            case "planned" | "shipped":
+                print((planned if args.what == "planned" else shipped)(args.round))
+            case _:
+                print((keep if args.what == "keep" else drop)(args.round, args.did, args.learned, args.idea))
     except Stop as stop:
         sys.exit(str(stop))
 

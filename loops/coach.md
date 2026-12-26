@@ -71,7 +71,8 @@ It agrees with the paid model about which conversations are hard as well as it a
 From the marks and answers of the coach as it is: 0.638 over 108 conversations, and 0.593 over the 27 that a round may read.
 Something false stood in half of all conversations, by two readings.
 Weakest are plans and their own games (0.50), nerves (0.53), endgames (0.55) and wrong beliefs (0.59).
-These were read by hand in the twelve weakest that a round may read:
+These were read by hand in the twelve weakest that a round may read.
+`loops/ideas/coach.jsonl` has them too, and there each is crossed off when it is done.
 
 1. A follow up without its subject.
    "why the 4th row and not the 5th" and "ok so f4 comes, what do i do" are looked up as they stand, and what comes back is about something else.

@@ -60,6 +60,7 @@ Neither the player nor you give marks: that is done by the measure, with a Claud
 ## What to try first
 
 This list is from building the loop and not from a measurement, so trust what you see over it.
+`loops/ideas/questions.jsonl` has it too, and there each is crossed off when it is done.
 
 1. A question about something that is only on the board: "why is that one bad", with a position and without a name for the move.
 2. A player who draws arrows or circles on the board and asks about them.
