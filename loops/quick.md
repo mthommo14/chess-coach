@@ -1,6 +1,6 @@
 +++
 goal = "Less has to come and less has to be done before the player can go on: bytes, requests, calls, statements, modules."
-may = ["app/**", "engine/src/**", "engine/tests/**", "hosting/**", "docs/api.md", "docs/architecture.md", "!app/package.json", "!app/package-lock.json", "!hosting/pyproject.toml", "!hosting/uv.lock", "!engine/src/chess_coach/harness/**", "!engine/src/chess_coach/knowledge/**"]
+may = ["app/**", "engine/src/**", "engine/tests/**", "docs/api.md", "docs/architecture.md", "!app/package.json", "!app/package-lock.json", "!engine/src/chess_coach/harness/**", "!engine/src/chess_coach/knowledge/**"]
 weight = 1.0
 measure = "quick"
 most_lines = 400
@@ -67,6 +67,7 @@ Numbers are from the made-up player's data, on 26 December 2026.
 - No new package, and none newer: the two lock files and `package.json` stay as they are.
 - The API stays what it is. When an answer has to change, `docs/api.md` changes in the same commit, and an app that was loaded before the change still has to work with it.
 - Nothing that a player sees comes later, goes away or is said in fewer words for a smaller number.
-- No data is thrown away, and no migration: those need a person.
+- No data is thrown away, and there is no new migration.
+- `hosting/` and `migrations.py` wait for the owner. What the hosted copy loads at its start comes from `engine/src`, and can be made less there.
 - The live site and its database are not measured and not touched.
 - Nothing in the code asks whether it is being measured.
