@@ -71,6 +71,9 @@ This list is from building the loop and not from a measurement, so trust what yo
 7. A level that does not fit the question: a new player who asks for theory, or a master who asks for a rule.
 8. A question that the player's own games could answer, asked without saying so.
 
+A failure that somebody met in real use is worth more than one you thought up, but it only counts when today's coach still fails it.
+Say it again in made-up words, with a made-up game: what a person wrote to the coach is private and is never committed, not even in part.
+
 ## What is out of bounds
 
 - Changing any conversation that is there, `always.toml`, `labels.jsonl`, or anything that marks: the old marks would mean nothing.

@@ -46,6 +46,10 @@ A judged round has the same file in its work folder, under `quick/`.
 5. Run the tests of the part, and the line above again.
 6. Look at the page itself in a window and on a phone, on a first visit and on a second one.
 
+The made-up player has few games, and a real one can have ten thousand.
+So look now and then at what grows with them: put many copies of the made-up games into the data of your work folder and see which address reads more rows for it.
+Look also at what the page does on a slow network, and when the connection drops in the middle: the player has to see what is there already, and the rest has to come by itself.
+
 ## What to try first
 
 Numbers are from the made-up player's data, on 26 December 2026.
