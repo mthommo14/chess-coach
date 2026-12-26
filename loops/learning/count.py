@@ -1,7 +1,7 @@
 """What the days of one made-up learner come to, in numbers. All of it is read from the log that `visits.py` writes."""
 
 import re
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from statistics import fmean
 
 import chess
@@ -47,12 +47,15 @@ def _first(visit: list[dict]) -> tuple[int, float]:
 
 def put_right(met: list[dict], last: int) -> float | None:
     """Of the puzzles that went wrong the first time, the share that came back on another day and was solved then:
-    within 1, 3 and 7 days, and the average of the three. Only slips that have had so long."""
-    first, again = {}, defaultdict(list)
+    within 1, 3 and 7 days, and the average of the three. Only slips that have had so long.
+
+    It counts only when the puzzle was met once on that day. Whoever does yesterday's whole set over and over meets it
+    several times, among all that went right, and that is not a mistake that came back."""
+    first, again, often = {}, defaultdict(list), Counter((one["puzzle"], one["day"]) for one in met)
     for one in met:
         if one["puzzle"] not in first:
             first[one["puzzle"]] = one
-        elif one["first"]:
+        elif one["first"] and often[one["puzzle"], one["day"]] == 1:
             again[one["puzzle"]].append(one["day"])
     slips = {i: one["day"] for i, one in first.items() if not one["first"]}
     shares = []

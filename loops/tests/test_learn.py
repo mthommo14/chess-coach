@@ -185,6 +185,13 @@ def test_a_slip_has_to_come_back_on_another_day_and_be_solved():
     )
 
 
+def test_a_set_done_over_and_over_is_no_slip_that_came_back():
+    whole = [_met("a", 0, False), _met("b", 0, True)]
+    over = [_met("a", 1, True), _met("b", 1, True), _met("a", 1, True), _met("b", 1, True)]
+    assert count.put_right([*whole, *over], last=1) == 0
+    assert count.put_right([*whole, _met("a", 1, True)], last=1) == 1
+
+
 def test_a_slip_counts_only_for_as_long_as_somebody_looked():
     assert count.put_right([_met("a", 7, False)], last=7) is None
     assert count.put_right([_met("a", 6, False), _met("a", 7, True)], last=7) == 1
