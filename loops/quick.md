@@ -60,7 +60,7 @@ Numbers are from the made-up player's data, on 26 December 2026.
 8. **The page of the games between AIs asks for the same game twice**, `/api/ai-games/{name}`, each time it is opened. It is the only address that a page asks for more than once.
 9. **The first page asks for `/api/brilliant`, `/api/path`, `/api/walks`, `/api/ai-games` and `/api/training-options` as well**, before anybody opened the pages that show them. All eight pages ask for the same 13 addresses again each time they are opened by their address.
 10. **The state is opened 16 times before the coach's first word**, with 107 statements in all.
-11. **582 modules at the start**, 681 for the hosted copy. `opentelemetry` (30), `pygments`, `watchfiles`, `click` and `python_multipart` are among them, and nothing of ours asks for them by name.
+11. **589 modules at the start**, 689 for the hosted copy and 769 once the first page is answered. `opentelemetry` (30), `pygments`, `watchfiles`, `click` and `python_multipart` are among them, and nothing of ours asks for them by name.
 
 ## Out of bounds
 
