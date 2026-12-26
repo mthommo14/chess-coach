@@ -27,7 +27,7 @@ from collections.abc import Callable, Iterable
 from datetime import date
 from pathlib import Path
 
-from loops import heavy, places
+from loops import heavy, places, verdict
 from loops.talks import marks, standin
 from loops.talks.ask import Ask, Stand, ask
 
@@ -37,6 +37,7 @@ AGAIN = 2  # the second time round has the numbers 3 and 4
 REAL = 0.01  # of the mark, which goes from 0 to 1
 TIMED = 6  # conversations that are played again for the time the code takes
 TIMES = 2
+GOAL = "mark of what the round has not read"
 
 
 def kinds() -> dict[str, str]:
@@ -169,7 +170,7 @@ def run(a: Path, b: Path, work: Path) -> dict:
         return lambda one: of[one]["mark"]
 
     out = {
-        "mark of what the round has not read": paired(
+        GOAL: paired(
             by_name(asks, mark(was)), by_name(asks, mark(now)), "more", "goal", real=REAL, absolute=True),
         "mark of what it has read": paired(
             by_name(shown(about), mark(was_shown)), by_name(shown(about), mark(now_shown)), "more", "guard",
@@ -181,7 +182,7 @@ def run(a: Path, b: Path, work: Path) -> dict:
     for name, (count, more) in COUNTS.items():
         a_side, b_side = (_counted(count, stand, asks) for stand in (base, new))
         out[name] = paired(a_side, b_side, "less", "guard", **more)
-    if gained:  # it takes the whole computer, so only for what may land
+    if verdict.compare(out[GOAL])["said"] == "better":  # it takes the whole computer, so only for what may land
         found = _seconds(base, new, sorted(about)[:: max(1, len(about) // TIMED)][:TIMED], mine)
         out["seconds of the code"] = found | {"better": "less", "role": "guard", "real": 0.15, "unit": "s an answer"}
     return out
