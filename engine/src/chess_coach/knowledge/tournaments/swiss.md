@@ -9,7 +9,7 @@ In a Swiss tournament everyone plays every round, and you meet people with about
 You never play the same person twice, and nobody is knocked out.
 If you win, the next opponent is harder; if you lose, easier.
 In a round robin everybody plays everybody, which only works in small groups.
-A bye is a round without an opponent, usually because the number of players is odd, and it normally gives a full point.
+A bye is a round without an opponent, usually because the number of players is odd, and it gives a full point unless the event says otherwise.
 Players with the same score are put in order by tiebreaks, such as the points their opponents made.
 
 ## Asked

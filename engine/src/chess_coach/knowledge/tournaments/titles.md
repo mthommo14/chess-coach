@@ -8,15 +8,15 @@ related: tournaments/elo, training/study-plan-expert
 Titles are given by FIDE, the world chess federation, and are kept for life.
 The highest is grandmaster, then international master, FIDE master and candidate master.
 A grandmaster needs a rating of 2500 at some point, and results of grandmaster strength in several strong tournaments, called norms.
-An international master needs 2400 and norms, and a FIDE master 2300.
+An international master needs 2400 and norms, a FIDE master 2300, and a candidate master 2200.
 There are also titles for women only, such as woman grandmaster, with lower limits; women can earn all the open titles too.
-Most grandmasters started as children and needed about ten years or more.
 
 ## Asked
 
 - What is a grandmaster, and how do you become one?
   It is the highest title, given by FIDE for life.
-  You need a rating of 2500 at some point, and results of that strength in several strong tournaments, called norms.
+  You need a rating of 2500 at some point, and at least 27 games at the strength of a grandmaster, against strong opponents.
+  Most people collect them in three tournaments, and each of these results is called a norm.
 - What do GM, IM and FM mean?
   They are titles for life: grandmaster, international master and FIDE master, from the highest down.
   They need ratings of 2500, 2400 and 2300.
@@ -25,5 +25,6 @@ Most grandmasters started as children and needed about ten years or more.
   About two thousand people have the title, and 44 of them were women in 2025.
   The world federation has given it since 1950.
 - What is a norm in chess?
-  One result at the strength of the title, normally over at least nine games against strong opponents.
-  For grandmaster you need several of them, and a rating of 2500 as well.
+  One tournament result at the strength of the title, normally over at least nine games.
+  For grandmaster you have to score like somebody rated 2600, and at least three of your opponents have to be grandmasters.
+  With norms from 27 games and a rating of 2500 you have the title.

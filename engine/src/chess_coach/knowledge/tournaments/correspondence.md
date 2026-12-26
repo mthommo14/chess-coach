@@ -6,10 +6,10 @@ related: tournaments/fair-play, tournaments/time-controls, training/studying-ope
 ---
 
 In correspondence chess you have days for a move, and the two players are never at the board together.
-It used to go by post, and today websites call it daily chess.
+It used to go by post, and today it goes over websites: Chess.com calls it daily chess, and Lichess correspondence.
 On Lichess and Chess.com you may look into opening books and databases of games during a daily game.
 Engines are forbidden there, and so is help from another person.
-The world federation for correspondence chess is an exception and allows engines, so always read the rules of the place where you play.
+The world federation for correspondence chess, the ICCF, is an exception and allows engines, so always read the rules of the place where you play.
 
 ## Asked
 
