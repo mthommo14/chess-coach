@@ -242,6 +242,7 @@ class Player:
             cdp.send("Input.dispatchMouseEvent", told | {"pointerType": "pen"})
             self._page.wait_for_timeout(16)
         cdp.detach()
+        self._page.wait_for_timeout(600)  # nobody has a finger there sooner, and the board takes it for the hand's side
 
     def _by_finger(self, spots: list[tuple[float, float]]) -> None:
         """The finger stands still before it lifts. After one that lifts on the way Chrome makes no click of the next tap
@@ -464,6 +465,7 @@ class Player:
     def goes_back(self) -> None:
         def go() -> None:
             self._page.go_back(wait_until="commit")
+            self._page.wait_for_timeout(300)  # the address can be the old one for a moment
             if not self._page.url.startswith(self._base):  # out of the app, from its first page
                 self._page.go_forward(wait_until="commit")
                 self._stands()
@@ -483,10 +485,10 @@ class Player:
         """The same page once more. What was on the board has to be there again."""
         self._online()
         self._somewhere()
+        self._page.wait_for_timeout(450)  # what was just done is written down within 300 ms
         before = self._look()
 
         def go() -> None:
-            self._page.wait_for_timeout(450)  # what was just done is written down within 300 ms
             self._page.reload(wait_until="load", timeout=60_000)
             self._stands()
             self._page.wait_for_timeout(500)
@@ -603,6 +605,17 @@ class Player:
         """What can be read without scrolling: the words that lie open in the window."""
         return " ".join(self._look()["read"])
 
+    def tip_of(self, words: str) -> str:
+        """What comes up in a small box when the pointer rests on exactly these words, the last of them on the page."""
+        said = self._page.get_by_text(words, exact=True).last
+        try:
+            said.hover(timeout=self._patience * 1000)
+            tip = self._page.locator('[role="tooltip"], .tip').last
+            tip.wait_for(state="visible", timeout=4000)
+            return tip.inner_text().strip()
+        except PlaywrightError as error:
+            raise CannotError(f"Nothing comes up at “{words}”.") from error
+
     def names(self) -> list[str]:
         """What can be pressed, by its name."""
         return [c["name"] for c in self._look()["controls"] if c["heard"] and not c["off"]]
@@ -650,6 +663,14 @@ class Player:
     def untrue(self, fen: str, line: list[dict]) -> str:
         """What the app says about the moves of this line and the rules say is false, or nothing."""
         return truth.untrue(fen, line)
+
+    def guarded(self, fen: str, square: str) -> bool:
+        """Whether a piece of its own side could take back on this square."""
+        board, at = chess.Board(fen), chess.parse_square(square)
+        side = board.color_at(at)
+        if side is None:
+            raise CannotError(f"There is nothing on {square}.")
+        return board.is_attacked_by(side, at)
 
     def loses(self, fen: str, uci: str) -> int:
         """How many points of win chance this move gives away against the best one, by Stockfish."""

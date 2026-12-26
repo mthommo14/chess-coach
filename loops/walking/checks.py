@@ -170,7 +170,7 @@ def standing(page: dict, art: dict[str, str]) -> list[Fault]:
                     f"The chances are {whole[0]} and {whole[1]}, which is not 100.",
                 )
             )
-    if page["words"] == 0:
+    if page["words"] == 0 and page["path"].startswith("/"):  # and not the empty page that a browser begins with
         out.append(Fault("broken", "empty page", "The page is empty."))
     return list(dict.fromkeys(out))
 

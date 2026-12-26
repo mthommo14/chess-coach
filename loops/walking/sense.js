@@ -65,8 +65,8 @@
   };
   const roleOf = (el) => el.getAttribute('role') ?? { BUTTON: 'button', A: 'link', TEXTAREA: 'text', SELECT: 'select', SUMMARY: 'button' }[el.tagName] ?? (el.tagName === 'INPUT' ? (/^(checkbox|radio|range|button|submit|file)$/.test(el.type) ? el.type : 'text') : 'thing');
 
-  // A menu or a window that is open lies over things on purpose, and so do a tip and a hanging board that comes down.
-  const layers = [...document.querySelectorAll('[role="menu"], [role="dialog"], [role="listbox"], dialog[open], .unfold')].filter((el) => seen(el) && !el.closest('[inert]'));
+  // A menu, a list or a window that is open lies over things on purpose, and so do a tip and a hanging board that comes down.
+  const layers = [...document.querySelectorAll('[role="menu"], [role="dialog"], [role="listbox"], select:open, dialog[open], .unfold')].filter((el) => seen(el) && !el.closest('[inert]'));
   const isUnder = (el) => layers.length > 0 && !layers.some((layer) => layer.contains(el));
   const PASSING = '[role="tooltip"], .tip, .rail, .toast';
   const onTop = (el, x, y) => {
