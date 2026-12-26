@@ -527,7 +527,7 @@ def main() -> None:
         sub.add_parser(what).add_argument("round")
     i = sub.add_parser("idea")
     i.add_argument("loop", choices=[loop.name for loop in book.loops()])
-    i.add_argument("--what", required=True)
+    i.add_argument("--what", dest="text", required=True, help="the one thing to do")
     i.add_argument("--why", required=True, help="what a player gains, and which number should move")
     i.add_argument("--worth", type=int, choices=range(1, 6), required=True, help="5: a player would tell a friend")
     i.add_argument("--by", default="somebody", help="the round that saw it")
@@ -547,7 +547,7 @@ def main() -> None:
                 print(status())
             case "idea":
                 with places.locked("landing"):
-                    idea = book.add_idea(args.loop, args.what, args.why, args.worth, args.by, owner=args.owner)
+                    idea = book.add_idea(args.loop, args.text, args.why, args.worth, args.by, owner=args.owner)
                     places.commit(["loops/ideas"], f"loops: an idea for {args.loop}")
                 print(f"Idea {idea['id']} of `{args.loop}`.")
             case "planned" | "shipped":

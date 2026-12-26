@@ -259,6 +259,16 @@ def test_a_loop_without_ideas_plans_first(small):
     assert run.next_round(1, None)["kind"] == "change"
 
 
+def test_an_idea_is_written_down_by_the_command_that_rounds_use(small, monkeypatch):
+    monkeypatch.chdir(small)
+    monkeypatch.setattr(run.sys, "stdout", run.sys.__stdout__)
+    told = ["idea", "lines", "--what", "Three lines less", "--why", "because", "--worth", "4", "--by", "me"]
+    monkeypatch.setattr(run.sys, "argv", ["run", *told])
+    run.main()
+    assert [(i["what"], i["worth"]) for i in book.ideas("lines") if i["from"] == "me"] == [("Three lines less", 4)]
+    assert not places.git("status", "--porcelain", at=small)
+
+
 def test_what_waits_for_the_owner_is_listed_and_given_to_no_round(small):
     for idea in book.ideas("lines")[:2]:
         book.close_idea("lines", idea["id"], "kept in x")
