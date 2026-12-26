@@ -222,6 +222,7 @@ class Side:
         """Everything that opens and closes. A movement is seen by its own time, so a slow frame changes nothing."""
         with self.tab() as tab:
             tab.open()
+            tab.cdp.send("Animation.enable")
             for width in (1440, 1180):
                 tab.size(width, 900)
                 tab.rest()
@@ -239,8 +240,11 @@ class Side:
                         tab.page.keyboard.press("Control+b")
                         tab.rest()
                     before = tab.do("now")
+                    # Its time goes a hundred times slower until we have all of it, however busy the computer is.
+                    tab.cdp.send("Animation.setPlaybackRate", {"playbackRate": 0.01})
                     tab.page.click(button)
                     way = tab.do("through")
+                    tab.cdp.send("Animation.setPlaybackRate", {"playbackRate": 1})
                     tab.page.mouse.move(5, 5)
                     tab.rest()
                     trail = [{"at": at, "before": []} for at in (before, *way, tab.do("now"))]

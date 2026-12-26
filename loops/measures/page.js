@@ -106,6 +106,7 @@
   async function through(step = 20) {
     const ending = () => document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime));
     for (let n = 0; n < 20 && ending().length === 0; n += 1) await after(1);
+    await after(5); // what begins a moment after the first one belongs to it
     const all = ending();
     const ends = Math.max(0, ...all.map((a) => a.effect.getComputedTiming().endTime));
     all.forEach((a) => a.pause());
