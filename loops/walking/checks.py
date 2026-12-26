@@ -205,8 +205,10 @@ def of_events(events: list[dict], base: str) -> list[Fault]:
 
 
 def of_log(text: str) -> list[Fault]:
-    """Errors in the words of the server."""
+    """Errors in the words of the server. A browser that leaves while it is answered is none."""
     out = []
     for block in re.findall(r"Traceback \(most recent call last\):\n(?:[ \t].*\n|\n)*(\S.*)", text):
+        if re.match(r"Connection(Reset|Aborted)Error|BrokenPipeError", block):
+            continue
         out.append(Fault("broken", f"server: {_short(block, 80)}", f"The server threw: {block[:300]}"))
     return list(dict.fromkeys(out))

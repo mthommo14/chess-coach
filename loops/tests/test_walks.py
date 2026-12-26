@@ -113,6 +113,8 @@ def test_what_fails_without_a_connection_is_no_fault():
 
 def test_an_error_in_the_words_of_the_server():
     text = 'INFO ok\nTraceback (most recent call last):\n  File "a.py", line 1, in f\n    x\nKeyError: 3\nINFO ok\n'
+    gone = "Traceback (most recent call last):\n  File x\nConnectionResetError: [WinError 10054] closed\n"
+    assert checks.of_log(gone) == []
     (fault,) = checks.of_log(text)
     assert fault.kind == "broken" and "KeyError" in fault.says
 
