@@ -129,9 +129,11 @@ class Visits:
             same = same + 1 if sign == last else 0
             last = sign
             asked = [at for at in self.under_way.values() if time.time() - at < SLOW]
-            still = same >= 2 and not asked and not screen["busy"] and not ways.WAITS.search(screen["told"])
+            still = same >= 2 and not asked and not screen["busy"] and not ways.passes(screen)
             if ways.comes(screen) and gone < MOVES:
                 still = False
+            if ways.LEFT.search(screen["told"]):
+                self.page.mouse.move(1, 1)  # under the mouse it would stay
             if still and (before is None or sign != self._sign(before) or gone > PATIENCE):
                 return screen
             self.page.wait_for_timeout(60)

@@ -75,13 +75,18 @@ def asks(screen: dict, is_puzzle: Callable[[], bool]) -> bool:
 
 
 def comes(screen: dict) -> bool:
-    """Whether a move is still on its way: the board says that it waits for one side, and it is the other's turn. For
-    some seconds there can be a word about the game that was left in the place of that."""
-    left = LEFT.search(screen["told"]) and not screen["main"]
-    if not screen["fen"] or OVER.search(screen["told"]) or not (left or ASKS.search(screen["told"])):
+    """Whether a move is still on its way: the board says that it waits for one side, and it is the other's turn."""
+    if not screen["fen"] or OVER.search(screen["told"]) or not ASKS.search(screen["told"]):
         return False
     said = re.match(r"(White|Black)\b", screen["told"])
     return screen["fen"].split()[1] != (said[1][0].lower() if said else screen["below"])
+
+
+def passes(screen: dict) -> bool:
+    """Whether what the page says goes away by itself, so that they wait for what comes after it. The word about a game
+    that was left stands in the place of the question for ten seconds of the clock on the wall: whoever acts before it
+    is gone does another thing on a busy computer than on a quiet one."""
+    return bool(WAITS.search(screen["told"]) or LEFT.search(screen["told"]))
 
 
 def on(screen: dict, reads: bool, enough: Callable[[dict], bool] = lambda button: False) -> dict | None:

@@ -104,7 +104,14 @@ def test_a_move_is_on_its_way_while_it_is_the_other_sides_turn():
     assert ways.comes(_screen("Right. Your move", fen=black) | {"below": "w"})
     assert not ways.comes(_screen("Right. Your move", fen=black) | {"below": "b"})
     assert not ways.comes(_screen("Solved", fen=black) | {"below": "w"})
-    assert ways.comes(_screen("Left your game", fen=black) | {"below": "w"})
+
+
+@pytest.mark.parametrize(
+    "told", ["Getting your puzzles", "Stockfish is thinking", "You left your game.", "Left your game 3 of 3 done"]
+)
+def test_what_goes_away_by_itself_is_waited_for(told):
+    assert ways.passes(_screen(told, "Next puzzle"))
+    assert not ways.passes(_screen("Your move"))
 
 
 def test_who_reads_takes_the_next_step_and_who_does_not_takes_the_light_button():
