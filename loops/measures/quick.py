@@ -250,7 +250,8 @@ def _visits(sides: dict[str, str], work: Path) -> None:
 def run(a: Path, b: Path, work: Path) -> dict:
     begun, work = time.time(), work / "quick"
     one, two = gather([a, b], work)
-    places.write(work / "seen.md", in_words(two, one) + f"\nThis took {(time.time() - begun) / 60:.1f} minutes.\n")
+    took = f"\nThis took {(time.time() - begun) / 60:.1f} minutes, with the waits for its turn.\n"
+    places.write(work / "seen.md", in_words(two, one) + took)
     return judged(one, two)
 
 

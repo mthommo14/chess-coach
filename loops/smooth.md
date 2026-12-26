@@ -67,9 +67,9 @@ Sizes are of the window, there and back; the path in brackets is the name in `se
 The pictures from that day are in `.scratch_loops/shots/smooth/` on the laptop that runs the loops.
 
 1. **The coach's answer is read again from its first letter for each piece that comes.** One answer of 4,000 letters runs about 40 million functions, most of them `_pieceKey`, `_castlingKey` and `_epKey` of chess.js. `coach/Markdown.tsx` gives the whole text to `lexer` and to `readMoves` each time, which plays the moves in it on a board again. A paragraph that is finished does not change any more. (See `answer` under "What it costs", and "a time that nothing moved": 1.1 to 3.3 s on a processor four times slower.)
-2. **At one width the scoresheet goes from the left of the board to the top of the talk, and the board leaps with it**: 109 px at 900 high from 1445 to 1438 wide, 108 px at 640 high from 1144 to 1133, 102 px at 1280 wide from 774 to 767 high, 118 px at 1024 wide from 537 to 526 high. `geometry.ts` could change over where the board has the same place in both, or give the board its place first and the sheets what is left. (`strip-1.png`)
-3. **The list goes from 1732 to 1725 wide, and board, bar, pill and talk leap by about 150 px.** The same happens to the page of the library from 1713 to 1666 wide. (`strip-1.png`)
-4. **The table becomes that of a hand from 906 to 899 wide at 900 high, and from 704 to 693 at 640 high.** The talk goes under the board, the bar from its side to its front, and the board gets larger while the window gets smaller: 456 to 480, and 472 to 552 from 703 to 696. (`strip-1.png`)
+2. **At one width the scoresheet goes from the left of the board to the top of the talk, and the board leaps with it**: 109 px at 900 high from 1445 to 1438 wide, 108 px at 640 high from 1144 to 1133, 102 px at 1280 wide from 774 to 767 high, 118 px at 1024 wide from 537 to 526 high. `geometry.ts` could change over where the board has the same place in both, or give the board its place first and the sheets what is left. (`strip.png`)
+3. **Between 1760 and 1431 wide the scoresheet changes its side three times.** At 900 high it goes over the talk at 1725, back to the left of the board at 1697, where the list of the threads goes away, and over the talk again at 1438. The board leaps by 152 px at the first of them. At 640 high the list goes at 1694, and the board leaps 170 px. (`strip.png`)
+4. **The table becomes that of a hand from 906 to 899 wide at 900 high, and from 704 to 693 at 640 high.** The talk goes under the board, the bar from its side to its front, and the board gets larger while the window gets smaller: 456 to 480, and 472 to 552 from 703 to 696. (`strip.png`)
 5. **A pull asks for about three layouts in each step**, and nine of ten are forced: 645 in 185 steps of the window. Something is read after something was written, more than once. (`window` under "What it costs")
 6. **When the talk is pulled until it goes, the board leaps 172 px at once**, and once more when it comes back, while everything travels when the same is done with the button. (edge of the talk, hand at 1225)
 7. **Board and bar go back and forth while an edge is pulled**: the left edge of the board by 28 px in all while the edge of the talk goes one way, its right edge by 28 px for the edge of the scoresheet. The board has whole squares, and the middle of the room is worked out anew for each size of them. The same is seen in the window, by 2 to 4 px at each row of squares. (edge of the talk, 900 high)
@@ -78,7 +78,8 @@ The pictures from that day are in `.scratch_loops/shots/smooth/` on the laptop t
 10. **The text box grows and shrinks by 64 px for one move of the game** (moves 19 and 20 of the game that the measure opens), and pushes the words of the coach up and down. While an answer ends it grows once more by 35 px. (along the moves, answer)
 11. **Where talk or scoresheet is put away, the other sheet has its new height at once**, while everything else travels. (the talk goes at 1180, the list goes at 1440)
 12. **On a phone the text box is out of sight as soon as the sheet is touched and pulled**, and comes back when the hand lets go. (the sheet of a phone)
-13. **From 745 to 878 wide the head of the talk lies on the lower edge of the switch of the engine**, so a finger that wants the switch may pull the sheet. On an iPad that stands up it is the same. At 704 by 640 the tongue of the scoresheet lies on its left edge, and at 1280 by 460 the menu does. (Cut off, covered or soft; `table-878x900.png`, `table-704x640.png`)
+13. **From 745 to 878 wide the head of the talk lies on the lower edge of the switch of the engine**, so a finger that wants the switch may pull the sheet. On an iPad that stands up it is the same. At 704 by 640 the tongue of the scoresheet lies on its left edge, and at 1280 by 460 the pill covers the lower half of its word. (Cut off, covered or soft; `table-878x900.png`, `table-704x640.png`, `table-1280x460.png`)
+14. **The start page breaks a long name in the middle of the word**: "sparring_partne r_24" at 1440 by 900 and at 1024 by 768. The measure begins on a thread and does not see this one. (`start-1440x900.png`)
 
 ## Out of bounds
 
@@ -87,4 +88,5 @@ The pictures from that day are in `.scratch_loops/shots/smooth/` on the laptop t
 - The board stays square and has whole squares, and its edge stays under the hand.
 - No answer of the API changes, and nothing in `app/src/api/`.
 - No new package.
+- The measure finds things by the marks in `THINGS` of `loops/measures/page.js` and by the names of the grips. A round leaves those as they are, or the drive stops and nothing is judged.
 - Nothing in the code asks whether it is being measured, or how fast frames come.

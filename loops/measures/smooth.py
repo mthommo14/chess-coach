@@ -292,7 +292,7 @@ def run(a: Path, b: Path, work: Path) -> dict:
         moments = worst(seen["b"])
         if moments:
             _drive({"do": "strip", "sides": {"b": two}, "moments": moments, "states": {"b": seen["b"]["state"]}}, work)
-    took = f"\nThis took {(time.time() - begun) / 60:.1f} minutes.\n"
+    took = f"\nThis took {(time.time() - begun) / 60:.1f} minutes, with the waits for its turn.\n"
     places.write(work / "seen.md", in_words(seen["b"], seen["a"]) + took)
     return judged(seen["a"], seen["b"])
 
