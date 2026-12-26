@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from loops import book
 from loops.measures import walks
 from loops.tests.test_bugs import GOOD, LOST, RIGHT, WRONG
 from loops.walking import checks, facts, ground, kinds, listed, tour, truth, writing
@@ -270,3 +271,11 @@ def test_the_list_that_is_there_is_in_order():
             assert listed.complaints(proof.text) == [], proof.name
             assert listed.twins(proof, proofs[:n]) == [], proof.name
     assert json.dumps([p.name for p in listed.those("open")])
+
+
+def test_a_round_adds_scripts_to_the_list_and_changes_none_that_is_there():
+    loop, name = book.loop("walks"), "loops/proofs/open/a-new-one.py"
+    assert book.allowed(name, loop.may) and not book.forbidden(name, True, loop)
+    assert book.forbidden(name, False, loop)
+    assert not book.allowed("loops/proofs/mended/a-new-one.py", loop.may)
+    assert book.forbidden("loops/walking/checks.py", True, loop)

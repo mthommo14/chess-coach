@@ -1,6 +1,7 @@
 +++
 goal = "Find bugs that a player meets, and put each on the list with a script that shows it."
 may = ["loops/proofs/open/**"]
+adds = ["loops/proofs/open/**"]
 measure = "walks"
 weight = 1.0
 most_lines = 600
