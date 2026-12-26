@@ -13,7 +13,7 @@ from loops.learning.head import LATER, Trace, line_of
 PRESSES = {"press", "shown", "scroll", "dead end"}
 NEVER = 20  # presses that a visit counts for in which the board never asked for a move
 LONG = 720  # and seconds
-BEFORE = 6  # things that happened, back to which a sentence on the page can belong
+BEFORE = 12  # things that happened, back to which a sentence on the page can belong
 WITHIN = (1, 3, 7)  # days in which a slip should be back
 FITS = (0.4, 0.9)  # a puzzle that they solve about this often teaches the most: neither hopeless nor given away
 # What somebody could write on a slip of paper as they leave: a thing with a name or a number to it, or a day.
