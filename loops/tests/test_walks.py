@@ -167,6 +167,14 @@ def test_a_board_that_only_shows_a_move_is_not_asked_for_the_best_one(tmp_path):
     assert [facts._only_shows(tmp_path, at, n) for n in (0, 1, 2)] == [True, False, False]
 
 
+def test_what_a_line_wins_is_counted_when_nothing_is_being_taken():
+    board = truth.chess.Board("r1bqk2r/pppp1ppp/2nb1n2/4p3/2BPP3/5N2/PPP2PPP/RNBQ1RK1 b kq - 2 5")
+    line = [board.push_san(san) for san in ["O-O", "c3", "Be7", "dxe5", "Nxe4", "Re1", "Ng5"]]
+    start = truth.chess.Board("r1bqk2r/pppp1ppp/2nb1n2/4p3/2BPP3/5N2/PPP2PPP/RNBQ1RK1 b kq - 2 5")
+    assert truth._ends(start, line, start.turn) == 0  # a pawn each, although Black takes one last
+    assert truth._ends(start, line[:4], start.turn) == 0  # it stops while something is being taken
+
+
 def test_the_steps_that_matter_are_left():
     steps = [
         Step("opens", ("",)),

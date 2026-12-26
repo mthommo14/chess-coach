@@ -8,8 +8,9 @@ test asks for with `assert` or `expect` counts, and an error that comes out of t
 import json
 import re
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from loops import places
@@ -130,9 +131,7 @@ def _run(folder: Path, tests: list[str], log: Path) -> list[Case]:
                 if part == "engine"
                 else ["node", "node_modules/jest/bin/jest.js", "--json", f"--outputFile={told}", "--runTestsByPath", *names]  # noqa: E501
             )  # fmt: skip
-            subprocess.run(
-                [*places.heavy(), *command], cwd=folder / part, env=env, stdout=words, stderr=words, check=False
-            )
+            subprocess.run(command, cwd=folder / part, env=env, stdout=words, stderr=words, check=False)
             if not told.exists():
                 raise RuntimeError(f"The tests in {part} of {folder} gave no answer. See {log}.")
             text = told.read_text(encoding="utf-8")
@@ -157,8 +156,27 @@ def prove(folder: Path, changed, log: Path, before: str = "loops") -> tuple[list
         for name in with_them:
             (old / name).parent.mkdir(parents=True, exist_ok=True)
             (old / name).write_bytes((folder / name).read_bytes())
-        were = [_run(old, tests, log) for _ in range(TIMES)]
+        # All runs of both sides are one heavy thing, so they wait for their turn once and not six times.
+        out = log.parent / "cases" / "all.json"
+        out.unlink(missing_ok=True)
+        with log.open("a", encoding="utf-8") as words:
+            asks = [places.python(places.BASE), "-m", "loops.walking.suites", str(log), str(out), str(old), str(folder)]
+            subprocess.run([*places.heavy(), *asks, *tests], cwd=places.BASE, env=places.environment(places.BASE),
+                           stdout=words, stderr=words, check=False)  # fmt: skip
+        if not out.exists():
+            raise RuntimeError(f"The tests gave no answer. See {log}.")
     finally:
         places.unlink(old)
         places.git("worktree", "remove", "--force", str(old), fails=True)
-    return shown(were, [_run(folder, tests, log) for _ in range(TIMES)])
+    sides = json.loads(out.read_text(encoding="utf-8"))
+    return shown(*([[Case(**case) for case in run] for run in side] for side in sides))
+
+
+def main() -> None:
+    log, out, *folders = map(Path, sys.argv[1:5])
+    sides = [[_run(folder, sys.argv[5:], log) for _ in range(TIMES)] for folder in folders]
+    places.write(out, json.dumps([[[asdict(case) for case in run] for run in side] for side in sides]))
+
+
+if __name__ == "__main__":  # python -m loops.walking.suites <log> <answers> <old side> <new side> <tests ...>
+    main()

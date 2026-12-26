@@ -155,6 +155,13 @@ def puzzles(told: Told, judge: truth.Judge, dice: random.Random, most: int) -> t
             for m in puzzle["solution"]:
                 board.push_uci(m["uci"])
             bad = "" if board.is_checkmate() else "the last move"
+        about_best = puzzle["flavour"] == "safe_move" and not bad and puzzle["acceptable"]
+        if about_best and (over := judge.oversold(puzzle["fen"], answers[0]["uci"], puzzle["explanation"] or "")):
+            out.append(Untruth(f"wins-{puzzle['id'].replace(':', '-')}", over, [
+                f'puzzle = player.puzzle("{puzzle["id"]}")',
+                'won = puzzle and player.oversold(puzzle["fen"], puzzle["acceptable"][0]["uci"], puzzle["explanation"])',  # noqa: E501
+                'player.must(not won, "The words of this puzzle say that a move wins what it does not win.")',
+            ]))  # fmt: skip
         if bad:
             out.append(Untruth(f"puzzle-{puzzle['id'].replace(':', '-')}", why or f"The puzzle {puzzle['id']} takes {bad} for right, and Stockfish finds something far better in {puzzle['fen']}.", [  # noqa: E501
                 f'puzzle = player.puzzle("{puzzle["id"]}")',

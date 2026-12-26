@@ -175,6 +175,13 @@ def land(mended: dict[str, str]) -> None:
         (top / "open" / f"{name}.py").unlink(missing_ok=True)
 
 
+def gone(before: dict[str, dict], after: dict[str, dict]) -> dict[str, str]:
+    """The open bugs that a round's own checkout no longer shows, although nobody was sent to mend them: something else
+    took them away, and their script is worth as much as any other from now on."""
+    ends = {name: (before[name]["how"], after[name]["how"]) for name in before.keys() & after.keys()}
+    return {p.name: p.text for p in those("open") if ends.get(p.name) in (("wrong", "right"), ("right", "right"))}
+
+
 def twins(new: Proof, others: list[Proof]) -> list[str]:
     """Bugs on the list that this one is again."""
     return [p.name for p in others if p.kind == new.kind and p.looks & new.looks]

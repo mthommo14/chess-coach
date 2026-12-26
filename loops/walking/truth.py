@@ -74,6 +74,24 @@ def _false(board: chess.Board, move: chess.Move, said: str) -> str:
     return ""
 
 
+WORTH = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
+
+
+def _balance(board: chess.Board, me: chess.Color) -> int:
+    return sum(WORTH[p.piece_type] * (1 if p.color == me else -1) for p in board.piece_map().values())
+
+
+def _ends(board: chess.Board, line: list[chess.Move], me: chess.Color) -> int:
+    """What `me` has more than the other side after these moves, the last time that nothing is being taken."""
+    at, out = board.copy(), _balance(board, me)
+    for move, then in zip(line, [*line[1:], None], strict=True):
+        takes = at.is_capture(move)
+        at.push(move)
+        if not takes and then and not at.is_capture(then):
+            out = _balance(at, me)
+    return out
+
+
 class Judge:
     """Stockfish, one search at a time, each with an empty memory, so that it says the same each time."""
 
@@ -105,6 +123,28 @@ class Judge:
             return 0
         board.push(move)
         return max(0, round(best - (100 - self._chance(board, nodes)[0])))
+
+    def oversold(self, fen: str, uci: str, says: str) -> str:
+        """Whether `says` has the move win material that it does not win, and why. Only when two things agree: some
+        answer that Stockfish holds for as good as any loses nothing in its line, and the score is far below what the
+        move would be worth with that material."""
+        from chess import engine
+
+        got = re.search(rf"\bwins (?:a|an|the) {PIECE}(?: for an? {PIECE})?", says)
+        board = chess.Board(fen)
+        if not got or board.is_checkmate():
+            return ""
+        me, had = board.turn, _balance(board, board.turn)
+        won = WORTH[KIND[got[1]]] - (WORTH[KIND[got[2]]] if got[2] else 0)
+        board.push(chess.Move.from_uci(uci))
+        lines = self._engine.analyse(board, engine.Limit(nodes=2 * NODES), multipv=4)
+        scores = [line["score"].pov(me).score(mate_score=MATE) for line in lines]
+        if scores[0] > 100 * (had + won) - 150:
+            return ""
+        for line, score in zip(lines, scores, strict=True):
+            if score - scores[0] <= 30 and _ends(board, line["pv"], me) <= had:
+                return f"“{got[0]}” is said of {chess.Board(fen).san(chess.Move.from_uci(uci))} in {fen}, and after {board.variation_san(line['pv'][:8])} nothing is won (Stockfish: {score / 100:+.1f})."  # noqa: E501
+        return ""
 
     def best(self, fen: str, nodes: int = NODES) -> str:
         return self._chance(chess.Board(fen), nodes)[1]

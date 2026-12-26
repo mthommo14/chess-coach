@@ -6,6 +6,7 @@ It needs Playwright, which `ground.command` brings along.
 """
 
 import contextlib
+import math
 import re
 import time
 from collections.abc import Callable, Iterator
@@ -219,38 +220,11 @@ class Player:
         return board["box"]["x"] + (col + 0.5) * cell, board["box"]["y"] + (row + 0.5) * cell
 
     def _drag(self, start: tuple[float, float], end: tuple[float, float], button: str = "left", kind: str = "") -> None:
-        steps = [(start[0] + (end[0] - start[0]) * i / 6, start[1] + (end[1] - start[1]) * i / 6) for i in range(1, 7)]
-        if kind == "pen" or (self._touch and button == "left"):
-            cdp = self._context.new_cdp_session(self._page)
-            if kind == "pen":
-                for what, spots in (("mousePressed", [start]), ("mouseMoved", steps), ("mouseReleased", [end])):
-                    for x, y in spots:
-                        cdp.send(
-                            "Input.dispatchMouseEvent",
-                            {
-                                "type": what,
-                                "x": x,
-                                "y": y,
-                                "button": "left",
-                                "buttons": 0 if what == "mouseReleased" else 1,
-                                "clickCount": 1,
-                                "pointerType": "pen",
-                            },
-                        )
-                        self._page.wait_for_timeout(16)
-            else:
-                # The finger stands still before it lifts. After one that lifts on the way Chrome makes no click of the
-                # next tap for half a second, on an empty page too.
-                still = [(end[0] + n % 2, end[1]) for n in range(5)]
-                for what, spots in (("touchStart", [start]), ("touchMove", [*steps, *still]), ("touchEnd", [None])):
-                    for spot in spots:
-                        cdp.send(
-                            "Input.dispatchTouchEvent",
-                            {"type": what, "touchPoints": [{"x": spot[0], "y": spot[1]}] if spot else []},
-                        )
-                        self._page.wait_for_timeout(16 if spot not in still else 30)
-            cdp.detach()
-            return
+        steps = [(start[0] + (end[0] - start[0]) * i / 6, start[1] + (end[1] - start[1]) * i / 6) for i in range(7)]
+        if kind == "pen":
+            return self._by_pen(steps)
+        if self._touch and button == "left":
+            return self._by_finger(steps)
         mouse = self._page.mouse
         mouse.move(*start)
         mouse.down(button=button)
@@ -258,6 +232,28 @@ class Player:
             mouse.move(*spot)
             self._page.wait_for_timeout(16)
         mouse.up(button=button)
+
+    def _by_pen(self, spots: list[tuple[float, float]]) -> None:
+        cdp = self._context.new_cdp_session(self._page)
+        whats = ["mousePressed", *["mouseMoved"] * (len(spots) - 1), "mouseReleased"]
+        for what, (x, y) in zip(whats, [*spots, spots[-1]], strict=True):
+            down = int(what != "mouseReleased")
+            told = {"type": what, "x": x, "y": y, "button": "left", "buttons": down, "clickCount": 1}
+            cdp.send("Input.dispatchMouseEvent", told | {"pointerType": "pen"})
+            self._page.wait_for_timeout(16)
+        cdp.detach()
+
+    def _by_finger(self, spots: list[tuple[float, float]]) -> None:
+        """The finger stands still before it lifts. After one that lifts on the way Chrome makes no click of the next tap
+        for half a second, on an empty page too."""  # noqa: E501
+        cdp = self._context.new_cdp_session(self._page)
+        still = [(spots[-1][0] + n % 2, spots[-1][1]) for n in range(5)]
+        for n, (x, y) in enumerate([*spots, *still]):
+            points = [{"x": x, "y": y}]
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove" if n else "touchStart", "touchPoints": points})
+            self._page.wait_for_timeout(16 if n < len(spots) else 30)
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        cdp.detach()
 
     # ---------- what a person does ----------
 
@@ -440,7 +436,16 @@ class Player:
         """An arrow, or a ring on one square, with the right button or a pen."""
         board = self._board()
         here, there = self._middle(board, start), self._middle(board, end)
-        self._step(lambda: self._drag(here, there, "right") if how == "right" else self._drag(here, there, kind="pen"))
+
+        def go() -> None:
+            if how == "pen" and start == end:  # a loop on the square: a tap of the pen would pick the piece up
+                wide = board["box"]["w"] / 8 * 0.32
+                turns = [2 * math.pi * n / 16 for n in range(18)]
+                self._by_pen([(here[0] + wide * math.cos(a), here[1] + wide * math.sin(a)) for a in turns])
+            else:
+                self._drag(here, there, *(("right",) if how == "right" else ("left", "pen")))
+
+        self._step(go)
 
     def pulls(self, name: str, right: int, down: int) -> None:
         """A sheet by its head or its edge."""
@@ -594,6 +599,10 @@ class Player:
         """Everything that can be read on the page now."""
         return re.sub(r"\s+", " ", self._page.locator("body").inner_text()).strip()
 
+    def in_sight(self) -> str:
+        """What can be read without scrolling: the words that lie open in the window."""
+        return " ".join(self._look()["read"])
+
     def names(self) -> list[str]:
         """What can be pressed, by its name."""
         return [c["name"] for c in self._look()["controls"] if c["heard"] and not c["off"]]
@@ -646,6 +655,11 @@ class Player:
         """How many points of win chance this move gives away against the best one, by Stockfish."""
         self._judge = self._judge or truth.Judge()
         return self._judge.loses(fen, uci)
+
+    def oversold(self, fen: str, uci: str, says: str) -> str:
+        """Which material the app says that this move wins, and Stockfish says is not won, or nothing."""
+        self._judge = self._judge or truth.Judge()
+        return self._judge.oversold(fen, uci, says)
 
     def window(self) -> tuple[int, int]:
         return self._seen["width"], self._seen["height"]

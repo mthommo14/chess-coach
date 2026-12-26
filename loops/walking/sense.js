@@ -123,7 +123,24 @@
   });
 
   // ---------- words that are cut off, or lie over others ----------
-  const cutWords = [], lines = [];
+  const cutWords = [], lines = [], read = [];
+  /** The words of a text that lie open in the window: all of them, or those on the lines that are not cut away. */
+  const open = (node, el, boxes) => {
+    const lies = (r) => {
+      const [x, y] = [r.left + r.width / 2, r.top + r.height / 2], cut = within(el, r, true);
+      if (x < 0 || y < 0 || x > W || y > H || x < cut.left || x > cut.right || y < cut.top || y > cut.bottom) return false;
+      const hit = document.elementFromPoint(x, y);
+      return !!hit && (el.contains(hit) || hit.contains(el));
+    };
+    const there = boxes.map(lies);
+    if (there.every(Boolean) || !there.some(Boolean)) return there[0] ? tidy(node.data) : '';
+    const range = document.createRange();
+    return [...node.data.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
+      range.setStart(node, index);
+      range.setEnd(node, index + word.length);
+      return lies(range.getBoundingClientRect());
+    }).map(([word]) => word).join(' ');
+  };
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const words = tidy(node.data);
@@ -151,7 +168,8 @@
       if (!worst) { dots = true; break; }
       if (worst.left < 0.88 && worst.by > 2) { cutter = { by: worst.by, thing: called(at) }; break; }
     }
-    const first = boxes[0];
+    const first = boxes[0], sight = open(node, el, boxes);
+    if (sight) read.push(sight);
     if (cutter && !dots) cutWords.push({ words: words.slice(0, 80), by: cutter.by, box: round(first) });
     for (const b of boxes) {
       const [cx, cy] = [b.left + b.width / 2, b.top + b.height / 2];
@@ -159,7 +177,7 @@
       const clip = within(el, b, true);
       if (cx < clip.left || cx > clip.right || cy < clip.top || cy > clip.bottom || el.closest(PASSING) || isUnder(el)) continue;
       const hit = document.elementFromPoint(cx, cy);
-      if (hit && (hit === el || el.contains(hit) || hit.contains(el))) lines.push({ words: words.slice(0, 60), b: { left: Math.max(b.left, clip.left), right: Math.min(b.right, clip.right), top: Math.max(b.top, clip.top), bottom: Math.min(b.bottom, clip.bottom), height: b.height }, el });
+      if (hit && (hit === el || el.contains(hit) || hit.contains(el))) lines.push({ words, b: { left: Math.max(b.left, clip.left), right: Math.min(b.right, clip.right), top: Math.max(b.top, clip.top), bottom: Math.min(b.bottom, clip.bottom), height: b.height }, el });
     }
   }
   // Words on a ground of their own cover what is under them, and cannot be mixed up with it.
@@ -172,7 +190,7 @@
     const w = Math.min(p.b.right, q.b.right) - Math.max(p.b.left, q.b.left), h = Math.min(p.b.bottom, q.b.bottom) - Math.max(p.b.top, q.b.top);
     if (w < 5 || h < 0.45 * Math.min(p.b.height, q.b.height)) continue;
     const top = shared(p.el, q.el);
-    if (!hasGround(p.el, top) && !hasGround(q.el, top)) over.push([p.words, q.words]);
+    if (!hasGround(p.el, top) && !hasGround(q.el, top)) over.push([p.words.slice(0, 60), q.words.slice(0, 60)]);
   }
 
   // ---------- pictures that stick out of what they lie on ----------
@@ -235,6 +253,7 @@
   return {
     path: location.pathname, width: W, height: H,
     controls, cutWords, over, sticks, boards, shares,
+    read,
     sideways: Math.max(0, root.scrollWidth - root.clientWidth),
     down: scrollY,
     focus: focus && focus !== document.body && focus !== document.documentElement ? { name: focus.dataset?.square ?? nameOf(focus).slice(0, 60), role: roleOf(focus), id: all.indexOf(focus), sight: seen(focus) && !focus.closest('[inert]') } : null,

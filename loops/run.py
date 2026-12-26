@@ -391,6 +391,9 @@ def _judge(name: str) -> dict:
         said["why"] += verdict.decide(loop, numbers)
         if said["why"]:
             return done()
+        if loop.listed:
+            ends = json.loads((places.HOME / "work" / name / "bugs.json").read_text(encoding="utf-8"))
+            said["mended"] |= listed.gone(ends["a"], ends["b"])
     look = verdict.look(loop, folder, name, said["numbers"])
     said["look"] = look
     said["yes"] = look["yes"]

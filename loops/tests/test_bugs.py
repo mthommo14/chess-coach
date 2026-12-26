@@ -36,6 +36,15 @@ LOST = said("lost", "CannotError: There is nothing to press that is called “Go
 # ---------- a proof ----------
 
 
+def test_a_bug_that_went_by_itself_leaves_the_list(monkeypatch):
+    every = [listed.read(GOOD, name) for name in ("mended", "gone", "still", "sometimes", "lost")]
+    monkeypatch.setattr(listed, "those", lambda state, checkout=None: every)
+    ends = {"mended": ("wrong", "right"), "gone": ("right", "right"), "still": ("wrong", "wrong"),
+            "sometimes": ("now and then", "right"), "lost": ("wrong", "lost")}  # fmt: skip
+    before, after = ({name: {"how": how[side]} for name, how in ends.items()} for side in (0, 1))
+    assert set(listed.gone(before, after)) == {"mended", "gone"}
+
+
 def test_a_proof_that_does_what_a_person_does_is_taken():
     assert listed.complaints(GOOD) == []
     proof = listed.read(GOOD, "taken-back")
