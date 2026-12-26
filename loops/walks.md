@@ -53,10 +53,12 @@ What `people` report is a lead, with the steps that led to it, and nothing more.
 
 ## What to try first
 
+Leads that have no script yet, and more places to walk, are in `loops/ideas/walks.jsonl`.
+
 1. **People where nobody was yet.**
    The six began at the start page each time.
    Send them to Progress, the encyclopedia, "You" and a game against the computer that is nearly over, with `--at progress --goal "..."`.
-   Of the ten leads that six people brought on 26 December, five were true, for four bugs, and no check had met one of them.
+   Of the 22 leads that they brought on 26 December in eleven walks, 12 were true, for nine bugs, and eight of these no check had met before.
 2. **The states of the server at small sizes**: no connection, a coach that is away, a page that takes long.
    Three of the first bugs are such notices that take the room of something else on a phone 360 wide.
    `player.connection("none")` and `"slow"` do that in a script.

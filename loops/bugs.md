@@ -60,20 +60,28 @@ Write its script as `proof.py` in your work folder, in the same shape, and it is
 The list says it, the worst first.
 What was seen about where they come from while the finders were built, on 26 December 2026:
 
-1. **What a puzzle says that a move wins.**
+1. **A number in pawns is read as White's, and in a puzzle it is the player's.**
+   `scoresIn` in `app/src/features/desktop/coach/scores.ts` gives each number its colour and its tip.
+   For a player with Black it calls a lost position good, in green, and the other way round.
+   The words of a puzzle come from `engine/src/chess_coach/puzzles.py`, so one of the two has to say whose number it is, and older conversations keep theirs.
+   (`score-of-a-black-puzzle-is-told-for-the-wrong-side`)
+2. **What a puzzle says that a move wins.**
    `_borne_out` in `engine/src/chess_coach/puzzles.py` believes the line as long as the score is less than two pawns below what it wins, so "It wins a pawn" is said of castling in a position where the player is behind.
    A round that mends this should count how many puzzles of the made-up player say it wrongly before and after, not only the one of the script.
    (`castling-is-said-to-win-a-pawn`)
-2. **The notice that the coach is not signed in takes the room of the words on a small phone.**
+3. **The talk keeps what belongs to the step before.**
+   The answer of a puzzle stands under it, and a puzzle that is solved after it was shown is explained twice.
+   Both come from what the talk does with words that were there already.
+   (`answer-of-a-puzzle-stands-under-it`, `solved-puzzle-is-explained-twice`)
+4. **The notice that the coach is not signed in takes the room of the words on a small phone.**
    It lies on the hint of a new board, and it stands where a lesson should ask its question.
    Both have one cause, so mend the notice and not the two places.
    Players of the live site see it too, when its login has ended.
-   (`hint-and-notice-lie-on-each-other`)
-3. **Rows of small pictures have a fixed size.**
-   The taken pieces leave the scoresheet at the end of a long game.
-   Look for other rows that grow with the game: the numbers of the puzzles, the names of the boards.
-   (`taken-pieces-stick-out-of-the-scoresheet`)
-4. **A question that got no answer stays at the end of the talk** while the player goes on to something else, and puzzles are asked above it.
+   (`hint-and-notice-lie-on-each-other`, `words-of-a-lesson-are-out-of-sight`)
+5. **What gives way first when the room is small.**
+   `pillFit.ts` lets the pencil go before the buttons to both ends, and a tablet has it nowhere else.
+   The taken pieces have a fixed size and leave the scoresheet at the end of a long game.
+   (`pencil-is-gone-where-something-is-drawn`, `taken-pieces-stick-out-of-the-scoresheet`)
 
 The kinds that were mended most often before there was this loop, from `git log`: two places that say different numbers or words about the same move, a thing that has no room at one size, and a press or an Enter that goes to something else than what the player looks at.
 
