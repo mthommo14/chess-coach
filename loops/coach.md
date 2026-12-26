@@ -66,7 +66,7 @@ It agrees with the paid model about which conversations are hard as well as it a
 6. Write a test for it, and try the same conversations again.
    One answer is mostly luck, so look at whether the cause is gone and not at the mark.
 7. Commit, merge `loops`, and judge.
-   A judgement works for about 25 minutes when the change touches everything, as long again when the base has to be asked first, and 45 minutes more after a gain.
+   A judgement works for about 25 minutes when the change touches everything, as long again when the base has to be asked first, and 40 minutes more after a gain.
    Waiting for the other heavy programs comes on top and can take longer than all of it, so do not use a judgement to find out whether something works.
 
 ## What to try first
