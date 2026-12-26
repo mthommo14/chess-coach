@@ -24,6 +24,12 @@ JUDGES = (
     "engine/evals/threads/**", "engine/evals/finding.jsonl", "engine/evals/choosing.jsonl",
     "engine/src/chess_coach/harness/7-mark.md",
 )  # fmt: skip
+# Who may come in, what is kept of a player, and where the site runs. A fault here cannot be taken back, so it waits.
+OWNERS = (
+    "engine/src/chess_coach/migrations.py", "engine/src/chess_coach/accounts.py", "engine/src/chess_coach/signin.py",
+    "engine/src/chess_coach/supabase.py", "engine/src/chess_coach/supabase-ca.crt", "app/src/features/signin/**",
+    "hosting/**",
+)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -77,16 +83,21 @@ def ideas(name: str) -> list[dict]:
     return sorted(_read(IDEAS / f"{name}.jsonl"), key=lambda i: (-i["worth"], i["id"]))
 
 
+def open_ideas(name: str) -> list[dict]:
+    """What a round may take up now: nobody took it yet, and it does not wait for the owner."""
+    return [i for i in ideas(name) if not i["done"] and not i.get("owner")]
+
+
 def _write_ideas(name: str, every: list[dict]) -> None:
     IDEAS.mkdir(exist_ok=True)
     lines = [json.dumps(i, ensure_ascii=False) for i in sorted(every, key=lambda i: i["id"])]
     (IDEAS / f"{name}.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
-def add_idea(name: str, what: str, why: str, worth: int, told_by: str) -> dict:
+def add_idea(name: str, what: str, why: str, worth: int, told_by: str, *, owner: bool = False) -> dict:
     every = ideas(name)
     idea = {"id": 1 + max((i["id"] for i in every), default=0), "what": what, "why": why, "worth": worth,
-            "from": told_by, "done": ""}  # fmt: skip
+            "from": told_by, "done": ""} | ({"owner": True} if owner else {})  # fmt: skip
     _write_ideas(name, [*every, idea])
     return idea
 

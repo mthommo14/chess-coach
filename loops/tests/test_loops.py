@@ -259,6 +259,24 @@ def test_a_loop_without_ideas_plans_first(small):
     assert run.next_round(1, None)["kind"] == "change"
 
 
+def test_what_waits_for_the_owner_is_listed_and_given_to_no_round(small):
+    for idea in book.ideas("lines")[:2]:
+        book.close_idea("lines", idea["id"], "kept in x")
+    for n in range(3):
+        book.add_idea("lines", f"a new table {n}", "because", 5, "test", owner=True)
+    places.commit(["loops"], "Ideas for the owner")
+    a_round = run.next_round(1, "lines")
+    assert a_round["kind"] == "plan"  # one idea is left that a round may take
+    assert "- lines 4: a new table 0" in run.status()
+
+
+def test_a_round_may_not_touch_the_files_that_wait_for_the_owner(small, monkeypatch):
+    monkeypatch.setattr(book, "OWNERS", ("lines/**",))
+    a_round = run.next_round(1, "lines")
+    change(a_round, "lines/a.txt", "one\n")
+    assert any("waits for the owner" in fault for fault in run._faults(a_round, book.loop("lines")))
+
+
 def test_what_was_kept_goes_to_main_after_a_while_and_not_before(small, monkeypatch):
     now = time.time()
     assert not run._ship_due(now)

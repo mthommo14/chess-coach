@@ -45,6 +45,7 @@ python -m loops.run idea smooth --what "..." --why "..." --worth 4
 
 - To stop everything after the rounds that are running: write a file `.scratch_loops/PAUSE` with the reason in it. Delete it to go on.
 - To rest one loop: `paused = "why"` in its page.
+- `status` also lists what waits for the owner: signing in, accounts, players' data and where the site runs (`OWNERS` in `book.py`). No round may touch those files.
 - `loops.limits` stops new rounds when the loops run ahead of the week, and leaves the last 15% of the week's limit to the owner.
 
 ## Why it is built like this
@@ -57,7 +58,9 @@ People who ran agents for days and wrote down what happened agree on a few thing
 - **Counts before times.** On a busy laptop a time says little; bytes, queries, layouts and jumps say the same twice.
 - **A missing number is not a zero.** One project kept three days of changes for the worse because of that.
 - **What was dropped is written down.** Otherwise every agent finds the same bug again.
+- **Somebody tries to prove an idea wrong before it is built.** A round costs an hour, and that costs minutes.
 - **Few loops, each with its own files.** Many agents on the same code wait for each other and break each other's work.
+- **No waiting for the clock.** Half the hours of the agents that built this went into waiting for tools, most of it for fixed pauses and for all the tests, run again and again.
 - **A loop rests when it brings nothing.** Finished loops polish for ever.
 
 ## To add a loop

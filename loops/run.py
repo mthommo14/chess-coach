@@ -153,7 +153,7 @@ def next_round(lane: int, only: str | None) -> dict:
             if not due:
                 raise Stop("No loop has a turn now. Do nothing.")
             loop = due[0][1].name
-            few = sum(not i["done"] for i in book.ideas(loop)) < FEW_IDEAS
+            few = len(book.open_ideas(loop)) < FEW_IDEAS
             a_round |= {"name": f"{loop}-{name}", "loop": loop, "kind": "plan" if few else "change",
                         "branch": f"round/{loop}-{name}"}  # fmt: skip
         a_round["folder"] = str(places.ROUNDS / a_round["name"])
@@ -204,10 +204,10 @@ def brief(a_round: dict) -> str:
         return "\n".join([
             *top, "", read, "",
             "**This round only looks for ideas and changes no code.** Look at the app, its numbers and its code as "
-            "`loops/ROUND.md` says under \"A round that plans\", and write 8 to 15 ideas.", "",
+            "`loops/ROUND.md` says under \"A round that plans\".", "",
             *past, "## Ideas there were before", "", *(known or ["None."]),
         ])  # fmt: skip
-    ideas = [i for i in book.ideas(loop.name) if not i["done"]][:8]
+    ideas = book.open_ideas(loop.name)[:8]
     top += [
         f"- You may change: {', '.join(f'`{m}`' for m in loop.may)}, at most {loop.most_lines} lines.",
         f"- It is measured by: {loop.measure or 'a proof that fails before the change and passes after it'}.",
@@ -268,6 +268,8 @@ def _faults(a_round: dict, loop: Loop) -> list[str]:
     out = [f"{name} is not yours to change in this loop." for name in changed if not book.allowed(name, loop.may)]
     out += [f"{name} says how changes are judged. No round may touch it." for name in changed
             if any(book.fits(name, p) for p in book.JUDGES)]  # fmt: skip
+    out += [f"{name} waits for the owner. Write it as an `idea` with `--owner`, and leave the file." for name in changed
+            if any(book.fits(name, p) for p in book.OWNERS)]  # fmt: skip
     lines = sum(a + b for name, (a, b) in changed.items() if not book.fits(name, "**/*.md") or not loop.words_free)
     if lines > loop.most_lines:
         out.append(f"{lines} lines changed, and {loop.most_lines} are allowed. Make it smaller, or split it.")
@@ -484,11 +486,14 @@ def status() -> str:
         last = f"{_when(rows[-1]['at'])}: {_end(rows[-1])}, {rows[-1]['did']}" if rows else "-"
         here = busy.get(loop.name)
         state = f"{here['name']}, since {_when(here['at'])}" if here else _rests(loop, rows, now)
-        left = sum(not i["done"] for i in book.ideas(loop.name))
+        left = len(book.open_ideas(loop.name))
         kept = sum(r["kept"] and r["kind"] != "planned" for r in rows)
         lines.append(f"| {loop.name} | {len(rows)} | {kept} | {left} | {last} | {state or 'waits'} |")
     if SHIP in busy:
         lines.append(f"| {SHIP} | | | | | {busy[SHIP]['name']}, since {_when(busy[SHIP]['at'])} |")
+    waits = [f"- {loop.name} {i['id']}: {i['what']}" for loop in book.loops() for i in book.ideas(loop.name)
+             if i.get("owner") and not i["done"]]  # fmt: skip
+    lines += ["", "Waits for the owner:", *waits] if waits else []
     ahead = places.git("rev-list", "--count", "--no-merges", "main..loops")
     return "\n".join([*lines, "", f"`loops` is {ahead} commits ahead of `main`."])
 
@@ -526,6 +531,7 @@ def main() -> None:
     i.add_argument("--why", required=True, help="what a player gains, and which number should move")
     i.add_argument("--worth", type=int, choices=range(1, 6), required=True, help="5: a player would tell a friend")
     i.add_argument("--by", default="somebody", help="the round that saw it")
+    i.add_argument("--owner", action="store_true", help="no round may do it: the owner has to say yes first")
     sub.add_parser("status")
     args = ap.parse_args()
     os.chdir(places.BASE)
@@ -541,7 +547,7 @@ def main() -> None:
                 print(status())
             case "idea":
                 with places.locked("landing"):
-                    idea = book.add_idea(args.loop, args.what, args.why, args.worth, args.by)
+                    idea = book.add_idea(args.loop, args.what, args.why, args.worth, args.by, owner=args.owner)
                     places.commit(["loops/ideas"], f"loops: an idea for {args.loop}")
                 print(f"Idea {idea['id']} of `{args.loop}`.")
             case "planned" | "shipped":
