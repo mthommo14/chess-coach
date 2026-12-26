@@ -5,10 +5,13 @@ X-Learner-Now (milliseconds since 1970). Whatever the app draws by lot depends o
 drawn there and on LEARNER_SEED, so that two checkouts give the same player the same puzzles as long as they ask for
 them in the same way.
 
+Stockfish is given no time but only a depth, because what it finds in a time hangs on what else the computer does.
+
 No model can be asked: what the app answers by itself works, such as the steps of a lesson, and any other question ends
 with an error. Without this the server would use Claude on the login of this computer, once when it starts already.
 """
 
+import dataclasses
 import datetime
 import hashlib
 import os
@@ -19,6 +22,7 @@ import threading
 import time
 from collections import Counter
 
+import chess.engine
 import claude_agent_sdk
 import duckdb  # noqa: F401  these three look at the real clock, so they have to be here before it is changed
 import pydantic  # noqa: F401
@@ -56,6 +60,15 @@ def _token_hex(nbytes: int | None = None) -> str:
 def _by_lot(how: str):
     """`random.<how>` with the luck of its place."""
     return lambda *given, **named: getattr(_luck(), how)(*given, **named)
+
+
+def _without_time(search):
+    def asked(self, board, limit, *given, **named):
+        if limit is not None and limit.depth is not None:
+            limit = dataclasses.replace(limit, time=None)
+        return search(self, board, limit, *given, **named)
+
+    return asked
 
 
 class _Nobody(claude_agent_sdk.ClaudeSDKClient):
@@ -98,5 +111,7 @@ if __name__ == "__main__":
     secrets.token_hex, secrets.choice = _token_hex, _by_lot("choice")
     for how in ("random", "gauss", "choice", "choices", "sample", "shuffle", "randint", "uniform"):
         setattr(random, how, _by_lot(how))
+    for how in ("analysis", "play"):
+        setattr(chess.engine.SimpleEngine, how, _without_time(getattr(chess.engine.SimpleEngine, how)))
     claude_agent_sdk.ClaudeSDKClient = _Nobody
     uvicorn.run(app(), host="127.0.0.1", port=int(sys.argv[1]), log_level="warning")

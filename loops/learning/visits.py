@@ -19,6 +19,7 @@ import time
 import zlib
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 import chess
@@ -41,17 +42,27 @@ TRIES = 2  # wrong moves before they ask for the answer
 GAME = 8  # moves of their own in one visit in games against Stockfish, and then they have had enough of that
 ENOUGH = 2  # presses of the same button in the same place, and then it is one that leads round in a circle
 LOST = 2  # times that they look for something else after a dead end, before they give up
+NOT_THERE = "/api/training-sets"  # it says 400 to a set that the made-up library cannot give: it begins at 800
 PATIENCE = 1.5  # seconds of the clock on the wall after which a press that changed nothing has done nothing
 LONGEST = 20.0  # and as long for something that says it is on its way
 SLOW = 6.0  # a request that takes longer is one that stays open, and nobody waits for it
 MOVES = 8.0  # and for a move that has to come before it is their turn
 
-CLOCK = """(() => { const real = Date; let ahead = %d - real.now(); const now = () => real.now() + ahead;
+CLOCK = """(() => { const real = Date; let ahead = START - real.now(); const now = () => real.now() + ahead;
   globalThis.Date = new Proxy(real, { construct: (of, given) => (given.length ? new of(...given) : new of(now())),
     apply: () => new real(now()).toString(), get: (of, key) => (key === 'now' ? now : Reflect.get(of, key)) });
   let luck = 1;
   Math.random = () => { luck = (luck * 48271) % 2147483647; return luck / 2147483647; };
-  globalThis.__later = (ms, draw) => { ahead += ms; luck = draw; }; })()"""
+  globalThis.__later = (ms, draw) => { ahead += ms; luck = draw; };
+  const send = Worker.prototype.postMessage;
+  Worker.prototype.postMessage = function (said, ...more) {
+    if (typeof said === 'string') {
+      if (said.startsWith('setoption name Skill Level')) return;
+      if (said.startsWith('position ')) send.call(this, 'ucinewgame');
+      said = said.replace(/^(go depth ([1-9]|1[0-6])) movetime .*/, '$1');
+    }
+    send.call(this, said, ...more);
+  }; })()"""  # the slips of Stockfish's own Skill Level come from the clock, so the upper steps play here without them
 
 
 class Visits:
@@ -71,6 +82,7 @@ class Visits:
         self.pressed: Counter = Counter()  # in this visit: a button in one place of the app
         self.last: tuple | None = None  # the one that was pressed last
         self.played = 0  # and moves of their own in games
+        self.read: set[str] = set()  # lines
         self.tried: dict[str, set[str]] = defaultdict(set)  # and moves in one position
         self.began = time.time()
         self.page: Page | None = None
@@ -90,7 +102,10 @@ class Visits:
     def look(self) -> dict:
         for _ in range(3):
             try:
-                return self.page.evaluate(SCREEN)
+                screen = self.page.evaluate(SCREEN)
+                if screen["main"] and ways.FRAME.match(screen["main"]["label"]):  # such as the arrow of a phone
+                    screen["main"] = None
+                return screen
             except PlaywrightError:  # it went to another address while it was read
                 self.page.wait_for_timeout(200)
         return {"url": "", "fen": None, "told": "", "main": None, "buttons": [], "lines": [], "busy": False,
@@ -135,8 +150,9 @@ class Visits:
 
     def press(self, button: dict, screen: dict, what: str = "press") -> dict:
         self.note(what, screen, label=button["label"])
-        read = sum(len(line.split()) for line in screen["lines"]) / 4 if self.who.reads else 1.5
-        self.later(1.0 + min(read, 20))
+        new = {line for line in screen["lines"] if line not in self.read}
+        self.read |= new
+        self.later(1.0 + min(sum(len(line.split()) for line in new) / 4 if self.who.reads else 1.5, 20))
         self.page.mouse.click(button["x"], button["y"])
         return self.settled(screen)
 
@@ -247,6 +263,7 @@ class Visits:
         self.pressed.clear()
         self.tried.clear()
         self.last, self.played = None, 0
+        self.read.clear()
         moves, lost = 0, 0
         for _ in range(AT_MOST):
             if self.spent > LONG:
@@ -257,7 +274,7 @@ class Visits:
             elif asked and self.wants(screen, moves):
                 self.played += ways.is_free(screen["told"])
                 screen, moves = self.move(screen), moves + 1
-            elif way := ways.on(screen, self.who.reads, lambda b: self.pressed[self._where(b, screen)] >= ENOUGH):  # noqa: B023
+            elif way := ways.on(screen, self.who.reads, partial(self.had_enough, screen)):
                 if ways.REPEATS.search(way["label"]):
                     self.picture("set-over")
                 self.last = self._where(way, screen)
@@ -276,6 +293,9 @@ class Visits:
         self.note("leave", screen)
         self.picture("leaves")
         self.page.close()
+
+    def had_enough(self, screen: dict, button: dict) -> bool:
+        return self.pressed[self._where(button, screen)] >= (1 if ways.HIDDEN.match(button["label"]) else ENOUGH)
 
     def wants(self, screen: dict, moves: int) -> bool:
         """Whether they move a piece where one can be moved: not when they have had enough of playing, and not on the
@@ -326,7 +346,7 @@ class Visits:
             self.page.mouse.click(one["x"], one["y"])
 
     def _answered(self, status: int, url: str) -> None:
-        if status >= 400:
+        if status >= 400 and not (status == 400 and url.endswith(NOT_THERE)):
             self.trouble.append(f"day {self.day}: {status} from {url.removeprefix(self.url)}")
 
 
@@ -353,15 +373,15 @@ def go(checkout: Path, port: int, who: Who, out: Path) -> None:
             phone = who.size[0] < 600
             context = browser.new_context(
                 viewport={"width": who.size[0], "height": who.size[1]}, has_touch=phone, is_mobile=phone,
-                device_scale_factor=2 if phone else 0.7, color_scheme="light", timezone_id="Australia/Perth",
-                extra_http_headers={"X-Learner-Now": str(int(starts))},
+                device_scale_factor=2 if phone else 0.7, color_scheme="light", reduced_motion="reduce",
+                timezone_id="Australia/Perth", extra_http_headers={"X-Learner-Now": str(int(starts))},
             )  # fmt: skip
             if who.level:
                 context.request.patch(f"{url}/api/player", data={"level": who.level})
 
             def page_of(now: float) -> Page:
                 context.set_extra_http_headers({"X-Learner-Now": str(int(now))})
-                context.add_init_script(CLOCK % int(now))
+                context.add_init_script(CLOCK.replace("START", str(int(now))))
                 return context.new_page()
 
             visits = Visits(page_of, url, who, starts, out)
