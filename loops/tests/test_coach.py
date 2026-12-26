@@ -2,6 +2,7 @@
 readings say. Nothing here asks a model."""
 
 import asyncio
+import contextlib
 import json
 
 import httpx
@@ -228,7 +229,7 @@ def _judged(tmp_path, monkeypatch, gain: float) -> list[set[int]]:
     monkeypatch.setattr(coach, "_asked", asked)
     monkeypatch.setattr(coach, "key", lambda _: "x")
     monkeypatch.setattr(coach, "COUNTS", {})
-    monkeypatch.setattr(coach, "_seconds", lambda *_: {"a": [1.0], "b": [1.0]})
+    monkeypatch.setattr(coach, "_seconds", lambda *_: coach.paired({"t": 1.0}, {"t": 1.0}, "less", "guard", real=1))
     monkeypatch.setattr(coach, "touched", lambda *_: set(coach.kinds()))
     coach.run(tmp_path, tmp_path, tmp_path)
     return numbers
@@ -238,6 +239,29 @@ def test_it_asks_a_second_time_only_after_a_gain_that_counts(tmp_path, monkeypat
     assert _judged(tmp_path, monkeypatch, 0.001) == [{1, 2}]
     assert _judged(tmp_path, monkeypatch, -0.1) == [{1, 2}]
     assert _judged(tmp_path, monkeypatch, 0.1) == [{1, 2}, {3, 4}]
+
+
+def _timed(tmp_path, monkeypatch, slower: float) -> str:
+    """What is said when the code of the new version takes so many seconds more for every answer."""
+    names = coach.timed(coach.kinds())
+
+    def plays(stand, asks, **_):
+        for name, n in asks:
+            more = slower if stand.home.name.startswith("time-b") else 0.0
+            talk = {"turns": [{"seconds": 5.3 + more}], "traces": [{"steps": [{"step": "model", "seconds": 5.0}]}]}
+            places.write(stand.talks / f"{name}.{n}.json", json.dumps(talk))
+
+    monkeypatch.setattr(coach, "ask", plays)
+    monkeypatch.setattr(coach.heavy, "slots", lambda _: contextlib.nullcontext())
+    a, b = Stand(tmp_path, tmp_path / "a"), Stand(tmp_path, tmp_path / "b")
+    number = coach._seconds(a, b, names, tmp_path / "work")
+    assert len(number["a"]) == len(names)
+    return verdict.compare(number)["said"]
+
+
+def test_the_time_of_the_code_counts_when_somebody_would_notice_it(tmp_path, monkeypatch):
+    assert _timed(tmp_path / "less", monkeypatch, 0.3) == "same"
+    assert _timed(tmp_path / "more", monkeypatch, 1.0) == "worse"
 
 
 def test_what_was_asked_before_does_not_wait_for_the_computer(tmp_path, monkeypatch):

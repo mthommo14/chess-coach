@@ -38,6 +38,7 @@ REAL = 0.01  # of the mark, which goes from 0 to 1
 WORTH_MORE = REAL / 2  # what the first time round has to gain before the second is asked
 TIMED = 6  # conversations that are played again for the time the code takes
 TIMES = 2
+SLOWER = 0.5  # seconds for each answer: a twentieth of the 9.6 that one takes with the paid model
 GOAL = "mark of what the round has not read"
 
 
@@ -114,6 +115,11 @@ def paired(a: dict[str, float], b: dict[str, float], better: str, role: str, **m
     return {"a": [a[n] for n in names], "b": [b[n] for n in names], "better": better, "role": role} | more
 
 
+def timed(about: dict[str, str]) -> list[str]:
+    """The conversations that are played again for the time of the code: a few of all kinds."""
+    return sorted(about)[:: max(1, len(about) // TIMED)][:TIMED]
+
+
 def touched(a: Stand, b: Stand, asks: Iterable[Ask]) -> set[str]:
     """The conversations in which the two versions did not send the model the same, or did not tell the player so."""
 
@@ -143,16 +149,18 @@ def _asked(*pairs: tuple[Stand, Stand, list[Ask]]) -> list[tuple[dict[Ask, dict]
 
 def _seconds(a: Stand, b: Stand, names: list[str], work: Path) -> dict:
     """The time of the code alone: both play the same conversations again with the answers that they got before, in
-    turns, with nothing heavy beside them."""
-    found: dict[str, list[float]] = {"a": [], "b": []}
+    turns, with nothing heavy beside them. One pair is one conversation, as everywhere here."""
+    found: dict[str, dict[Ask, list[float]]] = {"a": {}, "b": {}}
     asks = [(name, OTHER_WORDS) for name in names]
     with heavy.slots(heavy.SLOTS):
         for turn in range(TIMES):
             for side, stand in (("a", a), ("b", b)):
                 again = Stand(stand.checkout, work / f"time-{side}{turn}")
                 ask(again, asks, against=stand, workers=1)
-                found[side] += [_own_seconds(again.talk(one)) for one in asks]
-    return found
+                for one in asks:
+                    found[side].setdefault(one, []).append(_own_seconds(again.talk(one)))
+    took = {side: by_name(asks, lambda one, of=of: statistics.fmean(of[one])) for side, of in found.items()}
+    return paired(took["a"], took["b"], "less", "guard", real=SLOWER, absolute=True, unit="s an answer")
 
 
 def run(a: Path, b: Path, work: Path) -> dict:
@@ -186,8 +194,7 @@ def run(a: Path, b: Path, work: Path) -> dict:
         a_side, b_side = (_counted(count, stand, asks) for stand in (base, new))
         out[name] = paired(a_side, b_side, "less", "guard", **more)
     if verdict.compare(out[GOAL])["said"] == "better":  # it takes the whole computer, so only for what may land
-        found = _seconds(base, new, sorted(about)[:: max(1, len(about) // TIMED)][:TIMED], mine)
-        out["seconds of the code"] = found | {"better": "less", "role": "guard", "real": 0.15, "unit": "s an answer"}
+        out["seconds of the code"] = _seconds(base, new, timed(about), mine)
     return out
 
 
