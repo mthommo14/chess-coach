@@ -1,6 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { doing, draw } from '../../../../dev/fake-page';
+
+import { START_FEN } from '../store/model';
 import { Markdown } from './Markdown';
+import type { KnownLine } from './moves';
+import { SaidMove } from './SaidMove';
+
+jest.mock('./SaidMove', () => ({ SaidMove: jest.fn(jest.requireActual('./SaidMove').SaidMove) }));
 
 const html = (text: string) => renderToStaticMarkup(<Markdown text={text} />);
 
@@ -38,4 +45,39 @@ test('a chance has its colour and tells a finger what it means, also in bold, af
   expect(chances(said)).toEqual(told);
   expect(chances(said, true)).toEqual(told);
   expect(chances('| Move | Your chance |\n| --- | --- |\n| Qh4 | **24%** |\n\n30% is a number of its own.')).toEqual([['24%', 'score-of bad', 'White is better']]);
+});
+
+test('an answer that comes letter by letter looks at each of them as if it had come at once', () => {
+  const text = 'First **1.e4** e5, and\nyou have 62%.\n\n- Then *2.Nf3*,\n- or 2.f4\n\n| Move | Your chance |\n| --- | --- |\n| 2.Nc3 | 40% |\n\n> Read [this](https://example.org).';
+  const moves = { lines: [], at: null, onMove: () => undefined };
+  const upTo = (end: number) => <Markdown arriving text={text.slice(0, end)} moves={moves} />;
+  const page = draw(upTo(0));
+  for (let end = 1; end <= text.length; end += 1) {
+    page.again(upTo(end));
+    const atOnce = draw(upTo(end));
+    expect(page.box.innerHTML).toBe(atOnce.box.innerHTML);
+    atOnce.end();
+  }
+  page.end();
+});
+
+test('a paragraph that is whole is not drawn again, but what comes after it can still say which line its move is in', () => {
+  const line = (...moves: string[]): KnownLine => ({ start: START_FEN, moves: moves.map((move) => ({ uci: move.slice(0, 4), san: move.slice(4) })) });
+  const begins = ['e2e4e4', 'c7c6c6', 'd2d4d4', 'd7d5d5', 'b1c3Nc3', 'd5e4dxe4', 'c3e4Nxe4', 'g8f6Nf6'];
+  const lines = [line(...begins, 'g1f3Nf3'), line(...begins, 'e4g5Ng5')];
+  const onMove = jest.fn();
+  const said = (text: string) => <Markdown arriving text={text} moves={{ lines, at: null, onMove }} />;
+  const page = draw(said('Black goes 5...h6\n\n'));
+  const before = () => {
+    doing(() => page.box.querySelector('button')!.click());
+    return onMove.mock.lastCall[0].moves[8].san;
+  };
+  expect(before()).toBe('Nf3');
+  jest.mocked(SaidMove).mockClear();
+  page.again(said('Black goes 5...h6\n\nIt is slow.'));
+  expect(SaidMove).not.toHaveBeenCalled();
+  // There is no knight to take on f7 in the first line.
+  page.again(said('Black goes 5...h6\n\n6.Nxf7 is the answer.'));
+  expect(before()).toBe('Ng5');
+  page.end();
 });

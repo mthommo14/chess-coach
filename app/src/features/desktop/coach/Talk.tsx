@@ -390,12 +390,14 @@ function Line({ row, now, starts = false, writing = false, under, about, hands }
   const [known, setKnown] = useState(about);
   if (!hasMoves(known) && hasMoves(about)) setKnown(about);
   const event = spot?.kind === 'event' ? spot.event : null;
+  // The spot of an event is made anew with every piece of an answer, and what a move does would be new with it.
+  const ply = spot?.kind === 'ply' ? spot : null;
   /** A move that the row's own position or line has leads there, and any other to a line of its own. */
   const onMove = (line: KnownLine) => {
     const fen = endOfLine(line);
     const at = event && !event.walk && event.kind !== 'find_move' ? placeIn(event, fen) : null;
     if (at !== null) hands.stand(event!, at);
-    else if (spot?.kind === 'ply' && spot.fen === fen) hands.show(spot);
+    else if (ply?.fen === fen) hands.show(ply);
     else hands.play(line);
   };
   const moves = { ...known, side: hands.side, onMove };

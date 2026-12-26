@@ -100,3 +100,12 @@ test('moves written after each other are played from where most of them can be',
   expect(fifth('5...h6 6.Nxf7 Kxf7')).toEqual(['Ng5', 'Ng5', 'Ng5']);
   expect(fifth('First ', '5...h6', ', then ', '6.Nxf7')).toEqual(['Ng5', 'Ng5']);
 });
+
+test('the same words lead to the same lines when more of them have come', () => {
+  const lines = (text: string) => moveReader([ALIEN])(text).flatMap((piece) => (piece.kind === 'move' ? [piece.line] : []));
+  const [first, second] = lines('5...h6 6.Nxf7 is played.');
+  const more = lines('5...h6 6.Nxf7 is played. Then 6...Kxf7 is forced, and 30.Nf3 is about another game.');
+  expect(more).toHaveLength(3);
+  expect(more[0]).toBe(first);
+  expect(more[1]).toBe(second);
+});
