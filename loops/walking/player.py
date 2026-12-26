@@ -378,6 +378,8 @@ class Player:
             raise CannotError("The hand draws now, and moves nothing.")
         if not self._page.evaluate(REACHES, [here, there]):
             raise CannotError("Something lies over the board.")
+        # While the coach shows a line the board goes on by itself, and may be at the next move before the hand is.
+        plays = any(c["name"].startswith("Pause") for c in self._controls())
 
         def go() -> None:
             if how == "press":
@@ -396,7 +398,7 @@ class Player:
                 what = chess.piece_name(move.promotion)
                 self._press(self._find(what))
 
-        self._step(go, lambda _, after: self._was_played(position, move, after) if legal else [])
+        self._step(go, lambda _, after: self._was_played(position, move, after) if legal and not plays else [])
 
     def _walk_to(self, here: str, there: str, turned: bool) -> None:
         cols, rows = ord(there[0]) - ord(here[0]), int(there[1]) - int(here[1])

@@ -73,20 +73,21 @@
     const hit = document.elementFromPoint(x, y);
     return !hit || el.contains(hit) || hit.contains(el) || hit.closest('label')?.control === el || hit.closest(PASSING) ? null : hit;
   };
-  // The head or the foot of a list stays while the rows go by under it, and a turn of the list brings the row out again.
-  const passes = (el) => {
-    let at = el, list = null;
-    while (at && styleOf(at).position !== 'sticky') at = at.parentElement;
-    if (!at) return false;
-    for (list = at.parentElement; list && !scrolls(list, 'y'); list = list.parentElement);
+  // What floats over a list, such as its head or a round button at its foot, stays while the rows go by under it. The list
+  // has to be able to go far enough that the row comes out.
+  const passes = (el, hit) => {
+    let list = el.parentElement, floats = hit;
+    while (list && !scrolls(list, 'y')) list = list.parentElement;
     list ??= document.scrollingElement;
-    const [r, l] = [at.getBoundingClientRect(), list.getBoundingClientRect()];
-    const isHead = r.top + r.height / 2 < Math.max(0, l.top) + Math.min(H, list.clientHeight) / 2;
-    return isHead ? list.scrollTop > 1 : list.scrollTop < list.scrollHeight - list.clientHeight - 1;
+    if (list.scrollHeight <= list.clientHeight + 1) return false;
+    while (floats && floats !== list && !/sticky|absolute|fixed/.test(styleOf(floats).position)) floats = floats.parentElement;
+    if (!floats || floats === list || floats.contains(el)) return false;
+    const [r, over] = [el.getBoundingClientRect(), floats.getBoundingClientRect()];
+    return r.bottom - over.top < list.scrollHeight - list.clientHeight - list.scrollTop || over.bottom - r.top < list.scrollTop;
   };
   const called = (el) => {
     const at = el.closest('button, a, [role], [data-sheet], [class]') ?? el;
-    return tidy(nameOf(at)).slice(0, 50) || at.className?.toString().split(' ')[0] || at.tagName.toLowerCase();
+    return tidy(nameOf(at)).slice(0, 50) || at.getAttribute('class')?.split(' ')[0] || at.tagName.toLowerCase();
   };
 
   // ---------- what can be pressed ----------
@@ -114,7 +115,7 @@
       const x = Math.max(cut.left, 0), y = Math.max(cut.top, 0);
       const spots = [[0.5, 0.5], [0.2, 0.5], [0.8, 0.5], [0.5, 0.2], [0.5, 0.8]].map(([a, b]) => [x + a * w, y + b * h]);
       const hits = spots.map(([a, b]) => onTop(el, a, b));
-      one.under = hits.every(Boolean) && !isUnder(el) && !hits.every(passes) ? called(hits[0]) : undefined;
+      one.under = hits.every(Boolean) && !isUnder(el) && !hits.every((hit) => passes(el, hit)) ? called(hits[0]) : undefined;
       const free = hits.findIndex((hit) => !hit);
       if (free >= 0) one.at = spots[free].map(Math.round);
     } else if (inSight) one.dead = true;
