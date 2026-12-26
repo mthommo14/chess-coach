@@ -11,6 +11,7 @@ a second time with four times the work, and written as a script for the list.
 import argparse
 import json
 import random
+import re
 import sys
 import time
 import urllib.error
@@ -34,6 +35,14 @@ class Untruth:
     name: str
     says: str
     lines: list[str]  # of the proof
+
+    @property
+    def shape(self) -> str:
+        """The same for sentences that are false in the same way, which is one bug and not a thousand."""
+        said = re.split(" is said of |, and ", self.says)
+        return (
+            self.name if len(said) < 3 else re.sub(rf"{truth.PIECE}|{truth.SQUARE}|\d+", "#", f"{said[0]} {said[-1]}")
+        )
 
     def script(self) -> str:
         return writing.told(self.says, "false chess", "desk", False, self.lines)
@@ -87,7 +96,16 @@ def boards(told: Told) -> list[tuple[str, int, dict]]:
     ]
 
 
-def of_the_book(told: Told, judge: truth.Judge, dice: random.Random, most: int) -> tuple[list[Untruth], int]:
+def _only_shows(checkout: Path, at: str, n: int) -> bool:
+    """A board that claims no more than that a move is allowed: "Move your pawn two squares ahead" is no best move."""
+    page = checkout / "engine" / "src" / "chess_coach" / "knowledge" / f"{at.removeprefix('/api/encyclopedia/')}.md"
+    every = re.findall(r"^- `[^`]+` \| ([^|\n]+)", page.read_text(encoding="utf-8"), re.M) if page.exists() else []
+    return n < len(every) and every[n].strip().startswith(("legal", "illegal"))
+
+
+def of_the_book(
+    told: Told, judge: truth.Judge, dice: random.Random, most: int, checkout: Path
+) -> tuple[list[Untruth], int]:
     """The encyclopedia: every line has to be possible, and an answer has to be about as good as the best move."""
     out, every = [], boards(told)
     for at, n, board in every:
@@ -97,7 +115,7 @@ def of_the_book(told: Told, judge: truth.Judge, dice: random.Random, most: int) 
                 f'board = player.told("{at}")["boards"][{n}]',
                 'player.must(not player.untrue(board["start_fen"], board["moves"]), "A line of this page is not possible.")',  # noqa: E501
             ]))  # fmt: skip
-    asked = [(at, n, b) for at, n, b in every if b["answer"]]
+    asked = [(at, n, b) for at, n, b in every if b["answer"] and not _only_shows(checkout, at, n)]
     for at, n, board in dice.sample(asked, min(most, len(asked))):
         if _bad(judge, board["start_fen"], board["answer"]["uci"], FAR):
             best = chess.Board(board["start_fen"]).san(chess.Move.from_uci(judge.best(board["start_fen"])))
@@ -170,19 +188,20 @@ def labels(told: Told, judge: truth.Judge, dice: random.Random, most: int) -> tu
     return out, len(taken)
 
 
-def look(url: str, seed: int, puzzles_: int, moves: int, tell=print) -> list[Untruth]:
+def look(checkout: Path, url: str, seed: int, puzzles_: int, moves: int, tell=print) -> list[Untruth]:
     told, judge, dice, out = Told(url), truth.Judge(), random.Random(seed), []
     try:
         for what, find in (
             ("sentences about moves", lambda: sentences(told)),
-            ("boards of the encyclopedia", lambda: of_the_book(told, judge, dice, puzzles_)),
+            ("boards of the encyclopedia", lambda: of_the_book(told, judge, dice, puzzles_, checkout)),
             ("puzzles", lambda: puzzles(told, judge, dice, puzzles_)),
             ("labels", lambda: labels(told, judge, dice, moves)),
         ):
             began = time.monotonic()
             found, read = find()
-            out += found
-            tell(f"{what}: {read} looked at, {len(found)} false, {time.monotonic() - began:.0f} s")
+            ways = {one.shape: one for one in reversed(found)}  # the first of each
+            out += reversed(ways.values())
+            tell(f"{what}: {read} looked at, {len(found)} false in {len(ways)} ways, {time.monotonic() - began:.0f} s")
     finally:
         judge.close()
     return out
@@ -199,7 +218,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=places.HOME / "walks" / f"facts-{time.strftime('%m%d-%H%M%S')}")
     args = ap.parse_args()
     with ground.standing_on(args.checkout.resolve(), args.port) as on:
-        found = look(on.url, args.seed, args.puzzles, args.moves)
+        found = look(args.checkout.resolve(), on.url, args.seed, args.puzzles, args.moves)
     for one in found:
         places.write(args.out / f"{one.name}.py", one.script())
         print(f"   {one.name}: {one.says}")

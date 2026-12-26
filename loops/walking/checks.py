@@ -148,6 +148,9 @@ def standing(page: dict, art: dict[str, str]) -> list[Fault]:
             )
     for cut in page["cutWords"]:
         out.append(Fault("cut off", _short(cut["words"]), f"{cut['by']} px of “{_short(cut['words'])}” are cut off."))
+    for one in page.get("sticks", []):
+        says = f"A picture of “{_short(one['of'])}” sticks out of “{_short(one['card'])}” by {one['by']} px."
+        out.append(Fault("cut off", f"pictures of {_short(one['of'], 30)}", says))
     for a, b in page["over"]:
         out.append(
             Fault(

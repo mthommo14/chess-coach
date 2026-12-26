@@ -239,13 +239,16 @@ class Player:
                         )
                         self._page.wait_for_timeout(16)
             else:
-                for what, spots in (("touchStart", [start]), ("touchMove", steps), ("touchEnd", [None])):
+                # The finger stands still before it lifts. After one that lifts on the way Chrome makes no click of the
+                # next tap for half a second, on an empty page too.
+                still = [(end[0] + n % 2, end[1]) for n in range(5)]
+                for what, spots in (("touchStart", [start]), ("touchMove", [*steps, *still]), ("touchEnd", [None])):
                     for spot in spots:
                         cdp.send(
                             "Input.dispatchTouchEvent",
                             {"type": what, "touchPoints": [{"x": spot[0], "y": spot[1]}] if spot else []},
                         )
-                        self._page.wait_for_timeout(16)
+                        self._page.wait_for_timeout(16 if spot not in still else 30)
             cdp.detach()
             return
         mouse = self._page.mouse
@@ -288,7 +291,7 @@ class Player:
         def dead(before: dict, after: dict) -> list[Fault]:
             """Nothing on the page has changed at all, and nothing was asked of the server."""
             quiet = (
-                one["role"] in ("text", "thing", "separator", "img")
+                one["role"] in ("text", "thing", "separator", "img", "slider")  # a slider may be there already
                 or (one["on"] and one["role"] not in ("switch", "checkbox"))  # the one that is chosen already
                 or before["path"] != after["path"]
                 or name == "Send"
@@ -332,21 +335,24 @@ class Player:
                 had[0] = self._look()["focus"]
             self._page.keyboard.press(keys[-1])
 
-        def lost(_: dict, after: dict) -> list[Fault]:
-            """A press on a button by the keyboard, after which the next Tab begins at the top. Out of a text the keyboard
-            may go to nothing: then the letters are for the board."""  # noqa: E501
-            on = had[0]
-            if not on or on["role"] == "text" or after["focus"]:
-                return []
-            return [
-                Fault(
-                    "focus lost",
-                    f"{keys[-1]} on {on['name']}",
-                    f"{keys[-1]} on the {on['role']} “{on['name']}” left the keyboard nowhere.",
-                )
-            ]
+        self._step(go)
+        if had[0] and had[0]["role"] != "text" and not self._seen["focus"]:
+            self._goes_on(had[0], keys[-1])
 
-        self._step(go, lost)
+    def _goes_on(self, on: dict, key: str) -> None:
+        """Nothing has the keyboard after a press on a button. That is right here, for then the letters are for the
+        board, as long as the next Tab goes on from there and not from the top of the page."""
+        path = self._seen["path"]
+        self._page.wait_for_timeout(1200)
+        if self._look()["focus"] or self._seen["path"] != path:
+            return
+        self._page.keyboard.press("Tab")
+        self._page.wait_for_timeout(100)
+        there = [c["id"] for c in self._look()["controls"] if not c["off"]]
+        to = self._seen["focus"]
+        if len(there) > 5 and on["id"] > there[4] and (not to or to["id"] <= there[1]):
+            says = f"{key} on the {on['role']} “{on['name']}” left the keyboard nowhere, and the next Tab begins at the top."  # noqa: E501
+            self._note([Fault("focus lost", f"{key} on {on['name']}", says)])
 
     def types(self, text: str) -> None:
         """Into whatever has the cursor."""

@@ -22,7 +22,7 @@ from playwright.sync_api import Browser
 from playwright.sync_api import Error as PlaywrightError
 
 from loops import places
-from loops.walking import checks, ground, listed, proving, writing
+from loops.walking import checks, facts, ground, listed, proving, writing
 from loops.walking.checks import Fault
 from loops.walking.player import DEVICES, Player, _to_move, chrome
 from loops.walking.steps import Finding, Step, do, shorten
@@ -47,9 +47,27 @@ WINDOWS = (
 )
 
 
+# Pages behind the pages, which few steps lead to by chance. Those that depend on the player's data come from the server.  # noqa: E501
+BEHIND = {
+    "you": ["you/mind", "you/looks", "you/players"], "puzzles": ["puzzles/new", "puzzles/found"],
+    "play": ["play/setup"], "lessons": ["lessons/any"],
+}  # fmt: skip
+
+
+def behind(told: facts.Told) -> dict[str, list[str]]:
+    """Every address of the app that no single press leads to from the start, by its page."""
+    topics = told("/api/encyclopedia")["topics"]
+    more = {
+        "lessons": [f"lessons/step:{step['id']}" for step in told("/api/path")["steps"]],
+        "progress": [f"progress/{m['pattern']}" for m in told("/api/progress")["mistakes"]],
+        "encyclopedia": [f"encyclopedia/{at['id']}" for topic in topics for at in (topic, *topic["notes"])],
+    }
+    return {page: [*BEHIND.get(page, []), *more.get(page, [])] for page in BEHIND | more}
+
+
 class Walk:
-    def __init__(self, seed: int, steps: int):
-        self.seed, self.most = seed, steps
+    def __init__(self, seed: int, steps: int, behind: dict[str, list[str]] | None = None):
+        self.seed, self.most, self.behind = seed, steps, behind or BEHIND
         self.dice = random.Random(seed)
         self.device = self.dice.choice(list(DEVICES))
         self.dark = self.dice.random() < 0.35
@@ -145,7 +163,9 @@ class Walk:
         return Step("reloads")
 
     def _go(self, *_) -> Step:
-        return Step("opens", (self.dice.choice(PAGES),))
+        if self.dice.random() < 0.5:
+            return Step("opens", (self.dice.choice(PAGES),))
+        return Step("opens", (self.dice.choice(self.behind[self.dice.choice(list(self.behind))]),))
 
     def _write(self, *_) -> Step:
         return Step("writes", (self.dice.choice(SAYS), self.dice.random() < 0.6))
@@ -244,7 +264,7 @@ def walk(browser: Browser, on: ground.Ground, one: Walk, pictures: Path) -> list
             )
 
     try:
-        first = Step("opens", (one.dice.choice(PAGES),))
+        first = one._go()
         do(player, first)
         took(first, "/")
         for _ in range(one.most):
@@ -345,11 +365,12 @@ def main() -> None:
         places.write(args.out / "findings.json", told)
 
     with ground.standing_on(checkout, args.port) as on, chrome() as browser:
+        pages = behind(facts.Told(on.url))
         for seed in [] if args.again else seeds:
             if time.monotonic() - began > args.minutes * 60:
                 print(f"Time is up before seed {seed}.")
                 break
-            one = Walk(seed, args.steps)
+            one = Walk(seed, args.steps, pages)
             try:
                 found = walk(browser, on, one, args.out)
             except PlaywrightError as error:

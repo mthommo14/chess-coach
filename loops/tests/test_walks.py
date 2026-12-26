@@ -7,7 +7,7 @@ import pytest
 
 from loops.measures import walks
 from loops.tests.test_bugs import GOOD, LOST, RIGHT, WRONG
-from loops.walking import checks, ground, kinds, listed, tour, truth, writing
+from loops.walking import checks, facts, ground, kinds, listed, tour, truth, writing
 from loops.walking.checks import Fault
 from loops.walking.steps import CannotError, Finding, Step, do, shorten
 
@@ -144,6 +144,27 @@ def test_the_rules_say_which_sentence_is_false(fen, uci, says, true):
 
 
 # ---------- fewer steps, and a script ----------
+
+
+def test_sentences_that_are_false_in_the_same_way_are_one_bug():
+    def one(taker, taken, at):
+        says = f"“The {taker} takes your {taken} on {at}.” is said of Nxd4 in {START}, and something else takes, or is taken."  # noqa: E501
+        return facts.Untruth(f"sentence-{at}", says, [])
+
+    assert one("knight", "knight", "d4").shape == one("rook", "rook", "a8").shape
+    assert (
+        one("knight", "knight", "d4").shape != facts.Untruth("puzzle-1", "The puzzle 1 takes Nf3 for right.", []).shape
+    )
+
+
+def test_a_board_that_only_shows_a_move_is_not_asked_for_the_best_one(tmp_path):
+    page = tmp_path / "engine" / "src" / "chess_coach" / "knowledge" / "first-steps" / "1-pawn.md"
+    page.parent.mkdir(parents=True)
+    page.write_text(
+        "- `k7/8/8/8/8/8/4P3/7K w - - 0 1` | legal e4 | e4 | name: How\n- `start` | best e4 | e4\n", "utf-8"
+    )
+    at = "/api/encyclopedia/first-steps/1-pawn"
+    assert [facts._only_shows(tmp_path, at, n) for n in (0, 1, 2)] == [True, False, False]
 
 
 def test_the_steps_that_matter_are_left():

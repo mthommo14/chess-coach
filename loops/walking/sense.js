@@ -174,6 +174,20 @@
     if (!hasGround(p.el, top) && !hasGround(q.el, top)) over.push([p.words, q.words]);
   }
 
+  // ---------- pictures that stick out of what they lie on ----------
+  const sticks = [];
+  for (const img of document.querySelectorAll('img')) {
+    if (img.closest('.pc, [inert]') || !seen(img) || isMoving(img) || isUnder(img)) continue;
+    const r = img.getBoundingClientRect();
+    if (r.width < 4 || r.right < 0 || r.left > W || r.bottom < 0 || r.top > H) continue;
+    let card = img.parentElement;
+    while (card && card !== document.body && !(hasGround(card, card.parentElement) && card.clientWidth > 90)) card = card.parentElement;
+    if (!card || card === document.body) continue;
+    const c = card.getBoundingClientRect(), cut = within(img, r);
+    const by = Math.round(Math.max(Math.min(r.right, cut.right) - c.right, c.left - Math.max(r.left, cut.left)));
+    if (by > 2 && !sticks.some((s) => s.of === called(img.parentElement))) sticks.push({ of: called(img.parentElement), by, card: called(card) });
+  }
+
   // ---------- the boards one can play on ----------
   // What lies over the whole board and cannot be seen: the pieces are there, and no hand gets to them.
   const glass = (el, box) => {
@@ -181,7 +195,9 @@
     const hits = [];
     for (const a of [0.2, 0.5, 0.8]) for (const b of [0.2, 0.5, 0.8]) {
       const [x, y] = [box.left + a * box.width, box.top + b * box.height];
-      if (x > 0 && y > 0 && x < W && y < H) hits.push(onTop(el, x, y));
+      // Here also something that the board lies in counts: what it draws over its own inside is over the board.
+      const hit = x > 0 && y > 0 && x < W && y < H ? document.elementFromPoint(x, y) : null;
+      if (hit) hits.push(el.contains(hit) || hit.closest(PASSING) ? null : hit);
     }
     const first = hits[0];
     return hits.length > 3 && hits.every(Boolean) && !hits.some((hit) => hasGround(hit, shared(el, hit))) ? called(first) : undefined;
@@ -217,7 +233,7 @@
   const shares = [...document.querySelectorAll('.shares')].filter((el) => seen(el) && !el.closest('[inert]')).map((el) => [...el.querySelectorAll('b')].map((b) => tidy(b.textContent)));
   return {
     path: location.pathname, width: W, height: H,
-    controls, cutWords, over, boards, shares,
+    controls, cutWords, over, sticks, boards, shares,
     sideways: Math.max(0, root.scrollWidth - root.clientWidth),
     down: scrollY,
     focus: focus && focus !== document.body && focus !== document.documentElement ? { name: focus.dataset?.square ?? nameOf(focus).slice(0, 60), role: roleOf(focus), id: all.indexOf(focus), sight: seen(focus) && !focus.closest('[inert]') } : null,
