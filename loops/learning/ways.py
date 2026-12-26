@@ -34,6 +34,7 @@ NAMED = re.compile(
 )
 TELLS = re.compile(r"(^|[.!?:] )(move|take|jump|go|find|attack|look|play|put|give|bring|which|what)\b", re.I)
 FAR = re.compile(r"\b(one|two|three) squares?\b", re.I)
+ARROW = re.compile(r"^(back one move|on one move|play$|pause$|to the start|to the end|\W*$)", re.I)
 HIDDEN = re.compile(r"^(more of the talk|coach)$", re.I)  # on a phone, where what leads on can be out of sight
 
 

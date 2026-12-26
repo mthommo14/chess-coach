@@ -85,7 +85,8 @@ class Visits:
         self.last: tuple | None = None  # the one that was pressed last
         self.played = 0  # and moves of their own in games
         self.read: set[str] = set()  # lines
-        self.tried: dict[str, set[str]] = defaultdict(set)  # and moves in one position
+        self.tried: dict[str, set[str]] = defaultdict(set)  # and moves that were not taken in one position
+        self.right: dict[str, str] = {}  # what a lesson took or showed in one position, for good
         self.began = time.time()
         self.page: Page | None = None
 
@@ -105,7 +106,7 @@ class Visits:
         for _ in range(3):
             try:
                 screen = self.page.evaluate(SCREEN)
-                if screen["main"] and ways.FRAME.match(screen["main"]["label"]):  # such as the arrow of a phone
+                if screen["main"] and ways.ARROW.match(screen["main"]["label"]):  # a phone has one in that place
                     screen["main"] = None
                 return screen
             except PlaywrightError:  # it went to another address while it was read
@@ -116,7 +117,7 @@ class Visits:
     @staticmethod
     def _sign(screen: dict) -> tuple:
         return (screen["url"], screen["fen"], screen["told"], (screen["main"] or {}).get("label"),
-                tuple(b["label"] for b in screen["buttons"]), len(screen["lines"]))  # fmt: skip
+                tuple(b["label"] for b in screen["buttons"]), len(screen["lines"]), bool(screen["more"]))  # fmt: skip
 
     def settled(self, before: dict | None = None) -> dict:
         """The page once it has answered: nothing is on its way any more, and it stays as it is."""
@@ -332,21 +333,24 @@ class Visits:
 
     def move(self, screen: dict) -> dict:
         """A move that belongs to no puzzle: in a lesson, or in a game against Stockfish. Not one again that was not
-        taken here, or that they took back."""
-        tried = self.tried[_place(screen["fen"])]
+        taken here, and in a lesson the one that was right the last time."""
+        at, lesson = _place(screen["fen"]), not ways.is_free(screen["told"])
+        tried = self.tried[at]
         self.later(self.who.thinks / 2)
         board, left_out = chess.Board(screen["fen"]), set(tried)
         if self.who.reads and (told := ways.told_to(screen["told"], board) - tried):
             left_out |= {m.uci() for m in board.legal_moves} - told
-        uci = self.learner.move(board, without=frozenset(left_out))
-        tried.add(uci)
+        uci = (lesson and self.right.get(at)) or self.learner.move(board, without=frozenset(left_out))
         self.note("move", screen, uci=uci)
         after = self.play(uci, screen)
         if after["fen"] == screen["fen"] and self.asks(after):
+            tried.add(uci)
             self.note("wrong", after, uci=uci)
             shows = next((b for b in after["buttons"] if ways.SHOWS.match(b["label"])), None)
             if len(tried) >= TRIES and shows:
                 after = self.press(shows, after, "shown")
+        if lesson and after["fen"] and (made := _between(board, after["fen"])):
+            self.right[at] = made
         return after
 
     def start_again(self, screen: dict) -> dict:
@@ -368,6 +372,16 @@ class Visits:
 def _place(fen: str) -> str:
     """A position without its counts of moves."""
     return " ".join(fen.split()[:4])
+
+
+def _between(board: chess.Board, fen: str) -> str | None:
+    """The one move that leads from the board to a position, if one does."""
+    for move in board.legal_moves:
+        after = board.copy(stack=False)
+        after.push(move)
+        if after.board_fen() == fen.split()[0]:
+            return move.uci()
+    return None
 
 
 def newest_game(data: Path) -> float:
