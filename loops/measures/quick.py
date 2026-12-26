@@ -31,12 +31,17 @@ PAGE = "index.html"  # each address of the app is answered with it
 
 
 def trips(requests: list[dict], until: float) -> int:
-    """How many requests had to wait for each other, one after another, before `until`: the way to a server and back,
-    so many times. What begins after another one has come is counted as waiting for it."""
+    """How many requests had to wait for each other, one after another, before `until` and before the pieces were there:
+    the way to a server and back, so many times. What begins after another one has come is counted as waiting for it. A
+    piece counts however late it comes, because a board that shows none cannot be played on."""
     done: list[tuple[float, int]] = []
-    for r in sorted((r for r in requests if not r["kept"] and r["ended"] <= until), key=lambda r: r["begun"]):
-        done.append((r["ended"], 1 + max((n for ended, n in done if ended <= r["begun"]), default=0)))
-    return max((n for _, n in done), default=0)
+    most = 0
+    for r in sorted((r for r in requests if not r["kept"]), key=lambda r: r["begun"]):
+        ways = 1 + max((n for ended, n in done if ended <= r["begun"]), default=0)
+        done.append((r["ended"], ways))
+        if r["ended"] <= until or r["path"].startswith("/pieces/"):
+            most = max(most, ways)
+    return most
 
 
 def sent(request: dict, sizes: dict[str, list[int]]) -> int:

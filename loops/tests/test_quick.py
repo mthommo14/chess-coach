@@ -78,6 +78,12 @@ def test_a_file_that_is_asked_for_twice_comes_once():
     assert (seen["requests"], seen["rest"]) == (was["requests"] + 1, was["rest"] + 0.5)
 
 
+def test_a_board_without_its_pieces_is_not_there_yet():
+    visit = side()["visits"]["first"]
+    late = visit | {"requests": [*visit["requests"], request("/pieces/a/wK.svg", 1740, 2900)]}
+    assert quick.visited(late, SIZES)["trips"] == quick.visited(visit, SIZES)["trips"] + 1
+
+
 def test_a_board_that_cannot_be_used_is_no_visit():
     with pytest.raises(RuntimeError, match="never became"):
         quick.visited(side()["visits"]["first"] | {"usable": None}, SIZES)

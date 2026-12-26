@@ -19,7 +19,7 @@ Everything they see and can do stays as it is.
 Only counts decide, and the same code gives the same counts each time:
 
 - **A first and a second visit** in Chrome: requests, and Brotli bytes of the page with its script and style, and of the rest.
-- **Ways to the server until the board can be used**: how many requests had to wait for each other, on both visits together. Each one is a trip round the world for somebody far away.
+- **Ways to the server until the board can be used**, with its pieces on it: how many requests had to wait for each other, on both visits together. Each one is a trip round the world for somebody far away.
 - **All eight pages**: calls to the API, and the bytes of their answers.
 - **Every address of the API that can be read**, each asked twice: statements, rows read, and the steps SQLite took. The connections of DuckDB and SQLite are wrapped from outside.
 - **The coach's first word**: statements before it, with a model that answers at once.
@@ -51,15 +51,16 @@ A judged round has the same file in its work folder, under `quick/`.
 Numbers are from the made-up player's data, on 26 December 2026.
 
 1. **Each connection to the state asks four things before its own question**: `PRAGMA journal_mode`, `sqlite_master`, the migrations it has had, and `PRAGMA foreign_keys` (`state.py`, `connect` and `_migrate`). That is 104 of the 672 statements of all addresses for the migrations alone. A process that has seen a file has seen its migrations.
-2. **`/api/brilliant` opens 26 connections and asks 78 statements**, and takes over a second at full speed. It asks four times whether the table is there, reads the player's level four times and all attempts three times.
+2. **`/api/brilliant` opens 26 connections and asks 78 statements**, 62 of them for the second time, and is the slowest address with 145 ms at full speed. The first page asks for it. It asks four times whether the table is there, reads the player's level four times and all attempts three times.
 3. **All pages are in one script** of 1,413 KB, 421 KB on its way. The encyclopedia, the progress page, the games between AIs and the settings could come with the page that needs them. `dev/build-web.js` expects one script, so it has to learn that.
-4. **The page itself is 244 KB, 50 KB on its way**, before anything else can begin. In it are 132 KB of style for the whole app, 44 KB of early script and a picture of the table. The style of the library's pages could come with those pages.
-5. **`/api/player` asks 40 statements over 5 connections** for 432 bytes, and it is on the first page. Counts of tables could be one statement.
-6. **`/api/path` opens 12 connections and `/api/progress` 12.** One connection for one request would do.
-7. **`/api/profile` takes 0.7 s for 14 statements.** Find out which one, and whether it is the opening of the file.
-8. **The first page asks for `/api/brilliant`, `/api/path`, `/api/walks`, `/api/ai-games` and `/api/training-options` as well**, before anybody opened the pages that show them. All eight pages ask for the same 13 addresses again each time they are opened by their address.
-9. **The state is opened 16 times before the coach's first word**, with 107 statements in all.
-10. **582 modules at the start**, 681 for the hosted copy. `opentelemetry` (30), `pygments`, `watchfiles`, `click` and `python_multipart` are among them, and nothing of ours asks for them by name.
+4. **On a first visit the pieces come last.** With 400 ms for each way the board can be used after 1.5 s, and its twelve pieces come between 2.4 and 3.5 s: twelve files, asked for after nine calls to the API, with which they share the six connections of a browser. The page could name them at its head, or they could be one file.
+5. **The page itself is 244 KB, 50 KB on its way**, before anything else can begin. In it are 132 KB of style for the whole app, 44 KB of early script and a picture of the table. The style of the library's pages could come with those pages.
+6. **`/api/player` asks 40 statements over 5 connections** for 432 bytes, and it is on the first page. Counts of tables could be one statement.
+7. **`/api/path` opens 12 connections and `/api/progress` 12.** One connection for one request would do.
+8. **The page of the games between AIs asks for the same game twice**, `/api/ai-games/{name}`, each time it is opened. It is the only address that a page asks for more than once.
+9. **The first page asks for `/api/brilliant`, `/api/path`, `/api/walks`, `/api/ai-games` and `/api/training-options` as well**, before anybody opened the pages that show them. All eight pages ask for the same 13 addresses again each time they are opened by their address.
+10. **The state is opened 16 times before the coach's first word**, with 107 statements in all.
+11. **582 modules at the start**, 681 for the hosted copy. `opentelemetry` (30), `pygments`, `watchfiles`, `click` and `python_multipart` are among them, and nothing of ours asks for them by name.
 
 ## Out of bounds
 
