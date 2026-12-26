@@ -955,8 +955,9 @@ def _note_text(note: knowledge.Note, session_id: str | None) -> dict:
     """A note as the coach reads it. Its boards may then go on the player's board."""
     board.remember(session_id, [b for shown in note.boards for b in shown.positions])
     out = {
-        "id": note.id, "title": note.title, "for": note.level, "text": note.text, "practise": note.practise,
-        "game": note.game, "opening": note.opening,
+        "id": note.id, "title": note.title, "for": note.level, "text": note.text,
+        "asked": [{"question": q, "answer": a} for q, a in note.asked],
+        "practise": note.practise, "game": note.game, "opening": note.opening,
         "boards": [
             {"fen": b.start, "line": numbered(b.start, [m["uci"] for m in b.line]) or None,
              "best_move": b.answer["san"] if b.answer else None, "shows": b.verdict, "text": b.text}

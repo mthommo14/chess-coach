@@ -347,6 +347,7 @@ def test_a_note_is_read_with_all_that_it_says(built, app):
     note = knowledge.notes()["rules/touch-move"]
     read = use("read_knowledge", {"id": note.id}, app=app)
     assert (read["text"], read["practise"]) == (note.text, note.practise)
+    assert [(one["question"], one["answer"]) for one in read["asked"]] == list(note.asked) != []
 
 
 def test_a_lesson_is_taught_in_one_way(stockfish):
