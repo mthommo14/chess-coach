@@ -78,6 +78,13 @@ def test_a_file_that_is_asked_for_twice_comes_once():
     assert (seen["requests"], seen["rest"]) == (was["requests"] + 1, was["rest"] + 0.5)
 
 
+def test_a_question_that_comes_by_the_clock_is_not_counted():
+    visit = side()["visits"]["first"]
+    slow = visit | {"requests": [*visit["requests"], *(request("/api/health", at, at + 9, bytes=9) for at in (1, 6e3))]}
+    assert quick.visited(slow, SIZES)["requests"] == quick.visited(visit, SIZES)["requests"] + 1
+    assert len(quick.calls(slow)) == len(quick.calls(visit)) + 1
+
+
 def test_a_board_without_its_pieces_is_not_there_yet():
     visit = side()["visits"]["first"]
     late = visit | {"requests": [*visit["requests"], request("/pieces/a/wK.svg", 1740, 2900)]}

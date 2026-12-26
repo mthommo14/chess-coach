@@ -25,6 +25,7 @@ PORT = int(os.environ.get("CHESSBRAIN_QUICK_PORT", "8184"))  # and the one after
 TURNS = 3  # how often each side is timed
 KB = 1024
 PAGE = "index.html"  # each address of the app is answered with it
+ALIVE = "/api/health"
 
 
 # ---------- what is sent ----------
@@ -63,9 +64,15 @@ def _is_code(request: dict, sizes: dict[str, list[int]]) -> bool:
     return not file.startswith(("api/", "engine/")) and (file not in sizes or file.endswith((".html", ".js", ".css")))
 
 
+def _once(requests: list[dict]) -> list[dict]:
+    """Without the questions whether the server is still there, which come by the clock: a slow day has more of them."""
+    first = next((r for r in requests if r["path"] == ALIVE), None)
+    return [r for r in requests if r["path"] != ALIVE or r is first]
+
+
 def visited(visit: dict, sizes: dict[str, list[int]]) -> dict[str, float]:
     asked, files = [], set()
-    for r in visit["requests"]:
+    for r in _once(visit["requests"]):
         # A file that is asked for once more while it is still on its way comes once.
         if not r["kept"] and not r["path"].startswith("data:") and r["path"] not in files:
             asked.append(r)
@@ -82,7 +89,7 @@ def _script(file: str) -> bool:
 
 
 def calls(visit: dict) -> list[dict]:
-    return [r for r in visit["requests"] if r["path"].startswith("/api/")]
+    return [r for r in _once(visit["requests"]) if r["path"].startswith("/api/")]
 
 
 # ---------- one side ----------
