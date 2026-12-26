@@ -306,13 +306,15 @@ class Player:
         self._step(go, dead)
 
     def _press(self, one: dict) -> None:
-        if not one["inSight"] or "at" not in one:
+        until = time.monotonic() + self._patience
+        while not one["inSight"] or "at" not in one:
+            if time.monotonic() > until:
+                raise CannotError(f"“{one['name']}” cannot be reached with a pointer.")
             self._page.evaluate(SCROLL_TO, [_press_list(), one["id"]])
             self._rest(600)
-            same = [c for c in self._look()["controls"] if c["id"] == one["id"] and c["name"] == one["name"]]
-            if not same or "at" not in same[0]:
-                raise CannotError(f"“{one['name']}” cannot be reached with a pointer.")
-            one = same[0]
+            # A list that is still being filled has it at another place now.
+            same = [c for c in self._look()["controls"] if c["name"] == one["name"]]
+            one = min(same, key=lambda c: abs(c["id"] - one["id"]), default=one)
         self._press_at(*one["at"])
 
     def points_at(self, name: str, nth: int = 0) -> None:
