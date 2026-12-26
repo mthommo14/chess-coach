@@ -307,7 +307,7 @@ class Player:
 
     def _press(self, one: dict) -> None:
         until, half = time.monotonic() + self._patience, one.get("edge")
-        while not one["inSight"] or "at" not in one or half:  # half under the head of a list: a person scrolls first
+        while not one["inSight"] or "at" not in one or half:  # half out of a list: a person scrolls first
             half = False
             if time.monotonic() > until:
                 raise CannotError(f"“{one['name']}” cannot be reached with a pointer.")

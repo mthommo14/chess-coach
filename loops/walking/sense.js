@@ -118,7 +118,8 @@
       one.under = hits.every(Boolean) && !isUnder(el) && !hits.every((hit) => passes(el, hit)) ? called(hits[0]) : undefined;
       const free = hits.findIndex((hit) => !hit);
       if (free >= 0) one.at = spots[free].map(Math.round);
-      if (free > 2) one.edge = true; // its middle is under something, such as the head of the list
+      // Its middle is under something, or most of it is scrolled away.
+      if (free > 2 || (cut.canScroll && (h < box.height * 0.6 || w < box.width * 0.6))) one.edge = true;
     } else if (inSight) one.dead = true;
     controls.push(one);
   });

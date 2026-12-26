@@ -137,8 +137,8 @@ class Walk:
 
     def _wrong_move(self, player: Player, controls: list[dict], free: list[dict]) -> Step:
         files, ranks = "abcdefgh", "12345678"
-        spot = lambda: self.dice.choice(files) + self.dice.choice(ranks)  # noqa: E731
-        return Step("moves", (spot() + spot(), "drag" if self.way != "keys" else "keys"))
+        here, there = self.dice.sample([file + rank for file in files for rank in ranks], 2)
+        return Step("moves", (here + there, "drag" if self.way != "keys" else "keys"))
 
     def _draw(self, player: Player, controls: list[dict], free: list[dict]) -> Step:
         spot = lambda: self.dice.choice("abcdefgh") + self.dice.choice("12345678")  # noqa: E731
