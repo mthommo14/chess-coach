@@ -67,11 +67,18 @@ def test_a_long_conversation_goes_in_as_text_and_the_first_message_as_it_is():
     assert prompt.endswith(standin.GO_ON)
 
 
+@pytest.fixture
+def engine(tmp_path, monkeypatch):
+    """The programs of the measure find `evals` because they are started with it. A test has to be told."""
+    monkeypatch.syspath_prepend(str(places.BASE / "engine"))
+    monkeypatch.setenv("CHESS_COACH_DATA_DIR", str(tmp_path / "data"))
+
+
 def _ask(stand_in: StandIn, url: str) -> httpx.Response:
     return asyncio.run(stand_in.answer(httpx.Request("POST", url, content=json.dumps(body()))))
 
 
-def test_the_stand_in_answers_the_model_and_refuses_everybody_else(tmp_path):
+def test_the_stand_in_answers_the_model_and_refuses_everybody_else(tmp_path, engine):
     async def says_hello(_: dict) -> Reply:
         return Reply(text="hello")
 
@@ -86,7 +93,7 @@ def test_the_stand_in_answers_the_model_and_refuses_everybody_else(tmp_path):
         _ask(stand_in, "https://example.com/")
 
 
-def test_a_request_that_nobody_answered_is_known(tmp_path, monkeypatch):
+def test_a_request_that_nobody_answered_is_known(tmp_path, monkeypatch, engine):
     async def fails(_: dict) -> Reply:
         raise ValueError("no")
 
