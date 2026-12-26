@@ -158,6 +158,8 @@ Do not say no for taste, for something that was there before, or for what could 
 End with only this in a ```json block:
 {"yes": true, "why": ["each reason for a no, with file and line"], "remarks": ["what the next round could do"]}"""  # noqa: E501
 
+FEWER = """Tests may go in this loop. The numbers say whether every line that a test ran still runs in one, and whether small faults planted in the code are still found. Say no to a test that went or asks for less when you can name a behaviour of the app that nothing checks any more."""  # noqa: E501
+
 
 async def _ask(prompt: str, folder: Path) -> str:
     from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ClaudeSDKClient, SystemMessage, TextBlock
@@ -186,7 +188,7 @@ def look(loop: Loop, folder: Path, name: str, numbers: dict) -> dict:
     own = places.HOME / "work" / name / "proof.py"
     shows = ["What shows the fault, by the agent itself:", "", "```python", own.read_text(encoding="utf-8"), "```", ""] if own.exists() else []  # fmt: skip  # noqa: E501
     prompt = "\n".join([
-        f"The loop `{loop.name}` is for: {loop.goal}", "",
+        f"The loop `{loop.name}` is for: {loop.goal}", "", *([FEWER, ""] if loop.fewer_tests else []),
         "What the agent says it did:", places.git("log", "--format=%B", "loops..HEAD", at=folder), "",
         "The numbers:", table(numbers) if numbers else "None: a test shows the fault that was mended.", "",
         *shows, "The change:", "", "```diff", diff[:150_000], "```",

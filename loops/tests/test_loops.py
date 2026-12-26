@@ -5,6 +5,7 @@ import json
 import math
 import subprocess
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -217,6 +218,16 @@ def test_what_is_out_of_bounds_is_refused_before_anything_is_measured(small):
     assert not said["yes"] and said["free"]
     assert any("other.py is not yours" in w for w in said["why"])
     assert any("loops/lines.md says how changes are judged" in w for w in said["why"])
+
+
+def test_lines_that_went_can_count_less_than_lines_that_came(small, monkeypatch):
+    monkeypatch.setattr(run, "_behind", lambda folder: False)
+    a_round = run.next_round(1, None)
+    change(a_round, "slow.txt", "five\n")  # four went and one came
+    loop = Loop("lines", "", ("slow.txt",), most_lines=3)
+    assert "1 lines came and 4 went, and 3 are allowed" in run._faults(a_round, loop)[0]
+    assert not run._faults(a_round, replace(loop, gone=0.5))
+    assert run._faults(a_round, replace(loop, gone=0.5, most_lines=2))
 
 
 def test_a_round_of_an_agent_that_stopped_goes_to_the_next_one_and_not_for_ever(small):

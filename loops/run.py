@@ -217,7 +217,8 @@ def brief(a_round: dict) -> str:
         top += [f"- The bug to mend: `loops/proofs/open/{bug.name}.py` ({bug.kind}, {bug.device}). {bug.says}"]
     ideas = book.open_ideas(loop.name)[:8]
     top += [
-        f"- You may change: {', '.join(f'`{m}`' for m in loop.may)}, at most {loop.most_lines} lines.",
+        f"- You may change: {', '.join(f'`{m}`' for m in loop.may)}, at most {loop.most_lines} lines"
+        f"{f', and one that goes counts as {loop.gone}' if loop.gone != 1 else ''}.",
         f"- It is measured by: {loop.measure or 'a proof that fails before the change and passes after it'}.",
     ]
     told = [f"- {i['id']} (worth {i['worth']}): {i['what']} Why: {i['why']}" for i in ideas]
@@ -286,9 +287,12 @@ def _faults(a_round: dict, loop: Loop) -> list[str]:
             if book.forbidden(name, name in new, loop)]  # fmt: skip
     out += [f"{name} waits for the owner. Write it as an `idea` with `--owner`, and leave the file." for name in changed
             if any(book.fits(name, p) for p in book.OWNERS)]  # fmt: skip
-    lines = sum(a + b for name, (a, b) in changed.items() if not book.fits(name, "**/*.md") or not loop.words_free)
-    if lines > loop.most_lines:
-        out.append(f"{lines} lines changed, and {loop.most_lines} are allowed. Make it smaller, or split it.")
+    lines = [pair for name, pair in changed.items() if not book.fits(name, "**/*.md") or not loop.words_free]
+    came, went = (sum(pair[n] for pair in lines) for n in (0, 1))
+    if came + went * loop.gone > loop.most_lines:
+        less = f", each that went as {loop.gone}" if loop.gone != 1 else ""
+        out.append(f"{came} lines came and {went} went, and {loop.most_lines} are allowed{less}. Make it smaller, or "
+                   "split it.")  # fmt: skip
     if not loop.fewer_tests:
         out += _weaker_tests(folder, "loops", list(changed))
     said = places.git("log", "--no-merges", "--format=%B", "loops..HEAD", at=folder)
