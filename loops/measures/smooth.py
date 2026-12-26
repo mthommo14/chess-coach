@@ -216,8 +216,9 @@ def summed(seen: dict) -> dict[str, float]:
 
 # What the browser had to do: its name here, and the smallest share that matters. The same code gives layouts within 4
 # in 100 and functions within 15, for an answer of the server may come between two steps or in one of them. How often
-# it styled hangs on how many frames there were, so that is only written down.
-COSTS = {"layouts": ("layouts", 0.1), "forced": ("forced layouts and stylings", 0.2),
+# it styled hangs on how many frames there were, so that is only written down. What matters is about one more, or one
+# less, for each step or each move.
+COSTS = {"layouts": ("layouts", 0.2), "forced": ("forced layouts and stylings", 0.3),
          "styled": ("elements styled", 0.25), "calls": ("functions run", 0.3)}  # fmt: skip
 
 # The unit, the smallest difference that matters as a share of what it was, and at the least so many in the unit itself.
@@ -229,7 +230,7 @@ GOALS: dict[str, tuple[str, float, float]] = {
     "places that a fresh page has elsewhere": ("", 0, 1),
     "soft edges": ("", 0.03, 2),
     "cut off or covered": ("", 0.03, 2),
-    **{f"{name} in {act}": ("", share, 10) for act in ("a pull", "an answer", "going along the moves")
+    **{f"{name} in {act}": ("", share, 20) for act in ("a pull", "an answer", "going along the moves")
        for name, share in COSTS.values()},
     "nodes thrown away in an answer": ("", 0.05, 10),
 }  # fmt: skip

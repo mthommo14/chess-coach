@@ -101,6 +101,7 @@ class Side:
     def sweep(self, tab: Tab, name: str, sizes: list[tuple[int, int]], step: int, kind: str = "window") -> None:
         """Through all these sizes, one after another. What stood there before the end of a step is kept as well."""
         tab.size(*sizes[0])
+        tab.rest()  # the talk goes to its place a moment later, and the line that is read is picked there
         tab.do("start", {"line": True})
         tab.do("settled", list(sizes[0]))
         trail = []
