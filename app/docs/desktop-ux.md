@@ -772,6 +772,14 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | 480 high and less, and up to 960 wide | A phone on its side | The board at the left, the talk and the pill at the right |
 | The same, with less than 240 left beside the board, as at 400 % | As a phone, 568 high, and the page scrolls | Nothing; the talk under the board |
 
+- What lies on the table stands in the middle of the window, except around the size where the scoresheet goes over the talk.
+  When the window is pulled over that size, either way, the board and the talk stay where they are.
+  The 196 that the scoresheet had beside the board are left free, and they close as the window gets smaller.
+  At that size the talk is no wider than 380, and it has its best width back by the time that they are closed.
+  They are left free as well where the scoresheet is put away or lies over the talk by a hand, so that neither moves the talk.
+  In a wider window the table is back in the middle once twice as much is free.
+  With the list on the table everything stands in the middle at every width, because the free place would be a hole beside it.
+  So does everything with two boards, which have the scoresheet under them.
 - What a hand has pulled stays between 300 and 760 for the talk, 168 and 420 for the scoresheet and 220 and 400 for the list, and each board keeps 400, also where two lie there.
 - The scoresheet goes by the room it has itself: from 320 it has two moves of each side in a row, and a low one keeps the moves before everything else.
   Where moves are out of sight, the last row that is seen fades, at the top and at the foot, and where none are no row does.
