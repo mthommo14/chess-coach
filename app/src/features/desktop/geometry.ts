@@ -319,17 +319,33 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   // The window says how wide the talk is by itself and whether the two fit beside each other, and no edge that is pulled:
   // then the board gives way, and nothing leaps to another place under the hand.
   const leftWith = (width: number) => leftBy(width) + (list ? lw - LIST.w : 0);
-  // The best width of the talk, which gives some of it to a scoresheet that would have no room else.
   const wish = clamp(Math.round(W * TALK.share), TALK.from, TALK.to);
-  const best = leftWith(wish) < SCORE.from && leftWith(TALK.easy) >= SCORE.from ? wish - (SCORE.from - leftWith(wish)) : wish;
-  const stacked = talk && scored && (moved.score.side === moved.talk.side || leftWith(best) < SCORE.from);
+  const narrow = Math.min(wish, TALK.easy);
+  /** What the window lacks for all three beside each other. It goes with the window and not in whole squares. */
+  const lacking = SCORE.from - leftWith(narrow) + (highest - squares(highest)) * count;
+  const stacked = talk && scored && (moved.score.side === moved.talk.side || lacking > 0);
+  // Where the window sends the scoresheet over the talk, the board and the talk stay where they were: the place that it had
+  // is left free, and closes as the window gets smaller. It is as free when a hand has laid the scoresheet over the talk or
+  // put it away, so that this does not move the board. Beside the list it would be a hole in the middle of the table, and two
+  // boards have the scoresheet under them.
+  const place = SCORE.from + GAP;
+  const kept = !list && !two;
+  /** The best width of the talk in this window, wherever the scoresheet is. */
+  const bestOfTalk = () => {
+    // It gives some of it to a scoresheet that would have no room else, and has it back by the time that the place is closed.
+    if (lacking <= 0) return Math.min(wish, wish + leftWith(wish) - SCORE.from);
+    return kept ? Math.round(narrow + (wish - narrow) * Math.min(1, lacking / (narrow + place - wish))) : wish;
+  };
+  /** How much of what is free lies across from the talk: all of it up to that place, and half of it once there is twice as much. */
+  const isFree = kept && talk && (stacked || !scored);
+  const share = !isFree ? 0.5 : lacking > 0 ? 1 : clamp(place / (leftWith(bestOfTalk()) + GAP), 0.5, 1);
   // A hand leaves each board its least. Where they have less by themselves already, it makes no sheet wider than that.
-  const kept = LEAST_BOARD * count + between;
+  const least = LEAST_BOARD * count + between;
   const mostOfTalk = (boards: number) => clamp(room - GAP - boards - (scored && !stacked ? SCORE.from + GAP : 0), TALK.least, TALK.most);
-  const ownTalk = Math.min(best, mostOfTalk(LEAST_BOARD));
-  const tw = moved.talk.w === null ? ownTalk : clamp(moved.talk.w, TALK.least, Math.max(ownTalk, mostOfTalk(kept)));
+  const ownTalk = Math.min(bestOfTalk(), mostOfTalk(Math.min(LEAST_BOARD, squares(highest) * count)));
+  const tw = moved.talk.w === null ? ownTalk : clamp(moved.talk.w, TALK.least, Math.max(ownTalk, mostOfTalk(least)));
   const ownScore = clamp(leftBy(tw), SCORE.from, SCORE.to);
-  const beside = moved.score.w === null ? ownScore : clamp(moved.score.w, SCORE.least, clamp(room - GAP - kept - (talk ? tw + GAP : 0), ownScore, SCORE.most));
+  const beside = moved.score.w === null ? ownScore : clamp(moved.score.w, SCORE.least, clamp(room - GAP - least - (talk ? tw + GAP : 0), ownScore, SCORE.most));
 
   // The names stand on the scoresheet. Without it they stand at the board, where they take the least from it. Two boards
   // have their own names under them instead.
@@ -347,16 +363,20 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const b = Math.max(160, Math.min(tallest, squares((room - cols - between) / count)));
 
   const boards = b * count + between;
-  // All of it stands in the middle. What is less than a row of squares goes to both sides of the board, so that the outer
-  // edges are still while the board becomes smaller by whole squares.
+  // All of it stands in the middle, but for the place that is kept across from the talk. What is less than a row of squares
+  // goes to both sides of the board, so that the outer edges are still while the board becomes smaller by whole squares.
   const spare = Math.max(0, room - cols - boards);
-  const outer = Math.max(0, Math.round((spare - (8 * count - 1)) / 2));
-  const x0 = GAP + outer;
+  const rest = Math.min(spare, 8 * count - 1);
+  const free = spare - rest;
+  const across = Math.round(free * share);
+  const beyond = share > 0.5 ? free - across : across;
+  const [atLeft, atRight] = moved.talk.side === 'r' ? [across, beyond] : [beyond, across];
+  const x0 = GAP + atLeft;
   const xl = x0 + listed;
-  const bx = Math.max(GAP, xl + (col.l ? col.l + GAP : 0) + Math.floor((spare - 2 * outer) / 2)) + bar;
+  const bx = Math.max(GAP, xl + (col.l ? col.l + GAP : 0) + Math.floor(rest / 2)) + bar;
   // What stands beside each other begins on one line, also where the board is not as high as there would be room for.
   const by = TOP + head;
-  const x = { l: xl, r: Math.max(bx + boards + GAP, W - x0 - col.r) };
+  const x = { l: xl, r: Math.max(bx + boards + GAP, W - GAP - atRight - col.r) };
   const h = H - UNDER - TOP;
   const sh = clamp(moved.score.h ?? Math.round(h * SCORE.share), SCORE.low, Math.max(SCORE.low, h - SCORE.talk));
   const over = moved.first === 'score';
