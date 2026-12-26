@@ -65,3 +65,10 @@ def test_somebody_who_went_away_while_waiting_is_not_waited_for():
     assert had == ["one"] and not gone.exists()
     end.set()
     thread.join(10)
+
+
+def test_a_slot_that_somebody_else_has_by_now_is_left_alone():
+    with heavy.slots(1):
+        slot = places.STATE / "heavy-1.lock"
+        slot.write_text("1 another command", encoding="utf-8")
+    assert slot.read_text(encoding="utf-8") == "1 another command"

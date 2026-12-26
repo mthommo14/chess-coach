@@ -39,6 +39,19 @@ def _is_next(ticket: Path) -> bool:
     return True
 
 
+def _give_back(slot: Path) -> None:
+    """Takes the lock away, but not that of somebody else, who got the slot when it had been held for too long."""
+    for _ in range(20):
+        try:
+            if slot.read_text(encoding="utf-8").split(" ")[0] == str(os.getpid()):
+                slot.unlink()
+            return
+        except FileNotFoundError:
+            return
+        except PermissionError:  # somebody looks at it
+            time.sleep(0.1)
+
+
 @contextlib.contextmanager
 def slots(how_many: int) -> Iterator[None]:
     """Holds so many of the slots, first come, first served. Whoever wants both waits for the first and keeps it while
@@ -60,7 +73,7 @@ def slots(how_many: int) -> Iterator[None]:
                     if time.time() - slot.stat().st_mtime > LONGEST:
                         slot.unlink()
                 with contextlib.suppress(FileExistsError, PermissionError):  # the second while it goes away
-                    with slot.open("x") as f:
+                    with slot.open("x", encoding="utf-8") as f:
                         f.write(f"{os.getpid()} {' '.join(sys.argv[1:])[:200]}")
                     held.append(slot)
                     break
@@ -71,7 +84,7 @@ def slots(how_many: int) -> Iterator[None]:
     finally:
         ticket.unlink(missing_ok=True)
         for slot in held:
-            slot.unlink(missing_ok=True)
+            _give_back(slot)
 
 
 def family(root: int) -> set[int]:
