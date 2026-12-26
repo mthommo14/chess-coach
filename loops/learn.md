@@ -67,10 +67,11 @@ It can tell:
 
 It cannot tell:
 - whether anybody has fun. Nothing here smiles, gets bored or tells a friend. A change that is only for the fun of it moves no number, and this loop turns it down. A blind panel, in which Claude as five different learners compares both versions, was planned for this and is not built;
+- whether a change flatters. Points for pressing were tried on it and got a no, because they moved no number, and not because anybody saw through them. Points beside a real mend would get a yes, so whoever reads the change has to object;
 - whether a real player gets better. "Learned and kept" is a model of memory from the research, with guessed numbers in it. It is good for comparing two versions, and says nothing about a rating;
 - what somebody does who reads slowly, asks the coach, or presses something unexpected. The coach's model is never asked here;
 - the very first visit of somebody without any games. The newcomer here is the made-up player who told the app that they are new;
-- lessons that are given by the coach. They are the loop `coach`'s.
+- lessons that are given by the coach. They are the loop `coach`'s;
 - how well the easiest puzzles do. The library of the made-up player begins at a rating of 800, so a set for somebody new is refused there, which is not counted as an error;
 - how good a game against Stockfish is. From step 4 on its slips come from the clock and cannot be repeated, so it plays here without them, and a learner has had enough of it after eight moves a day.
 
