@@ -61,7 +61,7 @@ CLOCK = r"""(() => { const real = Date; let ahead = START - real.now(); const no
     if (typeof said === 'string') {
       if (said.startsWith('setoption name Skill Level')) return;
       if (said.startsWith('position ')) send.call(this, 'ucinewgame');
-      said = said.replace(/^go depth (\d+) movetime .*/, (_, depth) => `go depth ${Math.min(depth, 12)}`);
+      said = said.replace(/^go depth (\d+) movetime .*/, (_, depth) => `go depth ${Math.min(depth, 14)}`);
     }
     send.call(this, said, ...more);
   }; })()"""

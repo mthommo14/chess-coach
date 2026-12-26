@@ -236,6 +236,14 @@ def test_a_line_that_can_be_played_is_right_and_one_that_cannot_is_wrong():
     assert len(_says("Better was 1.e4 e5 2.Nf4 here.").wrong) == 1
 
 
+def test_a_move_behind_one_that_is_not_told_is_not_judged():
+    boards = [chess.Board("7k/8/8/8/8/2p5/8/1R5K b - - 0 35"), chess.Board("7k/8/8/8/8/8/2p5/2R4K b - - 0 36")]
+    for text, wrong in (("After 35...c2 it queens with 36...cxb1=Q+.", 0), ("It queens with 36...cxb1=Q+.", 1)):
+        out = Checked()
+        Knows(chess.engine.Cp(0)).check(text, boards, out)
+        assert len(out.wrong) == wrong
+
+
 def test_a_move_of_another_game_is_not_judged():
     assert _says("After 17.Qxe4 he resigned.").many == 0
 
@@ -263,7 +271,7 @@ def test_what_a_move_wins_has_to_come_off_the_board():
 def test_a_win_chance_has_to_be_near_what_stockfish_says():
     fell = (chess.Board(), "e2e4")
     assert _says("That takes you from 52% to 48%.", fell=fell).wrong == []
-    assert len(_says("That takes you from 90% to 48%.", fell=fell).wrong) == 1
+    assert len(_says("That takes you from 52% to 8%.", fell=fell).wrong) == 1
 
 
 def test_the_words_about_a_puzzle_are_held_against_it_while_the_next_one_is_there():

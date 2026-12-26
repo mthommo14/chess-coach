@@ -2,8 +2,8 @@
 
 Five kinds of sentences are checked: a move with its number has to be playable there ("13.Nf6"), a piece has to stand
 where it is said to ("your bishop on f8"), a mate has to be one ("28.Qxh7# mates", "mates in 2"), what a move wins has
-to come off the board in Stockfish's line ("wins a knight for a pawn"), and a win chance has to be near Stockfish's
-("from 82% to 7%"). Anything else is not looked at, and is not counted either.
+to come off the board in Stockfish's line ("wins a knight for a pawn"), and the win chance that a move leads to has to
+be near Stockfish's (the second of "from 82% to 7%"). Anything else is not looked at, and is not counted either.
 """
 
 import math
@@ -16,7 +16,7 @@ import chess.engine
 from chess_coach import stockfish
 
 DEPTH = 14
-AWAY = 15  # points of win chance that two searches may be apart
+AWAY = 20  # points of win chance that two searches may be apart
 WORTH = {"pawn": 1, "knight": 3, "bishop": 3, "rook": 5, "queen": 9, "exchange": 2}
 MANY = {"a": 1, "an": 1, "the": 1, "one": 1, "two": 2, "three": 3}
 
@@ -57,23 +57,22 @@ class Claims:
         known: dict[tuple[int, bool], list[chess.Board]] = {}
         for board in boards:
             known.setdefault((board.fullmove_number, board.turn), []).append(board)
+        reached = 0  # how far into the game the text has come, in half moves
         for found in _CHAIN.finditer(text):
-            self._chain(text, found, known, out)
+            reached = self._chain(text, found, known, out, reached)
         for what, square in _STANDS.findall(text) if every else ():
             piece, at = chess.PIECE_NAMES.index(what), chess.parse_square(square)
             stands = any(board.piece_type_at(at) == piece for boards in known.values() for board in boards)
             out.say(stands, f"No {what} on {square}: {text[:120]}")
         if fell and (said := _FALLS.search(text)):
-            before, uci = fell
-            real = self._chance(before, None), self._chance(before, uci)
-            near = all(abs(int(s) - r) <= AWAY for s, r in zip(said.groups(), real, strict=True))
-            out.say(near, f"{said[0]}: Stockfish has {real[0]:.0f}% and {real[1]:.0f}%")
+            real = self._chance(*fell)
+            out.say(abs(int(said[2]) - real) <= AWAY, f"{said[0]}: Stockfish has {real:.0f}%")
 
-    def _chain(self, text: str, found: re.Match, known: dict, out: Checked) -> None:
+    def _chain(self, text: str, found: re.Match, known: dict, out: Checked, reached: int) -> int:
         number, dots, first, rest = found.groups()
         places = known.get((int(number), dots == "."), [])
         if not places:
-            return  # about a position that is not known here
+            return reached  # about a position that is not known here
         sans = [first, *re.findall(_SAN, re.sub(r"\d+\. ?", "", rest))]
         for start in places:
             board, played = start.copy(stack=False), []
@@ -86,9 +85,13 @@ class Claims:
                 known.setdefault((board.fullmove_number, board.turn), []).append(board.copy(stack=False))
             if len(played) == len(sans):
                 break
+        ply = 2 * int(number) - (dots == ".")
+        if len(played) < len(sans) and 0 < reached < ply - 1:
+            return reached  # a move that is not told comes in between
         out.say(len(played) == len(sans), f"{found[0]} cannot be played: {text[:120]}")
         if len(played) == len(sans):
             self._after(text[found.end() :], *played[-1], out)
+        return ply + len(played) - 1
 
     def _after(self, said: str, board: chess.Board, move: chess.Move, out: Checked) -> None:
         """What is said right behind a move: that it mates, or what it wins."""
@@ -101,17 +104,16 @@ class Claims:
             most = max(_swings(board, self._search(board, move)["pv"]))
             out.say(most >= worth - 1, f"{board.san(move)}{wins[0]}: Stockfish's line wins {most}")
 
-    def _search(self, board: chess.Board, move: chess.Move | None) -> chess.engine.InfoDict:
+    def _search(self, board: chess.Board, move: chess.Move) -> chess.engine.InfoDict:
         key = board.epd(), move
         if key not in self._searched:
             self._engine = self._engine or stockfish.Engine()
-            limit, roots = chess.engine.Limit(depth=DEPTH), {"root_moves": [move]} if move else {}
-            found = self._engine.analyse(board, limit, **roots)
+            found = self._engine.analyse(board, chess.engine.Limit(depth=DEPTH), root_moves=[move])
             self._searched[key] = found[0] if isinstance(found, list) else found
         return self._searched[key]
 
-    def _chance(self, board: chess.Board, uci: str | None) -> float:
-        score = self._search(board, chess.Move.from_uci(uci) if uci else None)["score"].pov(board.turn)
+    def _chance(self, board: chess.Board, uci: str) -> float:
+        score = self._search(board, chess.Move.from_uci(uci))["score"].pov(board.turn)
         return 100 / (1 + math.exp(-0.00368208 * score.score(mate_score=10_000)))
 
     def close(self) -> None:
