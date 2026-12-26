@@ -7,10 +7,12 @@ import json
 import httpx
 import pytest
 
-from loops import book, verdict
+from loops import book, places, verdict
 from loops.measures import coach
+from loops.talks import ask as ask_module
 from loops.talks import marks, paid, spent, standin
 from loops.talks.ask import Stand
+from loops.talks.child import BrokenError
 from loops.talks.standin import Replies, Reply, StandIn
 
 JOB_A, JOB_B = "job_01MAQJ71EP2B5F9PZGNN1KJPFV", "job_01MAQJAVDX2B5F9PZGNN1KJPFV"
@@ -215,3 +217,44 @@ def test_the_page_of_the_loop_gives_tools_and_code_and_keeps_the_rules_for_truth
     assert not book.allowed(f"{source}/playbook/rules/facts.md", may)
     assert not book.allowed(f"{source}/openrouter.py", may)
     assert not book.allowed("engine/src/chess_coach/harness/7-mark.md", may)
+
+
+# ---------- a coach that breaks ----------
+
+
+def _broken(tmp_path, monkeypatch, fatal: bool) -> Stand:
+    folder = tmp_path / "questions" / "tuning"
+    folder.mkdir(parents=True)
+    for n in range(10):
+        (folder / f"t{n}.toml").write_text('level = "new"\n[[turn]]\nsays = "hi"\n', encoding="utf-8")
+    stand = Stand(tmp_path, tmp_path / "home", questions=tmp_path / "questions")
+
+    def answers_all_but_the_first(to, asks, *_):
+        for name, n in asks:
+            row = {"failed": {"ran": "stopped"} if name == "t0" else {}, "fatal": fatal}
+            places.write(to.home / "rows" / f"{name}.{n}.json", json.dumps(row))
+            if name != "t0":
+                places.write(to.talks / f"{name}.{n}.json", "{}")
+
+    monkeypatch.setattr(ask_module, "_child", answers_all_but_the_first)
+    return stand
+
+
+def test_a_conversation_in_which_the_coach_broke_was_answered_with_nothing(tmp_path, monkeypatch):
+    stand = _broken(tmp_path, monkeypatch, fatal=False)
+    ask_module.ask(stand, [(f"t{n}", 1) for n in range(10)])
+    talk = stand.talk(("t0", 1))
+    assert [t["said"] for t in talk["turns"]] == [""]
+    assert talk["broke"] == "stopped"
+
+
+def test_a_model_that_did_not_answer_is_no_mark_for_the_coach(tmp_path, monkeypatch):
+    stand = _broken(tmp_path, monkeypatch, fatal=True)
+    with pytest.raises(BrokenError):
+        ask_module.ask(stand, [(f"t{n}", 1) for n in range(10)])
+
+
+def test_where_many_break_nobody_is_marked(tmp_path, monkeypatch):
+    stand = _broken(tmp_path, monkeypatch, fatal=False)
+    with pytest.raises(BrokenError):
+        ask_module.ask(stand, [("t0", 1), ("t1", 1)])

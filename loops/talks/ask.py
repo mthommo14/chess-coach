@@ -14,6 +14,7 @@ import json
 import multiprocessing
 import shutil
 import sys
+import tomllib
 from collections import deque
 from collections.abc import Iterable, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
@@ -25,6 +26,7 @@ from loops.talks import child, spent, standin
 
 WORKERS = 6
 TRIES = 2  # for a conversation that ended in an error
+MOST_BROKE = 0.2  # of the conversations: when more break, nobody can say that it is the coach
 GIVE_UP = 6  # conversations in a row that end in an error: then it is the program, and not the questions
 
 Ask = tuple[str, int]  # the name of a conversation, and which ask of it this is
@@ -64,16 +66,31 @@ def in_other_words(n: int) -> bool:
 
 
 def ask(stand: Stand, asks: Iterable[Ask], against: Stand | None = None, workers: int = WORKERS) -> None:
-    """Asks what was not asked yet. Raises `BrokenError` when an answer is still missing after that: a coach that ends
-    in an error has no mark, and must not look as good as one that answers."""
+    """Asks what was not asked yet. A conversation in which the coach itself broke, twice, was answered with nothing:
+    it must not look as good as one that was answered. Where many broke, or the model did not answer, it is more likely
+    the computer, and `BrokenError` says so."""
     asks = list(asks)
     for _ in range(TRIES):
         if not (missing := [a for a in asks if not stand.has(a)]):
             return
         _child(stand, missing, against, workers)
-    if missing := [a for a in asks if not stand.has(a)]:
+    missing = [a for a in asks if not stand.has(a)]
+    broke = [a for a in missing if (stand.home / "rows" / f"{a[0]}.{a[1]}.json").exists() and not stand.row(a)["fatal"]]
+    if len(broke) < len(missing) or len(broke) > MOST_BROKE * len(asks):
         raise child.BrokenError(f"{len(missing)} of {len(asks)} conversations have no answer, such as "
                           f"{missing[0][0]}. See {stand.home / 'ask.log'}.")  # fmt: skip
+    for one in broke:
+        places.write(stand.talks / f"{one[0]}.{one[1]}.json", json.dumps(_nothing(stand, one), indent=1))
+
+
+def _nothing(stand: Stand, one: Ask) -> dict:
+    """A conversation in which the player got no answer, in the shape in which `evals.run` keeps one."""
+    [file] = (f for f in stand.questions.glob(f"*/{one[0]}.toml") if f.parent.name != "other_words")
+    told = tomllib.loads(file.read_text(encoding="utf-8"))
+    turns = [{"asked": t["says"], "sent": t["says"], "said": "", "last": "", "seconds": 0.0, "shown": []}
+             for t in told["turn"]]  # fmt: skip
+    return {"case": one[0], "about": {"level": told["level"]}, "turns": turns, "calls": [],
+            "traces": [{"steps": []} for _ in turns], "broke": stand.row(one)["failed"]["ran"]}  # fmt: skip
 
 
 def _child(stand: Stand, asks: Sequence[Ask], against: Stand | None, workers: int) -> None:
@@ -113,7 +130,7 @@ def _one(home: Path, against: Path | None, name: str, n: int) -> tuple[dict, str
         threads._case(thread), places.HOME / "world", home / "talks", "app", openrouter.DEFAULT_MODEL, None, None, n
     )
     row = asyncio.run(asked) | {"asked": replies.asked, "shared": replies.shared}
-    row["standing"] = sum(_stand_in.standing.values())
+    row |= {"standing": sum(_stand_in.standing.values()), "fatal": bool(_stand_in.fatal)}
     if _stand_in.fatal:  # the coach went on without the model, which is no answer of this coach
         row["failed"] = {**row["failed"], "ran": repr(_stand_in.fatal)[:300]}
         (home / "talks" / f"{name}.{n}.json").unlink(missing_ok=True)
