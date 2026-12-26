@@ -9,7 +9,7 @@ The Chess Olympiad is the big team event in which countries play each other ever
 A team has four players and one reserve, and there is an open event and one for women.
 The first official one was held in London in 1927.
 In 2026, in Samarkand, Uzbekistan won the open event ahead of India, which had won in 2024.
-It has nothing to do with the Olympic Games, where chess is not played.
+Despite its name it is not a part of the Olympic Games, and chess has never been an Olympic sport.
 
 ## Asked
 
@@ -21,6 +21,6 @@ It has nothing to do with the Olympic Games, where chess is not played.
   By the average of their ten best players in December 2026: the United States, then India, China, Russia and France.
   In teams Uzbekistan is right at the top as well: it won the Olympiad in 2026, and the world champion comes from there.
 - Is chess a sport, and is it in the Olympics?
-  The International Olympic Committee has recognised the world chess federation since 1999, but chess is not played at the Olympic Games.
+  The International Olympic Committee has recognised the world chess federation since 1999, but chess has never been a part of the Olympic Games.
   Whether you call it a sport is a matter of taste.
   It has clocks, titles, training and hours of hard work, only without running.

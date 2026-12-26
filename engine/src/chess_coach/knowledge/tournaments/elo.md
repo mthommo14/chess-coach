@@ -21,7 +21,7 @@ A single day can move a rating a long way, so look at the trend over many games.
   It is named after Arpad Elo.
 - Is my rating good? Is 400, 1000 or 1500 good?
   It only says how you score against the others on that site.
-  Up to about 1000 is a beginner, 1000 to 1600 a club player, and above that a strong one.
+  In the United States 1500 was once meant for the average club player, and a master has 2200.
   What counts is whether yours is higher than a few months ago.
 - How many points do I win or lose in a game?
   It depends on who you play.
@@ -30,7 +30,7 @@ A single day can move a rating a long way, so look at the trend over many games.
 - What is a K-factor?
   It says how fast a rating moves.
   With a K of 20, a win against an equal brings 10 points.
-  At FIDE it is 40 for new players and juniors, 20 for most, and 10 for those who have reached 2400.
+  At FIDE it is 40 for the first 30 games and for juniors below 2300, 20 for most others, and 10 for those who have reached 2400.
 - Why did I win only 1 point for beating somebody?
   Because the system already expected you to win.
   Against somebody 400 points lower you are expected to score about 91 percent, so a win tells it little.
@@ -43,14 +43,15 @@ A single day can move a rating a long way, so look at the trend over many games.
   Losing games on purpose to push your rating down, and then winning prizes in a section that is too weak for you.
   It is cheating, on websites and at tournaments.
 - What is the difference between USCF and FIDE ratings?
-  US Chess rates games in the United States, and FIDE rates international events around the world.
+  US Chess rates games in the United States, and FIDE rates events around the world that are registered with it.
   They are separate groups of players with slightly different formulas, so the two numbers cannot be compared directly.
   A player can have both.
 - What percentile am I? Is 1200 above average?
   It depends on the site.
   Among the rapid players of one week on Lichess in December 2026, half were below about 1350, 1200 was better than about 37 percent, and 1700 better than about 80 percent.
-  Other sites have other numbers.
+  On Chess.com your Stats page says it for each kind of game, once you have played 20 of that kind.
 - What Elo does a grandmaster have?
   At least 2500 at some point, because the title asks for it.
-  The best players in the world stand between about 2750 and 2800, and Magnus Carlsen's 2882 is the highest ever.
+  In December 2026 the twenty best in the world stood between 2720 and 2804, with Magnus Carlsen first.
+  His 2882 of May 2014 is the highest ever.
   The title stays for life, so older grandmasters can be well below 2500.

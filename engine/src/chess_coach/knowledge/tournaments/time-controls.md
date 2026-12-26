@@ -16,7 +16,7 @@ With an increment every move gives you a few seconds back, so a won game can usu
 
 - What does 15+10 mean? What are blitz, rapid and bullet?
   The first number is the minutes each player gets, the second the seconds added for every move.
-  Over the board, ten minutes or less is blitz, up to an hour rapid, and longer is classical.
+  Over the board, ten minutes or less is blitz, less than an hour rapid, and an hour or more classical.
   Websites draw the lines a little differently, and the shortest is bullet.
 - What is the difference between blitz, rapid and classical?
   It is the time each player gets for the whole game.
