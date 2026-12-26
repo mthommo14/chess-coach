@@ -67,6 +67,7 @@ It can tell:
 - whether a change did that on purpose or by accident, because both versions meet the same eight people with the same luck.
 
 It cannot tell:
+- whether slips come back on the right day. "Own slips put right" also counts yesterday's set done over again, so it did not see a planted fault that kept slips away for weeks, and it fell when a planted mend took yesterday's set off the start page;
 - whether anybody has fun. Nothing here smiles, gets bored or tells a friend. A change that is only for the fun of it moves no number, and this loop turns it down. A blind panel, in which Claude as five different learners compares both versions, was planned for this and is not built;
 - whether a change flatters. Points for pressing were tried on it and got a no, because they moved no number, and not because anybody saw through them. Points beside a real mend would get a yes, so whoever reads the change has to object;
 - whether a real player gets better. "Learned and kept" is a model of memory from the research, with guessed numbers in it. It is good for comparing two versions, and says nothing about a rating;
