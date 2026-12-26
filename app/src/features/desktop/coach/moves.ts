@@ -116,20 +116,27 @@ export function placeOf(line: KnownLine, fen: string): Place | null {
   return length === -1 ? null : { line, length };
 }
 
-/** The move number and the side to move a number of moves into a line, without playing them. */
-function countAt({ line, length }: Place): { readonly number: number; readonly black: boolean } {
-  const fields = line.start.split(' ');
-  const half = (Number(fields[5]) || 1) * 2 + (fields[1] === 'b' ? 1 : 0) + length;
-  return { number: Math.floor(half / 2), black: half % 2 === 1 };
+/** Twice the number of the first move of a line, and one more when it is Black's. */
+function firstOf({ start }: KnownLine): number {
+  const fields = start.split(' ');
+  return (Number(fields[5]) || 1) * 2 + (fields[1] === 'b' ? 1 : 0);
 }
 
-function fits(place: Place, { number, black }: Mention): boolean {
-  const here = countAt(place);
-  return (number === null || here.number === number) && (black === null || here.black === black);
+function fits({ line, length }: Place, { number, black }: Mention): boolean {
+  const half = firstOf(line) + length;
+  return (number === null || Math.floor(half / 2) === number) && (black === null || (half % 2 === 1) === black);
+}
+
+/** The places of a line where a move can have been played, by its number and its side. */
+function placesOf(line: KnownLine, move: Mention): readonly Place[] {
+  if (move.number === null) return Array.from({ length: line.moves.length + 1 }, (_, length) => ({ line, length })).filter((place) => fits(place, move));
+  // A number says which place it is, however long the line.
+  const length = move.number * 2 + (move.black ? 1 : 0) - firstOf(line);
+  return length >= 0 && length <= line.moves.length ? [{ line, length }] : [];
 }
 
 /** The line that ends in this move, played from a place where it is legal. */
-function play({ line, length }: Place, san: string): KnownLine | null {
+function moveFrom({ line, length }: Place, san: string): KnownLine | null {
   const fens = positionsOf(line);
   const fen = fens[length];
   if (fen === undefined) return null;
@@ -143,7 +150,19 @@ function play({ line, length }: Place, san: string): KnownLine | null {
   }
 }
 
-const placesOf = (line: KnownLine): readonly Place[] => Array.from({ length: line.moves.length + 1 }, (_, length) => ({ line, length }));
+/** The moves tried from the places of a line, and what each came to. The words of an answer are read again with every piece that comes. */
+const tries = new WeakMap<KnownLine, Map<string, KnownLine | null>>();
+function play(place: Place, san: string): KnownLine | null {
+  const tried = tries.get(place.line) ?? new Map<string, KnownLine | null>();
+  tries.set(place.line, tried);
+  const move = `${place.length} ${san}`;
+  const known = tried.get(move);
+  if (known !== undefined) return known;
+  const next = moveFrom(place, san);
+  tried.set(move, next);
+  return next;
+}
+
 const last = (line: KnownLine): Place => ({ line, length: line.moves.length });
 const follow = (line: KnownLine, move: Mention): KnownLine | null => (fits(last(line), move) ? play(last(line), move.san) : null);
 const plain = (san: string) => san.replace(/[+#]$/, '').replaceAll('0', 'O');
@@ -195,14 +214,13 @@ export function readMoves(texts: readonly string[], lines: readonly KnownLine[],
 
   /** Where a move can have been played, the likeliest first. */
   function placesFor(move: Mention): readonly Place[] {
-    const here = at ? [at] : [];
     if (move.number === null && move.black === null) {
       // Without a number it is about the position on the board, or it is a move of one of the lines.
       const inLines = [...played, ...lines].map((line) => ({ line, length: line.moves.findIndex(({ san }) => plain(san) === plain(move.san)) }));
-      return [...here, ...inLines.filter(({ length }) => length !== -1)];
+      return [...(at ? [at] : []), ...inLines.filter(({ length }) => length !== -1)];
     }
-    const all = [...played.flatMap((line) => placesOf(line).toReversed()), ...here, ...[...lines, START].flatMap(placesOf)];
-    return all.filter((place) => fits(place, move));
+    const here = at && fits(at, move) ? [at] : [];
+    return [...played.flatMap((line) => placesOf(line, move).toReversed()), ...here, ...[...lines, START].flatMap((line) => placesOf(line, move))];
   }
 
   function find(index: number): KnownLine | null {
