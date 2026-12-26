@@ -22,7 +22,7 @@ import random
 import statistics
 from pathlib import Path
 
-from loops import places
+from loops import heavy, places
 from loops.book import Loop
 from loops.walking import listed, proving, suites
 
@@ -119,9 +119,10 @@ def proof(folder: Path, base: Path, changed: dict, log: Path, bug: str = "") -> 
         wrong = listed.complaints(text)
         why += [f"proof.py: {w}" for w in wrong]
         scripts += [] if wrong else [listed.read(text, folder.name)]
-    before = proving.ask(base, scripts)
-    shown = [p for p in scripts if not listed.shows(before[p.name])]
-    after = proving.ask(folder, shown)
+    with heavy.turn():
+        before = proving.ask(base, scripts)
+        shown = [p for p in scripts if not listed.shows(before[p.name])]
+        after = proving.ask(folder, shown)
     for script in scripts:
         if said := listed.mended(before[script.name], after.get(script.name, [])):
             why.append(f"{script.name}: {said}")

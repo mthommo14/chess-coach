@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from loops import places
 
+HELD = "LOOPS_SLOTS_HELD"  # how many the command around this one has, so that a build inside of a walk does not wait
 SLOTS = 2
 LONGEST = 45 * 60  # seconds after which a slot counts as left behind
 LOOKS = 3  # seconds between two looks for a free slot
@@ -87,6 +88,20 @@ def slots(how_many: int) -> Iterator[None]:
             _give_back(slot)
 
 
+@contextlib.contextmanager
+def turn() -> Iterator[None]:
+    """One slot for several heavy commands after each other, so that they wait once and not each time."""
+    if os.environ.get(HELD):
+        yield
+        return
+    with slots(1):
+        os.environ[HELD] = "1"
+        try:
+            yield
+        finally:
+            del os.environ[HELD]
+
+
 def family(root: int) -> set[int]:
     """The process and everything it started, from Windows' own list of processes."""
     import ctypes
@@ -134,8 +149,10 @@ def fast(process: subprocess.Popen, over: threading.Event) -> None:
 
 def run(command: list[str], alone: bool = False) -> int:
     command = [shutil.which(command[0]) or command[0], *command[1:]]
-    with slots(SLOTS if alone else 1):
-        process, over = subprocess.Popen(command), threading.Event()
+    want, have = SLOTS if alone else 1, int(os.environ.get(HELD, 0))
+    with slots(max(0, want - have)):
+        env = os.environ | {HELD: str(max(want, have))}
+        process, over = subprocess.Popen(command, env=env), threading.Event()
         if os.name == "nt":
             threading.Thread(target=fast, args=(process, over), daemon=True).start()
         try:

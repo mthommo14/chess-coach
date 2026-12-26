@@ -2,10 +2,12 @@
 becomes of the list. Without a browser."""
 
 import json
+import os
+import sys
 
 import pytest
 
-from loops import book, places, run, verdict
+from loops import book, heavy, places, run, verdict
 from loops.measures import bugs
 from loops.tests.test_loops import change, small  # noqa: F401 - the small repository of a whole round
 from loops.walking import kinds, listed, proving, suites
@@ -262,3 +264,21 @@ def test_without_a_proof_nothing_is_mended(buggy, monkeypatch):
     assert verdict.proof(buggy, buggy, {}, log)[0] == ["There is no test and no proof.py that shows the fault."]
     places.write(log.parent / "proof.py", GOOD.replace("player.opens", "player._opens"))
     assert "proof.py" in verdict.proof(buggy, buggy, {}, log)[0][0]
+
+
+# ---------- waiting for a turn ----------
+
+
+def test_a_heavy_command_inside_of_another_waits_for_nobody(monkeypatch, tmp_path):
+    monkeypatch.setattr(heavy.places, "STATE", tmp_path)
+    monkeypatch.delenv(heavy.HELD, raising=False)
+    for n in range(1, heavy.SLOTS):  # others hold all of them but one
+        (tmp_path / f"heavy-{n}.lock").write_text("somebody", encoding="utf-8")
+    asks = f"import os, sys; sys.exit(int(os.environ['{heavy.HELD}']))"
+    with heavy.turn():
+        assert len(list(tmp_path.glob("*.lock"))) == heavy.SLOTS
+        assert heavy.run([sys.executable, "-c", asks]) == 1  # and it knows that one is held already
+        with heavy.turn():
+            pass
+    assert len(list(tmp_path.glob("*.lock"))) == heavy.SLOTS - 1
+    assert heavy.HELD not in os.environ

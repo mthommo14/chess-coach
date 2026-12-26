@@ -7,7 +7,7 @@ import json
 import random
 from pathlib import Path
 
-from loops import places
+from loops import heavy, places
 from loops.walking import listed, proving, tour
 from loops.walking.listed import Proof
 
@@ -40,8 +40,9 @@ def run(a: Path, b: Path, work: Path) -> dict:
     worst = listed.those("open")[:OPEN]
     proofs = [*mended, *worst]
     weights = {p.name: p.weight for p in proofs}
-    left, right = _both(a, b, proofs)
-    tours = {side: tour.ask(where, times=2) for side, where in (("a", a), ("b", b))}
+    with heavy.turn():
+        left, right = _both(a, b, proofs)
+        tours = {side: tour.ask(where, times=2) for side, where in (("a", a), ("b", b))}
     places.write(work / "bugs.json", json.dumps({"a": left, "b": right, "tours": tours}, indent=1, ensure_ascii=False))
 
     def pair(role: str, real: float, take, **more) -> dict:
