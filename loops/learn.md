@@ -37,11 +37,15 @@ Everything that is luck hangs on a seed, so both versions meet the same person.
 
 What must not get worse: moves for each press, seconds until a piece moves, dead ends, the same puzzle twice on one day, words on the page, claims about a position that are false, and errors.
 
-A claim is checked when it names a move with its number, a mate, what a move wins, or a win chance.
+A dead end is a place with nothing to press that leads on, or only with what they have pressed there twice already.
+A claim is checked when it names a move with its number, where a piece stands, a mate, what a move wins, or the win chance that a move leads to.
 Code and Stockfish decide it, and nobody's opinion.
 
 By yourself: `python -m loops.measures.learn <the checkout of loops> <yours> <your work folder>`, through `loops/heavy.py`.
 Each learner leaves `log.json` there, with everything they saw and did, and the first five leave pictures of day 0 and day 3.
+A run takes about 25 minutes, and the wait for the heavy slot comes on top.
+The same version twice gives the same numbers, so a difference comes from the change.
+But one press more or less also changes what a learner does after it, so a number counts only when it moved for most of the eight.
 Read the log of one learner before you believe a number.
 
 ## What a round does
