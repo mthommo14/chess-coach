@@ -7,9 +7,11 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
 
-from chess_coach import state
+from chess_coach import api, config, db, jobs, state
 from chess_coach import work_queue as q
+from chess_coach.coach import prompts
 from tests import queue_world as world
 
 NOW = 1_797_000_000.0
@@ -293,6 +295,29 @@ def test_a_players_games_wait_behind_others_when_there_are_many(clock):
         order.append(job["player_id"])
         q.finish(job, "")
     assert order == ["p00"] * q.SOON_GAMES + ["p01"] + ["p00"] * (q.MOST_GAMES - q.SOON_GAMES)
+
+
+def test_the_api_says_how_it_is(data_dir, monkeypatch):
+    def refuse(err):
+        monkeypatch.setattr(jobs, "start", lambda *_: (_ for _ in ()).throw(err))
+        reply = client.post("/api/jobs", json={"kind": "first"})
+        return reply.status_code, reply.json()["error"]["code"], reply.json()["error"]["message"]
+
+    db.build()
+    with TestClient(api.create_app()) as client:
+        full = refuse(q.QueueFullError(NOW))
+        assert full[:2] == (429, "too_many") and "Come back tomorrow" in full[2]
+        assert refuse(q.JobError("10 of your games are waiting already."))[:2] == (400, "bad_request")
+
+
+def test_the_coach_of_an_account_knows_that_its_games_are_fetched(data_dir, monkeypatch):
+    monkeypatch.setenv("CHESS_COACH_HOSTED", "1")
+    monkeypatch.setattr(prompts, "_always", lambda *_: "")
+    who = config.Player("p1", "example_friend", "Sam", data_dir, added_here=True)
+    with config.playing_as(who):
+        assert "put the work in its line" in prompts.app_prompt()
+    with config.playing_as(None):
+        assert "do not work here" in prompts.app_prompt()
 
 
 # ---------- by itself ----------

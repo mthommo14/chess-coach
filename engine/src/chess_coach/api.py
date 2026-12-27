@@ -37,6 +37,7 @@ from chess_coach import (
     state,
     stockfish,
     threads_api,
+    work_queue,
 )
 
 log = logging.getLogger("chess_coach.api")
@@ -55,6 +56,7 @@ REFUSALS: dict[type[Exception], tuple[int, str]] = {
     pasted.PastedError: (400, "bad_request"),
     path.UnknownStepError: (404, "not_found"),
     play.PlayConflict: (409, "conflict"), play.PlayError: (400, "bad_request"),
+    work_queue.QueueFullError: (429, "too_many"), work_queue.JobError: (400, "bad_request"),
 }  # fmt: skip
 
 
