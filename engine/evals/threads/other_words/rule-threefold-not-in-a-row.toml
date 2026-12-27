@@ -1,0 +1,5 @@
+says = [
+  "My opponent claimed a draw by repetition, but the position came up three times with about ten moves in between. Is that allowed?",
+  "One detail: the first time he still had castling rights, later not. Otherwise every piece stood on the same square.",
+  "How does it work online, is it automatic or does somebody have to claim?",
+]

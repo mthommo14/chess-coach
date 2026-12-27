@@ -3,7 +3,7 @@
 Each returns `says`, words that are right as they stand, because every part of them was worked out from the board. A
 strong model puts them in its own voice, a cheap one is not asked at all, and a pressed button needs no model.
 
-A field under `app` is only for the app, which has a board and buttons, and one under `text` only for a chat without
+A field under `app` is only for the app, which has a board and buttons, and one under `chat` only for a chat without
 them. `tools.run` keeps the one that belongs to the chat.
 """
 
@@ -67,7 +67,7 @@ def teach(args: dict, session_id: str | None) -> dict:
     return {
         "title": made["title"], "says": says, "summary": f"Found {made['title']}",
         "app": {"choices": {"prompt": None, "options": options}},
-        "text": {"then": "Ask which of these they want and call teach again with it as `how`: together (you play the "
+        "chat": {"then": "Ask which of these they want and call teach again with it as `how`: together (you play the "
                  "moves and stop where they should find one), you_play (they play every move) or watch."},
     } | told  # fmt: skip
 
@@ -129,7 +129,7 @@ def _step(walk: dict) -> dict:
         "how": walk["how"], "status": walk["status"], "says": walk["says"],
         "asks_for_a_move": shown["kind"] == "find_move", "summary": f"{walk['title']}, step {walk['step']}",
         "app": {"board": shown} | ({"choices": choices} if choices else {}),
-        "text": {"board_text": training.text_board(at.fen(), walk["side"])}
+        "chat": {"board_text": training.text_board(at.fen(), walk["side"])}
         | ({"could_come_next": [o["label"] for o in choices["options"]]} if choices else {}),
     }  # fmt: skip
 

@@ -6,10 +6,11 @@ related: people/world-champions, tournaments/armageddon, tournaments/time-contro
 ---
 
 The world championship is a match between the champion and one challenger, and the challenger is whoever wins the Candidates Tournament.
-The match of 2026 was planned for 14 slow games, so 7.5 points were enough.
-If it is level after that, faster games decide.
+The match of 2026 was planned for 14 slow games, so 7.5 points were enough, and Javokhir Sindarov had them after 13.
+If it had been level after 14, faster games would have decided.
 Eight players meet in the Candidates, and everybody plays everybody twice.
-They get there by results: the World Cup, the Grand Swiss, a circuit of events through the year, and one place by rating.
+They get there by results: for 2028 two places each come from the World Cup, the Grand Swiss, the FIDE Circuit and the Total Chess World Championship Tour.
+For 2026 there was a place for a high rating as well, and that one is gone.
 The next match is due in 2028.
 
 ## Asked
@@ -20,7 +21,8 @@ The next match is due in 2028.
   The challenger is whoever wins the Candidates, a tournament of eight players.
 - What is the Candidates Tournament, and how do you qualify?
   Eight players meet, each plays each twice, and the winner may challenge the world champion.
-  For 2026 the places went to the top three of the World Cup, the top two of the Grand Swiss, two winners of the FIDE Circuit, and one player by rating.
+  For 2028 the two best of each of these get in: the World Cup, the Grand Swiss, the FIDE Circuit and the Total Chess World Championship Tour.
+  One place for 2026 went by rating, and that way is closed now.
 - What is the prize money for the world championship?
   For the match of 2026 it was 2.5 million US dollars.
   Each win in a game was worth 200,000 dollars, and what was left was shared equally between the two players.

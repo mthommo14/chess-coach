@@ -212,6 +212,73 @@ test('while an edge is pulled the board gives way: no sheet leaps to another pla
   expect(wrong).toEqual([]);
 });
 
+describe('where the scoresheet goes over the talk', () => {
+  const ALONE: Moved = { ...UNMOVED, list: { open: false, w: null } };
+  const TURNED: Moved = { ...ALONE, talk: { ...UNMOVED.talk, side: 'l' }, score: { ...UNMOVED.score, side: 'r' } };
+  const away = (moved: Moved): Moved => ({ ...moved, score: { ...moved.score, open: false } });
+  const together = (moved: Moved): Moved => ({ ...moved, score: { ...moved.score, side: moved.talk.side } });
+  const upTo = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
+  const seen = (plan: Plan) => inSight(plan).map(([name]) => name).join();
+
+  /** Every step of one pixel on a table, from the smallest window to the largest: the two plans, and how far an edge of these goes. */
+  function* steps(moved: Moved, names: readonly Thing[]) {
+    const pulls = [
+      ...upTo(0, 16).map((index) => ({ by: 'width', frames: upTo(760, 2600).map((width) => ({ width, height: 500 + 59 * index })) })),
+      ...upTo(0, 20).map((index) => ({ by: 'height', frames: upTo(500, 1500).map((height) => ({ width: 760 + 89 * index, height })) })),
+    ] as const;
+    for (const { by, frames } of pulls) {
+      const plans = frames.filter((frame) => holdOf(frame) === 'table').map((frame) => planOf(frame, {}, moved));
+      for (const [index, plan] of plans.slice(1).entries()) {
+        const last = plans[index]!;
+        const far = Math.max(...names.map((name) => [last.things[name]!, plan.things[name]!]).flatMap(([was, now]) => [Math.abs(now!.x - was!.x), Math.abs(now!.x + now!.w - was!.x - was!.w)]));
+        // A row of squares is 8. In a higher window the talk may give way in the same moment.
+        yield { by, last, plan, leaps: far > (by === 'width' ? 8 : 12), said: `${plan.frame.width} by ${plan.frame.height}: ${far}` };
+      }
+    }
+  }
+
+  test.each([
+    ['as it begins', ALONE],
+    ['with the talk at the left', TURNED],
+    ['with both on one side by a hand', together(ALONE)],
+    ['without the scoresheet', away(ALONE)],
+  ])('the board and the talk never leap while the window is pulled, %s', (_, moved) => {
+    const all = [...steps(moved, ['board', 'talk'])];
+    expect(all.filter(({ leaps }) => leaps).map(({ said }) => said)).toEqual([]);
+    if (moved.score.open && moved.score.side !== moved.talk.side) {
+      for (const by of ['width', 'height']) expect(all.filter((step) => step.by === by && step.plan.stacked !== step.last.stacked).length).toBeGreaterThan(10);
+    }
+  });
+
+  test('with the list everything goes to another place only in the one step in which a sheet does', () => {
+    const leaps = [...steps(WITH_LIST, ['board', 'talk', 'list'])].filter((step) => step.leaps);
+    expect(leaps.filter(({ last, plan }) => last.stacked === plan.stacked && seen(last) === seen(plan)).map(({ said }) => said)).toEqual([]);
+    expect(leaps.length).toBeGreaterThan(10);
+  });
+
+  test('neither the talk nor the edge of the board at it moves when the scoresheet is put away or laid there by a hand', () => {
+    const wrong: string[] = [];
+    let many = 0;
+    for (let width = 760; width <= 2600; width += 13) {
+      for (let height = 500; height <= 1500; height += 37) {
+        for (const moved of [ALONE, TURNED]) {
+          const before = at(width, height, { names: true }, moved);
+          if (!before.stacked) continue;
+          many += 1;
+          const edge = ({ things: { board } }: Plan) => (moved === ALONE ? board!.x + board!.w : board!.x);
+          for (const [name, lying, next] of [['away', {}, away(moved)], ['away with the names', { names: true }, away(moved)], ['laid there', { names: true }, together(moved)]] as const) {
+            const after = at(width, height, lying, next);
+            // What is less than a row of squares lies on both sides of the board.
+            if (after.things.talk!.w !== before.things.talk!.w || Math.abs(after.things.talk!.x - before.things.talk!.x) > 4 || Math.abs(edge(after) - edge(before)) > 4) wrong.push(`${width} by ${height}, ${name}`);
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(many).toBeGreaterThan(1000);
+  });
+});
+
 test('while the list is pulled the two sheets keep their place, and the talk its width as long as the board has room to give', () => {
   for (const [width, height] of [[1700, 900], [1920, 945], [1920, 1080], [1920, 1113], [2560, 1440]] as const) {
     for (const moved of [UNMOVED, without('score')]) {

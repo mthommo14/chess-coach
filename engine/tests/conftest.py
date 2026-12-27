@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 
 import httpx
@@ -12,7 +13,7 @@ _nowhere = tempfile.TemporaryDirectory(prefix="chess-coach-tests-", ignore_clean
 os.environ["CHESS_COACH_DATA_DIR"] = _nowhere.name
 
 from chess_coach import cache, config, openings  # noqa: E402
-from chess_coach.coach import explain, tools  # noqa: E402
+from chess_coach.coach import engine, explain, tools  # noqa: E402
 from tests import world  # noqa: E402
 from tests.chat_fakes import FakeClient  # noqa: E402
 
@@ -34,6 +35,19 @@ def nobody_pays(monkeypatch):
     """No key for Claude and no limit for the day, so no test depends on what this machine has set for them."""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("CHESS_COACH_DAILY_USD", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def fetching_is_allowed(monkeypatch):
+    """What this machine has set about going out to Chess.com decides no test. The stand-ins are there either way."""
+    monkeypatch.delenv("CHESS_COACH_OFFLINE", raising=False)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def no_stockfish_is_left_behind():
+    """The shared processes end with the last test, whichever that is. Python waits for them, and would never end."""
+    yield
+    engine.close()
 
 
 @pytest.fixture(autouse=True)
@@ -74,9 +88,20 @@ def sites(data_dir, monkeypatch):
     return fake
 
 
+@pytest.fixture(scope="session")
+def one_world(tmp_path_factory):
+    """What `world.build` makes, made once: it takes a second, and more than a thousand tests want it."""
+    folder = tmp_path_factory.mktemp("world")
+    with pytest.MonkeyPatch.context() as here:
+        here.setenv("CHESS_COACH_DATA_DIR", str(folder))
+        world.build(folder)
+    return folder
+
+
 @pytest.fixture
-def built(data_dir):
-    world.build(data_dir)
+def built(data_dir, one_world):
+    """A copy of it, for the test to change as it likes."""
+    shutil.copytree(one_world, data_dir, dirs_exist_ok=True)
     return data_dir
 
 

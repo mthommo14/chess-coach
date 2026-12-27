@@ -6,7 +6,7 @@ related: tournaments/first-tournament, tournaments/fair-play, tournaments/draw-o
 ---
 
 At a tournament your phone is off and out of reach, you talk to nobody about your game, and you ask the arbiter about everything else.
-You may get up, look at other games and go to the toilet.
+While your opponent thinks, you may get up, look at other games and go to the toilet.
 You may not look at notes, use a phone or a computer, or try out moves on another board.
 You may not disturb the other player in any way, and that includes talking and one draw offer after another.
 Each event has small rules of its own, so read its page before you go.

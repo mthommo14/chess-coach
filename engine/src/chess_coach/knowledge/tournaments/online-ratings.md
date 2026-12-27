@@ -6,9 +6,9 @@ related: tournaments/elo
 ---
 
 A rating only compares players inside the same pool, so numbers from two sites cannot be set side by side.
-Each site starts new players at its own number and uses its own formula.
-Lichess ratings are mostly higher than Chess.com ratings for the same person, above all at lower levels.
-Fast, slow and puzzle ratings are separate as well, and puzzle ratings are usually the highest.
+Each site starts new players at its own number and uses its own formula: at Lichess everybody starts at 1500, and at Chess.com you start at the level you choose.
+Lichess ratings are often higher than Chess.com ratings for the same person.
+Fast, slow and puzzle ratings are separate as well.
 An over-the-board rating comes from yet another pool.
 Use each number only to follow yourself over time.
 
@@ -16,13 +16,13 @@ Use each number only to follow yourself over time.
 
 - Why is my rating different on Lichess and Chess.com?
   Each site has its own players and its own starting number, so the two cannot be compared.
-  Lichess ratings are mostly higher for the same person.
+  Lichess ratings are often higher for the same person.
   Use each one only to follow yourself.
 - I beat everybody at home and lose online. Why?
   The players online are used to playing every day, and the site finds people who win about as often as you do.
   Your family is a small group.
   Cheating exists but is not the usual reason.
-  After twenty or so games you will be paired with your own strength.
+  Your rating moves fast in the first games and then settles, and from there you meet your own strength.
 - What does the question mark behind my rating mean?
   The site is not sure of your number yet.
   On Lichess it shows that you have played too few rated games, or none for a long time.

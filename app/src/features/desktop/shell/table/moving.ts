@@ -30,9 +30,9 @@ export interface Pulled {
 }
 
 /**
- * An edge is `x` and `y` away from where it was taken, in the plan that was there then. Everything on the table stands in the
- * middle, so a sheet that becomes wider moves as well: its width is the one that brings the edge to the hand. It stops where a
- * board would have too little, or where another sheet would have no place any more.
+ * An edge is `x` and `y` away from where it was taken, in the plan that was there then. What is free lies on both sides of
+ * the table, so a sheet that becomes wider can move as well: its width is the one that brings the edge to the hand. It stops
+ * where a board would have too little, or where another sheet would have no place any more.
  */
 export function pulled(name: SheetName, by: { readonly x: number; readonly y: number }, plan: Plan, moved: Moved, draft: (moved: Moved) => Plan): Pulled {
   const from = plan.things[name];

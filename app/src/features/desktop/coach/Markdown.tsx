@@ -1,7 +1,7 @@
 // The coach's Markdown as plain elements, by way of `marked`'s lexer. Nothing in it is ever set as HTML. The moves in it
 // are buttons where it is known which position each one is about.
 import { lexer, type Token, type Tokens } from 'marked';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, memo, useState, type ReactNode } from 'react';
 
 import type { Color } from '@/api/types';
 
@@ -29,8 +29,47 @@ export interface Moves {
 export function Markdown({ text, moves, arriving = false }: { readonly text: string; readonly moves?: Moves; readonly arriving?: boolean }) {
   const [came, setCame] = useState(arriving);
   if (arriving && !came) setCame(true);
-  return <div className="words">{draw(text, moves, came)}</div>;
+  return (
+    <div className="words">
+      {blocksIn(text, moves).map((block, index) => (
+        <Block key={index} {...block} side={moves?.side ?? 'white'} apart={came} onMove={moves?.onMove} />
+      ))}
+    </div>
+  );
 }
+
+/** What is said in one go, as a paragraph or a cell. Whose a chance is can stand before the bold print it is in. */
+interface Run {
+  /** The first of its texts. */
+  readonly begins: number;
+  readonly under?: string;
+}
+
+/** A paragraph, a list or a table, with its texts and the moves in them, and the web addresses its links go to. */
+interface Written {
+  readonly token: Token;
+  readonly runs: readonly Run[];
+  readonly pieces: readonly (readonly Tied[])[];
+  readonly addresses: readonly string[];
+}
+
+interface Drawn extends Written {
+  readonly side: Color;
+  readonly apart: boolean;
+  readonly onMove?: Moves['onMove'];
+}
+
+/** While an answer is written most of it is whole already, and only what has changed is drawn again. */
+const Block = memo(
+  function Block(block: Drawn) {
+    return draw(block);
+  },
+  (one, two) => one.token.raw === two.token.raw && one.side === two.side && one.apart === two.apart && one.onMove === two.onMove && areSame(one.pieces.flat(), two.pieces.flat()) && one.addresses.join('\n') === two.addresses.join('\n'),
+);
+
+/** What comes later can still make a move of a word, or a move of another line. */
+const areSame = (one: readonly Tied[], two: readonly Tied[]): boolean => one.length === two.length && one.every((piece, index) => written(piece) === written(two[index]!) && lineOf(piece) === lineOf(two[index]!));
+const lineOf = (piece: Tied): KnownLine | null => (piece.kind === 'move' ? piece.line : null);
 
 /** Words that begin at `at` of what is said, with what the chances and scores in them mean behind each. */
 function plainWords(text: string, at: number, scores: readonly Score[]): ReactNode {
@@ -55,19 +94,25 @@ const decode = (text: string) => text.replace(/&(?:amp|lt|gt|quot|#39);/g, (enti
 /** A link to anything else is shown as its words. */
 const WEB_ADDRESS = /^(?:https?|mailto):/i;
 
-/** Twice through all the words: a move is read with those before and after it in mind, and then everything is drawn. */
-function draw(source: string, moves: Moves | undefined, apart: boolean): ReactNode {
-  const tokens = lexer(source);
+/** All the words are gone through before anything is drawn: a move is read with those before and after it in mind. */
+function blocksIn(source: string, moves: Moves | undefined): readonly Written[] {
   const texts: string[] = [];
-  // What is said in one go, as a paragraph or a cell. Whose a chance is can stand before the bold print it is in.
-  const runs: { readonly begins: number; readonly under?: string }[] = [];
   const note = (text: string) => {
     texts.push(decode(text));
     return null;
   };
-  drawn(tokens, note, (under) => runs.push({ begins: texts.length, under }));
+  const blocks = lexer(source).map((token) => {
+    const from = texts.length;
+    const runs: Run[] = [];
+    const addresses: string[] = [];
+    drawn(token, note, (under) => runs.push({ begins: texts.length - from, under }), (address) => addresses.push(address));
+    return { token, runs, addresses, from, to: texts.length };
+  });
   const pieces: readonly (readonly Tied[])[] = moves ? tied(readMoves(texts, moves.lines, moves.at).pieces) : texts.map((text) => [{ kind: 'words', text }]);
-  const side = moves?.side ?? 'white';
+  return blocks.map(({ token, runs, addresses, from, to }) => ({ token, runs, addresses, pieces: pieces.slice(from, to) }));
+}
+
+function draw({ token, runs, pieces, side, apart, onMove }: Drawn): ReactNode {
   const scores = runs.map(({ begins, under }, index) => scoresIn(pieces.slice(begins, runs[index + 1]?.begins).flat().map(written).join(''), side, under));
   let [next, run, at] = [0, -1, 0];
   const say = () =>
@@ -79,22 +124,23 @@ function draw(source: string, moves: Moves | undefined, apart: boolean): ReactNo
       ) : (
         <span key={index} className="tied">
           {piece.before}
-          <SaidMove number={piece.number} san={piece.san.replaceAll('0', 'O')} fen={endOfLine(piece.line)} last={ends(piece.line.moves.at(-1)!.uci)} onPress={() => moves!.onMove(piece.line)} />
+          <SaidMove number={piece.number} san={piece.san.replaceAll('0', 'O')} fen={endOfLine(piece.line)} last={ends(piece.line.moves.at(-1)!.uci)} onPress={() => onMove!(piece.line)} />
           {piece.after}
         </span>
       );
     });
-  return drawn(tokens, say, () => {
+  return drawn(token, say, () => {
     run += 1;
     at = 0;
   });
 }
 
 /**
- * The blocks as elements. `plain` draws a text without anything in it, and is called for one after another as they stand.
+ * A block as elements. `plain` draws a text without anything in it, and is called for one after another as they stand.
  * `begin` is called before the first of those that belong together, with the head of the column for a cell of a table.
+ * `leads` is told the address of each link, whose words `plain` is not called for.
  */
-function drawn(source: readonly Token[], plain: (text: string) => ReactNode, begin: (under?: string) => void): ReactNode {
+function drawn(source: Token, plain: (text: string) => ReactNode, begin: (under?: string) => void, leads?: (address: string) => void): ReactNode {
   const blocks = (tokens: readonly Token[]): ReactNode => tokens.map((token, index) => <Fragment key={index}>{block(token)}</Fragment>);
   const inline = (tokens: readonly Token[] | undefined, text: string): ReactNode =>
     tokens ? tokens.map((token, index) => <Fragment key={index}>{phrase(token)}</Fragment>) : plain(text);
@@ -167,8 +213,10 @@ function drawn(source: readonly Token[], plain: (text: string) => ReactNode, beg
         return <br />;
       case 'link': {
         const { href, tokens, text } = token as Tokens.Link;
+        if (!WEB_ADDRESS.test(href)) return inline(tokens, text);
+        leads?.(href);
         // A button does not go inside a link.
-        return WEB_ADDRESS.test(href) ? <a href={href} target="_blank" rel="noreferrer">{decode(text)}</a> : inline(tokens, text);
+        return <a href={href} target="_blank" rel="noreferrer">{decode(text)}</a>;
       }
       case 'image':
         return (token as Tokens.Image).text;
@@ -177,5 +225,5 @@ function drawn(source: readonly Token[], plain: (text: string) => ReactNode, beg
     }
   }
 
-  return blocks(source);
+  return block(source);
 }

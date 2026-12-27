@@ -20,4 +20,4 @@ A new opening learnt the night before helps your opponent more than you.
 - Is it cheating to prepare with an engine before a game?
   No.
   Before the game you may use engines, books and other people's games as much as you like.
-  From the first move until the end of the game all of that is forbidden, and so are notes.
+  At the board and in live games online all of that is forbidden from the first move to the last, and so are notes.

@@ -182,5 +182,5 @@ def told(args: dict) -> dict:
         "app": {"under": {"text": f"```pgn\n{text}\n```"},
                 "next": "The PGN stands under your answer by itself, with every line and chance, to be copied. Do not "
                         "write it out or repeat its moves. Say in one sentence what is in it."},
-        "text": {"pgn": text, "next": "Give them this PGN in a code block, letter for letter."},
+        "chat": {"pgn": text, "next": "Give them this PGN in a code block, letter for letter."},
     }  # fmt: skip
