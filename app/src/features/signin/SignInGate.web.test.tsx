@@ -1,5 +1,5 @@
 /** The hosted copy for somebody who has been here before: open at once while the session holds, and closed when it does not. */
-import { doing, draw, type Drawn } from '../../../dev/fake-page';
+import { draw, type Drawn } from '../../../dev/fake-page';
 
 import { act } from 'react';
 
@@ -13,15 +13,15 @@ import { SignInGate } from './SignInGate.web';
 import { signOut } from './signOut';
 
 jest.mock('@/features/desktop/shell/first/Reading', () => ({ Reading: () => null }));
-jest.mock('@/features/desktop/shell/First', () => ({ First: () => null }));
+jest.mock('@/features/desktop/shell/First', () => ({ First: () => 'The first visit' }));
 
 const SESSION = 'chess-coach.session.v1';
 const PATH = 'chess-coach.answer:path';
-const alex: Player = { id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Australia/Perth', time_class: 'rapid', added_here: false };
+const alex: Player = { id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Australia/Perth', time_class: 'rapid', since: null, added_here: false };
 const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 const before = new Date(Date.now() - 1000).toISOString();
-const inside = { ok: true, hosted: true, signed_in: true, session_ends: soon, claude: 'ready', players: [alex] } as unknown as Health;
-const outside = { ...inside, signed_in: false, session_ends: null, players: [] } as Health;
+const inside = { ok: true, hosted: true, signed_in: true, session_ends: soon, account: { email: 'alex@example.com', owner: true, link_asked: true }, claude: 'ready', players: [alex] } as unknown as Health;
+const outside = { ...inside, signed_in: false, session_ends: null, account: null, players: [] } as Health;
 
 // The document of the tests has none, and a browser without one says null.
 Object.assign(window, { visualViewport: null });
@@ -102,31 +102,64 @@ describe('signing out', () => {
     expect(out).toHaveBeenCalledTimes(1);
     expect(window.localStorage.getItem(SESSION)).toBeNull();
   });
+});
 
-  test('where nobody is left it names what is here of somebody who was, and a yes signs out', async () => {
-    open(soon);
-    // Nothing is left of the tests before.
+describe('an account', () => {
+  const kept = () => Object.keys(window.localStorage).filter((key) => key.includes('chess-coach.thread')).map((key) => key.replace(/:.*/, ''));
+  const has = (key: string) => window.localStorage.getItem(key) !== null;
+  const own: Player = { ...alex, id: 'p7', since: '2026-09-27', added_here: true };
+
+  /** Somebody has played here and left without signing out, and their session is over. */
+  async function leftBy(id: string) {
+    open(before);
+    workspace.openAs(id);
+    workspace.changeThread((thread) => ({ ...thread, name: 'Theirs', asked: 'Why?' }));
     workspace.keepNow();
-    window.localStorage.clear();
-    workspace.openAs('friend');
-    evening();
-    const { name } = workspace.active();
+    window.localStorage.setItem('chess-coach.who.v1', JSON.stringify({ email: 'sam@example.com', ends: Date.parse(before), state: 'in' }));
+    window.localStorage.setItem('chess-coach.desktop-appearance.v1', '{}');
+    window.localStorage.setItem('chess-coach.next-game.v1', '{}');
+    window.sessionStorage.setItem('chess-coach.games.v1@p1', '{"words":"example_friend"}');
+    expect(kept()).toContain('chess-coach.thread.v2@p1');
+  }
+
+  test('that is new goes to the first visit, and nothing of who was here before is left', async () => {
+    await leftBy('p1');
+    await say({ ...inside, account: { email: 'alex@example.com', owner: false, link_asked: false }, players: [] });
+    expect(page.box.textContent).toBe('The first visit');
+    expect(kept().filter((key) => !key.endsWith('@new'))).toEqual([]);
+    expect(['chess-coach.next-game.v1', 'chess-coach.desktop-appearance.v1'].map(has)).toEqual([false, true]);
+    expect(Object.keys(window.sessionStorage).filter((key) => key.endsWith('@p1'))).toEqual([]);
+    // There is nothing yet that the app could open with before the server has answered.
+    expect(has(SESSION)).toBe(false);
+  });
+
+  test('that comes back finds what it left, and what is of no player', async () => {
+    await leftBy('p1');
+    await say({ ...inside, account: { email: 'Sam@example.com', owner: false, link_asked: true }, players: [{ ...own, id: 'p1' }] });
+    expect(isOpen()).toBe(true);
+    expect(kept()).toContain('chess-coach.thread.v2@p1');
+    expect(has('chess-coach.next-game.v1')).toBe(true);
+    expect(window.localStorage.getItem(SESSION)).toBe(soon);
+  });
+
+  test('that is not the owner’s has nothing of the usual player', async () => {
+    open(before);
     workspace.openAs(null);
-    await say({ ...inside, players: [] });
-    expect(page.box.textContent).toContain('There is nobody here yet.');
-    const out = jest.spyOn(api, 'signOut').mockResolvedValue({ ok: true } as never);
-    jest.spyOn(workspace, 'end').mockReturnValue(undefined);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined); // jsdom cannot go to another page
-    const press = async (label: string) => {
-      doing(() => [...page.box.querySelectorAll('button')].find((button) => button.textContent === label)!.click());
-      await act(async () => new Promise((done) => setTimeout(done, 0)));
-    };
-    await press('Sign out');
-    expect(page.box.querySelector('.toast span')!.textContent).toBe(`Signing out loses part of "${name}". It could not be saved.`);
-    expect(out).not.toHaveBeenCalled();
-    await press('Sign out anyway');
-    expect(out).toHaveBeenCalledTimes(1);
-    expect(Object.keys(window.localStorage).filter((key) => key.includes('@friend'))).toEqual([]);
+    workspace.changeThread((thread) => ({ ...thread, name: 'The owner’s', asked: 'Why?' }));
+    workspace.keepNow();
+    expect(kept()).toContain('chess-coach.thread.v2');
+    await say({ ...inside, account: { email: 'alex@example.com', owner: false, link_asked: true }, players: [own] });
+    expect(isOpen()).toBe(true);
+    expect(kept()).not.toContain('chess-coach.thread.v2');
+  });
+
+  test('that was made in another window is found when somebody comes back to this one', async () => {
+    open(null);
+    await say(outside);
+    expect(page.box.textContent).toContain('A chess coach you can talk to.');
+    jest.spyOn(api, 'health').mockResolvedValue({ ...inside, account: { email: 'alex@example.com', owner: false, link_asked: false }, players: [] } as Health);
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(page.box.textContent).toBe('The first visit');
   });
 });
 

@@ -9,6 +9,7 @@ const player: PlayerDetails = {
   name: 'Alex',
   time_zone: 'Australia/Perth',
   time_class: 'rapid',
+  since: null,
   added_here: true,
   level: { name: 'club', source: 'rating', rating: 1134, by_rating: 'club' },
   rating: { site: 'chess.com', time_class: 'rapid', value: 1134 },

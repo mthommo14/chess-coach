@@ -8,8 +8,8 @@
 import { chosenPlayer, NOBODY } from '@/api/player';
 import { isLightSquare, squareToCell } from '@/features/board/geometry';
 import { dayOf } from '@/features/signin/day';
-import { sessionHolds } from '@/features/signin/session';
-import { inviteSecret } from '@/features/signin/signInText';
+import { readPending } from '@/features/signin/pending';
+import { isNewHere, knownHere, sessionHolds } from '@/features/signin/session';
 import { fields, list } from '@/lib/check';
 
 import { KEY as LOOK, parseAppearance, wornColor } from '../appearance';
@@ -74,9 +74,8 @@ const isHere = ({ path, thread, sum }: Note) =>
 function sceneNow(): Scene | null | undefined {
   const hosted = page.dataset.hosted === 'yes';
   const who = chosenPlayer();
-  if (inviteSecret(location.pathname, location.hash) !== null) return null;
   if (who === NOBODY) return hosted ? null : firstVisit();
-  if (hosted && !sessionHolds()) return { kind: 'signIn' };
+  if (hosted && !sessionHolds()) return isNewHere() ? firstVisit() : { kind: 'signIn' };
   if (!hosted && written(indexKey()) === null) return undefined;
   return appHere();
 }
@@ -290,6 +289,8 @@ function drawAlone(kind: 'first' | 'signIn'): HTMLElement | null {
     const { name, fen, last } = openings[dayOf(new Date()) % openings.length]!;
     put(stage, { fen, last, turned: false, check: null });
     app.querySelector('.under-it')!.textContent = name;
+    // What the door says to somebody it has not seen before is wrong for who waits for a code, or was here last month.
+    if (readPending() || knownHere()) app.querySelector('.hello')!.replaceChildren();
   }
   size(stage, plan.size);
   dress(app, looks().pieces);
