@@ -210,6 +210,23 @@ def test_a_change_that_is_no_better_is_refused_and_its_patch_kept(small):
     assert not book.rows("lines")[0]["kept"]
 
 
+def test_an_answer_that_came_between_two_calls_is_told_and_not_asked_for_again(small, monkeypatch):
+    begun = []
+    monkeypatch.setattr(run, "PATIENCE", 0)
+    monkeypatch.setattr(run, "_begin", begun.append)
+    a_round = run.next_round(1, "lines")
+    change(a_round, "slow.txt", "one\n")
+    assert run.judge(a_round["name"]) is None  # it takes longer than this call waits
+    run.judging(a_round["name"])  # and is done before the next one
+    assert run.judge(a_round["name"])["yes"]
+    assert run.judge(a_round["name"])["yes"]
+    assert len(begun) == 1
+
+    change(a_round, "slow.txt", "")
+    assert run.judge(a_round["name"]) is None, "another commit is judged anew"
+    assert len(begun) == 2
+
+
 def test_what_is_out_of_bounds_is_refused_before_anything_is_measured(small):
     a_round = run.next_round(1, None)
     change(a_round, "loops/lines.md", '+++\ngoal = "Anything"\nmay = ["**"]\n+++\n')
