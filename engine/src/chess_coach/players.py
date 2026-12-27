@@ -84,10 +84,13 @@ def more() -> list[Player]:
     except (ValueError, TypeError, KeyError, AttributeError) as err:
         raise PlayersError(f"The list of more players cannot be read: {type(err).__name__}.") from err
     ids = [p.id for p in found]
-    if len(set(ids)) < len(ids) or not all(_ID.fullmatch(i) and i not in (USUAL, "shared") for i in ids):
+    taken = (USUAL, "shared")
+    if len(set(ids)) < len(ids) or not all(_ID.fullmatch(i) and i not in taken for i in ids):
         raise PlayersError(
             "Each player needs an id of their own, in small letters, digits and _, but not main or shared."
         )
+    if any(accounts_store.is_theirs(i) for i in ids):
+        raise PlayersError("An id of acct_ and ten letters is for players who have an account on the hosted copy.")
     return found
 
 
@@ -287,7 +290,8 @@ def add(account: accounts.Account | None, name: str | None = None, level: str | 
     if account:
         settings["since"] = _since(since, coaching.time_zone)
     # An id is never used twice: the browser keeps things under it.
-    path = _folder("p" + "".join(secrets.choice(_LETTERS) for _ in range(10))) / "player.json"
+    here = "p" + "".join(secrets.choice(_LETTERS) for _ in range(10))
+    path = _folder(accounts_store.new_player_id() if config.hosted() else here) / "player.json"
     player = Player(path.parent.name, settings["username"], name, path.parent, coaching, settings["site"],
                     added_here=True, since=settings.get("since"))  # fmt: skip
     if config.hosted():

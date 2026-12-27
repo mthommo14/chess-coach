@@ -84,6 +84,14 @@ def _spent() -> dict[str, float]:
         )  # fmt: skip
 
 
+def _searched() -> dict[str, float]:
+    """Seconds of Stockfish on the server in the last days, for each account. The owner is ""."""
+    from chess_coach import state
+
+    with state.common() as con:
+        return dict(con.execute("SELECT account_id, sum(seconds) FROM engine_use GROUP BY 1").fetchall())
+
+
 def _sizes() -> dict[str, int]:
     """The bytes of each player's tables with their indexes, by the name of the schema."""
     from chess_coach import postgres
@@ -101,13 +109,14 @@ def _list(_: argparse.Namespace) -> None:
     from chess_coach import accounts_store, players, postgres
 
     _needs("ALLOWED_EMAIL")
-    spent, sizes, everybody = _spent(), _sizes(), accounts_store.everybody()
+    spent, searched, sizes, everybody = _spent(), _searched(), _sizes(), accounts_store.everybody()
     theirs: set[str] = set()
     for one in everybody:
         owner = accounts_store.is_owner(one.email)
         about = "you" if owner else f"stopped {_day(one.stopped_at)}" if one.stopped_at is not None else ""
         print(f"{one.email}{f'  ({about})' if about else ''}")
         print(f"  since {_day(one.created_at)}, last code {_day(one.signed_in_at)}, last visit {_day(one.seen_at)}")
+        print(f"  Stockfish searched {searched.get('' if owner else one.id, 0):.0f} seconds in {SPENT_DAYS} days")
         for player in accounts_store.players_of(one.id):
             theirs.add(player.id)
             where = f"{player.username} on {player.site}" if player.username else "no account linked"

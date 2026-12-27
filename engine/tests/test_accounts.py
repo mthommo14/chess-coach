@@ -332,6 +332,91 @@ def test_deleting_an_account_leaves_nothing_of_it(alex, full, site, resend, supa
     assert alex.get("/api/health").json()["players"] == [] and alex.get("/api/account").json()["link_asked"] is False
 
 
+@pytest.fixture
+def late(monkeypatch):
+    """A request that is under way while something else is done: whatever is given is done once it has been let in and
+    before it writes. After that it is on a copy of the program that has not made this player's tables yet."""
+    from chess_coach import postgres
+
+    def let(what) -> None:
+        real = state.record_attempt
+
+        def record(*args, **more):
+            what()
+            postgres._ready.clear()
+            real(*args, **more)
+            state.add_spend(0.25)
+            state.note_engine(state.spender(), 4.0)
+
+        monkeypatch.setattr(state, "record_attempt", record)
+
+    return let
+
+
+ATTEMPT = {"puzzle_id": "quoll", "result": "solved", "first_try": True, "mistakes": 0, "hints": 0, "ms": 5}
+
+
+def test_a_request_that_ends_after_the_deletion_leaves_nothing_for_good(alex, full, site, resend, supabase, data_dir,
+                                                                        late):  # fmt: skip
+    player, its_id = theirs(alex), alex.account().id
+    with config.playing_as(player):
+        state.note_engine(its_id, 6.0)
+        state.add_spend(0.5)
+    late(lambda: accounts_store.delete(its_id))
+    assert alex.post("/api/attempts", json=ATTEMPT).status_code == 200
+    supabase.objects[f"{player.id}/coach.duckdb.0123.gz"] = b"what the computer that analyses sent meanwhile"
+    (data_dir / "players" / player.id).mkdir(parents=True)
+    assert len(_left(player.id, supabase.objects, data_dir)) >= 5, "it did write"
+
+    Browser(site.app).comes_in(resend, SAM)  # after a sign-in what was left behind goes
+    assert _left(player.id, supabase.objects, data_dir) == []
+    assert its_id not in "".join(str(tables(schema)) for schema in schemas())
+    assert state.spent_today() == 0.75 and state.engine_use(None) == (0, 10.0, 10.0), "none of it became the owner's"
+    with state.common() as con:
+        assert con.execute("SELECT count(*) FROM model_spend_by WHERE account_id IS NULL").fetchone()[0] == 0
+
+
+def test_only_what_an_accounts_player_left_is_cleared_away(alex, full, resend, supabase, data_dir):
+    """And never anything of the owner's, whatever the settings on this computer say about who there is."""
+    p = "p7k2m9x4qd3"  # as somebody who was added in the app on the owner's computer, and published from there
+    owners = [config.Player(name, name, None, data_dir / "players" / name) for name in (p, "wasinthesettings")]
+    for one in owners:
+        with config.playing_as(one):
+            state.add_memory("goal", "win")
+            state.add_spend(0.1)
+        supabase.objects[f"{one.id}/manifest.json"] = b"{}"
+        one.data.mkdir(parents=True, exist_ok=True)
+    before = {schema: tables(schema) for schema in schemas()}, dict(supabase.objects)
+    accounts_store.finish()
+    assert ({schema: tables(schema) for schema in schemas()}, supabase.objects) == before
+    assert all(one.data.is_dir() for one in owners) and alex.get("/api/games").json()["games"]
+
+
+def test_nobody_from_the_settings_can_have_the_id_of_an_accounts_player(alex, monkeypatch):
+    add(alex)
+    listed = f'[{{"id": "{theirs(alex).id}", "username": "example_friend"}}]'
+    monkeypatch.setenv("CHESS_COACH_MORE_PLAYERS", listed)
+    with pytest.raises(players.PlayersError):
+        players.more()
+
+
+def test_games_that_arrive_after_the_unlinking_are_not_shown_with_the_next_name(alex, full, supabase):
+    player = theirs(alex)
+    assert alex.delete("/api/player/account").status_code == 200
+    give_games(player, "wombat")
+    assert alex.patch("/api/player", json=LINK | {"username": "example_other"}).status_code == 200
+    assert alex.get("/api/games").json()["games"] == []
+    told(alex.patch("/api/player", json=LINK), 409, "conflict")
+
+
+def test_games_that_arrive_after_the_unlinking_go(alex, full, supabase):
+    player = theirs(alex)
+    assert alex.delete("/api/player/account").status_code == 200
+    give_games(player, "wombat")
+    accounts_store.finish()
+    assert [name for name in supabase.objects if name.startswith(player.id)] == []
+
+
 def test_the_owners_account_stays(site, resend):
     site.comes_in(resend, OWNER)
     told(site.delete("/api/account"), 409, "conflict")
@@ -480,9 +565,12 @@ def test_the_list_says_who_there_is_and_how_much_they_use(run, alex, site, resen
     site.comes_in(resend, OWNER)
     with config.playing_as(theirs(alex)):
         state.add_spend(0.25)
+        state.note_engine(state.spender(), 12.0)
+    state.note_engine(None, 7.0)
     said = run("list")
     assert f"{ALEX}\n" in said and f"{OWNER}  (you)" in said and "2 accounts." in said
     assert f"player {theirs(alex).id}: example_alex on chess.com, " in said and "$0.25 in 30 days" in said
+    assert said.index(ALEX) < said.index("searched 12 seconds") < said.index(OWNER) < said.index("searched 7 seconds")
     assert "player main: from the settings" in said and " 0.0 MB" not in said
 
 

@@ -34,10 +34,10 @@ class Supabase:
             self.downloads.append(name)
             return httpx.Response(200, content=self.objects[name]) if name in self.objects else self._missing()
         if path.startswith("object/list/"):
-            folder = json.loads(body)["prefix"] + "/"  # one folder is listed, by the names inside it
-            return httpx.Response(
-                200, json=[{"name": n.removeprefix(folder)} for n in self.objects if n.startswith(folder)]
-            )
+            prefix = json.loads(body)["prefix"]
+            folder = f"{prefix}/" if prefix else ""  # one folder is listed, by the names of the files and folders in it
+            inside = {n.removeprefix(folder).split("/")[0] for n in self.objects if n.startswith(folder)}
+            return httpx.Response(200, json=[{"name": name} for name in sorted(inside)])
         if request.method == "DELETE":
             for name in json.loads(body)["prefixes"]:
                 del self.objects[name]

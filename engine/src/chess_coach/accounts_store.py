@@ -12,6 +12,7 @@ import contextlib
 import hashlib
 import hmac
 import os
+import re
 import secrets
 import shutil
 import time
@@ -30,7 +31,9 @@ NEW_A_DAY = 30
 MOST_LINKED, LINKED_DAYS = 2, 30  # accounts on Chess.com or Lichess, because each takes a computer two hours
 MOST_WAITING = 60  # people without a first game yet, which is about what one computer does in an evening
 LEAVE_BE = 120  # seconds in which whoever began to delete something is left to finish it
-GONE = "-"  # in `model_spend_by`, for every player who was deleted. It cannot be anybody's id
+GONE = "-"  # stands for every account and player that is gone where what they used is counted. It is nobody's id
+_LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"
+_PLAYER_ID = re.compile(rf"acct_[{_LETTERS}]{{10}}")
 
 
 class ClosedError(ValueError):
@@ -119,6 +122,18 @@ def current() -> Session:
 
 
 # ---------- players ----------
+
+
+def new_player_id() -> str:
+    """The id of a player from these tables. It names their schema and their folders, and is never used twice."""
+    return "acct_" + "".join(secrets.choice(_LETTERS) for _ in range(10))
+
+
+def is_theirs(name: str) -> bool:
+    """Whether this can only be the id of a player from these tables. Nobody else may have one like it, neither from the
+    settings nor added on the owner's computer, so whatever is kept under it can go when no account has it any more."""
+    return _PLAYER_ID.fullmatch(name) is not None
+
 
 _PLAYERS = """
 SELECT p.id, p.username, p.name, p.site, p.since, p.time_zone, p.time_class
@@ -240,18 +255,24 @@ def _count_link(con, account_id: str) -> None:
     con.execute("INSERT INTO account_links (account_id, linked_at) VALUES (?, ?)", (account_id, now))
 
 
+HAS_ONE = "This player has an account already. Unlink it first."
+
+
 def link(player_id: str, site: str, username: str, since: str) -> None:
     """Give an account there to a player who has none."""
     account_id = account_of(player_id)
     if account_id is None:
         raise ClosedError("This account is no longer here.")
-    finish(player_id)  # the files of one that was unlinked before, or those of this one would go with them
+    with state.common() as con:
+        if con.execute("SELECT 1 FROM account_players WHERE id = ? AND username <> ''", (player_id,)).fetchone():
+            raise AccountConflictError(HAS_ONE)
+    _finish_unlinking(player_id)  # files of the one before, which may also have come after it was unlinked
     with state.common() as con:
         _hold(con, account_id)
         _count_link(con, account_id)
         sql = "UPDATE account_players SET site = ?, username = ?, since = ? WHERE id = ? AND username = ''"
         if not con.execute(sql, (site, username, since, player_id)).rowcount:
-            raise AccountConflictError("This player has an account already. Unlink it first.")
+            raise AccountConflictError(HAS_ONE)
 
 
 # ---------- sessions ----------
@@ -398,6 +419,9 @@ def let_back_in(account_id: str) -> None:
 #
 # Both are written down in one transaction, after which nobody sees any of it, and then the files and the tables go
 # one after the other. Every step can be done again, so what was cut short is finished later by `finish`.
+#
+# A request or a computer that analyses games may have been at work for them meanwhile, and can make a schema or store a
+# file again after it went. So `finish` also goes by what is there, and not only by what was written down.
 
 
 def unlink(player_id: str) -> None:
@@ -430,6 +454,7 @@ def delete(account_id: str) -> None:
         con.execute("DELETE FROM account_sessions WHERE account_id = ?", (account_id,))
         con.execute("DELETE FROM sign_in_codes WHERE email = ?", (found["email"],))
     _finish_deleting(account_id)
+    _clear_away()
 
 
 def _finish_deleting(account_id: str) -> None:
@@ -439,19 +464,65 @@ def _finish_deleting(account_id: str) -> None:
         for player_id in theirs:
             con.execute("DELETE FROM work WHERE player_id = ?", (player_id,))
     for player_id in theirs:
-        _delete_published(player_id)
-        _delete_state(player_id)
-        # What this copy of the program has fetched for them. Another copy has its own, which no request can reach any
-        # more, and which goes when Vercel ends it.
-        shutil.rmtree(config.shared_dir() / "players" / player_id, ignore_errors=True)
+        _delete_everything(player_id)
     with state.common() as con:
-        for player_id in theirs:  # what they spent still counts, as somebody's who is gone
-            con.execute("UPDATE model_spend_by SET player = ? WHERE player = ?", (GONE, player_id))
         for table in ("account_links", "account_players"):
             con.execute(f"DELETE FROM {table} WHERE account_id = ?", (account_id,))
         con.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
-    for player_id in theirs:  # a request that was let in before the first step can have made it again
-        _delete_state(player_id)
+
+
+def _clear_away() -> None:
+    """Whatever is kept for players who are in no account, and games of those who have no name linked."""
+    from chess_coach import supabase
+
+    # Looked at before the players are: each is written down before anything is kept for them.
+    stored = {name for name in supabase.names("") if is_theirs(name)}
+    there = stored | _schemas() | _folders()
+    with state.common() as con:
+        linked = {row[0]: bool(row[1]) for row in con.execute("SELECT id, username FROM account_players").fetchall()}
+        _count_as_gone(con)
+    for player_id in sorted(there - set(linked)):
+        _delete_everything(player_id)
+    for player_id in sorted(stored & {one for one, has_name in linked.items() if not has_name}):
+        _delete_published(player_id)
+
+
+def _count_as_gone(con) -> None:
+    """What the accounts that are gone have used still counts, for all accounts together, and as nobody's."""
+    of_nobody = "account_id NOT IN (SELECT id FROM accounts) AND account_id NOT IN ('', ?)"
+    con.execute(f"UPDATE model_spend_by SET player = ?, account_id = ? WHERE {of_nobody}", (GONE,) * 3)
+    used = con.execute(f"DELETE FROM engine_use WHERE {of_nobody} RETURNING day, seconds", (GONE,)).fetchall()
+    for day, seconds in used:
+        con.execute(
+            "INSERT INTO engine_use (day, account_id, seconds) VALUES (?, ?, ?) ON CONFLICT (day, account_id) "
+            "DO UPDATE SET seconds = engine_use.seconds + excluded.seconds", (day, GONE, seconds),
+        )  # fmt: skip
+
+
+def _schemas() -> set[str]:
+    """The players from these tables who have a schema."""
+    if not config.shared_state():
+        return set()
+    from chess_coach import postgres
+
+    before = f"{postgres.SCHEMA_NAME}_"
+    with postgres.inside(postgres.SCHEMA_NAME) as con:
+        found = con.execute("SELECT nspname FROM pg_namespace WHERE left(nspname, ?) = ?", (len(before), before))
+        return {name.removeprefix(before) for (name,) in found if is_theirs(name.removeprefix(before))}
+
+
+def _folders() -> set[str]:
+    """Those who have files on this computer."""
+    folder = config.shared_dir() / "players"
+    return {one.name for one in folder.iterdir() if is_theirs(one.name)} if folder.is_dir() else set()
+
+
+def _delete_everything(player_id: str) -> None:
+    _delete_published(player_id)
+    _delete_state(player_id)
+    # What this copy of the program has fetched for them. Another copy has its own, which no request can reach any more,
+    # and which goes when Vercel ends it.
+    shutil.rmtree(config.shared_dir() / "players" / player_id, ignore_errors=True)
 
 
 def _delete_published(player_id: str) -> None:
@@ -472,18 +543,18 @@ def _delete_state(player_id: str) -> None:
             con.execute(f"DROP SCHEMA IF EXISTS {postgres.SCHEMA_NAME}_{player_id} CASCADE")
 
 
-def finish(player_id: str | None = None) -> None:
-    """Finish what was cut short: the unlinking of this player, or whatever there is of anybody's. What somebody began
-    a moment ago is left to them."""
-    before = time.time() - (0 if player_id else LEAVE_BE)
+def finish() -> None:
+    """Finish what was cut short, and clear away what came after it. It can be done at any time and as often as anyone
+    likes. What somebody began a moment ago is left to them."""
+    before = (time.time() - LEAVE_BE,)
     with state.common() as con:
-        found = con.execute("SELECT id FROM account_players WHERE unlinked_at <= ?", (before,)).fetchall()
-        unlinked = [row[0] for row in found if player_id in (None, row[0])]
-        found = con.execute("SELECT id FROM accounts WHERE deleted_at <= ?", (before,)).fetchall()
-    for one in unlinked:
-        _finish_unlinking(one)
-    for (one,) in found if player_id is None else ():
-        _finish_deleting(one)
+        unlinked = con.execute("SELECT id FROM account_players WHERE unlinked_at <= ?", before).fetchall()
+        deleted = con.execute("SELECT id FROM accounts WHERE deleted_at <= ?", before).fetchall()
+    for (player_id,) in unlinked:
+        _finish_unlinking(player_id)
+    for (account_id,) in deleted:
+        _finish_deleting(account_id)
+    _clear_away()
 
 
 def after(seconds: float) -> str:

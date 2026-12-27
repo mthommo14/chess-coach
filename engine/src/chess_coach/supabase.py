@@ -63,7 +63,7 @@ def upload(name: str, body: bytes, kind: str, *, cache_seconds: int) -> None:
 
 
 def names(folder: str) -> list[str]:
-    """The names in one folder of the bucket, without the folder."""
+    """The names in one folder of the bucket, without the folder. Without a folder, the folders at the top."""
     reply = client().post(f"/storage/v1/object/list/{bucket()}", json={"prefix": folder, "limit": 1000})
     return [o["name"] for o in _checked(reply, "list the bucket").json()]
 

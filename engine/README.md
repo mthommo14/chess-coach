@@ -116,7 +116,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `ai-game [--white MODEL] [--black MODEL] [--effort medium] [--day YYYY-MM-DD]` | Lets two Claude models play each other and keeps the game in `ai-games/` in the repository (see "Games between AIs"). |
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
-| `accounts list` | Who has an account on the hosted copy, with their player, the size of what they saved and what the coach cost for them in 30 days (see "The hosted copy"). |
+| `accounts list` | Who has an account on the hosted copy, with their player, the size of what they saved, and what the coach cost and how long Stockfish searched for them in 30 days (see "The hosted copy"). |
 | `accounts browsers <address>`, `accounts sign-out <address> [<id>]` | Lists where an account is signed in, or signs it out everywhere or in one browser, such as when a phone is lost. Your own account too. |
 | `accounts stop <address>`, `accounts let-in <address>` | Shuts an account out and keeps everything of theirs, or lets it back in. |
 | `accounts delete <address>` | Deletes an account with everything of theirs, for good, after asking. |
@@ -863,7 +863,9 @@ It is the same API with these switched on, and the local copy uses none of it.
   An account has one player and can link 2 names on Chess.com or Lichess in 30 days, and there can be 250 accounts besides the owner's, 30 new ones a day.
 - **Going for good**: deleting an account or unlinking a name is written down in one step, and from then on nobody sees any of it.
   The files in the bucket, the player's schema and the rows follow, each in a step that can be done again.
-  What was cut short is finished after the next sign-in, or by the next `accounts delete`.
+  A request that was under way can make the schema again after that, and the computer that analyses games can send a file.
+  So after each sign-in, and with each `accounts delete`, `accounts_store.finish` finishes what was cut short and clears away every schema and file of a player who is in no account.
+  It knows them by their id, `acct_` and ten letters, which nobody else can have, so it never touches the players of the owner, whatever the settings say.
   Another copy of the program that runs at that moment can still have fetched files on its disk: no request reaches them, and they go with that copy.
 - **The owner's commands** need the hosted copy's settings: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach accounts list`.
 - **What an instance remembers**: a conversation's current position and an unfinished lesson draft are held in memory, as they are locally, so they are lost when Vercel starts another instance.

@@ -1123,7 +1123,9 @@ Returns the same as `GET /api/account`.
 Deletes the account and everything that belongs to it, for good: the address, the sessions, the player with their games, puzzles, talks and notes.
 Returns `{ "ok": true }` and removes the cookie.
 Nobody can sign in to it from that moment, and the same address can make a new account.
-The files and tables go in the same request; what was cut short is finished soon after, and nobody can reach it meanwhile.
+The files and tables go in the same request.
+What was cut short, or is written by a request that was still under way, goes after the next time somebody signs in, and nobody can reach it meanwhile.
+What the account used of the coach and of Stockfish still counts for everyone together, without anything that says whose it was.
 The owner's gets `409` with `conflict`: it is not deleted here.
 
 ### POST /api/players/look-up
