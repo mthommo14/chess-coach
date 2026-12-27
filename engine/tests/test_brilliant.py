@@ -474,6 +474,28 @@ def test_a_question_that_makes_no_sense_is_refused(client, legal, change):
     assert answer.status_code == 400 and answer.json()["error"]["code"] == "bad_request"
 
 
+def test_a_sacrifice_that_takes_long_to_see_through_is_not_called_as_good_as_another(client, monkeypatch):
+    """A library puzzle. To depth 24 Stockfish finds a draw after every move, and after leaving the knight as well."""
+
+    def analyse(board, limit, multipv=None, root_moves=None):
+        deep = limit.depth >= 26
+        if board.turn == chess.WHITE:
+            return (searched(b3b6=578, d7f6=0) if deep else searched(d7f6=0, b3b6=0))(board, multipv)
+        lines = {"c6d7": ("Kxd7 Qb7+ Kd8 Qxa8+ Kd7 Qxh8", chess.engine.Cp(-667)),
+                 "c6d5": ("Kd5 Qc5+ Ke4 Qc3", chess.engine.Mate(-12) if deep else chess.engine.Cp(0))}  # fmt: skip
+        [(sans, score)] = [line for uci, line in lines.items() if chess.Move.from_uci(uci) in root_moves]
+        b = board.copy()
+        return [{"pv": [b.push_san(san) for san in sans.split()], "score": chess.engine.PovScore(score, chess.BLACK)}]
+
+    monkeypatch.setattr(brilliant_why.engine, "analyse", analyse)
+    fen = "r6r/3N1p1p/2k1p1p1/4Pn2/5P2/pQ5K/6PP/8 w - - 6 41"
+    out = client.post("/api/brilliant/why", json={"fen": fen, "move": "Qb6+"}).json()
+    assert out["comment"] == "Qb6+ leaves the knight on d7 to be taken, and it works whether they take it or not."
+    [taken] = out["if_taken"]
+    assert taken["comment"] == "If their king takes the knight, you win two rooks for a knight."
+    assert out["if_refused"]["comment"] == "If they leave the knight alone, you mate in 12."
+
+
 def test_an_underpromotion_says_what_a_queen_would_do(client, monkeypatch):
     fen = "8/2P5/8/8/3r4/8/2K5/k7 w - - 0 6"  # Saavedra again
 

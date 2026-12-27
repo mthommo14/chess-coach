@@ -2165,7 +2165,9 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
 - `line` starts with their move, from the `fen` of the answer, and goes on until the point is made.
   `says` and `attacks` mean what they do on a `ReviewMove`, said to the side that played the move.
 - When the move is not brilliant, `brilliant` is `null`, `comment` says which part of the rule it fails, `if_taken` is empty and `if_refused` is `null`.
-- It takes Stockfish a few seconds, so ask for it when the player opens the explanation.
+- Stockfish looks to depth 18, and to depth 26 before the answer says no, because some sacrifices look like a draw, or lost, until then.
+  It also looks to depth 26 at a reply that seems to leave the player much less than the move is worth.
+- It takes Stockfish a few seconds, and up to 8 for each deeper look, so ask for it when the player opens the explanation.
 - An illegal move or position, or one where the game is over, gets `400` with `bad_request`.
 
 ### GET /api/progress
