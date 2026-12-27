@@ -6,10 +6,56 @@
   color: var(--ink-3);
   font: var(--t-small);
 }
+.hello > .help a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* The address that the code went to. */
+.hello > .about b {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* The seconds in it count down. */
+.hello .again {
+  font-variant-numeric: tabular-nums;
+}
+/* The page is open in another app, whose browser forgets who has signed in. */
+.hello .opened-in {
+  max-width: 640px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: var(--r-box);
+  background: var(--sunk);
+  color: var(--ink-2);
+  font: var(--t-small);
+}
+.hello .opened-in .btn {
+  margin-top: 10px;
+  background: var(--raised);
+}
 .hello input[name='code']:not(:placeholder-shown) {
   letter-spacing: 0.24em;
 }
 .hello > .between {
   justify-content: space-between;
   margin-inline: -10px;
+}
+
+.app.first:not([data-hold='table']) > .sheet {
+  & .hello > .help {
+    margin-top: 12px;
+  }
+  & .hello > .between {
+    margin-top: 8px;
+  }
+  & .hello .opened-in {
+    margin-top: 12px;
+    padding: 12px 14px;
+  }
+}
+
+@media (hover: hover) {
+  .hello > .help a:hover {
+    color: var(--ink);
+  }
 }

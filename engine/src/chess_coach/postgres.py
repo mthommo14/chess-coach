@@ -1,14 +1,13 @@
 """The app state in Postgres, for the hosted copy: the same tables and the same SQL as state.sqlite.
 
 `state.connect()` hands out a `Connection` from here when CHESS_COACH_STATE=postgres, so nothing else in `state.py`
-knows which database it talks to. Two groups of tables exist only here, because only a hosted copy needs them: who
-is signed in (`signin.py`), and which conversation is being answered (`turns.py`), as each request may reach another
-copy of the program.
+knows which database it talks to. Some tables exist only here, because only a hosted copy needs them: the accounts
+and their codes (`accounts_store.py`, `codes.py`), the queue of work, and which conversation is being answered
+(`turns.py`), as each request may reach another copy of the program.
 
 - The tables live in a schema of their own, one for each player, which Supabase's public REST API does not serve. Row
   level security is on with no policy, and Supabase's public roles have no right to the schema.
-- What belongs to no player is in the usual player's schema alone: who is signed in, who was invited, and what the
-  coach has cost.
+- What belongs to no player is in the usual player's schema alone: the accounts, the queue, and what the coach has cost.
 - Connections go through Supabase's transaction pooler (port 6543), because its direct address is IPv6 only. The
   pooler gives each transaction any free connection, so nothing may be prepared or set for longer than that.
 """
@@ -16,6 +15,7 @@ copy of the program.
 import atexit
 import contextlib
 import functools
+import hashlib
 import os
 import re
 import threading
@@ -31,8 +31,10 @@ from chess_coach.config import player
 
 SCHEMA_NAME = "chess_coach"  # the usual player's; any other has their id after it
 PORT = 6543
-LOCK = 7_221_904_118  # any fixed number: the advisory lock behind every look-then-write step
+LOCK = 7_221_904_118  # any fixed number: the advisory lock of the usual player's schema (`lock_of`)
 MAX_CONNECTIONS = 4  # for each copy of the program
+MAKING = 2  # of them at most make tables for new players, so that whoever is here already finds one free
+ROW_BYTES = 200  # what a row takes besides its values: its header and its entries in the indexes, near enough
 WAIT_SECONDS = 15  # for a free connection
 UnavailableError = psycopg.OperationalError  # the database could not be reached, or no connection came free
 
@@ -73,11 +75,20 @@ def _value(value):
     return value.replace("\0", "") if isinstance(value, str) else value
 
 
+def lock_of(schema: str) -> int:
+    """The number of the advisory lock behind every look-then-write step in this schema. Each has its own, so that
+    nobody waits for another player. The usual one keeps the number it had when there was one lock for all, because the
+    version before that may still run beside this one."""
+    if schema == SCHEMA_NAME:
+        return LOCK
+    return int.from_bytes(hashlib.sha256(schema.encode()).digest()[:8], signed=True)
+
+
 class Connection:
     """The part of sqlite3.Connection that `state.py` uses, inside one transaction."""
 
-    def __init__(self, con: psycopg.Connection):
-        self._con = con
+    def __init__(self, con: psycopg.Connection, lock: int = LOCK):
+        self._con, self._lock = con, lock
 
     def execute(self, sql: str, params: Sequence = ()) -> psycopg.Cursor:
         return self._con.execute(_sql(sql), tuple(map(_value, params)))
@@ -87,8 +98,30 @@ class Connection:
             cur.executemany(_sql(sql), [tuple(map(_value, r)) for r in rows])
 
     def begin_exclusive(self) -> None:
-        """Until this transaction ends, no other one gets past the same call."""
-        self._con.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))
+        """Until this transaction ends, no other one in the same schema gets past the same call."""
+        self._con.execute("SELECT pg_advisory_xact_lock(%s)", (self._lock,))
+
+    def kept_bytes(self) -> int:
+        """How much the player keeps, near enough. It goes by the rows that are there and not by the size of the tables,
+        because a table does not shrink when something is deleted from it."""
+        global _kept
+        if _kept is None:
+            _kept = _count_bytes(self._con)
+        return self._con.execute(_kept).fetchone()[0]
+
+
+_kept: str | None = None  # the question behind `kept_bytes`, which is the same for every player
+
+
+def _count_bytes(con: psycopg.Connection) -> str:
+    """Column by column, because Postgres then tells how long a text is without reading it."""
+    found = con.execute(
+        "SELECT table_name, string_agg(format('coalesce(pg_column_size(%%I), 0)', column_name), ' + ') "
+        "FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ANY(%s) "
+        "GROUP BY table_name", (list(state.STATE_TABLES),),
+    ).fetchall()  # fmt: skip
+    each = [f"SELECT sum({ROW_BYTES} + {columns}) AS bytes FROM {table}" for table, columns in found]
+    return f"SELECT coalesce(sum(bytes), 0)::bigint FROM ({' UNION ALL '.join(each)}) AS tables"
 
 
 def settings() -> dict:
@@ -110,7 +143,9 @@ def settings() -> dict:
 
 _pool: ConnectionPool | None = None
 _ready: set[str] = set()  # the schemas whose tables are known to be there
-_opening = threading.Lock()
+_opening = threading.Lock()  # never held while the database is asked: every request needs it
+_making: dict[str, threading.Lock] = {}  # the schemas whose tables are being made, by whoever came first
+_makers = threading.BoundedSemaphore(MAKING)
 
 
 def schema() -> str:
@@ -137,46 +172,64 @@ def _connections() -> ConnectionPool:
 
 
 def _make_ready(name: str) -> None:
+    if name in _ready:
+        return
     pool = _connections()
     with _opening:
-        if name not in _ready:
-            with pool.connection() as con:
-                migrate(con, name)
+        mine = _making.setdefault(name, threading.Lock())
+    with mine:
+        if name in _ready:  # somebody else has done it meanwhile
+            return
+        with _makers, pool.connection() as con:
+            migrate(con, name)
+        with _opening:
             _ready.add(name)
+            _making.pop(name, None)
 
 
 def close() -> None:
-    global _pool
+    global _pool, _kept
     with _opening:
         if _pool is not None:
             _pool.close()
-        _pool = None
+        _pool = _kept = None
         _ready.clear()
 
 
 def migrate(con: psycopg.Connection, schema: str) -> None:
-    """Take the steps this schema has not had, each in one transaction. It is made if it is not there."""
+    """Take the steps this schema has not had, all in one transaction. It is made if it is not there.
+
+    One transaction and few questions, because a new player waits for it, and so does whoever needs their connection."""
     try:
-        had = {r[0] for r in con.execute(f"SELECT number FROM {schema}.migrations")}
+        had = _steps_had(con, schema)
     except psycopg.errors.UndefinedTable:
         had = set()
-    for step in migrations.MIGRATIONS:
-        if step.number in had:
-            continue
-        with con.transaction():
-            con.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))  # two copies may start together
-            # Not CREATE SCHEMA IF NOT EXISTS: this connection has just looked for the schema and may remember that
-            # there was none, also when another copy has made it while this one waited for the lock.
-            if not con.execute("SELECT 1 FROM pg_namespace WHERE nspname = %s", (schema,)).fetchone():
-                con.execute(f"CREATE SCHEMA {schema}")
-            con.execute(f"SET LOCAL search_path TO {schema}")
-            con.execute(from_sqlite(migrations.TABLE))
-            if con.execute("SELECT 1 FROM migrations WHERE number = %s", (step.number,)).fetchone():
-                continue  # another copy took it meanwhile
-            once = step.hosted_once if schema == SCHEMA_NAME else ""
-            con.execute(from_sqlite(step.everywhere + step.hosted + once))
-            con.execute(private(schema))
-            con.execute(_sql(migrations.DONE), (step.number, step.name, state.now_iso()))
+    if not _missing(had):
+        return
+    with con.transaction():
+        con.execute("SELECT pg_advisory_xact_lock(%s)", (lock_of(schema),))  # two copies may start together
+        # Not CREATE SCHEMA IF NOT EXISTS: this connection has just looked for the schema and may remember that
+        # there was none, also when another copy has made it while this one waited for the lock.
+        if not con.execute("SELECT 1 FROM pg_namespace WHERE nspname = %s", (schema,)).fetchone():
+            con.execute(f"CREATE SCHEMA {schema}")
+        con.execute(f"SET LOCAL search_path TO {schema}")
+        con.execute(from_sqlite(migrations.TABLE))
+        steps = _missing(_steps_had(con, schema))  # another copy may have taken some meanwhile
+        if not steps:
+            return
+        usual = schema == SCHEMA_NAME
+        sql = [step.everywhere + step.hosted + (step.hosted_once if usual else "") for step in steps]
+        con.execute(from_sqlite("".join(sql)) + private(schema))
+        with con.cursor() as cur:
+            cur.executemany(_sql(migrations.DONE), [(step.number, step.name, state.now_iso()) for step in steps])
+
+
+def _steps_had(con: psycopg.Connection, schema: str) -> set[int]:
+    return {row[0] for row in con.execute(f"SELECT number FROM {schema}.migrations")}
+
+
+def _missing(had: set[int]) -> list[migrations.Migration]:
+    return [step for step in migrations.MIGRATIONS if step.number not in had]
 
 
 def private(schema: str) -> str:
@@ -208,10 +261,11 @@ def connect() -> Iterator[Connection]:
 
 @contextlib.contextmanager
 def inside(schemas: str) -> Iterator[Connection]:
-    """One transaction: it is kept when the block ends, and undone when the block fails."""
+    """One transaction: it is kept when the block ends, and undone when the block fails. The first of the schemas is the
+    one whose lock it takes."""
     with _connections().connection() as con, con.transaction():
         con.execute(f"SET LOCAL search_path TO {schemas}")
-        yield Connection(con)
+        yield Connection(con, lock_of(schemas.split(",")[0]))
 
 
 # ---------- the state as the coach's SQL tool sees it ----------

@@ -7,6 +7,7 @@ import { loadProgress, type SetProgress } from '@/features/puzzle/setProgress';
 import { openSet } from '../../drive/actions';
 import { readOnce } from '../../resource';
 import type { Board } from '../../store/model';
+import { goneOn } from '../../store/standing';
 import { gameBoard, gameLoaded, pickPuzzle, setBoard, setLoaded } from '../../store/subjects';
 import { waitingBoard, type Start } from '../../store/waiting';
 import { newId, workspace } from '../../store/workspace';
@@ -64,7 +65,7 @@ export function openPuzzleOf(set: PuzzleSet, progress: SetProgress, index: numbe
   const lay = subject.kind === 'puzzles' ? (subject.session ?? subject.resume)?.index : undefined;
   workspace.change((board) => pickPuzzle(setLoaded(board, set, progress, Date.now()), index, Date.now()));
   // What the coach offered was about the puzzle that lay there. "Why does it work?" would give this one away.
-  if (lay !== undefined && lay !== index) workspace.changeThread((thread) => (thread.choices ? { ...thread, choices: null } : thread));
+  if (lay !== undefined && lay !== index) workspace.changeThread(goneOn);
 }
 
 /** A brilliant move that was played, in its game. */

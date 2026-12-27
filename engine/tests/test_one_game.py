@@ -204,7 +204,7 @@ def test_the_review_can_be_read_while_it_grows(client, no_later_steps, monkeypat
         read.append(client.get(f"/api/games/{game_id}").json())
 
     monkeypatch.setattr(jobs, "_show", spy)
-    monkeypatch.setattr(jobs, "_workers", lambda: 1)
+    monkeypatch.setattr(jobs, "workers", lambda: 1)
     game_id, job_id = job_of(client, OPERA, yours=False)
     jobs.run(job_id)
     *growing, whole = read
@@ -232,7 +232,7 @@ def test_a_move_can_be_tried_again_before_the_game_is_among_the_others(client, n
         tried.append((settled, client.post(f"/api/games/{game['game_id']}/try", json=body).status_code))
 
     monkeypatch.setattr(jobs, "_show", spy)
-    monkeypatch.setattr(jobs, "_workers", lambda: 1)
+    monkeypatch.setattr(jobs, "workers", lambda: 1)
     jobs.run(job_of(client, OPERA, yours=False)[1])
     assert all((status == 200) == (settled is None or settled >= 2) for settled, status in tried)
 
@@ -262,9 +262,9 @@ def test_a_game_that_somebody_waits_for_gets_its_share_of_a_busy_machine(data_di
     for name, flag in (("CREATE_NEW_PROCESS_GROUP", 1), ("BELOW_NORMAL_PRIORITY_CLASS", 2)):
         monkeypatch.setattr(jobs.subprocess, name, flag, raising=False)
     monkeypatch.setattr(jobs.subprocess, "Popen", lambda *_, **given: started.append(given) or SimpleNamespace(pid=1))
-    for kind, args in (("game", {"game_id": "1"}), ("refresh", {})):
+    for kind, args in (("game", {"game_id": "1"}), ("first", {}), ("refresh", {})):
         jobs._spawn(state.add_job(kind, args)[0]["id"])
-    assert [given["creationflags"] for given in started] == [1, 1 | 2]
+    assert [given["creationflags"] for given in started] == [1, 1, 1 | 2]
 
 
 def test_a_game_without_moves_says_so(client, no_later_steps, monkeypatch):
@@ -326,7 +326,7 @@ def test_a_game_that_was_looked_at_is_not_searched_again(client, no_later_steps,
 def test_who_played_it_can_be_said_while_it_is_looked_at(client, no_later_steps, monkeypatch):
     ended = []
     monkeypatch.setattr(jobs, "_alive", lambda *_: True)
-    monkeypatch.setattr(jobs, "_end", ended.append)
+    monkeypatch.setattr(jobs, "end", ended.append)
     game_id, first = job_of(client, CLUB, yours=False)
     state.update_job(first, pid=7, status="running")
     assert client.post("/api/jobs", json={"kind": "game", "game": game_id}).json()["id"] == first

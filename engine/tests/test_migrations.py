@@ -9,11 +9,16 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from chess_coach import config, migrations, state
+from chess_coach import accounts_store, config, migrations, state
 from chess_coach.migrations import Migration
 
 DATA = Path(__file__).parent / "data"
 NEXT = migrations.MIGRATIONS[-1].number + 1
+# Only the hosted copy has accounts, a queue and a count of Stockfish's time, once for everyone.
+ACCOUNTS = {
+    "accounts", "account_sessions", "account_players", "account_links", "sign_in_codes", "work", "shelves", "workers",
+    "engine_use",
+}  # fmt: skip
 
 
 @pytest.fixture(params=["sqlite", "postgres"])
@@ -85,11 +90,11 @@ def test_a_state_from_before_there_were_steps_is_taken_as_it_is(before):
     assert [r[0] for r in raw(before, "SELECT number FROM migrations ORDER BY number")] == [
         m.number for m in migrations.MIGRATIONS
     ]
-    invited = {"invites", "guest_sign_ins"} if before == "postgres" else set()  # only the hosted copy has guests
+    only_hosted = {"invites", "guest_sign_ins"} | ACCOUNTS if before == "postgres" else set()
     assert set(tables(before)) - set(was) == {
         "migrations", "chat_history", "model_spend_by", "player_settings", "walks", "plans", "turn_traces",
         "threads",
-    } | invited  # fmt: skip
+    } | only_hosted  # fmt: skip
     [made] = state.list_sets()
     assert (made["title"], made["count"], made["attempted"], made["solved_first_try"]) == ("100% forks?", 2, 2, 1)
     assert state.chat_messages("s1")[0]["content"] == "What about 50%?"
@@ -202,7 +207,7 @@ def test_a_schema_that_another_copy_makes_meanwhile_is_taken_as_it_is(shared):
         shared.migrate(late, shared.SCHEMA_NAME)
         starts = threading.Thread(target=start, args=(late,))
         with first.transaction():
-            first.execute("SELECT pg_advisory_xact_lock(%s)", (shared.LOCK,))
+            first.execute("SELECT pg_advisory_xact_lock(%s)", (shared.lock_of(name),))
             starts.start()  # it looks for the schema, finds none, and waits for the lock
             waits = "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
             until = time.monotonic() + 10
@@ -226,7 +231,7 @@ def test_each_player_can_have_a_schema_and_only_the_usual_one_knows_who_is_signe
             "SELECT bool_and(relrowsecurity) FROM pg_class c JOIN pg_namespace n ON n.oid = relnamespace "
             "WHERE nspname = 'chess_coach_friend' AND relkind = 'r'"
         ).fetchone()[0]
-    assert usual - friend == {"sign_ins", "sign_in_tries", "invites", "guest_sign_ins"} and friend < usual
+    assert usual - friend == {"sign_ins", "sign_in_tries", "invites", "guest_sign_ins"} | ACCOUNTS and friend < usual
     assert "chat_turns" in friend and closed
 
 
@@ -240,3 +245,63 @@ def test_a_step_that_is_not_whole_is_not_taken():
 
 def test_the_steps_are_numbered_in_order():
     assert [m.number for m in migrations.MIGRATIONS] == list(range(1, len(migrations.MIGRATIONS) + 1))
+
+
+@pytest.fixture(params=["sqlite", "postgres"])
+def hosted_tables(request, data_dir):
+    """The tables of the hosted copy, in SQLite too, so that this runs where there is no Postgres."""
+    if request.param == "postgres":
+        request.getfixturevalue("shared")
+        return
+    with state.common() as con:
+        for step in migrations.MIGRATIONS:
+            for sql in migrations.statements(step.hosted_once):
+                con.execute(sql)
+
+
+def _account(account_id: str, email: str, deleted_at: float | None = None) -> None:
+    with state.common() as con:
+        con.execute(
+            "INSERT INTO accounts (id, email, created_at, signed_in_at, seen_at, deleted_at) VALUES (?, ?, 1, 1, 1, ?)",
+            (account_id, email, deleted_at),
+        )
+        con.execute(
+            "INSERT INTO account_players (id, account_id, site, username, name, since, time_zone, time_class, "
+            "created_at) "
+            "VALUES (?, ?, 'lichess', 'example_player', 'Alex', '2026-10-01', 'Europe/Amsterdam', 'blitz', 1)",
+            (f"p{account_id}", account_id),
+        )
+
+
+def test_an_account_has_its_own_player_and_no_other(hosted_tables):
+    _account("a1", "alex@example.com")
+    _account("a2", "sam@example.com")
+    _account("a3", "gone@example.com", deleted_at=2.0)
+    [alex] = accounts_store.players_of("a1")
+    assert (alex.id, alex.username, alex.site, alex.since) == ("pa1", "example_player", "lichess", "2026-10-01")
+    assert (alex.coaching.time_zone.key, alex.coaching.time_class) == ("Europe/Amsterdam", "blitz")
+    assert alex.added_here and alex.data == config.shared_dir() / "players" / "pa1"
+    assert accounts_store.player("pa2").id == "pa2" and accounts_store.account_of("pa2") == "a2"
+    assert accounts_store.player("main") is None and accounts_store.account_of("main") is None
+    assert accounts_store.players_of("a3") == [] and accounts_store.player("pa3") is None  # being deleted
+
+
+def test_the_queue_holds_a_part_once_and_runs_one_part_of_a_player_at_a_time(hosted_tables):
+    add = (
+        "INSERT INTO work (id, player_id, kind, args_json, priority, status, step, not_before, created_at, updated_at) "
+        "VALUES (?, ?, ?, '{}', 1, ?, 'Waiting', 1, 1, 1)"
+    )
+    broken = (sqlite3.IntegrityError, psycopg.errors.UniqueViolation)
+
+    def put(*row: str) -> None:
+        with state.common() as con:
+            con.execute(add, row)
+
+    put("w1", "pa1", "first", "running")
+    with pytest.raises(broken):
+        put("w2", "pa1", "first", "queued")  # it is there already
+    with pytest.raises(broken):
+        put("w3", "pa1", "refresh", "running")  # something of theirs is running
+    put("w4", "pa1", "refresh", "queued")
+    put("w5", "pa2", "first", "running")
+    put("w6", "pa1", "first", "done")

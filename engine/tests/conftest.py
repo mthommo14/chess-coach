@@ -191,6 +191,47 @@ def supabase(monkeypatch):
 
 
 @pytest.fixture
+def site(shared, built, supabase, resend, monkeypatch):
+    """The hosted copy, open to everyone, with the owner's games published and nobody signed in. It is one browser, and
+    `tests.hosted.Browser(site.app)` is another."""
+    from chess_coach import published, server
+    from tests import hosted
+
+    openings.openings_dir().mkdir()
+    for part in openings.PARTS:
+        (openings.openings_dir() / f"{part}.tsv").write_text("eco\tname\tpgn\nC25\tVienna Game\t1. e4 e5 2. Nc3\n")
+    openings.import_book()
+    published.publish()
+    for name, value in {
+        "CHESS_COACH_HOSTED": "1", "ALLOWED_EMAIL": f" {hosted.OWNER.title()} ", "CHESS_COACH_SIGN_UP": "open",
+        "SUPABASE_DB_HOST": "db", "SUPABASE_DB_PASSWORD": "test", "CHESS_COACH_PROVIDER": "openrouter",
+        "OPENROUTER_API_KEY": "test",
+    }.items():  # fmt: skip
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("CHESS_COACH_MAIL_FROM", raising=False)
+    monkeypatch.delenv("CHESS_COACH_MAIL_REPLY_TO", raising=False)
+    with hosted.Browser(server.create_app(probe=False)) as client:
+        yield client
+
+
+@pytest.fixture
+def accounts_here(data_dir, supabase, resend, monkeypatch):
+    """The tables of the hosted copy in SQLite, so that what needs no more runs where there is no Postgres."""
+    from chess_coach import migrations, state
+    from tests import hosted
+
+    monkeypatch.setenv("ALLOWED_EMAIL", hosted.OWNER)
+    monkeypatch.setenv("CHESS_COACH_SIGN_UP", "open")
+    monkeypatch.delenv("CHESS_COACH_MAIL_FROM", raising=False)
+    monkeypatch.delenv("CHESS_COACH_MAIL_REPLY_TO", raising=False)
+    with state.common() as con:
+        for step in migrations.MIGRATIONS:
+            for sql in migrations.statements(step.hosted_once):
+                con.execute(sql)
+    return resend
+
+
+@pytest.fixture
 def resend(monkeypatch):
     """A stand-in Resend, which sends no email."""
     from chess_coach import mail

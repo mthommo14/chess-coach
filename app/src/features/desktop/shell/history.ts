@@ -145,6 +145,15 @@ if (typeof window !== 'undefined' && window.history) {
   window.addEventListener('popstate', onPopState);
 }
 
+/**
+ * Somebody is here for the first time, and at no place yet: neither at the one that a link names, nor where whoever was here
+ * before them had got to. The app that takes the place of the first visit begins with what they did in it.
+ */
+export function beginHere() {
+  here = { ...here, spot: null, before: null };
+  window.history.replaceState({ place: here }, '', '/');
+}
+
 /** The app is on show: goes where the address leads, and from then on the history follows. Gives back what ends it. */
 export function follow(): () => void {
   const wanted = here.spot ?? readAddress(window.location.pathname);

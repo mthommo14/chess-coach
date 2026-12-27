@@ -15,6 +15,7 @@ import { Paste } from '../shell/Paste';
 import { useViewport } from '../shell/viewport';
 import { shownFen } from '../store/line';
 import { START_FEN } from '../store/model';
+import { besideStanding, standing } from '../store/standing';
 import { activeThread, boardOf } from '../store/threads';
 import { choicesHere, choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
@@ -51,7 +52,9 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   const byItself = lossOffers(known.lost, thread.chat.items, phone) ?? offersOf(board, known, thread);
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
   const choices = library === null && talk ? choicesNow(thread) : null;
-  const asked = choices && withWhy(withLesson(choices, thread.chat.items)!, board, known.miss);
+  const said = choices && withWhy(withLesson(choices, thread.chat.items)!, board, known.miss);
+  // What is offered about somebody's games leaves room for what there is to say of the board.
+  const asked: Offers | null = said && status === 'idle' && standing(said) === said ? besideStanding(said, byItself) : said;
   // The game stands still until it runs, so this waits for nothing.
   const starts = startOffers(board, useIsDown() && phone && talk);
   const offered: Offers | null = library !== null ? null : (warningOffers(board) ?? starts ?? asked ?? (talk && status === 'idle' && choicesHere(thread) === null ? byItself : null));

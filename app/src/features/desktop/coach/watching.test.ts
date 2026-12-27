@@ -45,6 +45,15 @@ test('whether a clue is wanted is not asked once there was one in the puzzle, or
   expect(sayable(clue as never, sessionOf(act(missed, { type: 'hint' }))!.puzzle)).toBe(clue);
 });
 
+test('nobody is asked whether they want a clue while another question of the app is open', () => {
+  const fresh = sessionOf(act(at(0), { type: 'lead_in_played', now: 0 }))!.puzzle;
+  const option = { label: 'Yes, show me', message: 'Yes, show me.', detail: null, start: null, begins: { kind: 'game', id: 'g1', ply: 68 } } as const;
+  expect(sayable(ASKS as never, fresh, { prompt: null, options: [option] })).toBeNull();
+  expect(sayable(ASKS as never, fresh, asChoices(ASKS.choices as never, 'b'))).toBe(ASKS);
+  const clue = { ...ASKS, reason: 'second_miss' };
+  expect(sayable(clue as never, fresh, { prompt: null, options: [option] })).toBe(clue);
+});
+
 test('the question whether a clue is wanted goes with the next move, with its buttons', () => {
   const fresh = act(at(0), { type: 'lead_in_played', now: 0 });
   const thread = makeThread('t', 'teal', [fresh], { chat: { ...INITIAL_CHAT_STATE, items: [] } });

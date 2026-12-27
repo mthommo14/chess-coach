@@ -1,7 +1,7 @@
-"""Calls to the Supabase project a hosted copy uses: its sign-in service and its file storage.
+"""Calls to the file storage of the Supabase project a hosted copy uses.
 
 The secret key stays on the server. It goes in the `apikey` header, which is where Supabase's `sb_secret_` keys belong.
-Storage: https://supabase.com/docs/reference/self-hosting-storage, sign-in: https://supabase.com/docs/reference/auth
+https://supabase.com/docs/reference/self-hosting-storage
 """
 
 import os
@@ -63,7 +63,7 @@ def upload(name: str, body: bytes, kind: str, *, cache_seconds: int) -> None:
 
 
 def names(folder: str) -> list[str]:
-    """The names in one folder of the bucket, without the folder."""
+    """The names in one folder of the bucket, without the folder. Without a folder, the folders at the top."""
     reply = client().post(f"/storage/v1/object/list/{bucket()}", json={"prefix": folder, "limit": 1000})
     return [o["name"] for o in _checked(reply, "list the bucket").json()]
 

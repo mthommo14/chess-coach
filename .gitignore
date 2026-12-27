@@ -17,6 +17,7 @@ web-build/
 
 # Data is regenerable or downloaded, never committed.
 engine/data/
+engine/data-site/
 
 # Local secrets and machine-specific settings (.local holds the access token start.ps1 creates)
 .local/

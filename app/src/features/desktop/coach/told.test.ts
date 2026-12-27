@@ -13,7 +13,7 @@ import { whereOf } from './messages';
 import { readMoves } from './moves';
 import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
 
-const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, path: null, gone: false, lost: null };
+const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, noMiss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, path: null, gone: false, lost: null };
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 4 };
 const board = (subject: Subject, set = {}) => newBoard('b', subject, { line: LINE, ...set });
 const words = (rows: readonly { readonly parts: readonly unknown[] }[]) => rows.map(({ parts }) => parts.join('|'));
@@ -140,6 +140,14 @@ describe('puzzles', () => {
     expect(standsOf(tried, { ...NOTHING, miss })).toMatchObject({ parts: ['1.d4 lets them win a pawn.'], tried: { puzzle: 'a', count: 1 } });
     expect(standsOf(tried, NOTHING)).toBeNull();
     expect(standsOf(tried, { ...NOTHING, miss: { ...miss, uci: 'a2a3' } })).toBeNull();
+  });
+
+  test('why nobody can say it now stands in the place of the reason, and only under a try', () => {
+    const noMiss = 'Stockfish has thought as long as it can today for you. It is back tomorrow at 8:00 am.';
+    const solving = actOnPuzzle(at(0, {}), { type: 'lead_in_played', now: 0 });
+    expect(standsOf(solving, { ...NOTHING, noMiss })).toBeNull();
+    expect(standsOf(actOnPuzzle(solving, { type: 'move', uci: 'd2d4', now: 1 }), { ...NOTHING, noMiss })!.parts).toEqual([noMiss]);
+    expect(standsOf(other(24), { ...NOTHING, noMiss })!.parts).toEqual([`That takes you from 80% to 24%. ${noMiss}`]);
   });
 
   /** 1.d4 in place of 1.e4, and what Stockfish in the browser says of it. */

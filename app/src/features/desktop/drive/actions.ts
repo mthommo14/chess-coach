@@ -4,6 +4,7 @@ import { Chess } from 'chess.js';
 
 import { api } from '@/api/client';
 import { serverNow } from '@/api/server';
+import { isHosted } from '@/api/site';
 import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, Heard, Lesson, LessonLine, LineMove, Move, Picture, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
 import { submitDrill } from '@/features/puzzle/attemptQueue';
 import { samePlace } from '@/features/puzzle/session';
@@ -33,6 +34,7 @@ import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
 import { clockOff, gameFrom, hasMoved, isAgainst, hinted, isGame, isPlaying, isTwo, leadOf, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
 import { isBeforeQuestion } from '../store/soFar';
+import { leftAfter } from '../store/standing';
 import { actOnPuzzle, aiBoard, aiTitle, answerWhole, backToGame, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playOn, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
 import { phaseOf, walkBoard, walkToCome } from '../store/walk';
@@ -285,6 +287,8 @@ export function teach(source: LessonSource, title: string, how: WalkHow, about: 
 // ---------- the library ----------
 
 export const visit = (view: LibraryView, at: string | null = null) => update((space) => threads.openLibrary(space, view, at));
+/** To where the player says what they are called on Chess.com or Lichess. */
+export const toAccount = () => visit('you', isHosted() ? 'account' : 'change');
 export const leaveLibrary = () => update(threads.closeLibrary);
 export const lookAt = (boards: readonly Board[], active?: string) => update((space) => threads.lookAt(space, boards, active));
 export const lookAway = () => update(threads.lookAway);
@@ -675,7 +679,7 @@ export async function takeSide(color: Color) {
 // ---------- the talk ----------
 
 /** Asks about the board on show. From a page of the library that starts a thread. False while the coach is answering. */
-export function ask(words: string): boolean {
+export function ask(words: string, pressed = false): boolean {
   if (!words.trim()) return false;
   const space = workspace.get();
   if (space.library === 'ai' && pairUp(words)) return true;
@@ -690,7 +694,7 @@ export function ask(words: string): boolean {
   }
   const line = !fen && threads.isBlank(workspace.onShow()) ? lineIn(words) : null;
   if (line) addToThread(positionBoard(newId(), line.start, { line: { ...lineFrom(line.start, line.moves, 'engine'), cursor: line.moves.length } }));
-  return askIn(workspace.get().active, words);
+  return askIn(workspace.get().active, words, pressed);
 }
 
 /** What is typed at this place. Whoever begins to write has stopped the coach. */
@@ -705,9 +709,9 @@ export const askNext = () => askLater(workspace.active().id);
 /** An answer that was pressed. Some of them the app starts by itself. */
 export function choose(choice: Choice) {
   const { start, begins } = choice;
-  if (!start && !begins) return void ask(choice.message);
+  if (!start && !begins) return void ask(choice.message, true);
   const { id, choices } = workspace.active();
-  tell(id, [mine(choice.message)], { choices: null });
+  tell(id, [mine(choice.message)], { choices: leftAfter(choices, choice) });
   void beginIn(id, choice, choices);
 }
 

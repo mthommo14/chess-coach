@@ -9,7 +9,7 @@ from functools import lru_cache
 
 import chess.pgn
 
-from chess_coach import brilliant_games, classify, commentary, config, db, jobs, openings, queries, quick, state
+from chess_coach import brilliant_games, classify, commentary, config, db, jobs, openings, queries, quick
 from chess_coach.config import STUDY, coach_db
 from chess_coach.lazy import pl
 from chess_coach.stockfish import whole
@@ -294,7 +294,7 @@ def review(game_id: str) -> dict:
     the game it is as far as that has come.
 
     The caller gets the kept object, so it must not change it."""
-    if found := _going(game_id):
+    if found := jobs.found_so_far(game_id):
         return _so_far(found["quick_review"], found.get("settled"))
     # Two players can have the same game, each from their own side, so the file is part of what is kept.
     return _review(game_id, str(coach_db()), coach_db().stat().st_mtime_ns if coach_db().exists() else 0)
@@ -315,14 +315,6 @@ def _review(game_id: str, _file: str, _built: int) -> dict:
     return build(game, [m | brilliants.get(m["ply"], {}) for m in moves], labels, game)
 
 
-def _going(game_id: str) -> dict | None:
-    """What a job has found about this game that is not in the database yet (`jobs`)."""
-    for job in state.list_jobs(active_only=True):
-        if job["kind"] == "game" and job["args"]["game_id"] == game_id and "quick_review" in (job["result"] or {}):
-            return job["result"]
-    return None
-
-
 def _so_far(found: dict, settled: int | None) -> dict:
     """As much of a review as will stay: the first moves, up to the first that is still in doubt, and nothing yet about
     the game as a whole. `settled` is how many moves that are, or None for all of them."""
@@ -338,7 +330,7 @@ def _so_far(found: dict, settled: int | None) -> dict:
 
 def rows_around(game_id: str, ply: int) -> list[dict]:
     """The analysis of a move with that of the ones before and after it. Empty when there is none."""
-    if (found := _going(game_id)) and ply <= found.get("settled", ply):
+    if (found := jobs.found_so_far(game_id)) and ply <= found.get("settled", ply):
         return [r for r in found["rows"] if ply - 1 <= r["ply"] <= ply + 1]
     find_game(game_id)
     with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:

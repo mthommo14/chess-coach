@@ -1,6 +1,6 @@
 // Data for the desktop screens: fetched once, shared by every screen, and kept on show while a fresh copy loads. What
 // answers.ts has from the last visit stands there at once, and a fresh copy is asked for behind it.
-import { useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import { ApiError } from '@/api/client';
 import { onServerBack, serverNow } from '@/api/server';
@@ -12,6 +12,8 @@ export interface Resource<T> {
   readonly error: string | null;
   /** The thing asked for does not exist, so trying again cannot help. */
   readonly missing: boolean;
+  /** The server does not do this now, and `error` says until when. */
+  readonly later?: boolean;
   readonly loading: boolean;
   /** From the last visit, and nothing has happened here since that changes it. A fresh copy is on its way. */
   readonly kept?: boolean;
@@ -58,7 +60,7 @@ function fetchEntry(key: string, entry: Entry, ahead = false) {
       // Whoever comes next asks again, unless there is nothing to ask for.
       entry.stale = !missing;
       if (ahead && entry.listeners.size === 0) return;
-      publish(entry, { ...entry.value, error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.', missing, loading: false, kept: undefined });
+      publish(entry, { ...entry.value, error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.', missing, later: (error instanceof ApiError && error.retryAt !== null) || undefined, loading: false, kept: undefined });
     },
   );
 }
@@ -154,8 +156,10 @@ export function readOnce<T>(key: string, load: () => Promise<T>): Promise<T> {
 
 /** The data behind `key`, loading it when it is missing or out of date. A null key loads nothing. */
 export function useResource<T>(key: string | null, load: () => Promise<T>): Resource<T> {
-  const value = useSyncExternalStore(
-    (listener) => {
+  // One subscription for as long as the key is the same. With another at every drawing nobody would be listening for a
+  // moment, and what was made out of date in that moment would not be read again.
+  const subscribe = useCallback(
+    (listener: () => void) => {
       if (key === null) return () => undefined;
       const entry = ensure(key, load);
       entry.listeners.add(listener);
@@ -163,13 +167,18 @@ export function useResource<T>(key: string | null, load: () => Promise<T>): Reso
         entry.listeners.delete(listener);
       };
     },
+    // The key names everything `load` depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key],
+  );
+  const value = useSyncExternalStore(
+    subscribe,
     // What the last visit left is there from the first drawing on.
     () => (key === null ? NOTHING : ensure(key, load).value),
     () => (key === null ? NOTHING : EMPTY),
   );
   useEffect(() => {
     if (key !== null) read(key, load);
-    // The key names everything `load` depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return value as Resource<T>;

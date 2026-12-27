@@ -5,6 +5,7 @@ import { samePlace } from '@/features/puzzle/session';
 
 import { endFen, extend, lineFrom } from './line';
 import { newBoard, type Board, type Choices, type Thread, type WalkSubject } from './model';
+import { standing } from './standing';
 import { pairOf } from './threads';
 
 /**
@@ -225,7 +226,7 @@ export function walkOf(thread: Pick<Thread, 'boards' | 'active'>): Board | null 
 export function choicesHere(thread: Thread): Choices | null {
   const { choices, active } = thread;
   const seen = pairOf(thread) ?? [active];
-  return choices?.at !== undefined && !seen.includes(choices.at) ? null : choices;
+  return choices?.at !== undefined && !seen.includes(choices.at) ? standing(choices) : choices;
 }
 
 /** The conversation, without what the coach has asked unbidden about a puzzle that is not here: it waits with its answers. */

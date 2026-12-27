@@ -1,6 +1,13 @@
 // A mock of the Chess Coach backend (docs/api.md) for building and testing the app.
 //
-//   node dev/mock-api.mjs [--port 8010]
+//   node dev/mock-api.mjs [--port 8010] [--hosted | --empty] [--pace 1] [--web FOLDER] [--behind URL]
+//
+// --hosted   is the hosted copy: signing in with a code, an account, and the fetching of its games (mock-accounts.mjs,
+//            which says what to type for each thing that can go wrong).
+// --empty    is a computer of one's own on which nobody has been set up yet, with the same.
+// --pace     is how fast games are fetched and looked at there. 0.1 is ten times as fast as it really goes.
+// --web      serves a build of the app at the same address, marked as hosted like the real one.
+// --behind   sends everything that is not answered here on to a real engine, such as one of the verify skill with --empty.
 //
 // Listens on 127.0.0.1:8010 by default (MOCK_API_PORT or --port to change it). Requires
 // `Authorization: Bearer <token>` on every /api route except /api/health when
@@ -21,9 +28,11 @@
 import { Buffer } from 'node:buffer';
 import { Chess } from 'chess.js';
 import { readFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { dirname, join } from 'node:path';
+import { createServer, request } from 'node:http';
+import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { createAccounts } from './mock-accounts.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PUZZLES = JSON.parse(readFileSync(join(here, 'fixtures', 'puzzles.json'), 'utf8'));
@@ -38,6 +47,12 @@ const PORT = Number(argValue('--port') ?? process.env.MOCK_API_PORT ?? 8010);
 const HOST = '127.0.0.1';
 const TOKEN = process.env.CHESS_COACH_TOKEN || null;
 const PING_MS = 2000;
+const HOSTED = process.argv.includes('--hosted');
+const WEB = argValue('--web') ?? null;
+const BEHIND = argValue('--behind') ?? null;
+/** Every answer says that it is from here. One that does not is from something in between, and the server is away. */
+const BUILD = { 'x-chess-build': 'mock' };
+const accounts = HOSTED || process.argv.includes('--empty') ? createAccounts({ hosted: HOSTED, pace: Number(argValue('--pace') ?? 1) }) : null;
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -161,7 +176,7 @@ function summary(set) {
 
 function sendJson(res, status, body) {
   const text = JSON.stringify(body);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(text) });
+  res.writeHead(status, { ...BUILD, 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(text) });
   res.end(text);
 }
 
@@ -169,12 +184,17 @@ function sendError(res, status, code, message) {
   sendJson(res, status, { error: { code, message } });
 }
 
-async function readJson(req) {
+async function readBody(req) {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
-  const text = Buffer.concat(chunks).toString('utf8');
-  if (!text) return {};
-  return JSON.parse(text);
+  return Buffer.concat(chunks);
+}
+
+async function readJson(req) {
+  // It has been read already where somebody signs in.
+  if (req.body) return req.body;
+  const text = (await readBody(req)).toString('utf8');
+  return text ? JSON.parse(text) : {};
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -387,6 +407,7 @@ async function runChat(req, res, body) {
   sessions.set(sessionId, session);
 
   res.writeHead(200, {
+    ...BUILD,
     'content-type': 'text/event-stream; charset=utf-8',
     'cache-control': 'no-cache',
     connection: 'keep-alive',
@@ -467,6 +488,66 @@ async function runChat(req, res, body) {
 }
 
 // ---------------------------------------------------------------------------
+// The app itself, and the engine behind
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg' };
+
+function sendFile(res, path) {
+  const inside = normalize(decodeURIComponent(path)).replace(/^[\\/]+/, '');
+  let file = inside && !inside.startsWith('..') ? join(WEB, inside) : join(WEB, 'index.html');
+  let body;
+  try {
+    body = readFileSync(file);
+  } catch {
+    file = join(WEB, 'index.html');
+    body = readFileSync(file);
+  }
+  // As scripts/deploy.sh marks the page of the hosted copy.
+  if (HOSTED && file.endsWith('index.html')) body = Buffer.from(body.toString('utf8').replace('<html ', '<html data-hosted="yes" '));
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-length': body.length, 'cache-control': 'no-store' });
+  res.end(body);
+}
+
+/** Who a player of the mock is at the engine behind, where they have no account and their games are not. */
+const behind = new Map();
+
+async function whoBehind({ id, name, level, time_zone }) {
+  if (!behind.has(id)) {
+    const known = fetch(`${BEHIND}/api/players`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ site: null, username: null, name, level: level.name, time_zone }) });
+    behind.set(id, known.then((answer) => answer.json()).then((player) => {
+      if (player.error) throw new Error(`The engine behind took nobody new: ${player.error.message}`);
+      return player.id;
+    }));
+  }
+  return behind.get(id);
+}
+
+async function sendOn(req, res, body, player) {
+  const headers = { ...req.headers, host: new URL(BEHIND).host };
+  delete headers.cookie;
+  delete headers.origin;
+  delete headers['x-chess-player'];
+  if (player) headers['x-chess-player'] = await whoBehind(player);
+  await new Promise((resolve) => {
+    const on = request(`${BEHIND}${req.url}`, { method: req.method, headers }, (answer) => {
+      res.writeHead(answer.statusCode ?? 502, { ...answer.headers, ...BUILD });
+      answer.pipe(res);
+      answer.on('end', resolve);
+      answer.on('error', resolve);
+    });
+    on.on('error', () => {
+      if (!res.headersSent) sendError(res, 502, 'unavailable', 'The engine behind does not answer.');
+      resolve();
+    });
+    res.on('close', () => {
+      on.destroy();
+      resolve();
+    });
+    on.end(body);
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Routes
 
 const server = createServer(async (req, res) => {
@@ -476,6 +557,44 @@ const server = createServer(async (req, res) => {
   res.on('finish', () => console.log(`${req.method} ${path} ${res.statusCode} ${Date.now() - started}ms`));
 
   try {
+    if (WEB && !path.startsWith('/api/') && path !== '/mock') {
+      sendFile(res, path);
+      return;
+    }
+    if (accounts) {
+      const raw = await readBody(req);
+      let body = {};
+      if (raw.length > 0 && !(BEHIND && path.startsWith('/api/speech'))) {
+        try {
+          body = JSON.parse(raw.toString('utf8'));
+        } catch {
+          sendError(res, 400, 'bad_request', 'The request body is not valid JSON.');
+          return;
+        }
+      }
+      const answer = accounts.answer(req, path, url.searchParams, body);
+      if (answer.status !== null) {
+        if (answer.cookie) res.setHeader('set-cookie', answer.cookie);
+        sendJson(res, answer.status, answer.body);
+        return;
+      }
+      if (!accounts.lets(req)) {
+        sendError(res, 401, 'unauthorized', 'Sign in first.');
+        return;
+      }
+      if (req.method === 'POST' && path === '/api/training-sets') {
+        const ids = PUZZLES.slice(0, Math.min(body.count ?? 5, PUZZLES.length)).map(({ id }) => id);
+        sendJson(res, 200, summary(sets.get(addSet({ title: body.title ?? 'Five to begin with', rationale: 'Five that fit how much you have played.', ids }))));
+        return;
+      }
+      const own = path.match(/^\/api\/puzzle-sets\/([^/]+)$/);
+      if (BEHIND && !(own && sets.has(decodeURIComponent(own[1]))) && !(path === '/api/attempts' && sets.has(body.set_id))) {
+        await sendOn(req, res, raw, accounts.who(req));
+        return;
+      }
+      req.body = body;
+    }
+
     if (req.method === 'GET' && path === '/api/health') {
       sendJson(res, 200, {
         ok: true,
@@ -484,7 +603,8 @@ const server = createServer(async (req, res) => {
         hosted: false,
         signed_in: true,
         session_ends: null,
-        players: [{ id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Australia/Perth', time_class: 'rapid', added_here: false }],
+        account: null,
+        players: [{ id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Australia/Perth', time_class: 'rapid', since: null, added_here: false }],
         counts: null,
       });
       return;

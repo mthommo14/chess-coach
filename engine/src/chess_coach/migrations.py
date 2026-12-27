@@ -1,6 +1,7 @@
-"""The tables of the app state, as numbered steps. A database takes the ones it has not had, in order, each in one
-transaction, and writes them down in its table `migrations`. `state.py` does that for state.sqlite when it opens the
-file, and `postgres.py` for a schema in Postgres, where each player can have one.
+"""The tables of the app state, as numbered steps. A database takes the ones it has not had, in order, and writes them
+down in its table `migrations`. A step is taken whole or not at all. `state.py` does that for state.sqlite when it opens
+the file, each step in a transaction of its own, and `postgres.py` for a schema in Postgres, where each player can have
+one, with all that are missing in one transaction.
 
 To change the tables, add a step. Never edit one that has gone out: the databases that had it will not have it again.
 
@@ -349,6 +350,118 @@ CREATE TABLE threads (
         # Its `result` is 'skipped', so that a program from before this step passes over it as neither right nor wrong.
         """
 ALTER TABLE attempts ADD COLUMN good INTEGER NOT NULL DEFAULT 0;  -- 1 when a good move that is not the answer ended it
+""",
+    ),
+    # `sign_ins`, `invites` and `guest_sign_ins` stay for the version before this one, and nothing reads them any more.
+    Migration(
+        15,
+        "an account for everyone",
+        "",
+        hosted_once="""
+CREATE TABLE accounts (
+    id             TEXT PRIMARY KEY,
+    email          TEXT NOT NULL UNIQUE,  -- in small letters, and proven with a code
+    created_at     REAL NOT NULL,
+    signed_in_at   REAL NOT NULL,         -- the last time a code was entered
+    seen_at        REAL NOT NULL,         -- the last visit, give or take an hour
+    link_asked_at  REAL,                  -- when they answered whether to link an account on Chess.com or Lichess
+    stopped_at     REAL,                  -- the owner has shut it out
+    deleted_at     REAL                   -- being deleted: nobody gets in, and what is left of it goes
+);
+CREATE TABLE account_sessions (
+    token_hash  TEXT PRIMARY KEY,         -- SHA-256 of the cookie, so the table alone lets no one in
+    account_id  TEXT NOT NULL REFERENCES accounts(id),
+    created_at  REAL NOT NULL,
+    expires_at  REAL NOT NULL             -- 30 days after the code
+);
+CREATE INDEX account_sessions_account ON account_sessions(account_id);
+CREATE TABLE account_players (
+    id          TEXT PRIMARY KEY,         -- names their schema and their folder, and is never used twice
+    account_id  TEXT NOT NULL REFERENCES accounts(id),
+    site        TEXT,                     -- chess.com or lichess, or null without an account there
+    username    TEXT NOT NULL,            -- in small letters, or empty
+    name        TEXT,
+    since       TEXT,                     -- the day their games are brought in from, YYYY-MM-DD in their time zone
+    time_zone   TEXT NOT NULL,
+    time_class  TEXT NOT NULL,
+    created_at  REAL NOT NULL,
+    unlinked_at REAL                      -- their account there was unlinked, and its files still have to go
+);
+CREATE INDEX account_players_account ON account_players(account_id);
+CREATE TABLE account_links (              -- every time a name on Chess.com or Lichess was linked, for the limit on it
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id  TEXT NOT NULL REFERENCES accounts(id),
+    linked_at   REAL NOT NULL
+);
+CREATE INDEX account_links_account ON account_links(account_id, linked_at);
+CREATE TABLE sign_in_codes (              -- one for each browser that asked for one
+    ask_hash    TEXT PRIMARY KEY,         -- SHA-256 of what that browser was given
+    email       TEXT NOT NULL,
+    code_hash   TEXT NOT NULL,            -- HMAC with a key that is not in the database
+    created_at  REAL NOT NULL,
+    expires_at  REAL NOT NULL,            -- 15 minutes later
+    tries       INTEGER NOT NULL DEFAULT 0,
+    used_at     REAL
+);
+CREATE INDEX sign_in_codes_email ON sign_in_codes(email, created_at);
+""",
+    ),
+    Migration(
+        16,
+        "work for the computer that analyses games",
+        "",
+        hosted_once="""
+CREATE TABLE work (                       -- one row for a job, from its first part to its last
+    id           TEXT PRIMARY KEY,
+    player_id    TEXT NOT NULL,           -- one of account_players, or for a `remove` one who was there
+    kind         TEXT NOT NULL,           -- first | refresh | game | remove
+    part         INTEGER NOT NULL DEFAULT 0,  -- of a `first` or a `refresh`: the part that is next
+    args_json    TEXT NOT NULL,
+    priority     INTEGER NOT NULL,        -- the smallest goes first
+    status       TEXT NOT NULL CHECK (status IN ('queued', 'running', 'done', 'failed')),
+    step         TEXT NOT NULL,           -- one plain line on what it is doing
+    done         INTEGER NOT NULL DEFAULT 0,
+    total        INTEGER NOT NULL DEFAULT 0,
+    result_json  TEXT,
+    error        TEXT,
+    attempts     INTEGER NOT NULL DEFAULT 0,  -- at this part
+    not_before   REAL NOT NULL,           -- a part that failed waits a while
+    worker       TEXT,
+    token        TEXT,                    -- of the try that is going on: an older one may not write any more
+    lease_until  REAL,                    -- it is taken for dead when it has not renewed this
+    created_at   REAL NOT NULL,
+    updated_at   REAL NOT NULL
+);
+CREATE UNIQUE INDEX work_once ON work(player_id, kind, args_json) WHERE status IN ('queued', 'running');
+CREATE UNIQUE INDEX work_alone ON work(player_id) WHERE status = 'running';
+CREATE INDEX work_next ON work(status, priority, created_at);
+CREATE INDEX work_player ON work(player_id, created_at);
+CREATE TABLE shelves (                    -- which version of a player's games the site has to show
+    player_id     TEXT PRIMARY KEY,
+    version       TEXT NOT NULL,          -- as the shelf's manifest has it
+    published_at  REAL NOT NULL
+);
+CREATE TABLE workers (
+    name     TEXT PRIMARY KEY,
+    seen_at  REAL NOT NULL,
+    build    TEXT                         -- the version of the program it runs
+);
+""",
+    ),
+    Migration(
+        17,
+        "what each account has used of what everyone shares",
+        """
+ALTER TABLE model_spend_by ADD COLUMN account_id TEXT;  -- whose it was, or null for the owner's players
+""",
+        hosted_once="""
+CREATE TABLE engine_use (                 -- how long Stockfish has searched on the server
+    day         TEXT NOT NULL,            -- YYYY-MM-DD in UTC
+    account_id  TEXT NOT NULL,            -- or empty for the owner
+    seconds     REAL NOT NULL,
+    PRIMARY KEY (day, account_id)
+);
+CREATE INDEX model_spend_day ON model_spend(created_at);
 """,
     ),
 )

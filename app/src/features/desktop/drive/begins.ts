@@ -1,14 +1,15 @@
 // What the app begins by itself when one of its own answers is pressed: puzzles, a game, a look at one of the player's
 // games, reading those again. Nothing of it needs the coach.
 import { api, ApiError } from '@/api/client';
-import { setPlayer } from '@/api/site';
-import type { GameReview } from '@/api/types';
+import type { GameReview, PlayerDetails } from '@/api/types';
 import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
+import { changePlayer } from '@/features/players/change';
 import { localId } from '@/lib/ids';
 
 import { followJob } from '../jobs';
-import { provide } from '../resource';
-import { doingWords, readingItem } from '../shell/first/told';
+import { peek, provide } from '../resource';
+import { dayAt } from '../shell/first/from';
+import { doingWords, fetchedOf, olderWords, readingItem } from '../shell/first/told';
 import type { Begins, Board, Choice, Choices, Thread, Workspace } from '../store/model';
 import { gameFrom } from '../store/play';
 import { gameBoard, gameLoaded, setBoard } from '../store/subjects';
@@ -29,6 +30,12 @@ export function vacated(space: Workspace, id: string): Workspace {
 
 const open = (thread: string, board: Board) => workspace.update((space) => openSubject(vacated(space, thread), localId('t'), [board], Date.now()));
 
+/** Their games from an earlier day on are fetched as well. */
+export async function bringOlder(since: string): Promise<void> {
+  const { job } = await changePlayer({ since });
+  if (job) followJob(job, 'Your older games are here');
+}
+
 /** One of the player's games in a thread of its own, at a move of it. */
 function openReview(thread: string, review: GameReview, ply: number) {
   provide(`game:${review.id}`, review);
@@ -47,7 +54,10 @@ export async function beginIn(thread: string, choice: Choice, choices: Choices |
   } catch (error) {
     const never = error instanceof ApiError && error.code === 'bad_request';
     const options = choices?.options.filter((one) => !never || one !== choice) ?? [];
-    tellWords(thread, messageOf(error), { choices: workspace.thread(thread)?.choices ?? (choices && options.length > 0 ? { ...choices, options } : null) });
+    const now = workspace.thread(thread)?.choices ?? null;
+    // Unless something else has been offered since.
+    const same = now === null || now.options.every(({ message }) => choices?.options.some((one) => one.message === message));
+    tellWords(thread, messageOf(error), { choices: !same ? now : choices && options.length > 0 ? { ...choices, options } : null });
   }
 }
 
@@ -61,12 +71,14 @@ async function begin(thread: string, what: Begins) {
       return openWhenHere(() => api.game(what.id), nameOf, (review) => openReview(thread, review, what.ply));
     case 'reading':
       return followJob(await api.startJob({ kind: 'first' }));
+    case 'older': {
+      await bringOlder(what.since);
+      return tellWords(thread, olderWords(what.since, dayAt(Date.now(), peek<PlayerDetails>('player')?.time_zone)));
+    }
     case 'account': {
-      const player = await api.changePlayer({ site: what.site, username: what.username });
-      provide('player', player);
-      setPlayer(player);
+      const player = await changePlayer({ site: what.site, username: what.username });
       if (player.job) followJob(player.job);
-      return tell(thread, [readingItem(doingWords(player.job), false)]);
+      return tell(thread, [readingItem(fetchedOf(player, player.job, dayAt(Date.now(), player.time_zone)), doingWords(player.job), false)]);
     }
     case 'nothing':
   }

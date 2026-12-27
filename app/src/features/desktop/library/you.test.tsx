@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { setSite } from '@/api/site';
-import type { Kept, PlayerDetails } from '@/api/types';
+import type { Kept, MyAccount, PlayerDetails } from '@/api/types';
 
 import { visit } from '../drive/actions';
 import { provide } from '../resource';
@@ -55,35 +55,67 @@ test('without an account the page asks for one', () => {
   expect(html).not.toContain('Look for new games');
 });
 
-test('beside the way out of the hosted copy stands whose games are here, or that somebody is signed in', () => {
-  setSite({ hosted: true, access: 'in', players: null });
-  expect(page()).toContain('example_player on Chess.com');
-  provide('player', { ...player, site: null, username: '' });
-  const html = page();
-  setSite({ hosted: false, access: 'in', players: null });
-  for (const words of ['You are signed in', 'Sign out']) expect(html).toContain(words);
-  expect(html).not.toContain('No account');
+describe('on the hosted copy', () => {
+  const account: MyAccount = { email: 'alex@example.com', owner: false, link_asked: true, session_ends: '2027-01-26T03:15:00Z', sessions: 2, link_from: null };
+  const linked = { ...player, since: '2026-09-27', time_zone: 'Australia/Perth' } as PlayerDetails;
+  const second = { ...linked, id: 'friend', username: 'example_friend', name: 'Sam' };
+  beforeEach(() => {
+    setSite({ hosted: true, access: 'in', players: [linked], account });
+    provide('player', linked);
+    provide('account', account);
+  });
+  afterEach(() => setSite({ hosted: false, access: 'in', players: null, account: null }));
+
+  it('has the account in the place of who plays here', () => {
+    const html = page('account');
+    expect(page('players')).toBe(html);
+    for (const words of ['alex@example.com', 'On this device until 26 January 2027', 'You are signed in on one', 'Your Chess.com account', '412 games', 'From 27 September 2026 on', 'Bring in older ones', 'Unlink this one first', 'Delete my account', 'What I keep about you']) expect(html).toContain(words);
+    for (const words of ['Who plays here', 'Add a player', 'Remove']) expect(html).not.toContain(words);
+  });
+
+  it('offers no older games where there can be none', () => {
+    provide('player', { ...linked, since: '2007-01-01' });
+    expect(page('account')).toContain('From 1 January 2007 on');
+    expect(page('account')).not.toContain('Bring in older ones');
+  });
+
+  it('says when another account can be linked', () => {
+    provide('account', { ...account, sessions: 1, link_from: '2099-01-14T03:15:00Z' });
+    expect(page('account')).toContain('You can link one on 14 January');
+    expect(page('account')).not.toContain('Other devices');
+    provide('player', { ...linked, site: null, username: '', games: 0 });
+    expect(page('account')).toContain('You can link another one on 14 January.');
+    expect(page('account')).not.toContain('Find my games');
+  });
+
+  it('asks for the account of who has none', () => {
+    provide('player', { ...linked, site: null, username: '', games: 0 });
+    expect(page('account')).toContain('Find my games');
+    // It is asked for in one place.
+    expect(page()).not.toContain('Find my games');
+  });
+
+  it('takes nothing away from the owner, whose games are fetched at home, and has the way to the others there', () => {
+    setSite({ hosted: true, access: 'in', players: [linked, second], account: { ...account, owner: true } });
+    provide('account', { ...account, owner: true });
+    provide('player', { ...linked, added_here: false });
+    const html = page('account');
+    for (const words of ['example_player', 'Who plays here', 'Here now', 'Sam']) expect(html).toContain(words);
+    for (const words of ['Look for new games', 'Unlink', 'Delete my account', 'Bring in older ones']) expect(html).not.toContain(words);
+    expect(page()).toContain('How well you play');
+    expect(page()).not.toContain('What I call you');
+  });
 });
 
-test('the hosted copy has the way to a second player, and nothing there that only the computer at home can do', () => {
-  const second = { ...player, id: 'friend', username: 'example_friend', name: 'Sam', added_here: false };
-  provide('player', { ...player, added_here: false });
-  provide('players:removed', { players: [{ ...second, id: 'gone', name: 'Kim' }] });
-  setSite({ hosted: true, access: 'in', players: [player] });
-  const alone = page();
-  setSite({ hosted: true, access: 'in', players: [player, second] });
-  const [contents, there] = [page(), page('players')];
-  setSite({ hosted: false, access: 'in', players: [player, second] });
-  const home = page('players');
+test('at home there is who plays here, and no account', () => {
+  provide('players:removed', { players: [{ ...player, id: 'gone', name: 'Kim' }] });
+  setSite({ hosted: false, access: 'in', players: [player, { ...player, id: 'friend', name: 'Sam' }] });
+  const html = page('players');
   setSite({ hosted: false, access: 'in', players: null });
   provide('players:removed', { players: [] });
-  expect(alone).not.toContain('Who plays here');
-  expect(contents).toContain('Who plays here</span><small>2</small>');
-  for (const words of ['Alex', 'Here now', 'Sam']) expect(there).toContain(words);
-  for (const words of ['Add a player', 'Bring back']) {
-    expect(there).not.toContain(words);
-    expect(home).toContain(words);
-  }
+  expect(html).toContain('Who plays here</span><small>2</small>');
+  for (const words of ['Alex', 'Here now', 'Sam', 'Add a player', 'Bring back']) expect(html).toContain(words);
+  expect(html).not.toContain('Delete my account');
 });
 
 test('what the coach keeps in mind is there in full, with today in the plan, and says how to change it', () => {

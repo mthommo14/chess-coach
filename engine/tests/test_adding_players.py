@@ -189,8 +189,39 @@ def test_changing_the_usual_player_leaves_their_file_alone(client, monkeypatch, 
     assert back["name"] is None and back["level"]["source"] == "unknown"
     refused(client.patch("/api/player", json={}), 400, "bad_request")
     refused(client.patch("/api/player", json={"time_zone": "Mars/Olympus"}), 400, "bad_request")
-    refused(client.patch("/api/player", json={"site": "lichess", "username": "x1"}), 404, "not_found")
+    refused(client.patch("/api/player", json={"site": "lichess", "username": "x1"}), 409, "conflict")
+    refused(client.patch("/api/player", json={"since": "2020-01-01"}), 400, "bad_request")  # all of them are here
     refused(client.delete("/api/player"), 409, "conflict")
+
+
+def test_games_are_brought_in_from_the_day_they_said_and_an_earlier_one_later(client, sites):
+    sites.chess_com["example_friend"] = []
+    friend = add(client, site="chess.com", username="example_friend", since="2026-10-01")
+    assert friend["since"] == "2026-10-01"
+    changed = client.patch("/api/player", headers=as_(friend), json={"since": "2026-01-01"}).json()
+    assert changed["since"] == "2026-01-01"
+    waiting = client.get("/api/jobs", headers=as_(friend)).json()["jobs"]
+    assert sorted(job["kind"] for job in waiting) == ["first", "refresh"]
+    assert changed["job"]["kind"] == "refresh" and changed["job"] in waiting
+    [listed] = [p for p in client.get("/api/health").json()["players"] if p["id"] == friend["id"]]
+    assert listed["since"] == "2026-01-01"
+    told = refused(client.patch("/api/player", headers=as_(friend), json={"since": "2026-02-01"}), 400, "bad_request")
+    assert "2026-01-01" in told
+    nobody_there = client.post("/api/players", json={"level": "new", "since": "2026-01-01"})
+    refused(nobody_there, 400, "bad_request")
+
+
+@pytest.mark.parametrize("day", ["0024-09-27", "1969-12-31", "2006-12-31"])
+def test_a_day_before_either_site_had_games_is_refused_by_its_name(client, sites, day):
+    """A year that was typed as 24 is one of them, and Windows cannot even say when that was."""
+    sites.chess_com["example_friend"] = []
+    body = {"site": "chess.com", "username": "example_friend"}
+    assert "1 January 2007" in refused(client.post("/api/players", json=body | {"since": day}), 400, "bad_request")
+    friend = add(client, **body, since="2026-10-01")
+    told = refused(client.patch("/api/player", headers=as_(friend), json={"since": day}), 400, "bad_request")
+    assert "1 January 2007" in told and told.endswith("Choose that day or a later one.")
+    first = client.patch("/api/player", headers=as_(friend), json={"since": "2007-01-01"})
+    assert first.json()["since"] == "2007-01-01"
 
 
 # ---------- removing ----------
@@ -322,12 +353,12 @@ def test_the_first_games_are_there_after_the_first_part(client, sites, quick_eng
 
 @pytest.mark.parametrize("step", ["analysis", "puzzles"])
 def test_a_first_job_outlasts_a_minute_without_stockfish(client, sites, quick_engine, no_puzzles, monkeypatch, step):
-    from chess_coach import puzzles
+    from chess_coach import one_game, puzzles
 
     monkeypatch.setattr(newcomer, "PARTS", (2, 3))
     waited = []
     monkeypatch.setattr(newcomer.time, "sleep", waited.append)
-    where, name = (analyse, "analyse") if step == "analysis" else (puzzles, "run")
+    where, name = (one_game, "look") if step == "analysis" else (puzzles, "run")
     works, failures = getattr(where, name), [1]
 
     def busy(*args, **kwargs):
@@ -364,7 +395,7 @@ def test_an_account_without_games_is_told_so(client, sites, no_puzzles):
     friend = add(client, site="lichess", username="example_friend")
     run_first(friend)
     done = client.get(f"/api/jobs/{friend['job']['id']}", headers=as_(friend)).json()
-    assert done["status"] == "done" and "no games on this account yet" in done["step"]
+    assert done["status"] == "done" and "no games in that time" in done["step"]
 
 
 def test_a_first_job_that_cannot_reach_the_site_says_which(client, sites):

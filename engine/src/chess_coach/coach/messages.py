@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from chess_coach.config import time_zone
+from chess_coach.words import day_and_clock
 
 
 @dataclass
@@ -74,14 +75,9 @@ def plan_limit(until: int | None, then: str) -> str:
     time that has passed is no time to wait for, as in T3 Code's `usageLimitRecovery.ts`."""
     if until is None or until <= _now().timestamp():
         return f"The Claude plan has reached its limit for now. {then} later."
-    zone = time_zone()
-    free = datetime.fromtimestamp(until + 59, UTC).astimezone(zone)  # never a minute too early
-    days = (free.date() - _now().astimezone(zone).date()).days
-    day = "" if days <= 0 else "tomorrow at " if days == 1 else f"{free:%A} at "
-    if days >= 7:
-        day = f"{free.day} {free:%B} at "
-    clock = f"{free.hour % 12 or 12}:{free:%M} {'am' if free.hour < 12 else 'pm'}"
-    return f"The Claude plan has reached its limit until {day}{clock}. {then} then."
+    free = datetime.fromtimestamp(until + 59, UTC)  # never a minute too early
+    day, clock = day_and_clock(free, time_zone(), _now())
+    return f"The Claude plan has reached its limit until {f'{day} at ' if day else ''}{clock}. {then} then."
 
 
 def _now() -> datetime:
