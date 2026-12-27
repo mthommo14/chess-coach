@@ -1,51 +1,30 @@
-// The first visit, one question at a time: who comes here, what they are called, how much they have played or what their
-// account is, and the way back from each. Every trouble has words and a way on. Pure.
-import type { Account, TimeClass, LevelName, PlayerSite } from '@/api/types';
-
-import { NOT_RUNNING } from '../../coach/trouble';
-import { sayMove, upperFirst } from '../../format';
+// The first visit, one question at a time: who comes here, what they are called and how well they play, and the way back
+// from each. An account on Chess.com or Lichess is asked for in a window over it (LinkUp.tsx). Pure.
+import { sayMove } from '../../format';
 import { colorName, other, START_FEN, turnOf, type Board } from '../../store/model';
 import { hasBegun, owesMove, playEnding, playFen, resultOf } from '../../store/play';
+import { LEVELS } from './levels';
+import type { Trouble } from './link';
+import type { Sought } from './told';
 
 /** What somebody can answer to "Where shall we start?". */
 export type Way = 'learn' | 'rules' | 'account' | 'play';
 
 /** What the page asks. */
-export type Step = 'start' | 'name' | 'level' | 'account' | 'confirm';
-
-export type Remedy =
-  /** The same name on the other site. */
-  | 'other_site'
-  /** On without an account; it is looked for again later. */
-  | 'without'
-  | 'again'
-  /** To the player who is here already. */
-  | 'open';
-
-export interface Trouble {
-  readonly says: string;
-  readonly remedies: readonly Remedy[];
-  /** The player who has this account already. */
-  readonly player: string | null;
-  /** Our own server is away: the page tries again by itself. */
-  readonly waits: boolean;
-}
+export type Step = 'start' | 'name' | 'level';
 
 export interface Visit {
   readonly step: Step;
-  readonly way: Exclude<Way, 'play'> | null;
+  readonly way: 'learn' | 'rules' | null;
+  /** Whether it asks for a name. The hosted copy does not: it comes with an account, or is asked for after a first game. */
+  readonly names: boolean;
   readonly name: string;
-  readonly site: PlayerSite;
-  readonly username: string;
-  /** The account that was found. */
-  readonly account: Account | null;
+  /** An account that could not be linked now, for who goes on without it. */
+  readonly sought: Sought | null;
   readonly trouble: Trouble | null;
 }
 
-export const NEW_VISIT: Visit = { step: 'start', way: null, name: '', site: 'chess.com', username: '', account: null, trouble: null };
-
-export const SITE_NAME: Readonly<Record<PlayerSite, string>> = { 'chess.com': 'Chess.com', lichess: 'Lichess' };
-export const otherSite = (site: PlayerSite): PlayerSite => (site === 'lichess' ? 'chess.com' : 'lichess');
+export const newVisit = (names: boolean): Visit => ({ step: 'start', way: null, names, name: '', sought: null, trouble: null });
 
 // ---------- the answers ----------
 
@@ -79,15 +58,11 @@ const startedOn = (fen: string): readonly Start[] => [
 
 export const startsFor = (board: Board): readonly Start[] => (hasBegun(board) ? startedOn(playFen(board)) : STARTS);
 
-export const LEVELS: readonly { readonly level: LevelName; readonly piece: 'P' | 'N' | 'R' | 'Q'; readonly label: string }[] = [
-  { level: 'new', piece: 'P', label: 'I only just learned the rules' },
-  { level: 'beginner', piece: 'N', label: 'A few games' },
-  { level: 'club', piece: 'R', label: 'I play every week' },
-  { level: 'strong', piece: 'Q', label: 'I play in tournaments' },
-];
+/** Who knows the rules can say how well they play. Who has never played has said it with the first answer. */
+export const PLAYED = LEVELS.filter(({ level }) => level !== 'new');
 
 /** The question of each step, with a line under it. */
-export function questionOf({ step, account }: Visit, board: Board): { readonly lead: string; readonly about: string | null } {
+export function questionOf({ step }: Visit, board: Board): { readonly lead: string; readonly about: string | null } {
   switch (step) {
     case 'start':
       return hasBegun(board)
@@ -96,11 +71,7 @@ export function questionOf({ step, account }: Visit, board: Board): { readonly l
     case 'name':
       return { lead: 'What shall I call you?', about: 'You can leave it empty.' };
     case 'level':
-      return { lead: 'How much have you played?', about: 'So that nothing I give you is too easy or too hard.' };
-    case 'account':
-      return { lead: 'What is your name there?', about: 'I read your public games, find the moments that decided them, and we go through those together. No password needed.' };
-    case 'confirm':
-      return { lead: 'Is this you?', about: account && !hasPlayed(account) ? 'There are no games there yet, so let us play the first one.' : null };
+      return { lead: 'How well do you play?', about: 'I choose puzzles and lessons by it. You can change it later.' };
   }
 }
 
@@ -114,75 +85,28 @@ export function typedAnswer(labels: readonly string[], text: string): number | n
 
 // ---------- from step to step ----------
 
-/** On after an answer. "Just let me play" asks nothing, so it has no step. */
-export const wayOf = (visit: Visit, way: Exclude<Way, 'play'>): Visit => ({ ...visit, way, step: way === 'account' ? 'account' : 'name', trouble: null });
+/** On after an answer. "Just let me play" asks nothing, and an account is asked for over the page, so neither has a step. */
+export const wayOf = (visit: Visit, way: 'learn' | 'rules'): Visit | null => {
+  const at: Visit = { ...visit, way, sought: null, trouble: null };
+  return visit.names ? { ...at, step: 'name' } : named(at);
+};
 
 /** On after the name: who has never played is asked nothing more. Null when that was the last question. */
 export const named = (visit: Visit): Visit | null => (visit.way === 'learn' ? null : { ...visit, step: 'level', trouble: null });
 
-const BEFORE: Readonly<Record<Step, Step | null>> = { start: null, name: 'start', level: 'name', account: 'start', confirm: 'account' };
+/** On without the account that could not be linked now. Nobody is asked for a name on the way. */
+export const without = (visit: Visit, sought: Sought): Visit => ({ ...visit, step: 'level', way: 'rules', sought, trouble: null });
 
 /** The step before, with what was typed. Null at the first one. */
 export function back(visit: Visit): Visit | null {
-  // Who went on without an account was asked for no name.
-  const step = visit.step === 'level' && visit.way === 'account' ? 'account' : BEFORE[visit.step];
-  return step && { ...visit, step, trouble: null };
+  if (visit.step === 'start') return null;
+  return { ...visit, step: visit.step === 'level' && visit.names && !visit.sought ? 'name' : 'start', trouble: null };
 }
 
 /** How many steps there are behind this one. */
 export function stepsBack(visit: Visit): number {
   const before = back(visit);
   return before ? 1 + stepsBack(before) : 0;
-}
-
-/** The account that was asked for, or that somebody here has it already. */
-export function found(visit: Visit, account: Account): Visit {
-  const known = { ...visit, username: account.username, account };
-  if (account.player_id === null) return { ...known, step: 'confirm', trouble: null };
-  return { ...known, trouble: { says: `${account.username} is already here. Open their games?`, remedies: ['open'], player: account.player_id, waits: false } };
-}
-
-/** What a request that failed says: the server's code, its words, and whether the server itself answered. */
-export interface Failure {
-  readonly code: string;
-  readonly message: string;
-  readonly status: number | null;
-}
-
-const trouble = (says: string, remedies: readonly Remedy[] = [], waits = false): Trouble => ({ says, remedies, player: null, waits });
-
-/** What stands in the way after a failure, in words for the player, with the ways on. */
-export function troubleOf({ site, username, step }: Pick<Visit, 'site' | 'username' | 'step'>, { code, message, status }: Failure): Trouble {
-  const looking = step === 'account' || step === 'confirm';
-  // Only our own server puts a reason into a 503. Without one it is the server that is away.
-  if (code === 'unavailable' && status !== 503) return trouble(NOT_RUNNING, [], true);
-  if (looking && code === 'unavailable') return trouble(`${SITE_NAME[site]} is not answering. You can start without it, and I will look again later.`, ['without', 'again']);
-  if (looking && code === 'not_found') return trouble(`I cannot find ${username} on ${SITE_NAME[site]}. Is it spelt like that, or is it on ${SITE_NAME[otherSite(site)]}?`, ['other_site']);
-  return trouble(message, code === 'bad_request' ? [] : ['again']);
-}
-
-const REMEDY: Readonly<Record<Exclude<Remedy, 'other_site'>, string>> = { without: 'Start without it', again: 'Try again', open: 'Open their games' };
-export const remedyLabel = (remedy: Remedy, site: PlayerSite): string => (remedy === 'other_site' ? `Look on ${SITE_NAME[otherSite(site)]}` : REMEDY[remedy]);
-
-// ---------- the account ----------
-
-const SPEEDS: readonly TimeClass[] = ['rapid', 'blitz', 'bullet', 'daily'];
-
-/** What a kind of game is called where they play: games over days are "daily" on Chess.com, "correspondence" on Lichess. */
-export const speedName = (speed: TimeClass, site: PlayerSite | null): string => (speed === 'daily' && site === 'lichess' ? 'correspondence' : speed);
-
-/** Whether there are rated games on the account. */
-export const hasPlayed = ({ ratings }: Account): boolean => SPEEDS.some((speed) => ratings[speed] !== null);
-
-/** What the account shows to everyone, for somebody to know it as theirs: "Rapid 1134, blitz 980", "On Chess.com since 2021". */
-export function factsOf(account: Account): readonly string[] {
-  const { ratings, joined_at, site } = account;
-  const played = SPEEDS.flatMap((speed) => (ratings[speed] === null ? [] : [`${speedName(speed, site)} ${ratings[speed]}`])).join(', ');
-  const year = joined_at ? new Date(joined_at).getUTCFullYear() : null;
-  return [
-    upperFirst(played) || 'No rated games yet',
-    year ? `On ${SITE_NAME[site]} since ${year}` : `On ${SITE_NAME[site]}`,
-  ];
 }
 
 // ---------- the board ----------

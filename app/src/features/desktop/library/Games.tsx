@@ -5,8 +5,8 @@ import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } fro
 import { useSite } from '@/api/site';
 import type { GameReview, GameSummary, Job } from '@/api/types';
 
-import { goThroughIt, lookAt, lookAway, openGame, openThread, playStockfish, showBoard, visit } from '../drive/actions';
-import { useGame, usePlayer } from '../drive/data';
+import { goThroughIt, lookAt, lookAway, openGame, openThread, playStockfish, showBoard, toAccount } from '../drive/actions';
+import { useCanFetch, useGame, usePlayer } from '../drive/data';
 import { AT_ONCE, EVERY, NOT_COUNTED, pageKey, refreshGames, useGamePage, useGames, type Asked } from '../games';
 import { Icon } from '../Icon';
 import { isGoing, startJob, useJobs } from '../jobs';
@@ -101,12 +101,10 @@ function useBoardOf(first: Spot | null | undefined, games: readonly GameHere[]) 
 /** What the list was narrowed to, also before the page was loaded, and where in it one was, for when it opens again. */
 let left: { readonly asked: Asked; readonly place: Place; readonly game: Listed | null } = { asked: askedLast(), place: { top: 0, row: 0 }, game: null };
 
-/** To where the player says what they are called on Chess.com or Lichess. */
-const bring = () => visit('you', 'change');
-
 export function Games() {
   const { data, error } = useGames();
   const { hosted } = useSite();
+  const fetches = useCanFetch();
   const player = usePlayer().data;
   const jobs = useJobs();
   const [adding, setAdding] = useState(false);
@@ -123,11 +121,11 @@ export function Games() {
   if (!data || (none && !others.data)) return <Page name="Games">{failed ? <Failed onRetry={() => reload(failed.key)}>{failed.why}</Failed> : <Skeleton label="Loading your games" rows={8} />}</Page>;
 
   const ways: MenuItem[] = [
-    ...(!player ? [] : player.site ? [{ id: 'look', label: 'Look for new games', icon: 'refresh-cw', run: () => void refreshGames() } as const] : [{ id: 'bring', label: 'From Chess.com or Lichess', icon: 'user', run: bring } as const]),
-    { id: 'paste', label: 'Paste a game', icon: 'clipboard-paste', run: () => setAdding(true) },
+    ...(!player ? [] : player.site ? [{ id: 'look', label: 'Look for new games', icon: 'refresh-cw', run: () => void refreshGames() } as const] : [{ id: 'bring', label: 'From Chess.com or Lichess', icon: 'user', run: toAccount } as const]),
+    // The hosted copy keeps no games of anybody else.
+    ...(hosted ? [] : [{ id: 'paste', label: 'Paste a game', icon: 'clipboard-paste', run: () => setAdding(true) } as const]),
   ];
-  // The hosted copy has no computer that could fetch or analyse one.
-  const add = hosted ? null : (
+  const add = !fetches || ways.length === 0 ? null : (
     <MenuBtn title="Add games" label="Add games" items={ways} bare className="ib add">
       <Icon name="plus" />
     </MenuBtn>
@@ -137,7 +135,7 @@ export function Games() {
     <>
       {fetching ? <Fetching key={`${fetching.id} ${fetching.step}`} job={fetching} /> : null}
       {here.length > 0 ? <Here games={here} few={newest ? 1 : 3} shown={board.id} onPoint={(id) => board.point({ here: id })} /> : null}
-      <Under shown={board.shown} jobs={jobs} hosted={hosted} />
+      <Under shown={board.shown} jobs={jobs} fetches={fetches} />
     </>
   );
   return (
@@ -151,11 +149,11 @@ export function Games() {
           {here.length > 0 ? null : (
             <Blank
               title="No games yet"
-              detail={hosted ? 'Play one, and we go through it together.' : 'Play one, or bring yours, and we go through them together.'}
+              detail={!fetches ? 'Play one, and we go through it together.' : 'Play one, or bring yours, and we go through them together.'}
               action={
                 <>
                   <Btn look="ink" onClick={() => playStockfish()}>Play now</Btn>
-                  {hosted || !player || player.site ? null : <Btn onClick={bring}>From Chess.com or Lichess</Btn>}
+                  {!fetches || !player || player.site ? null : <Btn onClick={toAccount}>From Chess.com or Lichess</Btn>}
                 </>
               }
             />
@@ -171,7 +169,7 @@ export function Games() {
 // ---------- under the board ----------
 
 /** What is on the board, and the one thing to do with it. */
-function Under({ shown, jobs, hosted }: { readonly shown: Shown | null; readonly jobs: readonly Job[]; readonly hosted: boolean }) {
+function Under({ shown, jobs, fetches }: { readonly shown: Shown | null; readonly jobs: readonly Job[]; readonly fetches: boolean }) {
   if (!shown) return null;
   if (isHere(shown)) return <UnderBoard title={saidHere(shown)} acts={<Btn look="ink" onClick={() => goThrough(shown)}>Go through it</Btn>}>{aboutHere(shown)}</UnderBoard>;
   const going = jobs.find((job) => job.game_id === shown.id && isGoing(job));
@@ -179,7 +177,7 @@ function Under({ shown, jobs, hosted }: { readonly shown: Shown | null; readonly
     void startJob({ kind: 'game', game: shown.id }, rowOf(shown).title);
     openGame(shown);
   };
-  const waits = !shown.analysed && !going && !hosted;
+  const waits = !shown.analysed && !going && fetches;
   return (
     <UnderBoard title={endWords(shown)} acts={<Btn look="ink" onClick={waits ? look : () => openGame(shown)}>{waits ? 'Look at it now' : 'Go through it'}</Btn>}>
       {going && !going.ready ? `${jobWords(going)}.` : turnWords(shown.verdict)}

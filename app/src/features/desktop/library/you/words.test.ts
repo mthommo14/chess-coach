@@ -1,6 +1,6 @@
 import type { Job, PlayerDetails } from '@/api/types';
 
-import { accountTrouble, dayWords, detailOf, fetchedWords, fetchingWords, gamesWords, levelChoices, levelWords, pickedLevel, planWords, removing } from './words';
+import { dayWords, deleting, detailOf, devicesWords, fetchedWords, fetchingAt, fetchingWords, gamesWords, levelChoices, levelWords, pickedLevel, planWords, removing, sinceWords, unlinking } from './words';
 
 const player: PlayerDetails = {
   id: 'main',
@@ -106,16 +106,32 @@ describe('several players', () => {
   });
 });
 
-describe('an account for somebody who is here already', () => {
-  const visit = { site: 'chess.com', username: 'example_player', step: 'account' } as const;
+describe('the account on the hosted copy', () => {
+  const now = Date.parse('2026-12-27T07:00:00Z');
 
-  test('there is nothing to start without it', () => {
-    expect(accountTrouble(visit, { code: 'unavailable', message: '', status: 503 })).toMatchObject({ says: 'Chess.com is not answering. Try again in a moment.', remedies: ['again'] });
-    expect(accountTrouble(visit, { code: 'unavailable', message: '', status: null })).toMatchObject({ says: 'I cannot reach ChessBrain. Start it on its computer, and try again.', remedies: ['again'] });
+  test('says when the games were fetched, to the minute, on the clock of the player', () => {
+    expect(fetchingAt(null, '2026-12-27T06:20:00Z', 'Australia/Perth', now)).toBe('Last fetched today at 14:20');
+    expect(fetchingAt(null, '2026-12-26T06:20:00Z', 'Australia/Perth', now)).toBe('Last fetched yesterday at 14:20');
+    expect(fetchingAt(null, null, 'Australia/Perth', now)).toBe('Not fetched yet');
   });
 
-  test('a name that is not there can be on the other site', () => {
-    expect(accountTrouble(visit, { code: 'not_found', message: '', status: 404 }).remedies).toEqual(['other_site']);
+  test('counts the other browsers, and not this one', () => {
+    expect([devicesWords(2), devicesWords(4)]).toEqual(['You are signed in on one', 'You are signed in on 3']);
+  });
+
+  test('says from which day on the games are here', () => {
+    expect([sinceWords('2026-09-27'), sinceWords(null)]).toEqual(['From 27 September 2026 on', 'All that were fetched']);
+  });
+
+  test('unlinking says what goes and what stays', () => {
+    expect(unlinking(player)).toEqual({ asks: 'Unlink example_player?', says: 'Its 412 games leave ChessBrain, with the puzzles and the numbers made from them. Our talks stay.' });
+    expect(unlinking({ ...player, games: 1 }).says).toBe('Its 1 game leaves ChessBrain, with the puzzles and the numbers made from it. Our talks stay.');
+    expect(unlinking({ ...player, games: 0 }).says).toBe('Nothing of it is here yet. Our talks stay.');
+  });
+
+  test('deleting says everything that goes, and leaves out what is not there', () => {
+    expect(deleting(player)).toBe('This erases 412 games, 14 sets of puzzles, 1 lesson and 9 talks, and your email address. Nobody can bring them back.');
+    expect(deleting(nobody)).toBe('This erases your email address and everything you did here. Nobody can bring it back.');
   });
 });
 

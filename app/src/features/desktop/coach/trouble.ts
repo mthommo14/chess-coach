@@ -6,6 +6,9 @@ import type { TurnError } from '@/features/chat/chatReducer';
 const OFFLINE = 'You are offline. The board and Stockfish still work.';
 /** True on the computer that ChessBrain runs on, and on a phone that opens it from there. */
 export const NOT_RUNNING = 'I cannot reach ChessBrain. Start it again on its computer, and this page carries on.';
+/** The hosted copy, which nobody who reads this can start. */
+const NOT_ANSWERING = 'ChessBrain does not answer just now. This page tries again by itself.';
+export const awayText = (hosted: boolean): string => (hosted ? NOT_ANSWERING : NOT_RUNNING);
 const NOT_SIGNED_IN = 'The coach is not signed in. On the computer that ChessBrain runs on, open a terminal, run claude and sign in.';
 
 /** What stands in the way of an answer before anything was asked, unless it was just said about the last question. */
@@ -17,7 +20,7 @@ export function serverText(
   if (away || !online) {
     if (said === 'unreachable') return null;
     if (!online) return line(OFFLINE);
-    return line(hosted ? 'ChessBrain does not answer just now. This page tries again by itself.' : NOT_RUNNING);
+    return line(awayText(hosted));
   }
   if (newer) return line('ChessBrain was updated.', true);
   if (coach !== 'unavailable' || said === 'signed_out') return null;

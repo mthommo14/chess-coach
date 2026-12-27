@@ -478,7 +478,25 @@
   .score-in > .side-line > .taken {
     flex-basis: 100%;
     order: 2;
+    min-width: 0;
     padding-left: 19px;
+  }
+  /* Those of a kind lie closer together where there are many of them, so that all fifteen have room. */
+  .score-in > .side-line > .taken > img:not(:first-child, .next-kind) {
+    margin-left: calc(min(11px, (100% - var(--kinds) * 18px) / var(--more)) - 18px);
+  }
+}
+@container score (max-width: 239px) {
+  .score-in > .side-line > .taken {
+    align-items: center;
+    padding-left: 0;
+  }
+  .score-in > .side-line > .taken > img {
+    width: 15px;
+    height: 15px;
+  }
+  .score-in > .side-line > .taken > img:not(:first-child, .next-kind) {
+    margin-left: calc(min(9px, (100% - var(--kinds) * 15px) / var(--more)) - 15px);
   }
 }
 /* Always on a line of its own there, because the count gets longer when a puzzle is over and nothing under it may move. */

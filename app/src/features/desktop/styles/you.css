@@ -13,17 +13,19 @@
   flex: none;
   color: var(--pen);
 }
-.picks > [aria-checked='true'] b {
+.picks [aria-checked='true'] b {
   color: var(--pen);
 }
-.you .section > :is(.seg, .found) {
+.you .section > .seg {
   margin-top: 4px;
+}
+.account .set > .btn {
+  flex: none;
 }
 .you form > .seg + .entry {
   margin-top: 10px;
 }
-.you .section :is(form, .found) > .acts,
-.you .section > .found + .acts {
+.you .section form > .acts {
   margin-top: 12px;
 }
 .licences {

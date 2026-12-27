@@ -1,5 +1,5 @@
 // The page about the player, in four parts: who they are and how well they play, what the coach keeps in mind about them,
-// how the app looks and behaves, and who else plays here. The board beside it shows every choice at once.
+// how the app looks and behaves, and who else plays here, or on the hosted copy their account. The board beside it shows every choice at once.
 import { useRef, useState, type ReactNode } from 'react';
 
 import { NEWCOMER_URL } from '@/api/player';
@@ -12,44 +12,51 @@ import { reload } from '../resource';
 import { useWorkspace } from '../store/workspace';
 import { Btn, Failed, Skeleton } from '../ui';
 import { useArrival } from './arrive';
-import { Page, Rows, Section, UnderBoard, WithContents } from './Page';
+import { Page, Section, UnderBoard, WithContents } from './Page';
 import { useExampleBoard } from './you/board';
 import { InMind, keptCount } from './you/InMind';
 import { Known } from './you/Known';
 import { Looks } from './you/Looks';
+import { YourAccount } from './you/Mine';
+import { PlayerRows } from './you/PlayerRows';
 import { Remove } from './you/Remove';
 import { Removed } from './you/Removed';
-import { detailOf, gamesWords, levelWords, removing } from './you/words';
+import { gamesWords, levelWords, removing } from './you/words';
 
 /** Where the licences of everything in the app are, and what the app is. */
 const ABOUT = '/about.html';
 
-const PARTS = { you: null, mind: 'mind', looks: 'looks', players: 'players' } as const;
+const PARTS = { you: null, mind: 'mind', looks: 'looks', players: 'players', account: 'account' } as const;
 type Part = keyof typeof PARTS;
 
-/** "change" is where other pages send somebody to put right what is known about them, which is the first part. */
-const partOf = (at: string | null): Part => (at === 'mind' || at === 'looks' || at === 'players' ? at : 'you');
+/**
+ * "change" is where other pages send somebody to put right what is known about them, which is the first part. The account
+ * and who plays here have the same place: there is one or the other.
+ */
+function partOf(at: string | null, hosted: boolean): Part {
+  if (at === 'account' || at === 'players') return hosted ? 'account' : 'players';
+  return at === 'mind' || at === 'looks' ? at : 'you';
+}
 
 export function You() {
   const { at } = useWorkspace();
   const place = useRef<HTMLDivElement>(null);
-  const part = partOf(at);
+  const { hosted } = useSite();
+  const part = partOf(at, hosted);
   const arrival = useArrival(PARTS[part], place);
   const { players, loaded } = usePlayers();
-  const { hosted } = useSite();
   const kept = keptCount(useKept().data);
   const chapters: readonly { readonly id: Part; readonly title: string; readonly brief: string; readonly count?: number }[] = [
     { id: 'you', title: loaded ? calledOf(loaded) : 'You', brief: 'You' },
     { id: 'mind', title: 'What I keep in mind', brief: 'In mind', count: kept || undefined },
     { id: 'looks', title: 'Looks and settings', brief: 'Looks' },
-    // Nobody can be added on the hosted copy, so there it is the way from one player to another.
-    ...(hosted && players.length < 2 ? [] : [{ id: 'players', title: 'Who plays here', brief: 'Players', count: players.length > 1 ? players.length : undefined } as const]),
+    hosted ? { id: 'account', title: 'Your account', brief: 'Account' } : { id: 'players', title: 'Who plays here', brief: 'Players', count: players.length > 1 ? players.length : undefined },
   ];
   return (
     <div ref={place} className="you" {...arrival}>
       <WithContents label="About you" chapters={chapters.map((chapter) => ({ ...chapter, current: chapter.id === part, onClick: () => visit('you', PARTS[chapter.id]) }))}>
         <OnBoard key={part} changes={part === 'looks'}>
-          {part === 'mind' ? <InMind /> : part === 'looks' ? <Settings /> : part === 'players' ? <Players /> : <Mine called={chapters[0]!.title} />}
+          {part === 'mind' ? <InMind /> : part === 'looks' ? <Settings /> : part === 'players' ? <Players /> : part === 'account' ? <YourAccount /> : <Mine called={chapters[0]!.title} />}
         </OnBoard>
       </WithContents>
     </div>
@@ -87,8 +94,7 @@ const Settings = () => (
 );
 
 function Players() {
-  const { players, loaded, choose } = usePlayers();
-  const { hosted } = useSite();
+  const { players, loaded } = usePlayers();
   const { data: player } = usePlayer();
   const [asking, setAsking] = useState(false);
   const others = players.filter(({ id }) => id !== loaded?.id);
@@ -97,22 +103,12 @@ function Players() {
       <Page
         lead="Who plays here"
         about="Everybody has their own games, puzzles, lessons and talks with me."
-        acts={hosted ? null : <Btn look="ink" icon="plus" onClick={() => window.location.assign(NEWCOMER_URL)}>Add a player</Btn>}
+        acts={<Btn look="ink" icon="plus" onClick={() => window.location.assign(NEWCOMER_URL)}>Add a player</Btn>}
       >
         <div className="who">
-          <Rows
-            label="Who plays here"
-            rows={players.map((one) => ({
-              id: one.id,
-              title: one.name || one.username || (one.id === loaded?.id ? 'You' : 'Somebody without a name'),
-              detail: detailOf(one),
-              end: one.id === loaded?.id ? 'Here now' : undefined,
-              current: one.id === loaded?.id,
-              onClick: () => choose(one.id),
-            }))}
-          />
+          <PlayerRows />
         </div>
-        {hosted ? null : <Removed />}
+        <Removed />
         {/* Who was set up by hand is taken away by hand. */}
         {player?.added_here ? (
           <div className="apart">

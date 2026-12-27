@@ -83,8 +83,8 @@ describe('the first sentence', () => {
 
   test('where no games can come it speaks of the puzzles, which count there', () => {
     const none = report({ analysed_games: 0, mistakes: [], trend: null });
-    expect(leadOf(none, 0, 0, 0, null, true)).toEqual({ lead: 'Your puzzles count here.', about: 'With each one you solve I see better which ideas you know. Games against Stockfish do not count.', does: 'begin', mistake: null });
-    expect(leadOf(report(), 400, 412, 230, 'chess.com', true).lead).toBe('You left a piece hanging in 6 of your last 20 games.');
+    expect(leadOf(none, 0, 0, 0, null, false)).toEqual({ lead: 'Your puzzles count here.', about: 'With each one you solve I see better which ideas you know. Games against Stockfish do not count.', does: 'begin', mistake: null });
+    expect(leadOf(report(), 400, 412, 230, 'chess.com', false).lead).toBe('You left a piece hanging in 6 of your last 20 games.');
   });
 
   test('somebody whose games have no costly mistake is told so', () => {

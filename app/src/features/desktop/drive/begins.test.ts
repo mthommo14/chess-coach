@@ -6,10 +6,11 @@ import type { Workspace } from '../store/model';
 import { isVacant, vacated } from './begins';
 
 const NOW = 1_000_000;
+const FETCHED = { since: null, games: 0, asleep: false, today: '2026-12-27' };
 /** A first thread in which only the app has said something, with its answers. */
 const asked = changeThread(newWorkspace('t1', 'b1', NOW), 't1', (thread) => ({
   ...thread,
-  chat: { ...thread.chat, items: [{ ...readingItem(SUITS, false), local: 0 }] },
+  chat: { ...thread.chat, items: [{ ...readingItem(FETCHED, SUITS, false), local: 0 }] },
   choices: suits('club'),
 }));
 const thread = (space: Workspace) => threadOf(space, 't1')!;
@@ -32,7 +33,7 @@ describe('where something begins', () => {
   });
 
   it('is a thread of its own once the coach has answered there', () => {
-    const answered = changeThread(asked, 't1', (now) => ({ ...now, chat: { ...now.chat, items: [readingItem(SUITS, false)] } }));
+    const answered = changeThread(asked, 't1', (now) => ({ ...now, chat: { ...now.chat, items: [readingItem(FETCHED, SUITS, false)] } }));
     expect(vacated(answered, 't1')).toBe(answered);
     const known = changeThread(asked, 't1', (now) => ({ ...now, chat: { ...now.chat, sessionId: 'chat-1' } }));
     expect(vacated(known, 't1')).toBe(known);
