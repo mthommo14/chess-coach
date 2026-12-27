@@ -127,6 +127,12 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', lookAgain);
   }, [waits]);
 
+  // The page as it was last lies over the app until that has got as far (early/keep.ts), and what comes in its place never does.
+  const alone = access === 'out' || players?.length === 0;
+  useEffect(() => {
+    if (alone) window.firstScreen?.give();
+  }, [alone]);
+
   // The server said so, to this question or to any other.
   useEffect(() => {
     if (access !== 'out') return;

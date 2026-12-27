@@ -67,7 +67,7 @@ All commands run from `app/`.
 | Command | What it does |
 |---|---|
 | `npm start` | Start the Expo dev server, proxying `/api` to the backend on `127.0.0.1:8000`. |
-| `npm run start:mock` | Start the mock backend and the Expo dev server proxying to it. Extra arguments go to `expo start`, for example `npm run start:mock -- --tunnel`. The mock serves the phone app only; the web workspace needs the real backend. |
+| `npm run start:mock` | Start the mock backend and the Expo dev server proxying to it. Extra arguments go to `expo start`, for example `npm run start:mock -- --tunnel`. The mock has no games and no progress of its own, so the web workspace needs the real backend, or the mock in front of one (below). |
 | `npm run build:web` | Build the web app into `dist/`, which `chess-coach serve` serves, or into a folder of your own: `npm run build:web -- <folder>`. It is Expo's export and what `dev/build-web.js` does to the page and looks at after it, so do not call the export by itself. |
 | `npm run web` | Start the dev server and open the web target. |
 | `npm run mock` | Start only the mock backend on `127.0.0.1:8010` (`--port` or `MOCK_API_PORT` to change it). |
@@ -80,7 +80,7 @@ All commands run from `app/`.
 | `npm run pieces` | Rebuild `src/features/board/pieceSvgs.ts` and `src/features/desktop/board/pieceArt.ts` from the piece SVGs in `assets/pieces/`. |
 | `npm run pieces:fetch` | Fetch the piece sets in `public/pieces/` that come from Lichess, at a fixed commit. |
 | `npm run icons` | Draw the app's icons and the favicon from the mark in `Brand.tsx`. It needs `CHROME=/path/to/chrome`. |
-| `npm run about` | Rebuild `public/about.html` from `THIRD_PARTY_NOTICES.md`. |
+| `npm run about` | Rebuild `public/about.html` from `THIRD_PARTY_NOTICES.md`, and `public/privacy.html` ("What I keep about you") from `PRIVACY.md`. |
 | `npx expo export --platform ios` | Prove the iOS bundle builds (output in `dist/`). |
 
 ### What the build and the lint step look at
@@ -140,6 +140,22 @@ Like the real backend, it refuses a board with an illegal position or move (chec
 
 Text streams in small chunks, with `: ping` comments every 2 seconds; Stop (interrupt) and the `409` for a second message during a turn both work.
 
+### Signing in, linking and the first minutes
+
+With `--hosted` the mock is the hosted copy as well: codes, sessions, the account, the account on Chess.com or Lichess, and the job that fetches and looks at its games, with every error and wait that `docs/api.md` names (`dev/mock-accounts.mjs`).
+With `--empty` it is a computer on which nobody has been set up yet.
+No email is sent and no site is asked, and the code is always 12345678.
+
+```
+npm run build:web -- <folder>
+node dev/mock-api.mjs --port 8056 --hosted --pace 0.4 --web <folder> --behind http://127.0.0.1:8057
+```
+
+- `--web` serves a build at the same address, and `--behind` sends whatever the mock does not know on to a real engine with an empty data folder.
+- `--pace 0.4` lets everything take 0.4 of its time.
+- What the address or the username begins with or has in it decides what goes wrong: the head of `dev/mock-accounts.mjs` has the list, such as `nomail@example.com` for an email that cannot be sent and `away_player` for a site that does not answer.
+- `POST /mock` changes the account, the player or the job on the spot, for a state that would take long to reach.
+
 ## Where things are
 
 | Path | What it holds |
@@ -154,8 +170,8 @@ Text streams in small chunks, with `: ping` comments every 2 seconds; Stop (inte
 | `src/features/board/` | The chess board: geometry, piece tracking for animation, tap and drag, promotion picker, the coach's arrows and highlighted squares, pieces. |
 | `src/features/puzzle/` | The puzzle state machine (with the moves on the board and his wrong tries), the puzzle's parts in the pane, set progress and the attempt queue. |
 | `src/theme/`, `src/ui/` | Colour tokens, type scale and the small UI kit ported from T3 Code's mobile app. |
-| `dev/` | The mock backend, the `/api` proxy, the fixture, piece, icon, typeface (`build-font.py`) and About page generators, the build with the first screen it draws into the page and what looks at it (`build-web.js`, `first-screen.js`, `check-script.js`, `check-styles.js`), and what the tests of the web workspace stand on: a browser with several windows (`fake-browser.ts`), a real document to draw a part of the page in (`fake-page.ts`), a pointer that pulls (`fake-hand.ts`) and a server that keeps the threads (`fake-threads.ts`). |
+| `dev/` | The mock backend, the `/api` proxy, the fixture, piece, icon, typeface (`build-font.py`) and About and privacy page generators, the build with the first screen it draws into the page and what looks at it (`build-web.js`, `first-screen.js`, `check-script.js`, `check-styles.js`), and what the tests of the web workspace stand on: a browser with several windows (`fake-browser.ts`), a real document to draw a part of the page in (`fake-page.ts`), a pointer that pulls (`fake-hand.ts`) and a server that keeps the threads (`fake-threads.ts`). |
 | `docs/t3-port-notes.md` | Which T3 Code files informed which of ours, and what was swapped to stay inside Expo Go. |
 | `docs/desktop-ux.md` | The design of the web workspace. |
-| `public/` | What the site serves as it is: Stockfish, piece sets, the typeface, the icons and the About page. |
+| `public/` | What the site serves as it is: Stockfish, piece sets, the typeface, the icons, the About page and "What I keep about you". |
 | `THIRD_PARTY_NOTICES.md` | Licences for the T3 Code design, the chess pieces, Stockfish, the typefaces and the icons. |

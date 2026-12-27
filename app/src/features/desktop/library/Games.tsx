@@ -131,6 +131,7 @@ export function Games() {
     </MenuBtn>
   );
   const fetching = jobs.find(({ kind }) => kind !== 'game') ?? null;
+  const onTheirWay = fetching !== null && isGoing(fetching);
   const goes = (
     <>
       {fetching ? <Fetching key={`${fetching.id} ${fetching.step}`} job={fetching} /> : null}
@@ -148,8 +149,8 @@ export function Games() {
         <Page name="Games" lead={here.length > 0 ? 'None of your own yet.' : undefined} tools={add}>
           {here.length > 0 ? null : (
             <Blank
-              title="No games yet"
-              detail={!fetches ? 'Play one, and we go through it together.' : 'Play one, or bring yours, and we go through them together.'}
+              title={onTheirWay ? 'Your games are on the way' : 'No games yet'}
+              detail={onTheirWay ? 'Meanwhile you can play one, and we go through it together.' : !fetches ? 'Play one, and we go through it together.' : 'Play one, or bring yours, and we go through them together.'}
               action={
                 <>
                   <Btn look="ink" onClick={() => playStockfish()}>Play now</Btn>

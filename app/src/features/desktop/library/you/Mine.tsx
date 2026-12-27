@@ -158,7 +158,8 @@ function Older({ since, zone, onClose }: { readonly since: string; readonly zone
       <Days days={{ ...days, choose: (choice) => {
         setProblem(null);
         days.choose(choice);
-      } }} problem={problem} />
+      } }} missing={problem !== null && days.day === null} />
+      {problem ? <p className="problem" role="alert">{problem}</p> : null}
       <div className="acts">
         <Btn look="ink" busy={busy} onClick={bring}>Bring them in</Btn>
         <Btn onClick={closeOver}>Cancel</Btn>

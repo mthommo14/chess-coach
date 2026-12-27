@@ -24,41 +24,39 @@ export function useDays(zone?: string, before: string | null = null) {
   return { today, reaches, choice, choose, day: day !== null && (before === null || day < before) ? day : null, before };
 }
 
-export function Days({ days: { today, reaches, choice, choose, before }, problem }: { readonly days: ReturnType<typeof useDays>; readonly problem: string | null }) {
+/** `missing` is whether they went on without a good day, which is said under it. */
+export function Days({ days: { today, reaches, choice, choose, before }, missing }: { readonly days: ReturnType<typeof useDays>; readonly missing: boolean }) {
   const all: readonly Reach[] = [...reaches.map(({ reach }) => reach), 'day'];
   const pick = (reach: Reach) => choose({ ...choice, reach });
   const own = choice.reach === 'day';
   return (
-    <>
-      <div className="picks" role="radiogroup" aria-label="From which day" onKeyDown={(event) => pickByKey(event, all.indexOf(choice.reach), all.length, (index) => pick(all[index]!))}>
-        {reaches.map(({ reach, label, day }) => (
-          <button key={reach} type="button" className="row" role="radio" aria-checked={reach === choice.reach} tabIndex={reach === choice.reach ? 0 : -1} onClick={() => pick(reach)}>
-            <span className="grow">
-              <b>{label}</b>
-              <small>From {dateOf(day)}</small>
-            </span>
-            {reach === choice.reach ? <Icon name="check" /> : null}
-          </button>
-        ))}
-        <div className="row own" role="none">
-          <button type="button" className="grow" role="radio" aria-checked={own} tabIndex={own ? 0 : -1} onClick={() => pick('day')}><b>From a day I choose</b></button>
-          {own ? (
-            <input
-              className="day"
-              type="date"
-              aria-label="The first day"
-              aria-invalid={problem ? true : undefined}
-              value={choice.own}
-              max={before ?? today}
-              onChange={({ target }) => choose({ reach: 'day', own: target.value })}
-              // The arrow keys move through the date and not to another choice.
-              onKeyDown={(event) => event.stopPropagation()}
-            />
-          ) : null}
-          {own ? <Icon name="check" /> : null}
-        </div>
+    <div className="picks" role="radiogroup" aria-label="From which day" onKeyDown={(event) => pickByKey(event, all.indexOf(choice.reach), all.length, (index) => pick(all[index]!))}>
+      {reaches.map(({ reach, label, day }) => (
+        <button key={reach} type="button" className="row" role="radio" aria-checked={reach === choice.reach} tabIndex={reach === choice.reach ? 0 : -1} onClick={() => pick(reach)}>
+          <span className="grow">
+            <b>{label}</b>
+            <small>From {dateOf(day)}</small>
+          </span>
+          {reach === choice.reach ? <Icon name="check" /> : null}
+        </button>
+      ))}
+      <div className="row own" role="none">
+        <button type="button" className="grow" role="radio" aria-checked={own} tabIndex={own ? 0 : -1} onClick={() => pick('day')}><b>From a day I choose</b></button>
+        {own ? (
+          <input
+            className="day"
+            type="date"
+            aria-label="The first day"
+            aria-invalid={missing || undefined}
+            value={choice.own}
+            max={before ?? today}
+            onChange={({ target }) => choose({ reach: 'day', own: target.value })}
+            // The arrow keys move through the date and not to another choice.
+            onKeyDown={(event) => event.stopPropagation()}
+          />
+        ) : null}
+        {own ? <Icon name="check" /> : null}
       </div>
-      {problem ? <p className="problem" role="alert">{problem}</p> : null}
-    </>
+    </div>
   );
 }

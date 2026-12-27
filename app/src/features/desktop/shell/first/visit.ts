@@ -71,7 +71,7 @@ export function questionOf({ step }: Visit, board: Board): { readonly lead: stri
     case 'name':
       return { lead: 'What shall I call you?', about: 'You can leave it empty.' };
     case 'level':
-      return { lead: 'How well do you play?', about: 'I choose puzzles and lessons by it. You can change it later.' };
+      return { lead: 'How well do you play?', about: 'I choose puzzles by it. You can change it later.' };
   }
 }
 

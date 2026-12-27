@@ -48,8 +48,8 @@ function useReading() {
   // They are all fetched before the first of them is looked at.
   const step = job?.step ?? null;
   useEffect(() => {
-    if (id !== null && step !== null) invalidate('player');
-  }, [id, step]);
+    if (step !== null) for (const kind of ['games', 'player']) invalidate(kind);
+  }, [step]);
 
   // There are puzzles to solve until then, as soon as they are on the board.
   const meanwhile = thread !== null && boardOf(thread).subject.kind === 'puzzles';
@@ -60,6 +60,10 @@ function useReading() {
   }, [id, going, job, player, meanwhile]);
 
   const why = job?.status === 'failed' ? (job.error ?? 'It stopped with an error.') : null;
+  // Some of them came before that.
+  useEffect(() => {
+    if (id !== null && why !== null) invalidate('player');
+  }, [id, why]);
   const here = player?.games ?? 0;
   useEffect(() => {
     if (id !== null && why !== null) tell(id, [stoppedItem(why, here, hosted)], { choices: AGAIN });

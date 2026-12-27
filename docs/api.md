@@ -94,6 +94,8 @@ Every non-2xx response has this body:
 `code` is one of `unauthorized`, `not_found`, `bad_request`, `expired`, `conflict`, `moved_on`, `too_many`, `closed`, `full`, `unavailable`, `internal`.
 `message` is a full sentence that is safe to show to the user.
 Where waiting helps, as with `too_many`, the error also has `retry_at`, the time from which it is worth trying again.
+A `message` that comes with `retry_at` says why, and need not say when: the app adds the time itself, by the clock and in the words of the page.
+The app also reads the `Date` of every answer, so that a phone whose clock is wrong still counts down to the right moment.
 
 - What a player keeps on the hosted copy has a ceiling of 20 MB.
   Above it, what would add to it gets `413` with `full`, and everything that is there can still be read, changed to something shorter and deleted.
@@ -1080,7 +1082,7 @@ The first time it makes the account.
 - `400` with `bad_request` when the code is wrong.
 - `400` with `expired` when it has run out or been used, or when no code belongs to `ask`.
 - `429` with `too_many` and `retry_at` after five wrong tries, which end the code: `retry_at` is when a new one can be asked for.
-  A network that has entered too many wrong codes gets the same.
+  A network that has entered too many wrong codes gets the same, and the app says the same: that there were too many tries, and when a new code can be asked for.
 - `403` with `closed` when the code is right and the site has no room for another account.
 
 ### POST /api/sign-out
@@ -2072,7 +2074,9 @@ Asking for work that is already queued or running returns the same job.
 On the hosted copy the work is queued for the owner's computer.
 
 - A `refresh` that has ended less than 10 minutes ago is returned as it is, and no other is started.
-  The app asks for one by itself when it is opened and `fetched_at` is over an hour old, and the computer does so every night for everyone who was here in the last 14 days.
+  The app then says that everything is up to date.
+  On the hosted copy the app asks for one by itself when it is opened and `fetched_at` is over an hour old, for a player with `added_here` and an account, and says nothing when that fails.
+  The computer does so every night for everyone who was here in the last 14 days.
 - A `refresh` analyses the newest 3 new games of the player's `time_class` by itself; any other is analysed when it is asked for with `game`.
 - A player from the settings gets `503` with `unavailable` and a message that says where their games are fetched.
 

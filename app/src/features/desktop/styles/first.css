@@ -113,7 +113,9 @@
   color: var(--ink-2);
 }
 .link-up > .problem {
+  margin-top: 12px;
   color: var(--ink);
+  font: var(--t-small);
 }
 .link-up > form {
   margin-top: 18px;

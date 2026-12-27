@@ -59,6 +59,17 @@ test('it opens before the server has answered while the session holds, and stays
   expect(window.localStorage.getItem(`${PATH}@p2`)).toBeNull();
 });
 
+test('the page as it was last does not lie over the sign-in when the session was ended somewhere else', async () => {
+  const give = jest.fn();
+  open(soon);
+  window.firstScreen = { drawn: 'the app', give };
+  await say(inside);
+  expect(give).not.toHaveBeenCalled();
+  act(() => setSite({ hosted: true, access: 'out', players: [] }));
+  expect(give).toHaveBeenCalledTimes(1);
+  delete window.firstScreen;
+});
+
 test('it waits when the session has run out, and when there never was one', async () => {
   for (const ends of [before, null, 'nonsense']) {
     open(ends);

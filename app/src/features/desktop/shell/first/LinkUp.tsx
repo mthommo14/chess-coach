@@ -79,7 +79,7 @@ function Confirm({ account, zone, linking, onYes, onNo, onWithout }: {
   readonly onWithout?: () => void;
 }) {
   const days = useDays(zone);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false);
   const played = hasPlayed(account);
   const counted = useCount(account, played ? days.day : null, days.today, zone);
   const { link: { trouble }, busy } = linking;
@@ -87,19 +87,19 @@ function Confirm({ account, zone, linking, onYes, onNo, onWithout }: {
   const yes = () => {
     if (!played) return onYes(null);
     if (days.day !== null) return onYes(days.day);
-    setProblem('Which day? Choose one that is not after today.');
+    setAsked(true);
   };
-  const says = problem && days.day === null && days.choice.reach === 'day' ? problem : null;
+  const missing = asked && days.day === null;
   return (
     <>
       <FoundCard account={account} />
       {played ? (
         <>
           <h3>From which day shall I bring in your games?</h3>
-          <Days days={days} problem={says} />
-          <p className="counted" aria-live="polite">
-            {counted} {account.site === 'chess.com' ? 'Chess.com does not share which puzzles you solved there.' : null}
-          </p>
+          <Days days={days} missing={missing} />
+          {missing ? <p className="counted problem" role="alert">Which day? Choose one that is not after today.</p> : (
+            <p className="counted" aria-live="polite">{counted} {account.site === 'chess.com' ? 'Chess.com does not share which puzzles you solved there.' : null}</p>
+          )}
         </>
       ) : (
         <p>There are no games there yet, so let us play the first one. When you play on {site}, press &quot;Look for new games&quot; and I bring them in.</p>
