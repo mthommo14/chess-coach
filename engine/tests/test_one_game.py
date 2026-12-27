@@ -262,9 +262,9 @@ def test_a_game_that_somebody_waits_for_gets_its_share_of_a_busy_machine(data_di
     for name, flag in (("CREATE_NEW_PROCESS_GROUP", 1), ("BELOW_NORMAL_PRIORITY_CLASS", 2)):
         monkeypatch.setattr(jobs.subprocess, name, flag, raising=False)
     monkeypatch.setattr(jobs.subprocess, "Popen", lambda *_, **given: started.append(given) or SimpleNamespace(pid=1))
-    for kind, args in (("game", {"game_id": "1"}), ("refresh", {})):
+    for kind, args in (("game", {"game_id": "1"}), ("first", {}), ("refresh", {})):
         jobs._spawn(state.add_job(kind, args)[0]["id"])
-    assert [given["creationflags"] for given in started] == [1, 1 | 2]
+    assert [given["creationflags"] for given in started] == [1, 1, 1 | 2]
 
 
 def test_a_game_without_moves_says_so(client, no_later_steps, monkeypatch):

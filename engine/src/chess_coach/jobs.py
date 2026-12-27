@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import partial
 
-from chess_coach import accounts, config, endpoints, state, work_queue
+from chess_coach import accounts, config, endpoints, fullspeed, state, work_queue
 from chess_coach.config import ENGINE_ROOT, data_dir, hosted
 from chess_coach.lazy import pl
 from chess_coach.work_queue import JobError
@@ -116,6 +116,15 @@ def _about(game_id: str) -> dict:
     return {"game_id": game_id} | ({"side": kept["my_color"], "rules": kept["rules"]} if kept else {})
 
 
+def python() -> tuple[str, dict[str, str]]:
+    """What starts Python, and what it has to be told. On Windows the one of a virtual environment only starts the real
+    one, which then nobody has asked to run at full speed. `multiprocessing` goes past it in the same way."""
+    real = getattr(sys, "_base_executable", None)
+    if sys.platform == "win32" and real and real != sys.executable:
+        return real, {"__PYVENV_LAUNCHER__": sys.executable}
+    return sys.executable, {}
+
+
 def _spawn(job_id: str) -> None:
     logs = data_dir() / "job_logs"
     logs.mkdir(parents=True, exist_ok=True)
@@ -124,20 +133,23 @@ def _spawn(job_id: str) -> None:
         detach = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | quiet}
     else:  # `run` does the same there
         detach = {"start_new_session": True}
+    program, told = python()
     with (logs / f"{job_id}.log").open("wb") as log:
         # stdin and stdout are never inherited: under the MCP server they carry the protocol.
         proc = subprocess.Popen(
-            [sys.executable, "-m", "chess_coach.cli", "job", job_id],
+            [program, "-m", "chess_coach.cli", "job", job_id],
             cwd=ENGINE_ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-            env=_environment(), **detach,
+            env=_environment() | told, **detach,
         )  # fmt: skip
+    fullspeed.ask(proc.pid)  # it asks for itself too, but until then its start can take half a minute
     state.update_job(job_id, pid=proc.pid)
 
 
 def _is_waited_for(job: dict) -> bool:
-    """One game takes seconds and somebody looks on, so it gets its share of a busy machine. The others take minutes
-    while the player may be doing something else with it, so they only get what is left."""
-    return job["kind"] == "game"
+    """Somebody looks on while one game is analysed, and a new player while their first ones are, so those get their
+    share of a busy machine. A refresh takes minutes while the player may be doing something else, so it only gets what
+    is left."""
+    return job["kind"] in ("game", "first")
 
 
 def _environment() -> dict[str, str]:

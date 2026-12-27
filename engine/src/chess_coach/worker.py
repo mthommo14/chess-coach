@@ -248,25 +248,16 @@ def folder_of(player_id: str) -> Path:
     return config.shared_dir() / "players" / player_id
 
 
-def _python() -> tuple[str, dict[str, str]]:
-    """What starts Python, and what it has to be told. On Windows the one of a virtual environment only starts the real
-    one, which then nobody has asked to run at full speed. `multiprocessing` goes past it in the same way."""
-    real = getattr(sys, "_base_executable", None)
-    if sys.platform == "win32" and real and real != sys.executable:
-        return real, {"__PYVENV_LAUNCHER__": sys.executable}
-    return sys.executable, {}
-
-
 def _start(job: dict) -> subprocess.Popen:
     """The process of a job. What it prints can name people, so it goes to a file among those of the player."""
     path = folder_of(job["player_id"]) / "work.log"
     path.parent.mkdir(parents=True, exist_ok=True)
     fresh = not path.exists() or path.stat().st_size > LOG_BYTES
-    if sys.platform == "win32":  # at the usual priority: below it a Stockfish may get no turn to start
+    if sys.platform == "win32":  # at the usual priority: below it a search takes more than twice as long
         apart = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
     else:
         apart = {"start_new_session": True}
-    python, told = _python()
+    python, told = jobs.python()
     with path.open("wb" if fresh else "ab") as out:
         process = subprocess.Popen(
             [python, "-m", PROGRAM, "worker", "--job", job["id"]],
