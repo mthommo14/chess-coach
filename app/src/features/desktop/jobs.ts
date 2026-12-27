@@ -147,7 +147,11 @@ export function lookQuietly() {
 /** Starts a job. `name` is what its toast calls it. */
 export function startJob(request: JobRequest, name?: string) {
   return api.startJob(request).then(
-    (job) => followJob(job, name),
+    (job) => {
+      // It can be the look that nobody asked for until now.
+      quiet.delete(job.id);
+      followJob(job, name);
+    },
     (error: unknown) => {
       showToast(error instanceof ApiError ? error.message : 'That could not be started.', { tone: 'error' });
     },

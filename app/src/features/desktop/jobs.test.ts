@@ -1,7 +1,10 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
 import { api, ApiError } from '@/api/client';
 import type { Job } from '@/api/types';
 
-import { lookQuietly, pollAfter, startJob } from './jobs';
+import { lookQuietly, pollAfter, startJob, useJobs } from './jobs';
 import { invalidate } from './resource';
 import { showToast } from './toast';
 
@@ -16,6 +19,8 @@ const job = (changes: Partial<Job>): Job =>
   ({ id: 'job_1', kind: 'refresh', status: 'running', step: null, done: 0, total: 0, error: null, game_id: null, ...changes }) as Job;
 const start = api.startJob as jest.Mock;
 const read = api.job as jest.Mock;
+/** The jobs that a page shows. */
+const listed = () => renderToStaticMarkup(createElement(() => useJobs().map(({ id }) => id).join(' '))).split(' ');
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -38,6 +43,22 @@ test('a look for new games that nobody asked for says nothing, whatever comes of
   await jest.advanceTimersByTimeAsync(2000);
   expect(invalidate).toHaveBeenCalledWith('games');
   expect(showToast).not.toHaveBeenCalled();
+});
+
+test.each([
+  { ends: { status: 'done' } as const, says: 'Your games are up to date', stays: false },
+  { ends: { status: 'failed', error: 'Chess.com does not answer.' } as const, says: null, stays: true },
+])('but when the player asks for one while it goes on, they are told that it is $ends.status', async ({ ends, says, stays }) => {
+  const id = `job_asked_${ends.status}`;
+  start.mockResolvedValue(job({ id }));
+  lookQuietly();
+  await jest.advanceTimersByTimeAsync(0);
+  await startJob({ kind: 'refresh' });
+  read.mockResolvedValue(job({ id, ...ends }));
+  await jest.advanceTimersByTimeAsync(2000);
+  expect(jest.mocked(showToast).mock.calls.flat()).toEqual(says ? [says] : []);
+  // One that failed stays in the list, from which the page tells of it and offers to try again.
+  expect(listed().includes(id)).toBe(stays);
 });
 
 describe('a look for new games in turns', () => {
