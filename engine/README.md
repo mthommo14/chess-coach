@@ -836,6 +836,7 @@ It is the same API with these switched on, and the local copy uses none of it.
 | `CHESS_COACH_SIGN_UP` | Who may have an account: `open` is anyone, and `owner`, which holds unless it is set, is the owner alone. |
 | `RESEND_API_KEY` | Sends the email with the code. |
 | `CHESS_COACH_MAIL_FROM` | Who that email is from, such as `ChessBrain <code@chess.example.com>`. Without it, Resend's shared sender, which reaches only the address of the Resend account. |
+| `CHESS_COACH_MAIL_REPLY_TO` | Where an answer to that email goes, which is how the privacy page says the owner can be reached. Everyone who asks for a code can see it. Without it an answer goes nowhere. |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | The project, and the key for its file storage. The codes in the database are hashed with that key too. |
 | `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD` | The transaction pooler and the database password. |
 | `CHESS_COACH_BUCKET` | The private storage bucket, `chess-coach` unless set. |

@@ -17,6 +17,9 @@ log = logging.getLogger("chess_coach.mail")
 # Resend's shared sender, which only reaches the address the Resend account was made with. With a domain of one's own,
 # CHESS_COACH_MAIL_FROM names an address on it, and then an email can go to anyone.
 SENDER = "ChessBrain <onboarding@resend.dev>"
+# Where an answer to the email goes, because the privacy page tells people to write one. It is never the owner's address
+# unless they say so: everyone who asks for a code sees it.
+ANSWERS = "CHESS_COACH_MAIL_REPLY_TO"
 LASTS_MINUTES = 15
 
 TEXT = f"""Your ChessBrain code is {{code}}
@@ -63,6 +66,9 @@ def send_code(to: str, code: str) -> bool:
         "subject": f"{shown} is your ChessBrain code",
         "html": HTML.format(code=shown), "text": TEXT.format(code=shown),
     }  # fmt: skip
+    answers = os.environ.get(ANSWERS, "").strip()
+    if "@" in answers:  # the deploy script sends "none" where nobody has set it
+        email["reply_to"] = answers
     once = {"Idempotency-Key": str(uuid.uuid4())}  # so that trying again never sends it twice
     for _ in range(2):
         try:

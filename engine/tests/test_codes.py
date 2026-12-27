@@ -46,6 +46,16 @@ def test_the_email_says_the_code_and_how_long_it_works_and_has_no_link(sent, mon
     assert sent[1]["from"] == "ChessBrain <code@chess.example>"
 
 
+def test_an_answer_to_the_email_goes_where_the_owner_says_and_never_to_them_by_itself(sent, monkeypatch):
+    for number, (said, answers) in enumerate(
+        [(None, None), ("none", None), (" help@chess.example ", "help@chess.example")]
+    ):
+        if said is not None:
+            monkeypatch.setenv(mail.ANSWERS, said)
+        codes.ask(f"alex{number}@example.com", None, HERE)
+        assert sent[-1].get("reply_to") == answers
+
+
 @pytest.mark.parametrize("answers", [[403], [500, 500], [None, None]])
 def test_an_email_that_did_not_go_is_told_and_costs_nothing(sent, accounts_here, answers, caplog):
     first = codes.ask(ALEX, None, HERE)

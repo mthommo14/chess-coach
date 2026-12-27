@@ -184,6 +184,7 @@ def site(shared, built, supabase, resend, monkeypatch):
     }.items():  # fmt: skip
         monkeypatch.setenv(name, value)
     monkeypatch.delenv("CHESS_COACH_MAIL_FROM", raising=False)
+    monkeypatch.delenv("CHESS_COACH_MAIL_REPLY_TO", raising=False)
     with hosted.Browser(server.create_app(probe=False)) as client:
         yield client
 
@@ -197,6 +198,7 @@ def accounts_here(data_dir, supabase, resend, monkeypatch):
     monkeypatch.setenv("ALLOWED_EMAIL", hosted.OWNER)
     monkeypatch.setenv("CHESS_COACH_SIGN_UP", "open")
     monkeypatch.delenv("CHESS_COACH_MAIL_FROM", raising=False)
+    monkeypatch.delenv("CHESS_COACH_MAIL_REPLY_TO", raising=False)
     with state.common() as con:
         for step in migrations.MIGRATIONS:
             for sql in migrations.statements(step.hosted_once):

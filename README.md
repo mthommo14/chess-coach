@@ -253,7 +253,11 @@ Until you say otherwise, only you can sign in, and anyone else is told that the 
    ```
    CHESS_COACH_SIGN_UP=open
    CHESS_COACH_MAIL_FROM="ChessBrain <code@<your domain>>"
+   CHESS_COACH_MAIL_REPLY_TO=<an address that you read>
    ```
+
+   The last one is where an answer to the email goes, and everyone who asks for a code can see it.
+   The script does not open the site while one of the two is missing.
 
 Anyone with an email address can then make an account, with a player of their own.
 Set `CHESS_COACH_SIGN_UP=owner` again to close it: everyone but you is out from the moment that version is live, and everything of theirs is kept.

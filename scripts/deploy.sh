@@ -155,9 +155,16 @@ if [ "$dry" = yes ]; then
 fi
 
 if [ "$send" = yes ]; then
+  if [ "$(setting CHESS_COACH_SIGN_UP)" = open ]; then
+    case "$(setting CHESS_COACH_MAIL_FROM)" in
+      "" | *resend.dev*) fail "Resend's shared sender reaches only you. Set CHESS_COACH_MAIL_FROM to an address on your own domain before you open the site." ;;
+    esac
+    [[ "$(setting CHESS_COACH_MAIL_REPLY_TO)" == *@* ]] ||
+      fail "The privacy page tells people to answer the email with their code. Set CHESS_COACH_MAIL_REPLY_TO to an address that you read before you open the site."
+  fi
   echo "Sending the settings for $target."
   for name in SUPABASE_URL SUPABASE_SECRET_KEY SUPABASE_DB_HOST SUPABASE_DB_PASSWORD OPENROUTER_API_KEY RESEND_API_KEY ALLOWED_EMAIL CHESS_COACH_SIGN_UP \
-    CHESS_COACH_MAIL_FROM CHESS_COACH_USERNAME CHESS_COACH_PLAYER_NAME CHESS_COACH_MORE_PLAYERS CHESS_COACH_JEV CHESS_COACH_MEANING; do
+    CHESS_COACH_MAIL_FROM CHESS_COACH_MAIL_REPLY_TO CHESS_COACH_USERNAME CHESS_COACH_PLAYER_NAME CHESS_COACH_MORE_PLAYERS CHESS_COACH_JEV CHESS_COACH_MEANING; do
     value="$(setting "$name")"
     [ "$name" != CHESS_COACH_USERNAME ] || value="${value:-$(player username)}"
     [ "$name" != CHESS_COACH_PLAYER_NAME ] || value="${value:-$(player name)}"
@@ -169,6 +176,7 @@ if [ "$send" = yes ]; then
         [[ "$value" =~ ^(owner|open)$ ]] || fail "CHESS_COACH_SIGN_UP has to be owner or open."
         ;;
       CHESS_COACH_MAIL_FROM) value="${value:-ChessBrain <onboarding@resend.dev>}" ;;
+      CHESS_COACH_MAIL_REPLY_TO) value="${value:-none}" ;;
     esac
     [ -n "$value" ] || fail "$name is not set. Put it in $root/.env."
     # Over standard input, because other people on this computer can read a command line.

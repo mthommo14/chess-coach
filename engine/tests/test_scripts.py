@@ -356,13 +356,31 @@ def test_who_may_sign_up_and_who_the_email_is_from_are_sent_also_when_nobody_sai
     assert site.deploy("--settings-only").returncode == 0
     assert site.setting("CHESS_COACH_SIGN_UP") == "owner"
     assert site.setting("CHESS_COACH_MAIL_FROM") == mail.SENDER
+    assert site.setting(mail.ANSWERS) == "none"
     env = site.tree / ".env"
-    env.write_text(f'{env.read_text()}CHESS_COACH_SIGN_UP=open\nCHESS_COACH_MAIL_FROM="Chess <code@chess.example>"\n')
+    env.write_text(
+        f'{env.read_text()}CHESS_COACH_SIGN_UP=open\nCHESS_COACH_MAIL_FROM="Chess <code@chess.example>"\n'
+        f"{mail.ANSWERS}=help@chess.example\n"
+    )
     assert site.deploy("--settings-only").returncode == 0
+    assert site.setting(mail.ANSWERS) == "help@chess.example"
     assert site.setting("CHESS_COACH_SIGN_UP") == "open"
     assert site.setting("CHESS_COACH_MAIL_FROM") == "Chess <code@chess.example>"
     done = site.deploy("--settings-only", CHESS_COACH_SIGN_UP="everyone")
     assert done.returncode != 0 and "owner or open" in done.stderr
+
+
+@pytest.mark.parametrize(("lacks", "says"), [("CHESS_COACH_MAIL_FROM", "reaches only"), (mail.ANSWERS, "privacy page")])
+def test_a_site_is_not_opened_whose_codes_reach_nobody_or_whose_owner_cannot_be_written_to(site, lacks, says):
+    """Whoever asked for a code would wait for an email that never comes."""
+    settings = {
+        "CHESS_COACH_SIGN_UP": "open",
+        "CHESS_COACH_MAIL_FROM": "Chess <code@chess.example>",
+        mail.ANSWERS: "help@chess.example",
+    }
+    done = site.deploy("--settings-only", **(settings | {lacks: ""}))
+    assert done.returncode != 0 and says in done.stderr
+    assert site.setting("CHESS_COACH_SIGN_UP") is None, "and nothing was sent"
 
 
 # ---------- the verify skill's server ----------
