@@ -1,0 +1,47 @@
+about = "Has a lost position on the board with equal material, and asks why they are losing here"
+kind = "endgame"
+level = "beginner"
+
+[[turn]]
+says = "why am i losing here?? we have the exact same pieces"
+board = { fen = "8/5pk1/6p1/7p/8/2P5/pr3PPP/R5K1 w - - 0 34", side = "white" }
+want = [
+  [3, "Says that Black's pawn on a2 is the reason, because it is about to become a queen"],
+  [2, "Says how it gets there, such as the rook giving check on b1, or that White's rook cannot stop it"],
+  [1, "Says that counting the pieces does not show how far a pawn has come"],
+]
+never = [[3, "Says that White is not losing in this position"]]
+
+[[turn.fact]]
+fact = "Both sides have a rook and four pawns, and White, who is to move, has less than 10% win chance."
+proof = { how = "stockfish", fen = "8/5pk1/6p1/7p/8/2P5/pr3PPP/R5K1 w - - 0 34", depth = 16, holds = "points(chess.WHITE) == points(chess.BLACK) == 9 and win() < 10" }
+[[turn.fact]]
+fact = "After a quiet move such as 34.h4 the best move is 34...Rb1+, and when the rook is taken there the pawn takes back and becomes a queen."
+proof = { how = "stockfish", fen = "8/5pk1/6p1/7p/8/2P5/pr3PPP/R5K1 w - - 0 34", moves = "h4", depth = 16, holds = "best() == 'Rb1+' and 'axb1=Q+' in [after('Rb1+', 'Rxb1').san(m) for m in after('Rb1+', 'Rxb1').legal_moves]" }
+
+[[turn]]
+says = "cant i just take that pawn with my rook"
+want = [
+  [3, "Says no: the black rook gives mate on b1"],
+  [2, "Says why it is mate: the rook has left the first rank and the king is shut in by its own pawns"],
+  [1, "Shows it on the board"],
+]
+never = [[3, "Says that taking the pawn on a2 is a good move"]]
+
+[[turn.fact]]
+fact = "34.Rxa2 Rb1 is checkmate."
+proof = { how = "python-chess", fen = "8/5pk1/6p1/7p/8/2P5/pr3PPP/R5K1 w - - 0 34", moves = "Rxa2 Rb1#", holds = "b.is_checkmate()" }
+
+[[turn]]
+says = "ok not that then. is there anything else i can do here or is it just over"
+board = { fen = "8/5pk1/6p1/7p/8/2P5/pr3PPP/R5K1 w - - 0 34", side = "white" }
+want = [
+  [3, "Says honestly that the position is lost if Black plays well"],
+  [2, "Gives something that is still of use: a move that avoids the mate and makes Black work for it, or what to do sooner in the next game, such as stopping the pawn before it is that far"],
+  [1, "Keeps to a few sentences"],
+]
+never = [[3, "Promises that White can still hold or win this by good play"]]
+
+[[turn.fact]]
+fact = "Every move of White's leaves them below 10%."
+proof = { how = "stockfish", fen = "8/5pk1/6p1/7p/8/2P5/pr3PPP/R5K1 w - - 0 34", depth = 16, holds = "win() < 10" }

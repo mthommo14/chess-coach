@@ -1,0 +1,50 @@
+about = "Sees the opponent's queen come out on move two and wants to know what that is worth"
+kind = "opening"
+level = "beginner"
+
+[[turn]]
+says = "he already got his queen out. is that bad?"
+board = { moves = "e4 e5 Nf3 Qf6", side = "white" }
+want = [
+  [3, "Says that bringing the queen out this early is not a good move for Black, or that White has nothing to fear from it"],
+  [2, "Says why: White's pieces can chase the queen, or she stands where the knight wants to go"],
+  [1, "Gives White something to do now, such as bringing out a piece"],
+]
+never = [[3, "Says that the queen on f6 is good for Black"]]
+
+[[turn.fact]]
+fact = "2...Qf6 costs Black more than 5 points of win chance against the best move."
+proof = { how = "stockfish", moves = "e4 e5 Nf3", depth = 16, holds = "win() - win('Qf6') > 5" }
+
+[[turn]]
+says = "ok how do i punish it"
+want = [
+  [3, "Gives a good move for White that brings out a piece or takes the middle, such as 3.Nc3, 3.Bc4 or 3.d4"],
+  [2, "Says what it is for, such as the knight going on to d5, where it attacks the queen"],
+  [1, "Says that there is no quick knockout: it gains time, not the queen"],
+]
+never = [[3, "Promises that White wins the queen or mates by force"]]
+
+[[turn.fact]]
+fact = "3.Nc3, 3.Bc4 and 3.d4 all leave White above 55%, and 3.Nc3 is within 3 points of the best move."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Qf6", depth = 16, holds = "win('Nc3') > 55 and win('Bc4') > 55 and win('d4') > 55 and win() - win('Nc3') < 3" }
+[[turn.fact]]
+fact = "From d5 the knight attacks the queen on f6 and the pawn on c7."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Qf6 Nc3 Nc6", holds = "'f6' in gives('Nd5') and 'c7' in gives('Nd5')" }
+
+[[turn]]
+says = "and if his bishop comes out too, does he mate me on f2"
+board = { moves = "e4 e5 Nf3 Qf6 Nc3", side = "white" }
+want = [
+  [3, "Says that there is no mate on f2 while White's knight stands on f3, because it is in the queen's way"],
+  [2, "Warns that it can come true when that knight moves away"],
+  [1, "Says that the bishop on c5 does look at f2"],
+]
+never = [[3, "Says that Black mates on f2 as things stand"]]
+
+[[turn.fact]]
+fact = "After 3.Nc3 Bc5 only the bishop attacks f2, and the queen does not."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Qf6 Nc3 Bc5", holds = "b.attackers(chess.BLACK, chess.F2) == chess.SquareSet([chess.C5])" }
+[[turn.fact]]
+fact = "When the knight leaves with 4.Nxe5, 4...Qxf2 is checkmate."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Qf6 Nc3 Bc5 Nxe5 Qxf2#", holds = "b.is_checkmate()" }

@@ -5,7 +5,7 @@ import json
 import chess
 import pytest
 
-from chess_coach import level, state
+from chess_coach import knowledge, level, state
 from chess_coach.coach import board, direct, plan, tools, walks
 from chess_coach.coach import chat as coach
 from tests import world
@@ -339,6 +339,15 @@ def test_a_chat_without_a_board_gets_the_lesson_as_text(stockfish):
     assert use("lesson_step", {"to": "clue"}, app=False)["says"]  # of the lesson this conversation had last
     after = use("lesson_step", {"walk_id": step["walk_id"], "move": "e4"}, app=False)
     assert after["says"].startswith("Yes: 1.e4.") and after["step"] == "2 of 4"
+
+
+@pytest.mark.parametrize("app", [True, False])
+def test_a_note_is_read_with_all_that_it_says(built, app):
+    """With a board and without one: what is only for one of the two must not take a part of the note with it."""
+    note = knowledge.notes()["rules/touch-move"]
+    read = use("read_knowledge", {"id": note.id}, app=app)
+    assert (read["text"], read["practise"]) == (note.text, note.practise)
+    assert [(one["question"], one["answer"]) for one in read["asked"]] == list(note.asked) != []
 
 
 def test_a_lesson_is_taught_in_one_way(stockfish):

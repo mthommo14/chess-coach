@@ -2,15 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from chess_coach import api, queries, state, validate
-from tests import world
 
 TOKEN = "s3cret-token"
-
-
-@pytest.fixture
-def built(data_dir):
-    world.build(data_dir)
-    return data_dir
 
 
 @pytest.fixture

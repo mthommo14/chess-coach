@@ -172,7 +172,9 @@ def test_a_checked_answer_that_leaves_out_what_they_asked_is_only_a_note(server,
     replies += [which, Fit(fit), stream({"content": "No, that is allowed: en passant."})]
     events = ask(client, "he took my pawn sideways, is that cheating")
     assert [d["text"] for n, d in events if n == "text_delta"] == ["No, that is allowed: en passant."]
-    assert json.loads(sent[0]["messages"][-1]["content"])["id"] == "rules/en-passant"
+    read = json.loads(sent[0]["messages"][-1]["content"])
+    note = knowledge.notes()["rules/en-passant"]
+    assert (read["id"], read["text"]) == (note.id, note.text)  # what it words its own answer from
 
 
 def test_a_question_in_its_very_words_needs_no_second_look(server):

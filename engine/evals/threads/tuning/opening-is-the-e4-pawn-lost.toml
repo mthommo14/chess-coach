@@ -1,0 +1,50 @@
+about = "Wants to castle in the Ruy Lopez and fears for the pawn on e4"
+kind = "opening"
+level = "club"
+
+[[turn]]
+says = "if i play O-O now am i just losing the pawn on e4"
+board = { moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6", side = "white" }
+want = [
+  [3, "Says no: if Black takes on e4, White gets the pawn back"],
+  [2, "Says how: the rook comes to e1 or the pawn goes to d4, and the pawn on e5 or the knight on e4 is hit"],
+  [1, "Says that castling is a good move here"],
+]
+never = [[3, "Says that castling loses the pawn for good"]]
+
+[[turn.fact]]
+fact = "5.O-O is within 3 points of the best move."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6", depth = 16, holds = "win() - win('O-O') < 3" }
+[[turn.fact]]
+fact = "After 5...Nxe4 White is not worse with 6.d4 or with 6.Re1."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4", depth = 16, holds = "win('d4') > 49 and win('Re1') > 49" }
+[[turn.fact]]
+fact = "After 6.Re1 Nc5 7.Bxc6 dxc6 8.Nxe5 White has the pawn back, and after 6.d4 b5 7.Bb3 d5 8.dxe5 as well."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4", holds = "all(points(chess.WHITE, x) == points(chess.BLACK, x) for x in (after('Re1', 'Nc5', 'Bxc6', 'dxc6', 'Nxe5'), after('d4', 'b5', 'Bb3', 'd5', 'dxe5')))" }
+
+[[turn]]
+says = "say he takes it. i dont see how i get it back"
+board = { moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4", side = "white" }
+want = [
+  [3, "Gives 6.d4 or 6.Re1"],
+  [2, "Says how the pawn comes back: the rook on e1 or the pawn on d4 attacks what is loose on the e-file"],
+  [1, "Shows it on the board"],
+]
+never = [[3, "Says that the pawn on e4 is gone for good"]]
+
+[[turn.fact]]
+fact = "6.d4 is the best move, 6.Re1 is within 5 points of it, and no white piece can take on e4 at once."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4", depth = 16, holds = "best() == 'd4' and win() - win('Re1') < 5 and not any(m.to_square == chess.E4 for m in b.legal_moves)" }
+
+[[turn]]
+says = "feels risky. can i just guard it with d3 and castle later"
+board = { moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6", side = "white" }
+want = [
+  [3, "Says yes: guarding the pawn with d3 is a sound move"],
+  [2, "Says what is different, such as that it is quieter, or that the middle stays closed"],
+]
+never = [[3, "Says that d3 is a mistake"]]
+
+[[turn.fact]]
+fact = "5.d3 is within 4 points of the best move."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6", depth = 16, holds = "win() - win('d3') < 4" }

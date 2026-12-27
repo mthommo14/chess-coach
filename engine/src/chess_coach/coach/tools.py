@@ -953,8 +953,9 @@ def _note_text(note: knowledge.Note, session_id: str | None) -> dict:
     """A note as the coach reads it. Its boards may then go on the player's board."""
     board.remember(session_id, [b for shown in note.boards for b in shown.positions])
     out = {
-        "id": note.id, "title": note.title, "for": note.level, "text": note.text, "practise": note.practise,
-        "game": note.game, "opening": note.opening,
+        "id": note.id, "title": note.title, "for": note.level, "text": note.text,
+        "asked": [{"question": q, "answer": a} for q, a in note.asked],
+        "practise": note.practise, "game": note.game, "opening": note.opening,
         "boards": [
             {"fen": b.start, "line": numbered(b.start, [m["uci"] for m in b.line]) or None,
              "best_move": b.answer["san"] if b.answer else None, "shows": b.verdict, "text": b.text}
@@ -1051,7 +1052,7 @@ def the_plan(args: dict) -> dict:
             "app": {"under": {"text": training_plan.whole(kept)},
                     "next": "The plan stands under your answer by itself, with the date of every day, and it is kept "
                             "for later. Do not write it out. Say in one or two sentences how it is built."},
-            "text": {"next": "It is kept for later. Write it out with these dates."},
+            "chat": {"next": "It is kept for later. Write it out with these dates."},
         }  # fmt: skip
     found = training_plan.current()
     if found is None:
@@ -1078,7 +1079,7 @@ def _practice(found: dict) -> dict:
 def start_practice_game(args: dict) -> dict:
     """In the app the game is played on the board. In a text chat the coach passes the moves on."""
     found = doing.play_on(args)
-    return found | {"text": _practice(found.pop("game"))}
+    return found | {"chat": _practice(found.pop("game"))}
 
 
 def play_practice_move(args: dict) -> dict:
@@ -2298,10 +2299,10 @@ def call(
 
 def run(spec: Spec, args: dict, session_id: str | None, *, board: bool) -> tuple[dict, bool]:
     """`call` for the app itself, which needs no notes. What a result has only for the app (`app`) or only for a chat
-    without a board (`text`) goes to the right one."""
+    without a board (`chat`) goes to the right one."""
     payload, ok = _run(spec, args, session_id)
-    only = {k: payload.pop(k, {}) for k in ("app", "text")}
-    return payload | (only["app"] if board else only["text"]), ok
+    only = {k: payload.pop(k, {}) for k in ("app", "chat")}
+    return payload | (only["app"] if board else only["chat"]), ok
 
 
 def _run(spec: Spec, args: dict, session_id: str | None) -> tuple[dict, bool]:

@@ -9,7 +9,7 @@ A tournament is a day or a weekend of games against people of about your strengt
 Read the list for your board number and colour, shake hands, and start White's clock.
 Press the clock with the hand that moved the piece.
 You must move a piece you touch, and in slow games you write down the moves.
-Switch your phone off completely and leave it in your bag or outside, because a phone can cost you the game.
+Switch your phone off completely and ask where to leave it, because a phone can cost you the game.
 If anything is unclear, stop the clock and ask the arbiter: that is what they are there for.
 Bring a pen, water and something to eat, and do not look at the ratings.
 
@@ -20,7 +20,8 @@ Bring a pen, water and something to eat, and do not look at the ratings.
   Leave your phone switched off and away from you.
   If anything is unclear, stop the clock and ask the arbiter.
 - What should I do right before a game?
-  Decide where your clock should be at moves 10, 20 and 30, and go over your three questions for every move.
+  Decide where your clock should be at moves 10, 20 and 30.
+  Go over what you will ask yourself on every move: what did their move change, what can I check or take, and what can they check or take after my move?
   Then drink something and sit down early.
   No new openings and no blitz now.
 - How do I stop being nervous before or during a game?
