@@ -3,15 +3,18 @@
 Stockfish gives the lines and the words come from rules, so nothing here is written by a language model.
 """
 
+from functools import partial
+
 import chess
 import chess.engine
 
 from chess_coach import brilliant, exchange, verdict
 from chess_coach.coach import board as practice
 from chess_coach.coach import engine
-from chess_coach.stockfish import MATE_CP, chance, score_cp
+from chess_coach.stockfish import MATE_CP, chance, score_cp, win_pct
 
 LIMIT = chess.engine.Limit(depth=brilliant.DEPTH, time=8.0)  # the player is waiting
+DEEPER = chess.engine.Limit(depth=26, time=8.0)  # some sacrifices look like a draw, or lost, until here
 TAKES = 4  # ways to take that are shown
 SHOWN = 6  # moves of a line that does not come to a point sooner
 
@@ -19,8 +22,23 @@ SHOWN = 6  # moves of a line that does not come to a point sooner
 WhyError = verdict.VerdictError  # a question that has no answer, in words the player can read
 
 
-def _search(board: chess.Board, multipv: int, **only) -> list[chess.engine.InfoDict]:
-    return engine.analyse(board, LIMIT, multipv=multipv, **only)
+def _search(board: chess.Board, multipv: int, limit: chess.engine.Limit = LIMIT, **only) -> list[chess.engine.InfoDict]:
+    return engine.analyse(board, limit, multipv=multipv, **only)
+
+
+def _judge(board: chess.Board, move: chess.Move) -> brilliant.Verdict:
+    """The rule on a move. A no is only said after a deeper look: the first one can end before the sacrifice pays."""
+    judged = brilliant.judge(board, move, _search)
+    return brilliant.judge(board, move, partial(_search, limit=DEEPER)) if judged.fails else judged
+
+
+def _replies(after: chess.Board, moves: list[chess.Move], count: int, worth: float) -> list[chess.engine.InfoDict]:
+    """The best of these answers to the move, the best first. The move is `worth` its win chance against all of them, so
+    where one seems to leave much less, the search has not seen the end of it and looks deeper."""
+    found = _search(after, count, root_moves=moves)
+    if win_pct(score_cp(found[0]["score"], not after.turn)) < worth - brilliant.CLEAR:
+        return _search(after, count, DEEPER, root_moves=moves)
+    return found
 
 
 def why(fen: str, text: str, lead_in: str | None = None, fen_before: str | None = None) -> dict:
@@ -31,7 +49,7 @@ def why(fen: str, text: str, lead_in: str | None = None, fen_before: str | None 
         move = practice.parse_move(board, text)
     except ValueError as err:
         raise WhyError(f"{text} is not a legal move there.") from err
-    judged = brilliant.judge(board, move, _search)
+    judged = _judge(board, move)
     after = board.copy(stack=False)
     after.push(move)
     out = {"uci": move.uci(), "san": board.san(move), "fen": after.fen()}
@@ -43,8 +61,8 @@ def why(fen: str, text: str, lead_in: str | None = None, fen_before: str | None 
     square = chess.parse_square(found["square"]) if found["gives"] else None
     takes = [reply for reply in after.legal_moves if reply.to_square == square]
     others = [reply for reply in after.legal_moves if reply.to_square != square]
-    taken = _search(after, min(TAKES, len(takes)), root_moves=takes) if takes else []
-    refused = _search(after, 1, root_moves=others) if others else []
+    taken = _replies(after, takes, min(TAKES, len(takes)), judged.win_after) if takes else []
+    refused = _replies(after, others, 1, judged.win_after) if others else []
     return out | {
         "brilliant": found,
         "comment": _in_short(board, move, found, bool(others)),
