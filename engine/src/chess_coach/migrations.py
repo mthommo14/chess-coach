@@ -409,11 +409,11 @@ CREATE INDEX sign_in_codes_email ON sign_in_codes(email, created_at);
         "work for the computer that analyses games",
         "",
         hosted_once="""
-CREATE TABLE work (
+CREATE TABLE work (                       -- one row for a job, from its first part to its last
     id           TEXT PRIMARY KEY,
-    player_id    TEXT NOT NULL,           -- one of account_players
-    kind         TEXT NOT NULL,           -- first | refresh | game
-    part         INTEGER NOT NULL DEFAULT 0,  -- of a `first`: which of its parts
+    player_id    TEXT NOT NULL,           -- one of account_players, or for a `remove` one who was there
+    kind         TEXT NOT NULL,           -- first | refresh | game | remove
+    part         INTEGER NOT NULL DEFAULT 0,  -- of a `first`: the part that is next
     args_json    TEXT NOT NULL,
     priority     INTEGER NOT NULL,        -- the smallest goes first
     status       TEXT NOT NULL CHECK (status IN ('queued', 'running', 'done', 'failed')),
@@ -421,9 +421,8 @@ CREATE TABLE work (
     done         INTEGER NOT NULL DEFAULT 0,
     total        INTEGER NOT NULL DEFAULT 0,
     result_json  TEXT,
-    version      TEXT,                    -- the published files that hold what this part made
     error        TEXT,
-    attempts     INTEGER NOT NULL DEFAULT 0,
+    attempts     INTEGER NOT NULL DEFAULT 0,  -- at this part
     not_before   REAL NOT NULL,           -- a part that failed waits a while
     worker       TEXT,
     token        TEXT,                    -- of the try that is going on: an older one may not write any more
@@ -431,9 +430,15 @@ CREATE TABLE work (
     created_at   REAL NOT NULL,
     updated_at   REAL NOT NULL
 );
-CREATE UNIQUE INDEX work_once ON work(player_id, kind, part, args_json) WHERE status IN ('queued', 'running');
+CREATE UNIQUE INDEX work_once ON work(player_id, kind, args_json) WHERE status IN ('queued', 'running');
 CREATE UNIQUE INDEX work_alone ON work(player_id) WHERE status = 'running';
 CREATE INDEX work_next ON work(status, priority, created_at);
+CREATE INDEX work_player ON work(player_id, created_at);
+CREATE TABLE shelves (                    -- which version of a player's games the site has to show
+    player_id     TEXT PRIMARY KEY,
+    version       TEXT NOT NULL,          -- as the shelf's manifest has it
+    published_at  REAL NOT NULL
+);
 CREATE TABLE workers (
     name     TEXT PRIMARY KEY,
     seen_at  REAL NOT NULL,

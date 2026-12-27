@@ -543,7 +543,7 @@ def test_jobs_say_where_games_are_fetched(site):
     enter(site)
     reply = site.post("/api/jobs", json={"kind": "refresh"})
     assert reply.status_code == 503 and "your own computer" in reply.json()["error"]["message"]
-    with pytest.raises(jobs.NoJobsHereError):
+    with config.playing_as(None), pytest.raises(jobs.NoJobsHereError):
         jobs.start("game", {"game_id": "1"})
     from chess_coach.coach import prompts
 

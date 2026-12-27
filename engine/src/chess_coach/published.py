@@ -9,6 +9,11 @@ shared manifest also has each player's coaching settings, because the app needs 
 The hosted copy fetches the files into its temporary folder when the first signed-in request arrives, and looks for a
 newer manifest once a minute. The library is fetched only when something needs it, because it is the largest file
 and most visits do without it.
+
+The players of the accounts are not in `chess-coach publish`. The worker (`worker.py`) puts each on a shelf of their
+own with `publish_player`, a version after every part of its work, and touches nobody else's shelf and nothing in
+`shared/`. The queue says which version is out (`work_queue.version`), so the hosted copy fetches it at the next request
+and not up to a minute later.
 """
 
 import contextlib
@@ -27,13 +32,14 @@ from pathlib import Path
 
 import httpx
 
-from chess_coach import config, players, supabase
+from chess_coach import config, players, supabase, work_queue
 from chess_coach.config import coach_db, library_db, raw_dir
 
 log = logging.getLogger("chess_coach.published")
 
 MANIFEST = "manifest.json"
 CHECK_SECONDS = 60.0  # how often the hosted copy looks for a newer version
+MISSED_SECONDS = 10.0  # before a newer version that could not be fetched is asked for again
 KEEP_SECONDS = 365 * 86400  # a file's name changes with its contents, so it may be cached for as long as anyone likes
 
 
@@ -109,6 +115,46 @@ def publish(with_library: bool = True) -> dict[str, dict]:
     return out
 
 
+def publish_player() -> str:
+    """Upload what changed for the chosen player, who has an account. Returns the version, for `work_queue.show`."""
+    chosen = config.player()
+    if chosen is None or not chosen.added_here:
+        raise ValueError("Only an account's player is published by themselves.")
+    return _publish(chosen.id)["version"]
+
+
+def remove(player_id: str) -> None:
+    """Take everything of an account's player off the site: first the manifest, so that nobody is told of a file that
+    is gone. It can be done again after it was cut short. Raises what `supabase` raises when the storage is away."""
+    if player_id in (players.USUAL, SHARED, *(p.id for p in players.more())):
+        raise ValueError(f"The shelf {player_id} is not an account's.")
+    there = supabase.names(player_id)
+    supabase.delete([f"{player_id}/{MANIFEST}"] if MANIFEST in there else [])
+    supabase.delete(sorted(f"{player_id}/{name}" for name in there if name != MANIFEST))
+
+
+def bring_back() -> bool:
+    """Make the chosen player's tables again from what is on their shelf, for a worker whose disk has none of them.
+    Returns whether there was anything."""
+    import duckdb
+
+    from chess_coach import analyse, db
+
+    stored = supabase.download(f"{_own_shelf()}/{MANIFEST}")
+    entry = json.loads(stored)["files"].get("coach.duckdb") if stored else None
+    if entry is None:
+        return False
+    path = coach_db()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(_unpacked(entry))
+    config.parquet_dir().mkdir(parents=True, exist_ok=True)
+    with contextlib.closing(duckdb.connect(str(path), read_only=True)) as con:
+        for name, file in db.files().items():
+            with contextlib.suppress(duckdb.CatalogException):  # it is from before there was such a table
+                analyse.write_parquet(con.execute(f"SELECT * FROM {name}").pl(), config.parquet_dir() / file)
+    return True
+
+
 def _publish(shelf: str, with_library: bool = False) -> dict:
     """Upload what changed on one shelf, then the manifest that names it."""
     stored = supabase.download(f"{shelf}/{MANIFEST}")
@@ -126,7 +172,9 @@ def _publish(shelf: str, with_library: bool = False) -> dict:
     part = before["library"]
     if with_library and library_db().exists():
         part = _publish_library(part, there)
-    manifest = {"published_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "files": files, "library": part}
+    version = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()[:16]
+    manifest = {"published_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "version": version, "files": files,
+                "library": part}  # fmt: skip
     if shelf == SHARED:
         manifest["players"] = _coaching_settings()
     body = json.dumps(manifest, indent=1).encode()
@@ -209,6 +257,32 @@ class _Shelf:
         self.manifest: dict | None = None
         self.placed: dict[str, str] = {}  # each file here and the hash it has
         self.checked_at = 0.0
+        self.heard: str | None = None  # the version the queue named when this was fetched
+        self.missed_at = -MISSED_SECONDS
+
+    def ensure_version(self, version: str | None) -> None:
+        """The same as `ensure`, but a version that was not named before is fetched at once. The manifest goes up before
+        its version is named, so whoever hears of one finds it, or a newer one. None is for a shelf that has nothing
+        yet, or nothing any more."""
+        if self.manifest is not None and version == self.heard:
+            self.ensure()
+            return
+        if version and self.manifest is not None and time.monotonic() - self.missed_at < MISSED_SECONDS:
+            return
+        with self.lock:
+            if self.manifest is not None and version == self.heard:  # another request has fetched it
+                return
+            try:
+                self._update(timeout=20)
+            except NotPublishedError as err:
+                if version is None:  # what is here is of an account that was unlinked
+                    self.manifest, self.placed = None, {}
+                if self.manifest is None:
+                    raise
+                log.warning("could not fetch the newer data: %s", err)  # what is here still works
+                self.missed_at = time.monotonic()
+                return
+            self.heard, self.checked_at = version, time.monotonic()
 
     def ensure(self) -> None:
         """The first call waits for the data; later ones look for a newer version now and then."""
@@ -245,12 +319,7 @@ class _Shelf:
     def place(self, file: File, entry: dict) -> None:
         if self.placed.get(file.name) == entry["sha256"]:
             return
-        packed = supabase.download(entry["object"])
-        if packed is None:
-            raise NotPublishedError(f"{entry['object']} is named in the manifest but missing.")
-        body = gzip.decompress(packed)
-        if hashlib.sha256(body).hexdigest() != entry["sha256"]:
-            raise NotPublishedError(f"{entry['object']} is damaged.")
+        body = _unpacked(entry)
         path = file.path()
         path.parent.mkdir(parents=True, exist_ok=True)
         fresh = path.with_name(f"{path.name}.new")
@@ -265,6 +334,16 @@ class _Shelf:
             openings.book.cache_clear()
 
 
+def _unpacked(entry: dict) -> bytes:
+    packed = supabase.download(entry["object"])
+    if packed is None:
+        raise NotPublishedError(f"{entry['object']} is named in the manifest but missing.")
+    body = gzip.decompress(packed)
+    if hashlib.sha256(body).hexdigest() != entry["sha256"]:
+        raise NotPublishedError(f"{entry['object']} is damaged.")
+    return body
+
+
 _shelves: dict[str, _Shelf] = {}
 _shelves_lock = threading.Lock()
 
@@ -276,9 +355,24 @@ def _shelf(name: str) -> _Shelf:
 
 def ensure() -> None:
     """Have the published data of the chosen player here, and what all players share."""
-    own = _own_shelf()
-    for name in (SHARED, own):
-        _shelf(name).ensure()
+    _shelf(SHARED).ensure()
+    chosen, own = config.player(), _shelf(_own_shelf())
+    if chosen is None or not chosen.added_here:
+        own.ensure()
+        return
+    try:
+        version = work_queue.version(chosen.id)
+    except _database_away() as err:
+        log.warning("the queue did not say which version is out: %s", type(err).__name__)
+        own.ensure()  # which looks for itself, once a minute
+        return
+    own.ensure_version(version)
+
+
+def _database_away() -> type[Exception]:
+    from chess_coach import postgres  # which this computer may not have
+
+    return postgres.UnavailableError
 
 
 def ensure_shared() -> None:
@@ -287,7 +381,11 @@ def ensure_shared() -> None:
 
 
 def coaching() -> config.Coaching:
-    """The published coaching settings of the chosen player: none of them before anything was published."""
+    """The published coaching settings of the chosen player: none of them before anything was published. An account's
+    player has their own in the accounts' tables."""
+    chosen = config.player()
+    if chosen and chosen.added_here:
+        return chosen.coaching
     named = (_shelf(SHARED).manifest or {}).get("players", {})
     return config.Coaching.read(named.get(_own_shelf(), {}))
 

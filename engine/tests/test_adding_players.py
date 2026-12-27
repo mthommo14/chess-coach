@@ -322,12 +322,12 @@ def test_the_first_games_are_there_after_the_first_part(client, sites, quick_eng
 
 @pytest.mark.parametrize("step", ["analysis", "puzzles"])
 def test_a_first_job_outlasts_a_minute_without_stockfish(client, sites, quick_engine, no_puzzles, monkeypatch, step):
-    from chess_coach import puzzles
+    from chess_coach import one_game, puzzles
 
     monkeypatch.setattr(newcomer, "PARTS", (2, 3))
     waited = []
     monkeypatch.setattr(newcomer.time, "sleep", waited.append)
-    where, name = (analyse, "analyse") if step == "analysis" else (puzzles, "run")
+    where, name = (one_game, "look") if step == "analysis" else (puzzles, "run")
     works, failures = getattr(where, name), [1]
 
     def busy(*args, **kwargs):

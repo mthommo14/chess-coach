@@ -16,7 +16,7 @@ DATA = Path(__file__).parent / "data"
 NEXT = migrations.MIGRATIONS[-1].number + 1
 # Only the hosted copy has accounts and a queue, once for everyone.
 ACCOUNTS = {
-    "accounts", "account_sessions", "account_players", "account_links", "sign_in_codes", "work", "workers",
+    "accounts", "account_sessions", "account_players", "account_links", "sign_in_codes", "work", "shelves", "workers",
 }  # fmt: skip
 
 

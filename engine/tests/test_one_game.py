@@ -204,7 +204,7 @@ def test_the_review_can_be_read_while_it_grows(client, no_later_steps, monkeypat
         read.append(client.get(f"/api/games/{game_id}").json())
 
     monkeypatch.setattr(jobs, "_show", spy)
-    monkeypatch.setattr(jobs, "_workers", lambda: 1)
+    monkeypatch.setattr(jobs, "workers", lambda: 1)
     game_id, job_id = job_of(client, OPERA, yours=False)
     jobs.run(job_id)
     *growing, whole = read
@@ -232,7 +232,7 @@ def test_a_move_can_be_tried_again_before_the_game_is_among_the_others(client, n
         tried.append((settled, client.post(f"/api/games/{game['game_id']}/try", json=body).status_code))
 
     monkeypatch.setattr(jobs, "_show", spy)
-    monkeypatch.setattr(jobs, "_workers", lambda: 1)
+    monkeypatch.setattr(jobs, "workers", lambda: 1)
     jobs.run(job_of(client, OPERA, yours=False)[1])
     assert all((status == 200) == (settled is None or settled >= 2) for settled, status in tried)
 
@@ -326,7 +326,7 @@ def test_a_game_that_was_looked_at_is_not_searched_again(client, no_later_steps,
 def test_who_played_it_can_be_said_while_it_is_looked_at(client, no_later_steps, monkeypatch):
     ended = []
     monkeypatch.setattr(jobs, "_alive", lambda *_: True)
-    monkeypatch.setattr(jobs, "_end", ended.append)
+    monkeypatch.setattr(jobs, "end", ended.append)
     game_id, first = job_of(client, CLUB, yours=False)
     state.update_job(first, pid=7, status="running")
     assert client.post("/api/jobs", json={"kind": "game", "game": game_id}).json()["id"] == first

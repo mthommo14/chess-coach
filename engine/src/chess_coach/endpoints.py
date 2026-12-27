@@ -60,11 +60,14 @@ def lichess_profile(user: str | None = None) -> str:
     return f"{LICHESS}/api/user/{user or username()}"
 
 
-def lichess_games(most: int, since_ms: int | None = None, user: str | None = None) -> str:
-    """A player's finished games, newest first, as one JSON object a line."""
+def lichess_games(most: int, since_ms: int | None = None, user: str | None = None,
+                  until_ms: int | None = None) -> str:  # fmt: skip
+    """A player's finished games, newest first, as one JSON object a line. The times are those at which they began."""
     asked = {"max": most, "pgnInJson": "true", "clocks": "true", "opening": "true"}
     if since_ms is not None:
         asked["since"] = since_ms
+    if until_ms is not None:
+        asked["until"] = until_ms
     return f"{LICHESS}/api/games/user/{user or username()}?{urlencode(asked)}"
 
 
@@ -78,15 +81,22 @@ def name_of(url: str) -> str:
 
 def get(url: str, at_once: bool = False) -> dict:
     """The JSON at this address. With `at_once` somebody is waiting for it, so a 429 is told and not sat out."""
-    return json.loads(_read(url, "application/json", at_once))
+    return json.loads(_read(url, "application/json", at_once)[0])
+
+
+def get_if_new(url: str, tag: str | None) -> tuple[dict | None, str | None]:
+    """The same with the tag that the site gives this version of it. None when it is still the version of `tag`."""
+    body, now = _read(url, "application/json", False, tag)
+    return (None, tag) if body is None else (json.loads(body), now)
 
 
 def get_lines(url: str, at_once: bool = False) -> list[dict]:
     """The same for an address that answers with one JSON object a line."""
-    return [json.loads(line) for line in _read(url, "application/x-ndjson", at_once).splitlines() if line.strip()]
+    return [json.loads(line) for line in _read(url, "application/x-ndjson", at_once)[0].splitlines() if line.strip()]
 
 
-def _read(url: str, accept: str, at_once: bool) -> bytes:
+def _read(url: str, accept: str, at_once: bool, tag: str | None = None) -> tuple[bytes | None, str | None]:
+    """What is there and its tag. Nothing when it has not changed since that `tag`."""
     site = name_of(url)
     pauses: Sequence[float] = () if at_once else PAUSES
     with _turn(site, AT_ONCE if at_once else WAIT_FOR_TURN):
@@ -95,11 +105,14 @@ def _read(url: str, accept: str, at_once: bool) -> bytes:
                 raise _slow_down(site)
             time.sleep(left)
         for pause in (*pauses, None):
-            request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
+            headers = {"User-Agent": USER_AGENT, "Accept": accept} | ({"If-None-Match": tag} if tag else {})
+            request = urllib.request.Request(url, headers=headers)
             try:
                 with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
-                    return answer.read()
+                    return answer.read(), answer.headers.get("ETag")
             except urllib.error.HTTPError as err:
+                if err.code == 304:
+                    return None, tag
                 if err.code in (404, 410):
                     raise NotThereError(f"{site} has nothing by that name.") from err
                 if err.code != 429:
