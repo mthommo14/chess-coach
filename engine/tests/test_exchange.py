@@ -32,3 +32,9 @@ def test_a_new_queen_each_is_an_even_trade():
     assert exchange.won(race, ["a7a8q"], chess.WHITE) == "a new queen"
     assert exchange.won(race, ["c2b3", "a2a1q"], chess.BLACK) == "a new queen for a knight"
     assert exchange.won(race, ["a7a8q", "a2a1q", "h1g2", "h7g7", "c2b3"], chess.WHITE) == "a knight"
+
+
+def test_what_could_be_taken_if_nothing_were_done():
+    # White is to move and its pawn on d4 hangs. Protected by the other pawn, it does not.
+    assert exchange.at_risk(chess.Board("4k3/8/3r4/8/3P4/8/8/4K3 w - - 0 1")) == 1
+    assert exchange.at_risk(chess.Board("4k3/8/3r4/8/3P4/4P3/8/4K3 w - - 0 1")) == 0

@@ -116,8 +116,15 @@ def swing(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
 
 def borne_out(board: chess.Board, line: list[str], color: chess.Color, cp: int) -> bool:
     """Whether `cp`, the score for `color`, agrees with the material it has at the end of a line. When it is far lower
-    and not winning, the piece is not kept or is paid for later, and saying that it is won would oversell the move."""
-    return cp >= 300 or balance(board, color) + swing(board, line, color).last - cp / 100 < 2
+    and not winning, the piece is not kept or is paid for later, and saying that it is won would oversell the move.
+
+    It has to agree more closely when the other side threatens to take as much back at the last point that is counted:
+    half a trade looks like a pawn won there, only because it is not their turn."""
+    if cp >= 300:
+        return True
+    won, ends = swing(board, line, color).last, settled(board, line)
+    loose = bool(ends) and ends[-1][1].turn == color and at_risk(ends[-1][1]) >= won
+    return balance(board, color) + won - cp / 100 < (1 if loose else 2)
 
 
 @dataclass(frozen=True)
@@ -244,6 +251,12 @@ def _other_to_move(board: chess.Board) -> chess.Board:
     other.turn = not board.turn
     other.ep_square = None
     return other
+
+
+def at_risk(board: chess.Board) -> int:
+    """The most that the side to move, which is not in check, would lose to a capture if it did nothing about it. A
+    pawn counts too."""
+    return offered(_other_to_move(board))
 
 
 def _mates(board: chess.Board) -> bool:

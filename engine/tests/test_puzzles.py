@@ -532,3 +532,25 @@ def test_a_position_stockfish_fails_on_is_left_for_the_next_run(data_dir, monkey
     assert df.height == 1 and sum(kept.values()) == 1 and rejected == {("missed_chance", puzzles.LEFT): 1}
     df, _, rejected = puzzles.compute(1)
     assert df.height == 2 and not rejected and len(searched) == 3  # only the one that was left
+
+
+def test_half_a_trade_is_not_said_to_win_a_pawn():
+    # 6...exd4 takes a pawn and 8.cxd4 takes one back, so castling wins nothing, and Stockfish has Black behind.
+    fen = "r1bqk2r/pppp1ppp/2nb1n2/4p3/2BPP3/5N2/PPP2PPP/RNBQ1RK1 b kq - 2 5"
+    event = _event(fen_before=fen, uci="e5d4", san="exd4", my_color="black")
+    res = {"acceptable": [["e8g8", 41.79], ["h7h6", 38.95]], "best_cp": -90, "played_cp": -223,
+           "best_line": ["e8g8", "c2c3", "e5d4", "f1e1", "f8e8", "c3d4"]}  # fmt: skip
+    assert puzzles.explain("safe_move", fen=fen, lead_fen=None, lead_uci=None, event=event, res=res, themes=[]) == (
+        "2 moves keep the balance, and 5...O-O is the best. The engine goes on 6.c3 exd4 7.Re1 Re8 8.cxd4. "
+        "You played 5...exd4, and you were losing."
+    )
+    # When Stockfish's score agrees that Black comes out a pawn ahead, it is said.
+    assert puzzles._purpose(fen, res["best_line"], None, 10) == "wins a pawn"
+    # The Berlin Defence: the knight takes on e4, and the pawn on e5 falls for it.
+    fen = "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3"
+    line = ["g8f6", "e1g1", "f6e4", "f1e1", "e4d6", "b5f1"]
+    assert puzzles._purpose(fen, line, None, -38) == "attacks the pawn on e4"
+    # Won later as well, and here it stays won: 43.e6 and 44.exd7 cost Black a rook for two pawns.
+    fen = "1r6/1pkPR3/7p/1P2P1p1/8/7P/5KP1/3r4 w - - 3 42"
+    line = ["e7e8", "b8d8", "e5e6", "d1d7", "e6d7", "c7d7"]
+    assert puzzles._purpose(fen, line, None, -30) == "wins a rook for two pawns"
