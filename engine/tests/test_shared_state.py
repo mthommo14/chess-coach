@@ -91,8 +91,12 @@ def test_the_tables_are_private(shared):
             "SELECT relname FROM pg_class c JOIN pg_namespace n ON n.oid = relnamespace "
             "WHERE nspname = ? AND relkind = 'r' AND NOT relrowsecurity", (postgres.SCHEMA_NAME,),
         ).fetchall()  # fmt: skip
-        tables = con.execute("SELECT count(*) FROM pg_tables WHERE schemaname = ?", (postgres.SCHEMA_NAME,)).fetchone()
-    assert open_tables == [] and tables[0] == len(state.STATE_TABLES) + 6
+        tables = con.execute("SELECT tablename FROM pg_tables WHERE schemaname = ?", (postgres.SCHEMA_NAME,)).fetchall()
+    assert open_tables == []
+    assert {name for (name,) in tables} - set(state.STATE_TABLES) == {
+        "migrations", "sign_ins", "sign_in_tries", "invites", "guest_sign_ins", "chat_turns", "accounts",
+        "account_sessions", "account_players", "account_links", "sign_in_codes", "work", "workers",
+    }  # fmt: skip
 
 
 def test_a_failed_block_is_undone(shared):
