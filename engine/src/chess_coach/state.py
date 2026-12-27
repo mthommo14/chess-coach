@@ -52,6 +52,7 @@ def new_id(prefix: str) -> str:
 
 
 _opening = threading.Lock()
+_open = threading.local()  # the connections that are open in this thread, by the file or the schema they are to
 
 
 class _Connection(sqlite3.Connection):
@@ -62,13 +63,31 @@ class _Connection(sqlite3.Connection):
 
 @contextlib.contextmanager
 def connect() -> Iterator[_Connection]:
-    """One transaction on the app state: it is kept when the block ends, and undone when the block fails."""
+    """One transaction on the app state: it is kept when the block ends, and undone when the block fails.
+
+    Inside of such a block another one for the same player is a part of it, and opens nothing. So whoever has many
+    things to ask puts one around them all: opening takes longer than most questions, and on a hosted copy each opening
+    is four more ways to the database. Nothing may be awaited in it, because it belongs to the thread."""
     if shared_state():
         from chess_coach import postgres
 
-        with postgres.connect() as con:
-            yield con
+        place, opened = postgres.schema(), postgres.connect
+    else:
+        place, opened = str(state_db()), _file
+    here = _open.__dict__
+    if place in here:
+        yield here[place]
         return
+    with opened() as con:
+        here[place] = con
+        try:
+            yield con
+        finally:
+            del here[place]
+
+
+@contextlib.contextmanager
+def _file() -> Iterator[_Connection]:
     path = state_db()
     path.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(path, timeout=10, factory=_Connection)
