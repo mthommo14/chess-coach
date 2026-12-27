@@ -47,6 +47,12 @@ def games_to_look_at() -> "pl.DataFrame":
     return games.filter(played).sort("end_time", descending=True)
 
 
+def settle_kind(set_kind: Callable[[str], None]) -> None:
+    """Have the kind that most of the player's newest games are be the one that counts, before any is analysed."""
+    if not analysed():
+        set_kind(most_played(games_to_look_at().head(LOOKED_AT)))
+
+
 def _fetch(doing: jobs.Doing, quickly: bool) -> None:
     doing.tell(step=jobs.fetching(), done=0, total=0)
     collect.run(quickly=quickly)
@@ -75,13 +81,13 @@ def part(n: int, doing: jobs.Doing, set_kind: Callable[[str], None] = _set_kind)
     that stopped half way carries on where it was. Returns how many are `ready`, `of` how many, and whether there are
     `more`."""
     if n == 0 or not config.games_parquet().exists() or not (config.raw_dir() / "games").exists():
-        _fetch(doing, quickly=True)
+        _fetch(doing, quickly=n == 0)
         if games_to_look_at().is_empty():
             note = "There are no games on this account yet. They come here once you have played."
             if collect.starts() is not None:
                 note = "There are no games in that time. New ones come here once you have played."
             return {"ready": 0, "more": False, "note": note}
-        set_kind(most_played(games_to_look_at().head(LOOKED_AT)))
+        settle_kind(set_kind)
     elif collect.unfinished():
         _fetch(doing, quickly=False)
     kind = config.time_class()

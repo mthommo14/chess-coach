@@ -163,6 +163,7 @@ def test_a_day_that_has_not_come_is_no_day_to_bring_games_in_from(alex, sites):
     tomorrow = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
     told(alex.post("/api/players", json=LINK | {"since": tomorrow}), 400, "bad_request")
     told(alex.post("/api/players", json={"level": None, "since": "2026-01-01"}), 400, "bad_request")
+    told(alex.post("/api/players", json=LINK | {"since": "0024-09-27"}), 400, "bad_request")
     assert alex.account().players == ()
 
 

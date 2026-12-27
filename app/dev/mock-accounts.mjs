@@ -196,6 +196,7 @@ export function createAccounts({ hosted, pace = 1 }) {
       return dayText(day.getTime());
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(since) || Number.isNaN(Date.parse(since)) || Date.parse(since) > Date.now() + DAY) throw new Refused(400, 'bad_request', 'That day cannot be used.');
+    if (since < '2007-01-01') throw new Refused(400, 'bad_request', 'Neither Chess.com nor Lichess has games from before 1 January 2007. Choose that day or a later.');
     return since;
   }
 
@@ -228,8 +229,10 @@ export function createAccounts({ hosted, pace = 1 }) {
 
   function begin(player, kind) {
     if (isGoing(player.job)) return player.job;
-    if (kind === 'refresh' && player.job?.kind === 'refresh' && player.job.status === 'done' && Date.parse(player.job.updated_at) > Date.now() - 10 * MINUTE && !player.older) return player.job;
+    const rests = player.job?.kind === 'refresh' && player.job.status === 'done' && Date.parse(player.job.updated_at) > Date.now() - 10 * MINUTE;
+    if (kind === 'refresh' && rests && !player.older && player.refreshed === player.time_class) return player.job;
     player.job = newJob(kind);
+    if (kind === 'refresh') player.refreshed = player.time_class;
     void work(player, player.job, ++run);
     return player.job;
   }
@@ -262,15 +265,16 @@ export function createAccounts({ hosted, pace = 1 }) {
         return;
       }
       Object.assign(player, { games: all, fetched_at: iso(Date.now()), older: false });
-      if (job.kind === 'refresh' || all === 0) return;
-      let ready = 0;
-      for (const part of [1, 3, 10, 10, 16]) {
-        const more = Math.min(part, all - ready);
-        if (more <= 0) break;
+      const first = job.kind === 'first';
+      const goal = Math.min(all, first ? 40 : 20);
+      let ready = first ? 0 : player.analysed_games;
+      for (const part of first ? [1, 3, 10, 10, 16] : [Math.max(0, 3 - ready), 10, 10]) {
+        const more = Math.min(part, goal - ready);
+        if (more <= 0) continue;
         for (let done = 0; done < more; done += 1) yield [{ status: 'running', step: 'Looking at your newest rapid games', done, total: more }, 8000];
         ready += more;
         player.analysed_games = ready;
-        yield [{ status: 'queued', step: null, done: 0, total: 0, ready }, 3000];
+        yield [first ? { status: 'queued', step: null, done: 0, total: 0, ready } : { status: 'queued', step: `${ready} of ${goal} games are ready.`, done: 0, total: 0 }, 3000];
       }
     };
     for await (const [changes, ms] of steps()) if (!(await set(changes, ms))) return;

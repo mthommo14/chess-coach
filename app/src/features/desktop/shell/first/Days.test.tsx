@@ -1,4 +1,4 @@
-import { doing, draw, type Drawn } from '../../../../../dev/fake-page';
+import { doing, draw, write, type Drawn } from '../../../../../dev/fake-page';
 
 import { Days, useDays } from './Days';
 
@@ -25,10 +25,25 @@ test('three months are chosen, and a day of their own begins with the day that w
   expect([shown.day, field()]).toEqual(['2026-09-27', null]);
   press('The last 12 months');
   press('From a day I choose');
-  expect([shown.day, field()!.value, field()!.max]).toEqual(['2025-12-27', '2025-12-27', '2026-12-27']);
+  expect([shown.day, field()!.value, field()!.min, field()!.max]).toEqual(['2025-12-27', '2025-12-27', '2007-01-01', '2026-12-27']);
+});
+
+test('while the year is typed there is no day yet, and nothing is said to be wrong', () => {
+  page = draw(<Asked />);
+  press('From a day I choose');
+  const seen = ['0002-09-27', '0020-09-27', '0202-09-27', '2024-09-27'].map((typed) => {
+    write(field()!, typed);
+    return [shown.day, field()!.getAttribute('aria-invalid')];
+  });
+  expect(seen).toEqual([[null, null], [null, null], [null, null], ['2024-09-27', null]]);
 });
 
 test('where every choice is here already, a day a year earlier stands there to begin with', () => {
   page = draw(<Asked before="2024-05-01" />);
   expect([shown.day, field()!.value, field()!.max]).toEqual(['2023-05-01', '2023-05-01', '2024-05-01']);
+});
+
+test('and it is never earlier than the sites', () => {
+  page = draw(<Asked before="2007-06-01" />);
+  expect([shown.day, field()!.value]).toEqual(['2007-01-01', '2007-01-01']);
 });

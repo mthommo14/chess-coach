@@ -199,12 +199,13 @@ function Turned({ id }: { readonly id: string }) {
 /** What there is to do before there is something to work on. */
 function Acts({ does, report, player, newest }: { readonly does: 'kind' | 'look' | 'begin'; readonly report: ProgressReport; readonly player: PlayerDetails | null; readonly newest: GamesPage | null }) {
   const fetches = useCanFetch();
+  const { hosted } = useSite();
   const [opened] = useState(Date.now);
   // Only their own computer can fetch and analyse, and only for who has an account. Puzzles count everywhere.
   if (!fetches) return <Btn look="ink" onClick={() => visit('puzzles')}>Solve puzzles</Btn>;
   if (does === 'kind') return <Btn look="ink" onClick={() => visit('you', 'change')}>Count another kind</Btn>;
   if (does === 'begin' || !player?.site) return <Bring site={player?.site ?? null} />;
-  const more = newest && moreToAnalyse(newest.games, report.analysed_games, report.games_needed, opened);
+  const more = newest && moreToAnalyse(newest.games, report.analysed_games, report.games_needed, opened, hosted);
   return <LookBtn days={more?.days}>{more ? lookWords(more.games, report.analysed_games, newest.total) : 'Look for new games'}</LookBtn>;
 }
 

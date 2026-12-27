@@ -73,6 +73,12 @@ describe('on the hosted copy', () => {
     for (const words of ['Who plays here', 'Add a player', 'Remove']) expect(html).not.toContain(words);
   });
 
+  it('offers no older games where there can be none', () => {
+    provide('player', { ...linked, since: '2007-01-01' });
+    expect(page('account')).toContain('From 1 January 2007 on');
+    expect(page('account')).not.toContain('Bring in older ones');
+  });
+
   it('says when another account can be linked', () => {
     provide('account', { ...account, sessions: 1, link_from: '2099-01-14T03:15:00Z' });
     expect(page('account')).toContain('You can link one on 14 January');

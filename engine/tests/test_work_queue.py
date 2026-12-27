@@ -292,6 +292,56 @@ def test_a_refresh_rests_ten_minutes(clock):
     assert q.refresh("acct_00000000p1")["id"] != done["id"]
 
 
+@pytest.mark.parametrize("ends", [q.finish, lambda job, why: q.fail(job, why, again=False)])
+def test_a_refresh_does_not_rest_when_another_kind_of_game_counts_by_now(clock, ends):
+    world.add("acct_00000000p1")
+    q.refresh("acct_00000000p1")
+    job = q.claim("w")
+    q.tell(job, result={"time_class": "rapid"})
+    ends(job, "It has ended.")
+    assert q.refresh("acct_00000000p1")["id"] == job["id"]
+    world.change("UPDATE account_players SET time_class = 'blitz'")
+    assert q.refresh("acct_00000000p1")["id"] != job["id"]
+    again = q.claim("w")
+    q.tell(again, result={"time_class": "blitz"})
+    q.finish(again, "It has ended.")
+    assert q.refresh("acct_00000000p1")["id"] == again["id"]
+
+
+def test_the_further_turns_of_a_refresh_wait_as_those_of_a_first_do(clock):
+    long, new, asks, comes = people(4)
+    q.refresh(long)
+    q.next_part(q.claim("w"), "3 of 20 games are ready.")
+    clock.at += 1
+    q.refresh(new)
+    q.game(asks, "g1")
+    q.first(comes)
+    order = []
+    while job := q.claim("w"):
+        order.append((job["player_id"], job["kind"], job["part"]))
+        q.finish(job, "")
+    assert order == [(comes, "first", 0), (asks, "game", 0), (new, "refresh", 0), (long, "refresh", 1)]
+
+
+def test_somebody_who_asks_again_gets_their_new_games_before_the_further_ones(clock):
+    """Such a turn can be hours away, while the computer is off."""
+    world.add("acct_00000000p1")
+    asked = q.refresh("acct_00000000p1")
+    q.next_part(q.claim("w"), "3 of 20 games are ready.")
+    clock.at += q.REST - 1
+    assert q.refresh("acct_00000000p1")["id"] == asked["id"]
+    assert world.rows("SELECT part FROM work") == [(1,)]
+    clock.at += 1
+    assert q.refresh("acct_00000000p1")["id"] == asked["id"]
+    again = q.claim("w")
+    assert (again["part"], again["priority"]) == (0, q.REFRESH)
+    q.next_part(again, "3 of 20 games are ready.")
+    q.claim("w")
+    clock.at += q.REST
+    q.refresh("acct_00000000p1")
+    assert world.rows("SELECT part, status FROM work") == [(1, "running")]  # nothing is taken from under the worker
+
+
 def test_a_players_games_wait_behind_others_when_there_are_many(clock):
     people(2)
     for n in range(q.MOST_GAMES):

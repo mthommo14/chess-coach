@@ -139,26 +139,49 @@ def remove(player_id: str) -> None:
     supabase.delete(sorted(f"{player_id}/{name}" for name in there if name != MANIFEST))
 
 
-def bring_back() -> bool:
-    """Make the chosen player's tables again from what is on their shelf, for a worker whose disk has none of them.
-    Returns whether there was anything."""
+def _version_file() -> Path:
+    return config.data_dir() / "shelf.version"
+
+
+def version_here() -> str | None:
+    """Which version of their shelf the chosen player's tables on a worker's disk go back to."""
+    path = _version_file()
+    return path.read_text(encoding="utf-8") if path.exists() else None
+
+
+def keep_version(version: str) -> None:
+    """The tables here are that version, and what a worker finds from now on comes on top of it."""
+    _version_file().write_text(version, encoding="utf-8")
+
+
+def bring_back(version: str | None) -> None:
+    """Have on a worker's disk what is on the chosen player's shelf, in the place of what is here of them. The games as
+    their site sent them can be as old as the tables were, so they go too and are fetched again. With None nothing is
+    out, or not any more, and nothing stays here. When the bucket has lost what was out, all that is here stays."""
     import duckdb
 
-    stored = supabase.download(f"{_own_shelf()}/{MANIFEST}")
-    entry = json.loads(stored)["files"].get("coach.duckdb") if stored else None
-    if entry is None:
-        return False
-    path = coach_db()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(_unpacked(entry))
-    config.parquet_dir().mkdir(parents=True, exist_ok=True)
-    with contextlib.closing(duckdb.connect(str(path), read_only=True)) as con:
-        # The games last: by them a worker sees that the others are here.
-        for name, file in sorted(db.files().items(), key=lambda f: f[0] == "games"):
+    shelf = _Shelf(_own_shelf())
+    stored = supabase.download(f"{shelf.name}/{MANIFEST}") if version else None
+    if version and stored is None:
+        return
+    for folder in (config.parquet_dir(), config.data_dir() / "raw"):
+        if folder.exists():
+            shutil.rmtree(folder)
+    for path in (_version_file(), coach_db()):
+        path.unlink(missing_ok=True)
+    if stored is None:
+        return
+    entries = json.loads(stored)["files"]
+    for file in _files(shelf.name):
+        if file.name in entries:
+            shelf.place(file, entries[file.name])
+    config.parquet_dir().mkdir(parents=True)
+    with contextlib.closing(duckdb.connect(str(coach_db()), read_only=True)) as con:
+        for name, file in db.files().items():
             target = str(config.parquet_dir() / file).replace("'", "''")
             with contextlib.suppress(duckdb.CatalogException):  # it is from before there was such a table
                 con.execute(f"COPY {name} TO '{target}' (FORMAT parquet)")
-    return True
+    keep_version(version)
 
 
 def _publish(shelf: str, with_library: bool = False) -> dict:

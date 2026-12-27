@@ -46,6 +46,7 @@ USUAL = "main"
 HEADER = "x-chess-player"
 MOST = 50  # added in the app: far more than a household, and few enough to read at each request
 LONGEST_NAME = 40
+FIRST_DAY = date(2007, 1, 1)  # Chess.com began in that year and Lichess later, so neither has a game from before
 _ID = re.compile(r"[a-z][a-z0-9_]{0,30}")  # it becomes part of a folder's and a database schema's name
 _LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"
 _REMOVED = "player.removed.json"
@@ -219,6 +220,9 @@ def _since(text: str | None, zone: ZoneInfo) -> str:
         raise PlayerError("Write the day like 2026-09-27.") from err
     if day > today:
         raise PlayerError("Games can only be brought in from today or a day before it.")
+    if day < FIRST_DAY:
+        named = f"{FIRST_DAY.day} {FIRST_DAY:%B %Y}"
+        raise PlayerError(f"Neither Chess.com nor Lichess has games from before {named}. Choose that day or a later.")
     return day.isoformat()
 
 

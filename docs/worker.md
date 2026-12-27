@@ -41,10 +41,10 @@ It takes one job at a time, so at most one set of Stockfish processes runs, howe
 |---|---|---|
 | `first` | Somebody links an account | Their games from the day they chose, and the newest 40 analysed, in parts of 1, 3, 10, 10 and 16 |
 | `game` | Somebody asks for a game | That game |
-| `refresh` | Somebody opens the site after an hour or more, or asks for older games; and between 2 and 6 at night, where they live, for everyone who was there in the last 14 days | The new games, and an analysis of the newest 3 of their usual kind |
+| `refresh` | Somebody opens the site after an hour or more, or asks for older games; and between 2 and 6 at night, where they live, for everyone who was there in the last 14 days | The new games, and an analysis of the newest 3 of the kind that counts for them. While fewer than 20 of that kind are analysed, the newest of the others follow, 10 in a turn, until 20 are |
 | `remove` | Somebody unlinks their account or deletes it | Deletes their folder here and what they have in the bucket, and, when the account is gone, the tables they had |
 
-- Everybody's first game comes before anybody's second part.
+- Everybody's first game comes before anybody's second part, and before the further turns of a `refresh`.
   A later part, or the work of the night, is stopped when somebody waits for a first game or for a game they asked for, and goes on afterwards.
 - After each part it uploads that player's files, to a folder in the bucket that only they have, and the site shows them at the next request.
 - It holds a job for a minute at a time.
@@ -65,10 +65,16 @@ Everything about one player is in `players/<id>/`.
 The opening book is there too, and is fetched when it is first needed.
 
 The folder may be deleted while the worker is stopped.
-It fetches a player's tables back from the bucket when it next has a job of theirs, and the games from the site they play on.
+It fetches a player's tables and rating back from the bucket when it next has a job of theirs, and the games from the site they play on.
 What is lost is what Stockfish had found in a part that was not finished.
+
+The file `shelf.version` beside a player's tables says which of the published versions they go back to.
+Before each job the worker compares it with the version that is out (`shelves`).
+When they are the same, it carries on with what is here, also with what was found in a part that was cut short.
+When the site has another one, or the file is missing, what is here of that player makes way for what the site has.
 
 ## Another computer
 
 Set up the engine there with the same settings, stop the worker here, and start one there.
 Two can also run at the same time, each with a folder of its own: no job is given to both, and no two work on one player at once.
+A folder that is older than what the other computer has published does no harm, also when you come back to the first computer after months: each player's tables are brought up to date before their next job.

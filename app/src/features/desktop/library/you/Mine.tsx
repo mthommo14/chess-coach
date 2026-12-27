@@ -17,7 +17,7 @@ import { refreshGames } from '../../games';
 import { isGoing, useJobs } from '../../jobs';
 import { invalidate, provide, reload, useResource } from '../../resource';
 import { Days, useDays } from '../../shell/first/Days';
-import { dateOf } from '../../shell/first/from';
+import { dateOf, EARLIEST } from '../../shell/first/from';
 import { SITE_NAME } from '../../shell/first/link';
 import { keepSought } from '../../shell/first/sought';
 import { closeOver, Over } from '../../shell/Over';
@@ -124,7 +124,7 @@ function Linked({ player, account: { link_from: from } }: { readonly player: Pla
           <Btn look="quiet" busy={going} onClick={() => void refreshGames()}>Look for new games</Btn>
         </Setting>
         <Setting title={going && player.games === 0 ? 'Your games are on the way' : plural(player.games, 'game')} about={sinceWords(player.since)}>
-          {player.since ? <Btn look="quiet" disabled={going} onClick={() => setAsking('older')}>Bring in older ones</Btn> : null}
+          {player.since && player.since > EARLIEST ? <Btn look="quiet" disabled={going} onClick={() => setAsking('older')}>Bring in older ones</Btn> : null}
         </Setting>
         <Setting title="Another account?" about={again ? `You can link one ${again}` : 'Unlink this one first'}>
           <Btn look="quiet" onClick={() => setAsking('unlink')}>Unlink</Btn>
@@ -141,7 +141,7 @@ function Older({ since, zone, onClose }: { readonly since: string; readonly zone
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const bring = ({ currentTarget }: { readonly currentTarget: Element }) => {
-    if (days.day === null) return setProblem(`Which day? Choose one before ${dateOf(since)}.`);
+    if (days.day === null) return setProblem(`Which day? Choose one from ${dateOf(EARLIEST)} on that is before ${dateOf(since)}.`);
     const window = currentTarget.closest('dialog');
     setBusy(true);
     bringOlder(days.day).then(

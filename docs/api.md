@@ -159,6 +159,7 @@ It is always in the field `board`, and `null` when there is none.
   It is what they play most when they are added, and `rapid` for the usual player.
   Where this file says rapid games about the profile, the progress, the strength and the games that wait, it means games of this kind.
 - `since` is the day from which their games are brought in, such as `2026-09-27`, in their own time zone.
+  The earliest is `2007-01-01`: before that day neither Chess.com nor Lichess has games.
   It is `null` for a player from the settings and for one without an account.
 - `added_here` is `true` for a player who was added in the app, and only they can be removed there.
   On the hosted copy it also says that their games are fetched and analysed for them: for a player from the settings that is done on the owner's computer, and the app hides those buttons.
@@ -992,6 +993,7 @@ Long work in the background.
   `asleep` is `true` when that computer has not been heard of for two minutes: the work is kept, and goes on when it is back.
   A `first` is one job there too, from its first part to its last, and is `queued` between two parts.
   Its `step` is then "4 of 40 games are ready.", and "Waiting for its turn" when it stepped aside or has not begun.
+  The same goes for a `refresh` that goes on with further games, with "13 of 20 games are ready.".
   A part that failed is tried twice more by itself, after a minute and after five: the job is `queued` until then, and `step` says what went wrong.
   When `ready` has grown, the next request already reads the new games.
 - `step` says what is happening in words for the player.
@@ -1179,7 +1181,8 @@ Send an account, or how well they play:
 { "site": null, "username": null, "name": "Sam", "level": "new", "time_zone": "Europe/London" }
 ```
 
-- `since` is the day from which games are brought in, not after today, and may be left out: then it is the day three months ago.
+- `since` is the day from which games are brought in, not after today and not before `2007-01-01`, and may be left out: then it is the day three months ago.
+  Any other day gets `400`, and so does one that is no day.
   It goes with an account only, or the answer is `400`.
 - `time_zone` is the browser's own IANA name, and may be left out.
 - `name` is at most 40 characters, and may be `null`: then the coach uses no name, and `PATCH /api/player` can give it later.
@@ -1211,7 +1214,7 @@ Send only what changes:
   A player who has an account keeps it: `409` with `conflict`.
   On the hosted copy it has the same `429` as adding a player.
 - `{ "since": "2025-12-27" }` alone, an earlier day than before, brings in older games with a `refresh` job.
-  The same day or a later one gets `400`, and so does any day for a player whose `since` is `null`: all their games are here.
+  The same day or a later one gets `400`, and so do a day before `2007-01-01` and any day for a player whose `since` is `null`: all their games are here.
 - On the hosted copy a player from the settings can only change their `level`; anything else gets `503` with `unavailable` for them.
 - The usual player can be changed like any other.
   Their file in `.local` is left as it is, and what was changed in the app is used instead of it.
@@ -2090,12 +2093,19 @@ Returns the `Job` at once.
 Asking for work that is already queued or running returns the same job.
 On the hosted copy the work is queued for the owner's computer.
 
-- A `refresh` that has ended less than 10 minutes ago is returned as it is, and no other is started.
+- A `refresh` that has ended less than 10 minutes ago is returned as it is, and no other is started, unless the player's `time_class` is another one by now.
   The app then says that everything is up to date.
   On the hosted copy the app asks for one by itself when it is opened and `fetched_at` is over an hour old, for a player with `added_here` and an account, and says nothing when that fails.
   The computer does so every night for everyone who was here in the last 14 days.
-- A `refresh` analyses those of the newest 3 games of the player's `time_class` that are not analysed yet; any other is analysed when it is asked for with `game`.
-  Its `step` at the end is "4 more games came in." or "There are no new games."
+- A `refresh` fetches what is new and analyses those of the newest 3 games of the player's `time_class` that are not analysed yet, however far back `days` goes.
+  While fewer than the 20 games of that kind are analysed that `GET /api/progress` calls `games_needed`, and there are others, the same job goes on with the newest of those, at most 10 in one turn, until 20 are or none is left.
+  Before each of these turns it waits behind everybody's first game and the games that somebody asked for, as a later part of a `first` does, and it does not fetch again.
+  When it has waited so for 10 minutes and is asked for once more, it begins by looking for new games again.
+  While the player's `first` is `queued` or `running`, the further games are left to that.
+  Any other game is analysed when it is asked for with `game`.
+- The `step` of a `refresh` at its end says how many games came in, such as "4 more games came in.".
+  When none did it is "There are no new games.", or "There are no new games, but 20 of your rapid games are ready now." when it has analysed some.
+- When none of the player's games is analysed yet, a `refresh` sets `time_class` to what they play most, as a `first` does, and one that they have chosen stays.
 - One player can have 10 games waiting: another `game` gets `400` with `bad_request`.
   The first 5 that they ask for in 24 hours go before other people's later parts, and any more go last.
 - A `first` that failed before its first game was ready gets `429` with `too_many` and `retry_at` while too many people wait for theirs, as adding a player does.

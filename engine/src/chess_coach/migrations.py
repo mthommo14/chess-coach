@@ -415,7 +415,7 @@ CREATE TABLE work (                       -- one row for a job, from its first p
     id           TEXT PRIMARY KEY,
     player_id    TEXT NOT NULL,           -- one of account_players, or for a `remove` one who was there
     kind         TEXT NOT NULL,           -- first | refresh | game | remove
-    part         INTEGER NOT NULL DEFAULT 0,  -- of a `first`: the part that is next
+    part         INTEGER NOT NULL DEFAULT 0,  -- of a `first` or a `refresh`: the part that is next
     args_json    TEXT NOT NULL,
     priority     INTEGER NOT NULL,        -- the smallest goes first
     status       TEXT NOT NULL CHECK (status IN ('queued', 'running', 'done', 'failed')),

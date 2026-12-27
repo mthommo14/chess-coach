@@ -1,9 +1,12 @@
 """The computer that does the work of the queue: everybody in turn, what happens when it is killed, and that what it
 puts out for one player is nobody else's business."""
 
+import contextlib
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from types import SimpleNamespace
 
@@ -23,6 +26,7 @@ from chess_coach import (  # fmt: skip
     postgres,
     published,
     puzzles,
+    queries,
     state,
     stockfish,
     worker,
@@ -196,29 +200,156 @@ def test_an_account_without_games(one, fetched, sites):
         assert con.execute("SELECT count(*) FROM games").fetchone()[0] == 0
 
 
-def test_a_refresh_looks_at_the_newest_three(one, fetched, sites):
+def test_an_account_that_was_empty_gets_the_kind_that_is_played_there_later(one, fetched, sites):
+    """Their first job found no games to go by, and it does not run again."""
+    sites.chess_com["example_friend"] = []
+    world.add("acct_00000000p1")
+    world.add("acct_00000000p2", time_class="bullet")
+    q.first("acct_00000000p1")
+    q.first("acct_00000000p2")
+    work(one)
+    sites.chess_com["example_friend"] = [
+        chess_com_game(100 + i, "Example_Friend", "opp", worker_child.NOW - i * 3600, "blitz", worker_child.MOVES)
+        for i in range(4)
+    ]
+    q.refresh("acct_00000000p1")
+    q.refresh("acct_00000000p2")
+    work(one)
+    assert world.rows("SELECT id, time_class FROM account_players ORDER BY id") == [
+        ("acct_00000000p1", "blitz"),
+        ("acct_00000000p2", "bullet"),  # which they chose
+    ]
+    assert [q.latest(p, 1)[0]["step"] for p in ("acct_00000000p1", "acct_00000000p2")] == ["4 more games came in."] * 2
+    assert (looked_at("acct_00000000p1"), looked_at("acct_00000000p2")) == (["100", "101", "102", "103"], [])
+
+
+def looked_at(player_id: str) -> list[str]:
+    with as_the_site(player_id), db.connect() as con:
+        return [r[0] for r in con.execute("SELECT DISTINCT game_id FROM moves ORDER BY 1").fetchall()]
+
+
+def turns(one, player_id: str, most: int = 9) -> list[str]:
+    """What the newest job says after each look of the worker, until it has ended."""
+    said = []
+    for _ in range(most):
+        one.look()
+        job = q.latest(player_id, 1)[0]
+        said += [job["step"]] if job["step"] not in said else []
+        if job["status"] in ("done", "failed"):
+            return said
+    pytest.fail(f"it never came to an end: {said}")
+
+
+def more_games(first: int, count: int, kind: str = "rapid", moves: str = worker_child.MOVES) -> list[dict]:
+    """Newer than those of `games_of`."""
+    return [
+        chess_com_game(first + i, "Example_Friend", "opp", worker_child.NOW + (i + 1) * 3600, kind, moves)
+        for i in range(count)
+    ]
+
+
+def test_a_refresh_looks_at_the_newest_three_once_there_are_enough(one, fetched, sites, monkeypatch):
+    monkeypatch.setattr(newcomer, "PARTS", (1, 2, 17))
+    sites.chess_com["example_friend"] = worker_child.games_of("Example_Friend", 25)
     world.add("acct_00000000p1")
     q.first("acct_00000000p1")
     work(one)
     before = q.version("acct_00000000p1")
     q.refresh("acct_00000000p1")
-    work(one)
-    done = q.latest("acct_00000000p1", 1)[0]
-    assert (done["kind"], done["status"], done["step"]) == ("refresh", "done", "There are no new games.")
-    sites.chess_com["example_friend"] += [
-        chess_com_game(200 + i, "Example_Friend", "opp", worker_child.NOW + (i + 1) * 3600, moves=worker_child.MOVES)
-        for i in range(5)
-    ]
+    assert turns(one, "acct_00000000p1") == ["There are no new games."]
+    sites.chess_com["example_friend"] += more_games(200, 5)
     world.change("UPDATE work SET updated_at = 1 WHERE kind = 'refresh'")
     q.refresh("acct_00000000p1")
-    work(one)
+    assert turns(one, "acct_00000000p1") == ["5 more games came in."]
     done = q.latest("acct_00000000p1", 1)[0]
-    assert (done["step"], done["result"], done["error"]) == ("5 more games came in.", {"new_games": 5}, None)
+    assert (done["kind"], done["result"]["new_games"], done["error"]) == ("refresh", 5, None)
     assert q.version("acct_00000000p1") != before
     with as_the_site("acct_00000000p1"), db.connect() as con:
-        assert con.execute("SELECT count(*) FROM games").fetchone()[0] == 17
-        looked = [r[0] for r in con.execute("SELECT DISTINCT game_id FROM moves ORDER BY 1").fetchall()]
-    assert looked == ["100", "101", "102", "103", "104", "105", "202", "203", "204"]
+        assert con.execute("SELECT count(*) FROM games").fetchone()[0] == 30
+    assert looked_at("acct_00000000p1") == [str(n) for n in range(100, 120)] + ["202", "203", "204"]
+
+
+@pytest.fixture
+def three_of_many(one, fetched, sites, monkeypatch):
+    """Somebody with 25 games, of which their first job has looked at the newest three."""
+    monkeypatch.setattr(newcomer, "PARTS", (1, 2))
+    sites.chess_com["example_friend"] = worker_child.games_of("Example_Friend", 25)
+    q.first(world.add("acct_00000000p1"))
+    work(one)
+    assert looked_at("acct_00000000p1") == ["100", "101", "102"]
+    return "acct_00000000p1"
+
+
+def test_a_refresh_goes_on_in_turns_until_there_are_enough_to_see_a_pattern(one, three_of_many, sites):
+    q.refresh(three_of_many)
+    one.look()
+    asked = len(sites.asked)
+    assert turns(one, three_of_many) == [
+        "13 of 20 games are ready.",
+        "There are no new games, but 20 of your rapid games are ready now.",
+    ]
+    assert looked_at(three_of_many) == [str(n) for n in range(100, 120)]
+    assert len(sites.asked) == asked, "they were fetched in the first turn"
+
+
+def test_older_games_are_looked_at_too_while_there_are_few(one, fetched, sites, monkeypatch):
+    monkeypatch.setattr(newcomer, "PARTS", (1, 2))
+    older = worker_child.NOW - 200 * 86_400
+    sites.chess_com["example_friend"] = worker_child.games_of("Example_Friend", 3) + [
+        chess_com_game(300 + i, "Example_Friend", "opp", older - i * 3600, moves=worker_child.MOVES) for i in range(4)
+    ]
+    q.first(world.add("acct_00000000p1", since="2026-10-01"))
+    work(one)
+    assert looked_at("acct_00000000p1") == ["100", "101", "102"]
+    world.change("UPDATE account_players SET since = '2026-01-01'")
+    q.older_games("acct_00000000p1", "2026-01-01")
+    assert turns(one, "acct_00000000p1") == ["3 of 7 games are ready.", "4 more games came in."]
+    assert looked_at("acct_00000000p1") == ["100", "101", "102", "300", "301", "302", "303"]
+
+
+def test_the_further_games_are_left_to_a_first_job_that_is_not_finished(one, fetched):
+    world.add("acct_00000000p1")
+    q.first("acct_00000000p1")
+    one.look()
+    q.refresh("acct_00000000p1")
+    assert turns(one, "acct_00000000p1") == ["There are no new games, but 3 of your rapid games are ready now."]
+    [first] = q.active("acct_00000000p1")
+    assert (first["kind"], first["status"]) == ("first", "queued")
+
+
+def test_another_kind_of_game_is_looked_at_as_soon_as_it_counts(one, three_of_many, sites):
+    sites.chess_com["example_friend"] += more_games(200, 5, "blitz")
+    q.refresh(three_of_many)
+    work(one)
+    world.change("UPDATE account_players SET time_class = 'blitz'")
+    q.refresh(three_of_many)
+    assert turns(one, three_of_many)[-1] == "There are no new games, but 5 of your blitz games are ready now."
+    assert looked_at(three_of_many)[-5:] == ["200", "201", "202", "203", "204"]
+
+
+def test_a_game_that_cannot_be_looked_at_keeps_nobody_busy_for_ever(one, fetched, sites):
+    sites.chess_com["example_friend"] = worker_child.games_of("Example_Friend", 6)
+    world.add("acct_00000000p1")
+    q.first("acct_00000000p1")
+    work(one)
+    sites.chess_com["example_friend"] += more_games(200, 1, moves="1. Zz9")
+    q.refresh("acct_00000000p1")
+    assert turns(one, "acct_00000000p1") == ["6 of 7 games are ready.", "1 more game came in."]
+    assert looked_at("acct_00000000p1") == ["100", "101", "102", "103", "104", "105"]
+
+
+def test_a_refresh_that_was_tried_again_still_says_how_many_came_in(one, fetched, sites, monkeypatch):
+    world.add("acct_00000000p1")
+    q.first("acct_00000000p1")
+    work(one)
+    sites.chess_com["example_friend"] += more_games(200, 5)
+    q.refresh("acct_00000000p1")
+    with monkeypatch.context() as patch:
+        patch.setattr(analyse, "run", lambda **_: (_ for _ in ()).throw(ZeroDivisionError))
+        one.look()
+    assert q.active("acct_00000000p1")[0]["status"] == "queued"
+    world.change("UPDATE work SET not_before = 0")
+    assert turns(one, "acct_00000000p1")[-1] == "5 more games came in."
 
 
 def test_one_game_that_somebody_asks_for(one, fetched):
@@ -395,6 +526,135 @@ def test_a_worker_with_an_empty_disk_goes_on_from_the_shelf(one, fetched, monkey
     monkeypatch.setattr(newcomer, "_look", lambda game, *rest: looked.append(game["game_id"]) or look(game, *rest))
     work(one)
     assert q.latest("acct_00000000p1", 1)[0]["result"] == {"ready": 6} and looked == ["101", "102"]
+
+
+@pytest.fixture
+def on_the_site(supabase, tmp_path):
+    """What a server of the site that has just started finds of a player: the games, those that were looked at, their
+    rating and when they were fetched."""
+    supabase.objects["shared/manifest.json"] = json.dumps({"files": {}, "library": None}).encode()
+
+    def look(player_id: str) -> SimpleNamespace:
+        published.forget()
+        with pytest.MonkeyPatch.context() as site, tempfile.TemporaryDirectory(dir=tmp_path) as fresh:
+            site.setenv("CHESS_COACH_DATA_DIR", fresh)
+            site.setenv("CHESS_COACH_HOSTED", "1")
+            with as_the_site(player_id):
+                published.ensure()
+                with db.connect() as con:
+                    games = {r[0] for r in con.execute("SELECT game_id FROM games").fetchall()}
+                    looked = {r[0] for r in con.execute("SELECT DISTINCT game_id FROM moves").fetchall()}
+                return SimpleNamespace(
+                    games=games, looked_at=looked, rating=queries.rating(), fetched_at=queries.fetched_at()
+                )
+
+    return look
+
+
+@pytest.fixture
+def elsewhere(tmp_path, monkeypatch):
+    """Do the block as the worker of another computer, with a folder of its own."""
+
+    @contextlib.contextmanager
+    def there():
+        with monkeypatch.context() as other:
+            other.setenv("CHESS_COACH_DATA_DIR", str(tmp_path / "other"))
+            worker.settle_in()
+            yield
+
+    return there
+
+
+SIX = {"100", "101", "102", "103", "104", "105"}
+
+
+def test_two_computers_in_turn_lose_nothing_that_the_other_found(one, fetched, on_the_site, elsewhere):
+    q.first(world.add("acct_00000000p1"))
+    work(one)
+    with elsewhere():
+        q.game("acct_00000000p1", "110")
+        work(one)
+    assert on_the_site("acct_00000000p1").looked_at == SIX | {"110"}
+    q.game("acct_00000000p1", "111")
+    work(one)
+    assert on_the_site("acct_00000000p1").looked_at == SIX | {"110", "111"}
+
+
+def test_games_that_another_computer_fetched_stay(one, fetched, sites, on_the_site, elsewhere):
+    """Also in a part that fetches nothing by itself, on a computer whose games from the site are older."""
+    q.first(world.add("acct_00000000p1"))
+    one.look()
+    sites.chess_com["example_friend"] += more_games(200, 1)
+    with elsewhere():
+        q.refresh("acct_00000000p1")
+        one.look()
+    assert "200" in on_the_site("acct_00000000p1").looked_at
+    work(one)
+    found = on_the_site("acct_00000000p1")
+    assert len(found.games) == 13 and "200" in found.looked_at
+
+
+@pytest.mark.parametrize("says_which", [True, False])
+def test_an_old_folder_is_not_put_out_again(one, fetched, on_the_site, tmp_path, says_which):
+    q.first(world.add("acct_00000000p1"))
+    one.look()
+    theirs = worker.folder_of("acct_00000000p1")
+    shutil.copytree(theirs, tmp_path / "old")
+    work(one)
+    shutil.rmtree(theirs)
+    shutil.copytree(tmp_path / "old", theirs)
+    if not says_which:  # it is from before a worker wrote down which version its tables are
+        (theirs / "shelf.version").unlink(missing_ok=True)
+    q.game("acct_00000000p1", "110")
+    work(one)
+    assert on_the_site("acct_00000000p1").looked_at == SIX | {"110"}
+
+
+def test_nothing_of_an_account_that_another_computer_took_away_comes_back(one, fetched, sites, on_the_site, elsewhere):
+    q.first(world.add("acct_00000000p1"))
+    work(one)
+    with elsewhere():
+        q.remove("acct_00000000p1")
+        work(one)
+    sites.chess_com["other_friend"] = [
+        chess_com_game(300 + i, "Other_Friend", "opp", worker_child.NOW - i * 3600, moves=worker_child.MOVES)
+        for i in range(2)
+    ]
+    world.change("UPDATE account_players SET username = 'other_friend'")
+    q.first("acct_00000000p1")
+    work(one)
+    found = on_the_site("acct_00000000p1")
+    assert found.games == found.looked_at == {"300", "301"}
+
+
+def test_one_game_on_an_empty_disk_changes_neither_the_rating_nor_when_they_were_fetched(one, fetched, on_the_site):
+    q.first(world.add("acct_00000000p1"))
+    work(one)
+    before = on_the_site("acct_00000000p1")
+    assert before.rating["value"] == 1134 and before.fetched_at
+    shutil.rmtree(worker.folder_of("acct_00000000p1"))
+    q.game("acct_00000000p1", "110")
+    work(one)
+    after = on_the_site("acct_00000000p1")
+    assert after.looked_at == before.looked_at | {"110"}
+    assert (after.rating, after.fetched_at) == (before.rating, before.fetched_at)
+
+
+def test_what_was_found_in_a_part_that_was_cut_short_is_not_looked_for_again(one, fetched, monkeypatch):
+    q.first(world.add("acct_00000000p1"))
+    one.look()
+    one.look()
+    searched = []
+    evaluate = analyse.evaluate
+    monkeypatch.setattr(analyse, "evaluate", lambda *of: searched.append(of) or evaluate(*of))
+    with monkeypatch.context() as patch:
+        patch.setattr(jobs, "name_mistakes", lambda _: (_ for _ in ()).throw(ZeroDivisionError))
+        one.look()
+    assert searched and q.active("acct_00000000p1")[0]["result"] == {"ready": 3}
+    searched.clear()
+    world.change("UPDATE work SET not_before = 0")
+    work(one)
+    assert searched == [] and q.latest("acct_00000000p1", 1)[0]["result"] == {"ready": 6}
 
 
 @pytest.mark.parametrize(("breaks", "told", "again"), [

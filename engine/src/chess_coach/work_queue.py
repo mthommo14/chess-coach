@@ -2,7 +2,8 @@
 
 The site puts a job in, and `worker.py` takes them out, one at a time and never two of one player. A job is one row
 from beginning to end. A `first` has several parts (`newcomer.PARTS`), and goes back into the line after each, further
-behind: so everybody's first game comes before anybody's second part.
+behind: so everybody's first game comes before anybody's second part. A `refresh` does the same while its player has
+too few games that are analysed.
 
 - A worker holds what it has taken for `LEASE` seconds and renews that while it works. When it dies, somebody else
   gets the same part. Each try has a token of its own, and a try that has lost its token can write nothing any more.
@@ -24,7 +25,8 @@ from zoneinfo import ZoneInfo
 from chess_coach import state
 
 REMOVE, FIRST, GAME, REFRESH, LATER = -1, 0, 2, 3, 9  # who goes first: the smallest
-FIRST_PARTS = (FIRST, 5, 6, 7, 8)  # of a `first`, by its part. The last holds for any further one
+# By its part, of a `first`, and of a `refresh` once it goes on. The last holds for any further one.
+FIRST_PARTS = (FIRST, 5, 6, 7, 8)
 LEASE = 60.0  # seconds
 TRIES = 3
 AGAIN_AFTER = (60.0, 300.0)  # seconds, after the first failure and after any other
@@ -117,15 +119,26 @@ def first(player_id: str, con=None) -> dict:
 
 
 def refresh(player_id: str, con=None) -> dict:
-    """The newest games. One that has just ended is returned as it is."""
+    """The newest games. One that has just ended is returned as it is, unless it was about another kind of game than the
+    one that counts by now."""
+    rested = time.time() - REST
     with _changing(con) as con:
         found = _newest(con, player_id, "refresh")
-        if found and found["status"] in ("done", "failed") and found["updated_at"] > time.time() - REST:
+        ended = found and found["status"] in ("done", "failed") and found["updated_at"] > rested
+        if ended and not _of_another_kind(con, found):
             return _told(con, found)
         same = _waiting(con, player_id, "refresh", {})
-        if same and same["priority"] > REFRESH:  # put in for the night, and now somebody is looking
-            con.execute("UPDATE work SET priority = ? WHERE id = ?", (REFRESH, same["id"]))
+        old = same and same["status"] == "queued" and same["updated_at"] <= rested
+        # Put in for the night, or it fetched them a while ago and waits with further ones, and now somebody is looking.
+        if same and same["priority"] > REFRESH and (same["part"] == 0 or old):
+            con.execute("UPDATE work SET part = 0, priority = ? WHERE id = ?", (REFRESH, same["id"]))
         return _add(con, player_id, "refresh", {}, REFRESH)
+
+
+def _of_another_kind(con, refresh) -> bool:
+    about = json.loads(refresh["result_json"] or "{}").get("time_class")
+    counts = con.execute("SELECT time_class FROM account_players WHERE id = ?", (refresh["player_id"],)).fetchone()
+    return bool(about and counts) and about != counts["time_class"]
 
 
 def older_games(player_id: str, since: str, con=None) -> dict:
@@ -187,6 +200,11 @@ def active(player_id: str) -> list[dict]:
             "ORDER BY created_at DESC, id DESC", (player_id,),
         ).fetchall()  # fmt: skip
         return [_told(con, row) for row in found]
+
+
+def has_first(player_id: str) -> bool:
+    """Whether the first games of this player are still being looked at, a part at a time."""
+    return any(job["kind"] == "first" for job in active(player_id))
 
 
 def latest(player_id: str, limit: int) -> list[dict]:
@@ -304,7 +322,8 @@ def pressing(job: dict) -> bool:
 
 
 def claim(worker: str) -> dict | None:
-    """Take the next job, or None when there is nothing to do. It has its `player_id`, `part` and `token`."""
+    """Take the next job, or None when there is nothing to do. It has its `player_id`, `part` and `token`, and the
+    `result` of what was done of it before."""
     with state.common() as con:
         if not con.execute("SELECT 1 FROM work WHERE status IN ('queued', 'running') LIMIT 1").fetchall():
             return None
@@ -340,7 +359,9 @@ def _bury(con) -> None:
 
 def _taken(row) -> dict:
     keys = ("id", "player_id", "kind", "part", "priority", "token", "attempts")
-    return {key: row[key] for key in keys} | {"args": json.loads(row["args_json"])}
+    return {key: row[key] for key in keys} | {
+        "args": json.loads(row["args_json"]), "result": json.loads(row["result_json"]) if row["result_json"] else None,
+    }  # fmt: skip
 
 
 def held(job_id: str, token: str) -> dict:
@@ -404,7 +425,7 @@ def finish(job: dict, step: str) -> None:
 
 
 def next_part(job: dict, step: str) -> None:
-    """This part of a `first` is done, and the next one waits for its turn."""
+    """This part of a `first` or a `refresh` is done, and the next one waits for its turn."""
     part = job["part"] + 1
     _write(job, status="queued", part=part, priority=FIRST_PARTS[min(part, len(FIRST_PARTS) - 1)], step=step,
            attempts=0, not_before=time.time(), done=0, total=0, **_LET_GO)  # fmt: skip

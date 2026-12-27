@@ -32,9 +32,12 @@ test('for older games there is only what is earlier', () => {
   expect(reachesFor(TODAY, '2025-12-27')).toEqual([]);
 });
 
-test('a day of their own is one that has come', () => {
+test('a day of their own is one that has come, and on which one of the sites was there', () => {
   expect(dayOfReach('day', TODAY, '2026-06-01')).toBe('2026-06-01');
+  expect(dayOfReach('day', TODAY, '2007-01-01')).toBe('2007-01-01');
   for (const typed of ['', '2026-12-28', '2026-02-30', '0-1-1']) expect(dayOfReach('day', TODAY, typed)).toBeNull();
+  // What a browser gives while somebody types the year, one digit after another.
+  for (const typed of ['0002-09-27', '0020-09-27', '0202-09-27', '1969-12-31', '2006-12-31']) expect(dayOfReach('day', TODAY, typed)).toBeNull();
 });
 
 test('it is written with its year, unless that is this one', () => {

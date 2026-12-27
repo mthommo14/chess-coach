@@ -3,6 +3,9 @@
 
 export type Reach = '30d' | '3m' | '12m' | 'day';
 
+/** The earliest day there is to choose: neither site has games from before it. */
+export const EARLIEST = '2007-01-01';
+
 const DAY_MS = 86_400_000;
 const isDay = (day: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) && new Date(Date.parse(day)).toISOString().startsWith(day);
 
@@ -35,7 +38,7 @@ function monthsBefore(day: string, months: number): string {
   return textOf(Date.UTC(year, month - 1 - months, Math.min(date, last)));
 }
 
-/** The day that a choice stands for. Null while no good day has been chosen: one before today, or today. */
+/** The day that a choice stands for. Null while no good day has been chosen: one from the earliest to today. */
 export function dayOfReach(reach: Reach, today: string, own: string): string | null {
   switch (reach) {
     case '30d':
@@ -45,7 +48,7 @@ export function dayOfReach(reach: Reach, today: string, own: string): string | n
     case '12m':
       return monthsBefore(today, 12);
     case 'day':
-      return isDay(own) && own <= today ? own : null;
+      return isDay(own) && own >= EARLIEST && own <= today ? own : null;
   }
 }
 

@@ -10,6 +10,7 @@ import { Btn } from '../../ui';
 import { closeOver, Over } from '../Over';
 import { Days, useDays } from './Days';
 import { hasKeys } from './focusBack';
+import { dateOf, EARLIEST } from './from';
 import { hasPlayed, SITE_NAME, type Link } from './link';
 import { FoundCard, NameForm, Ways } from './NameForm';
 import type { Sought } from './told';
@@ -102,7 +103,7 @@ function Confirm({ account, zone, linking, onYes, onNo, onWithout }: {
         <>
           <h3>From which day shall I bring in your games?</h3>
           <Days days={days} missing={missing} />
-          {missing ? <p className="how-many problem" role="alert">Which day? Choose one that is not after today.</p> : (
+          {missing ? <p className="how-many problem" role="alert">Which day? Choose one from {dateOf(EARLIEST)} to today.</p> : (
             <p className="how-many" aria-live="polite">{counted} {account.site === 'chess.com' ? 'Chess.com does not share which puzzles you solved there.' : null}</p>
           )}
         </>

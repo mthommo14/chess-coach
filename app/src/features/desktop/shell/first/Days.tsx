@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { Icon } from '../../Icon';
 import { pickByKey } from '../../ui';
-import { dateOf, dayAt, dayOfReach, reachesFor, type Reach } from './from';
+import { dateOf, dayAt, dayOfReach, EARLIEST, reachesFor, type Reach } from './from';
 
 export interface DayChoice {
   readonly reach: Reach;
@@ -18,7 +18,9 @@ export function useDays(zone?: string, before: string | null = null) {
   const reaches = reachesFor(today, before);
   const [choice, choose] = useState<DayChoice>(() => {
     const first = reaches.find(({ reach }) => reach === (before === null ? '3m' : '12m')) ?? reaches[0];
-    return first ? { reach: first.reach, own: '' } : { reach: 'day', own: dayOfReach('12m', before ?? today, '')! };
+    if (first) return { reach: first.reach, own: '' };
+    const yearBefore = dayOfReach('12m', before ?? today, '')!;
+    return { reach: 'day', own: yearBefore < EARLIEST ? EARLIEST : yearBefore };
   });
   const day = dayOfReach(choice.reach, today, choice.own);
   return { today, reaches, choice, choose, day: day !== null && (before === null || day < before) ? day : null, before };
@@ -50,6 +52,7 @@ export function Days({ days: { today, reaches, choice, choose, before }, missing
             aria-label="The first day"
             aria-invalid={missing || undefined}
             value={choice.own}
+            min={EARLIEST}
             max={before ?? today}
             onChange={({ target }) => choose({ reach: 'day', own: target.value })}
             // The arrow keys move through the date and not to another choice.

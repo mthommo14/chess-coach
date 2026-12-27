@@ -58,7 +58,8 @@ NIGHT = 600.0  # and between two looks for whom it is night
 TIDY = 3600.0  # and between two times that what is left of people who are gone is cleared away
 LONGEST = 2 * 3600.0  # that one part may take. Sixteen games take twenty minutes
 TELL = 2.0  # seconds between two reports of how far it is
-NEW_GAMES = 3  # that a refresh analyses by itself
+NEW_GAMES = 3  # that a refresh analyses before anything else
+IN_ONE_TURN = 10  # of the others that it analyses while there are too few to see a pattern
 LOG_BYTES = 1_000_000
 
 STOPPED = "The computer that looks at games stopped with an error."
@@ -394,6 +395,7 @@ class _Telling:
         with self._lock:
             work_queue.show(self.job, version, **self._news | values)
             self._news = {}
+        published.keep_version(version)
 
     def _keep_telling(self) -> None:
         while not self._over.wait(TELL):
@@ -424,11 +426,13 @@ After = Callable[[], None]  # what the queue is told once the work is done
 
 
 @contextlib.contextmanager
-def _with_their_tables() -> Iterator[None]:
-    """Alone with the player's tables, which are fetched when this disk has none of them."""
+def _with_their_tables(job: dict) -> Iterator[None]:
+    """Alone with the player's tables. They are fetched when this disk has none of them, or those of another version
+    than the site: the worker of another computer has found more since."""
     with jobs.alone():
-        if not config.games_parquet().exists():
-            published.bring_back()
+        version = work_queue.version(job["player_id"])
+        if version != published.version_here() or (version and not config.games_parquet().exists()):
+            published.bring_back(version)
         yield
 
 
@@ -437,13 +441,13 @@ def _doing(telling: _Telling) -> jobs.Doing:
 
 
 def _first(job: dict, telling: _Telling) -> After:
-    with _with_their_tables():
+    with _with_their_tables(job):
         found = newcomer.part(job["part"], _doing(telling), partial(_set_kind, job))
         telling.show(result={"ready": found["ready"]})
     if not found["more"]:
         return partial(work_queue.finish, job, found.get("note") or "Finished")
     ready = found["ready"]
-    return partial(work_queue.next_part, job, f"{ready} of {found['of']} games {'is' if ready == 1 else 'are'} ready.")
+    return partial(work_queue.next_part, job, f"{ready} of {found['of']} games {_are(ready)} ready.")
 
 
 def _set_kind(job: dict, kind: str) -> None:
@@ -452,45 +456,81 @@ def _set_kind(job: dict, kind: str) -> None:
 
 
 def _refresh(job: dict, telling: _Telling) -> After:
-    """The new games, and an analysis of the newest of them. The others are analysed when somebody opens them."""
+    """The new games, and an analysis of the newest of them. While too few are analysed to see a pattern, the newest of
+    the others follow, some in each turn, for as long as that adds any. The rest is analysed when somebody opens it.
+
+    The job's `result` has what is known of it so far, for its next turn, for another try, and for `work_queue.refresh`
+    also when it fails."""
     from chess_coach import analyse
+    from chess_coach.classify import MIN_GAMES
 
     doing = _doing(telling)
-    with _with_their_tables():
-        doing.tell(step=jobs.fetching())
-        before = _ids()
-        collect.run()
-        config.parquet_dir().mkdir(parents=True, exist_ok=True)
-        analyse.build_games()
-        new = len(_ids() - before)
+    with _with_their_tables(job):
+        found = {"games_before": _games_here(), "new_games": 0, "analysed": False} | (job["result"] or {})
+        found["time_class"] = config.time_class()
+        work_queue.tell(job, result=found)
+        if job["part"] == 0 or not (config.raw_dir() / "games").exists():
+            doing.tell(step=jobs.fetching())
+            collect.run()
+            config.parquet_dir().mkdir(parents=True, exist_ok=True)
+            analyse.build_games()
+            newcomer.settle_kind(partial(_set_kind, job))
         kind = config.time_class()
-        newest = newcomer.games_to_look_at().filter(time_class=kind).head(NEW_GAMES)["game_id"].to_list()
-        done = newcomer.analysed()
-        todo = [game_id for game_id in newest if game_id not in done]
+        games = newcomer.games_to_look_at().filter(time_class=kind)["game_id"].to_list()
+        wanted, others = min(MIN_GAMES, len(games)), _waiting_of(games)
+        ready_before = len(games) - len(others)
+        if job["part"] == 0:
+            step, todo = f"Analysing your new {kind} games", _waiting_of(games[:NEW_GAMES])
+        else:
+            most = max(0, min(IN_ONE_TURN, wanted - ready_before))
+            step, todo = f"Analysing more of your {kind} games", others[:most]
+        found |= {"time_class": kind, "new_games": max(0, _games_here() - found["games_before"]),
+                  "analysed": found["analysed"] or bool(todo)}  # fmt: skip
+        work_queue.tell(job, result=found)
         if todo:
-            step = f"Analysing your new {kind} games"
             doing.tell(step=step, done=0, total=len(todo))
             analyse.run(game_ids=todo, workers=jobs.workers(), on_progress=doing.progress(step))
         if todo or newcomer.cut_short():
             jobs.name_mistakes(doing)
             doing.show()
             jobs.check_puzzles(doing, jobs.workers())
-        elif new or not config.coach_db().exists():
+        elif found["new_games"] or not config.coach_db().exists():
             jobs.show_games()
-        doing.show(result={"new_games": new})  # also with nothing new, for the time at which it was looked
-    more = f"{new} more game{'' if new == 1 else 's'} came in."
-    return partial(work_queue.finish, job, more if new else "There are no new games.")
+        doing.show()  # also with nothing new, for the time at which it was looked
+        ready = len(games) - len(_waiting_of(games))
+    goes_on = ready < wanted and (job["part"] == 0 or ready > ready_before)
+    if goes_on and not work_queue.has_first(job["player_id"]):
+        return partial(work_queue.next_part, job, f"{ready} of {wanted} games {_are(ready)} ready.")
+    return partial(work_queue.finish, job, _at_its_end(found, ready))
 
 
-def _ids() -> set[str]:
+def _waiting_of(games: list[str]) -> list[str]:
+    """Those of these games that are not analysed."""
+    done = set(newcomer.analysed())
+    return [game_id for game_id in games if game_id not in done]
+
+
+def _are(count: int) -> str:
+    return "is" if count == 1 else "are"
+
+
+def _at_its_end(found: dict, ready: int) -> str:
+    if new := found["new_games"]:
+        return f"{new} more game{'' if new == 1 else 's'} came in."
+    if found["analysed"]:
+        return f"There are no new games, but {ready} of your {found['time_class']} games {_are(ready)} ready now."
+    return "There are no new games."
+
+
+def _games_here() -> int:
     from chess_coach.lazy import pl
 
     path = config.games_parquet()
-    return set(pl.read_parquet(path, columns=["game_id"])["game_id"]) if path.exists() else set()
+    return pl.read_parquet(path, columns=["game_id"]).height if path.exists() else 0
 
 
 def _game(job: dict, telling: _Telling) -> After:
-    with _with_their_tables():
+    with _with_their_tables(job):
         pass
     doing = _doing(telling)
     result = jobs.look_at(doing, job["args"])

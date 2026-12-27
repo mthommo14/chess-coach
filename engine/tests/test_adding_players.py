@@ -210,6 +210,19 @@ def test_games_are_brought_in_from_the_day_they_said_and_an_earlier_one_later(cl
     refused(nobody_there, 400, "bad_request")
 
 
+@pytest.mark.parametrize("day", ["0024-09-27", "1969-12-31", "2006-12-31"])
+def test_a_day_before_either_site_had_games_is_refused_by_its_name(client, sites, day):
+    """A year that was typed as 24 is one of them, and Windows cannot even say when that was."""
+    sites.chess_com["example_friend"] = []
+    body = {"site": "chess.com", "username": "example_friend"}
+    assert "1 January 2007" in refused(client.post("/api/players", json=body | {"since": day}), 400, "bad_request")
+    friend = add(client, **body, since="2026-10-01")
+    told = refused(client.patch("/api/player", headers=as_(friend), json={"since": day}), 400, "bad_request")
+    assert "1 January 2007" in told
+    first = client.patch("/api/player", headers=as_(friend), json={"since": "2007-01-01"})
+    assert first.json()["since"] == "2007-01-01"
+
+
 # ---------- removing ----------
 
 
