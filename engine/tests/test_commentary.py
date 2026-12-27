@@ -305,14 +305,15 @@ ATTACKS_A_KNIGHT = "r1b1kb1r/ppB2p1p/4pp2/2n5/q7/2P3P1/PP2QPBP/R3K1NR w KQkq - 0
 @pytest.mark.parametrize(("before", "missed", "better"), [
     # The line ends with a rook in hand, and Stockfish has White half a pawn better: Black gets it back, or as much.
     (51, "There was a move that attacked the knight on c5.", "Attacks the knight on c5."),
-    # Where the score agrees that a rook is won, it is said.
+    # Where the score agrees that a rook is won, it is said, and the line is shown up to there.
     (420, "Misses a way to win a rook.", "Wins a rook."),
 ])  # fmt: skip
 def test_a_win_the_score_does_not_bear_out_is_not_said_to_be_missed(before, missed, better):
     """14.Qf3 was told that it misses a way to win a rook, and 14.b4 only attacks a knight."""
     r = row(ATTACKS_A_KNIGHT, "e2f3", before, -141, "b4 Qd7 Ba5 Nd3+ Kf1 b6 Bxa8 Ba6")
     rows = [r, after(r, "Qc4 Ne2 Bd7 Nd4 Rc8")]
-    assert commentary.comment(rows, 0)["comment"].startswith(missed)
+    said = commentary.comment(rows, 0)
+    assert said["comment"].startswith(missed) and len(said["best_line"]) == (8 if before > 300 else 5)
     assert commentary.best_comment(rows, 0) == better
 
 

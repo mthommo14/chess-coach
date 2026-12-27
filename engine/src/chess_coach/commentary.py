@@ -121,7 +121,7 @@ def comment(
         text = f"{text} {ending}"
     slip = row["cls"] in BAD and (mine or row["cls"] != "Inaccuracy")
     shown = max(SHOWN_PLIES, move.played.ply - 1)
-    shown_best = max(SHOWN_PLIES, move.missed.ply)
+    shown_best = max(SHOWN_PLIES, move.missed.ply if move.kept else 0)
     return {
         "mark": "book" if book else mate or ("brilliant" if brilliant else None),
         "brilliant": brilliant,
@@ -183,8 +183,8 @@ class _Move:
 
     @cached_property
     def kept(self) -> bool:
-        """Whether the score of Stockfish's choice bears out what its line wins."""
-        return exchange.borne_out(self.board, self.best, self.me, self.cp_before)
+        """Whether the score of Stockfish's choice bears out what its line wins, if it wins anything."""
+        return self.missed.last < 1 or exchange.borne_out(self.board, self.best, self.me, self.cp_before)
 
     @cached_property
     def then(self) -> int:
