@@ -11,6 +11,7 @@ import { AT_ONCE, EVERY, NOT_COUNTED, pageKey, refreshGames, useGamePage, useGam
 import { Icon } from '../Icon';
 import { isGoing, startJob, useJobs } from '../jobs';
 import { reload } from '../resource';
+import { doingWords } from '../shell/first/told';
 import { wentBack } from '../shell/history';
 import type { Board } from '../store/model';
 import { gameBoard, gameLoaded } from '../store/subjects';
@@ -230,7 +231,9 @@ function Fetching({ job }: { readonly job: Job }) {
   const mark: Mark = { at: Date.parse(job.updated_at), done: job.done };
   const [first] = useState(mark);
   if (job.status === 'failed') return <Failed onRetry={() => void startJob(job.kind === 'first' ? { kind: 'first' } : { kind: 'refresh', days: 7 })}>{job.error ?? 'New games could not be fetched.'}</Failed>;
-  return <Notice>{[jobWords(job), timeLeft(first, mark, job.total)].filter(Boolean).join(', ')}</Notice>;
+  // A look for new games has words of its own, unless somebody or something is waited for.
+  const waits = job.kind === 'first' || job.asleep || Boolean(job.ahead);
+  return <Notice>{[waits ? doingWords(job) : jobWords(job), timeLeft(first, mark, job.total)].filter(Boolean).join(', ')}</Notice>;
 }
 
 // ---------- all of them ----------

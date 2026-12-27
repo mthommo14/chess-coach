@@ -55,7 +55,7 @@ function said(id: string, text: string, doing: string | null = null): AssistantI
 
 /** What the server has said of the work: "Analysing your newest rapid games, 2 of 4", or who is waited for. */
 export function doingWords(job: Pick<Job, 'step' | 'done' | 'total' | 'ready' | 'ahead' | 'asleep'> | null): string {
-  if (job?.asleep) return 'Waiting for the computer that reads the games';
+  if (job?.asleep) return 'Waiting for the computer';
   if (job?.ahead) return job.ahead === 1 ? '1 player is before you' : `${job.ahead} players are before you`;
   if (!job?.step) return job?.ready ? 'Your next games are in line' : 'Fetching your games';
   return job.total > 0 ? `${job.step}, ${job.done} of ${job.total}` : job.step;

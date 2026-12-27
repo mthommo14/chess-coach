@@ -511,7 +511,10 @@ const behind = new Map();
 async function whoBehind({ id, name, level, time_zone }) {
   if (!behind.has(id)) {
     const known = fetch(`${BEHIND}/api/players`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ site: null, username: null, name, level: level.name, time_zone }) });
-    behind.set(id, known.then((answer) => answer.json()).then((player) => player.id));
+    behind.set(id, known.then((answer) => answer.json()).then((player) => {
+      if (player.error) throw new Error(`The engine behind took nobody new: ${player.error.message}`);
+      return player.id;
+    }));
   }
   return behind.get(id);
 }

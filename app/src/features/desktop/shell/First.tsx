@@ -197,7 +197,7 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
 
   // ---------- on the page ----------
 
-  const { lead, about } = questionOf(visit, board);
+  const { lead, about } = questionOf(visit, board, others.length > 0);
   const before = back(visit);
   useOver(stepsBack(visit), () => before && turn(before));
   return (

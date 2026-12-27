@@ -97,8 +97,8 @@ function Confirm({ account, zone, linking, onYes, onNo, onWithout }: {
         <>
           <h3>From which day shall I bring in your games?</h3>
           <Days days={days} missing={missing} />
-          {missing ? <p className="counted problem" role="alert">Which day? Choose one that is not after today.</p> : (
-            <p className="counted" aria-live="polite">{counted} {account.site === 'chess.com' ? 'Chess.com does not share which puzzles you solved there.' : null}</p>
+          {missing ? <p className="how-many problem" role="alert">Which day? Choose one that is not after today.</p> : (
+            <p className="how-many" aria-live="polite">{counted} {account.site === 'chess.com' ? 'Chess.com does not share which puzzles you solved there.' : null}</p>
           )}
         </>
       ) : (

@@ -61,13 +61,13 @@ export const startsFor = (board: Board): readonly Start[] => (hasBegun(board) ? 
 /** Who knows the rules can say how well they play. Who has never played has said it with the first answer. */
 export const PLAYED = LEVELS.filter(({ level }) => level !== 'new');
 
-/** The question of each step, with a line under it. */
-export function questionOf({ step }: Visit, board: Board): { readonly lead: string; readonly about: string | null } {
+/** The question of each step, with a line under it. One more player has a way back under the answers, which needs the room. */
+export function questionOf({ step }: Visit, board: Board, oneMore = false): { readonly lead: string; readonly about: string | null } {
   switch (step) {
     case 'start':
       return hasBegun(board)
         ? { lead: 'You have started. Shall we play on?', about: 'Ask me anything on the way and I will show you on the board.' }
-        : { lead: 'Hello. I am your chess coach.', about: 'Ask me anything and I will show you on the board. Where shall we start?' };
+        : { lead: 'Hello. I am your chess coach.', about: oneMore ? 'Where shall we start?' : 'Ask me anything and I will show you on the board. Where shall we start?' };
     case 'name':
       return { lead: 'What shall I call you?', about: 'You can leave it empty.' };
     case 'level':

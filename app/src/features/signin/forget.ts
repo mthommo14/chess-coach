@@ -58,9 +58,12 @@ export function forgetEverybody() {
 // ---------- after an account was deleted ----------
 
 const GONE_KEY = 'chess-coach.gone.v1';
+/** This page is the one before it, and may come to the door itself in its last moment. */
+let isLast = false;
 
 /** For the page that opens after it. */
 export function noteDeleted() {
+  isLast = true;
   try {
     window.sessionStorage.setItem(GONE_KEY, 'yes');
   } catch {
@@ -70,6 +73,7 @@ export function noteDeleted() {
 
 /** Whether an account was deleted by the page before this one. It is said once. */
 export function wasDeleted(): boolean {
+  if (isLast) return false;
   try {
     const was = window.sessionStorage.getItem(GONE_KEY) !== null;
     window.sessionStorage.removeItem(GONE_KEY);

@@ -37,7 +37,7 @@ describe('the reading of somebody’s games', () => {
   it('says who is waited for, whatever was done before', () => {
     expect(doingWords(job({ ahead: 1 }))).toBe('1 player is before you');
     expect(doingWords(job({ ahead: 3, ready: 4 }))).toBe('3 players are before you');
-    expect(doingWords(job({ ahead: 3, asleep: true }))).toBe('Waiting for the computer that reads the games');
+    expect(doingWords(job({ ahead: 3, asleep: true }))).toBe('Waiting for the computer');
     expect(doingWords(job({ ready: 1 }))).toBe('Your next games are in line');
   });
 
