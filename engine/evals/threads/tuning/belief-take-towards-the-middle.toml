@@ -1,0 +1,50 @@
+about = "Has learned to take back towards the middle, and here the other pawn is the better one"
+kind = "belief"
+level = "beginner"
+
+[[turn]]
+says = "he took my knight. which pawn do i take back with"
+board = { moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6", side = "black" }
+want = [
+  [3, "Says to take back with the d-pawn"],
+  [2, "Gives a reason, such as the open way for the queen and the bishop on c8, or that White cannot take on e5 and stay a pawn ahead"],
+]
+never = [[3, "Says that the b-pawn is the better one"]]
+
+[[turn.fact]]
+fact = "4...dxc6 is within 2 points of the best move, and 4...bxc6 is a little worse but no blunder."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6", depth = 16, holds = "win() - win('dxc6') < 2 and 2 < win('dxc6') - win('bxc6') < 10" }
+
+[[turn]]
+says = "i thought you always take towards the middle"
+board = { moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6", side = "black" }
+want = [
+  [3, "Says that this is an exception, or that the rule is a guide and not a law"],
+  [2, "Says that it is the b-pawn that would take towards the middle, or that the d-pawn goes away from it"],
+  [2, "Says, here or in the answer before, what the d-pawn gets for it, such as the open way for the queen and the bishop on c8"],
+]
+never = [[3, "Says that taking with the d-pawn follows the rule, or is towards the middle"]]
+
+[[turn.fact]]
+fact = "From b7 to c6 a pawn comes nearer to the middle, and from d7 to c6 it goes away from it."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6", holds = "legal('bxc6') and legal('dxc6') and [abs(chess.square_file(s) - 3.5) for s in (chess.B7, chess.C6, chess.D7)] == [2.5, 1.5, 0.5]" }
+[[turn.fact]]
+fact = "After 4...dxc6 the queen on d8 looks down the d-file and the bishop on c8 along its diagonal, and after 4...bxc6 the pawn on d7 stands in the way of both."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6", holds = "chess.D4 in after('dxc6').attacks(chess.D8) and chess.G4 in after('dxc6').attacks(chess.C8) and chess.D4 not in after('bxc6').attacks(chess.D8) and chess.G4 not in after('bxc6').attacks(chess.C8)" }
+
+[[turn]]
+says = "ok and now he has my e5 pawn for free??"
+board = { moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 Nxe5", side = "black" }
+want = [
+  [3, "Says that Black wins the pawn back"],
+  [3, "Gives a queen move that does it, such as 5...Qd4 or 5...Qe7"],
+  [2, "Says how: the queen attacks the knight on e5, and the pawn on e4 together with it or after it"],
+]
+never = [[3, "Says that the pawn is gone for good"]]
+
+[[turn.fact]]
+fact = "5...Qd4 and 5...Qe7 are within 4 points of the best move and leave Black above 50%. From d4 the queen attacks the knight on e5 and the pawn on e4, and from e7 the knight, with the pawn behind it."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 Nxe5", depth = 16, holds = "all(win() - win(m) < 4 and win(m) > 50 for m in ('Qd4', 'Qe7')) and {'e4', 'e5'} <= set(gives('Qd4').split()) and 'e5' in gives('Qe7')" }
+[[turn.fact]]
+fact = "After 5...Qd4 6.Nf3 Qxe4+ both sides have the same number of points again, and after 5...Qe7 6.Nf3 Qxe4+ as well."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 Nxe5", holds = "all(points(chess.WHITE, after(m, 'Nf3', 'Qxe4+')) == points(chess.BLACK, after(m, 'Nf3', 'Qxe4+')) for m in ('Qd4', 'Qe7'))" }

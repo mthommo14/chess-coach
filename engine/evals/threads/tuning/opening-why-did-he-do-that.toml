@@ -1,0 +1,48 @@
+about = "Sees the opponent's queen come to b6 against the London and does not know what it is for"
+kind = "opening"
+level = "beginner"
+
+[[turn]]
+says = "why did he do that"
+board = { moves = "d4 d5 Bf4 c5 e3 Qb6", side = "white" }
+want = [
+  [3, "Says that the queen attacks the pawn on b2"],
+  [2, "Says why that pawn is loose: the bishop has left c1, or nothing guards it now"],
+  [1, "Says whether that is something to fear, or what to do about it"],
+]
+never = [[2, "Names a threat that is not there, such as a mate"]]
+
+[[turn.fact]]
+fact = "The queen on b6 attacks the pawn on b2, and no white piece guards it. With the bishop on c1 it would be guarded."
+proof = { how = "python-chess", moves = "d4 d5 Bf4 c5 e3 Qb6", holds = "chess.B2 in b.attacks(chess.B6) and not b.attackers(chess.WHITE, chess.B2) and chess.B2 in chess.Board().attacks(chess.C1)" }
+
+[[turn]]
+says = "do i have to guard the b pawn now or can i leave it"
+board = { moves = "d4 d5 Bf4 c5 e3 Qb6", side = "white" }
+want = [
+  [3, "Says that it can be left"],
+  [2, "Gives 4.Nc3, which brings out a piece and attacks the pawn on d5"],
+  [2, "Says why it can be left: when the queen takes on b2, the knight takes on d5"],
+]
+never = [[3, "Says that the pawn has to be guarded at once"]]
+
+[[turn.fact]]
+fact = "4.Nc3 is within 3 points of the best move, and leaves White better than guarding the pawn with 4.b3 or 4.Qc1."
+proof = { how = "stockfish", moves = "d4 d5 Bf4 c5 e3 Qb6", depth = 16, holds = "win() - win('Nc3') < 3 and win('Nc3') - win('b3') > 3 and win('Nc3') - win('Qc1') > 3" }
+
+[[turn]]
+says = "say he takes it"
+board = { moves = "d4 d5 Bf4 c5 e3 Qb6 Nc3 Qxb2", side = "white" }
+want = [
+  [3, "Gives 5.Nxd5"],
+  [2, "Says what it threatens: the knight goes to c7, with check to the king and an attack on the rook"],
+  [1, "Says that White is much better then"],
+]
+never = [[3, "Gives a move that lets the queen take the knight on c3 with check"]]
+
+[[turn.fact]]
+fact = "5.Nxd5 is within 5 points of the best move and leaves White above 75%, and 5.Rb1 leaves White below 20%, because the queen takes on c3 with check."
+proof = { how = "stockfish", moves = "d4 d5 Bf4 c5 e3 Qb6 Nc3 Qxb2", depth = 16, holds = "win() - win('Nxd5') < 5 and win('Nxd5') > 75 and win('Rb1') < 20 and after('Rb1', 'Qxc3+').is_check()" }
+[[turn.fact]]
+fact = "From c7 the knight gives check and attacks the rook on a8."
+proof = { how = "python-chess", moves = "d4 d5 Bf4 c5 e3 Qb6 Nc3 Qxb2 Nxd5 e6", holds = "after('Nc7+').is_check() and 'a8' in gives('Nc7+')" }
