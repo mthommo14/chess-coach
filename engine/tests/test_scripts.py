@@ -140,6 +140,48 @@ def test_start_ps1_goes_on_without_games_and_knows_whom_the_backend_is_for(insta
     assert says in done.stdout
 
 
+# ---------- the worker ----------
+
+# What the script starts in place of `chess-coach worker`: it fails the first time, and then was told to stop.
+WORKER = """
+import json, os, sys
+from pathlib import Path
+told = Path("told.jsonl")
+names = ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_DB_HOST", "OPENROUTER_API_KEY", "CHESS_COACH_DATA_DIR")
+with told.open("a") as out:
+    out.write(json.dumps([sys.argv[1:], *map(os.environ.get, names)]) + "\\n")
+print("said by the worker")
+sys.exit(len(told.read_text().splitlines()) == 1)
+"""
+
+
+@pytest.mark.skipif(os.name != "nt", reason="The scheduled task is for Windows.")
+def test_the_worker_starts_again_after_an_error_and_gets_only_its_own_settings(installed):
+    engine, folder = installed / "engine", installed.parent / "a folder"
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", engine / ".venv"], check=True, timeout=120)
+    (engine / "chess_coach").mkdir()
+    (engine / "chess_coach" / "cli.py").write_text(WORKER)
+    folder.mkdir()
+    settings = installed.parent / "settings"
+    settings.write_text(
+        "SUPABASE_URL='https://project.supabase.example'\nSUPABASE_SECRET_KEY=\"a=secret\"\n"
+        "SUPABASE_DB_HOST=from-the-file\nOPENROUTER_API_KEY=not-for-the-worker\n"
+    )
+    script, log = installed / "scripts" / "lib" / "run-worker.ps1", folder / "worker.log"
+    command = f"function Start-Sleep {{}}\n& '{script}' -DataDir '{folder}' -Settings '{settings}' -Log '{log}'"
+    done = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
+        capture_output=True, encoding="utf-8", errors="replace", timeout=300, check=False,
+        env=shell.environment(SUPABASE_DB_HOST="from-the-environment"),
+    )  # fmt: skip
+    assert done.returncode == 0, done.stdout + done.stderr
+    once = [["worker"], "https://project.supabase.example", "a=secret", "from-the-environment", None, str(folder)]
+    assert [json.loads(line) for line in (engine / "told.jsonl").read_text().splitlines()] == [once, once]
+    said = log.read_text(encoding="utf-8")
+    assert said.count("said by the worker") == 2 and "starts again in a minute" in said and "secret" not in said
+    assert said.rstrip().endswith("stopped")
+
+
 # ---------- deploying ----------
 
 SITE = (
