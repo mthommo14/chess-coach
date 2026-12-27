@@ -6,9 +6,11 @@ the line is Stockfish's own, and what is won or lost is counted along that line.
 """
 
 import contextlib
+import contextvars
 import re
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 
@@ -59,7 +61,12 @@ class _Searches:
                 with self._lock:
                     self._found.pop((fen, depth), None)
                 found.set_exception(err)
-        return found.result()
+        try:
+            return found.result()
+        except engine.RestingError:
+            if known is None:
+                raise
+        return self(fen, depth)  # it rests for whoever asked first, which need not be the one who asks now
 
     def has(self, fen: str, depth: int) -> bool:
         with self._lock:
@@ -71,6 +78,11 @@ class _Searches:
 
 
 _searched = _Searches(512)
+
+
+def _submit(pool: ThreadPoolExecutor, what: Callable, *args) -> Future:
+    """Do it in a thread that knows whom it is for, as the hosted copy counts searches for each account."""
+    return pool.submit(contextvars.copy_context().run, what, *args)
 
 
 def _search(b: chess.Board, depth: int) -> dict:
@@ -140,7 +152,7 @@ def that_hold(start: chess.Board, lines: list[tuple[int, list[chess.Move]]]) -> 
         return pv[:1]
 
     with ThreadPoolExecutor(engine.PROCESSES) as pool:
-        return list(pool.map(lambda line: holds(*line), lines))
+        return [found.result() for found in [_submit(pool, holds, *line) for line in lines]]
 
 
 def _told(start: chess.Board, ucis: list[str], *, asked: bool, quiet: bool = False) -> list[str]:
@@ -275,7 +287,8 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     else:
         if wanted != BEST and not after.is_game_over():  # both are needed: at the same time takes half as long
             with ThreadPoolExecutor(2) as pool:
-                list(pool.map(lambda b: _search(b, depth), (start, after)))
+                for found in [_submit(pool, _search, b, depth) for b in (start, after)]:
+                    found.result()
         before = _search(start, depth)
         pv, cp_before = list(before["pv"]), before["score"].pov(mover).score(mate_score=MATE_CP)
     best = move if after.is_checkmate() else pv[0]  # no move is better than mate

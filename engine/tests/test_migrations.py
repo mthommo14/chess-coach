@@ -14,9 +14,10 @@ from chess_coach.migrations import Migration
 
 DATA = Path(__file__).parent / "data"
 NEXT = migrations.MIGRATIONS[-1].number + 1
-# Only the hosted copy has accounts and a queue, once for everyone.
+# Only the hosted copy has accounts, a queue and a count of Stockfish's time, once for everyone.
 ACCOUNTS = {
     "accounts", "account_sessions", "account_players", "account_links", "sign_in_codes", "work", "workers",
+    "engine_use",
 }  # fmt: skip
 
 
