@@ -15,6 +15,7 @@ from chess_coach.stockfish import MATE_CP, chance, score_cp, win_pct
 
 LIMIT = chess.engine.Limit(depth=brilliant.DEPTH, time=8.0)  # the player is waiting
 DEEPER = chess.engine.Limit(depth=26, time=8.0)  # some sacrifices look like a draw, or lost, until here
+FAR_LESS = 10.0  # points of win chance: closer than that, a deeper look hardly ever changes what is said
 TAKES = 4  # ways to take that are shown
 SHOWN = 6  # moves of a line that does not come to a point sooner
 
@@ -36,7 +37,7 @@ def _replies(after: chess.Board, moves: list[chess.Move], count: int, worth: flo
     """The best of these answers to the move, the best first. The move is `worth` its win chance against all of them, so
     where one seems to leave much less, the search has not seen the end of it and looks deeper."""
     found = _search(after, count, root_moves=moves)
-    if win_pct(score_cp(found[0]["score"], not after.turn)) < worth - brilliant.CLEAR:
+    if win_pct(score_cp(found[0]["score"], not after.turn)) < worth - FAR_LESS:
         return _search(after, count, DEEPER, root_moves=moves)
     return found
 
