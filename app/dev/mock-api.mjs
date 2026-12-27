@@ -50,6 +50,8 @@ const PING_MS = 2000;
 const HOSTED = process.argv.includes('--hosted');
 const WEB = argValue('--web') ?? null;
 const BEHIND = argValue('--behind') ?? null;
+/** Every answer says that it is from here. One that does not is from something in between, and the server is away. */
+const BUILD = { 'x-chess-build': 'mock' };
 const accounts = HOSTED || process.argv.includes('--empty') ? createAccounts({ hosted: HOSTED, pace: Number(argValue('--pace') ?? 1) }) : null;
 
 // ---------------------------------------------------------------------------
@@ -174,7 +176,7 @@ function summary(set) {
 
 function sendJson(res, status, body) {
   const text = JSON.stringify(body);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(text) });
+  res.writeHead(status, { ...BUILD, 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(text) });
   res.end(text);
 }
 
@@ -405,6 +407,7 @@ async function runChat(req, res, body) {
   sessions.set(sessionId, session);
 
   res.writeHead(200, {
+    ...BUILD,
     'content-type': 'text/event-stream; charset=utf-8',
     'cache-control': 'no-cache',
     connection: 'keep-alive',
@@ -527,7 +530,7 @@ async function sendOn(req, res, body, player) {
   if (player) headers['x-chess-player'] = await whoBehind(player);
   await new Promise((resolve) => {
     const on = request(`${BEHIND}${req.url}`, { method: req.method, headers }, (answer) => {
-      res.writeHead(answer.statusCode ?? 502, answer.headers);
+      res.writeHead(answer.statusCode ?? 502, { ...answer.headers, ...BUILD });
       answer.pipe(res);
       answer.on('end', resolve);
       answer.on('error', resolve);

@@ -21,7 +21,8 @@
 //                              asleep    the computer is not on for a while
 //
 // `POST /mock` with { "account": {}, "player": {}, "job": {} } changes what is there for whoever is signed in, and stops
-// what is going on by itself, so that every state can be looked at for as long as somebody likes.
+// what is going on by itself, so that every state can be looked at for as long as somebody likes. An account that is `full`
+// keeps nothing more, and one that `rests` has used up Stockfish for the day.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +34,9 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const CODE = '12345678';
 const COOKIE = 'chess_mock';
+
+/** What adds to what a player keeps, of what the page asks for. */
+const ADDS = new Set(['/api/chat', '/api/attempts', '/api/lesson-progress']);
 
 const iso = (time) => new Date(time).toISOString().replace(/\.\d{3}Z$/, 'Z');
 const dayText = (time) => iso(time).slice(0, 10);
@@ -413,6 +417,18 @@ export function createAccounts({ hosted, pace = 1 }) {
     }
     return null;
   }
+  /** What is refused to somebody who keeps as much as they can, and once Stockfish has searched long enough for a day. */
+  function mind(req, path) {
+    const account = accountOf(req);
+    if (req.method !== 'POST' || !account) return;
+    if (account.full && ADDS.has(path)) throw new Refused(413, 'full', 'This cannot be kept, because your 20 MB on this site are full. Delete conversations you no longer need. That makes room after about ten minutes.');
+    if (!account.rests || path !== '/api/wrong-move') return;
+    const day = new Date();
+    // Midnight in Perth, whose day it is unless somebody chose another.
+    day.setUTCHours(16, 0, 0, 0);
+    const until = day.getTime() + (day.getTime() <= Date.now() ? DAY : 0);
+    throw new Refused(503, 'unavailable', 'Stockfish on this site has thought as long as it can today for you. It is back tomorrow at 12:00 am. Reviews, puzzles and games still work.', until);
+  }
   const shown = ({ held: _held, ...job }) => job;
   const detailsOf = ({ older: _older, stopped: _stopped, ...player }) => ({ ...player, job: isGoing(player.job) ? shown(player.job) : null });
 
@@ -429,6 +445,7 @@ export function createAccounts({ hosted, pace = 1 }) {
     },
     answer(req, path, query, body) {
       try {
+        mind(req, path);
         return { status: 200, ...(answer(req, path, query, body) ?? { status: null }) };
       } catch (error) {
         if (error instanceof Refused) return { status: error.status, body: error.body };

@@ -17,6 +17,7 @@ export function useWaits(board: Board): boolean {
 export function useKnown(board: Board): Known {
   const training = useTraining().data;
   const { subject } = board;
+  const miss = useMiss(board);
   const game = subject.kind === 'game' ? subject.id : null;
   return {
     review: useReview(board).data,
@@ -24,7 +25,8 @@ export function useKnown(board: Board): Known {
     ai: useAiGame(board).data,
     note: useNote(subject.kind === 'note' ? subject.id : null).data,
     gone: useGone(board),
-    miss: useMiss(board).data,
+    miss: miss.data,
+    noMiss: miss.later ? miss.error : null,
     strength: useStrength().data,
     level: usePlayer().data?.level.name ?? null,
     job: useJobs().find((job) => game !== null && job.game_id === game) ?? null,

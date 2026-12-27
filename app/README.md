@@ -155,6 +155,7 @@ node dev/mock-api.mjs --port 8056 --hosted --pace 0.4 --web <folder> --behind ht
 - `--pace 0.4` lets everything take 0.4 of its time.
 - What the address or the username begins with or has in it decides what goes wrong: the head of `dev/mock-accounts.mjs` has the list, such as `nomail@example.com` for an email that cannot be sent and `away_player` for a site that does not answer.
 - `POST /mock` changes the account, the player or the job on the spot, for a state that would take long to reach.
+  `{ "account": { "full": true, "rests": true } }` is an account that keeps nothing more, on a day on which Stockfish has searched long enough.
 
 ## Where things are
 

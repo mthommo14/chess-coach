@@ -390,6 +390,10 @@ At most one thing at a time, and only on the board on show, or on the one of two
   It goes with the next move, "Speaks up" under You turns it off, and who was warned before the piece was taken is not told again.
   A warning goes with its move: after taking back, the next move is looked at like any other.
 - A message in the pill that is about one thread, such as "You gave up" with its Undo, is only seen in that thread, and Ctrl Z does nothing for it elsewhere (`toast.ts`).
+- A result that the hosted copy does not keep, because the player's room there is full, is sent once and not again (`onFull` in `features/puzzle/attemptQueue.ts`).
+  The pill says so the first time, and again only after there was room; a question to the coach is answered with the server's own sentence.
+- When Stockfish on the server has searched long enough for the day, the words under a wrong try say so and until when, in the place of the reason.
+  The arrow and the chances still come from Stockfish in the browser.
 - How strong Stockfish plays is said by how often it blunders, as measured in `engine/README.md`, and never by the number of a step alone.
 
 The talk is set like a page of a chess book (`styles/talk.css`).
