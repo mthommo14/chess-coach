@@ -102,6 +102,16 @@ def test_a_newer_version_is_noticed(there, monkeypatch):
     assert queries.rapid_rating() == 1300
 
 
+def test_a_look_that_found_nothing_new_moves_the_time_of_the_last_look(there, monkeypatch):
+    published.ensure()
+    manifest = json.loads(there.objects["main/manifest.json"])
+    manifest["files"]["stats.json"]["changed"] = 1_700_009_000
+    there.objects["main/manifest.json"] = json.dumps(manifest).encode()
+    monkeypatch.setattr(published, "CHECK_SECONDS", -1)
+    published.ensure()
+    assert review.freshness()["fetched_at"] == "2023-11-15T00:43:20Z"
+
+
 def _stats(rating: int):
     path = config.data_dir() / "newer.json"
     path.write_text(json.dumps({"chess_rapid": {"last": {"rating": rating}}}))

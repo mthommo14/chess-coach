@@ -362,15 +362,17 @@ class _Shelf:
         self.manifest, self.is_empty = manifest, False
 
     def place(self, file: File, entry: dict) -> None:
+        # The time it was made here says when the games were last fetched, and tells the review cache it is new.
+        times = (entry["changed"], entry["changed"])
+        path = file.path()
         if self.placed.get(file.name) == entry["sha256"]:
+            os.utime(path, times)  # the site was asked again, and had nothing new
             return
         body = _unpacked(entry)
-        path = file.path()
         path.parent.mkdir(parents=True, exist_ok=True)
         fresh = path.with_name(f"{path.name}.new")
         fresh.write_bytes(body)
-        # The time it was made here says when the games were last fetched, and tells the review cache it is new.
-        os.utime(fresh, (entry["changed"], entry["changed"]))
+        os.utime(fresh, times)
         os.replace(fresh, path)
         self.placed[file.name] = entry["sha256"]
         if file.name == "openings.parquet":
