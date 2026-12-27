@@ -60,7 +60,7 @@ function fetchEntry(key: string, entry: Entry, ahead = false) {
       // Whoever comes next asks again, unless there is nothing to ask for.
       entry.stale = !missing;
       if (ahead && entry.listeners.size === 0) return;
-      publish(entry, { ...entry.value, error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.', missing, later: error instanceof ApiError && error.retryAt !== null, loading: false, kept: undefined });
+      publish(entry, { ...entry.value, error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.', missing, later: (error instanceof ApiError && error.retryAt !== null) || undefined, loading: false, kept: undefined });
     },
   );
 }
