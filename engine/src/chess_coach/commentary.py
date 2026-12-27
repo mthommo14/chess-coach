@@ -3,7 +3,7 @@
 Fixed rules over what is already stored: the move's label, Stockfish's line before it and Stockfish's line after it.
 Nothing is searched and no model is asked, so the same game always reads the same. A sentence only claims what the
 stored line shows: material counts as won only where the line has settled (see `exchange.py`), counted from before the
-trade the move belongs to.
+trade the move belongs to. What a better move would have won, and what a move loses, has to agree with the score too.
 """
 
 import re
@@ -180,6 +180,28 @@ class _Move:
     @cached_property
     def missed(self) -> exchange.Swing:
         return exchange.swing(self.board, self.best, self.me)
+
+    @cached_property
+    def kept(self) -> bool:
+        """Whether the score of Stockfish's choice bears out what its line wins."""
+        return exchange.borne_out(self.board, self.best, self.me, self.cp_before)
+
+    @cached_property
+    def then(self) -> int:
+        """What Stockfish's choice wins, and 0 where that is not kept. Winning back what the trade has just cost is not
+        a win."""
+        won = self.missed.last + min(self.run, 0) if self.missed.ply else 0
+        return won if won < 1 or self.kept else 0
+
+    @cached_property
+    def now(self) -> int:
+        """What the move wins, or below 0 what it loses. Giving back what the trade has just won is not a loss. One that
+        the score does not bear out counts only where the move cost as much, give or take a pawn."""
+        won = self.played.last + max(self.run, 0) if self.played.ply else 0
+        if won > -1 or (self.cp_before - self.cp_after) / 100 > -won - 1:
+            return won
+        line = [self.row["uci"], *self.reply]
+        return won if exchange.borne_out(self.board, line, not self.me, -self.cp_after) else 0
 
     def haul(self, line: list[str], ply: int, color: chess.Color, whole_trade: bool) -> str:
         """What `color` has won after `ply` moves of `line`, counted from before the trade when `whole_trade`."""
@@ -364,9 +386,7 @@ def _bad(m: _Move) -> str:
     row, board, sides = m.row, m.board, m.sides
     whose = f"{sides.own[0].upper()}{sides.own[1:]}"
     change = f"{whose} win chance went from {chance(told_from(board, m.cp_before))}% to {chance(m.cp_after)}%."
-    # Winning back what the trade has just cost is not a win, and giving back what it has just won is not a loss.
-    then = m.missed.last + min(m.run, 0) if m.missed.ply else 0
-    now = m.played.last + max(m.run, 0) if m.played.ply else 0
+    then, now = m.then, m.now
     if m.cp_before >= MATE_FROM and m.cp_after < MATE_FROM:
         lost = f", and {_lets(m, sides.them, 'lets')}" if now <= -3 else ""
         return f"Misses mate in {MATE_CP - m.cp_before}{lost}. {change}"
@@ -734,14 +754,15 @@ def best_comment(rows: list[dict], i: int, *, others: bool = False, set_up: bool
     board.push(best)
     rest = [chess.Move.from_uci(u) for u in events.line_ucis(row["fen_before"], row["best_line"])[1:]]
     reply = {"fen_before": board.fen(), "best_line": board.variation_san(rest) if rest else None, "san": ""}
-    said = comment([*rows[:i], tried, reply], i, others=others, set_up=set_up)["comment"]
+    here, there = _Move(rows, i, others, set_up), _Move([*rows[:i], tried, reply], i, others, set_up)
+    if there.soon.sure + there.run >= 1 and not here.kept:
+        there.soon = exchange.Swing()  # so that nothing is said to be won
+    said, _ = _text(there, None, tried["brilliant"])
     if tried["brilliant"]:
         return f"A brilliant move: {said[0].lower()}{said[1:]}"
     if said.endswith(NOTHING_BETTER):  # what a piece was given for does not show in the move
         return None
-    here = _Move(rows, i, others, set_up)
-    won = here.missed.last + min(here.run, 0) if here.missed.ply else 0
-    if won >= 1 and here.cp_before < MATE_FROM and not said.startswith("Forks"):
+    if here.then >= 1 and here.cp_before < MATE_FROM and not said.startswith("Forks"):
         # The same count, in the same words, as the sentence that says the player missed it.
         haul = here.haul(here.best, here.missed.ply, here.me, here.run < 0)
         return f"Wins {haul}{_with(_idea(here.prev, here.best, here.cp_before))}."

@@ -114,6 +114,12 @@ def swing(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
     return Swing(points[0][1], last, next(ply for ply, gained in points if gained == last), balance(b, color) - start)
 
 
+def borne_out(board: chess.Board, line: list[str], color: chess.Color, cp: int) -> bool:
+    """Whether `cp`, the score for `color`, agrees with the material it has at the end of a line. When it is far lower
+    and not winning, the piece is not kept or is paid for later, and saying that it is won would oversell the move."""
+    return cp >= 300 or balance(board, color) + swing(board, line, color).last - cp / 100 < 2
+
+
 @dataclass(frozen=True)
 class Given:
     """What a move of a game gave away, as the game went."""

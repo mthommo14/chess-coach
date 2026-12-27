@@ -299,6 +299,52 @@ def test_the_best_move_says_what_it_would_have_done():
     assert commentary.best_comment([played], 0) is None
 
 
+ATTACKS_A_KNIGHT = "r1b1kb1r/ppB2p1p/4pp2/2n5/q7/2P3P1/PP2QPBP/R3K1NR w KQkq - 0 14"
+
+
+@pytest.mark.parametrize(("before", "missed", "better"), [
+    # The line ends with a rook in hand, and Stockfish has White half a pawn better: Black gets it back, or as much.
+    (51, "There was a move that attacked the knight on c5.", "Attacks the knight on c5."),
+    # Where the score agrees that a rook is won, it is said.
+    (420, "Misses a way to win a rook.", "Wins a rook."),
+])  # fmt: skip
+def test_a_win_the_score_does_not_bear_out_is_not_said_to_be_missed(before, missed, better):
+    """14.Qf3 was told that it misses a way to win a rook, and 14.b4 only attacks a knight."""
+    r = row(ATTACKS_A_KNIGHT, "e2f3", before, -141, "b4 Qd7 Ba5 Nd3+ Kf1 b6 Bxa8 Ba6")
+    rows = [r, after(r, "Qc4 Ne2 Bd7 Nd4 Rc8")]
+    assert commentary.comment(rows, 0)["comment"].startswith(missed)
+    assert commentary.best_comment(rows, 0) == better
+
+
+@pytest.mark.parametrize("cp", [0, 480])
+def test_what_they_let_go_and_what_was_missed_are_held_to_the_same_score(cp):
+    """By the line 19.Qc3 lets Black win a rook and a bishop for a knight, and by the score the game is level."""
+    fen = "r1q1r1k1/1ppbbpp1/2n2n1p/p2Np3/B1P1P3/5N1P/PPQ2PP1/R1B1R1K1 w - - 0 19"
+    slip = row(fen, "c2c3", 92, -cp, "Bxc6 bxc6 Nxe7+", mine=False)
+    line = "Bb4 Nxf6+ gxf6 Qe3 Bxe1 Bxc6 Bxc6 Nh4"
+    miss = row(after(slip, line)["fen_before"], "c6b4", cp, -59, line, ply=22)
+    told = commentary.comments([slip, miss, after(miss, "Bxd7 Nxd7 Nxe7+")])
+    said = [told[0]["comment"], told[1]["comment"], told[1]["best_comment"]]
+    haul = "a rook and a bishop for a knight"
+    assert [haul in (words or "") for words in said] == [cp > 200] * 3
+
+
+def test_a_better_capture_that_the_score_does_not_bear_out_is_not_said_to_win_a_piece():
+    fen = "4k3/8/8/3b4/8/2N5/8/4K3 w - - 0 1"
+    for cp, said in ((400, "Wins a bishop."), (50, None)):
+        r = row(fen, "e1e2", cp, cp - 100, "Nxd5 Kd7 Ke2")
+        assert commentary.best_comment([r, after(r, "Bc6 Ke3")], 0) == said
+
+
+def test_a_loss_that_the_score_does_not_bear_out_is_said_only_where_the_move_cost_as_much():
+    """After 30...Rh5 a rook goes and Black is still well ahead, so the score alone does not show it."""
+    fen, line = "4rk2/pp3pp1/1n1b3P/3r4/6P1/PN2P3/K4P2/7R b - - 0 30", "hxg7+ Kxg7 Rxh5 f6 Ra5 a6 g5 Kg6"
+    for before, told in ((858, True), (500, False)):
+        r = row(fen, "d5h5", before, 428, "gxh6 Rxh6 Be5", cls="Mistake")
+        said = say(r, None, after(r, line))["comment"]
+        assert said.startswith("Lets them win a rook, starting with 31.hxg7+.") == told
+
+
 @pytest.mark.parametrize(
     "fen, uci, reply, said",
     [

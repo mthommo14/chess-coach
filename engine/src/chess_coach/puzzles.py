@@ -332,23 +332,13 @@ def _opened(fen: str, line: list[str]) -> str | None:
     return None
 
 
-def _borne_out(fen: str, line: list[str], color: chess.Color, cp: int | None) -> bool:
-    """Whether the score agrees with the material at the end of a line. When it is far lower and not winning, the
-    piece is not kept or is paid for later, and saying that it is won would oversell the move."""
-    if cp is None or cp >= 300:
-        return True
-    board = chess.Board(fen)
-    found = exchange.swing(board, line, color)
-    return exchange.balance(board, color) + found.last - cp / 100 < 2
-
-
 def _purpose(fen: str, line: list[str], lead: Lead, cp: int | None = None) -> str | None:
     """What the best move is for: what it wins, or what anyone can see it do. `cp` is its score."""
     board, best = chess.Board(fen), chess.Move.from_uci(line[0])
     if board.is_capture(best) and lead is not None and _takes(lead) and lead[1][2:4] == line[0][2:4]:
         return f"takes back on {chess.square_name(best.to_square)}"
     won = _gain(fen, line, board.turn, lead)
-    if won and won != "material" and _borne_out(fen, line, board.turn, cp):
+    if won and won != "material" and (cp is None or exchange.borne_out(board, line, board.turn, cp)):
         # A pawn alone seldom explains a winning score: an opened king often does.
         file = _opened(fen, line) if won == "a pawn" else None
         return f"wins {won}" + (f" and opens the {file}-file in front of their king" if file else "")
