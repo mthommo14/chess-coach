@@ -7,8 +7,8 @@ Lichess library. Each file is stored compressed under a name that carries a hash
 shared manifest also has each player's coaching settings, because the app needs their time zone before their games.
 
 The hosted copy fetches the files into its temporary folder when the first signed-in request arrives, and looks for a
-newer manifest once a minute. The library is fetched only when something needs it, because it is the largest file
-and most visits do without it.
+newer manifest once a minute. The player of an account that has no games yet, or no longer, has an empty file there.
+The library is fetched only when something needs it, because it is the largest file and most visits do without it.
 """
 
 import contextlib
@@ -17,6 +17,7 @@ import hashlib
 import json
 import logging
 import os
+import shutil
 import sqlite3
 import threading
 import time
@@ -27,7 +28,7 @@ from pathlib import Path
 
 import httpx
 
-from chess_coach import config, players, supabase
+from chess_coach import config, db, players, supabase
 from chess_coach.config import coach_db, library_db, raw_dir
 
 log = logging.getLogger("chess_coach.published")
@@ -39,6 +40,11 @@ KEEP_SECONDS = 365 * 86400  # a file's name changes with its contents, so it may
 
 class NotPublishedError(RuntimeError):
     """The hosted copy has no data to show, or could not fetch it."""
+
+
+class NothingYetError(NotPublishedError):
+    """The bucket was asked and has nothing for this player. One of an account then has an empty `coach.duckdb` here, so
+    everything can be read for them and is empty. Storage that cannot be reached is no reason for this one."""
 
 
 @dataclass(frozen=True)
@@ -209,20 +215,54 @@ class _Shelf:
         self.manifest: dict | None = None
         self.placed: dict[str, str] = {}  # each file here and the hash it has
         self.checked_at = 0.0
+        self.whose: tuple[str | None, str] | None = None  # the account the files here are from, for an account's player
+        self.is_empty = False
+
+    def belong_to(self, player: config.Player) -> None:
+        """What is here is from this account on Chess.com or Lichess, or else it is fetched anew. Another copy of the
+        program may have unlinked the one before, and its games are not shown for a moment longer."""
+        whose = (player.site, player.username)
+        with self.lock:
+            if self.whose != whose:
+                self.manifest, self.placed, self.is_empty, self.whose = None, {}, False, whose
+            if not player.username:
+                self._empty()
+                raise NothingYetError("This player has no account to fetch games from.")
+
+    def _empty(self) -> None:
+        """Nothing of the chosen player's is here. A file that changes tells the review cache that it is new."""
+        self.manifest, self.placed = None, {}
+        if self.is_empty and coach_db().exists():
+            return
+        try:
+            shutil.rmtree(config.data_dir() / "raw", ignore_errors=True)
+            coach_db().parent.mkdir(parents=True, exist_ok=True)
+            fresh = coach_db().with_name("coach.duckdb.new")
+            shutil.copyfile(db.empty_db(), fresh)
+            os.replace(fresh, coach_db())
+        except OSError as err:
+            raise NotPublishedError(f"The empty tables could not be put here: {err}") from err
+        self.is_empty = True
 
     def ensure(self) -> None:
         """The first call waits for the data; later ones look for a newer version now and then."""
         if self.manifest is None:
+            wanted_at = time.monotonic()
             with self.lock:
                 if self.manifest is None:
-                    self._update(timeout=20)
+                    if self.is_empty and self.checked_at > wanted_at:  # one screen asks for many things at once
+                        raise NothingYetError("Nothing has been published yet.")
                     self.checked_at = time.monotonic()
+                    self._update(timeout=20)
             return
         if time.monotonic() - self.checked_at < CHECK_SECONDS or not self.lock.acquire(blocking=False):
             return
         try:
             self.checked_at = time.monotonic()
             self._update(timeout=5)
+        except NothingYetError:
+            if self.manifest is None:  # what was here is gone
+                raise
         except NotPublishedError as err:
             log.warning("could not look for newer data: %s", err)  # what is here still works
         finally:
@@ -232,7 +272,10 @@ class _Shelf:
         try:
             stored = supabase.download(f"{self.name}/{MANIFEST}", timeout=timeout)
             if stored is None:
-                raise NotPublishedError("Nothing has been published yet.")
+                chosen = config.player()
+                if chosen and chosen.added_here and chosen.id == self.name:
+                    self._empty()
+                raise NothingYetError("Nothing has been published yet.")
             manifest = json.loads(stored)
             for file in _files(self.name):
                 entry = manifest["files"].get(file.name)
@@ -240,7 +283,7 @@ class _Shelf:
                     self.place(file, entry)
         except (httpx.HTTPError, supabase.StorageError, OSError, ValueError) as err:
             raise NotPublishedError(f"The data could not be fetched: {err or type(err).__name__}") from err
-        self.manifest = manifest
+        self.manifest, self.is_empty = manifest, False
 
     def place(self, file: File, entry: dict) -> None:
         if self.placed.get(file.name) == entry["sha256"]:
@@ -276,9 +319,21 @@ def _shelf(name: str) -> _Shelf:
 
 def ensure() -> None:
     """Have the published data of the chosen player here, and what all players share."""
-    own = _own_shelf()
-    for name in (SHARED, own):
-        _shelf(name).ensure()
+    chosen, own = config.player(), _shelf(_own_shelf())
+    _shelf(SHARED).ensure()
+    if chosen and chosen.added_here:
+        own.belong_to(chosen)
+    own.ensure()
+
+
+def put_away(player_id: str) -> None:
+    """Take what was fetched for this player off this computer. It is no longer in the bucket either."""
+    folder = config.shared_dir() / "players" / player_id
+    with _shelf(player_id).lock:
+        shutil.rmtree(folder / "raw", ignore_errors=True)
+        (folder / "coach.duckdb").unlink(missing_ok=True)
+    with _shelves_lock:
+        _shelves.pop(player_id, None)
 
 
 def ensure_shared() -> None:
