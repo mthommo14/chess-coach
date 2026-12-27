@@ -4,7 +4,7 @@ import contextlib
 import logging
 import os
 import secrets
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 import duckdb
@@ -17,7 +17,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from chess_coach import (
     __version__,
     accounts,
+    accounts_store,
     build,
+    codes,
     config,
     db,
     desktop,
@@ -42,13 +44,18 @@ from chess_coach import (
 
 log = logging.getLogger("chess_coach.api")
 
-CODES = {400: "bad_request", 401: "unauthorized", 404: "not_found", 405: "bad_request", 409: "conflict",
-         422: "bad_request", 503: "unavailable"}  # fmt: skip
+CODES = {400: "bad_request", 401: "unauthorized", 403: "bad_request", 404: "not_found", 405: "bad_request",
+         409: "conflict", 413: "full", 422: "bad_request", 503: "unavailable"}  # fmt: skip
+SLOW_DOWN_SECONDS = 60  # what Chess.com and Lichess want from whoever asked too often
 
 
 # What the modules refuse in words for the player, and how the contract tells it. The nearest class of an error counts.
 REFUSALS: dict[type[Exception], tuple[int, str]] = {
     accounts.NoAccountError: (404, "not_found"), accounts.AccountError: (400, "bad_request"),
+    accounts_store.ClosedError: (403, "closed"), accounts_store.WaitError: (429, "too_many"),
+    accounts_store.AccountConflictError: (409, "conflict"),
+    codes.AddressError: (400, "bad_request"), codes.WrongCodeError: (400, "bad_request"),
+    codes.ExpiredError: (400, "expired"), codes.NotSentError: (503, "unavailable"),
     endpoints.SlowDownError: (429, "too_many"), endpoints.SiteError: (503, "unavailable"),
     players.PlayerConflictError: (409, "conflict"), players.NotHereError: (503, "unavailable"),
     players.PlayerError: (400, "bad_request"),
@@ -128,7 +135,12 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
 
     def refuse(status: int, code: str):
         async def answer(_: Request, err: Exception) -> JSONResponse:
-            return JSONResponse(error_body(code, str(err)), status_code=status)
+            until = None
+            if isinstance(err, accounts_store.WaitError):
+                until = datetime.fromtimestamp(err.retry_at, UTC)
+            elif isinstance(err, endpoints.SlowDownError):
+                until = datetime.now(UTC) + timedelta(seconds=SLOW_DOWN_SECONDS)
+            return JSONResponse(error_body(code, str(err), until), status_code=status)
 
         return answer
 
@@ -185,11 +197,18 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
     @app.get("/api/health")
     def health(request: Request, counts: bool = False) -> dict:
         """A browser waits for this on a first visit, so nothing is counted or fetched here that was not asked for."""
-        ends = signin.session_ends(request.cookies.get(signin.COOKIE)) if hosted else None
-        inside = not hosted or ends is not None
-        if hosted and inside:
-            with contextlib.suppress(published.NotPublishedError):  # the counts then say there is nothing yet
-                published.ensure() if counts else published.ensure_shared()
+        who = accounts_store.session(request.cookies.get(signin.COOKIE)) if hosted else None
+        inside = not hosted or who is not None
+        counted, here = None, []
+        with accounts_store.acting_as(who) if who else contextlib.nullcontext():
+            if not hosted or (who and who.account.owner):  # the usual player is the owner's
+                with config.playing_as(None):
+                    if hosted:
+                        with contextlib.suppress(published.NotPublishedError):  # the counts say there is nothing yet
+                            published.ensure() if counts else published.ensure_shared()
+                    counted = queries.counts() if counts else None
+            if inside:
+                here = players.listed()
         return {
             "ok": True,
             "version": __version__,
@@ -197,9 +216,10 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
             "claude": claude_status() if claude_status else "unavailable",
             "hosted": hosted,
             "signed_in": inside,
-            "session_ends": queries.iso_from_seconds(ends) if ends else None,
-            "players": players.listed() if inside else [],
-            "counts": queries.counts() if counts and inside else None,
+            "session_ends": queries.iso_from_seconds(who.ends) if who else None,
+            "account": signin.about(who) if who else None,
+            "players": here,
+            "counts": counted,
         }
 
     api = APIRouter(prefix="/api", dependencies=[Depends(_token_check(token))])

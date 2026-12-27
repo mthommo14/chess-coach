@@ -13,16 +13,23 @@ The rest were added in the app. Each has a folder `players/<id>` in the data dir
 who they are and everything of theirs beside it. Someone is removed by renaming that file, so nothing is erased and they
 can be put back.
 
+On the hosted copy a player belongs to an account. Those from the settings are the owner's, and whoever added themselves
+is in the database (`accounts_store.py`). There `find` and `listed` look only among the players of the account that
+asks, so nothing here can hand out somebody else's.
+
 `Choose` reads which player a request names and has `config.playing_as` carry it, so everything the request does, in
 whatever thread or task, reads and writes that player's games and saved work.
 """
 
+import calendar
+import contextlib
 import json
 import logging
 import os
 import re
 import secrets
 import threading
+from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -30,7 +37,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from chess_coach import accounts, config, state, words
+from chess_coach import accounts, accounts_store, config, state, words
 from chess_coach.config import ENGINE_ROOT, Coaching, Player
 
 log = logging.getLogger("chess_coach.players")
@@ -57,7 +64,7 @@ class PlayerConflictError(PlayerError):
 
 
 class NotHereError(PlayerError):
-    """The hosted copy cannot add, remove or rename anybody."""
+    """Something that is not done on the hosted copy, or not for this player."""
 
 
 def players_file() -> Path:
@@ -77,10 +84,13 @@ def more() -> list[Player]:
     except (ValueError, TypeError, KeyError, AttributeError) as err:
         raise PlayersError(f"The list of more players cannot be read: {type(err).__name__}.") from err
     ids = [p.id for p in found]
-    if len(set(ids)) < len(ids) or not all(_ID.fullmatch(i) and i not in (USUAL, "shared") for i in ids):
+    taken = (USUAL, "shared")
+    if len(set(ids)) < len(ids) or not all(_ID.fullmatch(i) and i not in taken for i in ids):
         raise PlayersError(
             "Each player needs an id of their own, in small letters, digits and _, but not main or shared."
         )
+    if any(accounts_store.is_theirs(i) for i in ids):
+        raise PlayersError("An id of acct_ and ten letters is for players who have an account on the hosted copy.")
     return found
 
 
@@ -96,7 +106,7 @@ def _folder(player_id: str) -> Path:
 
 
 def added() -> list[Player]:
-    """The players who were added in the app, in the order they came."""
+    """The players who were added in the app on this computer, in the order they came."""
     if config.hosted():
         return []
     found = []
@@ -106,7 +116,7 @@ def added() -> list[Player]:
             if "added_at" not in one:  # what was changed in the app for a player from the settings
                 continue
             player = Player(path.parent.name, one["username"], one["name"], path.parent, Coaching.read(one),
-                            one["site"], added_here=True)  # fmt: skip
+                            one["site"], added_here=True, since=one.get("since"))  # fmt: skip
             found.append((one["added_at"], player.id, player))
         except (ValueError, TypeError, KeyError, OSError) as err:  # one bad file must not shut the others out
             log.warning("%s cannot be read: %s", path, type(err).__name__)
@@ -122,15 +132,28 @@ def usual_is_here() -> bool:
 
 
 def everyone() -> list[Player | None]:
-    """All players, the usual one first, as `config.playing_as` takes them."""
+    """All players, the usual one first, as `config.playing_as` takes them. On the hosted copy those from the settings,
+    who are the owner's: what a request may see is `yours`."""
     return [*([None] if usual_is_here() else []), *more(), *added()]
 
 
+def yours() -> list[Player | None]:
+    """The players whoever asks may see: on the hosted copy those of their account, and everyone on this computer."""
+    if not config.hosted():
+        return everyone()
+    account = accounts_store.current().account
+    return [*(everyone() if account.owner else []), *account.players]
+
+
 def find(player_id: str | None) -> Player | None:
-    """The player with this id. None is the usual one. Raises KeyError for an id nobody has."""
-    if not player_id or player_id == USUAL:
-        return None
-    return {p.id: p for p in (*more(), *added())}[player_id]
+    """The player with this id. None is the usual one. Raises KeyError for an id nobody has, and on the hosted copy also
+    for one that belongs to another account."""
+    named = player_id or USUAL
+    if named != USUAL:
+        return {p.id: p for p in yours() if p}[named]
+    if config.hosted() and not accounts_store.current().account.owner:
+        raise KeyError(named)
+    return None
 
 
 def wanted() -> Player | None:
@@ -147,13 +170,13 @@ def card() -> dict:
     return {
         "id": chosen.id if chosen else USUAL, "site": config.site(), "username": config.username(),
         "name": config.player_name(), "time_zone": config.time_zone().key, "time_class": config.time_class(),
-        "added_here": bool(chosen and chosen.added_here),
+        "since": chosen.since if chosen else None, "added_here": bool(chosen and chosen.added_here),
     }  # fmt: skip
 
 
 def listed() -> list[dict]:
     out = []
-    for player in everyone():
+    for player in yours():
         with config.playing_as(player):
             out.append(card())
     return out
@@ -184,8 +207,24 @@ def _time_zone(text: str) -> str:
         raise PlayerError(f"{text} is no time zone. One looks like {config.DEFAULT_TIME_ZONE.key}.") from err
 
 
+def _since(text: str | None, zone: ZoneInfo) -> str:
+    """The day games are brought in from: three months ago unless they say another one."""
+    today = datetime.now(zone).date()
+    if not text:
+        year, month = divmod(today.year * 12 + today.month - 1 - 3, 12)
+        return date(year, month + 1, min(today.day, calendar.monthrange(year, month + 1)[1])).isoformat()
+    try:
+        day = date.fromisoformat(text)
+    except ValueError as err:
+        raise PlayerError("Write the day like 2026-09-27.") from err
+    if day > today:
+        raise PlayerError("Games can only be brought in from today or a day before it.")
+    return day.isoformat()
+
+
 def with_account(site: str, username: str) -> str | None:
-    """The id of the player here who has this account."""
+    """The id of the player here who has this account. On the hosted copy only a player of whoever asks: two people
+    there can have the same one, and are not told of each other."""
     return next((c["id"] for c in listed() if (c["site"], c["username"]) == (site, username)), None)
 
 
@@ -209,23 +248,57 @@ def _keep_ratings(account: accounts.Account) -> None:
     collect.save(config.raw_dir() / "stats.json", account.stats)
 
 
+def may_add(with_one: bool) -> None:
+    """Raise what adding somebody would, before Chess.com or Lichess is asked about their account there."""
+    if not config.hosted():
+        return
+    mine = accounts_store.current().account
+    if mine.owner:
+        raise PlayerConflictError("Your players are set up on your own computer, and come here from there.")
+    if mine.players:
+        raise PlayerConflictError("Your account has a player already.")
+    if with_one:
+        accounts_store.room_to_link(mine.id)
+
+
+def may_link() -> None:
+    """The same for giving the chosen player an account there."""
+    hosted, chosen = config.hosted(), config.player()
+    if config.username():
+        other = "Unlink it first." if hosted else "Add a new player for another one."
+        raise PlayerConflictError(f"This player has an account already. {other}")
+    if hosted and chosen and chosen.added_here:
+        accounts_store.room_to_link(accounts_store.current().account.id)
+
+
 def add(account: accounts.Account | None, name: str | None = None, level: str | None = None,
-        time_zone: str | None = None) -> Player:  # fmt: skip
+        time_zone: str | None = None, since: str | None = None) -> Player:  # fmt: skip
     """Somebody new, with an account to fetch games from, with only a level, or with nothing said yet. Every screen can
     be read for them at once, and is empty until there are games."""
     from chess_coach import db
     from chess_coach import level as levels
 
-    only_on_this_computer("Adding a player")
+    if since and not account:
+        raise PlayerError("A day to bring games in from goes with an account on Chess.com or Lichess.")
+    may_add(bool(account))
     name = _name(name)
     settings = {
         "added_at": state.now_iso(), "site": account.site if account else None,
         "username": account.username if account else "", "name": name,
     } | ({"time_zone": _time_zone(time_zone)} if time_zone else {})  # fmt: skip
+    coaching = Coaching.read(settings)
+    if account:
+        settings["since"] = _since(since, coaching.time_zone)
     # An id is never used twice: the browser keeps things under it.
-    path = _folder("p" + "".join(secrets.choice(_LETTERS) for _ in range(10))) / "player.json"
-    player = Player(path.parent.name, settings["username"], name, path.parent, Coaching.read(settings),
-                    settings["site"], added_here=True)  # fmt: skip
+    here = "p" + "".join(secrets.choice(_LETTERS) for _ in range(10))
+    path = _folder(accounts_store.new_player_id() if config.hosted() else here) / "player.json"
+    player = Player(path.parent.name, settings["username"], name, path.parent, coaching, settings["site"],
+                    added_here=True, since=settings.get("since"))  # fmt: skip
+    if config.hosted():
+        accounts_store.add_player(accounts_store.current().account.id, player)
+        with config.playing_as(player):  # after that, so that nothing is ever kept for a player who is nobody's
+            levels.say(level)
+        return player
     with _changing:
         if len(added()) >= MOST:
             raise PlayerConflictError(f"There are {MOST} players here already. Remove one first.")
@@ -241,22 +314,29 @@ def add(account: accounts.Account | None, name: str | None = None, level: str | 
 
 
 def change(account: accounts.Account | None = None, **changes) -> Player | None:
-    """Change the chosen player's `name`, `time_zone` or `time_class`, or give them an account when they had none.
-    Returns them as they are now."""
+    """Change the chosen player's `name`, `time_zone` or `time_class`, give them an account when they had none, or bring
+    their games in from an earlier day, `since`. Returns them as they are now."""
+    chosen = config.player()
+    if changes or account:
+        may_change()
     with _changing:
         if "name" in changes:
             changes["name"] = _name(changes["name"])
         if "time_zone" in changes:
             changes["time_zone"] = _time_zone(changes["time_zone"])
+        zone = ZoneInfo(changes["time_zone"]) if "time_zone" in changes else config.time_zone()
         if account:
-            if config.username():
-                raise PlayerConflictError("This player has an account already. Add a new player for another one.")
+            may_link()
             _free(account)
+            changes["since"] = _since(changes.get("since"), zone)
+        elif "since" in changes:
+            changes["since"] = _earlier(changes["since"], zone)
+        if config.hosted():
+            return _change_in_account(chosen, account, changes)
+        if account:
             changes |= {"site": account.site, "username": account.username}
         if changes:
-            only_on_this_computer("Changing this")
             _write(config.app_file(), config.set_in_app() | changes)
-        chosen = config.player()
         changed = find(chosen.id) if chosen else None
         if account:
             with config.playing_as(changed):
@@ -264,12 +344,62 @@ def change(account: accounts.Account | None = None, **changes) -> Player | None:
     return changed
 
 
+def may_change() -> None:
+    """On the hosted copy only a player who came with an account can be changed: the others are published from the
+    owner's computer."""
+    chosen = config.player()
+    if not (chosen and chosen.added_here):
+        only_on_this_computer("Changing this")
+
+
+def _earlier(text: str | None, zone: ZoneInfo) -> str:
+    """A day to bring in older games from, for a player whose games are here from a later one on."""
+    chosen = config.player()
+    if not config.username():
+        raise PlayerError("There is no account to bring games in from. Add one first.")
+    if chosen is None or not chosen.since:
+        raise PlayerError("All the games of this account are brought in already.")
+    day = _since(text, zone)
+    if not text or day >= chosen.since:
+        raise PlayerError(f"The games from {chosen.since} on are brought in already. Choose an earlier day.")
+    return day
+
+
+def _change_in_account(chosen: Player | None, account: accounts.Account | None, changes: dict) -> Player | None:
+    """The same in the database. What the account was before is of no use after it."""
+    if chosen is None or not (account or changes):
+        return chosen
+    if account:
+        accounts_store.link(chosen.id, account.site, account.username, changes.pop("since"))
+    accounts_store.change_player(chosen.id, **changes)
+    return _as_now(chosen)
+
+
+def _as_now(chosen: Player) -> Player:
+    now = accounts_store.player(chosen.id)
+    if now is None:  # the account was deleted in another browser meanwhile
+        raise accounts_store.ClosedError("This account is no longer here.")
+    return now
+
+
+def unlink() -> Player:
+    """Take the account on Chess.com or Lichess from the chosen player for good, with its games. Only on the hosted
+    copy: on this computer a player is removed and added again."""
+    may_change()
+    chosen = config.player()
+    assert chosen is not None  # or `may_change` had refused
+    accounts_store.unlink(chosen.id)
+    return _as_now(chosen)
+
+
 def remove() -> dict:
     """Take the chosen player off the list and stop their jobs. All that is theirs stays in their folder."""
     from chess_coach import jobs
 
-    only_on_this_computer("Removing a player")
     chosen = config.player()
+    if config.hosted() and chosen and chosen.added_here:
+        raise NotHereError("On this site a player goes together with the account. Delete that in the settings.")
+    only_on_this_computer("Removing a player")
     if chosen is None or not chosen.added_here:
         raise PlayerConflictError("This player is set up in a file on this computer and can only be removed there.")
     jobs.stop_all()
@@ -310,16 +440,37 @@ def restore(player_id: str) -> Player:
 # ---------- requests ----------
 
 
+_ABOUT_NOBODY = {
+    "/api/health", "/api/steps", "/api/account", "/api/players", "/api/sign-in", "/api/sign-in/code", "/api/sign-out",
+}  # fmt: skip
+
+
 def _about_nobody(path: str) -> bool:
-    """These are about the browser, about who is here or about Stockfish, and some are answered before a sign-in."""
-    free = ("/api/sign-", "/api/join", "/api/players")
-    return path in ("/api/health", "/api/steps") or path.startswith(free)
+    """These are about the browser, the account, who is here or Stockfish, and some are answered before a sign-in."""
+    return path in _ABOUT_NOBODY or path.startswith("/api/players/")
+
+
+def have_data() -> None:
+    """Have the chosen player's published data here, on the hosted copy. One of an account who has no games yet can be
+    read all the same, and everything about them is empty. Raises `NotPublishedError`."""
+    from chess_coach import published
+
+    chosen = config.player()
+    try:
+        published.ensure()
+    except published.NothingYetError:
+        if not (chosen and chosen.added_here):
+            raise
+
+
+NOT_YOURS = "There is no such player here."  # word for word the same whether nobody has the id or somebody else
 
 
 class Choose:
     """Has each request under /api be about the player it names in the `X-Chess-Player` header, or the usual one.
 
-    On the hosted copy it stands behind the sign-in and also has that player's published data here first."""
+    On the hosted copy it stands behind the sign-in, lets through only a player of the account that is signed in, and
+    has that player's published data here first."""
 
     def __init__(self, app):
         self.app = app
@@ -328,23 +479,27 @@ class Choose:
         if scope["type"] != "http" or not scope["path"].startswith("/api/"):
             await self.app(scope, receive, send)
             return
-        named = Request(scope).headers.get(HEADER)
-        apart = _about_nobody(scope["path"])
-        try:
-            player = None if apart else find(named)
-        except KeyError:
-            await _refusal(404, "not_found", "There is no such player here.")(scope, receive, send)
+        hosted = config.hosted()
+        if _about_nobody(scope["path"]):
+            # With nobody chosen, the hosted copy fails rather than read anybody's data for one of these.
+            with contextlib.nullcontext() if hosted else config.playing_as(None):
+                await self.app(scope, receive, send)
             return
-        if player is None and not apart and not usual_is_here():
+        try:
+            player = find(Request(scope).headers.get(HEADER))
+        except KeyError:
+            await _refusal(404, "not_found", NOT_YOURS)(scope, receive, send)
+            return
+        if player is None and not usual_is_here():
             refusal = _refusal(404, "not_found", "Nobody is set up here yet. Say who is playing first.")
             await refusal(scope, receive, send)
             return
         with config.playing_as(player):
-            if config.hosted() and not apart:
+            if hosted:
                 from chess_coach import published
 
                 try:
-                    await run_in_threadpool(published.ensure)
+                    await run_in_threadpool(have_data)
                 except published.NotPublishedError as err:
                     log.warning("no data: %s", err)
                     refusal = _refusal(503, "unavailable", "Your games could not be loaded. Try again soon.")

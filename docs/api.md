@@ -57,6 +57,7 @@ On the player's own computer nobody signs in, so the server looks at where a req
 - The owner is the account that has proved the address in `ALLOWED_EMAIL`.
   The usual player and those from the settings belong to it; nobody else can reach them.
 - `CHESS_COACH_SIGN_UP` says who may have an account: `open` is anyone, and `owner`, which holds unless it is set, is the owner alone.
+  When a site that was open is closed, the sessions of everyone else are over until it is open again, and nothing of theirs is lost.
 - The app reads the token from `EXPO_PUBLIC_CHESS_COACH_TOKEN`.
 
 ## Whose games
@@ -1088,7 +1089,7 @@ The first time it makes the account.
 - `400` with `expired` when it has run out or been used, or when no code belongs to `ask`.
 - `429` with `too_many` and `retry_at` after five wrong tries, which end the code: `retry_at` is when a new one can be asked for.
   A network that has entered too many wrong codes gets the same, and the app says the same: that there were too many tries, and when a new code can be asked for.
-- `403` with `closed` when the code is right and the site has no room for another account.
+- `403` with `closed` when the code is right and the site has no room for another account, or the owner has stopped this one.
 
 ### POST /api/sign-out
 
@@ -1125,6 +1126,9 @@ Returns the same as `GET /api/account`.
 Deletes the account and everything that belongs to it, for good: the address, the sessions, the player with their games, puzzles, talks and notes.
 Returns `{ "ok": true }` and removes the cookie.
 Nobody can sign in to it from that moment, and the same address can make a new account.
+The files and tables go in the same request.
+What was cut short, or is written by a request that was still under way, goes after the next time somebody signs in, and nobody can reach it meanwhile.
+What the account used of the coach and of Stockfish still counts for everyone together, without anything that says whose it was.
 The owner's gets `409` with `conflict`: it is not deleted here.
 
 ### POST /api/players/look-up
@@ -1172,12 +1176,13 @@ Send an account, or how well they play:
 ```
 
 - `since` is the day from which games are brought in, not after today, and may be left out: then it is the day three months ago.
-  It goes with an account only.
+  It goes with an account only, or the answer is `400`.
 - `time_zone` is the browser's own IANA name, and may be left out.
 - `name` is at most 40 characters, and may be `null`: then the coach uses no name, and `PATCH /api/player` can give it later.
 - `level` is a `name` from [`Level`](#level), or `null` when they have not said: then it goes by the rating, as soon as there is one.
   Without an account it has to be sent, also when it is `null`.
 - With an account, the job `first` has been started and is in `job`.
+  On the hosted copy `rating` is `null` and the level `unknown` until the first games are there, so the app shows what `look-up` said meanwhile.
 - An account that `look-up` showed in the last 10 minutes is taken as it was, and the site is not asked again.
 - The errors are those of `look-up`, and `409` with `conflict` when the account is already here.
 - Players are kept in the data folder of this computer, each in a folder of their own.
@@ -1202,7 +1207,7 @@ Send only what changes:
   A player who has an account keeps it: `409` with `conflict`.
   On the hosted copy it has the same `429` as adding a player.
 - `{ "since": "2025-12-27" }` alone, an earlier day than before, brings in older games with a `refresh` job.
-  A later day than before gets `400`.
+  The same day or a later one gets `400`, and so does any day for a player whose `since` is `null`: all their games are here.
 - On the hosted copy a player from the settings can only change their `level`; anything else gets `503` with `unavailable` for them.
 - The usual player can be changed like any other.
   Their file in `.local` is left as it is, and what was changed in the app is used instead of it.
@@ -1214,6 +1219,7 @@ Its games go for good, with their analysis and the puzzles and numbers made from
 Puzzle sets, talks, lessons and notes stay, and so does the player, who now has no account.
 Returns the `PlayerDetails`.
 A player without an account gets `409` with `conflict`, and one from the settings `503` with `unavailable`.
+On a computer of the player's own this address does not exist.
 
 ### GET /api/notes
 

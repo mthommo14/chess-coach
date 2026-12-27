@@ -110,14 +110,16 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `mcp` | Serves the coach's tools to an MCP client over stdio (see "The MCP server"). |
 | `knowledge [note-id]` | Checks the chess notes, or those whose id starts with `note-id`: their format, and what they claim about every position. With `--endings` it writes `endings.json` again. |
 | `shelf fetch [source]`, `shelf cut [source]`, `shelf build` | Downloads the free chess books that `shelf/sources.json` names, one request at a time; cuts out the passages that `shelf/chosen.json` names, with their moves played through and looked at by Stockfish; and makes the search from them and the notes. The texts stay in `<data>/shelf/` and are never committed. |
-| `heard [--days N]` | Writes `<data>/heard.html`, a private page of what players ask, by subject and level, and where the coach fails them: answers marked down, questions asked again, nothing found, long waits, and where they stopped. Each row opens the whole turn. It goes when a conversation is deleted for good. For what guests ask: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach heard`. |
+| `heard [--days N]` | Writes `<data>/heard.html`, a private page of what players ask, by subject and level, and where the coach fails them: answers marked down, questions asked again, nothing found, long waits, and where they stopped. Each row opens the whole turn. It goes when a conversation is deleted for good. For what is asked on the hosted copy: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach heard`. |
 | `shelf push` | Puts the built shelf into the hosted copy's Postgres (see "The shelf"). |
 | `traces [n] [--last N]` | Lists the coach's last 20 turns, or `--last N` of them, and with the number of one tells step by step how its answer came to be (`coach/trace.py`). |
 | `ai-game [--white MODEL] [--black MODEL] [--effort medium] [--day YYYY-MM-DD]` | Lets two Claude models play each other and keeps the game in `ai-games/` in the repository (see "Games between AIs"). |
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
-| `signed-in list`, `signed-in end <id>` or `end all` | Lists the browsers in which the owner is signed in to the hosted copy, or signs them out, such as when a phone is lost. |
-| `invite make https://<site>`, `invite list`, `invite end <id>` | Makes the link that lets a guest in to the hosted copy and prints it once, lists the links, or ends one with the sessions it made. |
+| `accounts list` | Who has an account on the hosted copy, with their player, the size of what they saved, and what the coach cost and how long Stockfish searched for them in 30 days (see "The hosted copy"). |
+| `accounts browsers <address>`, `accounts sign-out <address> [<id>]` | Lists where an account is signed in, or signs it out everywhere or in one browser, such as when a phone is lost. Your own account too. |
+| `accounts stop <address>`, `accounts let-in <address>` | Shuts an account out and keeps everything of theirs, or lets it back in. |
+| `accounts delete <address>` | Deletes an account with everything of theirs, for good, after asking. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
 | `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs, practice games, settings, the web app's threads and what the paid models have cost, so the ceiling of the day starts again), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
 
@@ -737,13 +739,15 @@ It works for the coach on Claude, for the coach on OpenRouter and for `search_kn
 
 ## More than one player
 
-There are three ways to be a player here:
+There are four ways to be a player here:
 
 - The usual one, from `.local/player.json` or the environment.
 - Those in a list, which a hosted copy has too (below).
 - Those who were added in the app (`players_api.py`, `POST /api/players`), with an account on Chess.com or Lichess, or with none and only how well they play.
   Each has a folder `<data>/players/<id>/`, with a `player.json` that says who they are and everything of theirs beside it.
   Removing one renames that file to `player.removed.json`, so nothing is erased, and `POST /api/players/restore` brings them back.
+- On the hosted copy, whoever has an account and added themselves with the same `POST /api/players`.
+  They are a row of `account_players` in the database, and only their own account reaches them (see "The hosted copy").
 
 What anyone changes in the app about themselves is in `player.json` in their data directory, also for the usual player, and wins over the files in `.local`, which the app never writes.
 
@@ -765,6 +769,7 @@ What anyone changes in the app about themselves is in `player.json` in their dat
 - A cache of anything read from a player's data must have the player in its key, such as the path of their database.
 - `tests/test_apart.py` asks every address of the API for three players, in turn and at once, and looks for anything of one at another.
   A new address fails it until the test says whether it is about a player.
+  `tests/test_nobody_else.py` does the same for the accounts of the hosted copy, with every address and every tool of the coach, and needs no list.
 
 ### A new player's first games
 
@@ -821,11 +826,13 @@ It is the same API with these switched on, and the local copy uses none of it.
 
 | Variable | What it does |
 |---|---|
-| `CHESS_COACH_HOSTED=1` | Turns on the sign-in, fetches the published data, and refuses background jobs. The server does not start when a setting it needs is missing. |
+| `CHESS_COACH_HOSTED=1` | Turns on the sign-in, fetches the published data, and leaves long work to another computer. The server does not start when a setting it needs is missing. |
 | `CHESS_COACH_STATE=postgres` | Keeps the state in Postgres and not in `state.sqlite`. |
-| `ALLOWED_EMAIL` | The one address that may sign in with a code. |
+| `ALLOWED_EMAIL` | The owner's address. The players from the settings belong to the account that has proved it. |
+| `CHESS_COACH_SIGN_UP` | Who may have an account: `open` is anyone, and `owner`, which holds unless it is set, is the owner alone. |
 | `RESEND_API_KEY` | Sends the email with the code. |
-| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | The project, and the key for its sign-in and its file storage. |
+| `CHESS_COACH_MAIL_FROM` | Who that email is from, such as `ChessBrain <code@chess.example.com>`. Without it, Resend's shared sender, which reaches only the address of the Resend account. |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | The project, and the key for its file storage. The codes in the database are hashed with that key too. |
 | `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD` | The transaction pooler and the database password. |
 | `CHESS_COACH_BUCKET` | The private storage bucket, `chess-coach` unless set. |
 
@@ -834,21 +841,33 @@ It is the same API with these switched on, and the local copy uses none of it.
   So new players do not hold up those who are here: while 20 came at once, somebody who was here waited 0.1 seconds at the most, and 8 seconds when all schemas had one lock.
   While a new version goes live the old one still runs on the same tables, so a step only adds.
   The daily spending limit is reserved before a model call and settled after it, under a lock, so it holds when several copies of the server run.
-  Spending and sign-ins are in `chess_coach` for everyone.
+  Spending, accounts and the queue of work are in `chess_coach` for everyone.
 - **Data** (`published.py`): each player has a folder in the bucket (`main/`, `<id>/`), and `shared/` has the opening book and the library.
   Each published file has a hash in its name, and the folder's `manifest.json` says which belong together.
   The server fetches them at the first signed-in request about a player, and looks for a newer manifest once a minute.
-  `GET /api/health` alone fetches only `shared/`, unless it is asked for the counts.
+  `GET /api/health` alone fetches only `shared/`, unless the owner asks it for the counts.
+  The player of an account who has nothing in the bucket gets `empty.duckdb`, which has every table and no rows, so every address answers and is empty.
+  `scripts/deploy.sh` makes it with the code it sends, and on this computer it is made when it is first needed (`db.empty_db`).
+  When the manifest of such a player is gone, what a server still has of them makes way for the same file.
 - **The part of the library**: ratings 600 to 1900 for a player of about 1100, popularity 50 or more, and at most 300 puzzles for each theme per 100 rating points and 20 for each opening and side per 200 points.
   Brilliant moves are there for every rating, because the player picks the level: at most 60 of each kind per 100 points.
   `publish` prints what it kept and what it left out.
   With more than one player the ratings reach from the lowest one's range to the highest one's.
-- **Sign-in** (`signin.py`): Supabase makes the code and checks it, `mail.py` sends it, and the server then sets a session cookie of its own.
-  The limits on guesses and emails, and the chance they leave a stranger, are beside `LIMITS`.
-- **Guests** (`signin.py`): `chess-coach invite` makes a link with a random secret, of which only a hash is stored.
-  It is a guest's only way in, so it works in all their browsers for its 30 days, for the address it was first opened with.
-  `decide` alone says what a link is worth: `open`, `used` by someone else, `expired`, `revoked` or `unknown`.
-  Run it with the hosted copy's settings: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach invite list`.
+- **Sign-in** (`codes.py`, `signin.py`): anyone who proves an email address with a code has an account, while `CHESS_COACH_SIGN_UP` is `open`.
+  A code has 8 digits and works once, for 15 minutes and 5 tries, only in the browser that asked for it.
+  The limits on codes and guesses, and the chance they leave a stranger, are at the top of `codes.py`.
+  `mail.py` sends the email, and only when Resend has taken it does the code count.
+- **Accounts** (`accounts_store.py`): `signin.Gate` finds out whose cookie a request has, and `players.find` looks only among the players of that account.
+  For anybody else's the answer is the same `404` as for a player who does not exist, and nothing of theirs is fetched.
+  Work outside a request has to say who it is for with `accounts_store.acting_as`, or it is an error.
+  An account has one player and can link 2 names on Chess.com or Lichess in 30 days, and there can be 250 accounts besides the owner's, 30 new ones a day.
+- **Going for good**: deleting an account or unlinking a name is written down in one step, and from then on nobody sees any of it.
+  The files in the bucket, the player's schema and the rows follow, each in a step that can be done again.
+  A request that was under way can make the schema again after that, and the computer that analyses games can send a file.
+  So after each sign-in, and with each `accounts delete`, `accounts_store.finish` finishes what was cut short and clears away every schema and file of a player who is in no account.
+  It knows them by their id, `acct_` and ten letters, which nobody else can have, so it never touches the players of the owner, whatever the settings say.
+  Another copy of the program that runs at that moment can still have fetched files on its disk: no request reaches them, and they go with that copy.
+- **The owner's commands** need the hosted copy's settings: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach accounts list`.
 - **What an instance remembers**: a conversation's current position and an unfinished lesson draft are held in memory, as they are locally, so they are lost when Vercel starts another instance.
 - **What is sent to Vercel**: `scripts/deploy.sh` names every file.
   `hosting/pyproject.toml` lists the packages, which leaves out the pipeline's and the Claude SDK; `tests/test_light.py` checks that the server starts without them.

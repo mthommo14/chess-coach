@@ -28,6 +28,7 @@ class PlayerIn(Body):
     name: str | None = Field(None, max_length=200)
     level: LevelName | None = None
     time_zone: str | None = Field(None, max_length=60)
+    since: str | None = Field(None, max_length=10)
 
 
 class PlayerChangeIn(Body):
@@ -37,6 +38,7 @@ class PlayerChangeIn(Body):
     level: LevelName | None = None
     time_zone: str = Field("", min_length=1, max_length=60)
     time_class: Literal["rapid", "blitz", "bullet", "daily"] = "rapid"
+    since: str = Field("", min_length=1, max_length=10)
 
 
 class RestoreIn(Body):
@@ -45,13 +47,15 @@ class RestoreIn(Body):
 
 def details() -> dict:
     """The chosen player with what is here of theirs."""
+    if config.hosted():
+        players.have_data()  # who was added or changed by this very request is not who it began with
     games = analysed = 0
     with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
         games, analysed = con.execute(
             "SELECT count(*), count(*) FILTER (game_id IN (SELECT game_id FROM moves)) FROM games WHERE rules = 'chess'"
         ).fetchone()
     kept = state.counts()
-    running = [] if config.hosted() else [j for j in jobs.active() if j["kind"] in ("first", "refresh")]
+    running = [j for j in jobs.active() if j["kind"] in ("first", "refresh")]
     return players.card() | {
         "level": level.current().as_dict(), "rating": queries.rating(), "games": games, "analysed_games": analysed,
         "fetched_at": queries.fetched_at(), "saved": {name: kept[table] for name, table in SAVED.items()},
@@ -77,12 +81,14 @@ def router() -> APIRouter:
             return None
         if not (site and username):
             raise accounts.AccountError("Say both the site and the username.")
-        at, found = shown.get((site, accounts.username_from(username)), (0.0, None))
-        return found if found and time.monotonic() - at < SHOWN_FOR else accounts.look_up(site, username)
+        now = time.monotonic()
+        for who in [who for who, (at, _) in list(shown.items()) if now - at >= SHOWN_FOR]:
+            shown.pop(who, None)
+        _, found = shown.get((site, accounts.username_from(username)), (0.0, None))
+        return found or accounts.look_up(site, username)
 
     @r.post("/players/look-up")
     def look_up(body: LookUpIn) -> dict:
-        players.only_on_this_computer("Adding a player")
         found = accounts.look_up(body.site, body.username)
         shown[body.site, found.username] = (time.monotonic(), found)
         return {
@@ -94,11 +100,11 @@ def router() -> APIRouter:
 
     @r.post("/players")
     def add(body: PlayerIn) -> dict:
-        players.only_on_this_computer("Adding a player")
+        players.may_add(bool(body.site and body.username))
         who = account(body.site, body.username)
         if who is None and "level" not in body.model_fields_set:
             raise players.PlayerError("Without an account, say how well they play, or null when they have not said.")
-        made = players.add(who, body.name, body.level, body.time_zone)
+        made = players.add(who, body.name, body.level, body.time_zone, body.since)
         if made.username:
             return _with_first_games(made)
         with config.playing_as(made):
@@ -126,9 +132,11 @@ def router() -> APIRouter:
         given = body.model_dump(include=body.model_fields_set)
         if not given:
             raise ApiError(400, "bad_request", "Say what to change.")
-        settings = {key: given[key] for key in ("name", "time_zone", "time_class") if key in given}
+        settings = {key: given[key] for key in ("name", "time_zone", "time_class", "since") if key in given}
         if settings or "site" in given or "username" in given:
-            players.only_on_this_computer("Changing this")
+            players.may_change()
+        if given.get("site") and given.get("username"):
+            players.may_link()
         added = account(given.get("site"), given.get("username"))
         changed = players.change(added, **settings)
         with config.playing_as(changed):
@@ -136,7 +144,16 @@ def router() -> APIRouter:
                 level.say(given["level"])
             if added:
                 jobs.start("first", {})
+            elif "since" in given:
+                jobs.start("refresh", {})
             return details()
+
+    if config.hosted():
+
+        @r.delete("/player/account")
+        def unlink() -> dict:
+            with config.playing_as(players.unlink()):
+                return details()
 
     @r.delete("/player")
     def remove() -> dict:

@@ -384,7 +384,8 @@ CREATE TABLE account_players (
     since       TEXT,                     -- the day their games are brought in from, YYYY-MM-DD in their time zone
     time_zone   TEXT NOT NULL,
     time_class  TEXT NOT NULL,
-    created_at  REAL NOT NULL
+    created_at  REAL NOT NULL,
+    unlinked_at REAL                      -- their account there was unlinked, and its files still have to go
 );
 CREATE INDEX account_players_account ON account_players(account_id);
 CREATE TABLE account_links (              -- every time a name on Chess.com or Lichess was linked, for the limit on it
