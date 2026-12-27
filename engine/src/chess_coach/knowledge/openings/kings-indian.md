@@ -26,13 +26,13 @@ Beginners often fear the queen trade on move eight, but the pawn on e5 is not re
 - Is White better in the Exchange Variation of the King's Indian?
   No, it is about equal.
   White trades on e5 and then the queens, but the pawn on e5 is not really hanging.
-  Black's king is fine in the middle now.
+  Black's king is fine now.
   Later look at the square d4: no white pawn can guard it any more, so a knight belongs there.
 - How do I play against the King's Indian as White?
   Take the centre with c4, d4 and e4 and choose one set-up.
   With the pawn on f3 and the bishop on e3 you can castle long and attack.
   Quieter is the bishop on g2.
-  When the centre is locked, push c5 quickly, before Black's f-pawns reach your king.
+  When the centre is locked, push c5 quickly, before Black's kingside pawns reach your king.
 - Can I play the King's Indian against everything?
   Against 1.d4, 1.c4 and 1.Nf3 yes, with nearly the same moves.
   Against 1.e4 the same set-up is the Pirc, and that is another opening: White gets the pawn to e4 for free and can attack faster.

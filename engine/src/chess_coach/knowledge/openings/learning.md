@@ -25,7 +25,7 @@ Most games below master level leave known theory early, so the first ten moves n
   Not below master level.
   Openings need ideas more than memory, and patterns stick by themselves when you meet them often in puzzles and games.
 - Is there an opening that wins by force?
-  There is none: from the start no first move wins.
+  None is known, and nobody has found a first move that wins.
   Traps work once, against people who do not know them.
   An opening you understand wins more games than one full of tricks.
 - What do I do when my opponent leaves the opening I know?
@@ -42,14 +42,14 @@ Most games below master level leave known theory early, so the first ten moves n
   Most games at that level are decided later, by pieces left where they can be taken.
 - What is a tabiya?
   A well-known position that many games reach by the same moves, and where the real game begins.
-  The word is Arabic and comes from the old form of chess.
+  The word comes from the Arabic for a battle line, and from the old form of chess.
   Learn the plans from there, because that helps you more than another five moves of theory.
 - Should I learn the exact move order, or play by ideas?
   Ideas first: where each piece goes and which pawn push you are aiming for.
   Learn the exact order only in sharp lines, where one slip loses something.
   If two orders both seem fine, ask what the opponent can do against each.
 - How do I know when I am out of book?
-  You are out of book when you no longer know the reason for the next move, and that is normal.
+  You are out of book when the game has left the moves you know, whoever left them first, and that is normal.
   From there look at what their last move attacks, and go on with the usual aims: centre, pieces out, castle.
   After the game look up that one move.
 

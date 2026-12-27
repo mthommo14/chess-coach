@@ -13,7 +13,7 @@ Moves: 1.d4 d5 2.c4 e6
 Black holds the centre with ...e6 and develops behind it.
 The light-squared bishop is shut in, so the usual task is to free it with ...b6, or with ...dxc4 and a later ...e5 or ...c5.
 White has a little more space and two main plans: the push e4, or the minority attack after trading on d5.
-It has been trusted by nearly every world champion.
+It has been trusted by many world champions.
 It also hides one well-known trap for White.
 
 ## Asked

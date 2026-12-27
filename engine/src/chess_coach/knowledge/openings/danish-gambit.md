@@ -13,12 +13,12 @@ White gives two pawns, and gets two bishops that look straight at the enemy king
 If Black tries to keep everything, the attack is dangerous.
 The clean answer is to return a pawn with ...d5 and to develop at once, and then White has nothing special.
 Black may also refuse the second pawn or play 3...d5 straight away.
-It is good fun and good practice in attack below about 1600, and harmless against someone who knows the reply.
+It is good fun and good practice in attack, and harmless against someone who knows the reply.
 
 ## Asked
 
 - Is the Danish Gambit good?
-  It is good fun below about 1600, and harmless against somebody who knows the reply.
+  It is good fun, and harmless against somebody who knows the reply.
   White gives two pawns for two bishops that look at the enemy king.
   The clean answer is to give a pawn back with ...d5 and develop.
 

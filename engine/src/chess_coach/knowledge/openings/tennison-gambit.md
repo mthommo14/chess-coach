@@ -11,7 +11,7 @@ related: openings/scandinavian, openings/gambits, tactics/decoy
 Moves: 1.e4 d5 2.Nf3
 White answers the Scandinavian by leaving the e-pawn and jumping to g5 after it is taken.
 Black is simply a healthy pawn up after calm moves, so it is not sound.
-It lives on one trap, known online as the ICBM: a bishop check on g6 pulls the king away from the queen.
+It is also called the ICBM Gambit, and it lives on one trap: a bishop check on g6 pulls the king away from the queen.
 As Black, do not chase the knight with ...h6 when a white bishop looks at g6.
 
 ## Boards

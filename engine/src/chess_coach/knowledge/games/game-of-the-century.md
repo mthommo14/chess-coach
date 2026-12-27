@@ -12,7 +12,7 @@ Moves: 1.Nf3 Nf6 2.c4 g6 3.Nc3 Bg7 4.d4 O-O 5.Bf4 d5 6.Qb3 dxc4 7.Qxc4 c6 8.e4 N
 
 Fischer was thirteen when he played this.
 He leaves his queen to be taken and gets rook, two bishops and a pawn, with a knight that keeps giving discovered checks.
-White's king never leaves the corner side of the board, and is mated by the pieces Black got for the queen.
+In the end Black's rook, bishops and knight chase White's king from g1 to c1 and mate it there, while the white queen stands far away on b8.
 What to learn: count what you get for the queen, and look for a move that does more than save her.
 
 ## Boards

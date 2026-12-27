@@ -13,7 +13,7 @@ White gives a knight on f7 against the Caro-Kann on move six, for one pawn and a
 It became popular through online videos and wins many fast games.
 It is not sound: White has some activity, but Black is a piece ahead and keeps it with calm moves.
 As Black, get the king to safety, trade a pair of pieces, and do not grab more.
-Use it in blitz below about 1800, and expect trouble against somebody who has seen it.
+Use it in very fast games, and expect trouble against somebody who has seen it.
 Black can avoid it by not chasing the knight with 5...h6, or by choosing 4...Bf5.
 
 ## Boards

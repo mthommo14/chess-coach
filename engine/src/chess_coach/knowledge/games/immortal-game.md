@@ -13,14 +13,15 @@ Moves: 1.e4 e5 2.f4 exf4 3.Bc4 Qh4+ 4.Kf1 b5 5.Bxb5 Nf6 6.Nf3 Qh6 7.d3 Nh5 8.Nh4
 White gives a bishop, both rooks and at the end the queen, and mates with three small pieces.
 Black took everything and never developed: look at the queenside in the final position.
 What to learn: pieces that take part count for more than pieces that stand at home.
-It was a friendly game, and both sides could have played better, which takes nothing from its beauty.
+It was a friendly game, played during a break in the tournament of London, and both sides could have played better, which takes nothing from its beauty.
 
 ## Asked
 
 - Why is it called the Immortal Game?
-  Because of its ending: Adolf Anderssen gave up a bishop, both rooks and his queen in 1851, and mated with the three small pieces he had left.
+  The writer Ernst Falkbeer called it immortal in 1855, four years after it was played, and the name stayed.
+  Adolf Anderssen gave up a bishop, both rooks and his queen, and mated with the three small pieces he had left.
   Black had taken everything and developed nothing.
 
 ## Boards
 
-- `r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/P1P1K3/q5b1 w - - 1 22` | mate in 2 | 22.Qf6+ Nxf6 23.Be7# | Three moves of material behind, and it is White who mates.
+- `r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/P1P1K3/q5b1 w - - 1 22` | mate in 2 | 22.Qf6+ Nxf6 23.Be7# | White is two rooks and a bishop behind, and it is White who mates.
