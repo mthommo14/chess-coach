@@ -47,6 +47,8 @@ function put(job: Job) {
   set([...jobs.filter((other) => other.id !== job.id && !replaces(job, other)), job]);
 }
 
+const renew = (job: Job) => set(jobs.map((other) => (other.id === job.id ? job : other)));
+
 /** What it changed is read again. */
 function changed(job: Job) {
   for (const prefix of ['games', 'player', 'progress', 'brilliant', 'sets:training', 'path', 'strength']) invalidate(prefix);
@@ -64,13 +66,14 @@ function finished(job: Job, before: Job) {
   // The first of them were ready long ago, and an account without games has none to announce.
   else if (job.kind === 'first') showToast(job.ready ? 'All your newest games are ready' : 'There are no games to read yet');
   else if (!before.ready) sayReady(job);
+  names.delete(job.id);
 }
 
 /** News of a job that goes on, or that failed. The review of a game grows while it is looked at, and is whole before its puzzles are. */
 function went(job: Job, before: Job) {
   if (job.kind === 'refresh' && job.ready !== null && job.ready !== before.ready) changed(job);
   if (job.status === 'failed' && quiet.delete(job.id)) return set(jobs.filter((other) => other.id !== job.id));
-  put(job);
+  renew(job);
   if (job.kind !== 'game') return;
   if (job.ready && !before.ready) {
     changed(job);
@@ -118,7 +121,10 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 export function resumeJobs() {
   api.jobs().then(
     (found) => {
-      for (const job of found) put(job);
+      for (const job of found) {
+        if (jobs.some(({ id }) => id === job.id)) renew(job);
+        else put(job);
+      }
       schedule();
     },
     () => undefined,

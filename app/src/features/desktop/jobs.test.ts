@@ -4,13 +4,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { api, ApiError } from '@/api/client';
 import type { Job } from '@/api/types';
 
-import { followJob, lookQuietly, pollAfter, startJob, useJobs } from './jobs';
+import { followJob, lookQuietly, pollAfter, resumeJobs, startJob, useJobs } from './jobs';
 import { invalidate } from './resource';
 import { showToast } from './toast';
 
 jest.mock('@/api/client', () => {
   const actual = jest.requireActual('@/api/client');
-  return { ...actual, api: { startJob: jest.fn(), job: jest.fn() } };
+  return { ...actual, api: { startJob: jest.fn(), job: jest.fn(), jobs: jest.fn() } };
 });
 jest.mock('./resource', () => ({ invalidate: jest.fn() }));
 jest.mock('./toast', () => ({ showToast: jest.fn() }));
@@ -126,15 +126,36 @@ describe('older games', () => {
     expect(jest.mocked(showToast).mock.calls).toEqual([[OLDER]]);
   });
 
-  test('are still waited for when the player asks for new ones, and when that fails', async () => {
-    followJob(older, OLDER);
+  test.each([['before', true], ['after', false]])('are still waited for when they were asked for %s new ones, and a look for those that failed stays in the list', async (_, before) => {
+    if (before) followJob(older, OLDER);
     start.mockResolvedValue(job({ id: 'job_new' }));
     await startJob({ kind: 'refresh' });
+    if (!before) followJob(older, OLDER);
     read.mockImplementation((id: string) => Promise.resolve(id === 'job_new' ? job({ id, status: 'failed', error: 'It stopped.' }) : older));
     await jest.advanceTimersByTimeAsync(2000);
     expect([...listed()].sort()).toEqual(['job_new', 'job_older']);
+    await jest.advanceTimersByTimeAsync(3000);
+    expect([...listed()].sort()).toEqual(['job_new', 'job_older']);
+    // The page asks what goes on after each answer of the coach, and when somebody comes back to it.
+    jest.mocked(api.jobs).mockResolvedValue([older]);
+    resumeJobs();
+    await jest.advanceTimersByTimeAsync(0);
+    expect([...listed()].sort()).toEqual(['job_new', 'job_older']);
     await end({ status: 'done' });
     expect(jest.mocked(showToast).mock.calls).toEqual([[OLDER]]);
+    expect(listed()).toEqual(['job_new']);
+    start.mockResolvedValue(job({ id: 'job_again' }));
+    await startJob({ kind: 'refresh' });
+    expect(listed()).toEqual(['job_again']);
+    await end({ status: 'done' });
+  });
+
+  test('are said to be here once, also when the same job is the answer to a look for new ones', async () => {
+    followJob(older, OLDER);
+    await end({ status: 'done' });
+    start.mockResolvedValue(job({ id: 'job_older', status: 'done' }));
+    await startJob({ kind: 'refresh' });
+    expect(jest.mocked(showToast).mock.calls).toEqual([[OLDER], ['Your games are up to date']]);
   });
 });
 
