@@ -74,7 +74,7 @@ function open({ kept = {}, path = '/', size = [1440, 900], hosted = false, playe
         matchMedia: () => ({ matches: false }),
         fetch: () => (players ? Promise.resolve(answer(players)) : new Promise(() => undefined)),
       });
-      Object.defineProperty(page.Element.prototype, 'clientWidth', { get: () => size[0] });
+      Object.defineProperty(page.Element.prototype, 'clientWidth', { get: () => page.innerWidth });
     },
   });
   opened.push(window);
@@ -86,6 +86,11 @@ function open({ kept = {}, path = '/', size = [1440, 900], hosted = false, playe
     document,
     screen,
     all,
+    /** The window gets another size, as when a phone is turned. */
+    resize([innerWidth, innerHeight]: readonly [number, number]) {
+      Object.assign(window, { innerWidth, innerHeight });
+      window.dispatchEvent(new window.Event('resize'));
+    },
     /** The frame there is, by its first words: the app says how it is held, and the others say something. */
     app: () => screen?.querySelector<HTMLElement>('.app') ?? null,
     thing: (name: string) => screen?.querySelector<HTMLElement>(`[data-thing="${name}"]`) ?? null,
@@ -135,17 +140,23 @@ describe('the table of a player', () => {
     { talk: { open: true, side: 'l', w: 420 }, score: { open: false, side: 'r', w: null, h: null }, list: { open: true, w: 300 }, first: 'score', newest: 'list' },
     { talk: { open: false, side: 'r', w: null }, score: { open: true, side: 'r', w: 260, h: 300 }, list: { open: false, w: null }, first: 'talk', newest: 'score' },
   ];
-  const cases = SIZES.map((size, at) => [size, MOVED[at % MOVED.length]!, at % 2 === 0] as const);
 
   test('lies as geometry.ts has it in windows of every size, with what a hand has moved', () => {
-    for (const [size, moved, names] of cases) {
+    // Opening a page takes much longer than drawing it anew. So there is one for each way the table was left, with names and
+    // without, and its window is pulled from one size to the next. They open in the widest, where all of that is seen.
+    const sizes = SIZES.toReversed();
+    const pages = Array.from({ length: 2 * MOVED.length }, (_, at) => {
+      const [moved, names] = [MOVED[at % MOVED.length]!, at % 2 === 0];
+      return { moved, names, page: open({ size: sizes[at], kept: ofPlayer(note({ lying: { page: null, names, two: null } }), { 'chess-coach.table.v1': JSON.stringify(moved) }) }) };
+    });
+    sizes.forEach((size, at) => {
+      const { moved, names, page } = pages[at % pages.length]!;
       const frame = frameOf(size);
-      const page = open({ size, kept: ofPlayer(note({ lying: { page: null, names, two: null } }), { 'chess-coach.table.v1': JSON.stringify(moved) }) });
+      page.resize(size);
       expect(page.app()!.dataset.hold).toBe(holdOf(frame));
       expectLaid(page, planOf({ ...frame, safe: { top: 0, right: 0, bottom: 0, left: 0 } }, { names }, moved));
-      page.window.close();
-    }
-  }, 120_000);
+    });
+  });
 
   test('has a second board, or a page with its board, only where the window is of the kind that they lay in', () => {
     const [two, large, leaf]: readonly Lying[] = [{ page: null, names: true, two: 'r' }, { page: 'large', names: false, two: null }, { page: 'board', names: false, two: null }];
@@ -168,8 +179,7 @@ describe('the table of a player', () => {
   test('is laid anew when the phone is turned before the app is there', () => {
     const page = open({ size: [390, 844], kept: ofPlayer(note({ table: false })) });
     expectLaid(page, planOf({ width: 390, height: 844 }, { names: true }));
-    Object.assign(page.window, { innerWidth: 844, innerHeight: 390 });
-    page.window.dispatchEvent(new page.window.Event('resize'));
+    page.resize([844, 390]);
     expect(page.app()!.dataset.hold).toBe('side');
     expectLaid(page, planOf({ width: 844, height: 390 }, { names: true }));
   });
@@ -306,8 +316,7 @@ describe('the page as it was seen last', () => {
     bare({ kept: { ...withPicture(), 'chess-coach.threads.v2': JSON.stringify({ version: 2, order: [THREAD, 't_2'], active: THREAD }) } });
     for (const broken of ['', '[]', '[[],["script",{},"alert(1)"]]', drawn.slice(0, -1), drawn.replace('/pieces/celtic/wK.svg', 'https://example.com/x.svg')]) bare({ kept: withPicture({ drawn: broken }) });
     const page = open({ kept: withPicture() });
-    Object.assign(page.window, { innerWidth: 1300 });
-    page.window.dispatchEvent(new page.window.Event('resize'));
+    page.resize([1300, 900]);
     expect(page.app()!.textContent).not.toContain('Sicilian');
   });
 
