@@ -2,6 +2,8 @@
 and the ideas behind Lichess themes. Used by the puzzle explanations for both sources."""
 
 import re
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 import chess
 
@@ -19,6 +21,20 @@ def one_name(text: str) -> str:
 def short(name: str, most: int = 40) -> str:
     """A name that somebody else wrote, such as in the headers of a pasted game, cut where it is no name any more."""
     return name if len(name) <= most else f"{name[: most - 3].rstrip()}..."
+
+
+def day_and_clock(at: datetime, zone: ZoneInfo, now: datetime | None = None) -> tuple[str, str]:
+    """A time that is still to come, by the clock of whoever reads it: the day, which is "" for today, and "8:00 am"."""
+    at = at.astimezone(zone)
+    days = (at.date() - (now or datetime.now(UTC)).astimezone(zone).date()).days
+    day = "" if days <= 0 else "tomorrow" if days == 1 else f"{at:%A}" if days < 7 else f"{at.day} {at:%B}"
+    return day, f"{at.hour % 12 or 12}:{at:%M} {'am' if at.hour < 12 else 'pm'}"
+
+
+def moment(at: datetime, zone: ZoneInfo) -> str:
+    """The same in a sentence: "at 8:00 am", "tomorrow at 8:00 am" or "on 14 January at 8:00 am"."""
+    day, clock = day_and_clock(at, zone)
+    return f"{day if day in ('', 'tomorrow') else f'on {day}'} at {clock}".strip()
 
 
 def numbered(fen: str, ucis: list[str]) -> str:

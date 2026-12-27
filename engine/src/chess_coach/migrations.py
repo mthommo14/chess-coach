@@ -1,6 +1,7 @@
-"""The tables of the app state, as numbered steps. A database takes the ones it has not had, in order, each in one
-transaction, and writes them down in its table `migrations`. `state.py` does that for state.sqlite when it opens the
-file, and `postgres.py` for a schema in Postgres, where each player can have one.
+"""The tables of the app state, as numbered steps. A database takes the ones it has not had, in order, and writes them
+down in its table `migrations`. A step is taken whole or not at all. `state.py` does that for state.sqlite when it opens
+the file, each step in a transaction of its own, and `postgres.py` for a schema in Postgres, where each player can have
+one, with all that are missing in one transaction.
 
 To change the tables, add a step. Never edit one that has gone out: the databases that had it will not have it again.
 
@@ -439,6 +440,22 @@ CREATE TABLE workers (
     seen_at  REAL NOT NULL,
     build    TEXT                         -- the version of the program it runs
 );
+""",
+    ),
+    Migration(
+        17,
+        "what each account has used of what everyone shares",
+        """
+ALTER TABLE model_spend_by ADD COLUMN account_id TEXT;  -- whose it was, or null for the owner's players
+""",
+        hosted_once="""
+CREATE TABLE engine_use (                 -- how long Stockfish has searched on the server
+    day         TEXT NOT NULL,            -- YYYY-MM-DD in UTC
+    account_id  TEXT NOT NULL,            -- or empty for the owner
+    seconds     REAL NOT NULL,
+    PRIMARY KEY (day, account_id)
+);
+CREATE INDEX model_spend_day ON model_spend(created_at);
 """,
     ),
 )

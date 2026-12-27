@@ -79,8 +79,6 @@ def of_passages(texts: Sequence[str]) -> tuple[list[tuple[float, ...]], float]:
 def _ask(texts: list[str], patience: float) -> tuple[list[tuple[float, ...]], float]:
     most = sum(len(text.encode()) for text in texts) * USD_A_TOKEN  # a token is a byte at the least
     reserved = state.reserve_spend(most, paid.daily_usd())
-    if reserved is None:
-        raise paid.OverBudgetError("the day's budget is used up")
     usd = most
     try:
         response = _client().post(
