@@ -36,6 +36,7 @@ import { useAnswer } from './first/useAnswer';
 import { useWhileAway } from './first/useLink';
 import { LEVEL_NAME } from './first/levels';
 import { back, named, newVisit, noteOf, PLAYED, questionOf, startsFor, stepsBack, typedAnswer, wayOf, without, type Visit, type Way } from './first/visit';
+import { beginHere } from './history';
 import { Paste } from './Paste';
 import { useViewport } from './viewport';
 
@@ -50,6 +51,7 @@ export function First({ others }: { readonly others: readonly Player[] }) {
   useAnswer(board);
   useEffect(() => {
     document.title = 'ChessBrain';
+    beginHere();
     // Whoever plays before answering plays somebody gentle.
     workspace.change((now) => (now.subject.kind === 'play' && !hasBegun(now) ? { ...now, opponent: 1 } : now));
   }, []);

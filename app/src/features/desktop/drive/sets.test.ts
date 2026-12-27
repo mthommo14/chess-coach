@@ -1,11 +1,11 @@
 /** What the server has to bring first opens by itself only for somebody who still waits for it. */
-import { api } from '@/api/client';
+import { api, ApiError } from '@/api/client';
 import type { GameReview, PuzzleSet, PuzzleSetSummary } from '@/api/types';
 
 import { START_FEN } from '../store/model';
 import { workspace } from '../store/workspace';
 import { hideToast, toastNow } from '../toast';
-import { newThread, playOnBoard } from './actions';
+import { choose, newThread, playOnBoard } from './actions';
 import { beginIn } from './begins';
 
 jest.mock('../motion', () => ({ reducedMotion: () => true }));
@@ -62,4 +62,16 @@ test('a game that the server is slow to give pulls nobody back either', async ()
   expect(toastNow()).toMatchObject({ text: 'Your game against example_friend is ready', action: { label: 'Open' } });
   toastNow()!.action!.run();
   expect(workspace.onShow()).toMatchObject({ subject: { kind: 'game', id: 'g1' }, line: { cursor: 2 } });
+});
+
+test('an offer that could not be begun is there again, beside the one that still stood', async () => {
+  const look = { label: 'Yes, show me', message: 'Yes, show me.', detail: null, start: null, begins: { kind: 'game', id: 'g1', ply: 2 } } as const;
+  const older = { label: 'Bring in the last 12 months', message: 'Bring in the last 12 months.', detail: null, start: null, begins: { kind: 'older', since: '2025-12-27' } } as const;
+  const { id } = workspace.active();
+  workspace.changeThread((thread) => ({ ...thread, choices: { prompt: null, options: [look, older] } }));
+  jest.spyOn(api, 'game').mockRejectedValue(new ApiError('unavailable', 'No answer.', 503));
+  choose(look);
+  expect(workspace.thread(id)!.choices!.options).toEqual([older]);
+  await settled();
+  expect(workspace.thread(id)!.choices!.options).toEqual([look, older]);
 });

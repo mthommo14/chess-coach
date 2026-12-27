@@ -54,7 +54,10 @@ export async function beginIn(thread: string, choice: Choice, choices: Choices |
   } catch (error) {
     const never = error instanceof ApiError && error.code === 'bad_request';
     const options = choices?.options.filter((one) => !never || one !== choice) ?? [];
-    tellWords(thread, messageOf(error), { choices: workspace.thread(thread)?.choices ?? (choices && options.length > 0 ? { ...choices, options } : null) });
+    const now = workspace.thread(thread)?.choices ?? null;
+    // Unless something else has been offered since.
+    const same = now === null || now.options.every(({ message }) => choices?.options.some((one) => one.message === message));
+    tellWords(thread, messageOf(error), { choices: !same ? now : choices && options.length > 0 ? { ...choices, options } : null });
   }
 }
 

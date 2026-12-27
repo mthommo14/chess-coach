@@ -28,6 +28,7 @@ import { hold } from '../store/line';
 import type { Board } from '../store/model';
 import { usePick } from '../store/pick';
 import { engineMove, owesMove, playFen } from '../store/play';
+import { goneOn } from '../store/standing';
 import { actOnPuzzle, attemptSaved, drillAnswer, drillOf, gameLoaded, lessonLoaded, morePuzzles, sessionOf, setLoaded, setOf, wantsMore } from '../store/subjects';
 import { isLooking } from '../store/threads';
 import { waitingOf } from '../store/waiting';
@@ -230,7 +231,7 @@ function usePuzzle(board: Board) {
   useEffect(() => {
     const before = stood.current;
     stood.current = { id, stands };
-    if (before.id === id && before.stands !== null && before.stands !== stands) workspace.changeThread((thread) => (thread.choices ? { ...thread, choices: null } : thread));
+    if (before.id === id && before.stands !== null && before.stands !== stands) workspace.changeThread(goneOn);
   }, [id, stands]);
 
   // Results are kept in this browser first and sent when the server can be reached.
