@@ -326,18 +326,26 @@ def _checks(folder: Path, changed: dict, log: Path) -> list[str]:
     return [what for what, command, where in todo if not _run(command, where, log, env)]
 
 
+def _begin(name: str) -> None:
+    how = {"creationflags": 0x00000200 | places.QUIET} if os.name == "nt" else {"start_new_session": True}
+    with (places.HOME / "work" / name / "judging.log").open("w", encoding="utf-8") as log:
+        subprocess.Popen([sys.executable, "-m", "loops.run", "judging", name], cwd=places.BASE, stdout=log,
+                         stderr=subprocess.STDOUT, **how)  # fmt: skip
+
+
 def judge(name: str) -> dict | None:
     """Starts judging, or finds the one that runs, and waits for a while. None while it is still at work: a program that
-    an agent starts may not run for as long as this takes."""
+    an agent starts may not run for as long as this takes. A commit that was measured keeps its answer, however often
+    somebody asks: a second try could only hope for luck, and would write over an answer that nobody has read."""
     a_round = load(name)
     answer, running = places.HOME / "work" / name / "answer.json", places.HOME / "work" / name / "judging"
     if not running.exists():
+        last = (a_round.get("judged") or [{}])[-1]
+        if last.get("commit") == places.git("rev-parse", "HEAD", at=Path(a_round["folder"])):
+            return last
         answer.unlink(missing_ok=True)
-        places.write(running, a_round["name"])
-        how = {"creationflags": 0x00000200 | places.QUIET} if os.name == "nt" else {"start_new_session": True}
-        with (running.parent / "judging.log").open("w", encoding="utf-8") as log:
-            subprocess.Popen([sys.executable, "-m", "loops.run", "judging", name], cwd=places.BASE, stdout=log,
-                             stderr=subprocess.STDOUT, **how)  # fmt: skip
+        places.write(running, name)
+        _begin(name)
     until = time.time() + PATIENCE
     while time.time() < until:
         if answer.exists() and not running.exists():
