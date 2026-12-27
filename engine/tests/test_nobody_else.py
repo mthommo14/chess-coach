@@ -23,7 +23,7 @@ LAST = [("DELETE", "/api/player/account"), ("POST", "/api/sign-out"), ("DELETE",
 # Everyone's, and changed by anybody who comes: who is signed in, what is counted, and the queue of work.
 COMMON = {
     "accounts", "account_players", "account_sessions", "account_links", "sign_in_codes", "sign_in_tries",
-    "model_spend", "model_spend_by", "work", "workers",
+    "model_spend", "model_spend_by", "engine_use", "work", "workers",
 }  # fmt: skip
 
 
@@ -168,6 +168,15 @@ def _everything(but: str = "") -> dict:
         out[name] = {table: rows for table, rows in found.items() if name != "chess_coach" or table not in COMMON}
     common = tables("chess_coach")
     out["sam"] = {table: [row for row in common[table] if but in row] for table in ("account_players", "work")}
+    with state.common() as con:
+        sams = accounts_store.account_of(but) or "nobody"
+        sql = "SELECT day, account_id, seconds FROM engine_use WHERE account_id IN ('', ?) ORDER BY 1, 2"
+        out["counted for them"] = {
+            "engine_use": [tuple(row) for row in con.execute(sql, (sams,))],
+            "model_spend_by": con.execute(
+                "SELECT count(*) FROM model_spend_by WHERE account_id IS NULL OR account_id = ?", (sams,)
+            ).fetchone()[0],
+        }
     return out
 
 
