@@ -60,6 +60,27 @@ def test_a_wrong_board_is_noticed(line, wrong):
     assert (found == []) if wrong is None else (len(found) == 1 and wrong in found[0])
 
 
+PINNED = "4k3/3p4/8/4n3/8/8/3P4/R5K1 w - - 0 1"
+
+
+@pytest.mark.parametrize(
+    ("line", "wrong"),
+    [
+        ("Re1 Ke7 {The king comes to protect it.}", "The king comes to protect it"),
+        ("Re1 d6 {A pawn protects it now.}", None),
+        ("Re1 d6 {It guards the knight.}", None),
+        ("Re1 d6 {Your king guards the knight.}", "Your king guards the knight"),
+        ("Re1 d6 {A pawn guards the bishop.}", "A pawn guards the bishop"),
+        ("Re1 Ke7 {Nothing guards the knight, and the king has to protect it.}", None),
+        ("{The pawn protects it.} Re1 d6", "The pawn protects it"),
+    ],
+)
+def test_a_piece_that_is_said_to_guard_another_one_does(line, wrong):
+    """The lesson on pins said that the king on e7 protects a knight on e5, which the rook takes for nothing."""
+    found = knowledge.problems(_note(body=f"One idea.\n\n## Boards\n\n- `{PINNED}` | best Re1 | {line} | Won.\n"))
+    assert (found == []) if wrong is None else (len(found) == 1 and wrong in found[0]), found
+
+
 def test_what_a_board_shows_is_said_in_words():
     fork = "4k3/8/8/8/8/1q6/8/R3K3 w - - 0 1"
     boards = _note(

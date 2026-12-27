@@ -16,6 +16,7 @@ The moves can carry what a lesson says and asks: `{...}` after a move is said wi
 board, and `!` marks a move to find. They are for the side that wins or holds an ending, and else for the side that has
 the first move to find. Which other moves do as well in an ending is in `knowledge/endings.json`, which
 `chess-coach knowledge --endings` writes from the tablebase. A board that claims `legal` or `illegal` only shows.
+Where `{...}` says that a piece guards or protects another one, `problems()` looks whether it does (`_GUARDS`).
 A lesson for somebody who has never played says everything in its own words, without the names of squares. Its boards
 have `name: ...` and `ask: ...` before the text. The last sentence of `ask` is what to do, and it asks for one move.
 A `## Practise` section says what to do with the idea.
@@ -83,6 +84,14 @@ _STANDING = {"white winning": "White is winning", "white better": "White is bett
              "black better": "Black is better", "black winning": "Black is winning"}  # fmt: skip
 _CLAIM = re.compile(
     r"best \S+|win|draw|loss|mate in \d+|mate|stalemate|dead|legal \S+|illegal \S+|" + "|".join(_STANDING)
+)
+
+_PIECE = "|".join(chess.PIECE_NAMES[1:])
+# "The king comes to protect it", but not "nothing guards it" or "they have to guard it", which say that nobody does.
+_GUARDS = re.compile(
+    rf"\b(?:it|(?:an?|another|the|your|their) ({_PIECE})) (?:comes to )?(?:guard|protect)s? "
+    rf"(?:it|(?:the|your|their) ({_PIECE}))\b",
+    re.I,
 )
 
 
@@ -402,7 +411,27 @@ def _wrong(board: Board) -> list[str]:
             return [f"endings.json does not have {move} at {b.fen()}: run chess-coach knowledge --endings"]
     if board.ask and len(board.moves) != 1:
         return [f"{board.start} asks for one move and has {len(board.moves)}"]
+    if untrue := _unguarded(board):
+        return [f"{board.start} says {said!r}, which is not so at {fen}" for said, fen in untrue]
     return [] if ok else [f"{board.start} is not {board.claim}"]
+
+
+def _unguarded(board: Board) -> list[tuple[str, str]]:
+    """The words of a line that say that a piece guards another one when it does not, each with its position."""
+    out = []
+    for at, said in board.says:
+        now = board.positions[at + 1]
+        for found in _GUARDS.finditer(said):
+            by, to = (name and chess.PIECE_NAMES.index(name.lower()) for name in found.groups())
+            # Which piece "it" is, the words do not say: here one that is attacked, or else nobody would guard it.
+            meant = [
+                (square, piece.color) for square, piece in now.piece_map().items()
+                if (piece.piece_type == to if to else now.is_attacked_by(not piece.color, square))
+            ]  # fmt: skip
+            guards = {now.piece_type_at(g) for square, color in meant for g in now.attackers(color, square)}
+            if not (by in guards if by else guards):
+                out.append((found.group(), now.fen()))
+    return out
 
 
 def _small(board: chess.Board) -> bool:
