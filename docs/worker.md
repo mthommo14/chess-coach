@@ -42,7 +42,7 @@ It takes one job at a time, so at most one set of Stockfish processes runs, howe
 | `first` | Somebody links an account | Their games from the day they chose, and the newest 40 analysed, in parts of 1, 3, 10, 10 and 16 |
 | `game` | Somebody asks for a game | That game |
 | `refresh` | Somebody opens the site after an hour or more, or asks for older games; and between 2 and 6 at night, where they live, for everyone who was there in the last 14 days | The new games, and an analysis of the newest 3 of their usual kind |
-| `remove` | Somebody unlinks their account or deletes it | Deletes their folder here, and once more what they have in the bucket |
+| `remove` | Somebody unlinks their account or deletes it | Deletes their folder here and what they have in the bucket, and, when the account is gone, the tables they had |
 
 - Everybody's first game comes before anybody's second part.
   A later part, or the work of the night, is stopped when somebody waits for a first game or for a game they asked for, and goes on afterwards.
@@ -51,6 +51,10 @@ It takes one job at a time, so at most one set of Stockfish processes runs, howe
   When the computer is switched off in the middle, the next worker takes the same part again.
 - A part that fails is tried three times, a minute and then five minutes apart.
 - It works only for players of accounts, and not for one whose account was stopped or is being deleted.
+- About once an hour, between two jobs, it clears away whatever is still there of people who have no account any more.
+  That is only needed when something was cut short, such as the storage being away while an account was deleted.
+- It never asks Claude or OpenRouter.
+  The patterns in a player's mistakes get their fixed titles.
 - While it works it takes all but one of the processor's cores, as a refresh of your own games does.
 
 ## Its folder

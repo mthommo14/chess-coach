@@ -1221,6 +1221,8 @@ Send only what changes:
 Only on the hosted copy: unlinks the account on Chess.com or Lichess from the player the request is about.
 Its games go for good, with their analysis and the puzzles and numbers made from them.
 Puzzle sets, talks, lessons and notes stay, and so does the player, who now has no account.
+Their `time_class` is `rapid` again, as for somebody new, until the next account's games say what they play.
+Work that is going on for them is stopped, and nothing of it is shown any more.
 Returns the `PlayerDetails`.
 A player without an account gets `409` with `conflict`, and one from the settings `503` with `unavailable`.
 On a computer of the player's own this address does not exist.
