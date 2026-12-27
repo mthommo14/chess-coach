@@ -101,7 +101,7 @@ describe('what the newest game turned on', () => {
   it('offers older games where there are too few, and only where that brings more', () => {
     const { items, choices } = foundIn(review([50, 50], []), fetched({ games: 6 }));
     expect(textOf(items[1]!)).toBe('There are only 6 games since 27 September. That is too few to see what you do often: about 20 are needed. Shall I bring in the last 12 months?');
-    expect(choices.options.map(({ label, detail }) => [label, detail])).toEqual([['Yes, show me', 'Your game against example_friend'], ['Bring in the last 12 months', 'From 27 December 2025']]);
+    expect(choices.options.map(({ label, detail }) => [label, detail])).toEqual([['Show me that game', 'Against example_friend'], ['Bring in the last 12 months', 'From 27 December 2025']]);
     expect(choices.options[1]!.begins).toEqual({ kind: 'older', since: '2025-12-27' });
     for (const now of [{ games: 20 }, { games: 6, since: '2025-12-27' }, { games: 6, since: null }]) expect(foundIn(review([50, 50], []), fetched(now)).items).toHaveLength(1);
   });

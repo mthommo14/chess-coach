@@ -121,13 +121,14 @@ export function foundIn(review: Pick<GameReview, 'id' | 'moments' | 'moves' | 'o
   const move = turningPoint(review);
   const words = move ? `It turned on move ${move.fen_before.split(' ')[5]}.` : 'No single move decided it.';
   const found = said(FOUND, `I have looked at your last game, against ${review.opponent}. ${words} Shall we look?`);
-  const show = (detail: string | null) => begins('Yes, show me', detail, { kind: 'game', id: review.id, ply: move?.ply ?? 0 });
+  const show = (label: string, detail: string | null) => begins(label, detail, { kind: 'game', id: review.id, ply: move?.ply ?? 0 });
   const older = fetched && olderDay(fetched);
-  if (!older) return { items: [found], choices: only(show(null)) };
+  if (!older) return { items: [found], choices: only(show('Yes, show me', null)) };
   const few = `There ${fetched.games === 1 ? 'is' : 'are'} only ${plural(fetched.games, 'game')}${sinceOf(fetched)}. That is too few to see what you do often: about ${ENOUGH} are needed. Shall I bring in the last 12 months?`;
   return {
     items: [found, said(FEW, few)],
-    choices: only(show(`Your game against ${review.opponent}`), begins('Bring in the last 12 months', `From ${shortOf(older, fetched.today)}`, { kind: 'older', since: older })),
+    // A "yes" under two questions would be one to the last of them.
+    choices: only(show('Show me that game', `Against ${review.opponent}`), begins('Bring in the last 12 months', `From ${shortOf(older, fetched.today)}`, { kind: 'older', since: older })),
   };
 }
 
