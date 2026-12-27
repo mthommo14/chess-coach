@@ -3,6 +3,7 @@
 This is the build Chess.com runs in the browser. Install it with `npm ci` in engine/.
 """
 
+import asyncio
 import concurrent.futures
 import contextlib
 import logging
@@ -260,9 +261,16 @@ class _Watch:
         self._done.set()
 
 
+class _FromTheStart(chess.engine.UciProtocol):
+    """Asks for full speed before the first word, or the start alone can take longer than `GRACE`."""
+
+    def connection_made(self, transport: asyncio.SubprocessTransport) -> None:
+        fullspeed.ask(transport.get_pid())
+        super().connection_made(transport)
+
+
 def _start() -> chess.engine.SimpleEngine:
-    process = chess.engine.SimpleEngine.popen_uci(command(), timeout=GRACE)
-    fullspeed.ask(process.transport.get_pid())
+    process = chess.engine.SimpleEngine.popen(_FromTheStart, command(), timeout=GRACE)
     try:
         process.configure({"Hash": HASH_MB})
     except BaseException:
