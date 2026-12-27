@@ -2,15 +2,20 @@
 On the Claude plan nothing is counted."""
 
 import asyncio
+import re
 
 import pytest
 from claude_agent_sdk import ResultMessage, SystemMessage
 
-from chess_coach import state
+from chess_coach import ceilings, state
 from chess_coach.coach import chat
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
 
-USED_UP = {"code": "unavailable", "message": "The coach has used up today's budget. It is back tomorrow."}
+
+def is_used_up(error: dict) -> bool:
+    """The day begins at midnight UTC, which is 8 in the morning in Perth."""
+    said = re.fullmatch(r"The coach has used up today's budget\. It is back (tomorrow )?at 8:00 am\.", error["message"])
+    return bool(said) and error["code"] == "unavailable" and error["retry_at"] == state.iso(ceilings.midnight())
 
 
 def paid_by(source: str) -> SystemMessage:
@@ -55,7 +60,7 @@ def test_an_answer_on_a_key_is_set_aside_before_it_and_counted_after_it(on_a_key
 def test_the_days_limit_stops_claude_on_a_key_in_the_words_of_the_paid_coach(on_a_key):
     FakeClient.script = [paid_by("ANTHROPIC_API_KEY"), *text_block_events("Two at once."), cost(0.2)]
     assert "error" not in dict(ask(on_a_key))
-    assert dict(ask(on_a_key))["error"] == USED_UP  # 0.2 is spent, and an answer may cost 0.5 more
+    assert is_used_up(dict(ask(on_a_key))["error"])  # 0.2 is spent, and an answer may cost 0.5 more
     assert len(FakeClient.instances) == 1 and state.spent_today() == pytest.approx(0.2)
 
 
@@ -112,7 +117,7 @@ def test_a_key_that_only_claude_code_knows_of_counts_from_its_first_answer(chat_
     FakeClient.script = [paid_by("/login managed key"), *text_block_events("Two at once."), cost(0.2)]
     assert "error" not in dict(ask(chat_client))
     assert state.spent_today() == pytest.approx(0.2)
-    assert dict(ask(chat_client))["error"] == USED_UP
+    assert is_used_up(dict(ask(chat_client))["error"])
 
 
 def test_the_question_at_the_start_is_paid_for_too(built, monkeypatch):

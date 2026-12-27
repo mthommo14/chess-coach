@@ -89,8 +89,6 @@ async def decide(
 async def _ask(body: dict, http: httpx.AsyncClient | None, patience: float) -> Decisions:
     tokens = len(json.dumps(body, ensure_ascii=False).encode()) + TOKENS_A_QUESTION * len(body["questions"])
     reserved = await asyncio.to_thread(state.reserve_spend, tokens * USD_A_TOKEN, paid.daily_usd())
-    if reserved is None:
-        raise paid.OverBudgetError
     usd = tokens * USD_A_TOKEN  # until it is known: one that broke off may still have run
     try:
         async with asyncio.timeout(patience):

@@ -1233,7 +1233,7 @@ def start_session(args: dict) -> dict:
 # What a tool may refuse with a message the model can act on.
 REFUSALS = (ToolError, board.Refused, training.TrainingError, play.PlayError, stockfish.EngineFailedError,
             pgn.PgnError, surprise.SurpriseError, plan.PlanError, training_plan.PlanError, walks.WalkError,
-            setups.SetupError, path.UnknownStepError, openings.BookMissingError)  # fmt: skip
+            setups.SetupError, path.UnknownStepError, openings.BookMissingError, state.FullError)  # fmt: skip
 
 
 # ---------- the registry ----------

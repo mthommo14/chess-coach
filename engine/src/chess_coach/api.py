@@ -4,6 +4,7 @@ import contextlib
 import logging
 import os
 import secrets
+from datetime import datetime
 from typing import Annotated, Literal
 
 import duckdb
@@ -57,6 +58,7 @@ REFUSALS: dict[type[Exception], tuple[int, str]] = {
     path.UnknownStepError: (404, "not_found"),
     play.PlayConflict: (409, "conflict"), play.PlayError: (400, "bad_request"),
     work_queue.QueueFullError: (429, "too_many"), work_queue.JobError: (400, "bad_request"),
+    state.FullError: (413, "full"),
 }  # fmt: skip
 
 
@@ -68,8 +70,9 @@ class ApiError(Exception):
         self.status, self.code, self.message = status, code, message
 
 
-def error_body(code: str, message: str) -> dict:
-    return {"error": {"code": code, "message": message}}
+def error_body(code: str, message: str, until: datetime | None = None) -> dict:
+    """`until` is the time from which it is worth trying again."""
+    return {"error": {"code": code, "message": message} | ({"retry_at": state.iso(until)} if until else {})}
 
 
 def _token_check(token: str | None):
@@ -160,7 +163,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
 
     @app.exception_handler(stockfish.EngineFailedError)
     async def no_engine(_: Request, err: stockfish.EngineFailedError) -> JSONResponse:
-        return JSONResponse(error_body("unavailable", str(err)), 503)
+        return JSONResponse(error_body("unavailable", str(err), getattr(err, "until", None)), 503)
 
     if config.shared_state():
         from chess_coach import postgres

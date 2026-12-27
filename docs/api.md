@@ -97,10 +97,14 @@ Where waiting helps, as with `too_many`, the error also has `retry_at`, the time
 
 - What a player keeps on the hosted copy has a ceiling of 20 MB.
   Above it, what would add to it gets `413` with `full`, and everything that is there can still be read, changed to something shorter and deleted.
+  A question to the coach adds to it too, so `POST /api/chat` answers `413` before it begins; an answer that has begun is kept.
 - Invalid input (wrong types, missing fields, values out of range, a body that is not JSON) get `400` with `bad_request`, and a method that is not allowed gets `405` with `bad_request`.
 - A request from another website gets `403` with `bad_request` (see [Who may ask](#who-may-ask)).
 - When the pipeline's database is missing or being swapped, endpoints that need it get `503` with `unavailable`.
 - When Stockfish hangs or stops it is started again and the search repeated; if that fails too, the answer is `503` with `unavailable`.
+- On the hosted copy Stockfish may search only so long a day, for one account and for everyone together (`engine/README.md` says how long).
+  After that a search gets `503` with `unavailable` and `retry_at`, and the message says that Stockfish rests and until when.
+  What it found before is still answered, and so is everything that needs no search.
 - On the hosted copy the same `503` means the data or the saved work could not be fetched from Supabase.
 - When the backend cannot be reached, the dev server's `/api` proxy answers `502` with `unavailable`.
 
@@ -1340,7 +1344,7 @@ The app takes a stream that brings nothing at all for 30 seconds, three of those
 | `play` | `PlayStart` | A game against Stockfish that starts now. |
 | `watch` | `{ "on": true }` | The player asked the coach to watch them solve, or to stop. The app then uses `POST /api/watch`, or no longer does, until they change it. |
 | `level` | `{ "level": Level }` | The player said how well they play, and it was kept. |
-| `error` | `{ "code": "unavailable", "message": "..." }` | The turn failed. No more content follows except `done`. `signed_out` means Claude Code has no login on the backend's machine. `unavailable` is also the code when the day's limit is used up ("The coach has used up today's budget. It is back tomorrow."), and when an API key pays for Claude and one answer reached the most it may cost ("This answer reached the most that one answer may cost and was stopped. Please ask for less at a time."). |
+| `error` | `{ "code": "unavailable", "message": "...", "retry_at": "..." }` | The turn failed. No more content follows except `done`. `signed_out` means Claude Code has no login on the backend's machine. `unavailable` is also the code when a limit on the coach's money is used up: the message says whose and until when ("You have used your part of the coach for today. It is back tomorrow at 8:00 am."), and only then there is `retry_at`, the same time in UTC. It is the code as well when an API key pays for Claude and one answer reached the most it may cost ("This answer reached the most that one answer may cost and was stopped. Please ask for less at a time."). |
 | `done` | `{}` | Always last. |
 
 The app skips an event that it does not know or whose data is not as described here, and the answer goes on without it.
