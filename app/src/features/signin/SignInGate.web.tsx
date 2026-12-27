@@ -1,12 +1,13 @@
 // What a browser sees first: the app for whoever is here already, the first visit for somebody new, and on the hosted copy
-// the way in. It asks the server once who is here, and again only while that does not answer.
-import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
+// the way in. It asks the server once who is here, and again while that does not answer, or when somebody comes back to a
+// page that waits for them: they may have signed in, or answered the first question, in another window.
+import { Fragment, useCallback, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 
 import { api } from '@/api/client';
 import { choosePlayer, chosenPlayer, isNewcomer, KEY as PLAYER_KEY, NOBODY } from '@/api/player';
 import { setSite, useSite } from '@/api/site';
 import type { Health } from '@/api/types';
-import { forgetAnswers, keepOnlyOf, keptAnswer } from '@/features/desktop/answers';
+import { forgetAnswers, keepAnswers, keepOnlyOf, keptAnswer } from '@/features/desktop/answers';
 import { serverText } from '@/features/desktop/coach/trouble';
 import { useOnline } from '@/features/desktop/online';
 import { Reading } from '@/features/desktop/shell/first/Reading';
@@ -17,20 +18,31 @@ import { offerThemBack } from '@/features/players/removed';
 import { choiceOf, rightChoice } from '@/features/players/usePlayers';
 import { timeZone } from '@/lib/time';
 
-import { keepSession, sessionHolds } from './session';
-import { Door, HalfALink, Join, SignIn } from './SignIn';
-import { inviteSecret } from './signInText';
-import { leave } from './signOut';
+import { forgetOthers } from './forget';
+import { endSession, keepSession, lastEmail, sessionHolds } from './session';
+import { Door, SignIn } from './SignIn';
 import { AGAIN_MS, showTimesOf } from './zone';
 
+/** Somebody is in. What this browser has kept of anybody else goes, before it is shown to them. Whether it was another account. */
+function welcome({ hosted, players, session_ends: ends, account = null }: Health): boolean {
+  const theirs = players.map(({ id }) => choiceOf(id));
+  const another = account !== null && lastEmail()?.toLowerCase() !== account.email.toLowerCase();
+  if (hosted) forgetOthers(theirs, another);
+  keepSession(ends, account?.email ?? null, players.length > 0);
+  // Also of who was removed in another browser.
+  keepOnlyOf(theirs);
+  return another;
+}
+
 /** Makes the page about somebody who is here. False when the page is loaded again for that. */
-function settle({ players, hosted }: Health, open: boolean): boolean {
-  // Somebody new was asked for. On the hosted copy nobody can be added.
+function settle({ players, hosted }: Health, open: boolean, another: boolean): boolean {
+  // Somebody new was asked for. On the hosted copy everybody has one player.
   if (isNewcomer() && !hosted) return true;
   const chosen = chosenPlayer();
   const right = rightChoice(players, chosen);
   if (right === undefined) {
-    if (chosen !== NOBODY) workspace.openAs(NOBODY);
+    // Nobody before can have been the first visit of somebody else.
+    if (chosen !== NOBODY || another) workspace.openAs(NOBODY);
   } else if (right !== chosen) {
     if (open) {
       choosePlayer(right);
@@ -44,7 +56,6 @@ function settle({ players, hosted }: Health, open: boolean): boolean {
 
 export function SignInGate({ children }: { readonly children: ReactNode }) {
   const { access, players, hosted } = useSite();
-  const [invite] = useState(() => inviteSecret(window.location.pathname, window.location.hash));
   const [failed, setFailed] = useState(false);
   const [zone, setZone] = useState(timeZone);
   /**
@@ -52,28 +63,24 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
    * copy that is for as long as the session holds by its own date. If it was ended somewhere else, the sign-in takes the
    * place of the app.
    */
-  const [early] = useState(() => chosenPlayer() !== NOBODY && (hosted ? invite === null && sessionHolds() : workspace.isKept() || keptAnswer('player') !== null));
+  const [early] = useState(() => chosenPlayer() !== NOBODY && (hosted ? sessionHolds() : workspace.isKept() || keptAnswer('player') !== null));
   const check = useCallback(
     (open = early) =>
       api.health().then(
         (health) => {
           setFailed(false);
-          const { hosted: far, signed_in: signedIn } = health;
-          // Someone who is in already has no use for an invite.
-          if (signedIn && invite !== null) return window.location.replace('/');
+          const { hosted: far, signed_in: signedIn, account = null } = health;
           if (signedIn) {
-            keepSession(health.session_ends);
-            // Also of who was removed in another browser.
-            keepOnlyOf(health.players.map(({ id }) => choiceOf(id)));
-            if (!settle(health, open)) return;
+            const another = welcome(health);
+            if (!settle(health, open, another)) return;
           }
           setZone(timeZone());
-          setSite({ hosted: far, access: signedIn ? 'in' : 'out', players: health.players });
+          setSite({ hosted: far, access: signedIn ? 'in' : 'out', players: health.players, account });
           if (signedIn) offerThemBack();
         },
         () => setFailed(true),
       ),
-    [invite, early],
+    [early],
   );
   useEffect(() => {
     void check();
@@ -92,19 +99,49 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage);
   }, [check]);
 
+  /**
+   * The code was right. Whoever has a player gets a fresh page, so that nothing that failed while they were signed out is
+   * kept. Somebody new goes on in this one. False when the browser did not keep the cookie.
+   */
+  const enter = useCallback(async () => {
+    const health = await api.health();
+    if (!health.signed_in) return false;
+    const another = welcome(health);
+    if (health.players.length === 0) {
+      settle(health, false, another);
+      keepAnswers();
+      setSite({ hosted: health.hosted, access: 'in', players: health.players, account: health.account });
+      return true;
+    }
+    choosePlayer(rightChoice(health.players, chosenPlayer()) ?? null);
+    return true;
+  }, []);
+  const waits = hosted && (access === 'out' || players?.length === 0);
+  const lookAgain = useEffectEvent(() => {
+    if (document.visibilityState !== 'visible') return;
+    void (access === 'out' ? enter().catch(() => undefined) : check(true));
+  });
+  useEffect(() => {
+    if (!waits) return undefined;
+    document.addEventListener('visibilitychange', lookAgain);
+    return () => document.removeEventListener('visibilitychange', lookAgain);
+  }, [waits]);
+
+  // The page as it was last lies over the app until that has got as far (early/keep.ts), and what comes in its place never does.
+  const alone = access === 'out' || players?.length === 0;
+  useEffect(() => {
+    if (alone) window.firstScreen?.give();
+  }, [alone]);
+
   // The server said so, to this question or to any other.
   useEffect(() => {
     if (access !== 'out') return;
-    keepSession(null);
+    endSession();
     forgetAnswers();
   }, [access]);
 
-  if (access === 'out') {
-    if (invite === null) return <SignIn />;
-    return invite === '' ? <HalfALink /> : <Join secret={invite} />;
-  }
+  if (access === 'out') return <SignIn onIn={enter} />;
   if (access === 'in' && players !== null) {
-    if (hosted && players.length === 0) return <Empty />;
     // A first visit ends by adding somebody, and then this is about them.
     if (chosenPlayer() === NOBODY) return <First others={players} />;
   }
@@ -137,17 +174,3 @@ function Away({ onAgain }: { readonly onAgain: () => void }) {
     </Door>
   );
 }
-
-/** The hosted copy shows what was put there from the computer ChessBrain runs on, and that has not been done. */
-const Empty = () => (
-  <Door title="No games yet">
-    <div className="page hello">
-      <h1 className="lead">There is nobody here yet.</h1>
-      <p className="about">Games are fetched and looked at on the computer ChessBrain runs on, and come here from there.</p>
-      <div className="acts">
-        <Btn look="quiet" onClick={() => window.location.reload()}>Look again</Btn>
-        <Btn onClick={() => leave()}>Sign out</Btn>
-      </div>
-    </div>
-  </Door>
-);

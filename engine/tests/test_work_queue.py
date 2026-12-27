@@ -33,7 +33,7 @@ def clock(tables, monkeypatch):
 
 
 def people(count: int) -> list[str]:
-    return [world.add(f"p{n:02}", f"friend{n:02}") for n in range(count)]
+    return [world.add(f"acct_0000000p{n:02}", f"friend{n:02}") for n in range(count)]
 
 
 # ---------- in turn ----------
@@ -88,46 +88,56 @@ def test_the_order_of_different_work(clock):
             q.next_part(job, "1 of 4 games is ready.")
         else:
             q.finish(job, "Finished")
-    assert order == [("p00", "first", 0), ("p03", "first", 0), ("p02", "game", 0), ("p01", "refresh", 0),
-                     ("p00", "first", 1), ("p03", "first", 1)]  # fmt: skip
+    assert [(player_id[-3:], kind, part) for player_id, kind, part in order] == [
+        ("p00", "first", 0), ("p03", "first", 0), ("p02", "game", 0), ("p01", "refresh", 0), ("p00", "first", 1),
+        ("p03", "first", 1),
+    ]  # fmt: skip
 
 
 def test_the_same_twice_is_one_job(tables):
-    world.add("p1")
+    world.add("acct_00000000p1")
     with ThreadPoolExecutor(8) as pool:
-        found = list(pool.map(lambda _: q.first("p1")["id"], range(16)))
-    assert len(set(found)) == 1 and len(q.active("p1")) == 1
-    assert q.game("p1", "g1")["id"] == q.game("p1", "g1")["id"] != q.game("p1", "g2")["id"]
+        found = list(pool.map(lambda _: q.first("acct_00000000p1")["id"], range(16)))
+    assert len(set(found)) == 1 and len(q.active("acct_00000000p1")) == 1
+    assert (
+        q.game("acct_00000000p1", "g1")["id"]
+        == q.game("acct_00000000p1", "g1")["id"]
+        != q.game("acct_00000000p1", "g2")["id"]
+    )
 
 
 def test_how_many_are_before_somebody(clock):
     for player_id in people(3):
         clock.at += 1
         q.first(player_id)
-    assert [q.active(p)[0]["ahead"] for p in ("p00", "p01", "p02")] == [None, 1, 2]
+    assert [q.active(p)[0]["ahead"] for p in ("acct_0000000p00", "acct_0000000p01", "acct_0000000p02")] == [None, 1, 2]
     job = q.claim("w")
-    assert job["player_id"] == "p00"
-    assert [q.active(p)[0]["ahead"] for p in ("p00", "p01", "p02")] == [None, 1, 2]  # the one it works on counts
+    assert job["player_id"] == "acct_0000000p00"
+    assert [q.active(p)[0]["ahead"] for p in ("acct_0000000p00", "acct_0000000p01", "acct_0000000p02")] == [
+        None,
+        1,
+        2,
+    ]  # the one it works on counts
     q.next_part(job, "1 of 40 games is ready.")
-    assert [q.active(p)[0]["ahead"] for p in ("p00", "p01", "p02")] == [2, None, 1]
+    assert [q.active(p)[0]["ahead"] for p in ("acct_0000000p00", "acct_0000000p01", "acct_0000000p02")] == [2, None, 1]
 
 
 def test_only_players_of_accounts_that_are_let_in(tables):
     for player_id in people(4):
         q.first(player_id)
     q.first("main")  # which the site never asks for
-    world.change("UPDATE accounts SET stopped_at = 1 WHERE id = 'account_p00'")
-    world.change("UPDATE accounts SET deleted_at = 1 WHERE id = 'account_p01'")
-    world.change("UPDATE account_players SET username = '' WHERE id = 'p02'")
-    assert q.claim("w")["player_id"] == "p03" and q.claim("w") is None
+    world.change("UPDATE accounts SET stopped_at = 1 WHERE id = 'account_acct_0000000p00'")
+    world.change("UPDATE accounts SET deleted_at = 1 WHERE id = 'account_acct_0000000p01'")
+    world.change("UPDATE account_players SET username = '' WHERE id = 'acct_0000000p02'")
+    assert q.claim("w")["player_id"] == "acct_0000000p03" and q.claim("w") is None
 
 
 # ---------- cut short ----------
 
 
 def test_a_dead_workers_part_goes_to_the_next_and_the_dead_one_can_write_nothing(clock):
-    world.add("p1")
-    q.first("p1")
+    world.add("acct_00000000p1")
+    q.first("acct_00000000p1")
     dead = q.claim("one")
     assert q.claim("two") is None
     clock.at += q.LEASE - 1
@@ -142,53 +152,53 @@ def test_a_dead_workers_part_goes_to_the_next_and_the_dead_one_can_write_nothing
                   lambda j: q.held(j["id"], j["token"])):  # fmt: skip
         with pytest.raises(q.LostError):
             write(dead)
-    assert q.version("p1") is None  # nor say that something is published
+    assert q.version("acct_00000000p1") is None  # nor say that something is published
     q.show(alive, "v2", result={"ready": 1})
-    assert q.version("p1") == "v2" and q.active("p1")[0]["result"] == {"ready": 1}
+    assert q.version("acct_00000000p1") == "v2" and q.active("acct_00000000p1")[0]["result"] == {"ready": 1}
 
 
 def test_the_third_time_it_is_cut_short_it_ends(clock):
-    world.add("p1")
-    q.first("p1")
+    world.add("acct_00000000p1")
+    q.first("acct_00000000p1")
     for _ in range(3):
         assert q.claim("w")
         clock.at += q.LEASE + 1
     assert q.claim("w") is None
-    job = q.latest("p1", 1)[0]
+    job = q.latest("acct_00000000p1", 1)[0]
     assert job["status"] == "failed" and "three times" in job["error"]
-    again = q.first("p1")
+    again = q.first("acct_00000000p1")
     assert (again["id"], again["status"], again["error"]) == (job["id"], "queued", None)
     assert q.claim("w")["attempts"] == 1
 
 
 def test_a_failure_waits_a_minute_and_then_five_and_then_it_ends(clock):
-    world.add("p1")
-    q.first("p1")
+    world.add("acct_00000000p1")
+    q.first("acct_00000000p1")
     for wait in q.AGAIN_AFTER:
         q.fail(q.claim("w"), "Chess.com could not be reached. Try again in a minute.")
-        told = q.active("p1")[0]
+        told = q.active("acct_00000000p1")[0]
         assert told["step"] == "Chess.com could not be reached. It will be tried once more by itself."
         clock.at += wait - 1
         assert q.claim("w") is None
         clock.at += 1
     q.fail(q.claim("w"), "Chess.com could not be reached.")
-    ended = q.latest("p1", 1)[0]
+    ended = q.latest("acct_00000000p1", 1)[0]
     assert (ended["status"], ended["error"]) == ("failed", "Chess.com could not be reached.")
 
 
 def test_what_will_not_get_better_is_not_tried_again_and_a_first_goes_on_at_its_part(clock):
-    world.add("p1")
-    q.first("p1")
+    world.add("acct_00000000p1")
+    q.first("acct_00000000p1")
     q.next_part(q.claim("w"), "1 of 40 games is ready.")
     q.fail(q.claim("w"), "That account is closed.", again=False)
-    assert q.latest("p1", 1)[0]["status"] == "failed"
-    q.first("p1")
+    assert q.latest("acct_00000000p1", 1)[0]["status"] == "failed"
+    q.first("acct_00000000p1")
     assert q.claim("w")["part"] == 1
 
 
 def test_a_worker_that_is_told_to_stop_gives_back_what_it_has(clock):
-    world.add("p1")
-    q.first("p1")
+    world.add("acct_00000000p1")
+    q.first("acct_00000000p1")
     for _ in range(5):  # which costs none of the three tries
         q.give_back(q.claim("w"))
     q.claim("w")
@@ -206,25 +216,25 @@ def test_stopping_ends_everything_at_once(tables):
         q.first(player_id)
         q.game(player_id, "g1")
     going = q.claim("w")
-    q.stop("p00")
-    assert q.active("p00") == [] and len(q.active("p01")) == 2
+    q.stop("acct_0000000p00")
+    assert q.active("acct_0000000p00") == [] and len(q.active("acct_0000000p01")) == 2
     with pytest.raises(q.LostError):
         q.renew(going)
 
 
 def test_somebody_who_is_removed_leaves_nothing(clock):
     people(2)
-    q.first("p00")
+    q.first("acct_0000000p00")
     going = q.claim("w")
     q.show(going, "v1")
-    q.remove("p00")
-    q.remove("p00")
-    assert q.active("p00") == [] == q.latest("p00", 5) and q.version("p00") is None
+    q.remove("acct_0000000p00")
+    q.remove("acct_0000000p00")
+    assert q.active("acct_0000000p00") == [] == q.latest("acct_0000000p00", 5) and q.version("acct_0000000p00") is None
     with pytest.raises(q.LostError):
         q.show(going, "v2")
-    q.first("p00")  # they linked another name at once
+    q.first("acct_0000000p00")  # they linked another name at once
     assert q.claim("w") is None  # the worker may still be at it
-    q.gave_up("p00")
+    q.gave_up("acct_0000000p00")
     taking = q.claim("w")
     assert taking["kind"] == "remove" and q.claim("w") is None
     q.fail(taking, "The storage is away.")
@@ -235,24 +245,24 @@ def test_somebody_who_is_removed_leaves_nothing(clock):
 
 
 def test_a_removal_waits_no_longer_than_the_lease_of_a_dead_worker(clock):
-    world.add("p1")
-    q.first("p1")
+    world.add("acct_00000000p1")
+    q.first("acct_00000000p1")
     q.claim("w")
     clock.at += 10
-    q.remove("p1")
+    q.remove("acct_00000000p1")
     assert q.claim("w") is None
     clock.at += q.LEASE - 10
     assert q.claim("w")["kind"] == "remove"
 
 
 def test_what_the_site_does_is_undone_with_its_own_change(tables):
-    world.add("p1")
+    world.add("acct_00000000p1")
     with pytest.raises(RuntimeError), state.common() as con:
         con.begin_exclusive()
-        q.first("p1", con)
-        q.remove("p1", con)
+        q.first("acct_00000000p1", con)
+        q.remove("acct_00000000p1", con)
         raise RuntimeError
-    assert q.active("p1") == [] and world.rows("SELECT count(*) FROM work") == [(0,)]
+    assert q.active("acct_00000000p1") == [] and world.rows("SELECT count(*) FROM work") == [(0,)]
 
 
 # ---------- limits ----------
@@ -261,40 +271,42 @@ def test_what_the_site_does_is_undone_with_its_own_change(tables):
 def test_only_so_many_wait_for_their_first_game(clock, monkeypatch):
     monkeypatch.setattr(q, "MOST_NEW", 2)
     people(3)
-    q.first("p00")
-    q.first("p01")
-    q.first("p01")  # who is in it stays in it
+    q.first("acct_0000000p00")
+    q.first("acct_0000000p01")
+    q.first("acct_0000000p01")  # who is in it stays in it
     with pytest.raises(q.QueueFullError, match="Come back tomorrow") as full:
-        q.first("p02")
-    assert full.value.retry_at == NOW + q.DAY and q.active("p02") == []
+        q.first("acct_0000000p02")
+    assert full.value.retry_at == NOW + q.DAY and q.active("acct_0000000p02") == []
     q.next_part(q.claim("w"), "")
-    q.first("p02")
+    q.first("acct_0000000p02")
 
 
 def test_a_refresh_rests_ten_minutes(clock):
-    world.add("p1")
-    done = q.refresh("p1")
+    world.add("acct_00000000p1")
+    done = q.refresh("acct_00000000p1")
     q.finish(q.claim("w"), "Finished")
     clock.at += q.REST - 1
-    assert q.refresh("p1")["id"] == done["id"] and q.active("p1") == []
-    assert q.older_games("p1", "2026-01-01")["args"] == {"since": "2026-01-01"}  # which is something else
+    assert q.refresh("acct_00000000p1")["id"] == done["id"] and q.active("acct_00000000p1") == []
+    assert q.older_games("acct_00000000p1", "2026-01-01")["args"] == {"since": "2026-01-01"}  # which is something else
     clock.at += 2
-    assert q.refresh("p1")["id"] != done["id"]
+    assert q.refresh("acct_00000000p1")["id"] != done["id"]
 
 
 def test_a_players_games_wait_behind_others_when_there_are_many(clock):
     people(2)
     for n in range(q.MOST_GAMES):
-        q.game("p00", f"g{n}")
+        q.game("acct_0000000p00", f"g{n}")
         clock.at += 1
     with pytest.raises(q.JobError, match="waiting already"):
-        q.game("p00", "one more")
-    q.refresh("p01")
+        q.game("acct_0000000p00", "one more")
+    q.refresh("acct_0000000p01")
     order = []
     while job := q.claim("w"):
         order.append(job["player_id"])
         q.finish(job, "")
-    assert order == ["p00"] * q.SOON_GAMES + ["p01"] + ["p00"] * (q.MOST_GAMES - q.SOON_GAMES)
+    assert order == ["acct_0000000p00"] * q.SOON_GAMES + ["acct_0000000p01"] + ["acct_0000000p00"] * (
+        q.MOST_GAMES - q.SOON_GAMES
+    )
 
 
 def test_the_api_says_how_it_is(data_dir, monkeypatch):
@@ -313,7 +325,7 @@ def test_the_api_says_how_it_is(data_dir, monkeypatch):
 def test_the_coach_of_an_account_knows_that_its_games_are_fetched(data_dir, monkeypatch):
     monkeypatch.setenv("CHESS_COACH_HOSTED", "1")
     monkeypatch.setattr(prompts, "_always", lambda *_: "")
-    who = config.Player("p1", "example_friend", "Sam", data_dir, added_here=True)
+    who = config.Player("acct_00000000p1", "example_friend", "Sam", data_dir, added_here=True)
     with config.playing_as(who):
         assert "put the work in its line" in prompts.app_prompt()
     with config.playing_as(None):
@@ -325,17 +337,17 @@ def test_the_coach_of_an_account_knows_that_its_games_are_fetched(data_dir, monk
 
 def test_new_games_at_night_for_who_was_here_lately(clock):
     clock.at = datetime(2026, 12, 27, 19, 0, tzinfo=UTC).timestamp()  # three in the morning in Perth
-    world.add("p1", seen_at=clock.at - 13 * q.DAY)
-    world.add("p2", seen_at=clock.at - 15 * q.DAY)
-    world.add("p3", seen_at=clock.at, time_zone="Europe/London")
-    world.add("p4", "", seen_at=clock.at)
+    world.add("acct_00000000p1", seen_at=clock.at - 13 * q.DAY)
+    world.add("acct_00000000p2", seen_at=clock.at - 15 * q.DAY)
+    world.add("acct_00000000p3", seen_at=clock.at, time_zone="Europe/London")
+    world.add("acct_00000000p4", "", seen_at=clock.at)
     assert (q.nightly(), q.nightly()) == (1, 0)
-    q.first("p3")
+    q.first("acct_00000000p3")
     job = q.claim("w")
-    assert job["player_id"] == "p3"
+    assert job["player_id"] == "acct_00000000p3"
     q.finish(job, "")
     night = q.claim("w")
-    assert (night["player_id"], night["kind"]) == ("p1", "refresh")
+    assert (night["player_id"], night["kind"]) == ("acct_00000000p1", "refresh")
     q.finish(night, "")
     clock.at += 3600
     assert q.nightly() == 0  # once a night
@@ -349,37 +361,41 @@ def test_somebody_who_opens_the_page_at_night_does_not_wait_behind_the_others(cl
     world.change("UPDATE accounts SET seen_at = ?", clock.at)
     assert q.nightly() == 3
     clock.at += 1
-    assert q.refresh("p02")["status"] == "queued"
-    assert q.claim("w")["player_id"] == "p02"
+    assert q.refresh("acct_0000000p02")["status"] == "queued"
+    assert q.claim("w")["player_id"] == "acct_0000000p02"
 
 
 def test_silence_is_told(clock):
-    world.add("p1")
-    q.first("p1")
-    assert q.active("p1")[0]["asleep"]  # there was never a worker
+    world.add("acct_00000000p1")
+    q.first("acct_00000000p1")
+    assert q.active("acct_00000000p1")[0]["asleep"]  # there was never a worker
     q.seen("w", "b1")
-    assert not q.active("p1")[0]["asleep"]
+    assert not q.active("acct_00000000p1")[0]["asleep"]
     clock.at += q.ASLEEP + 1
-    assert q.active("p1")[0]["asleep"]
+    assert q.active("acct_00000000p1")[0]["asleep"]
     q.seen("w", "b2")
     job = q.claim("w")
     clock.at += q.ASLEEP + 1
-    assert q.active("p1")[0]["asleep"]  # also in the middle of something
+    assert q.active("acct_00000000p1")[0]["asleep"]  # also in the middle of something
     q.seen("w", "b2")
     q.finish(q.claim("w") or job, "")
     clock.at += q.ASLEEP + 1
-    assert not q.latest("p1", 1)[0]["asleep"]
+    assert not q.latest("acct_00000000p1", 1)[0]["asleep"]
 
 
 def test_old_jobs_and_those_of_people_who_are_gone_are_forgotten(clock):
     people(2)
-    q.first("p00")
+    q.first("acct_0000000p00")
     q.show(job := q.claim("w"), "v1")
     q.finish(job, "")
-    q.first("p01")
+    q.first("acct_0000000p01")
     q.tidy()
-    assert q.latest("p00", 1) and q.latest("p01", 1)
-    world.change("DELETE FROM account_players WHERE id = 'p01'")
+    assert q.latest("acct_0000000p00", 1) and q.latest("acct_0000000p01", 1)
+    world.change("DELETE FROM account_players WHERE id = 'acct_0000000p01'")
     clock.at += q.KEEP + 1
     q.tidy()
-    assert not q.latest("p00", 1) and not q.latest("p01", 1) and q.version("p00") == "v1"
+    assert (
+        not q.latest("acct_0000000p00", 1)
+        and not q.latest("acct_0000000p01", 1)
+        and q.version("acct_0000000p00") == "v1"
+    )

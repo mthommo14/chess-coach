@@ -4,7 +4,7 @@ import { api, ApiError } from '@/api/client';
 import { becomePlayer } from '@/api/player';
 import type { AttemptRequest } from '@/api/types';
 
-import { allAttemptsGoUp, attemptsWaiting, flushAttempts, settleAttempts, submitAttempt, submitDrill } from './attemptQueue';
+import { allAttemptsGoUp, attemptsWaiting, flushAttempts, onFull, settleAttempts, submitAttempt, submitDrill } from './attemptQueue';
 
 jest.mock('@/api/client', () => {
   const actual = jest.requireActual('@/api/client');
@@ -115,6 +115,24 @@ describe('attempt queue', () => {
     );
     await flushAttempts();
     expect(await queued()).toEqual(['p3']);
+  });
+
+  it('sends a result once when there is no room for it, and says so once until there is room again', async () => {
+    const told: string[] = [];
+    const leave = onFull((says) => told.push(says));
+    const full = new ApiError('full', 'This cannot be kept.', 413);
+    postAttempt.mockRejectedValueOnce(full).mockRejectedValueOnce(full);
+    await submitAttempt(attempt('p1'));
+    await submitAttempt(attempt('p2'));
+    await flushAttempts();
+    expect(postAttempt.mock.calls.map(([sent]) => sent.puzzle_id)).toEqual(['p1', 'p2']);
+    expect(await queued()).toEqual([]);
+    expect(told).toEqual(['This cannot be kept.']);
+    postAttempt.mockResolvedValueOnce({ ok: true }).mockRejectedValueOnce(full);
+    await submitAttempt(attempt('p3'));
+    await submitAttempt(attempt('p4'));
+    expect(told).toHaveLength(2);
+    leave();
   });
 });
 

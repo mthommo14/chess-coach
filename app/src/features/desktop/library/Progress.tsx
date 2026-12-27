@@ -7,8 +7,8 @@ import { useSite } from '@/api/site';
 import type { Beginning, GamesPage, PlayerDetails, PlayerSite, ProgressReport } from '@/api/types';
 
 import { moreToAnalyse } from '../coverage';
-import { playStockfish, visit } from '../drive/actions';
-import { useGame, usePlayer, useProgress, useStarts } from '../drive/data';
+import { playStockfish, toAccount, visit } from '../drive/actions';
+import { useCanFetch, useGame, usePlayer, useProgress, useStarts } from '../drive/data';
 import { plural } from '../format';
 import { refreshGames, useNewestGames } from '../games';
 import { isGoing, useJobs } from '../jobs';
@@ -59,7 +59,8 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
   const { analysed_games: seen, over_time: over, games, lost_in: lost, puzzles } = report;
   const [all, setAll] = useState(false);
   const starts = useStarts(player?.level.name ?? null).data;
-  const lead = leadOf(report, newest?.total ?? 0, player?.games ?? 0, player?.analysed_games ?? 0, player?.site ?? null, useSite().hosted);
+  const fetches = useCanFetch();
+  const lead = leadOf(report, newest?.total ?? 0, player?.games ?? 0, player?.analysed_games ?? 0, player?.site ?? null, fetches);
 
   const dots = games.map((game) => ({
     id: `game:${game.id}`,
@@ -197,10 +198,10 @@ function Turned({ id }: { readonly id: string }) {
 
 /** What there is to do before there is something to work on. */
 function Acts({ does, report, player, newest }: { readonly does: 'kind' | 'look' | 'begin'; readonly report: ProgressReport; readonly player: PlayerDetails | null; readonly newest: GamesPage | null }) {
-  const { hosted } = useSite();
+  const fetches = useCanFetch();
   const [opened] = useState(Date.now);
   // Only their own computer can fetch and analyse, and only for who has an account. Puzzles count everywhere.
-  if (hosted) return <Btn look="ink" onClick={() => visit('puzzles')}>Solve puzzles</Btn>;
+  if (!fetches) return <Btn look="ink" onClick={() => visit('puzzles')}>Solve puzzles</Btn>;
   if (does === 'kind') return <Btn look="ink" onClick={() => visit('you', 'change')}>Count another kind</Btn>;
   if (does === 'begin' || !player?.site) return <Bring site={player?.site ?? null} />;
   const more = newest && moreToAnalyse(newest.games, report.analysed_games, report.games_needed, opened);
@@ -215,11 +216,13 @@ function LookBtn({ days, children }: { readonly days?: number; readonly children
 
 /** The ways to have more games of one's own here. */
 function Bring({ site }: { readonly site: PlayerSite | null }) {
+  const { hosted } = useSite();
   const [adding, setAdding] = useState(false);
   return (
     <>
-      {site ? <LookBtn>Look for new games</LookBtn> : <Btn look="ink" onClick={() => visit('you', 'change')}>From Chess.com or Lichess</Btn>}
-      <Btn onClick={() => setAdding(true)}>Paste a game</Btn>
+      {site ? <LookBtn>Look for new games</LookBtn> : <Btn look="ink" onClick={toAccount}>From Chess.com or Lichess</Btn>}
+      {/* The hosted copy keeps no game that was pasted. */}
+      {hosted ? null : <Btn onClick={() => setAdding(true)}>Paste a game</Btn>}
       {adding ? <AddGame onClose={() => setAdding(false)} /> : null}
     </>
   );

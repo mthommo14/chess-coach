@@ -2,14 +2,13 @@
 // the browser forgets all of them.
 import { api, ApiError } from '@/api/client';
 import { chosenPlayer, playersWith } from '@/api/player';
-import { forgetAnswers } from '@/features/desktop/answers';
-import { KEY as APPEARANCE_KEY } from '@/features/desktop/appearance';
 import { allGoUp, onlyHere } from '@/features/desktop/drive/carry';
-import { THREADS_KEYS, workspace } from '@/features/desktop/store/workspace';
+import { THREADS_KEYS } from '@/features/desktop/store/workspace';
 import { showToast } from '@/features/desktop/toast';
 import { choiceOf } from '@/features/players/usePlayers';
 import { allAttemptsGoUp, ATTEMPTS_KEY, attemptsWaiting } from '@/features/puzzle/attemptQueue';
 
+import { forgetEverybody, noteDeleted } from './forget';
 import { leavingWords, type Left } from './signInText';
 
 const NOTHING: Left = { threads: [], results: 0 };
@@ -31,26 +30,17 @@ async function everythingGoesUp(): Promise<Left> {
   return left;
 }
 
-async function endSession(meant: boolean): Promise<Left> {
+async function endSession(meant: boolean, everywhere: boolean): Promise<Left> {
   try {
     const left = await everythingGoesUp();
     if (left.threads.length + left.results > 0 && !meant) return left;
-    await api.signOut();
+    await api.signOut(everywhere);
   } catch (error) {
     // It has ended already, and the sign-in is on the page. What has not gone up waits here until somebody is in again.
     if (error instanceof ApiError && error.code === 'unauthorized') return NOTHING;
     throw error;
   }
-  // First of all, so that nothing that is still on its way is kept after this, or written down as the page goes.
-  forgetAnswers();
-  workspace.end();
-  try {
-    for (const key of Object.keys(window.localStorage)) if (key !== APPEARANCE_KEY) window.localStorage.removeItem(key);
-    // Where they were in this window, and what they looked for there.
-    window.sessionStorage.clear();
-  } catch {
-    // No storage, so nothing was kept.
-  }
+  forgetEverybody();
   window.location.replace('/');
   return NOTHING;
 }
@@ -59,22 +49,31 @@ let ending: Promise<Left> | null = null;
 
 /**
  * Ends the session and forgets what this browser kept of everybody, except how the app looks. What the server does not
- * take is given back, and then nothing has ended, unless that is `meant`. Fails when something cannot go up now.
+ * take is given back, and then nothing has ended, unless that is `meant`. Fails when something cannot go up now. With
+ * `everywhere` every other browser of the account is signed out as well.
  */
-export function signOut(meant = false): Promise<Left> {
+export function signOut(meant = false, everywhere = false): Promise<Left> {
   // A second press waits for the first.
-  ending ??= endSession(meant).finally(() => {
+  ending ??= endSession(meant, everywhere).finally(() => {
     ending = null;
   });
   return ending;
 }
 
 /** What the button does: it asks before something is lost, and says so when nobody was signed out. */
-export function leave(meant = false) {
-  signOut(meant).then(
+export function leave(meant = false, everywhere = false) {
+  signOut(meant, everywhere).then(
     (left) => {
-      if (left !== NOTHING) showToast(leavingWords(left), { action: { label: 'Sign out anyway', run: () => leave(true) } });
+      if (left !== NOTHING) showToast(leavingWords(left), { action: { label: 'Sign out anyway', run: () => leave(true, everywhere) } });
     },
     () => showToast('You are still signed in. Try again.', { tone: 'error' }),
   );
+}
+
+/** Deletes the account with everything in it, for good, and begins again at the door. Fails when the server did not do it. */
+export async function deleteAccount() {
+  await api.deleteAccount();
+  forgetEverybody();
+  noteDeleted();
+  window.location.replace('/');
 }

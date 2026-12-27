@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { onServerBack } from '@/api/server';
 import type { Strength } from '@/api/types';
-import { flushAttempts, submitAttempt } from '@/features/puzzle/attemptQueue';
+import { flushAttempts, onFull, submitAttempt } from '@/features/puzzle/attemptQueue';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 import { loadProgress, saveProgress } from '@/features/puzzle/setProgress';
 
@@ -56,6 +56,7 @@ export function Drivers({ beside }: { readonly beside: string | null }) {
   useAiFollowing();
   useServerWatch();
   useWords();
+  useFull();
   useComingBack();
   useEffect(() => carryOn(), []);
   useEffect(() => followAhead(readAhead), []);
@@ -248,6 +249,9 @@ function usePuzzle(board: Board) {
     change(attemptSaved, id);
   }, [attempt, id]);
 }
+
+/** The results of a player who keeps as much as they can are not kept, and they are told so. */
+const useFull = () => useEffect(() => onFull((says) => showToast(says, { short: 'No room to keep this. Delete a chat.', tone: 'error' })), []);
 
 const WEIGH_TICK_MS = 100;
 

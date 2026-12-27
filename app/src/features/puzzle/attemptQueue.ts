@@ -32,8 +32,30 @@ interface Sent {
 const unkept = new Map<Whose, readonly QueuedAttempt[]>();
 const flushing = new Map<Whose, Promise<Sent>>();
 
+/** The player keeps as much as the hosted copy lets them, so a result is not kept there. */
+const isFull = (error: unknown): error is ApiError => error instanceof ApiError && error.code === 'full';
+
 function isPermanent(error: unknown): boolean {
-  return error instanceof ApiError && (error.code === 'not_found' || error.code === 'bad_request');
+  return isFull(error) || (error instanceof ApiError && (error.code === 'not_found' || error.code === 'bad_request'));
+}
+
+/** Who tells the player that their results are not kept, in the words of the server. */
+let tellFull: ((says: string) => void) | null = null;
+/** They have been told, and nothing was kept since. Each puzzle after it would only say the same. */
+let isTold = false;
+
+/** Runs the first time that a result is refused because there is no room, and again only after there was room. */
+export function onFull(tell: (says: string) => void): () => void {
+  tellFull = tell;
+  return () => {
+    if (tellFull === tell) tellFull = null;
+  };
+}
+
+function sayFull({ message }: ApiError) {
+  if (isTold || !tellFull) return;
+  isTold = true;
+  tellFull(message);
 }
 
 function readQueued(value: unknown): QueuedAttempt | null {
@@ -122,12 +144,14 @@ async function send(player: Whose): Promise<Sent> {
       if (queued.attempt) await api.postAttempt({ ...queued.attempt, id: queued.id }, player);
       if (queued.drill) await api.postLessonProgress({ ...queued.drill, id: queued.id }, player);
       done.add(queued.id);
+      isTold = false;
     } catch (error) {
-      // The backend refused it for good (its set is gone, or the puzzle is not in it): sending it
-      // again cannot help. Anything else, such as being unreachable, waits for next time.
+      // The backend refused it for good (its set is gone, the puzzle is not in it, or there is no room): sending it
+      // again and again cannot help. Anything else, such as being unreachable, waits for next time.
       if (isPermanent(error)) {
         done.add(queued.id);
         refused += 1;
+        if (isFull(error)) sayFull(error);
       } else trouble ??= error;
     }
   }

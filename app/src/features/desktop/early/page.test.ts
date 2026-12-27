@@ -260,7 +260,6 @@ test('what is about something else than the app will show leaves the bare table'
   empty({ kept: ofPlayer(note({ thread: 't_2' })) });
   empty({ kept: ofPlayer(note()), path: '/thread/t_2' });
   empty({ kept: ofPlayer(note({ path: '/thread/t_1' })), path: '/thread/t_2' });
-  empty({ kept: ofPlayer(note()), path: '/join#secret' });
   // Another player is here, of whom something is kept too.
   empty({ kept: ofPlayer(note(), { 'chess-coach.player.v1': 'p2', 'chess-coach.threads.v2@p2': '{}' }) });
   // The bare address goes on where it was.
@@ -392,12 +391,25 @@ describe('before anybody is known', () => {
   test('who is signed out sees the way in, and nothing of whoever was here', () => {
     const soon = new Date(Date.now() + 60_000).toISOString();
     const gone = open({ hosted: true, kept: ofPlayer(note(), { 'chess-coach.session.v1': new Date(Date.now() - 60_000).toISOString() }) });
-    expect(gone.app()!.textContent).toContain('Welcome back.');
+    expect(gone.app()!.textContent).toContain('A chess coach you can talk to.');
     expect(gone.document.documentElement.dataset.thread).toBe('blue');
     expectLaid(gone, planAlone({ width: 1440, height: 900 }));
     expect(gone.pieces().length).toBeGreaterThan(20);
-    expect(open({ hosted: true }).app()!.textContent).toContain('Welcome back.');
+    expect(open({ hosted: true }).app()!.textContent).toContain('A chess coach you can talk to.');
     expect(open({ hosted: true, kept: ofPlayer(note(), { 'chess-coach.session.v1': soon }) }).thing('score')).not.toBeNull();
+  });
+
+  test('who waits for a code, or was here before, sees the board and no words that are not for them', () => {
+    const now = Date.now();
+    const who = (state: string, ends: number) => ({ 'chess-coach.who.v1': JSON.stringify({ email: 'alex@example.com', ends, state }) });
+    const pending = { 'chess-coach.code.v1': JSON.stringify({ email: 'alex@example.com', ask: 'a1', sentAt: now, againAt: now, expiresAt: now + 60_000, blockedUntil: null, left: false }) };
+    for (const kept of [pending, who('in', now - 1000), who('out', now + 60_000)]) {
+      const page = open({ hosted: true, kept });
+      expect(page.app()!.querySelector('.hello')!.textContent).toBe('');
+      expect(page.pieces().length).toBeGreaterThan(20);
+    }
+    // Who is in and has not begun yet sees the first visit.
+    expect(open({ hosted: true, kept: who('new', now + 60_000) }).app()!.textContent).toContain('I have never played');
   });
 });
 

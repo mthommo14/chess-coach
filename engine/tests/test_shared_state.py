@@ -99,11 +99,12 @@ def test_the_tables_are_private(shared):
             "SELECT relname FROM pg_class c JOIN pg_namespace n ON n.oid = relnamespace "
             "WHERE nspname = ? AND relkind = 'r' AND NOT relrowsecurity", (postgres.SCHEMA_NAME,),
         ).fetchall()  # fmt: skip
-        tables = con.execute("SELECT count(*) FROM pg_tables WHERE schemaname = ?", (postgres.SCHEMA_NAME,)).fetchone()
+        tables = con.execute("SELECT tablename FROM pg_tables WHERE schemaname = ?", (postgres.SCHEMA_NAME,)).fetchall()
     everyones = set()
     for step in migrations.MIGRATIONS:
         everyones |= set(re.findall(r"CREATE TABLE (?:IF NOT EXISTS )?(\w+)", step.hosted + step.hosted_once))
-    assert open_tables == [] and tables[0] == len(state.STATE_TABLES) + len(everyones) + 1  # and `migrations`
+    assert open_tables == []
+    assert {name for (name,) in tables} == {"migrations", *state.STATE_TABLES, *everyones}
 
 
 def test_a_failed_block_is_undone(shared):

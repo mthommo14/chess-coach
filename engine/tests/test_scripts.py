@@ -15,10 +15,11 @@ import threading
 import time
 from pathlib import Path
 
+import duckdb
 import pytest
 import uvicorn
 
-from chess_coach import config, players, server, state
+from chess_coach import config, mail, players, server, state
 from tests import shell
 
 ROOT = config.ENGINE_ROOT.parent
@@ -226,6 +227,8 @@ class Site:
         folder = '[ "$1 $2 $3" = "run build:web --" ] || exit 1\nout="$4"'
         shell.stand_in(self.first, "npm", f'{folder}\nmkdir -p "$out"\n{page}')
         shell.stand_in(self.first, "python3", f'exec "{Path(sys.executable).as_posix()}" "$@"')
+        # `uv run --frozen python`, with this checkout's packages and code
+        shell.stand_in(self.first, "uv", f'shift 3\nexec "{Path(sys.executable).as_posix()}" "$@"')
 
     def git(self, *words: str) -> str:
         env = shell.environment(
@@ -340,9 +343,26 @@ def test_only_what_is_named_is_laid_out_and_nothing_is_sent(site):
         "app.py", "trim.py", "pyproject.toml", "uv.lock", "vercel.json", ".vercelignore",
         "engine/src/chess_coach/server.py", "third_party/lichess-puzzler-tagger/tagger.py", "ai-games/one.json",
         "stockfish/stockfish-19-lite-single.js", "stockfish/stockfish-19-lite-single.wasm", "stockfish/Copying.txt",
-        "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "commissioner-OFL.txt",
+        "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "commissioner-OFL.txt", "empty.duckdb",
     }  # fmt: skip
     assert (staged / "app.py").read_text() == "hosting/app.py"
+    with duckdb.connect(str(staged / "empty.duckdb"), read_only=True) as con:
+        assert con.execute("SELECT count(*) FROM games").fetchone() == (0,)
+        assert con.execute("SELECT count(*) FROM puzzles").fetchone() == (0,)
+
+
+def test_who_may_sign_up_and_who_the_email_is_from_are_sent_also_when_nobody_said(site):
+    """Vercel keeps what was sent before, so a site that was open would stay open."""
+    assert site.deploy("--settings-only").returncode == 0
+    assert site.setting("CHESS_COACH_SIGN_UP") == "owner"
+    assert site.setting("CHESS_COACH_MAIL_FROM") == mail.SENDER
+    env = site.tree / ".env"
+    env.write_text(f'{env.read_text()}CHESS_COACH_SIGN_UP=open\nCHESS_COACH_MAIL_FROM="Chess <code@chess.example>"\n')
+    assert site.deploy("--settings-only").returncode == 0
+    assert site.setting("CHESS_COACH_SIGN_UP") == "open"
+    assert site.setting("CHESS_COACH_MAIL_FROM") == "Chess <code@chess.example>"
+    done = site.deploy("--settings-only", CHESS_COACH_SIGN_UP="everyone")
+    assert done.returncode != 0 and "owner or open" in done.stderr
 
 
 # ---------- the verify skill's server ----------

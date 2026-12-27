@@ -55,7 +55,7 @@ LOOK = 3.0  # seconds between two questions whether there is something to do
 SIGN = 30.0  # and between two signs of life
 HOLD = 10.0  # and between two times that a job is held for another minute
 NIGHT = 600.0  # and between two looks for whom it is night
-TIDY = 3600.0
+TIDY = 3600.0  # and between two times that what is left of people who are gone is cleared away
 LONGEST = 2 * 3600.0  # that one part may take. Sixteen games take twenty minutes
 TELL = 2.0  # seconds between two reports of how far it is
 NEW_GAMES = 3  # that a refresh analyses by itself
@@ -186,7 +186,7 @@ class Worker:
         if self._is_time("night", NIGHT) and (count := work_queue.nightly()):
             log.info("%d players get their new games tonight", count)
         if self._is_time("tidy", TIDY):
-            work_queue.tidy()
+            _tidy()
         if job := work_queue.claim(self.name):
             log.info("%s of %s, part %d, try %d", job["kind"], job["player_id"], job["part"], job["attempts"])
             if job["kind"] == "remove":
@@ -268,14 +268,26 @@ def _start(job: dict) -> subprocess.Popen:
     return process
 
 
+def _tidy() -> None:
+    """Between two jobs, so that nothing is taken from under one."""
+    work_queue.tidy()
+    try:
+        accounts_store.finish()
+    except (OSError, supabase.StorageError, httpx.HTTPError) as err:
+        log.warning("what is left of people who are gone is not cleared away yet: %s", type(err).__name__)
+
+
 def _remove(job: dict) -> None:
-    """Delete what is here of a player, and once more what is on their shelf: a part that was going on when they were
-    taken away may have put something there since."""
+    """Delete what is here of a player, and once more what the site has deleted: a part that was going on when they were
+    taken away may have put something in the bucket since, or made their tables again. The tables of somebody who has
+    only unlinked a name are what they keep."""
     path = folder_of(job["player_id"])
     try:
         if path.exists():
             shutil.rmtree(path)
         published.remove(job["player_id"])
+        if accounts_store.player(job["player_id"]) is None:
+            accounts_store.delete_state(job["player_id"])
     except (OSError, supabase.StorageError, httpx.HTTPError) as err:
         log.warning("%s is not taken away yet: %s", job["player_id"], type(err).__name__)
         with contextlib.suppress(work_queue.LostError):

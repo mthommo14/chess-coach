@@ -30,7 +30,7 @@ TRIES = 3
 AGAIN_AFTER = (60.0, 300.0)  # seconds, after the first failure and after any other
 REST = 600.0  # seconds after a refresh in which there is no other
 ASLEEP = 120.0  # seconds without a sign of life from any worker
-MOST_NEW = 60  # people who wait for their first game
+MOST_NEW = 60  # people who wait for their first game, which is about what one computer does in an evening
 MOST_GAMES = 10  # that one player can have waiting
 SOON_GAMES = 5  # of one player in a day that go before other people's further parts. Any more go last
 DAY = 86_400.0
@@ -50,7 +50,7 @@ class QueueFullError(JobError):
     """Too many people wait for their first game. `retry_at` is when to try again, in seconds since 1970."""
 
     def __init__(self, retry_at: float):
-        super().__init__("Many new people are waiting for their first game just now. Come back tomorrow.")
+        super().__init__("Many people are waiting for their first game just now. Come back tomorrow.")
         self.retry_at = retry_at
 
 

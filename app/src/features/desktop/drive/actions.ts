@@ -4,6 +4,7 @@ import { Chess } from 'chess.js';
 
 import { api } from '@/api/client';
 import { serverNow } from '@/api/server';
+import { isHosted } from '@/api/site';
 import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, Heard, Lesson, LessonLine, LineMove, Move, Picture, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
 import { submitDrill } from '@/features/puzzle/attemptQueue';
 import { samePlace } from '@/features/puzzle/session';
@@ -285,6 +286,8 @@ export function teach(source: LessonSource, title: string, how: WalkHow, about: 
 // ---------- the library ----------
 
 export const visit = (view: LibraryView, at: string | null = null) => update((space) => threads.openLibrary(space, view, at));
+/** To where the player says what they are called on Chess.com or Lichess. */
+export const toAccount = () => visit('you', isHosted() ? 'account' : 'change');
 export const leaveLibrary = () => update(threads.closeLibrary);
 export const lookAt = (boards: readonly Board[], active?: string) => update((space) => threads.lookAt(space, boards, active));
 export const lookAway = () => update(threads.lookAway);

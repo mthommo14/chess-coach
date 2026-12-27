@@ -12,6 +12,8 @@ export interface Resource<T> {
   readonly error: string | null;
   /** The thing asked for does not exist, so trying again cannot help. */
   readonly missing: boolean;
+  /** The server does not do this now, and `error` says until when. */
+  readonly later?: boolean;
   readonly loading: boolean;
   /** From the last visit, and nothing has happened here since that changes it. A fresh copy is on its way. */
   readonly kept?: boolean;
@@ -58,7 +60,7 @@ function fetchEntry(key: string, entry: Entry, ahead = false) {
       // Whoever comes next asks again, unless there is nothing to ask for.
       entry.stale = !missing;
       if (ahead && entry.listeners.size === 0) return;
-      publish(entry, { ...entry.value, error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.', missing, loading: false, kept: undefined });
+      publish(entry, { ...entry.value, error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.', missing, later: (error instanceof ApiError && error.retryAt !== null) || undefined, loading: false, kept: undefined });
     },
   );
 }

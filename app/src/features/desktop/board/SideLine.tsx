@@ -1,5 +1,7 @@
 // One side of the game on the board: its colour and name, its clock, what it has taken and by how much it is ahead. It
 // stands on the scoresheet, and over and under the board where that is put away.
+import type { CSSProperties } from 'react';
+
 import type { Color } from '@/api/types';
 
 import { useAppearance } from '../appearance';
@@ -35,9 +37,10 @@ function Taken({ side, start, now }: { readonly side: Color; readonly start: str
   const taken = takenBy(side, start, now);
   const ahead = aheadBy(side, now);
   const words = takenWords(taken, ahead);
+  const kinds = new Set(taken).size;
   return (
     <>
-      <span className="taken" aria-hidden>
+      <span className="taken" style={{ '--kinds': kinds, '--more': Math.max(1, taken.length - kinds) } as CSSProperties} aria-hidden>
         {taken.map((code, index) => (
           <img key={`${index}${code}`} className={index > 0 && taken[index - 1] !== code ? 'next-kind' : undefined} src={pieceUrl(pieces, code)} alt="" draggable={false} />
         ))}

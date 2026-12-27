@@ -12,7 +12,7 @@ It is a working prototype.
 
 Stockfish decides every chess fact, and Claude picks and explains.
 Everything runs on your own computer.
-If you want it from anywhere, you can also put a private copy online, for you and the people you invite.
+If you want it from anywhere, you can also put a copy online, for you alone or for anyone with an email address.
 
 ## What is where
 
@@ -175,8 +175,9 @@ Shake the phone to open Expo Go's menu if you need to reload by hand.
 ## Put a private copy online
 
 This is optional, and nothing above needs it.
-It is a second copy of ChessBrain on [Vercel](https://vercel.com), for you, signing in with a code sent by email, and anyone you give an invite link.
-[Supabase](https://supabase.com) stores the data and makes the code, and Resend sends it.
+It is a second copy of ChessBrain on [Vercel](https://vercel.com), where you sign in with a code sent by email.
+It is for you alone until you [open it to others](#open-it-to-others), who each get an account and see only what is theirs.
+[Supabase](https://supabase.com) stores the data, and Resend sends the code.
 Nothing needs setting in Supabase's dashboard.
 Your own computer still fetches and analyses the games, and publishes the result.
 
@@ -203,7 +204,7 @@ On Windows, run these commands in Git Bash.
    SUPABASE_DB_PASSWORD=<the database password>
    OPENROUTER_API_KEY=<your key>
    RESEND_API_KEY=<a key that may only send>
-   ALLOWED_EMAIL=<the one address that may sign in, the same as your Resend account's>
+   ALLOWED_EMAIL=<your address, the same as your Resend account's>
    CHESS_COACH_VERCEL_SCOPE=<your Vercel team>
    CHESS_COACH_VERCEL_REGION=<the Vercel region nearest to the Supabase project, such as syd1>
    ```
@@ -235,23 +236,38 @@ The site notices within a minute, with no new deployment.
 It refuses while something is not committed or the last commit is not on `origin`, because the site's notice links to the commit it was made from; a preview and `--dry-run` only say so.
 To go back to the deployment before it, run `vercel rollback <its address> --scope <your Vercel team>`.
 
-To let someone else in, make them a link:
-
-```bash
-cd engine && CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach invite make https://<your site>
-```
-
-It is printed once and works for 30 days, for one person: the email address it is first opened with has to be given again in another browser.
-Nobody checks that address, so send the link to that person alone.
-Each browser stays signed in for 30 days, sees everything on the site, can add to it and can spend from the coach's daily limit.
-`invite list` shows the links, and `invite end <id>` ends one and signs out everyone who came in with it.
-
-The site can also hold the games of a second player, and "Who plays here" on the page "You" switches between the two.
+The site can also hold the games of a second player of yours, and "Who plays here" on the page "You" switches between the two.
 See [engine/README.md](engine/README.md#more-than-one-player); then run `publish`, and deploy once with `--settings`.
 Do the same after taking a player off the list: `--settings` sends the list as it is now, also when it is empty, and until then the site goes on showing them.
 
 `./scripts/deploy.sh --dry-run` builds the site on your computer and sends nothing.
 `./scripts/deploy.sh --stage <a new folder>` only lays out there the files that would be sent, without the web app, and builds and sends nothing.
+
+### Open it to others
+
+Until you say otherwise, only you can sign in, and anyone else is told that the site is not open.
+
+1. Have Resend send from a domain of your own, or it only reaches you: add the domain at [resend.com/domains](https://resend.com/domains) and set the DNS records it shows.
+2. Add these to `.env`, and deploy with `--settings`:
+
+   ```
+   CHESS_COACH_SIGN_UP=open
+   CHESS_COACH_MAIL_FROM="ChessBrain <code@<your domain>>"
+   ```
+
+Anyone with an email address can then make an account, with a player of their own.
+Set `CHESS_COACH_SIGN_UP=owner` again to close it: everyone but you is out from the moment that version is live, and everything of theirs is kept.
+
+These commands show who is there and what they use, and stop an account, let it back in, delete it or sign it out:
+
+```bash
+cd engine
+CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach accounts list
+CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach accounts stop alex@example.com
+```
+
+[engine/README.md](engine/README.md) has them all.
+The limits on how much one person and everyone together can use are there too, under "The hosted copy".
 
 ## Refresh the data after more games
 
@@ -350,12 +366,15 @@ It answers what came through the dev server only when that was asked for at `loc
 `start.ps1` gives it the names of Expo's tunnels, `.exp.direct`.
 The coach runs on your own Claude Code login, for local testing by you only.
 
-The private copy online refuses every request until the browser has signed in, with a code sent to its owner or an invite link, except the sign-in itself and `/api/health`, which then says that the site is up, and nothing of a player or the data.
+The private copy online refuses every request until the browser has signed in, with a code sent by email, except the sign-in itself and `/api/health`, which then says that the site is up, and nothing of a player or the data.
+Who has the code from the email has the account, so an account is as safe as its mailbox.
 The session is a cookie that scripts cannot read.
 The database tables and the published files are closed to Supabase's public addresses, and no key reaches the browser.
 Vercel's standard protection puts a second lock, a Vercel login, in front of previews, but it leaves the live site's main address open, so there the sign-in is the only one.
-It is made for a few people who trust each other: everyone in it sees and changes the same data.
-Other users would need accounts, and a Console API key if the coach is Claude.
+Everyone who signs in has an account of their own, and a request can only be about a player of that account.
+Your own players belong to the account with the address in `ALLOWED_EMAIL`, and to no other.
+For somebody else's player the answer is the same as for one who does not exist.
+The coach there runs on OpenRouter, because your Claude login is for you alone.
 
 ## Checks
 

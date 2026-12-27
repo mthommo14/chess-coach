@@ -2,10 +2,9 @@
 // play, which games count and what they are called.
 import { startTransition, useOptimistic, useState, type FormEvent } from 'react';
 
-import { useSite } from '@/api/site';
+import { canFetch, useSite } from '@/api/site';
 import type { PlayerDetails } from '@/api/types';
 import { changePlayer } from '@/features/players/change';
-import { leave } from '@/features/signin/signOut';
 
 import { messageOf } from '../../drive/walks';
 import { refreshGames } from '../../games';
@@ -14,7 +13,7 @@ import { isGoing, useJobs } from '../../jobs';
 import { showToast } from '../../toast';
 import { Btn, Field, pickByKey, Segment } from '../../ui';
 import { Section, Setting } from '../Page';
-import { Account } from './Account';
+import { AskAccount } from './Account';
 import { accountWords, fetchingWords, levelChoices, pickedLevel, speedChoices } from './words';
 
 /** One change at a time. What goes wrong is said, and nothing has changed then. */
@@ -31,39 +30,29 @@ function useChange() {
 
 export function Known({ player }: { readonly player: PlayerDetails }) {
   const { hosted } = useSite();
-  // The hosted copy keeps a level, and everything else is where the games are.
-  if (hosted) {
-    return (
-      <>
-        <Level player={player} />
-        <Section title="Your account">
-          <Setting title={player.site ? accountWords(player) : 'You are signed in'}><Btn look="quiet" onClick={() => leave()}>Sign out</Btn></Setting>
-        </Section>
-      </>
-    );
-  }
+  // Of a player from its settings the hosted copy keeps a level, and everything else is where their games are.
+  if (!canFetch(hosted, player)) return <Level player={player} />;
   return (
     <>
-      {player.site ? <Games player={player} /> : (
-        <Section title="Your account" about="I read your public games, and we go through the moments that decided them. No password needed.">
-          <Account />
-        </Section>
-      )}
+      {/* On the hosted copy the account has a part of the page to itself. */}
+      {player.site ? <Games player={player} hosted={hosted} /> : hosted ? null : <AskAccount player={player} />}
       <Level player={player} />
       <Name key={player.name} player={player} />
     </>
   );
 }
 
-function Games({ player }: { readonly player: PlayerDetails }) {
+function Games({ player, hosted }: { readonly player: PlayerDetails; readonly hosted: boolean }) {
   const { busy, change } = useChange();
   const job = useJobs().find(({ kind }) => kind !== 'game') ?? null;
   const going = job !== null && isGoing(job);
   return (
     <Section title="Your games" about="Your rating, your progress and what to work on come from the games that count. The others are here all the same.">
-      <Setting title={accountWords(player)} about={fetchingWords(job, player.fetched_at)}>
-        <Btn look="quiet" icon="refresh-cw" busy={going} onClick={() => void refreshGames()}>Look for new games</Btn>
-      </Setting>
+      {hosted ? null : (
+        <Setting title={accountWords(player)} about={fetchingWords(job, player.fetched_at)}>
+          <Btn look="quiet" icon="refresh-cw" busy={going} onClick={() => void refreshGames()}>Look for new games</Btn>
+        </Setting>
+      )}
       <Setting title="The games that count">
         <Segment label="The games that count" value={player.time_class} options={speedChoices(player.site)} disabled={busy} onChange={(kind) => void change({ time_class: kind })} />
       </Setting>

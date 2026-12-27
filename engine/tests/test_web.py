@@ -58,6 +58,7 @@ def test_the_hosted_copy_has_them_too(built, tmp_path, monkeypatch):
     assert {file.name for file in site.iterdir()} == {
         "app.py", "trim.py", "pyproject.toml", "uv.lock", "vercel.json", ".vercelignore", "engine", "stockfish",
         "third_party", "ai-games", "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "commissioner-OFL.txt",
+        "empty.duckdb",
     }  # fmt: skip
     assert [file.name for file in (site / "engine" / "src").iterdir()] == ["chess_coach"]
     assert not list(site.rglob("__pycache__"))

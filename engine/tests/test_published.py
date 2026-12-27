@@ -200,8 +200,9 @@ def test_each_players_coaching_settings_are_published(friend, supabase, tmp_path
         assert config.coaching() == config.Coaching()  # nothing was fetched yet
         published.ensure()
         assert config.coaching() == mine and mine.start and "benchmark" in queries.kpi_summary()
-    assert [p["time_zone"] for p in players.listed()] == ["Australia/Perth", "Europe/London"]
-    with config.playing_as(players.find("friend")):
+        assert config.time_zone().key == "Australia/Perth"
+    with config.playing_as(players.more()[0]):
+        assert config.time_zone().key == "Europe/London"
         published.ensure()
         assert config.coaching().start is None and config.coaching().focus is None
         assert "benchmark" not in queries.kpi_summary()
