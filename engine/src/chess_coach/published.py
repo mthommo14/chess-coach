@@ -357,8 +357,8 @@ def _shelf(name: str) -> _Shelf:
 
 def ensure() -> None:
     """Have the published data of the chosen player here, and what all players share."""
-    _shelf(SHARED).ensure()
     chosen, own = config.player(), _shelf(_own_shelf())
+    _shelf(SHARED).ensure()
     if chosen is None or not chosen.added_here:
         own.ensure()
         return
