@@ -70,6 +70,19 @@ def test_a_board_is_a_legal_position_with_the_answer_in_it(step_id, board):
         assert [m for m, then in after if then.is_checkmate()] == [move]
 
 
+@pytest.mark.parametrize("board", [b for step_id, b in BOARDS if step_id == "free-or-guarded"])
+def test_of_two_pieces_to_take_one_is_free_and_the_words_say_who_guards_the_other(board):
+    """A rook on d8 was said to guard a bishop on e7, and it was the bishop that guarded the rook."""
+    b = chess.Board(board["fen"])
+    to_take = {m.to_square: chess.piece_name(b.piece_type_at(m.to_square)) for m in b.legal_moves if b.is_capture(m)}
+    b.push_san(board["move"])  # the words are said after it
+    guards = {
+        name: {chess.piece_name(b.piece_type_at(s)) for s in b.attackers(b.turn, to)} for to, name in to_take.items()
+    }
+    free, guard, other = re.fullmatch(r"Nothing guarded the (\w+)\. A (\w+) guards the (\w+)\.", board["says"]).groups()
+    assert guards == {free: set(), other: {guard}} and to_take[b.peek().to_square] == free
+
+
 @pytest.mark.parametrize(("step_id", "game"), GAMES)
 def test_a_game_can_be_played_from_its_position(step_id, game):
     assert chess.Board(game["fen"]).is_valid() and game["level"] in {None, *play.LEVELS}
