@@ -190,7 +190,7 @@ What is different there:
 - The first request after a quiet time is slower, because the site has to start and fetch your data.
 
 You need a Supabase project, a Vercel account with its command line tool signed in, an OpenRouter key and a free [Resend](https://resend.com) account.
-Make the Resend account with the address you will sign in with: without a domain of your own, it only sends to that one.
+Make the Resend account with the address you will sign in with: until you have it send from a domain of your own, it only sends to that one.
 Use a Supabase project that holds nothing else.
 
 On Windows, run these commands in Git Bash.
@@ -247,12 +247,14 @@ Do the same after taking a player off the list: `--settings` sends the list as i
 
 Until you say otherwise, only you can sign in, and anyone else is told that the site is not open.
 
-1. Have Resend send from a domain of your own, or it only reaches you: add the domain at [resend.com/domains](https://resend.com/domains) and set the DNS records it shows.
+1. Have Resend send from a domain of your own, or it only reaches you.
+   A subdomain of one that you already have is enough, such as `chess.example.com`: the mail of `example.com` itself is not touched, and the site can stay at its `vercel.app` address.
+   Add it at [resend.com/domains](https://resend.com/domains) and set the DNS records it shows, or let Resend set them when the DNS is at Cloudflare.
 2. Add these to `.env`, and deploy with `--settings`:
 
    ```
    CHESS_COACH_SIGN_UP=open
-   CHESS_COACH_MAIL_FROM="ChessBrain <code@<your domain>>"
+   CHESS_COACH_MAIL_FROM="ChessBrain <code@<that domain>>"
    CHESS_COACH_MAIL_REPLY_TO=<an address that you read>
    ```
 
