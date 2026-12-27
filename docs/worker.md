@@ -51,7 +51,7 @@ It takes one job at a time, so at most one set of Stockfish processes runs, howe
   When the computer is switched off in the middle, the next worker takes the same part again.
 - A part that fails is tried three times, a minute and then five minutes apart.
 - It works only for players of accounts, and not for one whose account was stopped or is being deleted.
-- What nobody waits for runs at a lower priority than your own programs, so it is slow while the computer is busy.
+- While it works it takes all but one of the processor's cores, as a refresh of your own games does.
 
 ## Its folder
 

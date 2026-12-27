@@ -60,8 +60,6 @@ LONGEST = 2 * 3600.0  # that one part may take. Sixteen games take twenty minute
 TELL = 2.0  # seconds between two reports of how far it is
 NEW_GAMES = 3  # that a refresh analyses by itself
 LOG_BYTES = 1_000_000
-# For what nobody waits for: it gets what the owner's own programs leave over.
-QUIET = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
 STOPPED = "The computer that looks at games stopped with an error."
 TOO_LONG = "It took too long."
@@ -264,9 +262,8 @@ def _start(job: dict) -> subprocess.Popen:
     path = folder_of(job["player_id"]) / "work.log"
     path.parent.mkdir(parents=True, exist_ok=True)
     fresh = not path.exists() or path.stat().st_size > LOG_BYTES
-    if sys.platform == "win32":  # with all it starts
-        quiet = 0 if job["priority"] <= work_queue.GAME else QUIET
-        apart = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW | quiet}
+    if sys.platform == "win32":  # at the usual priority: below it a Stockfish may get no turn to start
+        apart = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
     else:
         apart = {"start_new_session": True}
     python, told = _python()

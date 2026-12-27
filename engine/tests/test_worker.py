@@ -384,7 +384,6 @@ def processes(folder, tmp_path, monkeypatch, supabase):
     monkeypatch.setenv("CHESS_COACH_TEST_CHILD", json.dumps(told))
     monkeypatch.setattr(worker, "PROGRAM", "tests.worker_child")
     monkeypatch.setattr(worker, "LOOK", 0.1)
-    monkeypatch.setattr(worker, "QUIET", 0)  # or it takes a minute whenever the computer is busy
     return noted
 
 
