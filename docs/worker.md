@@ -67,11 +67,13 @@ The opening book is there too, and is fetched when it is first needed.
 The folder may be deleted while the worker is stopped.
 It fetches a player's tables and rating back from the bucket when it next has a job of theirs, and the games from the site they play on.
 What is lost is what Stockfish had found in a part that was not finished.
+Of a player with more than 5,000 games since their day only the newest 5,000 are fetched again, so older ones that had gathered since leave the site.
 
 The empty file `whole` beside the games as the site sent them, in `raw/<name>/games/`, says that the last fetch came to its end and that the table of games was made from it.
 It is taken away before every fetch.
 While it is missing, a `first` or a `refresh` fetches the games again before it makes the table anew.
 So a fetch that was cut short, also one into an empty folder, takes no game off the site.
+Only a whole one into an empty folder can, and only those beyond the newest 5,000.
 
 The file `shelf.version` beside a player's tables says which of the published versions they go back to.
 Before each job the worker compares it with the version that is out (`shelves`).
