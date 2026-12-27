@@ -339,12 +339,12 @@ def test_the_first_games_are_there_after_the_first_part(client, sites, quick_eng
 
 @pytest.mark.parametrize("step", ["analysis", "puzzles"])
 def test_a_first_job_outlasts_a_minute_without_stockfish(client, sites, quick_engine, no_puzzles, monkeypatch, step):
-    from chess_coach import puzzles
+    from chess_coach import one_game, puzzles
 
     monkeypatch.setattr(newcomer, "PARTS", (2, 3))
     waited = []
     monkeypatch.setattr(newcomer.time, "sleep", waited.append)
-    where, name = (analyse, "analyse") if step == "analysis" else (puzzles, "run")
+    where, name = (one_game, "look") if step == "analysis" else (puzzles, "run")
     works, failures = getattr(where, name), [1]
 
     def busy(*args, **kwargs):
@@ -381,7 +381,7 @@ def test_an_account_without_games_is_told_so(client, sites, no_puzzles):
     friend = add(client, site="lichess", username="example_friend")
     run_first(friend)
     done = client.get(f"/api/jobs/{friend['job']['id']}", headers=as_(friend)).json()
-    assert done["status"] == "done" and "no games on this account yet" in done["step"]
+    assert done["status"] == "done" and "no games in that time" in done["step"]
 
 
 def test_a_first_job_that_cannot_reach_the_site_says_which(client, sites):

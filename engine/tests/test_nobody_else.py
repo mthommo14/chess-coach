@@ -12,7 +12,7 @@ import httpx
 import pytest
 from fastapi.openapi.utils import get_openapi
 
-from chess_coach import accounts_store, config, jobs, players, published, state
+from chess_coach import accounts_store, config, players, published, state
 from chess_coach.coach import openrouter
 from tests import saved, world
 from tests.hosted import OWNER, Browser, give_games, give_work, tables
@@ -23,7 +23,7 @@ LAST = [("DELETE", "/api/player/account"), ("POST", "/api/sign-out"), ("DELETE",
 # Everyone's, and changed by anybody who comes: who is signed in, what is counted, and the queue of work.
 COMMON = {
     "accounts", "account_players", "account_sessions", "account_links", "sign_in_codes", "sign_in_tries",
-    "model_spend", "model_spend_by", "engine_use", "work", "workers",
+    "model_spend", "model_spend_by", "engine_use", "work", "shelves", "workers",
 }  # fmt: skip
 
 
@@ -47,10 +47,9 @@ def model(monkeypatch):
 
 
 @pytest.fixture
-def two(friend, site, resend, sites, model, monkeypatch):
+def two(friend, site, resend, sites, model):
     """Alex and Sam with everything a player can have, and the owner with two players. Returns Alex's browser, and by
     name each one's player and the ids of what is theirs."""
-    monkeypatch.setattr(jobs, "start", lambda kind, args: state.add_job(kind, args)[0])
     sites.chess_com = {"example_alex": [], "example_sam": [], "example_other": []}
     ids, browsers, who = {}, {}, {"owner": None, "friend": friend}
     for name in ("alex", "sam"):
@@ -167,7 +166,9 @@ def _everything(but: str = "") -> dict:
         assert found, name
         out[name] = {table: rows for table, rows in found.items() if name != "chess_coach" or table not in COMMON}
     common = tables("chess_coach")
-    out["sam"] = {table: [row for row in common[table] if but in row] for table in ("account_players", "work")}
+    out["sam"] = {
+        table: [row for row in common[table] if but in row] for table in ("account_players", "work", "shelves")
+    }
     with state.common() as con:
         sams = accounts_store.account_of(but) or "nobody"
         sql = "SELECT day, account_id, seconds FROM engine_use WHERE account_id IN ('', ?) ORDER BY 1, 2"

@@ -850,9 +850,7 @@ def job_status(args: dict) -> dict:
         running = [args["job_id"]] if args.get("job_id") else [j["id"] for j in jobs.active()][:1]
         if args.get("wait") and running and jobs.get(running[0])["kind"] == "game":
             _wait_for_news(running[0])
-        found = (
-            [jobs.get(args["job_id"])] if args.get("job_id") else [jobs.get(j["id"]) for j in state.list_jobs(limit=3)]
-        )
+        found = [jobs.get(args["job_id"])] if args.get("job_id") else jobs.latest(3)
     except jobs.JobError as err:
         raise ToolError(str(err)) from err
     return {"jobs": [_job_text(j) for j in found], "summary": found[0]["step"] if found else "Nothing is running"}

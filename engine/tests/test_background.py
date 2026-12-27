@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 
 import pytest
 
@@ -24,6 +25,11 @@ def test_a_pipeline_step_says_so_when_another_is_running(data_dir, capsys):
     with lock.pipeline(), pytest.raises(SystemExit) as stopped:
         cli.main(["build-db"])
     assert "already being refreshed" in str(stopped.value)
+
+
+def _doing(job: dict) -> jobs.Doing:
+    tell = partial(jobs._tell_here, job["id"])
+    return jobs.Doing(tell, tell)
 
 
 @pytest.fixture
@@ -74,7 +80,7 @@ def test_many_askers_at_once_get_one_job(data_dir, monkeypatch):
 
 def test_a_job_records_what_it_did(data_dir, monkeypatch):
     job, _ = state.add_job("refresh", {"days": 3})
-    monkeypatch.setattr(jobs, "_refresh", lambda job_id, args: {"new_games": args["days"]})
+    monkeypatch.setattr(jobs, "_refresh", lambda doing, args: {"new_games": args["days"]})
     jobs.run(job["id"])
     done = jobs.get(job["id"])
     assert done["status"] == "done" and done["result"] == {"new_games": 3}
@@ -83,10 +89,10 @@ def test_a_job_records_what_it_did(data_dir, monkeypatch):
 def test_a_failed_job_says_why_in_plain_words(data_dir, monkeypatch):
     job, _ = state.add_job("game", {"game_id": "5"})
 
-    def fail(job_id, args):
+    def fail(doing, args):
         raise jobs.JobError("That game is a variant.")
 
-    monkeypatch.setattr(jobs, "_game", fail)
+    monkeypatch.setattr(jobs, "look_at", fail)
     with pytest.raises(jobs.JobError):
         jobs.run(job["id"])
     assert jobs.get(job["id"])["error"] == "That game is a variant."
@@ -163,7 +169,7 @@ def test_a_job_fetches_the_opening_book_and_does_without_it_when_it_cannot(data_
     for step in (events, classify, cluster, puzzles):
         monkeypatch.setattr(step, "run", lambda name=step.__name__, **_: ran.append(name))
     job, _ = state.add_job("refresh", {"days": 7})
-    jobs._after_analysis(job["id"])
+    jobs._after_analysis(_doing(job))
     assert len(ran) == 4
 
 
@@ -193,6 +199,6 @@ def test_checking_puzzles_counts_as_it_goes(data_dir, monkeypatch):
         monkeypatch.setattr(f"chess_coach.{module}.{'refresh' if module == 'openings' else 'run'}", lambda: None)
     monkeypatch.setattr(puzzles, "run", lambda workers, on_progress: on_progress(3, 9))
     job, _ = state.add_job("refresh", {"days": 7})
-    jobs._after_analysis(job["id"])
+    jobs._after_analysis(_doing(job))
     now = state.get_job(job["id"])
     assert (now["step"], now["done"], now["total"]) == ("Checking new puzzles from your games", 3, 9)

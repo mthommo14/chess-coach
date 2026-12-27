@@ -2,10 +2,11 @@
 
 import re
 import shutil
+import time
 
 from fastapi.testclient import TestClient
 
-from chess_coach import accounts_store, config, players, published, signin, state
+from chess_coach import accounts_store, config, players, published, signin, state, work_queue, worker
 from tests import saved, world
 
 SITE = "https://chess.example"
@@ -59,14 +60,33 @@ def later(seconds: float) -> None:
         con.execute("UPDATE sign_in_codes SET created_at = created_at - ?, expires_at = expires_at - ?", (seconds,) * 2)
 
 
-def give_games(player: config.Player, word: str) -> None:
-    """Put games in the bucket for this player, whose opponents all have this word in their names, as the computer
-    that analyses them does. This copy of the program has none of them yet."""
+def give_games(player: config.Player, word: str, too_late: bool = False) -> None:
+    """Put games in the bucket for this player, whose opponents all have this word in their names, as the worker does.
+    This copy of the program has none of them yet. With `too_late` the job was ended meanwhile, so the worker could not
+    say that they are there."""
     with config.playing_as(player):
         world.build(player.data, opponent=f"{word}_", outcome="L")
-        published._publish(player.id)
+        version = published.publish_player()
+    if not too_late:
+        with state.common() as con:
+            con.execute("DELETE FROM shelves WHERE player_id = ?", (player.id,))
+            con.execute("INSERT INTO shelves VALUES (?, ?, ?)", (player.id, version, time.time()))
     shutil.rmtree(player.data)
     published.forget()
+
+
+def jobs_of(player: config.Player) -> list[tuple[str, dict]]:
+    """What waits in the queue for this player, the oldest first."""
+    return [(job["kind"], job["args"]) for job in reversed(work_queue.active(player.id))]
+
+
+def the_worker_clears() -> None:
+    """The worker takes away whoever is to be taken away, which it does before anything else."""
+    with state.common() as con:
+        con.execute("UPDATE work SET not_before = 0 WHERE kind = 'remove'")
+        waiting = con.execute("SELECT count(*) FROM work WHERE kind = 'remove'").fetchone()[0]
+    for _ in range(waiting):
+        worker._remove(work_queue.claim("worker"))
 
 
 def give_work(player: config.Player, word: str) -> dict:

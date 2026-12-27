@@ -63,10 +63,10 @@ def details() -> dict:
     }  # fmt: skip
 
 
-def _with_first_games(player: config.Player) -> dict:
-    with config.playing_as(player):
+def _fetch_the_first() -> None:
+    """On the hosted copy that is in the queue already, since the moment the account was linked (`accounts_store`)."""
+    if not config.hosted():
         jobs.start("first", {})
-        return details()
 
 
 def router() -> APIRouter:
@@ -105,9 +105,9 @@ def router() -> APIRouter:
         if who is None and "level" not in body.model_fields_set:
             raise players.PlayerError("Without an account, say how well they play, or null when they have not said.")
         made = players.add(who, body.name, body.level, body.time_zone, body.since)
-        if made.username:
-            return _with_first_games(made)
         with config.playing_as(made):
+            if made.username:
+                _fetch_the_first()
             return details()
 
     @r.get("/players/removed")
@@ -143,9 +143,9 @@ def router() -> APIRouter:
             if "level" in given:
                 level.say(given["level"])
             if added:
-                jobs.start("first", {})
-            elif "since" in given:
-                jobs.start("refresh", {})
+                _fetch_the_first()
+            elif "since" in given and not config.hosted():
+                jobs.bring_older()
             return details()
 
     if config.hosted():

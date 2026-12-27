@@ -115,6 +115,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `traces [n] [--last N]` | Lists the coach's last 20 turns, or `--last N` of them, and with the number of one tells step by step how its answer came to be (`coach/trace.py`). |
 | `ai-game [--white MODEL] [--black MODEL] [--effort medium] [--day YYYY-MM-DD]` | Lets two Claude models play each other and keeps the game in `ai-games/` in the repository (see "Games between AIs"). |
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
+| `worker [--stop]` | Fetches and analyses the games of everyone with an account on the hosted copy, until it is stopped (see [docs/worker.md](../docs/worker.md)). Its data directory is `engine/data-site/`. |
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
 | `accounts list` | Who has an account on the hosted copy, with their player, the size of what they saved, and what the coach cost and how long Stockfish searched for them in 30 days (see "The hosted copy"). |
 | `accounts browsers <address>`, `accounts sign-out <address> [<id>]` | Lists where an account is signed in, or signs it out everywhere or in one browser, such as when a phone is lost. Your own account too. |
@@ -564,7 +565,8 @@ Fetching games and analysing them take minutes, so both run as jobs in a process
 The app, the coach and the MCP server start the same jobs and read the same rows in `state.sqlite`; asking twice for the same thing returns the job that is already running.
 Only one job at a time changes one player's data.
 A single game holds the lock only while it is put among the others, so it can be looked at while a hundred older ones are.
-Somebody waits for it, so it runs at the usual priority, and the jobs that take minutes run below it.
+Somebody waits for it, so it runs at the usual priority, and so do the first games of a new player.
+A refresh runs below it.
 Jobs of different players run side by side, so a review of one game does not wait for the first look at all the games of a new player.
 `job_status` with `wait` holds for up to 45 seconds until there is news, so the coach can answer about a new game in the same turn.
 
@@ -774,7 +776,9 @@ What anyone changes in the app about themselves is in `player.json` in their dat
 ### A new player's first games
 
 Adding an account starts the job `first` (`newcomer.py`).
-It fetches the newest games and analyses the newest 4 in full, then 36 more in parts of 10, 10 and 16, and after each part the mistakes and puzzles are there.
+It fetches their games from the day they chose (`since`), the newest 5,000 at the most, and analyses the newest one in full, then 39 more in parts of 3, 10, 10 and 16.
+After each part the mistakes and puzzles are there.
+For an account on the hosted copy the worker does the same parts (see "The hosted copy").
 Nothing is done twice when it is stopped and started again.
 The player's `time_class` becomes the kind they played most in their newest 100 games.
 
@@ -826,7 +830,7 @@ It is the same API with these switched on, and the local copy uses none of it.
 
 | Variable | What it does |
 |---|---|
-| `CHESS_COACH_HOSTED=1` | Turns on the sign-in, fetches the published data, and leaves long work to another computer. The server does not start when a setting it needs is missing. |
+| `CHESS_COACH_HOSTED=1` | Turns on the sign-in, fetches the published data, and leaves background jobs to the worker, or refuses them for the owner's players. The server does not start when a setting it needs is missing. |
 | `CHESS_COACH_STATE=postgres` | Keeps the state in Postgres and not in `state.sqlite`. |
 | `ALLOWED_EMAIL` | The owner's address. The players from the settings belong to the account that has proved it. |
 | `CHESS_COACH_SIGN_UP` | Who may have an account: `open` is anyone, and `owner`, which holds unless it is set, is the owner alone. |
@@ -846,9 +850,16 @@ It is the same API with these switched on, and the local copy uses none of it.
   Each published file has a hash in its name, and the folder's `manifest.json` says which belong together.
   The server fetches them at the first signed-in request about a player, and looks for a newer manifest once a minute.
   `GET /api/health` alone fetches only `shared/`, unless the owner asks it for the counts.
+  For the player of an account the database says which version is out (`work_queue.version`), so a new one is fetched at the next request.
   The player of an account who has nothing in the bucket gets `empty.duckdb`, which has every table and no rows, so every address answers and is empty.
   `scripts/deploy.sh` makes it with the code it sends, and on this computer it is made when it is first needed (`db.empty_db`).
   When the manifest of such a player is gone, what a server still has of them makes way for the same file.
+- **The worker** (`worker.py`, `work_queue.py`): `chess-coach worker`, on a computer of the owner's, does the jobs of the accounts, one at a time and each in a process of its own.
+  The line is the table `work`, with one row for each job, and `claim` alone decides who is next.
+  A worker holds a job for a minute at a time and with a token, so one that died loses it and can write nothing any more.
+  A part has to come to the same when it is done twice, because one that was cut short is done again.
+  `published.publish_player` puts one player's files in their own folder of the bucket, and touches no other and not `shared/`.
+  [docs/worker.md](../docs/worker.md) says how to run it.
 - **The part of the library**: ratings 600 to 1900 for a player of about 1100, popularity 50 or more, and at most 300 puzzles for each theme per 100 rating points and 20 for each opening and side per 200 points.
   Brilliant moves are there for every rating, because the player picks the level: at most 60 of each kind per 100 points.
   `publish` prints what it kept and what it left out.

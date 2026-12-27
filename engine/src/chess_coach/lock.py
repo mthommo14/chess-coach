@@ -1,4 +1,5 @@
-"""Locks that hold between processes: one pipeline at a time for each player, and one request at a time to each site.
+"""Locks that hold between processes: one pipeline at a time for each player, one request at a time to each site, and
+one worker in each folder.
 
 A lock is an exclusive transaction on a small SQLite file, because SQLite's file locks work the same on Windows,
 Linux and macOS and the operating system drops them when a process dies, so a crash never leaves a stale lock.
@@ -34,6 +35,14 @@ def request_to(site: str, wait_seconds: float) -> Iterator[None]:
     """Held while something is asked of this site, whoever the player is."""
     path = shared_dir() / "requests" / f"{site.lower()}.lock"
     with _held(path, wait_seconds, BusyError(f"Another request to {site} is under way.")):
+        yield
+
+
+@contextlib.contextmanager
+def worker(wait_seconds: float) -> Iterator[None]:
+    """Held by the worker of this data folder for as long as it runs."""
+    path = shared_dir() / "worker.lock"
+    with _held(path, wait_seconds, BusyError("A worker is running in this folder already.")):
         yield
 
 

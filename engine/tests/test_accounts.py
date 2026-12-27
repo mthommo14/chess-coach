@@ -7,9 +7,20 @@ from pathlib import Path
 
 import pytest
 
-from chess_coach import accounts_store, cli, config, jobs, migrations, players, published, state
+from chess_coach import accounts_store, cli, config, migrations, players, published, state, work_queue
 from chess_coach import supabase as supabase_calls
-from tests.hosted import OWNER, Browser, code_in, give_games, give_work, later, schemas, tables
+from tests.hosted import (  # fmt: skip
+    OWNER,
+    Browser,
+    code_in,
+    give_games,
+    give_work,
+    jobs_of,
+    later,
+    schemas,
+    tables,
+    the_worker_clears,
+)
 from tests.test_apart import OWN
 
 ALEX, SAM = "alex@example.com", "sam@example.com"
@@ -17,15 +28,7 @@ LINK = {"site": "chess.com", "username": "example_alex"}
 
 
 @pytest.fixture
-def started(monkeypatch) -> list[str]:
-    """The jobs that were started, which only leave a row."""
-    kinds = []
-    monkeypatch.setattr(jobs, "start", lambda kind, args: kinds.append(kind) or state.add_job(kind, args)[0])
-    return kinds
-
-
-@pytest.fixture
-def alex(site, resend, sites, started) -> Browser:
+def alex(site, resend, sites) -> Browser:
     sites.chess_com = {"example_alex": [], "example_other": []}
     return Browser(site.app).comes_in(resend, ALEX)
 
@@ -51,23 +54,24 @@ def told(reply, status: int, code: str) -> dict:
 # ---------- the one player ----------
 
 
-def test_a_first_visit_with_a_name_on_chess_com(alex, started):
+def test_a_first_visit_with_a_name_on_chess_com(alex):
     made = add(alex, **LINK, time_zone="Europe/London")
     today = datetime.now(UTC).date()
     since = datetime.fromisoformat(made["since"]).date()
     assert timedelta(days=88) < today - since < timedelta(days=94)
     assert (made["username"], made["added_here"], made["time_zone"]) == ("example_alex", True, "Europe/London")
-    assert (made["games"], made["fetched_at"], started) == (0, None, ["first"]) and made["job"]["kind"] == "first"
+    assert (made["games"], made["fetched_at"]) == (0, None) and jobs_of(theirs(alex)) == [("first", {})]
+    assert (made["job"]["kind"], made["job"]["status"], made["job"]["asleep"]) == ("first", "queued", True)
     said = alex.get("/api/health").json()
     assert said["account"]["link_asked"] is True and [one["id"] for one in said["players"]] == [made["id"]]
     assert said["players"][0]["since"] == made["since"]
     assert alex.get("/api/player").json() == made
 
 
-def test_a_first_visit_without_one(alex, started):
+def test_a_first_visit_without_one(alex):
     made = add(alex, name="Alex", level="club")
     assert (made["site"], made["username"], made["since"], made["job"]) == (None, "", None, None)
-    assert made["level"]["name"] == "club" and started == []
+    assert made["level"]["name"] == "club" and jobs_of(theirs(alex)) == []
     assert alex.get("/api/account").json()["link_asked"] is True
     told(alex.post("/api/players", json={"level": None}), 409, "conflict")
 
@@ -107,6 +111,7 @@ def give_games_but_keep_the_server(player: config.Player, word: str) -> None:
 
 def test_storage_that_is_away_is_not_taken_for_no_games(alex, supabase):
     add(alex, **LINK)
+    give_games(theirs(alex), "wombat")
     supabase.away = True
     told(alex.get("/api/games"), 503, "unavailable")
     supabase.away = False
@@ -139,7 +144,7 @@ def test_two_first_visits_at_once_make_one_player(alex):
     assert {name for name in schemas() if name != "chess_coach"} == {f"chess_coach_{theirs(alex).id}"}
 
 
-def test_what_can_be_changed(alex, started):
+def test_what_can_be_changed(alex):
     add(alex, **LINK, since="2026-10-01")
     body = {"name": "Alex", "time_zone": "Europe/London", "time_class": "blitz", "level": "club"}
     changed = alex.patch("/api/player", json=body).json()
@@ -148,9 +153,9 @@ def test_what_can_be_changed(alex, started):
     told(alex.patch("/api/player", json=LINK), 409, "conflict")
     for wrong in ({"since": "2026-11-01"}, {"since": "2026-10-01"}, {"since": "yesterday"}, {"time_zone": "Mars"}):
         told(alex.patch("/api/player", json=wrong), 400, "bad_request")
-    assert started == ["first"]
+    assert jobs_of(theirs(alex)) == [("first", {})]
     assert alex.patch("/api/player", json={"since": "2026-01-01"}).json()["since"] == "2026-01-01"
-    assert started == ["first", "refresh"]
+    assert jobs_of(theirs(alex)) == [("first", {}), ("refresh", {"since": "2026-01-01"})]
     told(alex.delete("/api/player"), 503, "unavailable")
 
 
@@ -195,20 +200,28 @@ def test_two_names_in_thirty_days_and_when_the_next_one_can_come(alex, sites):
 
 
 def test_when_many_wait_for_a_first_game_the_next_one_comes_back_tomorrow(alex, monkeypatch):
-    monkeypatch.setattr(accounts_store, "MOST_WAITING", 2)
+    monkeypatch.setattr(work_queue, "MOST_NEW", 2)
     for n in range(2):
-        _work(f"p{n}")
+        work_queue.first(f"acct_000000000{n}")
     error = told(alex.post("/api/players", json=LINK), 429, "too_many")
     assert "tomorrow" in error["message"] and "retry_at" in error and alex.account().players == ()
     add(alex, level="new")  # without games to look at there is nothing to wait for
 
 
-def _work(player_id: str) -> None:
-    with state.common() as con:
-        con.execute(
-            "INSERT INTO work (id, player_id, kind, args_json, priority, status, step, not_before, created_at, "
-            "updated_at) VALUES (?, ?, 'first', '{}', 1, 'queued', 'Waiting', 1, 1, 1)", (f"w{player_id}", player_id),
-        )  # fmt: skip
+def test_a_name_and_its_first_games_come_together_or_not_at_all(alex, monkeypatch):
+    def full(*_):
+        raise work_queue.QueueFullError(1.0)
+
+    with monkeypatch.context() as then:
+        then.setattr(work_queue, "first", full)
+        told(alex.post("/api/players", json=LINK), 429, "too_many")
+    assert alex.account().players == () and alex.get("/api/account").json()["link_asked"] is False
+    add(alex, level="new")
+    with monkeypatch.context() as then:
+        then.setattr(work_queue, "first", full)
+        told(alex.patch("/api/player", json=LINK), 429, "too_many")
+    assert theirs(alex).username == "" and tables("chess_coach")["account_links"] == []
+    assert alex.patch("/api/player", json=LINK).json()["job"]["kind"] == "first"
 
 
 # ---------- another copy of the program ----------
@@ -240,7 +253,6 @@ def full(alex) -> dict:
     add(alex, **LINK, name="Alex")
     give_games(theirs(alex), "wombat")
     ids = give_work(theirs(alex), "quoll")
-    _work(theirs(alex).id)
     assert alex.get("/api/games").json()["games"]
     return ids
 
@@ -254,9 +266,24 @@ def test_unlinking_takes_the_games_and_leaves_the_saved_work(alex, full, supabas
     assert alex.get("/api/games").json()["games"] == [] and alex.get("/api/games/1").status_code == 404
     assert "quoll" in alex.get("/api/puzzle-sets").text and "quoll" in alex.get("/api/notes").text
     assert "wombat" not in "".join(alex.get(path).text for path, needed in OWN.items() if not needed)
-    with state.common() as con:
-        assert con.execute("SELECT count(*) FROM work").fetchone()[0] == 0
+    assert work_queue.active(player.id) == [] and tables("chess_coach")["shelves"] == []
     assert not list(player.data.rglob("stats.json"))
+    the_worker_clears()
+    assert tables("chess_coach")["work"] == [] and "quoll" in alex.get("/api/puzzle-sets").text
+
+
+def test_the_next_name_waits_until_the_worker_has_cleared_the_one_before(alex, full):
+    """Or the games of both could come to lie in one folder."""
+    assert alex.patch("/api/player", json={"time_class": "blitz"}).status_code == 200
+    assert alex.delete("/api/player/account").json()["time_class"] == "rapid"
+    made = alex.patch("/api/player", json=LINK | {"username": "example_other"}).json()
+    assert (made["job"]["kind"], made["job"]["status"]) == ("first", "queued")
+    with state.common() as con:
+        con.execute("UPDATE work SET not_before = 0")
+    taken = work_queue.claim("worker")
+    assert taken["kind"] == "remove" and work_queue.claim("another") is None
+    work_queue.removed(taken)
+    assert work_queue.claim("worker")["kind"] == "first"
 
 
 def test_unlinking_reaches_a_server_that_has_the_games(alex, full, tmp_path_factory, monkeypatch):
@@ -320,6 +347,13 @@ def test_deleting_an_account_leaves_nothing_of_it(alex, full, site, resend, supa
     assert len(_left(player.id, supabase.objects, data_dir)) > 20
     reply = alex.delete("/api/account")
     assert reply.status_code == 200 and "Max-Age=0" in reply.headers["set-cookie"]
+    assert not any(ALEX in left or "wombat" in left for left in _left(player.id, supabase.objects, data_dir))
+    from chess_coach import postgres
+
+    postgres._ready.clear()
+    with config.playing_as(player):
+        state.add_memory("goal", "win")  # as a part that was going on could, which makes the tables again
+    the_worker_clears()
     assert _left(player.id, supabase.objects, data_dir) == []
     for browser in (alex, phone):
         assert browser.get("/api/account").status_code == 401
@@ -369,6 +403,7 @@ def test_a_request_that_ends_after_the_deletion_leaves_nothing_for_good(alex, fu
     assert len(_left(player.id, supabase.objects, data_dir)) >= 5, "it did write"
 
     Browser(site.app).comes_in(resend, SAM)  # after a sign-in what was left behind goes
+    the_worker_clears()
     assert _left(player.id, supabase.objects, data_dir) == []
     assert its_id not in "".join(str(tables(schema)) for schema in schemas())
     assert state.spent_today() == 0.75 and state.engine_use(None) == (0, 10.0, 10.0), "none of it became the owner's"
@@ -403,7 +438,8 @@ def test_nobody_from_the_settings_can_have_the_id_of_an_accounts_player(alex, mo
 def test_games_that_arrive_after_the_unlinking_are_not_shown_with_the_next_name(alex, full, supabase):
     player = theirs(alex)
     assert alex.delete("/api/player/account").status_code == 200
-    give_games(player, "wombat")
+    give_games(player, "wombat", too_late=True)
+    assert alex.get("/api/games").json()["games"] == []
     assert alex.patch("/api/player", json=LINK | {"username": "example_other"}).status_code == 200
     assert alex.get("/api/games").json()["games"] == []
     told(alex.patch("/api/player", json=LINK), 409, "conflict")
@@ -412,7 +448,7 @@ def test_games_that_arrive_after_the_unlinking_are_not_shown_with_the_next_name(
 def test_games_that_arrive_after_the_unlinking_go(alex, full, supabase):
     player = theirs(alex)
     assert alex.delete("/api/player/account").status_code == 200
-    give_games(player, "wombat")
+    give_games(player, "wombat", too_late=True)
     accounts_store.finish()
     assert [name for name in supabase.objects if name.startswith(player.id)] == []
 
@@ -424,7 +460,7 @@ def test_the_owners_account_stays(site, resend):
 
 
 STEPS = [(state, "common"), (supabase_calls, "names"), (supabase_calls, "delete"), (published, "put_away"),
-         (accounts_store, "_delete_state"), (accounts_store.shutil, "rmtree")]  # fmt: skip
+         (accounts_store, "delete_state"), (accounts_store.shutil, "rmtree")]  # fmt: skip
 
 
 def _break_at(monkeypatch, number: int) -> list[str]:
@@ -461,6 +497,7 @@ def test_a_deletion_that_stops_anywhere_is_finished_later(alex, full, site, rese
                 stopped = True
         if not stopped:
             assert number > 8, calls
+            the_worker_clears()
             assert _left(player.id, supabase.objects, data_dir) == []
             return
         if accounts_store.named(ALEX):
@@ -476,6 +513,7 @@ def test_a_deletion_that_stops_anywhere_is_finished_later(alex, full, site, rese
             con.execute("UPDATE accounts SET deleted_at = deleted_at - 121")
         # The next one who comes in finishes it.
         Browser(site.app).comes_in(resend, SAM)
+        the_worker_clears()
         assert _left(player.id, supabase.objects, data_dir) == [], calls
         del alex.headers[players.HEADER]
         with state.common() as con:
@@ -603,6 +641,7 @@ def test_the_owner_deletes_an_account(run, alex, supabase, data_dir, monkeypatch
     assert "Nothing deleted" in run("delete", ALEX) and alex.get("/api/games").status_code == 200
     monkeypatch.setattr("builtins.input", lambda _: "yes")
     assert "is deleted" in run("delete", ALEX)
+    the_worker_clears()
     assert _left(player.id, supabase.objects, data_dir) == []
 
 

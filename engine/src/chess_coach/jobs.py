@@ -5,6 +5,9 @@ work carries on when the app, the chat or the MCP client goes away. One player's
 time, under their pipeline lock. Those of different players run side by side, so that nobody waits for somebody else's
 hundred games.
 
+On the hosted copy a job is a row in the queue that all players share (`work_queue.py`), and the owner's computer does
+it (`worker.py`). What is done is the same, so it is here: a `Doing` says where it is told.
+
 No job asks Claude for anything: cluster titles written by a model stay a separate, explicit step (`label`).
 """
 
@@ -14,11 +17,15 @@ import signal
 import subprocess
 import sys
 import urllib.error
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import partial
 
-from chess_coach import accounts, config, endpoints, state
+from chess_coach import accounts, config, endpoints, fullspeed, state, work_queue
 from chess_coach.config import ENGINE_ROOT, data_dir, hosted
 from chess_coach.lazy import pl
+from chess_coach.work_queue import JobError
 
 MAX_DAYS = 365
 REFRESH_DAYS = 7  # how far back a refresh looks unless told otherwise
@@ -27,12 +34,8 @@ STALE = timedelta(minutes=2)  # a queued job whose process never reported in
 WAIT_FOR_LOCK = 6 * 3600.0
 
 
-class JobError(ValueError):
-    """A job that cannot be started, in words the player or the coach can read."""
-
-
 class NoJobsHereError(JobError):
-    """The hosted copy has no computer of its own to do long work on."""
+    """The games of the hosted copy's owner are fetched and analysed on their own computer, and published from there."""
 
 
 class UnknownJobError(JobError):
@@ -44,13 +47,11 @@ class UnknownJobError(JobError):
 
 def start(kind: str, args: dict) -> dict:
     """Queue a job and start its process, or return the same job when it is already waiting or running."""
-    if hosted():
-        raise NoJobsHereError(
-            "New games are fetched and analysed on your own computer, not on this site. "
-            "They appear here after they are published from there."
-        )
+    here = _of_the_site()
     if kind in ("refresh", "first") and not config.username():
         raise JobError("There is no account to fetch games from. Add one, or paste a game.")
+    if here:
+        return _on_the_site(here, kind, args)
     if kind == "first":
         args = {}
     elif kind == "refresh":
@@ -60,7 +61,8 @@ def start(kind: str, args: dict) -> dict:
         time_class = args.get("time_class") or config.time_class()
         if time_class not in TIME_CLASSES:
             raise JobError(f"Choose one of {', '.join(TIME_CLASSES)}.")
-        args = {"days": days, "time_class": time_class}
+        since = {"since": args["since"]} if args.get("since") else {}
+        args = {"days": days, "time_class": time_class} | since
     elif kind == "game":
         args = _about(str(args["game_id"]))
     else:
@@ -76,12 +78,51 @@ def start(kind: str, args: dict) -> dict:
     return job
 
 
+def bring_older() -> dict:
+    """Fetch the games from an earlier day on, once the player has that day as their `since`."""
+    chosen = config.player()
+    return start("refresh", {"since": chosen.since if chosen else None})
+
+
+def _of_the_site() -> str | None:
+    """The chosen player's id when the queue of the hosted copy has their jobs, and None on this computer."""
+    if not hosted():
+        return None
+    chosen = config.player()
+    if chosen is None or not chosen.added_here:
+        raise NoJobsHereError(
+            "New games are fetched and analysed on your own computer, not on this site. "
+            "They appear here after they are published from there."
+        )
+    return chosen.id
+
+
+def _on_the_site(player_id: str, kind: str, args: dict) -> dict:
+    if kind == "first":
+        return work_queue.first(player_id)
+    if kind == "game":
+        return work_queue.game(player_id, str(args["game_id"]))
+    if kind == "refresh":
+        since = args.get("since")
+        return work_queue.older_games(player_id, since) if since else work_queue.refresh(player_id)
+    raise JobError(f"There is no job called {kind}.")
+
+
 def _about(game_id: str) -> dict:
     """What a job on this game goes by. Of a pasted game that is also whose it is said to be, which can change."""
     from chess_coach import pasted
 
     kept = pasted.find(game_id)
     return {"game_id": game_id} | ({"side": kept["my_color"], "rules": kept["rules"]} if kept else {})
+
+
+def python() -> tuple[str, dict[str, str]]:
+    """What starts Python, and what it has to be told. On Windows the one of a virtual environment only starts the real
+    one, which then nobody has asked to run at full speed. `multiprocessing` goes past it in the same way."""
+    real = getattr(sys, "_base_executable", None)
+    if sys.platform == "win32" and real and real != sys.executable:
+        return real, {"__PYVENV_LAUNCHER__": sys.executable}
+    return sys.executable, {}
 
 
 def _spawn(job_id: str) -> None:
@@ -92,20 +133,23 @@ def _spawn(job_id: str) -> None:
         detach = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | quiet}
     else:  # `run` does the same there
         detach = {"start_new_session": True}
+    program, told = python()
     with (logs / f"{job_id}.log").open("wb") as log:
         # stdin and stdout are never inherited: under the MCP server they carry the protocol.
         proc = subprocess.Popen(
-            [sys.executable, "-m", "chess_coach.cli", "job", job_id],
+            [program, "-m", "chess_coach.cli", "job", job_id],
             cwd=ENGINE_ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-            env=_environment(), **detach,
+            env=_environment() | told, **detach,
         )  # fmt: skip
+    fullspeed.ask(proc.pid)  # it asks for itself too, but until then its start can take half a minute
     state.update_job(job_id, pid=proc.pid)
 
 
 def _is_waited_for(job: dict) -> bool:
-    """One game takes seconds and somebody looks on, so it gets its share of a busy machine. The others take minutes
-    while the player may be doing something else with it, so they only get what is left."""
-    return job["kind"] == "game"
+    """Somebody looks on while one game is analysed, and a new player while their first ones are, so those get their
+    share of a busy machine. A refresh takes minutes while the player may be doing something else, so it only gets what
+    is left."""
+    return job["kind"] in ("game", "first")
 
 
 def _environment() -> dict[str, str]:
@@ -177,15 +221,40 @@ def _checked(job: dict) -> dict:
     return latest
 
 
+def _in_the_queue() -> str | None:
+    """`_of_the_site`, for reading: a player whose games are published by hand has no jobs there."""
+    chosen = config.player() if hosted() else None
+    return chosen.id if chosen and chosen.added_here else None
+
+
 def get(job_id: str) -> dict:
-    job = state.get_job(job_id)
+    here = _in_the_queue()
+    job = work_queue.get(here, job_id) if here else state.get_job(job_id)
     if job is None:
         raise UnknownJobError(f"There is no job {job_id}.")
-    return _checked(job)
+    return job if here else _checked(job)
 
 
 def active() -> list[dict]:
+    if here := _in_the_queue():
+        return work_queue.active(here)
     return [j for j in map(_checked, state.list_jobs(active_only=True)) if j["status"] in ("queued", "running")]
+
+
+def latest(limit: int) -> list[dict]:
+    """The newest jobs, also those that have ended."""
+    if here := _in_the_queue():
+        return work_queue.latest(here, limit)
+    return [_checked(j) for j in state.list_jobs(limit=limit)]
+
+
+def found_so_far(game_id: str) -> dict | None:
+    """What a job has found about this game that is not in the database yet."""
+    here = _in_the_queue()
+    for job in work_queue.active(here) if here else state.list_jobs(active_only=True):
+        if job["kind"] == "game" and job["args"]["game_id"] == game_id and "quick_review" in (job["result"] or {}):
+            return job["result"]
+    return None
 
 
 def shown(job: dict) -> dict:
@@ -193,22 +262,27 @@ def shown(job: dict) -> dict:
     keys = ("id", "kind", "status", "step", "done", "total", "error", "created_at", "updated_at")
     return {k: job[k] for k in keys} | {
         "game_id": job["args"].get("game_id"), "ready": (job["result"] or {}).get("ready"),
+        "ahead": job.get("ahead"), "asleep": job.get("asleep", False),
     }  # fmt: skip
 
 
 def stop_all() -> None:
     """End the chosen player's jobs with every process they started. What was finished is kept."""
+    if here := _in_the_queue():
+        work_queue.stop(here)
+        return
     for job in active():
         _stop(job)
 
 
 def _stop(job: dict) -> None:
     if job["pid"] is not None and _alive(job["pid"], job["id"]):  # and is not another process by now
-        _end(job["pid"])
+        end(job["pid"])
     state.update_job(job["id"], status="failed", error="It was stopped.")
 
 
-def _end(pid: int) -> None:
+def end(pid: int) -> None:
+    """End a process and all that it started."""
     if sys.platform == "win32":
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True, check=False)
         return
@@ -219,6 +293,18 @@ def _end(pid: int) -> None:
 # ---------- the process ----------
 
 
+@dataclass(frozen=True)
+class Doing:
+    """How the work on a job tells how far it is."""
+
+    tell: Callable[..., None]  # any of `step`, `done`, `total` and `result`
+    show: Callable[..., None]  # the same, once the player's screens can be read again
+    all_cores: bool = False  # also for what nobody waits for
+
+    def progress(self, step: str) -> Callable[[int, int], None]:
+        return lambda done, total: self.tell(step=step, done=done, total=total)
+
+
 def run(job_id: str) -> None:
     """The body of a job's process."""
     job = state.get_job(job_id)
@@ -226,34 +312,39 @@ def run(job_id: str) -> None:
         raise SystemExit(f"There is no job {job_id}.")
     if hasattr(os, "nice") and not _is_waited_for(job):
         os.nice(10)
+    tell = partial(_tell_here, job_id)
     try:
         state.update_job(job_id, pid=os.getpid(), step="Waiting for Stockfish to be free")
         if job["kind"] == "game":
             state.update_job(job_id, status="running", step="Reading the game")
-            result = _game(job_id, job["args"])
+            result = look_at(Doing(tell, tell), job["args"])
         else:
-            with _alone():
-                state.update_job(job_id, status="running", step=_fetching())
+            with alone():
+                state.update_job(job_id, status="running", step=fetching())
                 if job["kind"] == "first":
                     from chess_coach import newcomer
 
-                    result = newcomer.run(job_id)
+                    result = newcomer.run(Doing(tell, tell))
                 else:
-                    result = _refresh(job_id, job["args"])
+                    result = _refresh(Doing(tell, tell), job["args"])
         state.update_job(job_id, result=result, status="done", step=result.get("note") or "Finished")
     except BaseException as err:
         state.update_job(job_id, status="failed", error=_plain(err))
         raise
 
 
-def _alone():
+def _tell_here(job_id: str, **values) -> None:
+    state.update_job(job_id, **values)
+
+
+def alone():
     """Held while the player's tables change."""
     from chess_coach import lock
 
     return lock.pipeline(wait_seconds=WAIT_FOR_LOCK)
 
 
-def _fetching() -> str:
+def fetching() -> str:
     site = config.site()
     return f"Fetching your games from {accounts.NAMES[site]}" if site else "Reading your games"
 
@@ -271,10 +362,10 @@ def _plain(err: BaseException) -> str:
     return f"It stopped with an error ({type(err).__name__}). The details are in the job log."
 
 
-def _after_analysis(job_id: str) -> None:
+def _after_analysis(doing: Doing) -> None:
     """Labels first, so a review can be read while the puzzles are still being checked."""
-    name_mistakes(job_id)
-    check_puzzles(job_id)
+    name_mistakes(doing)
+    check_puzzles(doing)
 
 
 def show_games() -> None:
@@ -288,40 +379,33 @@ def show_games() -> None:
         db.build()
 
 
-def name_mistakes(job_id: str) -> None:
+def name_mistakes(doing: Doing) -> None:
     from chess_coach import classify, cluster, events
 
-    state.update_job(job_id, step="Working out what went wrong", done=0, total=0)
+    doing.tell(step="Working out what went wrong", done=0, total=0)
     show_games()
     events.run()
     classify.run()
     cluster.run()
 
 
-def check_puzzles(job_id: str, workers: int | None = None) -> None:
+def check_puzzles(doing: Doing, workers: int | None = None) -> None:
     from chess_coach import puzzles
 
     step = "Checking new puzzles from your games"
-    state.update_job(job_id, step=step)
-    puzzles.run(workers=workers, on_progress=progress(job_id, step))
+    doing.tell(step=step)
+    puzzles.run(workers=workers, on_progress=doing.progress(step))
 
 
-def progress(job_id: str, step: str):
-    def report(done: int, total: int) -> None:
-        state.update_job(job_id, step=step, done=done, total=total)
-
-    return report
-
-
-def _refresh(job_id: str, args: dict) -> dict:
+def _refresh(doing: Doing, args: dict) -> dict:
     from chess_coach import analyse, collect
 
     days, time_class = args["days"], args.get("time_class") or config.time_class()
     collect.run()
     step = "Analysing your new games" if time_class == "all" else f"Analysing your new {time_class} games"
-    state.update_job(job_id, step=step)
-    new = analyse.run(days=days, time_class=time_class, on_progress=progress(job_id, step))
-    _after_analysis(job_id)
+    doing.tell(step=step)
+    new = analyse.run(days=days, time_class=time_class, on_progress=doing.progress(step))
+    _after_analysis(doing)
     none = analyse.none_played(days, time_class=time_class)
     return {"new_games": new} | ({"note": none} if none else {})
 
@@ -337,7 +421,7 @@ def _find(game_id: str) -> dict:
     path = config.games_parquet()
     found = pasted.find(game_id) or (among(pl.read_parquet(path)) if path.exists() else None)
     if not found and config.username():
-        with _alone():
+        with alone():
             config.parquet_dir().mkdir(parents=True, exist_ok=True)
             collect.run()
             found = among(analyse.build_games())
@@ -351,7 +435,7 @@ def _find(game_id: str) -> dict:
     return found
 
 
-def _game(job_id: str, args: dict) -> dict:
+def look_at(doing: Doing, args: dict) -> dict:
     """One game. Somebody waits for it, so it is looked at while another job goes on, its review can be read as it
     grows, and only then does it wait for its turn to be put among the others."""
     from chess_coach import brilliant_games, classify, db, one_game, openings
@@ -359,7 +443,7 @@ def _game(job_id: str, args: dict) -> dict:
     game_id = args["game_id"]
     game = _find(game_id)
     step = "Stockfish is looking at the moves"
-    state.update_job(job_id, step=step)
+    doing.tell(step=step)
     rows = one_game.stored(game)
     new = not rows
     if new:
@@ -371,40 +455,40 @@ def _game(job_id: str, args: dict) -> dict:
             whole = settled == len(so_far)
             if moments != shown or whole:
                 shown = moments
-                _show(job_id, game, so_far, None if whole else settled)
+                _show(doing, game, so_far, None if whole else settled)
 
-        rows = one_game.look(game, _workers(), tell, progress(job_id, step))
+        rows = one_game.look(game, workers(), tell, doing.progress(step))
         if not rows:
             raise JobError("There are no moves in that game.")
-        _show(job_id, game, rows, None)
+        _show(doing, game, rows, None)
     # Another job can have the tables for minutes. The new step tells the app that the whole review can be read.
-    state.update_job(job_id, step="Adding it to the other games", done=0, total=0)
-    with _alone():
+    doing.tell(step="Adding it to the other games", done=0, total=0)
+    with alone():
         one_game.add(game, rows)
         result = {"game_id": game_id, "new_games": int(new), "ready": 1}
-        state.update_job(job_id, result=result, step="Looking for brilliant moves", done=0, total=0)
+        doing.show(result=result, step="Looking for brilliant moves", done=0, total=0)
         if not openings.book_parquet().exists():
             show_games()
         if game["rules"] == config.STUDY:  # it makes no puzzles, and changes nothing about the player's mistakes
-            brilliant_games.run(_workers())
+            brilliant_games.run(workers())
             db.build()
         else:
             from chess_coach import cluster  # only now: loading it takes seconds
 
-            state.update_job(job_id, step="Working out what went wrong")
+            doing.tell(step="Working out what went wrong")
             cluster.run()
-            check_puzzles(job_id)
+            check_puzzles(doing)
     return result
 
 
-def _show(job_id: str, game: dict, rows: list[dict], settled: int | None) -> None:
+def _show(doing: Doing, game: dict, rows: list[dict], settled: int | None) -> None:
     """Have the review read as far as it is (`review.review`). `settled` is left out when no move is in doubt."""
     from chess_coach import review
 
     found = {"game_id": game["game_id"], "quick_review": review.quick_review(game, rows), "rows": rows}
-    state.update_job(job_id, result=found | ({} if settled is None else {"settled": settled}))
+    doing.tell(result=found | ({} if settled is None else {"settled": settled}))
 
 
-def _workers() -> int:
+def workers() -> int:
     """All cores but one, and no more than there is memory for: each Stockfish takes 128 MB and more."""
     return min(8, max(1, (os.cpu_count() or 2) - 1))

@@ -1,0 +1,74 @@
+# The worker of the hosted copy
+
+The hosted copy does not fetch anybody's games or analyse them itself.
+A computer of the owner's does that for everyone who opens an account, with `chess-coach worker`.
+The owner's own games are not its business: those still go to the site with `chess-coach publish`, from `engine/data/`.
+
+## Start it, stop it, look at it
+
+It needs what the engine needs (`uv sync` and `npm ci` in `engine/`), and these settings, from the environment or from the same settings file as `publish`: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD`, and `CHESS_COACH_BUCKET` if the site has it.
+
+On Windows, in PowerShell:
+
+```powershell
+scripts\worker-start.ps1         # start it now, and whenever you sign in to Windows
+scripts\worker-stop.ps1          # stop it until then
+scripts\worker-stop.ps1 -Remove  # stop it for good
+```
+
+The first one makes a scheduled task called "ChessBrain worker", for you alone and without administrator rights.
+The task starts the worker again a minute after it ended with an error.
+After a new version of the program, stop it and start it again.
+
+Anywhere else, or to watch it, run `chess-coach worker` from `engine/` in the way that the [README](../README.md#put-a-private-copy-online) runs `publish`.
+Ctrl+C stops it, and so does `chess-coach worker --stop` from another window.
+
+When it is told to stop, it gives back the job it was at.
+What Stockfish had found by then is kept, and the job goes on from there.
+
+- `engine/data-site/worker.log` says which jobs it took and how long they were, with the ids of the players and nothing else of them.
+- `engine/data-site/players/<id>/work.log` has what the work on one player printed, and what went wrong with it.
+- The tables `work`, `shelves` and `workers` in the schema `chess_coach` have the line itself, which version of each player's games is out, and when each worker was last heard of.
+
+While no worker has been heard of for two minutes, the site tells people that their games wait (`asleep` in [api.md](api.md#job)).
+Nothing is lost then.
+
+## What it does
+
+It takes one job at a time, so at most one set of Stockfish processes runs, however many people wait.
+
+| Job | When | What |
+|---|---|---|
+| `first` | Somebody links an account | Their games from the day they chose, and the newest 40 analysed, in parts of 1, 3, 10, 10 and 16 |
+| `game` | Somebody asks for a game | That game |
+| `refresh` | Somebody opens the site after an hour or more, or asks for older games; and between 2 and 6 at night, where they live, for everyone who was there in the last 14 days | The new games, and an analysis of the newest 3 of their usual kind |
+| `remove` | Somebody unlinks their account or deletes it | Deletes their folder here and what they have in the bucket, and, when the account is gone, the tables they had |
+
+- Everybody's first game comes before anybody's second part.
+  A later part, or the work of the night, is stopped when somebody waits for a first game or for a game they asked for, and goes on afterwards.
+- After each part it uploads that player's files, to a folder in the bucket that only they have, and the site shows them at the next request.
+- It holds a job for a minute at a time.
+  When the computer is switched off in the middle, the next worker takes the same part again.
+- A part that fails is tried three times, a minute and then five minutes apart.
+- It works only for players of accounts, and not for one whose account was stopped or is being deleted.
+- About once an hour, between two jobs, it clears away whatever is still there of people who have no account any more.
+  That is only needed when something was cut short, such as the storage being away while an account was deleted.
+- It never asks Claude or OpenRouter.
+  The patterns in a player's mistakes get their fixed titles.
+- While it works it takes all but one of the processor's cores, as a refresh of your own games does.
+
+## Its folder
+
+It is `engine/data-site/`, or what `CHESS_COACH_DATA_DIR` says.
+The worker refuses `engine/data/` and any other folder with a player's own games in it.
+Everything about one player is in `players/<id>/`.
+The opening book is there too, and is fetched when it is first needed.
+
+The folder may be deleted while the worker is stopped.
+It fetches a player's tables back from the bucket when it next has a job of theirs, and the games from the site they play on.
+What is lost is what Stockfish had found in a part that was not finished.
+
+## Another computer
+
+Set up the engine there with the same settings, stop the worker here, and start one there.
+Two can also run at the same time, each with a folder of its own: no job is given to both, and no two work on one player at once.

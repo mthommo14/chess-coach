@@ -20,7 +20,7 @@ from collections.abc import Iterator
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from chess_coach import config, state
+from chess_coach import config, state, work_queue
 from chess_coach.config import Coaching, Player
 
 DAY = 86400
@@ -29,7 +29,6 @@ SEEN_EVERY = 3600  # seconds: `seen_at` needs no write at every request
 MOST_ACCOUNTS = 250  # besides the owner's: each can have a player, and each player is a schema in a small database
 NEW_A_DAY = 30
 MOST_LINKED, LINKED_DAYS = 2, 30  # accounts on Chess.com or Lichess, because each takes a computer two hours
-MOST_WAITING = 60  # people without a first game yet, which is about what one computer does in an evening
 LEAVE_BE = 120  # seconds in which whoever began to delete something is left to finish it
 GONE = "-"  # stands for every account and player that is gone where what they used is counted. It is nobody's id
 _LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"
@@ -186,8 +185,9 @@ def link_was_asked(account_id: str) -> None:
 
 
 def add_player(account_id: str, new: Player) -> None:
-    """Make this the one player of the account."""
+    """Make this the one player of the account, with their first games in the queue when they have a name there."""
     with state.common() as con:
+        con.begin_exclusive()
         _hold(con, account_id)
         if con.execute("SELECT 1 FROM account_players WHERE account_id = ?", (account_id,)).fetchone():
             raise AccountConflictError("Your account has a player already.")
@@ -199,19 +199,23 @@ def add_player(account_id: str, new: Player) -> None:
             (new.id, account_id, new.site, new.username, new.name, new.since, new.coaching.time_zone.key,
              new.coaching.time_class, time.time()),
         )  # fmt: skip
+        if new.username:
+            work_queue.first(new.id, con)
 
 
 CHANGEABLE = {"name", "time_zone", "time_class", "since"}
 
 
 def change_player(player_id: str, **changes: str | None) -> None:
-    """Change what is in CHANGEABLE."""
+    """Change what is in CHANGEABLE. With an earlier `since` the older games are in the queue as well."""
     if unknown := set(changes) - CHANGEABLE:
         raise ValueError(f"{', '.join(sorted(unknown))} cannot be changed like this.")
     if changes:
         named = ", ".join(f"{key} = ?" for key in changes)
         with state.common() as con:
-            con.execute(f"UPDATE account_players SET {named} WHERE id = ?", (*changes.values(), player_id))
+            sql = f"UPDATE account_players SET {named} WHERE id = ?"
+            if con.execute(sql, (*changes.values(), player_id)).rowcount and changes.get("since"):
+                work_queue.older_games(player_id, changes["since"], con)
 
 
 # ---------- the account on Chess.com or Lichess ----------
@@ -235,12 +239,7 @@ def _room_to_link(con, account_id: str, now: float) -> None:
             f"You have linked {MOST_LINKED} accounts within {LINKED_DAYS} days, which is the most I can look at. "
             f"You can link another one {after(free - now)}.", free,
         )  # fmt: skip
-    sql = (
-        "SELECT count(DISTINCT player_id) FROM work "
-        "WHERE kind = 'first' AND part = 0 AND status IN ('queued', 'running')"
-    )
-    if con.execute(sql).fetchone()[0] >= MOST_WAITING:
-        raise WaitError("Many people are waiting for their first game just now. Come back tomorrow.", now + DAY)
+    work_queue.check_room(con)
 
 
 def room_to_link(account_id: str) -> None:
@@ -259,7 +258,7 @@ HAS_ONE = "This player has an account already. Unlink it first."
 
 
 def link(player_id: str, site: str, username: str, since: str) -> None:
-    """Give an account there to a player who has none."""
+    """Give an account there to a player who has none, and put their first games in the queue."""
     account_id = account_of(player_id)
     if account_id is None:
         raise ClosedError("This account is no longer here.")
@@ -268,11 +267,13 @@ def link(player_id: str, site: str, username: str, since: str) -> None:
             raise AccountConflictError(HAS_ONE)
     _finish_unlinking(player_id)  # files of the one before, which may also have come after it was unlinked
     with state.common() as con:
+        con.begin_exclusive()
         _hold(con, account_id)
         _count_link(con, account_id)
         sql = "UPDATE account_players SET site = ?, username = ?, since = ? WHERE id = ? AND username = ''"
         if not con.execute(sql, (site, username, since, player_id)).rowcount:
             raise AccountConflictError(HAS_ONE)
+        work_queue.first(player_id, con)
 
 
 # ---------- sessions ----------
@@ -420,24 +421,32 @@ def let_back_in(account_id: str) -> None:
 # Both are written down in one transaction, after which nobody sees any of it, and then the files and the tables go
 # one after the other. Every step can be done again, so what was cut short is finished later by `finish`.
 #
-# A request or a computer that analyses games may have been at work for them meanwhile, and can make a schema or store a
-# file again after it went. So `finish` also goes by what is there, and not only by what was written down.
+# A request or the worker may have been at work for them meanwhile, and can make a schema or store a file again after it
+# went. The queue therefore gets a job in the same transaction (`work_queue.remove`), with which the worker clears its
+# own folder and all of this once more, when nothing of theirs is being worked on any longer. And `finish` also goes by
+# what is there, and not only by what was written down.
 
 
 def unlink(player_id: str) -> None:
-    """Take the account on Chess.com or Lichess from this player, with its games and all that was made from them."""
+    """Take the account on Chess.com or Lichess from this player, with its games and all that was made from them. The
+    kind of game they play most was seen in those too."""
     with state.common() as con:
+        con.begin_exclusive()
         sql = (
-            "UPDATE account_players SET site = NULL, username = '', since = NULL, unlinked_at = ? "
+            "UPDATE account_players SET site = NULL, username = '', since = NULL, time_class = ?, unlinked_at = ? "
             "WHERE id = ? AND username <> ''"
         )
-        if not con.execute(sql, (time.time(), player_id)).rowcount:
+        if not con.execute(sql, (config.TIME_CLASSES[0], time.time(), player_id)).rowcount:
             raise AccountConflictError("This player has no account to unlink.")
-        con.execute("DELETE FROM work WHERE player_id = ?", (player_id,))
+        work_queue.remove(player_id, con)
     _finish_unlinking(player_id)
 
 
 def _finish_unlinking(player_id: str) -> None:
+    with state.common() as con:
+        found = con.execute("SELECT username FROM account_players WHERE id = ?", (player_id,)).fetchone()
+    if found and found[0]:
+        return  # they have linked another one since this was found to do, and that did it
     _delete_published(player_id)
     with state.common() as con:
         con.execute("UPDATE account_players SET unlinked_at = NULL WHERE id = ?", (player_id,))
@@ -447,22 +456,26 @@ def delete(account_id: str) -> None:
     """Delete an account with everything that belongs to it. Nobody can use it from the first step on, which also takes
     the address out of it, so that the same address can make a new one."""
     with state.common() as con:
+        con.begin_exclusive()
         found = con.execute("SELECT email FROM accounts WHERE id = ? AND deleted_at IS NULL", (account_id,)).fetchone()
         if found is None:
             return
         con.execute("UPDATE accounts SET deleted_at = ?, email = id WHERE id = ?", (time.time(), account_id))
         con.execute("DELETE FROM account_sessions WHERE account_id = ?", (account_id,))
         con.execute("DELETE FROM sign_in_codes WHERE email = ?", (found["email"],))
+        for player_id in _ids(con, account_id):
+            work_queue.remove(player_id, con)
     _finish_deleting(account_id)
     _clear_away()
 
 
+def _ids(con, account_id: str) -> list[str]:
+    return [r[0] for r in con.execute("SELECT id FROM account_players WHERE account_id = ?", (account_id,)).fetchall()]
+
+
 def _finish_deleting(account_id: str) -> None:
     with state.common() as con:
-        sql = "SELECT id FROM account_players WHERE account_id = ?"
-        theirs = [row[0] for row in con.execute(sql, (account_id,)).fetchall()]
-        for player_id in theirs:
-            con.execute("DELETE FROM work WHERE player_id = ?", (player_id,))
+        theirs = _ids(con, account_id)
     for player_id in theirs:
         _delete_everything(player_id)
     with state.common() as con:
@@ -484,7 +497,7 @@ def _clear_away() -> None:
     for player_id in sorted(there - set(linked)):
         _delete_everything(player_id)
     for player_id in sorted(stored & {one for one, has_name in linked.items() if not has_name}):
-        _delete_published(player_id)
+        _finish_unlinking(player_id)
 
 
 def _count_as_gone(con) -> None:
@@ -519,7 +532,7 @@ def _folders() -> set[str]:
 
 def _delete_everything(player_id: str) -> None:
     _delete_published(player_id)
-    _delete_state(player_id)
+    delete_state(player_id)
     # What this copy of the program has fetched for them. Another copy has its own, which no request can reach any more,
     # and which goes when Vercel ends it.
     shutil.rmtree(config.shared_dir() / "players" / player_id, ignore_errors=True)
@@ -527,15 +540,15 @@ def _delete_everything(player_id: str) -> None:
 
 def _delete_published(player_id: str) -> None:
     """Their games: in the bucket, and what this copy of the program has fetched from there."""
-    from chess_coach import published, supabase
+    from chess_coach import published
 
-    while stored := supabase.names(player_id):
-        supabase.delete([f"{player_id}/{name}" for name in stored])
+    published.remove(player_id)
     published.put_away(player_id)
 
 
-def _delete_state(player_id: str) -> None:
+def delete_state(player_id: str) -> None:
     """Their schema. In SQLite their state is a file in their folder."""
+    assert is_theirs(player_id)
     if config.shared_state():
         from chess_coach import postgres
 

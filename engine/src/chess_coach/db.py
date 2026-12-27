@@ -84,6 +84,11 @@ def _tables() -> list[Table]:
     ]
 
 
+def files() -> dict[str, str]:
+    """The parquet file that each table is made from."""
+    return {table.name: table.parquet for table in _tables()}
+
+
 def build(retry_seconds: float = 15.0) -> dict[str, int]:
     """Rebuild coach.duckdb from the parquet files and swap it into place. Returns the row count per table."""
     target = coach_db()

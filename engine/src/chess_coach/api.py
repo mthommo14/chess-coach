@@ -40,6 +40,7 @@ from chess_coach import (
     state,
     stockfish,
     threads_api,
+    work_queue,
 )
 
 log = logging.getLogger("chess_coach.api")
@@ -63,6 +64,7 @@ REFUSALS: dict[type[Exception], tuple[int, str]] = {
     pasted.PastedError: (400, "bad_request"),
     path.UnknownStepError: (404, "not_found"),
     play.PlayConflict: (409, "conflict"), play.PlayError: (400, "bad_request"),
+    work_queue.QueueFullError: (429, "too_many"), work_queue.JobError: (400, "bad_request"),
     state.FullError: (413, "full"),
 }  # fmt: skip
 
@@ -136,7 +138,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
     def refuse(status: int, code: str):
         async def answer(_: Request, err: Exception) -> JSONResponse:
             until = None
-            if isinstance(err, accounts_store.WaitError):
+            if isinstance(err, accounts_store.WaitError | work_queue.QueueFullError):
                 until = datetime.fromtimestamp(err.retry_at, UTC)
             elif isinstance(err, endpoints.SlowDownError):
                 until = datetime.now(UTC) + timedelta(seconds=SLOW_DOWN_SECONDS)

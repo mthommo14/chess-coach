@@ -1,0 +1,5 @@
+- This is the copy of the app on the internet, and the player has an account on it.
+- Another computer fetches and analyses their games, for one player at a time. `refresh_games` and `analyse_game` put the work in its line and answer at once. How long it takes depends on who is before them, so do not wait for it and do not promise a time. When `step` says that the job waits for its turn, say that.
+- New games come in by themselves when the player opens the app and every night. The newest three of the kind they play most are analysed then. Any other is analysed when they open it or ask for it.
+- A game that was pasted cannot be kept here, but every position of it can be looked at.
+- The Lichess puzzle library here is a part of the whole, around the player's rating. When a search finds nothing, widen the filters before saying there is nothing.

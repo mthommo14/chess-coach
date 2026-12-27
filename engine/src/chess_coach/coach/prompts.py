@@ -100,7 +100,10 @@ def _always(who: str, surface: str, surface_title: str) -> str:
 
 def app_prompt() -> str:
     prompt = _always("who", "rules/board", "The Practice board")
-    return f"{prompt}\n\n# This copy of the app\n\n{_read('rules/hosted' if hosted() else 'rules/local')}"
+    copy = "rules/hosted" if hosted() else "rules/local"
+    if hosted() and (chosen := config.player()) and chosen.added_here:  # an account's, whose games are fetched for it
+        copy = "rules/account"
+    return f"{prompt}\n\n# This copy of the app\n\n{_read(copy)}"
 
 
 def rules_for_text_chat() -> str:
