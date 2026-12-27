@@ -548,7 +548,7 @@ A key is billed for every answer, so the day's limit holds for Claude on a key a
 Before each answer 0.50 dollars are set aside (`MOST_AN_ANSWER_USD` in `coach/chat.py`), Claude Code is told to stop the answer at that cost, and what the answer did cost takes their place when it is over.
 An answer that Claude was asked for and that never says what it cost counts as the 0.50.
 One that is stopped before Claude is asked, or that never reaches Claude Code, costs nothing.
-When the day has no room for another answer, the player reads "The coach has used up today's budget. It is back tomorrow.", as with the coach on OpenRouter.
+When the day has no room for another answer, the player reads "The coach has used up today's budget. It is back tomorrow at 8:00 am.", by their own clock, as with the coach on OpenRouter.
 The one question at each start of the server is counted the same way, with 0.05 dollars set aside, and is not asked when the day has no room for it: `/api/health` then says `unavailable`.
 The pipeline's `label` step is counted the same way too, with 0.05 dollars set aside for each pattern it names, and a pattern keeps the title the code gave it when the day has no room.
 So with a key, set `CHESS_COACH_DAILY_USD` well above 0.50.
@@ -830,7 +830,8 @@ It is the same API with these switched on, and the local copy uses none of it.
 | `CHESS_COACH_BUCKET` | The private storage bucket, `chess-coach` unless set. |
 
 - **State** (`postgres.py`): the tables are in a schema of their own, `chess_coach`, and `chess_coach_<id>` for each further player, which Supabase's REST API does not serve, with row level security on and no policies.
-  `migrate` brings a schema up to date on the first connection, by the same steps as `state.sqlite`, each in one transaction under a lock.
+  `migrate` brings a schema up to date on the first connection, by the same steps as `state.sqlite`, all that are missing in one transaction, under a lock of that schema's own.
+  So new players do not hold up those who are here: while 20 came at once, somebody who was here waited 0.1 seconds at the most, and 8 seconds when all schemas had one lock.
   While a new version goes live the old one still runs on the same tables, so a step only adds.
   The daily spending limit is reserved before a model call and settled after it, under a lock, so it holds when several copies of the server run.
   Spending and sign-ins are in `chess_coach` for everyone.
@@ -852,3 +853,47 @@ It is the same API with these switched on, and the local copy uses none of it.
 - **What is sent to Vercel**: `scripts/deploy.sh` names every file.
   `hosting/pyproject.toml` lists the packages, which leaves out the pipeline's and the Claude SDK; `tests/test_light.py` checks that the server starts without them.
   `hosting/trim.py` compresses Node, which Stockfish needs, to stay under Vercel's size limit.
+
+### What an account may use
+
+Anyone can open an account on the hosted copy, and all of them share one small database, one budget for the coach and one server.
+So whatever an account uses has a ceiling, and the owner, whose players have none of these, always keeps a part.
+The numbers are in `ceilings.py`, and that of the database is `MOST_KEPT_BYTES` in `state.py`.
+
+| | One account | All accounts but the owner's together |
+|---|---|---|
+| The database | 20 MB for each player | - |
+| The coach, a day | 3 cents | 10 cents, and never more than 40% of `CHESS_COACH_DAILY_USD` |
+| The coach, 30 days | 20 cents | 1.50 dollars |
+| Stockfish, a day | 60 seconds | 200 seconds, and 300 with the owner |
+
+- A day begins at midnight UTC, and 30 days are today and the 29 before it.
+- What is used is counted for the account and not for the player, so another player does not start it again.
+  The amounts stay when an account is deleted, without anything that says whose they were, so that the ceilings for everyone hold.
+- Money is set aside before a call and put right after it, under a lock, so calls made at the same moment cannot pass a ceiling together.
+- Stockfish is counted after each search, so the searches that are under way when a ceiling is reached go over it by their own length.
+- When a ceiling is reached, the answer says what rests, for whom and until when, and `retry_at` has the time.
+  Reviews, puzzles and what Stockfish has found before need no search and go on.
+- What a player keeps is measured by the values in the tables, with 200 bytes more for each row.
+  For 40,000 attempts and for 20 MB of threads that took 12 and 0.4 milliseconds.
+
+**How the seconds were chosen.**
+Vercel's free plan gives the site 4 processor hours a month, which is 480 seconds a day, for Python and Stockfish together.
+One visit was measured five times, with a different game each time, in the real app with the real Stockfish and a stand-in for the model.
+It opened the page and one review, tried three other moves in it, made ten puzzles and got four moves in them wrong, asked the coach four questions, took one lesson about an opening and asked why one sacrifice works.
+
+| Visit | Searches | Stockfish, by the clock | Stockfish, processor | Python, processor |
+|---|---|---|---|---|
+| 1 | 29 | 15.2 s | 12.0 s | 7.4 s |
+| 2 | 20 | 12.7 s | 9.8 s | 7.9 s |
+| 3 | 48 | 21.9 s | 17.3 s | 9.6 s |
+| 4 | 48 | 22.4 s | 16.9 s | 9.2 s |
+| 5 | 20 | 11.4 s | 9.9 s | 7.5 s |
+
+So a visit took 11 to 22 seconds of Stockfish by the clock, which is what is counted, and 7 to 10 of Python.
+The rest of an opening lesson, which is worked out while the player is in it, took up to 7 of those seconds, with 35 searches.
+300 seconds of Stockfish leave Python 180 of the 480.
+Of them 200 are for everyone but the owner, which is about 9 to 17 such visits a day, and 60 for one account, which is about 3 to 5.
+
+This was a laptop that was busy with other work, and five visits are few.
+How fast Vercel's processor is was not measured: on one half as fast, an account has two visits a day and not four.

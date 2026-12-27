@@ -14,9 +14,10 @@ from chess_coach.migrations import Migration
 
 DATA = Path(__file__).parent / "data"
 NEXT = migrations.MIGRATIONS[-1].number + 1
-# Only the hosted copy has accounts and a queue, once for everyone.
+# Only the hosted copy has accounts, a queue and a count of Stockfish's time, once for everyone.
 ACCOUNTS = {
     "accounts", "account_sessions", "account_players", "account_links", "sign_in_codes", "work", "workers",
+    "engine_use",
 }  # fmt: skip
 
 
@@ -206,7 +207,7 @@ def test_a_schema_that_another_copy_makes_meanwhile_is_taken_as_it_is(shared):
         shared.migrate(late, shared.SCHEMA_NAME)
         starts = threading.Thread(target=start, args=(late,))
         with first.transaction():
-            first.execute("SELECT pg_advisory_xact_lock(%s)", (shared.LOCK,))
+            first.execute("SELECT pg_advisory_xact_lock(%s)", (shared.lock_of(name),))
             starts.start()  # it looks for the schema, finds none, and waits for the lock
             waits = "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
             until = time.monotonic() + 10
