@@ -1,8 +1,7 @@
 // What the server knows about a board, for what is said and offered about it.
-import { useSite } from '@/api/site';
 
 import { useLoss } from '../board/play/loss';
-import { useAiGame, useGone, useLesson, useMiss, useNote, usePath, usePlayer, useReview, useSet, useStrength, useTraining, useWalk } from '../drive/data';
+import { useAiGame, useCanFetch, useGone, useLesson, useMiss, useNote, usePath, usePlayer, useReview, useSet, useStrength, useTraining, useWalk } from '../drive/data';
 import { useJobs } from '../jobs';
 import type { Board } from '../store/model';
 import type { Known } from './told';
@@ -18,6 +17,7 @@ export function useWaits(board: Board): boolean {
 export function useKnown(board: Board): Known {
   const training = useTraining().data;
   const { subject } = board;
+  const miss = useMiss(board);
   const game = subject.kind === 'game' ? subject.id : null;
   return {
     review: useReview(board).data,
@@ -25,12 +25,12 @@ export function useKnown(board: Board): Known {
     ai: useAiGame(board).data,
     note: useNote(subject.kind === 'note' ? subject.id : null).data,
     gone: useGone(board),
-    miss: useMiss(board).data,
+    miss: miss.data,
+    noMiss: miss.later ? miss.error : null,
     strength: useStrength().data,
     level: usePlayer().data?.level.name ?? null,
     job: useJobs().find((job) => game !== null && job.game_id === game) ?? null,
-    // The hosted copy has no computer for it.
-    analyses: !useSite().hosted,
+    analyses: useCanFetch(),
     ideas: training?.patterns ?? NONE,
     backAfter: training?.again.after_days ?? null,
     path: usePath().data,

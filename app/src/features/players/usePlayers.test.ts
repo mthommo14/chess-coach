@@ -5,8 +5,8 @@ import { calledOf, playersOf, rightChoice } from './usePlayers';
 
 jest.mock('@/api/player', () => ({ choosePlayer: jest.fn(), chosenPlayer: () => null }));
 
-const ALEX: Player = { id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Australia/Perth', time_class: 'rapid', added_here: false };
-const FRIEND: Player = { id: 'friend', site: 'lichess', username: 'example_friend', name: null, time_zone: 'Europe/London', time_class: 'blitz', added_here: true };
+const ALEX: Player = { id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Australia/Perth', time_class: 'rapid', since: null, added_here: false };
+const FRIEND: Player = { id: 'friend', site: 'lichess', username: 'example_friend', name: null, time_zone: 'Europe/London', time_class: 'blitz', since: '2026-09-27', added_here: true };
 const BOTH = [ALEX, FRIEND];
 
 describe('usePlayers', () => {

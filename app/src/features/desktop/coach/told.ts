@@ -32,6 +32,8 @@ export interface Known {
   readonly gone: boolean;
   /** What the last wrong try at the puzzle on the board runs into. */
   readonly miss: WrongMoveAnswer | null;
+  /** Why the server cannot say that now, when it has said until when. */
+  readonly noMiss: string | null;
   /** Which of Stockfish's steps is near the player's own level. */
   readonly strength: Strength | null;
   /** How well the player plays, which decides how much a mate has to be explained. */
@@ -316,7 +318,7 @@ export function standsOf(board: Board, known: Known): Told | null {
  * as the puzzle waits for another. What Stockfish in the browser says of it is there first, and why comes from the server.
  */
 function aboutTry(board: Board, known: Known): Told | null {
-  const { miss } = known;
+  const { miss, noMiss } = known;
   const state = sessionOf(board)?.puzzle;
   if (!state) return null;
   const { puzzle, phase, other, ply, fen, wrongMoves } = state;
@@ -326,6 +328,6 @@ function aboutTry(board: Board, known: Known): Told | null {
   const last = missOf(board);
   // Who has been told what it did to the chance hears the reason after it, and nothing more where there is none.
   const said = last && miss?.uci === last.uci ? (last.chances ? miss.why : miss.comment) : null;
-  const why = last && said && aboutMove(moveName(last.fen, last.san), said);
+  const why = last && said ? aboutMove(moveName(last.fen, last.san), said) : noMiss;
   return last && (last.chances || why) ? row([last.chances && badWords(last.chances, telling(known)), why]) : null;
 }

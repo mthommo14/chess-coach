@@ -390,6 +390,10 @@ At most one thing at a time, and only on the board on show, or on the one of two
   It goes with the next move, "Speaks up" under You turns it off, and who was warned before the piece was taken is not told again.
   A warning goes with its move: after taking back, the next move is looked at like any other.
 - A message in the pill that is about one thread, such as "You gave up" with its Undo, is only seen in that thread, and Ctrl Z does nothing for it elsewhere (`toast.ts`).
+- A result that the hosted copy does not keep, because the player's room there is full, is sent once and not again (`onFull` in `features/puzzle/attemptQueue.ts`).
+  The pill says so the first time, and again only after there was room; a question to the coach is answered with the server's own sentence.
+- When Stockfish on the server has searched long enough for the day, the words under a wrong try say so and until when, in the place of the reason.
+  The arrow and the chances still come from Stockfish in the browser.
 - How strong Stockfish plays is said by how often it blunders, as measured in `engine/README.md`, and never by the number of a step alone.
 
 The talk is set like a page of a chess book (`styles/talk.css`).
@@ -451,6 +455,28 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
   A phone has a piece there instead, so that all four answers are in sight without scrolling.
 - The name of the app stands at the head of the sheet, where a thread will have its own, and on a phone over the board.
 - No step is a dead end: each has a way back that keeps what was typed, and every trouble has words and a way on (`shell/first/visit.ts`).
+- Most people come by a link in a chat, on a phone, in the browser of that chat app.
+  So signing in needs one tab and nothing else: the step with the code is still there after a reload or a look at the email (`signin/pending.ts`), the keyboard can offer the code, and the eighth digit sends it.
+  Such a browser is named, with a way to take the address along, and nobody is kept out by it (`signin/inApp.ts`).
+- What the server refuses is said with the time from which it is worth another try, and the field keeps what was typed.
+- Whoever was here before is greeted, and their address is in the field.
+- When another account signs in than the last time, what the browser kept of the last one goes before anything is shown (`signin/forget.ts`).
+
+The account on Chess.com or Lichess is asked for in a window with two steps (`shell/first/LinkUp.tsx`): the name, and then whether that is them and from which day their games are brought in.
+
+- The hosted copy opens it once, after the first code; closing it is an answer, and the page about the player has the same way in.
+  On a computer of the player's own the answer "I play on Chess.com or Lichess" opens it.
+- The page counts the games since that day itself, month by month and the newest first, because the server has no reason to fetch them before they are wanted (`first/count.ts`).
+  Where Chess.com does not answer, the sentence goes without a number.
+- What went wrong stands under the field with its ways on: the other site, another try, or on without an account.
+  Without it the coach asks again by itself once the site answers (`first/sought.ts`).
+
+While the games are on their way there is something to do: five puzzles stand on the board, and one message of the coach says how far it is (`first/Reading.tsx`, `first/told.ts`).
+
+- That message changes in its place, and "I have looked at your last game" comes after it as soon as the first game is ready, with the move it turned on.
+- With fewer than 20 games it says that this is too few to see what somebody does often, and offers the last 12 months.
+- It is asked how far it is every 1.5 seconds until the first game is ready, then every 10, every 6 in a queue and every 30 while the computer that does it is off (`jobs.ts`).
+  Nothing is asked while the page is hidden, and at once when it is looked at again.
 
 ### The end of a game
 
@@ -581,7 +607,9 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 
 - The page has four parts beside its contents: the player, what the coach keeps in mind, looks and settings, and who plays here.
   On a narrow page the contents are a strip with shorter names, so that all four are in sight from 320 on.
-  Nobody can be added or removed on the hosted copy, so there the fourth part only goes from one player to another, and is missing while there is one.
+  On the hosted copy the fourth part is the account (`library/you/Mine.tsx`): who is signed in and where, the account on Chess.com or Lichess with its games, and the way to delete everything.
+  Whoever has more than one player goes from one to another there.
+- Unlinking and deleting ask first, say what goes with it in numbers, and give the focus to the button that keeps it.
 - What is known about the player can be put right in the place where it is said.
 - What the coach keeps in mind is there in full, with a plan as a list of days in which today stands out.
   It is changed by telling the coach in the box at the foot of the page.
@@ -693,7 +721,8 @@ That menu is at the head of the coach's sheet, on a phone too.
 - The ways to begin that stand on a new thread stay as they are, so that nothing changes under a finger.
   What is new comes with the next new thread.
 - The hosted copy opens at once for somebody who was here before, as long as their session holds by its own date (`signin/session.ts`).
-  If it was ended somewhere else, the sign-in takes the place of the app as soon as the server says so.
+  If it was ended somewhere else, the sign-in takes the place of the app as soon as the server says so, and the first screen goes with it.
+- There the app looks for new games by itself when it is opened and the last look is over an hour ago, and says nothing of it.
 - Signing out sends what only this browser has, of every player who has used it and each as theirs, and clears all of this after it, also what is kept for the window alone (`signin/signOut.ts`).
   When something does not go for a reason that may pass, such as no network, nobody is signed out.
   What the server does not take is named before it goes, and so is what is here of a player who was removed.

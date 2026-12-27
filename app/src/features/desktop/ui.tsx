@@ -150,7 +150,9 @@ export function pickByKey(event: KeyboardEvent<HTMLElement>, at: number, count: 
   event.stopPropagation();
   const next = at === -1 ? 0 : (at + step + count) % count;
   pick(next);
-  (event.currentTarget.children[next] as HTMLElement).focus();
+  const chosen = event.currentTarget.children[next] as HTMLElement;
+  // A choice that has a field of its own is a button beside it.
+  (chosen.querySelector<HTMLElement>(':scope > [role=radio]') ?? chosen).focus();
 }
 
 // ---------- choosing and typing ----------

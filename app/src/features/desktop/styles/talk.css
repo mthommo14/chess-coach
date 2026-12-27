@@ -433,10 +433,14 @@
 
 /* What it is doing, in the place where its words will be. */
 .doing {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   color: var(--ink-3);
+}
+/* They follow the last word, also where the words take two lines. */
+.doing > :is(.dots, .lasts) {
+  margin-left: 8px;
+}
+.doing > .dots {
+  vertical-align: middle;
 }
 .doing > .lasts {
   font: var(--t-small);

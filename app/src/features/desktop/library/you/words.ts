@@ -2,21 +2,13 @@
 // when they are removed. Pure.
 import type { Job, LevelName, NoteKind, Player, PlayerDetails, PlayerSite, TimeClass, TrainingPlan } from '@/api/types';
 import { calledOf } from '@/features/players/usePlayers';
+import { sinceText, whenText } from '@/features/signin/clockWords';
 
 import { lowerFirst, onDay, plural, upperFirst } from '../../format';
+import { dateOf } from '../../shell/first/from';
+import { LEVEL_NAME, LEVELS } from '../../shell/first/levels';
+import { SITE_NAME, speedName } from '../../shell/first/link';
 import { doingWords } from '../../shell/first/told';
-import { SITE_NAME, speedName, troubleOf, type Failure, type Trouble, type Visit } from '../../shell/first/visit';
-
-export const LEVEL_NAME: Readonly<Record<LevelName, string>> = { new: 'New to chess', beginner: 'Beginner', club: 'Club level', strong: 'Strong player', master: 'Master' };
-
-/** The levels to choose from, with who is meant. The numbers are rapid ratings on Chess.com (docs/api.md). */
-const LEVELS: readonly { readonly level: LevelName; readonly says: string }[] = [
-  { level: 'new', says: 'You are learning how the pieces move' },
-  { level: 'beginner', says: 'You know the rules, up to a rating of 1000' },
-  { level: 'club', says: 'You play regularly, 1000 to 1600' },
-  { level: 'strong', says: 'You play in a club or in tournaments, 1600 to 2200' },
-  { level: 'master', says: 'You have a title, or play like it' },
-];
 
 export interface LevelChoice {
   readonly id: string;
@@ -82,11 +74,39 @@ export function fetchingWords(job: Job | null, at: string | null, now?: Date): s
   return job ? doingWords(job) : fetchedWords(at, now);
 }
 
-/** What stands in the way of an account. Who is here already has nothing to start without it. */
-export function accountTrouble(visit: Pick<Visit, 'site' | 'username' | 'step'>, failure: Failure): Trouble {
-  const trouble = troubleOf(visit, failure);
-  if (trouble.waits) return { ...trouble, says: 'I cannot reach ChessBrain. Start it on its computer, and try again.', remedies: ['again'], waits: false };
-  return trouble.remedies.includes('without') ? { ...trouble, says: `${SITE_NAME[visit.site]} is not answering. Try again in a moment.`, remedies: ['again'] } : trouble;
+// ---------- the account on the hosted copy ----------
+
+/** The same with the time of day, where a look for new games goes on by itself several times a day. */
+export function fetchingAt(job: Job | null, at: string | null, zone: string, now = Date.now()): string {
+  if (job?.status === 'failed') return job.error ?? 'That did not work. Try it again.';
+  if (job) return doingWords(job);
+  return at === null ? 'Not fetched yet' : `Last fetched ${sinceText(Date.parse(at), now, zone)}`;
+}
+
+/** From which day on their games are here. */
+export const sinceWords = (since: string | null): string => (since ? `From ${dateOf(since)} on` : 'All that were fetched');
+
+/** `sessions` counts this browser too. */
+export const devicesWords = (sessions: number): string => `You are signed in on ${sessions === 2 ? 'one' : sessions - 1}`;
+
+/** "on 14 January", when an account cannot be linked now. */
+export const linkWhen = (from: string | null, zone: string, now = Date.now()): string | null => (from === null || Date.parse(from) <= now ? null : whenText(Date.parse(from), now, zone));
+
+/** The question before the account on Chess.com or Lichess is let go. */
+export const unlinking = ({ username, games }: Pick<PlayerDetails, 'username' | 'games'>): { readonly asks: string; readonly says: string } => ({
+  asks: `Unlink ${username}?`,
+  says: `${games === 0 ? 'Nothing of it is here yet.' : `Its ${plural(games, 'game')} ${games === 1 ? 'leaves' : 'leave'} ChessBrain, with the puzzles and the numbers made from ${games === 1 ? 'it' : 'them'}.`} Our talks stay.`,
+});
+
+/** What goes with the account. What is not there is not counted. */
+export function deleting({ games, saved }: Pick<PlayerDetails, 'games' | 'saved'>): string {
+  const parts = [
+    games > 0 ? plural(games, 'game') : null,
+    saved.puzzle_sets > 0 ? plural(saved.puzzle_sets, 'set of puzzles', 'sets of puzzles') : null,
+    saved.lessons > 0 ? plural(saved.lessons, 'lesson') : null,
+    saved.chats > 0 ? plural(saved.chats, 'talk') : null,
+  ].filter((part) => part !== null);
+  return `This erases ${parts.length > 0 ? `${listOf(parts)}, and your email address` : 'your email address and everything you did here'}. Nobody can bring ${parts.length > 0 ? 'them' : 'it'} back.`;
 }
 
 /** What a note of the coach is, over its words. */

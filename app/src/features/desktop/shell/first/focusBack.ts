@@ -3,7 +3,7 @@
 // chosen, or else back to the button.
 import { useEffect, useRef, type RefObject } from 'react';
 
-import type { Trouble } from './visit';
+import type { Trouble } from './link';
 
 /** On a phone the keyboard would come up over what is to be read. */
 export const hasKeys = () => window.matchMedia('(hover: hover)').matches;
