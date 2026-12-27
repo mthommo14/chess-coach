@@ -94,7 +94,8 @@ Every non-2xx response has this body:
 `code` is one of `unauthorized`, `not_found`, `bad_request`, `expired`, `conflict`, `moved_on`, `too_many`, `closed`, `full`, `unavailable`, `internal`.
 `message` is a full sentence that is safe to show to the user.
 Where waiting helps, as with `too_many`, the error also has `retry_at`, the time from which it is worth trying again.
-A `message` that comes with `retry_at` says why, and need not say when: the app adds the time itself, by the clock and in the words of the page.
+The `message` then says why, and may end with a sentence that says when ("Try again in 40 minutes.").
+The app puts the time of `retry_at` by the reader's own clock in the place of such a sentence, or after a message without one, so that it stays true while the page is open.
 The app also reads the `Date` of every answer, so that a phone whose clock is wrong still counts down to the right moment.
 
 - What a player keeps on the hosted copy has a ceiling of 20 MB.

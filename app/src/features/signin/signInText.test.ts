@@ -31,6 +31,9 @@ describe('the sign-in screen', () => {
     expect(says({ code: 'unavailable', status: null, message: 'ChessBrain does not answer.' })).toBe('ChessBrain does not answer.');
     expect(says({ retryAt: NOW + 40_000 })).toBe('This address has had many codes today. Try again in a minute.');
     expect(says({ retryAt: NOW + 15 * 60_000 })).toBe('This address has had many codes today. You can try again at 14:20.');
+    // What the server says of the time is only true at that moment.
+    expect(says({ message: 'This address has had many codes today. Try again in 15 minutes.', retryAt: NOW + 15 * 60_000 })).toBe('This address has had many codes today. You can try again at 14:20.');
+    expect(says({ message: 'This address has had many codes today. Try again in 15 minutes.', retryAt: null })).toBe('This address has had many codes today. Try again in 15 minutes.');
     expect(says({ retryAt: new Date(2026, 11, 28, 8).getTime() })).toBe('This address has had many codes today. You can try again tomorrow at 08:00.');
     expect(says({ code: 'closed', status: 403, message: 'ChessBrain is not open yet.' })).toBe('ChessBrain is not open yet.');
   });

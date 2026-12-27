@@ -18,7 +18,7 @@ export function useDays(zone?: string, before: string | null = null) {
   const reaches = reachesFor(today, before);
   const [choice, choose] = useState<DayChoice>(() => {
     const first = reaches.find(({ reach }) => reach === (before === null ? '3m' : '12m')) ?? reaches[0];
-    return { reach: first?.reach ?? 'day', own: '' };
+    return first ? { reach: first.reach, own: '' } : { reach: 'day', own: dayOfReach('12m', before ?? today, '')! };
   });
   const day = dayOfReach(choice.reach, today, choice.own);
   return { today, reaches, choice, choose, day: day !== null && (before === null || day < before) ? day : null, before };
@@ -27,7 +27,8 @@ export function useDays(zone?: string, before: string | null = null) {
 /** `missing` is whether they went on without a good day, which is said under it. */
 export function Days({ days: { today, reaches, choice, choose, before }, missing }: { readonly days: ReturnType<typeof useDays>; readonly missing: boolean }) {
   const all: readonly Reach[] = [...reaches.map(({ reach }) => reach), 'day'];
-  const pick = (reach: Reach) => choose({ ...choice, reach });
+  // A day of their own begins with the one that was chosen until then: an iPhone shows an empty date as an empty box.
+  const pick = (reach: Reach) => choose({ reach, own: choice.own || (reach === 'day' && dayOfReach(choice.reach, today, '')) || '' });
   const own = choice.reach === 'day';
   return (
     <div className="picks" role="radiogroup" aria-label="From which day" onKeyDown={(event) => pickByKey(event, all.indexOf(choice.reach), all.length, (index) => pick(all[index]!))}>

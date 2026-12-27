@@ -3,6 +3,7 @@
 // the costliest mistake last happened, before the move, and waits for a better one.
 import { useRef, useState } from 'react';
 
+import { useSite } from '@/api/site';
 import type { Beginning, GamesPage, PlayerDetails, PlayerSite, ProgressReport } from '@/api/types';
 
 import { moreToAnalyse } from '../coverage';
@@ -215,11 +216,13 @@ function LookBtn({ days, children }: { readonly days?: number; readonly children
 
 /** The ways to have more games of one's own here. */
 function Bring({ site }: { readonly site: PlayerSite | null }) {
+  const { hosted } = useSite();
   const [adding, setAdding] = useState(false);
   return (
     <>
       {site ? <LookBtn>Look for new games</LookBtn> : <Btn look="ink" onClick={toAccount}>From Chess.com or Lichess</Btn>}
-      <Btn onClick={() => setAdding(true)}>Paste a game</Btn>
+      {/* The hosted copy keeps no game that was pasted. */}
+      {hosted ? null : <Btn onClick={() => setAdding(true)}>Paste a game</Btn>}
       {adding ? <AddGame onClose={() => setAdding(false)} /> : null}
     </>
   );

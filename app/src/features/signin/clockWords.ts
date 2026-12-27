@@ -19,12 +19,14 @@ export function whenText(at: number, now: number, zone?: string): string {
 }
 
 const SOON_MS = 90_000;
+/** The last sentence of the server where that says when: "Try again in 40 minutes." Nobody knows how long the page stays open. */
+const WHEN = /\s*\b(?:Try again|Ask again|Come back|You can (?:try|ask|link))\b[^.]*\.$/;
 /**
- * What the server says of something that it does not do now. From when on it does, it leaves to the page, which knows what
- * time it is where the reader is.
+ * What the server says of something that it does not do now, with the time from which it does by the clock of whoever reads
+ * it, which stays true while the page is open.
  */
 export const laterText = (message: string, retryAt: number | null, now: number): string =>
-  retryAt === null || retryAt <= now ? message : `${message} ${retryAt - now < SOON_MS ? 'Try again in a minute' : `You can try again ${whenText(retryAt, now)}`}.`;
+  retryAt === null || retryAt <= now ? message : `${message.replace(WHEN, '')} ${retryAt - now < SOON_MS ? 'Try again in a minute' : `You can try again ${whenText(retryAt, now)}`}.`;
 
 /** "today at 14:20", "yesterday at 09:05" or "on 12 December", for when something was done. */
 export function sinceText(at: number, now: number, zone?: string): string {

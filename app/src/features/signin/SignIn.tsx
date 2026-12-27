@@ -294,7 +294,7 @@ function OpenedIn({ app }: { readonly app: string }) {
   };
   return (
     <div className="opened-in">
-      <p>This page is open inside {app}, and you will be signed in only here. If you would rather have it in your own browser, copy the address and open it there.</p>
+      <p>You are inside {app}, and signing in counts only here. Rather in your own browser? Take the address there.</p>
       <Btn icon={copied ? 'check' : 'copy'} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy the address'}</Btn>
     </div>
   );

@@ -90,6 +90,11 @@ function Confirm({ account, zone, linking, onYes, onNo, onWithout }: {
     setAsked(true);
   };
   const missing = asked && days.day === null;
+  // On a low phone what stands in the way would be below the edge of the window.
+  const ways = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (trouble) ways.current?.scrollIntoView({ block: 'nearest' });
+  }, [trouble]);
   return (
     <>
       <FoundCard account={account} />
@@ -106,7 +111,7 @@ function Confirm({ account, zone, linking, onYes, onNo, onWithout }: {
       )}
       {trouble ? <p className="problem" role="alert">{trouble.says}</p> : null}
       {trouble?.remedies.length ? <div className="acts"><Ways linking={linking} onWithout={onWithout} /></div> : null}
-      <div className="acts">
+      <div ref={ways} className="acts">
         <Btn look="ink" busy={busy === 'take'} onClick={yes}>{played ? 'Yes, bring in my games' : 'Yes, that is me'}</Btn>
         <Btn disabled={busy !== null} onClick={onNo ?? closeOver}>That is not me</Btn>
       </div>

@@ -117,7 +117,7 @@ export function createAccounts({ hosted, pace = 1 }) {
     if (address.startsWith('closed')) throw new Refused(403, 'closed', 'ChessBrain takes nobody new just now.');
     if (address.startsWith('nomail')) throw new Refused(503, 'unavailable', 'The email could not be sent.');
     const now = Date.now();
-    if (address.startsWith('busy')) throw new Refused(429, 'too_many', 'That address has had enough emails for now.', now + 40 * MINUTE);
+    if (address.startsWith('busy')) throw new Refused(429, 'too_many', 'This address has had all the codes I can send it for now. Try again in 40 minutes.', now + 40 * MINUTE);
     const before = [...codes.entries()].find(([, code]) => code.email === address && code.sent > now - MINUTE);
     const blocked = [...codes.values()].find((code) => code.email === address && code.blockedUntil > now);
     if (blocked) throw new Refused(429, 'too_many', 'That were too many tries.', blocked.blockedUntil);
@@ -201,7 +201,7 @@ export function createAccounts({ hosted, pace = 1 }) {
     if (hosted) {
       const free = myLinkFrom(account);
       if (free) throw new Refused(429, 'too_many', 'You have linked two accounts in the last 30 days.', Date.parse(free));
-      if (found.username.toLowerCase().includes('busy')) throw new Refused(429, 'too_many', 'Too many people are waiting for their first game just now.', Date.now() + 90 * MINUTE);
+      if (found.username.toLowerCase().includes('busy')) throw new Refused(429, 'too_many', 'Many people are waiting for their first game just now. Come back tomorrow.', Date.now() + DAY);
       account.links.push(Date.now());
     }
     Object.assign(player, { site: found.site, username: found.username, since: from, rating: found.level ? { site, time_class: 'rapid', value: 1134 } : null });
