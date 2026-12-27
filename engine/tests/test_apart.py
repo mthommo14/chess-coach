@@ -5,15 +5,13 @@ so whoever adds one has to say which it is, and then the second one looks throug
 """
 
 import json
-import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.openapi.utils import get_openapi
 
-from chess_coach import config, library, openings, pasted, play, players, review, state, training_plan
-from chess_coach.coach import plan, walks
-from tests import world
+from chess_coach import config, library, openings, players, review, state
+from tests import saved, world
 
 # The same for everyone. Who plays on this computer, and who was removed, is nobody's own either.
 SHARED = {
@@ -32,35 +30,6 @@ OWN = {
 WORDS = {"main": "Quokka", "friend": "Numbat", "added": "Bilby"}
 
 
-def _fill(who: str) -> dict:
-    """Games and saved work whose every free text has this player's word in it, and the ids they got."""
-    word = WORDS[who]
-    puzzle = {"id": "mine:1:7:missed_chance", "fen": world.FEN, "orientation": "white"}
-    made = state.create_set(f"{word} set", f"{word} reason", [puzzle])
-    state.record_attempt(puzzle["id"], "failed", False, 1, 0, 900, made["id"])
-    lesson_id = f"les_{word}"
-    state.create_lesson(lesson_id, {
-        "title": f"{word} lesson", "opening": {"name": "Italian Game", "eco": "C50"}, "side": "white", "intro": word,
-        "lines": [{"id": "l1", "name": f"{word} line", "moves": []}], "links": [],
-    }, None, None)  # fmt: skip
-    with pytest.MonkeyPatch.context() as then:  # so long ago that it is due again, and progress names it
-        then.setattr(state, "now_iso", lambda: "2026-01-05T03:00:00Z")
-        state.record_drill(lesson_id, "l1", 1, True)
-    state.save_chat_session(f"chat_{word}", None)
-    turn = state.add_chat_turn(f"chat_{word}", f"{word} question", None)
-    state.end_chat_turn(turn, "done", [])
-    state.add_memory("goal", f"{word} goal")
-    later = time.time() + 3600  # its age is told, and stays 0 while the test runs
-    state.keep_thread("thread", 0, json.dumps({"name": f"{word} thread"}), later, 1)
-    training_plan.keep(f"{word} plan", [word])
-    job, _ = state.add_job("game", {"game_id": word})
-    game = pasted.keep(f'[White "{word}"]\n[Black "{word}s friend"]\n\n1. e4 e5 1-0', "white", True)
-    walk = walks.start(plan.of_line(world.START, ["e2e4", "e7e5"], f"{word} walk", "white"), "together", None)
-    return {"walk": walk["id"], "set": made["id"], "lesson": lesson_id, "game": "1", "job": job["id"],
-            "chat": f"chat_{word}", "sim": play.start(world.START, None, None, "white", 1)["id"],
-            "pasted": game}  # fmt: skip
-
-
 @pytest.fixture
 def three(built, tmp_path_factory, monkeypatch, chat_client):
     """The usual player, one from the settings and one who was added in the app, each with their own opponents."""
@@ -77,7 +46,7 @@ def three(built, tmp_path_factory, monkeypatch, chat_client):
     for who, player in found.items():
         with config.playing_as(player):
             world.build(config.data_dir(), opponent=f"{WORDS[who]}_", outcome="W" if who == "main" else "L")
-            ids[who] = _fill(who)
+            ids[who] = saved.fill(who, WORDS[who])
     return chat_client, {who: (player.id if player else players.USUAL) for who, player in found.items()}, ids
 
 

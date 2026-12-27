@@ -85,7 +85,7 @@ class Player:
     data: Path
     coaching: Coaching = Coaching()
     site: str | None = CHESS_COM  # None goes with an empty username
-    added_here: bool = False  # in the app, and not in a settings file
+    added_here: bool = False  # in the app, and not in a settings file. On the hosted copy: with an account
     since: str | None = None  # the day their games are brought in from, YYYY-MM-DD in their time zone
 
 
@@ -199,7 +199,7 @@ def level() -> "Level":
 
 
 def coaching() -> Coaching:
-    """What the player's coaching goes by. The hosted copy has it from what was published."""
+    """What the player's coaching goes by. The hosted copy has the owner's from what was published."""
     found, changed = _coaching(), set_in_app()
     named = {key: changed[key] for key in ("time_zone", "time_class") if changed.get(key)}
     return Coaching.read(found.settings() | named) if named else found
@@ -207,7 +207,7 @@ def coaching() -> Coaching:
 
 def _coaching() -> Coaching:
     chosen = player()
-    if hosted():
+    if hosted() and not (chosen and chosen.added_here):  # who came with an account has them in the database
         from chess_coach import published
 
         return published.coaching()
@@ -248,7 +248,7 @@ def offline() -> bool:
 
 def hosted() -> bool:
     """Whether this is the copy on the internet (CHESS_COACH_HOSTED=1): it asks for a sign-in, reads published data
-    and cannot fetch or analyse games."""
+    and leaves fetching and analysing games to another computer."""
     return os.environ.get("CHESS_COACH_HOSTED") == "1"
 
 

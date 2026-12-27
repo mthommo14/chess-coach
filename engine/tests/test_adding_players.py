@@ -189,8 +189,25 @@ def test_changing_the_usual_player_leaves_their_file_alone(client, monkeypatch, 
     assert back["name"] is None and back["level"]["source"] == "unknown"
     refused(client.patch("/api/player", json={}), 400, "bad_request")
     refused(client.patch("/api/player", json={"time_zone": "Mars/Olympus"}), 400, "bad_request")
-    refused(client.patch("/api/player", json={"site": "lichess", "username": "x1"}), 404, "not_found")
+    refused(client.patch("/api/player", json={"site": "lichess", "username": "x1"}), 409, "conflict")
+    refused(client.patch("/api/player", json={"since": "2020-01-01"}), 400, "bad_request")  # all of them are here
     refused(client.delete("/api/player"), 409, "conflict")
+
+
+def test_games_are_brought_in_from_the_day_they_said_and_an_earlier_one_later(client, sites):
+    sites.chess_com["example_friend"] = []
+    friend = add(client, site="chess.com", username="example_friend", since="2026-10-01")
+    assert friend["since"] == "2026-10-01"
+    changed = client.patch("/api/player", headers=as_(friend), json={"since": "2026-01-01"}).json()
+    assert changed["since"] == "2026-01-01"
+    waiting = client.get("/api/jobs", headers=as_(friend)).json()["jobs"]
+    assert sorted(job["kind"] for job in waiting) == ["first", "refresh"]
+    [listed] = [p for p in client.get("/api/health").json()["players"] if p["id"] == friend["id"]]
+    assert listed["since"] == "2026-01-01"
+    told = refused(client.patch("/api/player", headers=as_(friend), json={"since": "2026-02-01"}), 400, "bad_request")
+    assert "2026-01-01" in told
+    nobody_there = client.post("/api/players", json={"level": "new", "since": "2026-01-01"})
+    refused(nobody_there, 400, "bad_request")
 
 
 # ---------- removing ----------

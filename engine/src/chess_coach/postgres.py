@@ -1,14 +1,13 @@
 """The app state in Postgres, for the hosted copy: the same tables and the same SQL as state.sqlite.
 
 `state.connect()` hands out a `Connection` from here when CHESS_COACH_STATE=postgres, so nothing else in `state.py`
-knows which database it talks to. Two groups of tables exist only here, because only a hosted copy needs them: who
-is signed in (`signin.py`), and which conversation is being answered (`turns.py`), as each request may reach another
-copy of the program.
+knows which database it talks to. Some tables exist only here, because only a hosted copy needs them: the accounts
+and their codes (`accounts_store.py`, `codes.py`), the queue of work, and which conversation is being answered
+(`turns.py`), as each request may reach another copy of the program.
 
 - The tables live in a schema of their own, one for each player, which Supabase's public REST API does not serve. Row
   level security is on with no policy, and Supabase's public roles have no right to the schema.
-- What belongs to no player is in the usual player's schema alone: who is signed in, who was invited, and what the
-  coach has cost.
+- What belongs to no player is in the usual player's schema alone: the accounts, the queue, and what the coach has cost.
 - Connections go through Supabase's transaction pooler (port 6543), because its direct address is IPv6 only. The
   pooler gives each transaction any free connection, so nothing may be prepared or set for longer than that.
 """

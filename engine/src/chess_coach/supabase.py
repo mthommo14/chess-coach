@@ -1,7 +1,7 @@
-"""Calls to the Supabase project a hosted copy uses: its sign-in service and its file storage.
+"""Calls to the file storage of the Supabase project a hosted copy uses.
 
 The secret key stays on the server. It goes in the `apikey` header, which is where Supabase's `sb_secret_` keys belong.
-Storage: https://supabase.com/docs/reference/self-hosting-storage, sign-in: https://supabase.com/docs/reference/auth
+https://supabase.com/docs/reference/self-hosting-storage
 """
 
 import os
