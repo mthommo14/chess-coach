@@ -968,7 +968,8 @@ Long work in the background.
 
 - `kind` is `refresh` (fetch the newest games and analyse the new rapid ones), `game` (analyse one game) or `first` (a new player's games).
   `first` starts by itself when a player with an account is added.
-  It fetches their games from their day `since` on, the newest 5,000 at the most, and analyses the newest one in full, with its mistakes and puzzles, so that there is something to look at within half a minute or so.
+  It fetches their games from their day `since` on, the newest 5,000 at the most, and analyses the newest one in full, so that there is something to look at within half a minute or so on a computer that is not busy.
+  The review comes first, and the puzzles from the game some time after it.
   Then it does the same for the rest of their newest 40, in parts of 3, 10, 10 and 16.
   After each part the screens can be read again: `ready` on the job counts the analysed games that are on them.
 - A `game` has its first moments after some seconds, and `GET /api/games/{id}` shows them as they come.
@@ -978,9 +979,12 @@ Long work in the background.
 - `ready` is `null` for a `refresh`.
 - `status` is `queued`, `running`, `done` or `failed`.
 - On the hosted copy the owner's computer does the work, for one player at a time, and everybody's first game comes before anybody's second part.
+  A later part steps aside when somebody waits for a first game or for a game they have asked for, and goes on afterwards with what it had found.
   `ahead` is how many players it looks at before this one, or `null` when it is this one's turn or that does not apply.
   `asleep` is `true` when that computer has not been heard of for two minutes: the work is kept, and goes on when it is back.
   A `first` is one job there too, from its first part to its last, and is `queued` between two parts.
+  Its `step` is then "4 of 40 games are ready.", and "Waiting for its turn" when it stepped aside or has not begun.
+  A part that failed is tried twice more by itself, after a minute and after five: the job is `queued` until then, and `step` says what went wrong.
   When `ready` has grown, the next request already reads the new games.
 - `step` says what is happening in words for the player.
   A finished refresh that had no games to look at says so there, such as "There are no rapid games in the last 7 days, only 2 blitz."
@@ -2073,7 +2077,11 @@ On the hosted copy the work is queued for the owner's computer.
 
 - A `refresh` that has ended less than 10 minutes ago is returned as it is, and no other is started.
   The app asks for one by itself when it is opened and `fetched_at` is over an hour old, and the computer does so every night for everyone who was here in the last 14 days.
-- A `refresh` analyses the newest 3 new games of the player's `time_class` by itself; any other is analysed when it is asked for with `game`.
+- A `refresh` analyses those of the newest 3 games of the player's `time_class` that are not analysed yet; any other is analysed when it is asked for with `game`.
+  Its `step` at the end is "4 more games came in." or "There are no new games."
+- One player can have 10 games waiting: another `game` gets `400` with `bad_request`.
+  The first 5 that they ask for in 24 hours go before other people's later parts, and any more go last.
+- A `first` that failed before its first game was ready gets `429` with `too_many` and `retry_at` while too many people wait for theirs, as adding a player does.
 - A player from the settings gets `503` with `unavailable` and a message that says where their games are fetched.
 
 ### GET /api/jobs/{id}

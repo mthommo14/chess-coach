@@ -115,6 +115,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `traces [n] [--last N]` | Lists the coach's last 20 turns, or `--last N` of them, and with the number of one tells step by step how its answer came to be (`coach/trace.py`). |
 | `ai-game [--white MODEL] [--black MODEL] [--effort medium] [--day YYYY-MM-DD]` | Lets two Claude models play each other and keeps the game in `ai-games/` in the repository (see "Games between AIs"). |
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
+| `worker [--stop]` | Fetches and analyses the games of everyone with an account on the hosted copy, until it is stopped (see [docs/worker.md](../docs/worker.md)). Its data directory is `engine/data-site/`. |
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
 | `signed-in list`, `signed-in end <id>` or `end all` | Lists the browsers in which the owner is signed in to the hosted copy, or signs them out, such as when a phone is lost. |
 | `invite make https://<site>`, `invite list`, `invite end <id>` | Makes the link that lets a guest in to the hosted copy and prints it once, lists the links, or ends one with the sessions it made. |
@@ -769,7 +770,9 @@ What anyone changes in the app about themselves is in `player.json` in their dat
 ### A new player's first games
 
 Adding an account starts the job `first` (`newcomer.py`).
-It fetches the newest games and analyses the newest 4 in full, then 36 more in parts of 10, 10 and 16, and after each part the mistakes and puzzles are there.
+It fetches their games from the day they chose (`since`), the newest 5,000 at the most, and analyses the newest one in full, then 39 more in parts of 3, 10, 10 and 16.
+After each part the mistakes and puzzles are there.
+For an account on the hosted copy the worker does the same parts (see "The hosted copy").
 Nothing is done twice when it is stopped and started again.
 The player's `time_class` becomes the kind they played most in their newest 100 games.
 
@@ -821,7 +824,7 @@ It is the same API with these switched on, and the local copy uses none of it.
 
 | Variable | What it does |
 |---|---|
-| `CHESS_COACH_HOSTED=1` | Turns on the sign-in, fetches the published data, and refuses background jobs. The server does not start when a setting it needs is missing. |
+| `CHESS_COACH_HOSTED=1` | Turns on the sign-in, fetches the published data, and leaves background jobs to the worker, or refuses them for the owner's players. The server does not start when a setting it needs is missing. |
 | `CHESS_COACH_STATE=postgres` | Keeps the state in Postgres and not in `state.sqlite`. |
 | `ALLOWED_EMAIL` | The one address that may sign in with a code. |
 | `RESEND_API_KEY` | Sends the email with the code. |
@@ -838,6 +841,13 @@ It is the same API with these switched on, and the local copy uses none of it.
   Each published file has a hash in its name, and the folder's `manifest.json` says which belong together.
   The server fetches them at the first signed-in request about a player, and looks for a newer manifest once a minute.
   `GET /api/health` alone fetches only `shared/`, unless it is asked for the counts.
+  For the player of an account the database says which version is out (`work_queue.version`), so a new one is fetched at the next request.
+- **The worker** (`worker.py`, `work_queue.py`): `chess-coach worker`, on a computer of the owner's, does the jobs of the accounts, one at a time and each in a process of its own.
+  The line is the table `work`, with one row for each job, and `claim` alone decides who is next.
+  A worker holds a job for a minute at a time and with a token, so one that died loses it and can write nothing any more.
+  A part has to come to the same when it is done twice, because one that was cut short is done again.
+  `published.publish_player` puts one player's files in their own folder of the bucket, and touches no other and not `shared/`.
+  [docs/worker.md](../docs/worker.md) says how to run it.
 - **The part of the library**: ratings 600 to 1900 for a player of about 1100, popularity 50 or more, and at most 300 puzzles for each theme per 100 rating points and 20 for each opening and side per 200 points.
   Brilliant moves are there for every rating, because the player picks the level: at most 60 of each kind per 100 points.
   `publish` prints what it kept and what it left out.
