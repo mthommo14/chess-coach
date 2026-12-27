@@ -12,6 +12,7 @@ import { deleteAccount, leave } from '@/features/signin/signOut';
 import { usePlayer } from '../../drive/data';
 import { bringOlder } from '../../drive/begins';
 import { messageOf } from '../../drive/walks';
+import { plural } from '../../format';
 import { refreshGames } from '../../games';
 import { isGoing, useJobs } from '../../jobs';
 import { invalidate, provide, reload, useResource } from '../../resource';
@@ -122,7 +123,7 @@ function Linked({ player, account: { link_from: from } }: { readonly player: Pla
         <Setting title={player.username} about={fetchingAt(job, player.fetched_at, zone)}>
           <Btn look="quiet" busy={going} onClick={() => void refreshGames()}>Look for new games</Btn>
         </Setting>
-        <Setting title={player.games === 1 ? '1 game' : `${player.games.toLocaleString('en')} games`} about={sinceWords(player.since)}>
+        <Setting title={going && player.games === 0 ? 'Your games are on the way' : plural(player.games, 'game')} about={sinceWords(player.since)}>
           {player.since ? <Btn look="quiet" disabled={going} onClick={() => setAsking('older')}>Bring in older ones</Btn> : null}
         </Setting>
         <Setting title="Another account?" about={again ? `You can link one ${again}` : 'Unlink this one first'}>
