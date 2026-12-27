@@ -2,14 +2,22 @@
 however many copies of the app are running."""
 
 import asyncio
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 import duckdb
 import pytest
 
-from chess_coach import config, db, postgres, state, turns
+from chess_coach import config, db, migrations, postgres, state, turns
 from chess_coach.coach import chat, openrouter
 from tests.chat_fakes import parse_stream
+
+
+def has_room(usd: float, limit: float) -> bool:
+    try:
+        return state.reserve_spend(usd, limit) > 0
+    except state.OverBudgetError:
+        return False
 
 
 def _use_everything() -> dict:
@@ -92,11 +100,11 @@ def test_the_tables_are_private(shared):
             "WHERE nspname = ? AND relkind = 'r' AND NOT relrowsecurity", (postgres.SCHEMA_NAME,),
         ).fetchall()  # fmt: skip
         tables = con.execute("SELECT tablename FROM pg_tables WHERE schemaname = ?", (postgres.SCHEMA_NAME,)).fetchall()
+    everyones = set()
+    for step in migrations.MIGRATIONS:
+        everyones |= set(re.findall(r"CREATE TABLE (?:IF NOT EXISTS )?(\w+)", step.hosted + step.hosted_once))
     assert open_tables == []
-    assert {name for (name,) in tables} - set(state.STATE_TABLES) == {
-        "migrations", "sign_ins", "sign_in_tries", "invites", "guest_sign_ins", "chat_turns", "accounts",
-        "account_sessions", "account_players", "account_links", "sign_in_codes", "work", "workers",
-    }  # fmt: skip
+    assert {name for (name,) in tables} == {"migrations", *state.STATE_TABLES, *everyones}
 
 
 def test_a_failed_block_is_undone(shared):
@@ -108,8 +116,7 @@ def test_a_failed_block_is_undone(shared):
 
 def test_the_ceiling_holds_when_calls_arrive_together(shared):
     with ThreadPoolExecutor(8) as pool:
-        got = list(pool.map(lambda _: state.reserve_spend(0.01, 0.055), range(24)))
-    assert sum(g is not None for g in got) == 5
+        assert sum(pool.map(lambda _: has_room(0.01, 0.055), range(24))) == 5
     assert state.spent_today() == pytest.approx(0.05)
 
 
@@ -120,7 +127,7 @@ def test_one_player_cannot_use_up_the_others_day(friend, request, kept_in):
 
     def ask(who) -> bool:
         with config.playing_as(who):
-            return state.reserve_spend(0.1, 1.0) is not None
+            return has_room(0.1, 1.0)
 
     with ThreadPoolExecutor(8) as pool:
         assert sum(pool.map(lambda _: ask(friend), range(12))) == 6  # 60 cents of the dollar
@@ -131,7 +138,7 @@ def test_one_player_cannot_use_up_the_others_day(friend, request, kept_in):
 
 
 def test_a_player_alone_has_the_whole_day(data_dir):
-    assert [state.reserve_spend(0.25, 1.0) is not None for _ in range(5)] == [True] * 4 + [False]
+    assert [has_room(0.25, 1.0) for _ in range(5)] == [True] * 4 + [False]
 
 
 @pytest.mark.parametrize("kept_in", ["sqlite", "postgres"])

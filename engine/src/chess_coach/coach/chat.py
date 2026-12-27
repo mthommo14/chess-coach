@@ -555,9 +555,9 @@ class ChatManager:
                 await self._answer(turn, message, parsed, claudes, call, emit)
         except _StoppedError:
             pass
-        except openrouter.OverBudgetError:
-            spent = "The coach has used up today's budget. It is back tomorrow."
-            await emit(tr.finish({"code": "unavailable", "message": spent}))
+        except openrouter.OverBudgetError as err:
+            back = state.iso(err.until)
+            await emit(tr.finish({"code": "unavailable", "message": str(err), "retry_at": back}))
         except Exception as err:
             log.exception("chat turn failed", exc_info=err)
             self.status = "unavailable"

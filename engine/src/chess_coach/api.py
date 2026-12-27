@@ -4,7 +4,7 @@ import contextlib
 import logging
 import os
 import secrets
-import time
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 import duckdb
@@ -63,21 +63,21 @@ REFUSALS: dict[type[Exception], tuple[int, str]] = {
     pasted.PastedError: (400, "bad_request"),
     path.UnknownStepError: (404, "not_found"),
     play.PlayConflict: (409, "conflict"), play.PlayError: (400, "bad_request"),
+    state.FullError: (413, "full"),
 }  # fmt: skip
 
 
 class ApiError(Exception):
     """An error with a status, a contract error code and a message that is safe to show to the user."""
 
-    def __init__(self, status: int, code: str, message: str, retry_at: float | None = None):
+    def __init__(self, status: int, code: str, message: str):
         super().__init__(message)
-        self.status, self.code, self.message, self.retry_at = status, code, message, retry_at
+        self.status, self.code, self.message = status, code, message
 
 
-def error_body(code: str, message: str, retry_at: float | None = None) -> dict:
-    """What every refusal looks like. `retry_at` is when it is worth trying again, in seconds since 1970."""
-    when = {"retry_at": queries.iso_from_seconds(retry_at)} if retry_at else {}
-    return {"error": {"code": code, "message": message} | when}
+def error_body(code: str, message: str, until: datetime | None = None) -> dict:
+    """`until` is the time from which it is worth trying again."""
+    return {"error": {"code": code, "message": message} | ({"retry_at": state.iso(until)} if until else {})}
 
 
 def _token_check(token: str | None):
@@ -131,14 +131,16 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
 
     @app.exception_handler(ApiError)
     async def api_error(_: Request, err: ApiError) -> JSONResponse:
-        return JSONResponse(error_body(err.code, err.message, err.retry_at), status_code=err.status)
+        return JSONResponse(error_body(err.code, err.message), status_code=err.status)
 
     def refuse(status: int, code: str):
         async def answer(_: Request, err: Exception) -> JSONResponse:
-            retry_at = getattr(err, "retry_at", None)
-            if isinstance(err, endpoints.SlowDownError):
-                retry_at = time.time() + SLOW_DOWN_SECONDS
-            return JSONResponse(error_body(code, str(err), retry_at), status_code=status)
+            until = None
+            if isinstance(err, accounts_store.WaitError):
+                until = datetime.fromtimestamp(err.retry_at, UTC)
+            elif isinstance(err, endpoints.SlowDownError):
+                until = datetime.now(UTC) + timedelta(seconds=SLOW_DOWN_SECONDS)
+            return JSONResponse(error_body(code, str(err), until), status_code=status)
 
         return answer
 
@@ -171,7 +173,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
 
     @app.exception_handler(stockfish.EngineFailedError)
     async def no_engine(_: Request, err: stockfish.EngineFailedError) -> JSONResponse:
-        return JSONResponse(error_body("unavailable", str(err)), 503)
+        return JSONResponse(error_body("unavailable", str(err), getattr(err, "until", None)), 503)
 
     if config.shared_state():
         from chess_coach import postgres

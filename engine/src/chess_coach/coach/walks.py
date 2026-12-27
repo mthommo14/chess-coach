@@ -14,7 +14,7 @@ import chess
 
 from chess_coach import exchange, knowledge, level, openings, path, pictures, state, words
 from chess_coach.coach import board as practice
-from chess_coach.coach import facts, first_steps, ideas, plan
+from chess_coach.coach import engine, facts, first_steps, ideas, plan
 from chess_coach.coach.plan import Step
 from chess_coach.stockfish import EngineFailedError
 
@@ -347,8 +347,10 @@ def attempt(walk_id: str, text: str) -> dict:
                       highlights=piece)  # fmt: skip
     try:
         found = _runs_into(b, move)
-    except EngineFailedError:
+    except EngineFailedError as err:
         found = None
+        if isinstance(err, engine.RestingError) and not keeps:  # nobody can say then that the move is a bad one
+            return _tried("good", f"{_san(b, move)} is not the move of this lesson. {err}", place, highlights=piece)
     if found is None and not keeps:
         _missed(here)
         return _tried("wrong", f"{_san(b, move)} is not the move here. {_with_clue(here)}", place, highlights=piece)
@@ -583,7 +585,8 @@ def _prompt(here: _Here) -> str:
 def _closes(here: _Here) -> list[str]:
     part, voice = here.part, facts.Voice(here.me, by_number=level.reads_numbers())
     if part["id"] == "moves" and here.plan["opening"]:
-        return [f"That is {_the(here.plan['title'])}.", _verdict(here.plan["win"], voice)]
+        stands = _verdict(here.plan["win"], voice) or here.plan.get("missing", "")
+        return [f"That is {_the(here.plan['title'])}.", stands]
     if part["id"] == "next":
         return ["That is the main line." if part.get("usual") else "", "From here it is a normal game."]
     if part["closes"]:
