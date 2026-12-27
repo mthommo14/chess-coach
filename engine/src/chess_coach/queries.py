@@ -65,6 +65,20 @@ def library() -> Iterator[duckdb.DuckDBPyConnection | None]:
         con.close()
 
 
+def library_from() -> int:
+    """The rating of the easiest puzzle in the library, without fetching it. 0 where there is no library."""
+    if hosted():
+        return published.library_from()
+    path = library_db()
+    return _lowest(path, path.stat().st_mtime_ns) if path.exists() else 0
+
+
+@lru_cache(maxsize=1)  # closing the file can take DuckDB a second
+def _lowest(path: Path, _changed: int) -> int:
+    with contextlib.closing(duckdb.connect(str(path), read_only=True)) as con:
+        return con.execute("SELECT min(rating) FROM puzzles").fetchone()[0] or 0
+
+
 # ---------- counts and profile ----------
 
 

@@ -116,6 +116,7 @@ describe('a puzzle', () => {
     expect(row(single('solving'))).toBe('Back one move, Hint, Show me | ');
     expect(row(single('revealing'))).toBe('Pause | ');
     expect(row(single('solved'))).toBe('Back one move, Try it again | ');
+    expect(row(single('solved'), { follows: 'Next step: Pins' })).toBe('Back one move, Try it again | Next step: Pins (ink)');
   });
   test('practice without an end always has a next one', () => {
     const endless = (phase: string | null) => board({ kind: 'puzzles', session: { set: { puzzles: [{}], endless: true }, index: 0, progress: EMPTY_PROGRESS, puzzle: phase && { phase } } });
@@ -129,6 +130,11 @@ describe('a puzzle', () => {
     expect(row(earlier('solved'))).toBe(`${steps('')}, Next puzzle (ink) | Try it again`);
   });
   test('before anything was played there is no step back', () => expect(row(puzzle('intro'), { can: { back: false, on: false } })).toBe('Back one move (off), Hint, Show me | Skip'));
+  test('once the set is over the light button leads on, and the same puzzles again are the small one beside it', () => {
+    expect(row(puzzle(null, 2), { follows: 'Next step: Pins' })).toBe(' | Once more, Next step: Pins (ink)');
+    // Not known yet: nothing is there to be pressed that says something else a moment later.
+    expect(row(puzzle(null, 2), { follows: undefined })).toBe(' | Once more');
+  });
   test('the set is over, or not here yet', () => {
     expect(row(puzzle(null, 2))).toBe('Once more (ink) | ');
     expect(row(board({ kind: 'puzzles', session: null, waits: null }))).toBe(' | ');

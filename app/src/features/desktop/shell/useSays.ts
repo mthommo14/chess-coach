@@ -2,6 +2,7 @@
 import type { ControlRow } from '../board/controlTable';
 import { controlsOf, onlyLooks } from '../board/controlTable';
 import { useRefused } from '../board/refusal';
+import { useAfterSet } from '../coach/known';
 import { factsOf } from '../drive/acts';
 import { useAiGame, useFailed, useGone, useReview } from '../drive/data';
 import { useIsDown } from '../engine/engine';
@@ -32,7 +33,8 @@ export function useSays(asked: boolean): Says {
   const refused = useRefused(shownFen(board));
   const down = useIsDown();
   const follows = usePick((space) => followsOf(choicesNow(activeThread(space))));
-  const all = controlsOf(board, factsOf(board, review, gone, failed !== null, down, follows));
+  const next = useAfterSet(board);
+  const all = controlsOf(board, factsOf(board, review, gone, failed !== null, down, board.subject.kind === 'puzzles' ? next : follows));
   const still = board.caption && board.retry === null && !board.trial && !board.show && failed === null;
   // On a page it can always be turned, so that the bar is the same on all of them.
   const besides = still ? { left: [], right: [] } : onlyLooks(board, all);

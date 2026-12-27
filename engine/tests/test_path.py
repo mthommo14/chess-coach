@@ -328,7 +328,7 @@ def test_puzzles_are_known_after_enough_right_on_two_days(life):
 def test_what_was_skipped_or_wrong_shows_nothing(life):
     alex = life("club")
     alex.solve("fork", "rrrrr", "club").solve("fork", "sssss", "club").later().solve("fork", "wwwww", "club")
-    said = "5 of your last 10 right at the first try. It takes 6, on two different days."
+    said = "5 of your last 10 on this idea right at the first try. It takes 6, on two different days."
     assert alex.step("forks")["progress"] == said
 
 
@@ -514,7 +514,7 @@ def test_a_step_that_slips_comes_back_from_the_level_before(life):
     for theme in ("pin", "skewer"):
         alex.solve(theme, "rrrrr")
     assert alex.path()["level"] == "club"
-    found = alex.solve("pin", "ww").path()
+    found = alex.later().solve("pin", "ww").path()  # on a day of its own: five pins are enough for one
     assert (found["level"], found["now"], ids(found)[0]) == ("club", "pin-skewer", "pin-skewer")
 
 
@@ -631,14 +631,43 @@ def test_puzzles_to_calculate_do_not_say_what_to_find(client, monkeypatch):
     level.say("strong")
     step = next(s for s in path.current()["steps"] if s["id"] == "calculate")
     first, second = (t for t in step["do"] if t["kind"] == "puzzles")
-    assert (first["label"], second["label"]) == ("8 puzzles", "8 more puzzles")
+    assert (first["label"], second["label"]) == ("8 mixed puzzles", "8 more mixed puzzles")
     assert first["start"]["title"] == second["start"]["title"] == "Calculate to the end"
     defend = next(s["do"] for s in path.current()["steps"] if s["id"] == "defend")
-    assert "8 puzzles: Defensive move" in [t["label"] for t in defend]  # where the step itself says so
+    assert "8 mixed puzzles" in [t["label"] for t in defend]  # and nowhere else either
     asked = []
     monkeypatch.setattr(tools, "build_training_set", lambda args, _: asked.append(args) or {"set": {"count": 8}})
     assert tools.whats_next({"start": "calculate", "task": 0}, "s1")["says"] == "Here are 8 puzzles for it."
     assert asked[0]["title"] == "Calculate to the end"
+
+
+@pytest.mark.parametrize("name", LEVELS)
+def test_the_puzzles_of_the_own_level_are_mixed_and_do_not_name_their_theme(built, name):
+    """Eight in a row under "Hanging piece" left nothing to find out. Who is new to chess learns one idea at a time,
+    easier ones teach the idea itself, and an ending is there to be seen."""
+    level.say(name)
+    asked = [t for s in path.current()["steps"] for t in s["do"] if t["kind"] == "puzzles" and t["start"].get("theme")]
+    for label, start in ((t["label"], t["start"]) for t in asked):
+        mixed = start["level"] == name != "new" and not start["theme"].endswith("Endgame")
+        assert (start.get("mixed", False), "mixed puzzles" in label) == (mixed, mixed), label
+        assert (training.theme_name(start["theme"]) in label) == ("title" not in start), label
+    assert asked
+
+
+def test_a_mixed_set_is_enough_for_a_day_although_half_of_it_counts(life):
+    alex = life("club").solve("fork", "rwr", "club").solve("pin", "rrrr", "club")
+    assert alex.step("forks")["next"] is not None
+    assert alex.solve("fork", "r", "club").step("forks")["next"] is None
+    assert alex.later().step("forks")["next"] is not None
+
+
+def test_puzzles_easier_than_the_library_has_are_not_offered(built, life, monkeypatch):
+    """That of a hosted copy begins a little under its players, and they were refused at every press."""
+    alex, levels = life(), lambda s: [t["start"]["level"] for t in s["do"] if t["kind"] == "puzzles"]
+    assert levels(alex.step("free-pieces")) == ["new", "beginner"]
+    assert path.queries.library_from() == 650
+    monkeypatch.setattr(path.queries, "library_from", lambda: 800)
+    assert levels(alex.step("free-pieces")) == ["beginner"]
 
 
 def test_a_press_begins_what_the_step_opens(client):

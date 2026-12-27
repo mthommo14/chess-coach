@@ -77,6 +77,7 @@ class TrainingSetIn(Body):
     title: str | None = Field(None, min_length=1, max_length=80)
     pattern: str | None = Field(None, max_length=60)
     theme: str | None = Field(None, max_length=60)
+    mixed: bool = False  # only half of it has the theme
     opening: str | None = Field(None, max_length=120)
     source: Literal["mix", "mine", "library"] = "mix"
     harder: int = Field(0, ge=-2, le=2)
@@ -328,6 +329,7 @@ def router() -> APIRouter:
             title=body.title,
             pattern=body.pattern,
             themes=[body.theme] if body.theme else None,
+            mixed=body.mixed,
             opening=body.opening,
             source=body.source,
             harder=body.harder,
