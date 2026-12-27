@@ -1217,6 +1217,7 @@ Send only what changes:
   A player who has an account keeps it: `409` with `conflict`.
   On the hosted copy it has the same `429` as adding a player.
 - `{ "since": "2025-12-27" }` alone, an earlier day than before, brings in older games with a `refresh` job.
+  That one is `job` in this answer, whatever else is `queued` or `running` for them.
   The same day or a later one gets `400`, and so do a day before `2007-01-01` and any day for a player whose `since` is `null`: all their games are here.
 - On the hosted copy a player from the settings can only change their `level`; anything else gets `503` with `unavailable` for them.
 - The usual player can be changed like any other.
@@ -2096,8 +2097,9 @@ Returns the `Job` at once.
 Asking for work that is already queued or running returns the same job.
 On the hosted copy the work is queued for the owner's computer.
 
-- A `refresh` that has ended less than 10 minutes ago is returned as it is, and no other is started, unless the player's `time_class` is another one by now.
+- A `refresh` that was `done` less than 10 minutes ago is returned as it is, and no other is started, unless the player's `time_class` is another one by now.
   The app then says that everything is up to date.
+  After one that `failed`, asking again starts another at once.
   On the hosted copy the app asks for one by itself when it is opened and `fetched_at` is over an hour old, for a player with `added_here` and an account, and says nothing when that fails.
   The computer does so every night for everyone who was here in the last 14 days.
 - A `refresh` fetches what is new and analyses those of the newest 3 games of the player's `time_class` that are not analysed yet, however far back `days` goes.

@@ -79,7 +79,8 @@ def start(kind: str, args: dict) -> dict:
 
 
 def bring_older() -> dict:
-    """Fetch the games from an earlier day on, once the player has that day as their `since`."""
+    """Fetch the games from an earlier day on, once the player has that day as their `since`. On the hosted copy that is
+    in the queue already, since the moment the day was changed (`accounts_store`), and this gives the same job."""
     chosen = config.player()
     return start("refresh", {"since": chosen.since if chosen else None})
 

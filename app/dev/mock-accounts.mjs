@@ -63,7 +63,7 @@ function newPlayer({ site = null, username = null, name = null, level = null, ti
   return {
     id: newId('p'), site, username: username ?? '', name, time_zone, time_class: 'rapid', since, added_here,
     level: said(level, false), rating: null, games: 0, analysed_games: 0, fetched_at: null,
-    saved: { puzzle_sets: 0, attempts: 0, chats: 0, lessons: 0, notes: 0 }, job: null,
+    saved: { puzzle_sets: 0, attempts: 0, chats: 0, lessons: 0, notes: 0 }, job: null, waiting: [],
   };
 }
 
@@ -230,11 +230,23 @@ export function createAccounts({ hosted, pace = 1 }) {
   function begin(player, kind) {
     if (isGoing(player.job)) return player.job;
     const rests = player.job?.kind === 'refresh' && player.job.status === 'done' && Date.parse(player.job.updated_at) > Date.now() - 10 * MINUTE;
-    if (kind === 'refresh' && rests && !player.older && player.refreshed === player.time_class) return player.job;
-    player.job = newJob(kind);
-    if (kind === 'refresh') player.refreshed = player.time_class;
-    void work(player, player.job, ++run);
-    return player.job;
+    if (kind === 'refresh' && rests && player.refreshed === player.time_class) return player.job;
+    return start(player, newJob(kind));
+  }
+
+  function start(player, job) {
+    player.job = job;
+    if (job.kind === 'refresh') player.refreshed = player.time_class;
+    void work(player, job, ++run);
+    return job;
+  }
+
+  /** A job of its own, which waits for what is going on. */
+  function beginOlder(player) {
+    const job = newJob('refresh');
+    if (!isGoing(player.job)) return start(player, job);
+    player.waiting.push(job);
+    return job;
   }
 
   /** How many games there are since the day that was chosen. */
@@ -264,7 +276,7 @@ export function createAccounts({ hosted, pace = 1 }) {
         yield [{ status: 'failed', error: `${site} stopped answering.` }, 0];
         return;
       }
-      Object.assign(player, { games: all, fetched_at: iso(Date.now()), older: false });
+      Object.assign(player, { games: all, fetched_at: iso(Date.now()) });
       if (all === 0) return;
       const first = job.kind === 'first';
       const goal = Math.min(all, first ? 40 : 20);
@@ -279,7 +291,9 @@ export function createAccounts({ hosted, pace = 1 }) {
       }
     };
     for await (const [changes, ms] of steps()) if (!(await set(changes, ms))) return;
-    if (job.status !== 'failed') await set({ status: 'done', step: null, done: 0, total: 0 }, 0);
+    if (job.status !== 'failed' && !(await set({ status: 'done', step: null, done: 0, total: 0 }, 0))) return;
+    const next = player.waiting.shift();
+    if (next) start(player, next);
   }
 
   // ---------- the games ----------
@@ -360,30 +374,31 @@ export function createAccounts({ hosted, pace = 1 }) {
         return { body: detailsOf(playerOf(req)) };
       case 'PATCH /api/player': {
         const player = playerOf(req);
+        let started;
         if (hosted && !player.added_here && Object.keys(body).some((key) => key !== 'level')) throw new Refused(503, 'unavailable', 'That is changed on the computer at home.');
         if (body.site) {
           if (player.site) throw new Refused(409, 'conflict', 'There is an account here already.');
           link(signedIn(req), player, body);
         } else if (body.since !== undefined) {
           if (!player.since || wantedSince(body.since) >= player.since) throw new Refused(400, 'bad_request', 'Those games are here already.');
-          Object.assign(player, { since: body.since, older: true });
-          begin(player, 'refresh');
+          player.since = body.since;
+          started = beginOlder(player);
         }
         for (const key of ['name', 'time_zone', 'time_class']) if (key in body) player[key] = body[key];
         if ('level' in body) player.level = said(body.level, player.rating !== null);
-        return { body: detailsOf(player) };
+        return { body: detailsOf(player, started) };
       }
       case 'DELETE /api/player/account': {
         const player = playerOf(req);
         if (!player.added_here) throw new Refused(503, 'unavailable', 'That is changed on the computer at home.');
         if (!player.site) throw new Refused(409, 'conflict', 'There is no account to unlink.');
-        Object.assign(player, { site: null, username: '', since: null, rating: null, games: 0, analysed_games: 0, fetched_at: null, job: null, stopped: false });
+        Object.assign(player, { site: null, username: '', since: null, rating: null, games: 0, analysed_games: 0, fetched_at: null, job: null, waiting: [], stopped: false });
         if (player.level.source === 'rating') player.level = said(null, false);
         return { body: detailsOf(player) };
       }
       case 'GET /api/jobs': {
-        const { job } = playerOf(req);
-        return { body: { jobs: isGoing(job) ? [shown(job)] : [] } };
+        const { job, waiting } = playerOf(req);
+        return { body: { jobs: [job, ...waiting].filter(isGoing).reverse().map(shown) } };
       }
       case 'POST /api/jobs': {
         const player = playerOf(req);
@@ -435,7 +450,7 @@ export function createAccounts({ hosted, pace = 1 }) {
     throw new Refused(503, 'unavailable', 'Stockfish on this site has thought as long as it can today for you. It is back tomorrow at 12:00 am. Reviews, puzzles and games still work.', until);
   }
   const shown = ({ held: _held, ...job }) => job;
-  const detailsOf = ({ older: _older, stopped: _stopped, refreshed: _refreshed, ...player }) => ({ ...player, job: isGoing(player.job) ? shown(player.job) : null });
+  const detailsOf = ({ waiting: _waiting, stopped: _stopped, refreshed: _refreshed, ...player }, job = player.job) => ({ ...player, job: isGoing(job) ? shown(job) : null });
 
   return {
     /** Whether anybody may ask for this. */

@@ -30,7 +30,7 @@ FIRST_PARTS = (FIRST, 5, 6, 7, 8)
 LEASE = 60.0  # seconds
 TRIES = 3
 AGAIN_AFTER = (60.0, 300.0)  # seconds, after the first failure and after any other
-REST = 600.0  # seconds after a refresh in which there is no other
+REST = 600.0  # seconds after a refresh that is done in which there is no other
 ASLEEP = 120.0  # seconds without a sign of life from any worker
 MOST_NEW = 60  # people who wait for their first game, which is about what one computer does in an evening
 MOST_GAMES = 10  # that one player can have waiting
@@ -119,13 +119,13 @@ def first(player_id: str, con=None) -> dict:
 
 
 def refresh(player_id: str, con=None) -> dict:
-    """The newest games. One that has just ended is returned as it is, unless it was about another kind of game than the
+    """The newest games. One that is just done is returned as it is, unless it was about another kind of game than the
     one that counts by now."""
     rested = time.time() - REST
     with _changing(con) as con:
         found = _newest(con, player_id, "refresh")
-        ended = found and found["status"] in ("done", "failed") and found["updated_at"] > rested
-        if ended and not _of_another_kind(con, found):
+        done = found and found["status"] == "done" and found["updated_at"] > rested
+        if done and not _of_another_kind(con, found):
             return _told(con, found)
         same = _waiting(con, player_id, "refresh", {})
         old = same and same["status"] == "queued" and same["updated_at"] <= rested

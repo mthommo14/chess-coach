@@ -202,6 +202,7 @@ def test_games_are_brought_in_from_the_day_they_said_and_an_earlier_one_later(cl
     assert changed["since"] == "2026-01-01"
     waiting = client.get("/api/jobs", headers=as_(friend)).json()["jobs"]
     assert sorted(job["kind"] for job in waiting) == ["first", "refresh"]
+    assert changed["job"]["kind"] == "refresh" and changed["job"] in waiting
     [listed] = [p for p in client.get("/api/health").json()["players"] if p["id"] == friend["id"]]
     assert listed["since"] == "2026-01-01"
     told = refused(client.patch("/api/player", headers=as_(friend), json={"since": "2026-02-01"}), 400, "bad_request")

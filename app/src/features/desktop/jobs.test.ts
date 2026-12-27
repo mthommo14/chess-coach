@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { api, ApiError } from '@/api/client';
 import type { Job } from '@/api/types';
 
-import { lookQuietly, pollAfter, startJob, useJobs } from './jobs';
+import { followJob, lookQuietly, pollAfter, startJob, useJobs } from './jobs';
 import { invalidate } from './resource';
 import { showToast } from './toast';
 
@@ -103,6 +103,38 @@ describe('a look for new games in turns', () => {
     await jest.advanceTimersByTimeAsync(60_000);
     expect(read).toHaveBeenCalledTimes(2);
     expect(showToast).not.toHaveBeenCalled();
+  });
+});
+
+describe('older games', () => {
+  const OLDER = 'Your older games are here';
+  const older = job({ id: 'job_older', status: 'queued' });
+  const end = async (changes: Partial<Job>) => {
+    read.mockImplementation((id: string) => Promise.resolve(job({ id, ...changes })));
+    await jest.advanceTimersByTimeAsync(2000);
+  };
+
+  test('are said to be here also when they were asked for while a look for new ones was asked about', async () => {
+    let answer: (look: Job) => void = () => undefined;
+    start.mockResolvedValue(job({ id: 'job_look' }));
+    read.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    lookQuietly();
+    await jest.advanceTimersByTimeAsync(1500);
+    followJob(older, OLDER);
+    answer(job({ id: 'job_look' }));
+    await end({ status: 'done' });
+    expect(jest.mocked(showToast).mock.calls).toEqual([[OLDER]]);
+  });
+
+  test('are still waited for when the player asks for new ones, and when that fails', async () => {
+    followJob(older, OLDER);
+    start.mockResolvedValue(job({ id: 'job_new' }));
+    await startJob({ kind: 'refresh' });
+    read.mockImplementation((id: string) => Promise.resolve(id === 'job_new' ? job({ id, status: 'failed', error: 'It stopped.' }) : older));
+    await jest.advanceTimersByTimeAsync(2000);
+    expect([...listed()].sort()).toEqual(['job_new', 'job_older']);
+    await end({ status: 'done' });
+    expect(jest.mocked(showToast).mock.calls).toEqual([[OLDER]]);
   });
 });
 

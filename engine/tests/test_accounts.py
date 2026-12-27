@@ -159,6 +159,18 @@ def test_what_can_be_changed(alex):
     told(alex.delete("/api/player"), 503, "unavailable")
 
 
+def test_the_answer_to_older_games_has_the_job_that_brings_them_in(alex):
+    """The page follows it, and says when they are here. Everything else that goes on can end long before it."""
+    first = add(alex, **LINK, since="2026-10-01")["job"]
+    look = alex.post("/api/jobs", json={"kind": "refresh"}).json()
+    older = alex.patch("/api/player", json={"since": "2026-01-01"}).json()["job"]
+    assert older["id"] not in (first["id"], look["id"])
+    assert work_queue.get(theirs(alex).id, older["id"])["args"] == {"since": "2026-01-01"}
+    assert jobs_of(theirs(alex)) == [("first", {}), ("refresh", {}), ("refresh", {"since": "2026-01-01"})]
+    assert alex.get("/api/player").json()["job"]["id"] == first["id"]
+    assert alex.patch("/api/player", json={"name": "Alex"}).json()["job"]["id"] == first["id"]
+
+
 def test_a_day_that_has_not_come_is_no_day_to_bring_games_in_from(alex, sites):
     tomorrow = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
     told(alex.post("/api/players", json=LINK | {"since": tomorrow}), 400, "bad_request")

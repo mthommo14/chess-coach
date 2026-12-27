@@ -40,10 +40,11 @@ function set(next: readonly Job[]) {
 }
 
 const going = (job: Job) => job.status === 'queued' || job.status === 'running';
-const sameWork = (a: Job, b: Job) => a.kind === b.kind && a.game_id === b.game_id;
+/** Another try at it, or a newer one. Two looks for games can go on at once, for new ones and for older ones. */
+const replaces = (job: Job, other: Job) => job.kind === other.kind && job.game_id === other.game_id && !(other.kind === 'refresh' && going(other));
 
 function put(job: Job) {
-  set([...jobs.filter((other) => other.id !== job.id && !sameWork(other, job)), job]);
+  set([...jobs.filter((other) => other.id !== job.id && !replaces(job, other)), job]);
 }
 
 /** What it changed is read again. */

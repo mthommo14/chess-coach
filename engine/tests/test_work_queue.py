@@ -292,13 +292,21 @@ def test_a_refresh_rests_ten_minutes(clock):
     assert q.refresh("acct_00000000p1")["id"] != done["id"]
 
 
-@pytest.mark.parametrize("ends", [q.finish, lambda job, why: q.fail(job, why, again=False)])
-def test_a_refresh_does_not_rest_when_another_kind_of_game_counts_by_now(clock, ends):
+def test_a_refresh_that_failed_does_not_rest(clock):
+    world.add("acct_00000000p1")
+    failed = q.refresh("acct_00000000p1")
+    q.fail(q.claim("w"), "Chess.com does not answer.", again=False)
+    again = q.refresh("acct_00000000p1")
+    assert again["id"] != failed["id"] and again["status"] == "queued"
+    assert q.refresh("acct_00000000p1")["id"] == again["id"] == q.claim("w")["id"]
+
+
+def test_a_refresh_does_not_rest_when_another_kind_of_game_counts_by_now(clock):
     world.add("acct_00000000p1")
     q.refresh("acct_00000000p1")
     job = q.claim("w")
     q.tell(job, result={"time_class": "rapid"})
-    ends(job, "It has ended.")
+    q.finish(job, "It has ended.")
     assert q.refresh("acct_00000000p1")["id"] == job["id"]
     world.change("UPDATE account_players SET time_class = 'blitz'")
     assert q.refresh("acct_00000000p1")["id"] != job["id"]

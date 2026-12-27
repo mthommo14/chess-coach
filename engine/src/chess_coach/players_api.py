@@ -45,8 +45,9 @@ class RestoreIn(Body):
     id: str = Field(min_length=1, max_length=40)
 
 
-def details() -> dict:
-    """The chosen player with what is here of theirs."""
+def details(started: dict | None = None) -> dict:
+    """The chosen player with what is here of theirs. `started` is the job that this very request is about, which comes
+    before any other that goes on."""
     if config.hosted():
         players.have_data()  # who was added or changed by this very request is not who it began with
     games = analysed = 0
@@ -55,7 +56,7 @@ def details() -> dict:
             "SELECT count(*), count(*) FILTER (game_id IN (SELECT game_id FROM moves)) FROM games WHERE rules = 'chess'"
         ).fetchone()
     kept = state.counts()
-    running = [j for j in jobs.active() if j["kind"] in ("first", "refresh")]
+    running = [started] if started else [j for j in jobs.active() if j["kind"] in ("first", "refresh")]
     return players.card() | {
         "level": level.current().as_dict(), "rating": queries.rating(), "games": games, "analysed_games": analysed,
         "fetched_at": queries.fetched_at(), "saved": {name: kept[table] for name, table in SAVED.items()},
@@ -139,14 +140,15 @@ def router() -> APIRouter:
             players.may_link()
         added = account(given.get("site"), given.get("username"))
         changed = players.change(added, **settings)
+        started = None
         with config.playing_as(changed):
             if "level" in given:
                 level.say(given["level"])
             if added:
                 _fetch_the_first()
-            elif "since" in given and not config.hosted():
-                jobs.bring_older()
-            return details()
+            elif "since" in given:
+                started = jobs.bring_older()
+            return details(started)
 
     if config.hosted():
 
