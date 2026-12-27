@@ -1,6 +1,7 @@
 // A small typed client for docs/api.md. Every call goes to `/api/...` on the dev server
 // the app was loaded from, which proxies to the backend.
 
+import { noteServerTime } from './clock';
 import { dropEarly, takeEarly } from './early';
 import { apiOrigin } from './origin';
 import { playerHeaders } from './player';
@@ -23,6 +24,7 @@ import type {
   ChatsPage,
   ChatSummary,
   ChatTurn,
+  CodeSent,
   Encyclopedia,
   EncyclopediaFound,
   ErrorBody,
@@ -45,6 +47,7 @@ import type {
   LessonProgressRequest,
   LessonSummary,
   LevelName,
+  MyAccount,
   NewPlayer,
   Note,
   OkResponse,
@@ -82,6 +85,8 @@ export class ApiError extends Error {
     readonly code: ErrorCode,
     message: string,
     readonly status: number | null,
+    /** From when on it is worth trying again, by the server's clock. Null where it did not say. */
+    readonly retryAt: string | null = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -107,9 +112,12 @@ const ERROR_CODES: ReadonlySet<string> = new Set([
   'unauthorized',
   'not_found',
   'bad_request',
+  'expired',
   'conflict',
   'moved_on',
   'too_many',
+  'closed',
+  'full',
   'unavailable',
   'signed_out',
   'internal',
@@ -138,7 +146,7 @@ async function errorFromResponse(response: {
   } catch {
     // Not JSON, for example an HTML error page from something in between.
   }
-  if (isErrorBody(body)) return new ApiError(body.error.code, body.error.message, response.status);
+  if (isErrorBody(body)) return new ApiError(body.error.code, body.error.message, response.status, body.error.retry_at ?? null);
   const code: ErrorCode =
     response.status === 401
       ? 'unauthorized'
@@ -173,6 +181,7 @@ function noteAnswer({ status, headers }: { readonly status: number; readonly hea
   const build = headers.get('X-Chess-Build');
   if (build === null && (status === 502 || status === 503 || status === 504)) missed();
   else heard(build);
+  noteServerTime(headers.get('Date'));
 }
 
 /** A request that is given up when it takes too long. */
@@ -248,12 +257,16 @@ export const api = {
     coachIs(health.claude);
     return health;
   },
-  /** The hosted copy's sign-in. The session is a cookie the browser keeps, so nothing comes back to hold on to. */
-  askForCode: (email: string) => requestJson<OkResponse>('/sign-in/code', { method: 'POST', body: { email } }),
-  signIn: (email: string, code: string) => requestJson<OkResponse>('/sign-in', { method: 'POST', body: { email, code } }),
-  /** Opens an invite link: signs this browser in for 30 days. */
-  join: (secret: string, email: string) => requestJson<OkResponse>('/join', { method: 'POST', body: { secret, email } }),
-  signOut: () => requestJson<OkResponse>('/sign-out', { method: 'POST' }),
+  /** The hosted copy's sign-in. `ask` is what the answer had when the same address was asked for before. */
+  askForCode: (email: string, ask: string | null) => post<CodeSent>('/sign-in/code', { email, ask }),
+  /** The session is a cookie the browser keeps, so nothing comes back to hold on to. */
+  signIn: (ask: string, code: string) => post<OkResponse>('/sign-in', { ask, code }),
+  signOut: (everywhere = false) => requestJson<OkResponse>('/sign-out', { method: 'POST', body: everywhere ? { everywhere } : undefined }),
+  /** Who is signed in, with what the page about the account shows. */
+  account: () => requestJson<MyAccount>('/account'),
+  changeAccount: (change: { readonly link_asked: true }) => requestJson<MyAccount>('/account', { method: 'PATCH', body: change }),
+  /** Everything that belongs to it goes for good. */
+  deleteAccount: () => requestJson<OkResponse>('/account', { method: 'DELETE' }),
   profile: () => requestJson<Profile>('/profile'),
   puzzleSets: async () => (await requestJson<{ sets: PuzzleSetSummary[] }>('/puzzle-sets')).sets,
   puzzleSet: (id: string) => requestJson<PuzzleSet>(`/puzzle-sets/${encodeURIComponent(id)}`),
@@ -305,6 +318,8 @@ export const api = {
   /** The player the page is about, with their level. */
   player: () => requestJson<PlayerDetails>('/player'),
   changePlayer: (change: PlayerChange) => requestJson<PlayerDetails>('/player', { method: 'PATCH', body: change }),
+  /** Takes the account on Chess.com or Lichess away from the player, and its games for good. */
+  unlink: () => requestJson<PlayerDetails>('/player/account', { method: 'DELETE' }),
   /** What the coach keeps about the player: the plan, and its notes. */
   kept: () => requestJson<Kept>('/notes'),
   /** A note or the plan, for good. */

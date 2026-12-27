@@ -74,7 +74,7 @@ test('the page is as large as its window, and does not slip when something in it
 });
 
 test('every file that a page or a style asks for is there', () => {
-  const texts = [read('public/index.html'), read('public/about.html'), read('src/features/desktop/styles/tokens.css')];
+  const texts = [read('public/index.html'), read('public/about.html'), read('public/privacy.html'), read('src/features/desktop/styles/tokens.css')];
   const files = texts.flatMap((text) => [...text.matchAll(/["'(](\/[\w/-]+\.(?:woff2|svg|png))["')]/g)].map(([, file]) => file!));
   expect(files).toContain('/fonts/commissioner.woff2');
   for (const file of files) expect([file, existsSync(join(app, 'public', file))]).toEqual([file, true]);

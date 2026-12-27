@@ -308,6 +308,8 @@ export type Begins =
   | { readonly kind: 'game'; readonly id: string; readonly ply: number }
   /** Reading a new player's games goes on where it stopped. */
   | { readonly kind: 'reading' }
+  /** Their games from an earlier day on are brought in too. */
+  | { readonly kind: 'older'; readonly since: string }
   /** This account is the player's. */
   | { readonly kind: 'account'; readonly site: PlayerSite; readonly username: string }
   /** The question is answered, and that is all. */

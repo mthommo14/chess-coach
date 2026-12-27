@@ -1,15 +1,24 @@
-// The way into the hosted copy: an email address and the code that is sent to it, or an invite. It is the page of the
-// first visit, with a board that shows an opening while the email is on its way.
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+// The way into the hosted copy: an email address, and the code that is sent to it. Somebody new and somebody who comes back
+// do the same. It is the page of the first visit, with a board that shows an opening while the email is on its way.
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { api, ApiError } from '@/api/client';
+import { hereAt } from '@/api/clock';
 import { useAppearance } from '@/features/desktop/appearance';
 import { DeskBoard } from '@/features/desktop/board/DeskBoard';
 import { usePage } from '@/features/desktop/page';
 import { Alone } from '@/features/desktop/shell/first/Alone';
+import { hasKeys } from '@/features/desktop/shell/first/focusBack';
+import { toClipboard } from '@/features/desktop/take/clipboard';
+import { showToast } from '@/features/desktop/toast';
 import { Btn, Field } from '@/features/desktop/ui';
 
-import { AGAIN_SECONDS, cleanCode, onItsWayText, sendAgainText } from './signInText';
+import { clockText, whenText } from './clockWords';
+import { wasDeleted } from './forget';
+import { appHere } from './inApp';
+import { keepPending, readPending, type Pending } from './pending';
+import { knownHere } from './session';
+import { againText, cleanCode, CODE_LENGTH, isAddress, newCodeText, NO_ADDRESS, NO_COOKIE, notInText, notSentText, type Refusal } from './signInText';
 import { openingOf } from './today';
 
 const noMove = () => undefined;
@@ -29,180 +38,264 @@ export function Door({ title, children }: { readonly title: string; readonly chi
   );
 }
 
-const wordsOf = (error: unknown) => (error instanceof ApiError ? error.message : 'Something went wrong. Try again.');
+const refusalOf = (error: unknown): Refusal =>
+  error instanceof ApiError
+    ? { code: error.code, message: error.message, status: error.status, retryAt: hereAt(error.retryAt) }
+    : { code: 'failed', message: 'Something went wrong. Try again.', status: null, retryAt: null };
 
-/** Seconds left of the wait before another email, by the clock, because a phone stops the page while its mail is open. */
-function useCountdown(): readonly [number, () => void] {
-  const [until, setUntil] = useState(0);
-  const [left, setLeft] = useState(0);
+const TICK_MS = 250;
+/** The time, going on until `until`. It goes by the clock, because a phone stops the page while its mail is open. */
+function useNow(until: number): readonly [number, () => void] {
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (!until) return;
+    const look = () => setNow(Date.now());
     const timer = setInterval(() => {
-      const now = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-      setLeft(now);
-      if (now === 0) clearInterval(timer);
-    }, 250);
-    return () => clearInterval(timer);
+      look();
+      if (Date.now() >= until) clearInterval(timer);
+    }, TICK_MS);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', look);
+    };
   }, [until]);
-  const start = useCallback(() => {
-    setUntil(Date.now() + AGAIN_SECONDS * 1000);
-    setLeft(AGAIN_SECONDS);
-  }, []);
-  return [left, start];
+  return [now, () => setNow(Date.now())];
 }
 
-/** An invite link that lost its end on the way, as some mail programs cut it: there is nothing to come in with. */
-export const HalfALink = () => (
-  <Door title="Invited">
-    <div className="page hello" role="alert">
-      <h1 className="lead">This link is not complete.</h1>
-      <p className="about">Its end is missing. Copy the whole link and open it again, or ask for a new one.</p>
-      <div className="acts">
-        <Btn look="quiet" onClick={() => window.location.replace('/')}>Sign in with a code</Btn>
-      </div>
-    </div>
-  </Door>
-);
+/** A page before the app about something other than its first field: `lead` says what, and `children` what to do. */
+type View = 'email' | 'code' | 'nothing' | 'over' | 'blocked';
 
-/** One step for someone with an invite link: an address to be known by, and they are in. */
-export function Join({ secret }: { readonly secret: string }) {
-  const [email, setEmail] = useState('');
-  const [busy, setBusy] = useState(false);
+function viewOf(pending: Pending | null, now: number, nothing: boolean): View {
+  if (!pending || pending.left) return 'email';
+  if (pending.blockedUntil !== null) return 'blocked';
+  if (pending.expiresAt <= now) return 'over';
+  return nothing ? 'nothing' : 'code';
+}
+
+/** `onIn` is told that the code was right, and says whether this browser is in. */
+export function SignIn({ onIn }: { readonly onIn: () => Promise<boolean> }) {
+  const [known] = useState(() => knownHere());
+  const [inside] = useState(appHere);
+  const [pending, setPending] = useState(() => readPending());
+  const [email, setEmail] = useState(pending?.email ?? known?.email ?? '');
+  const [code, setCode] = useState('');
+  const [nothing, setNothing] = useState(false);
+  const [busy, setBusy] = useState<'send' | 'in' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
+  const [hint, setHint] = useState<string | null>(null);
+  const [now, look] = useNow(pending ? Math.max(pending.againAt, pending.expiresAt, pending.blockedUntil ?? 0) : 0);
+  const view = viewOf(pending, now, nothing);
+
+  const field = useRef<HTMLInputElement>(null);
+  const top = useRef<HTMLHeadingElement>(null);
+  const last = useRef<View | null>(null);
+  useEffect(() => {
+    const first = last.current === null;
+    last.current = view;
+    // The keyboard of a phone comes up for a field that somebody was led to, and not over a page that has just been opened.
+    if (field.current && (!first || hasKeys())) field.current.focus();
+    else if (!first) top.current?.focus();
+  }, [view]);
+  useEffect(() => {
+    if (wasDeleted()) showToast('Your account and everything in it is deleted.');
+  }, []);
+
+  const keep = (next: Pending | null) => {
+    keepPending(next);
+    setPending(next);
+    look();
+  };
+  const say = (what: string) => {
+    setProblem(what);
+    field.current?.focus();
+  };
+  const begin = (what: 'send' | 'in') => {
+    setBusy(what);
     setProblem(null);
+    setHint(null);
+  };
+
+  const send = async (to: string) => {
+    if (busy) return;
+    begin('send');
+    // The same address again gets the same code, or one that takes its place.
+    const before = pending?.email.toLowerCase() === to.toLowerCase() ? pending : null;
     try {
-      await api.join(secret, email.trim());
-      window.location.replace('/'); // a fresh page, without the secret in its address
+      const { ask, sent, again_at: again, expires_at: expires } = await api.askForCode(to, before?.ask ?? null);
+      const at = Date.now();
+      keep({ email: to, ask, sentAt: sent || !before ? at : before.sentAt, againAt: hereAt(again) ?? at, expiresAt: hereAt(expires) ?? at, blockedUntil: null, left: false });
+      setNothing(false);
+      if (sent) setCode('');
+      if (!sent) setHint('I sent one a moment ago, and it still works.');
+      else if (before) setHint('Another one is on its way. Only the newest works.');
     } catch (error) {
-      setProblem(wordsOf(error));
-      setBusy(false);
+      say(notSentText(refusalOf(error), navigator.onLine, Date.now()));
+    } finally {
+      setBusy(null);
     }
   };
+
+  const enter = async (digits: string) => {
+    if (busy || !pending) return;
+    if (digits.length < CODE_LENGTH) return say(`The code has ${CODE_LENGTH} digits.`);
+    begin('in');
+    try {
+      await api.signIn(pending.ask, digits);
+      keepPending(null);
+      if (await onIn()) return; // the page goes, and the button stays busy until then
+      say(NO_COOKIE);
+    } catch (error) {
+      const refusal = refusalOf(error);
+      const at = Date.now();
+      if (refusal.code === 'too_many') keep({ ...pending, blockedUntil: refusal.retryAt ?? pending.expiresAt });
+      // Perhaps it was used here already, and only the answer was lost on the way.
+      else if (refusal.code === 'expired' && (await onIn().catch(() => false))) return;
+      else if (refusal.code === 'expired') keep({ ...pending, expiresAt: Math.min(pending.expiresAt, at) });
+      else {
+        say(notInText(refusal, navigator.onLine, at));
+        // What is typed next takes its place.
+        field.current?.select();
+      }
+    }
+    setBusy(null);
+  };
+  const type = (value: string) => {
+    const digits = cleanCode(value);
+    setCode(digits);
+    setProblem(null);
+    if (digits.length === CODE_LENGTH && digits !== code) void enter(digits);
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (view === 'code') return void enter(code);
+    if (view !== 'email') return;
+    const to = email.trim();
+    if (to === '') return field.current?.focus();
+    if (!isAddress(to)) return say(NO_ADDRESS);
+    void send(to);
+  };
+  const another = () => {
+    if (!pending) return;
+    keep({ ...pending, left: true });
+    setNothing(false);
+    setProblem(null);
+    setHint(null);
+  };
+  const turn = (to: boolean) => {
+    setNothing(to);
+    setProblem(null);
+    setHint(null);
+  };
+
+  const to = <b>{pending?.email}</b>;
+  const trouble = problem ? <p className="problem" role="alert">{problem}</p> : null;
   return (
-    <Door title="Invited">
-      <form className="page hello" onSubmit={(event) => void submit(event)}>
-        <h1 className="lead">You have been invited.</h1>
-        <p className="about">Your email address only says who uses this link. Nothing is sent to it.</p>
-        <Field
-          bare
-          autoFocus
-          required
-          label="Email"
-          type="email"
-          name="email"
-          autoComplete="email"
-          placeholder="Your email address"
-          maxLength={254}
-          value={email}
-          problem={problem}
-          onChange={(event) => setEmail(event.target.value)}
-          action={<Btn type="submit" look="ink" busy={busy}>Come in</Btn>}
-        />
-        {problem === null && <p className="help">Keep the link. With the same address it opens ChessBrain in your other browsers too, until it is ended or 30 days old.</p>}
+    <Door title="Sign in">
+      <form key={view} className="page hello" noValidate onSubmit={submit}>
+        {view === 'email' ? (
+          <>
+            <h1 ref={top} className="lead" tabIndex={-1}>{known ? 'Good to see you again.' : 'A chess coach you can talk to.'}</h1>
+            <p className="about">{!known ? 'I go through your games with you, on the board. Give me your email address and I send you a code to come in.' : known.over ? 'Your 30 days are over, so I send you a new code.' : 'You were signed out here, so I send you a new code.'}</p>
+            <Field
+              ref={field}
+              bare
+              label="Your email address"
+              type="email"
+              name="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              enterKeyHint="send"
+              placeholder="Your email address"
+              maxLength={254}
+              value={email}
+              problem={problem}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setProblem(null);
+              }}
+              action={<Btn type="submit" look="ink" busy={busy === 'send'}>Send me a code</Btn>}
+            />
+            <p className="help">
+              {known?.over ? 'Your games and our talks are as you left them.' : 'New here or coming back, it is the same. No password, and you stay signed in for 30 days.'} <a href="/privacy.html">What I keep about you</a>
+            </p>
+            {inside ? <OpenedIn app={inside} /> : null}
+          </>
+        ) : view === 'code' ? (
+          <>
+            <h1 ref={top} className="lead" tabIndex={-1}>Look in your email.</h1>
+            <p className="about">I sent a code to {to}. It can take a minute.</p>
+            <Field
+              ref={field}
+              bare
+              label="The code from the email"
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              enterKeyHint="go"
+              placeholder="Code from the email"
+              value={code}
+              problem={problem}
+              hint={hint}
+              onChange={(event) => type(event.target.value)}
+              action={<Btn type="submit" look="ink" busy={busy === 'in'}>Come in</Btn>}
+            />
+            <div className="acts between">
+              <Btn icon="chevron-left" onClick={another}>Another address</Btn>
+              <Btn className="again" disabled={pending!.againAt > now} onClick={() => turn(true)}>{againText(now, pending!.againAt)}</Btn>
+            </div>
+            <p className="help">You can close this page meanwhile. The code works for 15 minutes.</p>
+          </>
+        ) : view === 'nothing' ? (
+          <>
+            <h1 ref={top} className="lead" tabIndex={-1}>Nothing came?</h1>
+            <p className="about">I sent it to {to} at {clockText(pending!.sentAt)}. Look in spam, and search your mail for ChessBrain. Some work and school addresses hold new senders back for a few minutes.</p>
+            {trouble}
+            <div className="acts">
+              <Btn look="ink" busy={busy === 'send'} onClick={() => void send(pending!.email)}>Send it again</Btn>
+              <Btn look="quiet" onClick={another}>It is another address</Btn>
+            </div>
+            <Btn className="back" icon="chevron-left" onClick={() => turn(false)}>I have the code</Btn>
+          </>
+        ) : view === 'over' ? (
+          <>
+            <h1 ref={top} className="lead" tabIndex={-1}>That code has run out.</h1>
+            <p className="about">A code works for 15 minutes. I can send a new one to {to}.</p>
+            {trouble}
+            <div className="acts">
+              <Btn look="ink" busy={busy === 'send'} onClick={() => void send(pending!.email)}>Send a new code</Btn>
+              <Btn onClick={another}>Another address</Btn>
+            </div>
+          </>
+        ) : (
+          <>
+            <h1 ref={top} className="lead" tabIndex={-1}>That was too many tries.</h1>
+            <p className="about">{pending!.blockedUntil! > now ? `For safety I wait a while now. You can ask for a new code ${whenText(pending!.blockedUntil!, now)}.` : <>That code no longer works. I can send a new one to {to}.</>}</p>
+            {trouble}
+            <div className="acts">
+              <Btn look="ink" className="again" disabled={pending!.blockedUntil! > now} busy={busy === 'send'} onClick={() => void send(pending!.email)}>{newCodeText(now, pending!.blockedUntil!)}</Btn>
+              <Btn onClick={another}>Another address</Btn>
+            </div>
+            {pending!.blockedUntil! > now ? <p className="help">You can close this page meanwhile.</p> : null}
+          </>
+        )}
       </form>
     </Door>
   );
 }
 
-/** Two short steps: where to send the email, then the code that is in it. */
-export function SignIn() {
-  const [email, setEmail] = useState('');
-  const [step, setStep] = useState<'email' | 'code'>('email');
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState<'in' | 'again' | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [again, setAgain] = useState(false);
-  const [wait, startWait] = useCountdown();
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    field.current?.focus();
-  }, [step]);
-
-  const ask = async (which: 'in' | 'again', what: () => Promise<unknown>, then: () => void) => {
-    if (busy) return;
-    setBusy(which);
-    setProblem(null);
-    setAgain(false);
-    try {
-      await what();
-      then();
-    } catch (error) {
-      setProblem(wordsOf(error));
-      field.current?.focus();
-    } finally {
-      setBusy(null);
-    }
+/** A link in a chat opens inside that app. It works there, and somebody who would rather have it elsewhere learns how. */
+function OpenedIn({ app }: { readonly app: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    if (await toClipboard(window.location.origin)) setCopied(true);
+    else showToast(`The address is ${window.location.host}`);
   };
-  const sendCode = () => api.askForCode(email.trim()).then(startWait);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (step === 'email') void ask('in', sendCode, () => setStep('code'));
-    // A fresh page: nothing that failed while signed out is kept.
-    else void ask('in', () => api.signIn(email.trim(), cleanCode(code)), () => window.location.reload());
-  };
-  const back = () => {
-    setStep('email');
-    setCode('');
-    setProblem(null);
-    setAgain(false);
-  };
-
   return (
-    <Door title="Sign in">
-      <form key={step} className="page hello" onSubmit={submit}>
-        {step === 'email' ? (
-          <>
-            <h1 className="lead">Welcome back.</h1>
-            <p className="about">I send you a code, and with it you are in. If you were invited, open your invite link instead.</p>
-            <Field
-              ref={field}
-              bare
-              required
-              label="Email"
-              type="email"
-              name="email"
-              autoComplete="email"
-              placeholder="Your email address"
-              maxLength={254}
-              value={email}
-              problem={problem}
-              onChange={(event) => setEmail(event.target.value)}
-              action={<Btn type="submit" look="ink" busy={busy === 'in'}>Send me a code</Btn>}
-            />
-          </>
-        ) : (
-          <>
-            <h1 className="lead">The code is on its way to you.</h1>
-            <p className="about">{onItsWayText(email.trim())}</p>
-            <Field
-              ref={field}
-              bare
-              required
-              label="The code from the email"
-              name="code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="The code from the email"
-              pattern="\s*(\d\s*){6,10}"
-              title="The digits from the email"
-              maxLength={20}
-              value={code}
-              problem={problem}
-              hint={again ? 'Another one is on its way. Only the newest works.' : null}
-              onChange={(event) => setCode(event.target.value)}
-              action={<Btn type="submit" look="ink" busy={busy === 'in'}>Come in</Btn>}
-            />
-            <div className="acts between">
-              <Btn icon="chevron-left" onClick={back}>Another address</Btn>
-              <Btn busy={busy === 'again'} disabled={wait > 0} onClick={() => void ask('again', sendCode, () => setAgain(true))}>{sendAgainText(wait)}</Btn>
-            </div>
-          </>
-        )}
-      </form>
-    </Door>
+    <div className="opened-in">
+      <p>You are inside {app}, and signing in counts only here. Rather in your own browser? Take the address there.</p>
+      <Btn icon={copied ? 'check' : 'copy'} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy the address'}</Btn>
+    </div>
   );
 }

@@ -8,6 +8,7 @@ import type { AttemptRequest } from '@/api/types';
 import type * as WorkspaceModule from '@/features/desktop/store/workspace';
 import type * as QueueModule from '@/features/puzzle/attemptQueue';
 
+import type * as ForgetModule from './forget';
 import type * as SignOutModule from './signOut';
 
 jest.mock('@/lib/storage', () => jest.requireActual('@/lib/storage.web'));
@@ -37,7 +38,7 @@ class Server {
     this.asked.push(one);
     const trouble = this.trouble(one);
     if (trouble === null) throw new TypeError('Failed to fetch');
-    const about = !/^\/(health|sign-out)$/.test(path);
+    const about = !/^\/(health|sign-out|account)$/.test(path);
     if (trouble) return this.say({ error: { code: trouble[1], message: 'Not now.' } }, trouble[0]);
     if (about && !this.signedIn) return this.say({ error: { code: 'unauthorized', message: 'Sign in first.' } }, 401);
     if (about && !this.players.includes(one.player)) return this.say({ error: { code: 'not_found', message: 'There is no such player here.' } }, 404);
@@ -69,6 +70,7 @@ function visit() {
     ...jest.requireActual<typeof WorkspaceModule>('@/features/desktop/store/workspace'),
     ...jest.requireActual<typeof QueueModule>('@/features/puzzle/attemptQueue'),
     ...jest.requireActual<typeof PlayerModule>('@/api/player'),
+    ...jest.requireActual<typeof ForgetModule>('./forget'),
     ...jest.requireActual<typeof SignOutModule>('./signOut'),
   };
 }
@@ -223,6 +225,18 @@ test('with nothing to send, a session that has ended already is no reason to kee
   window.localStorage.setItem('chess-coach.answer:path', 'x');
   await leaves();
   expect(kept()).toEqual([LOOKS]);
+});
+
+test('a deleted account leaves nothing here, and the page after it says so once, not the one that is going', async () => {
+  await plays('friend', 'Evening', 'p1');
+  const page = visit();
+  await page.deleteAccount();
+  expect(server.asked.map(({ what }) => what)).toEqual(['DELETE /account']);
+  expect(kept()).toEqual([LOOKS]);
+  // Something else that was still being asked for may bring this page to the door as well.
+  expect(page.wasDeleted()).toBe(false);
+  const next = visit();
+  expect([next.wasDeleted(), next.wasDeleted()]).toEqual([true, false]);
 });
 
 test('a second press while it is still going on asks for nothing more', async () => {

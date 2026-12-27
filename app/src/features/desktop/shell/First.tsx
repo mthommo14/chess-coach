@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { api, ApiError } from '@/api/client';
 import { choosePlayer } from '@/api/player';
+import { setLinkAsked, siteNow, useSite } from '@/api/site';
 import type { Player } from '@/api/types';
 import { calledOf, choiceOf } from '@/features/players/usePlayers';
 
@@ -24,18 +25,20 @@ import { canMove } from '../store/moves';
 import { hasBegun } from '../store/play';
 import { tintOf } from '../store/threads';
 import { useBoard, useWorkspace, workspace } from '../store/workspace';
-import { Btn, Dots, Field, Figurine, Segment } from '../ui';
+import { Btn, Dots, Field, Figurine } from '../ui';
 import { Alone } from './first/Alone';
 import { arrive, type Arrival } from './first/arrive';
 import { hasKeys, useFocusBack } from './first/focusBack';
+import { failureOf, plainTrouble } from './first/link';
+import { LinkUp, sayLater } from './first/LinkUp';
 import { tries } from './first/tries';
 import { useAnswer } from './first/useAnswer';
-import { back, factsOf, found, LEVELS, named, NEW_VISIT, noteOf, otherSite, questionOf, remedyLabel, SITE_NAME, startsFor, stepsBack, troubleOf, typedAnswer, wayOf, type Remedy, type Visit } from './first/visit';
+import { useWhileAway } from './first/useLink';
+import { LEVEL_NAME } from './first/levels';
+import { back, named, newVisit, noteOf, PLAYED, questionOf, startsFor, stepsBack, typedAnswer, wayOf, without, type Visit, type Way } from './first/visit';
 import { Paste } from './Paste';
 import { useViewport } from './viewport';
 
-/** How often our own server is asked for while it is away. */
-const AGAIN_MS = 5000;
 /** The pawn that is in the hand already, with its two dots, to show what the board does. */
 const OFFERED = 'e2';
 
@@ -71,17 +74,35 @@ const Position = ({ board, size }: { readonly board: Board; readonly size: numbe
   );
 };
 
-const failureOf = (error: unknown) =>
-  error instanceof ApiError ? { code: error.code, message: error.message, status: error.status } : { code: 'failed', message: 'Something went wrong. Try it again.', status: null };
+/** Somebody comes in. Whoever has done so already, in another tab, finds their player there when the page is loaded again. */
+async function comeIn(arrival: Arrival): Promise<void> {
+  try {
+    await arrive(arrival);
+  } catch (error) {
+    if (!siteNow().hosted || !(error instanceof ApiError) || error.code !== 'conflict') throw error;
+    window.location.reload();
+    await new Promise(() => undefined);
+  }
+}
+
+/** The question about an account was answered or closed. It is not asked again by itself, in any browser. */
+function noteAsked() {
+  setLinkAsked();
+  // It would only be asked once more.
+  api.changeAccount({ link_asked: true }).catch(() => undefined);
+}
 
 /** The question, the ways to answer it, and what stands in the way. */
 function Asking({ board, others }: { readonly board: Board; readonly others: readonly Player[] }) {
-  const [visit, setVisit] = useState<Visit>(NEW_VISIT);
+  const { hosted, account } = useSite();
+  const [visit, setVisit] = useState<Visit>(() => newVisit(!hosted));
+  /** The question about an account. The hosted copy begins with it, once. */
+  const [linking, setLinking] = useState(hosted && account !== null && !account.link_asked);
   /** What was pressed and is being done. */
   const [busy, setBusy] = useState<string | null>(null);
   const [words, setWords] = useState('');
   const [pasting, setPasting] = useState(false);
-  const { step, trouble, account } = visit;
+  const { step, trouble } = visit;
 
   const top = useRef<HTMLHeadingElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -107,7 +128,7 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
       done: (next) => {
         if (next) setVisit(next);
       },
-      failed: (error) => setVisit((now) => ({ ...now, trouble: troubleOf(now, failureOf(error)) })),
+      failed: (error) => setVisit((now) => ({ ...now, trouble: plainTrouble(failureOf(error)) })),
     }),
   );
   const go = (what: string, work: () => Promise<Visit | void>, waited = false) => {
@@ -115,65 +136,48 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
     press();
     setVisit((now) => ({ ...now, trouble: null }));
   };
-  const enter = (what: string, arrival: Arrival) => go(what, () => arrive(arrival), true);
+  const enter = (what: string, arrival: Arrival) => go(what, () => comeIn(arrival), true);
   const turn = (next: Visit) => {
     if (tried.drop()) setVisit(next);
   };
 
-  const waits = trouble?.waits ?? false;
-  useEffect(() => {
-    if (!waits) return undefined;
-    const timer = setInterval(() => void api.health().then(tried.again, () => undefined), AGAIN_MS);
-    return () => clearInterval(timer);
-  }, [waits, tried]);
+  useWhileAway(trouble?.waits ?? false, tried.again);
 
   // ---------- answers ----------
 
   const starts = step === 'start' ? startsFor(board) : [];
   const table = holdOf(useViewport()) === 'table';
-  const answers: readonly { readonly id: string; readonly piece: 'P' | 'N' | 'R' | 'Q' | 'K'; readonly fen?: string; readonly label: string; readonly detail: string | null; readonly run: () => void }[] =
+  const begin = (way: Way) => {
+    if (way === 'play') return enter('play', { kind: 'play' });
+    if (way === 'account') return tried.drop() ? setLinking(true) : undefined;
+    const next = wayOf(visit, way);
+    return next ? turn(next) : enter(way, { kind: 'learn', name: visit.name });
+  };
+  const answers: readonly { readonly id: string; readonly piece?: 'P' | 'N' | 'Q' | 'K'; readonly fen?: string; readonly label: string; readonly detail: string; readonly run: () => void }[] =
     step === 'level'
-      ? LEVELS.map(({ level, label, piece }) => ({
-          id: level,
-          piece,
-          label,
-          detail: null,
-          run: () => enter(level, { kind: 'rules', name: visit.name, level, sought: visit.way === 'account' ? { site: visit.site, username: visit.username } : null }),
-        }))
-      : starts.map(({ way, ...start }) => ({ ...start, id: way, run: () => (way === 'play' ? enter('play', { kind: 'play' }) : turn(wayOf(visit, way))) }));
+      ? PLAYED.map(({ level, says }) => ({ id: level, label: LEVEL_NAME[level], detail: says, run: () => enter(level, { kind: 'rules', name: visit.name, level, sought: visit.sought }) }))
+      : starts.map(({ way, ...start }) => ({ ...start, id: way, run: () => begin(way) }));
   const aimed = useNumberKeys(answers.map(({ label }) => label), (index, typed) => {
     if (typed) setWords('');
     answers[index]!.run();
   });
 
-  const lookUp = (from: Visit) => {
-    const username = from.username.trim();
-    if (username === '') return field.current?.focus();
-    const asked = { ...from, username, trouble: null };
-    setVisit(asked);
-    go('look', async () => found(asked, await api.lookUp(asked.site, asked.username)));
-  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (step === 'account') return lookUp(visit);
     if (step !== 'name') return;
     const next = named(visit);
     if (next) turn(next);
     else enter('name', { kind: 'learn', name: visit.name });
   };
 
-  const remedy = (what: Remedy) => {
-    switch (what) {
-      case 'other_site':
-        return lookUp({ ...visit, site: otherSite(visit.site) });
-      case 'without':
-        return turn({ ...visit, step: 'level', trouble: null });
-      case 'open':
-        return choosePlayer(choiceOf(trouble!.player!));
-      case 'again':
-        if (tried.again()) press();
-        return undefined;
-    }
+  const again = () => {
+    if (tried.again()) press();
+  };
+  const closeLinking = (taking: boolean) => {
+    setLinking(false);
+    if (taking || !hosted || account?.link_asked) return;
+    noteAsked();
+    sayLater();
   };
 
   const send = () => {
@@ -193,13 +197,9 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
 
   // ---------- on the page ----------
 
-  const { lead, about } = questionOf(visit, board);
-  const typed = step === 'name' || step === 'account';
+  const { lead, about } = questionOf(visit, board, others.length > 0);
   const before = back(visit);
   useOver(stepsBack(visit), () => before && turn(before));
-  const way = trouble?.remedies.map((what) => (
-    <Btn key={what} look="quiet" disabled={busy !== null} busy={what === 'again' && busy !== null} onClick={() => remedy(what)}>{remedyLabel(what, visit.site)}</Btn>
-  ));
   return (
     <Alone
       board={(size) => <Position board={board} size={size} />}
@@ -225,57 +225,52 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
           <div className="starts" role="group" aria-label={lead}>
             {answers.map((answer, index) => (
               <button key={answer.id} type="button" className={`opt${busy === answer.id || aimed === index ? ' pressed' : ''}`} aria-busy={busy === answer.id || undefined} onClick={answer.run}>
-                {table && answer.fen ? <SmallBoard fen={answer.fen} size={72} /> : <Figurine piece={answer.piece} />}
+                {table && answer.fen ? <SmallBoard fen={answer.fen} size={72} /> : answer.piece ? <Figurine piece={answer.piece} /> : null}
                 <span>
                   {answer.label}
-                  {answer.detail ? <small>{answer.detail}</small> : null}
+                  <small>{answer.detail}</small>
                 </span>
                 {busy === answer.id ? <Dots /> : <kbd aria-hidden>{index + 1}</kbd>}
               </button>
             ))}
           </div>
         ) : null}
-        {step === 'account' ? (
-          <Segment label="Where you play" value={visit.site} options={(['chess.com', 'lichess'] as const).map((value) => ({ value, label: SITE_NAME[value] }))} onChange={(site) => turn({ ...visit, site, trouble: null })} />
-        ) : null}
-        {typed ? (
+        {step === 'name' ? (
           <Field
             ref={field}
             bare
             label={lead}
-            name={step}
-            value={step === 'name' ? visit.name : visit.username}
-            placeholder={step === 'name' ? 'Your first name' : `Your name on ${SITE_NAME[visit.site]}`}
-            maxLength={step === 'name' ? 40 : 80}
-            autoComplete={step === 'name' ? 'given-name' : 'off'}
-            autoCapitalize={step === 'name' ? 'words' : 'none'}
+            name="name"
+            value={visit.name}
+            placeholder="Your first name"
+            maxLength={40}
+            autoComplete="given-name"
+            autoCapitalize="words"
             autoCorrect="off"
-            enterKeyHint={step === 'name' ? 'next' : 'search'}
+            enterKeyHint="next"
             problem={trouble?.says}
-            onChange={({ target: { value } }) => turn({ ...visit, trouble: null, ...(step === 'name' ? { name: value } : { username: value }) })}
-            action={<Btn look="ink" type="submit" busy={busy === 'look' || busy === 'name'}>{step === 'account' ? 'Find my games' : visit.way === 'learn' ? 'Start' : 'Go on'}</Btn>}
+            onChange={({ target: { value } }) => turn({ ...visit, trouble: null, name: value })}
+            action={<Btn look="ink" type="submit" busy={busy === 'name'}>{visit.way === 'learn' ? 'Start' : 'Go on'}</Btn>}
           />
         ) : null}
-        {step === 'confirm' && account ? (
-          <>
-            <div className="found">
-              <b>{account.name || account.username}</b>
-              {account.name ? <span>{account.username}</span> : null}
-              {factsOf(account).map((fact) => <span key={fact}>{fact}</span>)}
-            </div>
-            <div className="acts">
-              <Btn look="ink" busy={busy === 'yes'} onClick={() => enter('yes', { kind: 'account', account })}>Yes, that is me</Btn>
-              <Btn onClick={() => turn(before!)}>No, let me change it</Btn>
-            </div>
-          </>
-        ) : null}
-        {trouble && !typed ? <p className="problem" role="alert">{trouble.says}</p> : null}
-        {way?.length ? <div ref={ways} className="acts">{way}</div> : null}
-        {before && step !== 'confirm' ? <Btn className="back" icon="chevron-left" onClick={() => turn(before)}>Back</Btn> : null}
+        {trouble && step !== 'name' ? <p className="problem" role="alert">{trouble.says}</p> : null}
+        {trouble?.remedies.includes('again') ? <div ref={ways} className="acts"><Btn look="quiet" busy={busy !== null} onClick={again}>Try again</Btn></div> : null}
+        {before ? <Btn className="back" icon="chevron-left" onClick={() => turn(before)}>Back</Btn> : null}
         {step === 'start' && others.length > 0 ? (
           <Btn className="back" icon="chevron-left" onClick={() => choosePlayer(choiceOf(others[0]!.id))}>{others[0]!.name || others[0]!.username ? `Back to ${calledOf(others[0]!)}` : 'Back'}</Btn>
         ) : null}
       </form>
+      {linking ? (
+        <LinkUp
+          onTake={(found, since) => comeIn({ kind: 'account', account: found, since })}
+          onWithout={(sought) => {
+            setLinking(false);
+            if (hosted && !account?.link_asked) noteAsked();
+            turn(without(visit, sought));
+          }}
+          onClose={closeLinking}
+        />
+      ) : null}
       {pasting ? <Paste onPaste={paste} onClose={() => setPasting(false)} /> : null}
     </Alone>
   );

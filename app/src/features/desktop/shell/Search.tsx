@@ -3,7 +3,6 @@
 import { useEffect, useRef } from 'react';
 
 import { api } from '@/api/client';
-import { useSite } from '@/api/site';
 import type { Move } from '@/api/types';
 
 import { AHEAD_MS } from '../ahead';
@@ -11,7 +10,7 @@ import { setAppearance, useAppearance, wornColor } from '../appearance';
 import { glimpse } from '../board/glimpse';
 import { focusBoard, newGame, newGameForTwo, setUp } from '../board/play/open';
 import { ask, flip, newThread, openGame, openLesson, openSet, openThread, openWalk, playStockfish, visit } from '../drive/actions';
-import { readAhead, useEncyclopedia, useLessons, usePlayer, useRows, useSets, useWalks } from '../drive/data';
+import { readAhead, useCanFetch, useEncyclopedia, useLessons, usePlayer, useRows, useSets, useWalks } from '../drive/data';
 import { openWhenMade } from '../drive/sets';
 import { messageOf } from '../drive/walks';
 import { refreshGames, useGames } from '../games';
@@ -148,7 +147,7 @@ export function Search({ places, typing, touch, onPaste, onHome, onBoards }: {
   const look = useAppearance();
   const here = usePick((space) => space.library);
   const meant = useMeant(!touch);
-  const { hosted } = useSite();
+  const fetches = useCanFetch();
   const { data: player } = usePlayer();
   const threads = useRows().map(({ mini, ...row }) => ({ ...row, color: wornColor(look, row.color), fen: mini.fen, flip: mini.orientation === 'black' }));
   const known = {
@@ -159,7 +158,7 @@ export function Search({ places, typing, touch, onPaste, onHome, onBoards }: {
     walks: useWalks().data ?? [],
     notes: useEncyclopedia().data?.topics.flatMap(({ notes }) => notes) ?? [],
     last: useGames().data?.games.find(({ yours }) => yours) ?? null,
-    fetches: !hosted && Boolean(player?.username),
+    fetches: fetches && Boolean(player?.username),
     dark: useScheme() === 'dark',
     sounds: look.sounds,
     engine: look.engine,

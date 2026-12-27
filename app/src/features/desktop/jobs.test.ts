@@ -1,7 +1,7 @@
 import { api, ApiError } from '@/api/client';
 import type { Job } from '@/api/types';
 
-import { startJob } from './jobs';
+import { lookQuietly, pollAfter, startJob } from './jobs';
 import { invalidate } from './resource';
 import { showToast } from './toast';
 
@@ -29,6 +29,23 @@ test('fetching new games puts every kept review out of date, for one of them may
   await startJob({ kind: 'refresh' });
   await jest.advanceTimersByTimeAsync(2000);
   expect((invalidate as jest.Mock).mock.calls.flat()).toEqual(expect.arrayContaining(['games', 'game:', 'progress']));
+});
+
+test('a look for new games that nobody asked for says nothing, whatever comes of it', async () => {
+  start.mockResolvedValue(job({ id: 'job_q' }));
+  read.mockResolvedValue(job({ id: 'job_q', status: 'done' }));
+  lookQuietly();
+  await jest.advanceTimersByTimeAsync(2000);
+  expect(invalidate).toHaveBeenCalledWith('games');
+  expect(showToast).not.toHaveBeenCalled();
+});
+
+test('one that was done a moment ago is said to be done, and is not waited for', async () => {
+  start.mockResolvedValue(job({ id: 'job_d', status: 'done' }));
+  await startJob({ kind: 'refresh' });
+  await jest.advanceTimersByTimeAsync(5000);
+  expect(showToast).toHaveBeenCalledWith('Your games are up to date');
+  expect(read).not.toHaveBeenCalled();
 });
 
 test('analysing one game leaves the other reviews alone', async () => {
@@ -103,4 +120,39 @@ test('a game is read again at each step of its analysis, for it is ready before 
   await jest.advanceTimersByTimeAsync(1000);
   expect(invalidate).toHaveBeenCalledTimes(1);
   expect(invalidate).toHaveBeenCalledWith('game:5');
+});
+
+describe('how often it is asked', () => {
+  const waiting = { kind: 'first', ready: null, ahead: null, asleep: false } as const;
+
+  test('slows down once the first game of a new player is there, and while nothing can go on', () => {
+    expect(pollAfter(waiting)).toBeLessThan(2000);
+    expect(pollAfter({ ...waiting, ahead: 3 })).toBeGreaterThan(pollAfter(waiting));
+    expect(pollAfter({ ...waiting, ready: 1 })).toBe(10_000);
+    expect(pollAfter({ ...waiting, asleep: true })).toBe(30_000);
+    // Somebody watches one game being looked at, moment by moment, and it is ready before its puzzles are.
+    expect(pollAfter({ ...waiting, kind: 'game', ready: 1 })).toBe(1000);
+  });
+
+  test('is never while the page is hidden, and at once when it is seen again', async () => {
+    const page = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    const own = (globalThis as { document?: unknown }).document;
+    (globalThis as { document?: unknown }).document = page;
+    await jest.isolateModulesAsync(async () => {
+      const { api: isolated } = jest.requireMock<{ api: { startJob: jest.Mock; job: jest.Mock } }>('@/api/client');
+      const { startJob: begin } = jest.requireActual<typeof import('./jobs')>('./jobs');
+      isolated.startJob.mockResolvedValue(job({}));
+      isolated.job.mockResolvedValue(job({}));
+      await begin({ kind: 'refresh' });
+      page.visibilityState = 'hidden';
+      page.dispatchEvent(new Event('visibilitychange'));
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(isolated.job).not.toHaveBeenCalled();
+      page.visibilityState = 'visible';
+      page.dispatchEvent(new Event('visibilitychange'));
+      await jest.advanceTimersByTimeAsync(1);
+      expect(isolated.job).toHaveBeenCalledTimes(1);
+    });
+    (globalThis as { document?: unknown }).document = own;
+  });
 });

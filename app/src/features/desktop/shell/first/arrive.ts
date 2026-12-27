@@ -1,7 +1,7 @@
 // The end of a first visit: the player is added, what is open becomes theirs, their first thread begins, and the page
 // turns into the app without being loaded again.
 import { api } from '@/api/client';
-import { setPlayer } from '@/api/site';
+import { setLinkAsked, setPlayer } from '@/api/site';
 import type { Account, LevelName, NewPlayer, PlayerDetails } from '@/api/types';
 import { choiceOf } from '@/features/players/usePlayers';
 import { localId } from '@/lib/ids';
@@ -19,15 +19,17 @@ import { setBoard } from '../../store/subjects';
 import { boardOf, newThread, putBoard } from '../../store/threads';
 import { newId, workspace } from '../../store/workspace';
 import { sayFirstWords } from './aloud';
+import { dayAt } from './from';
+import { hasPlayed } from './link';
 import { keepSought } from './sought';
-import { BEGIN_PAWN, doingWords, FIRST_LESSON, laterWords, PLAY_FIRST, PUZZLES_MEANWHILE, readingItem, SUITS, suits, type Sought } from './told';
-import { hasPlayed } from './visit';
+import { BEGIN_PAWN, doingWords, FIRST_LESSON, fetchedOf, laterWords, PLAY_FIRST, PUZZLES_MEANWHILE, readingItem, SUITS, suits, type Sought } from './told';
+
 
 /** How somebody comes in: what they answered, or what they did instead of answering. */
 export type Arrival =
   | { readonly kind: 'learn'; readonly name: string }
   | { readonly kind: 'rules'; readonly name: string; readonly level: LevelName; readonly sought: Sought | null }
-  | { readonly kind: 'account'; readonly account: Account }
+  | { readonly kind: 'account'; readonly account: Account; readonly since: string | null }
   | { readonly kind: 'play' }
   | { readonly kind: 'ask'; readonly words: string }
   /** A game or a position was pasted, and is on the board already. */
@@ -43,7 +45,8 @@ export function playerOf(arrival: Arrival, timeZone: string | null): NewPlayer {
       return { ...nobody, name: arrival.name.trim() || null, level: arrival.level };
     case 'account': {
       const { site, username } = arrival.account;
-      return { ...nobody, site, username };
+      // Without a day the server takes the one three months ago.
+      return { ...nobody, site, username, ...(arrival.since ? { since: arrival.since } : {}) };
     }
     default:
       return nobody;
@@ -54,6 +57,7 @@ const zoneHere = (): string | null => Intl.DateTimeFormat().resolvedOptions().ti
 
 export async function arrive(arrival: Arrival): Promise<void> {
   const player = await api.addPlayer(playerOf(arrival, zoneHere()));
+  setLinkAsked();
   workspace.handTo(choiceOf(player.id));
   invalidate('');
   provide('player', player);
@@ -89,7 +93,7 @@ async function begin(arrival: Arrival, player: PlayerDetails) {
     case 'account': {
       const thread = clear();
       if (!hasPlayed(arrival.account)) return play();
-      tell(thread, [readingItem(doingWords(player.job), true)]);
+      tell(thread, [readingItem(fetchedOf(player, player.job, dayAt(Date.now(), player.time_zone)), doingWords(player.job), false)]);
       // They take a moment to be chosen, and the page is there first.
       void meanwhile(thread);
       return;

@@ -1,5 +1,6 @@
 // What the workspace reads from the server, each under one name so that every part shares it. A null id loads nothing.
 import { api } from '@/api/client';
+import { canFetch, useSite } from '@/api/site';
 import type { Kept, LevelName, PlayerDetails, StockfishStep, Strength, WrongMove } from '@/api/types';
 import { settleAttempts } from '@/features/puzzle/attemptQueue';
 import { ledTo } from '@/features/puzzle/puzzleMachine';
@@ -126,6 +127,9 @@ export const usePath = () => useResource('path', LISTS.path);
 
 /** Who the page is about, with their level. */
 export const usePlayer = () => useResource('player', LISTS.player);
+
+/** Whether there is a computer that fetches their games and looks at them. */
+export const useCanFetch = (): boolean => canFetch(useSite().hosted, usePlayer().data);
 
 /** What the coach keeps in mind about them. */
 export const useKept = () => useResource('kept', LISTS.kept);

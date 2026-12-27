@@ -6,15 +6,19 @@ export type ErrorCode =
   | 'unauthorized'
   | 'not_found'
   | 'bad_request'
+  | 'expired'
   | 'conflict'
   | 'moved_on'
   | 'too_many'
+  | 'closed'
+  | 'full'
   | 'unavailable'
   | 'signed_out'
   | 'internal';
 
 export interface ErrorBody {
-  readonly error: { readonly code: ErrorCode; readonly message: string };
+  /** `retry_at` is from when on it is worth trying again, where waiting helps. */
+  readonly error: { readonly code: ErrorCode; readonly message: string; readonly retry_at?: IsoTimestamp | null };
 }
 
 export interface Move {
@@ -161,7 +165,9 @@ export interface Player {
   readonly time_zone: string;
   /** The kind of game their numbers are about. */
   readonly time_class: TimeClass;
-  /** Added in the app, so they can be removed there. */
+  /** The day from which their games are here, such as "2026-09-27". Null without an account, and for a player from the settings. */
+  readonly since: string | null;
+  /** Added in the app, so they can be removed there. On the hosted copy it also says that their games are fetched and looked at for them. */
   readonly added_here: boolean;
 }
 
@@ -187,6 +193,8 @@ export interface Account {
 export interface NewPlayer {
   readonly site: PlayerSite | null;
   readonly username: string | null;
+  /** The day from which games are brought in. It goes with an account only. */
+  readonly since?: string;
   readonly name: string | null;
   readonly level: LevelName | null;
   readonly time_zone: string | null;
@@ -203,7 +211,36 @@ export interface RemovedPlayer {
 /** Only what changes. */
 export type PlayerChange =
   | { readonly name?: string | null; readonly level?: LevelName | null; readonly time_zone?: string; readonly time_class?: TimeClass }
-  | { readonly site: PlayerSite; readonly username: string };
+  | { readonly site: PlayerSite; readonly username: string; readonly since?: string }
+  /** An earlier day than before, for older games. */
+  | { readonly since: string };
+
+/** Who is signed in on the hosted copy. */
+export interface SignedIn {
+  readonly email: string;
+  /** The one whose players are those of the settings. */
+  readonly owner: boolean;
+  /** Whether the question about an account on Chess.com or Lichess was answered or closed, in any browser. */
+  readonly link_asked: boolean;
+}
+
+export interface MyAccount extends SignedIn {
+  readonly session_ends: IsoTimestamp;
+  /** How many browsers are signed in, this one included. */
+  readonly sessions: number;
+  /** From when on an account on Chess.com or Lichess can be linked. Null when it can be now. */
+  readonly link_from: IsoTimestamp | null;
+}
+
+/** A code to sign in with is on its way. */
+export interface CodeSent {
+  /** What the code belongs to. Only the browser that asked for it has this. */
+  readonly ask: string;
+  /** False when the one from a moment ago still works, and no other was sent. */
+  readonly sent: boolean;
+  readonly again_at: IsoTimestamp;
+  readonly expires_at: IsoTimestamp;
+}
 
 export interface Health {
   readonly ok: boolean;
@@ -212,12 +249,14 @@ export interface Health {
   readonly build: string;
   /** Unknown until the server has found out, some seconds after it starts. */
   readonly claude: 'ready' | 'unavailable' | 'unknown';
-  /** The copy on the internet, which cannot fetch or analyse games. */
+  /** The copy on the internet, where everybody has an account of their own. */
   readonly hosted: boolean;
   /** Always true when it is not hosted. */
   readonly signed_in: boolean;
   /** When the session of this browser on the hosted copy runs out by itself. */
   readonly session_ends: string | null;
+  /** Null while nobody has signed in, and anywhere but on the hosted copy. */
+  readonly account: SignedIn | null;
   /** Whose games are here, the usual player first. Empty until this browser has signed in. */
   readonly players: readonly Player[];
 }
@@ -855,6 +894,10 @@ export interface Job {
   readonly error: string | null;
   /** How many analysed games are on the screens already, for `first`. For `game` it is 1 once its whole review is there. */
   readonly ready: number | null;
+  /** How many players come before this one on the hosted copy. Null when it is their turn, or where that does not apply. */
+  readonly ahead: number | null;
+  /** The computer that does the work has not been heard of. The work is kept for when it is back. */
+  readonly asleep: boolean;
   readonly created_at: IsoTimestamp;
   readonly updated_at: IsoTimestamp;
 }

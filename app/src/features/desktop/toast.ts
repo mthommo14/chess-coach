@@ -13,8 +13,9 @@ export interface Toast {
 }
 
 const SHOWN_MS = 5000;
-/** One with a button stays long enough to reach it. */
-const WITH_ACTION_MS = 10_000;
+/** One with a button stays long enough to reach it, and a long one to read it. */
+const LONGER_MS = 10_000;
+const LONG = 100;
 let toast: Toast | null = null;
 /** The thread or the page of the library that is open. Null until the page has said it. */
 let place: string | null = null;
@@ -56,7 +57,7 @@ export function holdToast() {
 /** Its time begins, or begins again. */
 export function letToastGo() {
   clearTimeout(timer);
-  if (toast) timer = setTimeout(hideToast, toast.action ? WITH_ACTION_MS : SHOWN_MS);
+  if (toast) timer = setTimeout(hideToast, toast.action || toast.text.length > LONG ? LONGER_MS : SHOWN_MS);
 }
 
 function subscribe(listener: () => void) {
