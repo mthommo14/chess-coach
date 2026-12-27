@@ -7,5 +7,5 @@ related: games/steinitz-bardeleben, people/lasker, strategy/making-a-plan
 
 Wilhelm Steinitz was the first official world champion, from 1886 to 1894, and the first to explain positional play.
 He taught that an attack must be earned: gather small advantages, and strike when they are enough.
-Before him people attacked because they liked it.
-Study him for defence, for strong centres, and for how to use a weak square.
+Before him people attacked at any price.
+Study him for defence, and for how small advantages add up.
