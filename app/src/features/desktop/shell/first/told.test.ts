@@ -35,16 +35,16 @@ describe('the reading of somebody’s games', () => {
   });
 
   it('says who is waited for, whatever was done before', () => {
-    expect(doingWords(job({ ahead: 1 }))).toBe('1 player is before you');
-    expect(doingWords(job({ ahead: 3, ready: 4 }))).toBe('3 players are before you');
+    expect(doingWords(job({ ahead: 1 }))).toBe('1 player is ahead of you');
+    expect(doingWords(job({ ahead: 3, ready: 4 }))).toBe('3 players are ahead of you');
     expect(doingWords(job({ ahead: 3, asleep: true }))).toBe('Waiting for the computer');
     expect(doingWords(job({ ready: 1 }))).toBe('Your next games are in line');
   });
 
   it('says from which day on, how many there are, and that nobody has to wait here', () => {
     const says = (now: Partial<Fetched>) => textOf(readingItem(fetched(now), 'x', false)).replace(' [x]', '');
-    expect(says({})).toBe('I am fetching your games since 27 September. The first ones are ready in a few minutes, and I go on when you close the page.');
-    expect(says({ games: 312 })).toBe('I have your games since 27 September, 312 in all, and look at the newest ones now. I go on when you close the page.');
+    expect(says({})).toBe('I am fetching your games since 27 September. The first ones are ready in a few minutes, and I carry on if you close the page.');
+    expect(says({ games: 312 })).toBe('I have your games since 27 September, 312 in all, and look at the newest ones now. I carry on if you close the page.');
     expect(says({ since: null })).toMatch(/^I am fetching your games\. /);
     expect(says({ asleep: true })).toBe('The computer that reads the games is not on just now. Your place is kept, and I begin as soon as it is back.');
   });
@@ -111,7 +111,7 @@ describe('an account that could not be looked up', () => {
   const sought = { site: 'lichess', username: 'example_player', why: 'away' } as const;
 
   it('is looked for again, and becomes theirs only with a yes', () => {
-    expect(laterWords(sought)).toBe('Lichess did not answer, so I look for example_player again in a while. We can start without it.');
+    expect(laterWords(sought)).toBe('Lichess did not answer, so I will look for example_player again in a while. We can start without it.');
     const { words, choices } = isYours(sought, ['Rapid 1134', 'Here since 2021']);
     expect(words).toBe('Lichess answers again, and example_player is there. Rapid 1134. Here since 2021. Is that you?');
     expect(choices.options.map((option) => option.begins)).toEqual([{ kind: 'account', site: 'lichess', username: 'example_player' }, { kind: 'nothing' }]);
@@ -119,7 +119,7 @@ describe('an account that could not be looked up', () => {
 
   it('is looked for as well where it was not their turn', () => {
     const full = { ...sought, why: 'full' } as const;
-    expect(laterWords(full)).toBe('It was too busy to link your account, so I look for example_player again in a while. We can start without it.');
+    expect(laterWords(full)).toBe('It was too busy to link your account, so I will look for example_player again in a while. We can start without it.');
     expect(isYours(full, ['Rapid 1134']).words).toBe('I have found example_player on Lichess. Rapid 1134. Is that you?');
   });
 });

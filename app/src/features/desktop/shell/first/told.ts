@@ -56,7 +56,7 @@ function said(id: string, text: string, doing: string | null = null): AssistantI
 /** What the server has said of the work: "Analysing your newest rapid games, 2 of 4", or who is waited for. */
 export function doingWords(job: Pick<Job, 'step' | 'done' | 'total' | 'ready' | 'ahead' | 'asleep'> | null): string {
   if (job?.asleep) return 'Waiting for the computer';
-  if (job?.ahead) return job.ahead === 1 ? '1 player is before you' : `${job.ahead} players are before you`;
+  if (job?.ahead) return job.ahead === 1 ? '1 player is ahead of you' : `${job.ahead} players are ahead of you`;
   if (!job?.step) return job?.ready ? 'Your next games are in line' : 'Fetching your games';
   return job.total > 0 ? `${job.step}, ${job.done} of ${job.total}` : job.step;
 }
@@ -82,15 +82,15 @@ export function readingItem(fetched: Fetched, doing: string, meanwhile: boolean)
   const words = asleep
     ? 'The computer that reads the games is not on just now. Your place is kept, and I begin as soon as it is back.'
     : games > 0
-      ? `I have your games${sinceOf(fetched)}, ${games.toLocaleString('en')} in all, and look at the newest ones now. I go on when you close the page.`
-      : `I am fetching your games${sinceOf(fetched)}. The first ones are ready in a few minutes, and I go on when you close the page.`;
+      ? `I have your games${sinceOf(fetched)}, ${games.toLocaleString('en')} in all, and look at the newest ones now. I carry on if you close the page.`
+      : `I am fetching your games${sinceOf(fetched)}. The first ones are ready in a few minutes, and I carry on if you close the page.`;
   return said(READING, `${words}${meanwhile ? ' Try this while you wait.' : ''}`, doing);
 }
 
 export const PUZZLES_MEANWHILE: Choices = only(begins('A few puzzles while I wait', null, { kind: 'puzzles', request: { count: 5, source: 'library' } }));
 
 /** The same message once there is nothing more to wait for. */
-export const readItem = (none = false): AssistantItem => said(READING, none ? 'I have looked for your games.' : 'I have read your newest games. The older ones follow by themselves.');
+export const readItem = (none = false): AssistantItem => said(READING, none ? 'I have looked for your games.' : 'I have read your newest games. I will get to the older ones by myself.');
 /** `later` is whether the others are fetched without anybody asking for them. */
 export function stoppedItem(why: string, games = 0, later = false): AssistantItem {
   if (games === 0) return said(READING, `I could not go on reading your games. ${why}`);
@@ -132,7 +132,7 @@ export function foundIn(review: Pick<GameReview, 'id' | 'moments' | 'moves' | 'o
 }
 
 /** After more of them were asked for. */
-export const olderWords = (since: string, today: string): string => `I bring in your games since ${shortOf(since, today)}. I tell you when they are here.`;
+export const olderWords = (since: string, today: string): string => `I am bringing in your games since ${shortOf(since, today)}. I will tell you when they are here.`;
 
 /** An account that nobody has played on yet. */
 export const noGamesItem = (): AssistantItem => said(FOUND, 'There are no games there yet, so let us play the first one. Yours come here once you have played.');
@@ -148,7 +148,7 @@ export interface Sought {
 }
 
 export const laterWords = ({ site, username, why }: Sought): string =>
-  `${why === 'away' ? `${SITE_NAME[site]} did not answer` : 'It was too busy to link your account'}, so I look for ${username} again in a while. We can start without it.`;
+  `${why === 'away' ? `${SITE_NAME[site]} did not answer` : 'It was too busy to link your account'}, so I will look for ${username} again in a while. We can start without it.`;
 
 /** The site answers now. The account becomes theirs only with a yes. */
 export function isYours({ site, username, why }: Sought, facts: readonly string[]): { readonly words: string; readonly choices: Choices } {

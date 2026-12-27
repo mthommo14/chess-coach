@@ -196,7 +196,7 @@ export function SignIn({ onIn }: { readonly onIn: () => Promise<boolean> }) {
         {view === 'email' ? (
           <>
             <h1 ref={top} className="lead" tabIndex={-1}>{known ? 'Good to see you again.' : 'A chess coach you can talk to.'}</h1>
-            <p className="about">{!known ? 'I go through your games with you, on the board. Give me your email address and I send you a code to come in.' : known.over ? 'Your 30 days are over, so I send you a new code.' : 'You were signed out here, so I send you a new code.'}</p>
+            <p className="about">{!known ? 'I go through your games with you, on the board. Give me your email address and I will send you a code to sign in.' : known.over ? 'Your 30 days are over, so I will send you a new code.' : 'You were signed out here, so I will send you a new code.'}</p>
             <Field
               ref={field}
               bare
@@ -245,7 +245,7 @@ export function SignIn({ onIn }: { readonly onIn: () => Promise<boolean> }) {
               <Btn icon="chevron-left" onClick={another}>Another address</Btn>
               <Btn className="again" disabled={pending!.againAt > now} onClick={() => turn(true)}>{againText(now, pending!.againAt)}</Btn>
             </div>
-            <p className="help">You can close this page meanwhile. The code works for 15 minutes.</p>
+            <p className="help">You can close this page in the meantime. The code works for 15 minutes.</p>
           </>
         ) : view === 'nothing' ? (
           <>
@@ -271,13 +271,13 @@ export function SignIn({ onIn }: { readonly onIn: () => Promise<boolean> }) {
         ) : (
           <>
             <h1 ref={top} className="lead" tabIndex={-1}>That was too many tries.</h1>
-            <p className="about">{pending!.blockedUntil! > now ? `For safety I wait a while now. You can ask for a new code ${whenText(pending!.blockedUntil!, now)}.` : <>That code no longer works. I can send a new one to {to}.</>}</p>
+            <p className="about">{pending!.blockedUntil! > now ? `To be safe, we have to wait a while. You can ask for a new code ${whenText(pending!.blockedUntil!, now)}.` : <>That code no longer works. I can send a new one to {to}.</>}</p>
             {trouble}
             <div className="acts">
               <Btn look="ink" className="again" disabled={pending!.blockedUntil! > now} busy={busy === 'send'} onClick={() => void send(pending!.email)}>{newCodeText(now, pending!.blockedUntil!)}</Btn>
               <Btn onClick={another}>Another address</Btn>
             </div>
-            {pending!.blockedUntil! > now ? <p className="help">You can close this page meanwhile.</p> : null}
+            {pending!.blockedUntil! > now ? <p className="help">You can close this page in the meantime.</p> : null}
           </>
         )}
       </form>
@@ -294,7 +294,7 @@ function OpenedIn({ app }: { readonly app: string }) {
   };
   return (
     <div className="opened-in">
-      <p>You are inside {app}, and signing in counts only here. Rather in your own browser? Take the address there.</p>
+      <p>You opened this inside {app}, so you will only be signed in here. To use your own browser instead, copy the address and open it there.</p>
       <Btn icon={copied ? 'check' : 'copy'} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy the address'}</Btn>
     </div>
   );
