@@ -86,6 +86,7 @@ class Player:
     coaching: Coaching = Coaching()
     site: str | None = CHESS_COM  # None goes with an empty username
     added_here: bool = False  # in the app, and not in a settings file
+    since: str | None = None  # the day their games are brought in from, YYYY-MM-DD in their time zone
 
 
 WANTED_VARIABLE = "CHESS_COACH_PLAYER"  # the id of whom a command is about (`players.wanted`)

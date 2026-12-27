@@ -5,7 +5,7 @@ import functools
 import os
 import sys
 
-from chess_coach import config, fullspeed
+from chess_coach import accounts_cli, config, fullspeed, worker_cli
 
 
 def _locked(step):
@@ -417,6 +417,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("what", choices=["make", "list", "end"])
     p.add_argument("name", nargs="?", help="the site's address to make one for, or the id of the one to end")
     p.set_defaults(func=_invite)
+
+    accounts_cli.add(sub)
+    worker_cli.add(sub)
 
     p = sub.add_parser(
         "reset-state",

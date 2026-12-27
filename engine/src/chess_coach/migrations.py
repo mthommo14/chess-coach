@@ -351,4 +351,94 @@ CREATE TABLE threads (
 ALTER TABLE attempts ADD COLUMN good INTEGER NOT NULL DEFAULT 0;  -- 1 when a good move that is not the answer ended it
 """,
     ),
+    # `sign_ins`, `invites` and `guest_sign_ins` stay for the version before this one, and nothing reads them any more.
+    Migration(
+        15,
+        "an account for everyone",
+        "",
+        hosted_once="""
+CREATE TABLE accounts (
+    id             TEXT PRIMARY KEY,
+    email          TEXT NOT NULL UNIQUE,  -- in small letters, and proven with a code
+    created_at     REAL NOT NULL,
+    signed_in_at   REAL NOT NULL,         -- the last time a code was entered
+    seen_at        REAL NOT NULL,         -- the last visit, give or take an hour
+    link_asked_at  REAL,                  -- when they answered whether to link an account on Chess.com or Lichess
+    stopped_at     REAL,                  -- the owner has shut it out
+    deleted_at     REAL                   -- being deleted: nobody gets in, and what is left of it goes
+);
+CREATE TABLE account_sessions (
+    token_hash  TEXT PRIMARY KEY,         -- SHA-256 of the cookie, so the table alone lets no one in
+    account_id  TEXT NOT NULL REFERENCES accounts(id),
+    created_at  REAL NOT NULL,
+    expires_at  REAL NOT NULL             -- 30 days after the code
+);
+CREATE INDEX account_sessions_account ON account_sessions(account_id);
+CREATE TABLE account_players (
+    id          TEXT PRIMARY KEY,         -- names their schema and their folder, and is never used twice
+    account_id  TEXT NOT NULL REFERENCES accounts(id),
+    site        TEXT,                     -- chess.com or lichess, or null without an account there
+    username    TEXT NOT NULL,            -- in small letters, or empty
+    name        TEXT,
+    since       TEXT,                     -- the day their games are brought in from, YYYY-MM-DD in their time zone
+    time_zone   TEXT NOT NULL,
+    time_class  TEXT NOT NULL,
+    created_at  REAL NOT NULL
+);
+CREATE INDEX account_players_account ON account_players(account_id);
+CREATE TABLE account_links (              -- every time a name on Chess.com or Lichess was linked, for the limit on it
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id  TEXT NOT NULL REFERENCES accounts(id),
+    linked_at   REAL NOT NULL
+);
+CREATE INDEX account_links_account ON account_links(account_id, linked_at);
+CREATE TABLE sign_in_codes (              -- one for each browser that asked for one
+    ask_hash    TEXT PRIMARY KEY,         -- SHA-256 of what that browser was given
+    email       TEXT NOT NULL,
+    code_hash   TEXT NOT NULL,            -- HMAC with a key that is not in the database
+    created_at  REAL NOT NULL,
+    expires_at  REAL NOT NULL,            -- 15 minutes later
+    tries       INTEGER NOT NULL DEFAULT 0,
+    used_at     REAL
+);
+CREATE INDEX sign_in_codes_email ON sign_in_codes(email, created_at);
+""",
+    ),
+    Migration(
+        16,
+        "work for the computer that analyses games",
+        "",
+        hosted_once="""
+CREATE TABLE work (
+    id           TEXT PRIMARY KEY,
+    player_id    TEXT NOT NULL,           -- one of account_players
+    kind         TEXT NOT NULL,           -- first | refresh | game
+    part         INTEGER NOT NULL DEFAULT 0,  -- of a `first`: which of its parts
+    args_json    TEXT NOT NULL,
+    priority     INTEGER NOT NULL,        -- the smallest goes first
+    status       TEXT NOT NULL CHECK (status IN ('queued', 'running', 'done', 'failed')),
+    step         TEXT NOT NULL,           -- one plain line on what it is doing
+    done         INTEGER NOT NULL DEFAULT 0,
+    total        INTEGER NOT NULL DEFAULT 0,
+    result_json  TEXT,
+    version      TEXT,                    -- the published files that hold what this part made
+    error        TEXT,
+    attempts     INTEGER NOT NULL DEFAULT 0,
+    not_before   REAL NOT NULL,           -- a part that failed waits a while
+    worker       TEXT,
+    token        TEXT,                    -- of the try that is going on: an older one may not write any more
+    lease_until  REAL,                    -- it is taken for dead when it has not renewed this
+    created_at   REAL NOT NULL,
+    updated_at   REAL NOT NULL
+);
+CREATE UNIQUE INDEX work_once ON work(player_id, kind, part, args_json) WHERE status IN ('queued', 'running');
+CREATE UNIQUE INDEX work_alone ON work(player_id) WHERE status = 'running';
+CREATE INDEX work_next ON work(status, priority, created_at);
+CREATE TABLE workers (
+    name     TEXT PRIMARY KEY,
+    seen_at  REAL NOT NULL,
+    build    TEXT                         -- the version of the program it runs
+);
+""",
+    ),
 )

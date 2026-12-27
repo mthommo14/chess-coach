@@ -48,10 +48,15 @@ On the player's own computer nobody signs in, so the server looks at where a req
 - If the backend is started with the environment variable `CHESS_COACH_TOKEN` set, every `/api` request must send `Authorization: Bearer <token>`.
   A missing or wrong token gets `401` with the error body below.
 - If the variable is unset, no auth is required.
-- The hosted copy (`CHESS_COACH_HOSTED=1`) has a sign-in of its own, for its owner and whoever they invite.
-  Every address under `/api` answers `401` with `unauthorized` until the browser has signed in, except `GET /api/health`, the `sign-in` endpoints and `POST /api/join` below.
-  The session is a cookie that scripts cannot read, so the app sends nothing itself; it lasts 30 days.
+- On the hosted copy (`CHESS_COACH_HOSTED=1`) everyone has an account of their own, and signs in with a code that is sent to their email address.
+  Signing up and signing in are the same thing: the first right code makes the account.
+  Every address under `/api` answers `401` with `unauthorized` until the browser has signed in, except `GET /api/health` and the `sign-in` endpoints below.
+  The session is a cookie that scripts cannot read, so the app sends nothing itself; it lasts 30 days from the code, however often it is used.
+  It holds in the one browser that entered the code.
   A `401` while the app is in use means the session is over: the app shows its sign-in screen.
+- The owner is the account that has proved the address in `ALLOWED_EMAIL`.
+  The usual player and those from the settings belong to it; nobody else can reach them.
+- `CHESS_COACH_SIGN_UP` says who may have an account: `open` is anyone, and `owner`, which holds unless it is set, is the owner alone.
 - The app reads the token from `EXPO_PUBLIC_CHESS_COACH_TOKEN`.
 
 ## Whose games
@@ -65,14 +70,18 @@ An id that nobody has gets `404` with `not_found`.
   An id from one player's data means nothing in a request about another.
 - The Lichess library, the opening book and the coach's daily spending limit are shared.
   With more than one player, what is spent on one of them can be at most 60% of the limit, so that nobody's day is used up by another.
-- Everyone who is signed in can choose any player.
-- `GET /api/health`, `GET /api/steps`, everything under `/api/players`, the `sign-in` endpoints, `POST /api/sign-out` and `POST /api/join` are not about a player, and ignore the header.
+  On the hosted copy an account that is not the owner's has a limit of its own, for a day and for 30 days, and all of those together have one that leaves the owner's part.
+- On the hosted copy a request can only be about a player of the account that is signed in.
+  An id that belongs to somebody else gets the same `404` as one that nobody has, and so does `main`, or no header, from anyone but the owner.
+  An account has one player, and none before it has answered the first visit.
+- `GET /api/health`, `GET /api/steps`, `/api/account`, everything under `/api/players`, the `sign-in` endpoints and `POST /api/sign-out` are not about a player, and ignore the header.
   `/api/player`, without the s, is about the one the header names.
 - A new installation has nobody: `players` is empty, a request about a player gets `404` with `not_found`, and the app shows its first visit.
   The usual player is only there when they are set up in `.local/player.json` or the environment.
   When `main` is not in the list, the app names the player it shows in every request.
 - The app keeps the choice in the browser and sends the header with every request.
   Changing it loads the page again, and what the app keeps in the browser is kept for each player apart.
+  When somebody signs in, the app forgets what the browser has kept about players who are not in `players`.
 
 ## Errors
 
@@ -82,9 +91,12 @@ Every non-2xx response has this body:
 { "error": { "code": "not_found", "message": "Puzzle set 42 does not exist." } }
 ```
 
-`code` is one of `unauthorized`, `not_found`, `bad_request`, `conflict`, `moved_on`, `too_many`, `unavailable`, `internal`.
+`code` is one of `unauthorized`, `not_found`, `bad_request`, `expired`, `conflict`, `moved_on`, `too_many`, `closed`, `full`, `unavailable`, `internal`.
 `message` is a full sentence that is safe to show to the user.
+Where waiting helps, as with `too_many`, the error also has `retry_at`, the time from which it is worth trying again.
 
+- What a player keeps on the hosted copy has a ceiling of 20 MB.
+  Above it, what would add to it gets `413` with `full`, and everything that is there can still be read, changed to something shorter and deleted.
 - Invalid input (wrong types, missing fields, values out of range, a body that is not JSON) get `400` with `bad_request`, and a method that is not allowed gets `405` with `bad_request`.
 - A request from another website gets `403` with `bad_request` (see [Who may ask](#who-may-ask)).
 - When the pipeline's database is missing or being swapped, endpoints that need it get `503` with `unavailable`.
@@ -127,6 +139,7 @@ It is always in the field `board`, and `null` when there is none.
   "name": "Alex",
   "time_zone": "Australia/Perth",
   "time_class": "rapid",
+  "since": null,
   "added_here": false
 }
 ```
@@ -137,7 +150,10 @@ It is always in the field `board`, and `null` when there is none.
 - `time_class` is `rapid`, `blitz`, `bullet` or `daily`: the kind of game their numbers are about.
   It is what they play most when they are added, and `rapid` for the usual player.
   Where this file says rapid games about the profile, the progress, the strength and the games that wait, it means games of this kind.
+- `since` is the day from which their games are brought in, such as `2026-09-27`, in their own time zone.
+  It is `null` for a player from the settings and for one without an account.
 - `added_here` is `true` for a player who was added in the app, and only they can be removed there.
+  On the hosted copy it also says that their games are fetched and analysed for them: for a player from the settings that is done on the owner's computer, and the app hides those buttons.
 
 ### Level
 
@@ -943,6 +959,8 @@ Long work in the background.
   "total": 61,
   "error": null,
   "ready": null,
+  "ahead": null,
+  "asleep": false,
   "created_at": "2026-12-20T03:15:00Z",
   "updated_at": "2026-12-20T03:16:10Z"
 }
@@ -950,7 +968,8 @@ Long work in the background.
 
 - `kind` is `refresh` (fetch the newest games and analyse the new rapid ones), `game` (analyse one game) or `first` (a new player's games).
   `first` starts by itself when a player with an account is added.
-  It fetches their newest games, then analyses the newest few in full, which takes a minute or two, and works out their mistakes and puzzles, so every screen has something on it; then it does the same for the rest of their newest 40, in parts of 10, 10 and 16.
+  It fetches their games from their day `since` on, the newest 5,000 at the most, and analyses the newest one in full, with its mistakes and puzzles, so that there is something to look at within half a minute or so.
+  Then it does the same for the rest of their newest 40, in parts of 3, 10, 10 and 16.
   After each part the screens can be read again: `ready` on the job counts the analysed games that are on them.
 - A `game` has its first moments after some seconds, and `GET /api/games/{id}` shows them as they come.
   `ready` turns from `null` to 1 when the whole review is there and the game is among the others.
@@ -958,6 +977,11 @@ Long work in the background.
   It does not wait for a `refresh` or a `first` that is going on, except to be put among the others.
 - `ready` is `null` for a `refresh`.
 - `status` is `queued`, `running`, `done` or `failed`.
+- On the hosted copy the owner's computer does the work, for one player at a time, and everybody's first game comes before anybody's second part.
+  `ahead` is how many players it looks at before this one, or `null` when it is this one's turn or that does not apply.
+  `asleep` is `true` when that computer has not been heard of for two minutes: the work is kept, and goes on when it is back.
+  A `first` is one job there too, from its first part to its last, and is `queued` between two parts.
+  When `ready` has grown, the next request already reads the new games.
 - `step` says what is happening in words for the player.
   A finished refresh that had no games to look at says so there, such as "There are no rapid games in the last 7 days, only 2 blitz."
 - When there is something to count, `done` of `total` counts what the step works through (games, moves or puzzles); `total` is 0 otherwise.
@@ -983,11 +1007,12 @@ Returns `200`:
   "hosted": false,
   "signed_in": true,
   "session_ends": null,
+  "account": null,
   "players": [
     { "id": "main", "site": "chess.com", "username": "example_player", "name": "Alex",
-      "time_zone": "Australia/Perth", "time_class": "rapid", "added_here": false },
+      "time_zone": "Australia/Perth", "time_class": "rapid", "since": null, "added_here": false },
     { "id": "p7k2m9x4qd", "site": null, "username": "", "name": "Sam",
-      "time_zone": "Australia/Perth", "time_class": "rapid", "added_here": true }
+      "time_zone": "Australia/Perth", "time_class": "rapid", "since": null, "added_here": true }
   ],
   "counts": {
     "games": 3590,
@@ -1005,55 +1030,95 @@ The server asks once when it starts, which takes some seconds, and every questio
 So the app warns only on `unavailable`, and even then the player can still ask, because an answer turns it to `ready`.
 When an API key pays for Claude, that one question counts towards the day's limit, and it is not asked when the day has no room for it: `claude` is then `unavailable`.
 This endpoint needs no auth so the dev script can poll it.
-`hosted` is `true` on the hosted copy, where the app hides what cannot be done there: fetching and analysing games, adding and removing players, and changing a name.
+`hosted` is `true` on the hosted copy, where the app hides what cannot be done there: games between AIs, pasted games, a second player, and fetching games for a player who has `added_here` `false`.
 `signed_in` is always `true` when `hosted` is `false`.
 On the hosted copy it says whether this browser has a session, and until it does `players` is empty.
 `session_ends` is when that session runs out by itself, and `null` without one.
 The app keeps that date, so that it can open with what the browser has before this has answered.
-`players` lists each [`Player`](#player) who is here, the usual player first and then in the order they came; the app offers a switch when there is more than one.
+`account` is who is signed in on the hosted copy, `{ "email": "alex@example.com", "owner": false, "link_asked": false }`, and `null` anywhere else.
+`players` lists each [`Player`](#player) who is here, on the hosted copy only those of the account, the usual player first and then in the order they came; the app offers a switch when there is more than one.
 It is empty when nobody has been set up yet, and then the app shows its first visit.
 `time_zone` is the IANA name of the zone their days and times are shown in.
-`counts` is about the usual player, and `null` unless it was asked for with `?counts=true` by a browser that is signed in.
+`counts` is about the usual player, and `null` unless it was asked for with `?counts=true` by a browser that is signed in, on the hosted copy as the owner.
 Counting takes longer than everything else here together, and a first visit waits for this answer.
 
 ### POST /api/sign-in/code
 
-Only on the hosted copy, like the three below.
-Request: `{ "email": "alex@example.com" }`.
-Asks for an email with a sign-in code.
-Returns `200` with `{ "ok": true }` for every address, after the same time, whether or not an email was sent.
-`429` with `too_many` after three requests in 15 minutes or five in a day from one network for one email address.
-The owner's address gets at most five emails an hour and ten a day; past that the answer is the same and no email is sent.
-A second request within a minute of an email sends no other, because a new code would end the one on its way.
-The reply is that `200` also when the email could not be sent: one that told of a failure would tell which address is the owner's.
-The app says for every address that the email can take a minute, and to send it again when none has come after a few minutes, which it offers after 60 seconds.
+Only on the hosted copy, like everything down to `DELETE /api/account`.
+Sends an email with a sign-in code to any address.
+Request: `{ "email": "alex@example.com", "ask": null }`, where `ask` is what the answer to an earlier request had, when the same browser asks for the same address again.
+Returns `200` once the mail service has taken the email:
+
+```json
+{
+  "ask": "Yk3v...",
+  "sent": true,
+  "again_at": "2026-12-20T03:16:00Z",
+  "expires_at": "2026-12-20T03:30:00Z"
+}
+```
+
+- The code has 8 digits, works once, for 15 minutes and for 5 tries, and only together with this `ask`, so only in the browser that wanted it.
+  The app keeps `ask`, the address and both times in the browser for as long as the code lives, so that the step is still there when a phone has loaded the page again.
+- An address gets one email a minute.
+  Asked again before `again_at` with the same `ask`, nothing is sent, the first code goes on working, and the answer has `sent` `false` and the times of that first code.
+  With another `ask` or none it is `429`.
+- A new code for the same `ask` takes the place of the one before it.
+- The answer never says whether the address has an account.
+- `400` with `bad_request` when it is no address.
+- `429` with `too_many` and `retry_at` when the address, the network or the site has had all the emails it can have for now.
+- `503` with `unavailable` when the email could not be sent.
+- `403` with `closed` when this address may not have an account, because the site is not open.
 
 ### POST /api/sign-in
 
-Request: `{ "email": "alex@example.com", "code": "123456" }`, with a code of 6 to 10 digits.
+Request: `{ "ask": "Yk3v...", "code": "12345678" }`.
+Everything but the digits of `code` is passed over, so a pasted "1234 5678" is right.
 Returns `200` with `{ "ok": true }` and sets the session cookie.
-Anything that is not the right code for the right address gets the same `400` with `bad_request`.
-`429` with `too_many` after five tries in 15 minutes or ten in a day from one network for one email address.
-Past ten tries an hour or twenty a day for the owner's address, from everywhere together, even the right code gets that `400`.
+The first time it makes the account.
 
-### POST /api/join
-
-Signs a guest in with an invite link, `https://<the site>/join#<secret>`.
-The secret is after the `#`, so a browser does not send it when it loads the page, and opening the link uses nothing up.
-Request: `{ "secret": "<what follows the #>", "email": "sam@example.com" }`.
-Nothing is sent to the address, and nobody checks it; the link belongs to the one it is first opened with.
-Returns `200` with `{ "ok": true }` and sets the same cookie as `POST /api/sign-in`, for 30 days.
-A link that opens nothing gets `400` with `bad_request` and a `message` that says why: it is not right, was ended, has run out, or was first opened with another address.
-`429` with `too_many` after five tries in 15 minutes or ten in a day from one network address.
-
-A link is a guest's only way in, because no code is ever sent to them.
-It works for 30 days, in every browser of the person it belongs to, and the page says so.
-Ending it also ends every session it made; a link that only expires leaves them their own 30 days.
+- `400` with `bad_request` when the code is wrong.
+- `400` with `expired` when it has run out or been used, or when no code belongs to `ask`.
+- `429` with `too_many` and `retry_at` after five wrong tries, which end the code: `retry_at` is when a new one can be asked for.
+  A network that has entered too many wrong codes gets the same.
+- `403` with `closed` when the code is right and the site has no room for another account.
 
 ### POST /api/sign-out
 
 Ends the session and removes the cookie.
+Request: none, or `{ "everywhere": true }` to end every session of the account.
 Returns `{ "ok": true }`.
+
+### GET /api/account
+
+```json
+{
+  "email": "alex@example.com",
+  "owner": false,
+  "link_asked": true,
+  "session_ends": "2027-01-19T03:15:00Z",
+  "sessions": 2,
+  "link_from": null
+}
+```
+
+- `link_asked` is whether the first visit's question about an account on Chess.com or Lichess has been answered or closed, in any browser, so that it comes once.
+  The owner's is always `true`.
+- `sessions` counts the browsers that are signed in, this one included.
+- `link_from` is `null` when an account on Chess.com or Lichess can be linked now, and otherwise the time from which it can.
+  Two can be linked in 30 days, because the analysis of each takes a computer two hours.
+
+### PATCH /api/account
+
+Request: `{ "link_asked": true }`.
+Returns the same as `GET /api/account`.
+
+### DELETE /api/account
+
+Deletes the account and everything that belongs to it, for good: the address, the sessions, the player with their games, puzzles, talks and notes.
+Returns `{ "ok": true }` and removes the cookie.
+Nobody can sign in to it from that moment, and the same address can make a new account.
+The owner's gets `409` with `conflict`: it is not deleted here.
 
 ### POST /api/players/look-up
 
@@ -1082,6 +1147,8 @@ An `@` or a profile address instead of the bare name is understood.
   It goes by rapid first.
   Once their games are here, the level goes by the kind of game they play most, so it can change then.
 - `player_id` is the player here who has this account already, or `null`.
+  On the hosted copy it is only ever a player of the same account.
+  Two people there can link the same name, because nobody proves that a name is theirs, and what it shows is public.
 - `404` with `not_found` when there is no such account, `400` with `bad_request` when it was closed or the name cannot be one, `429` with `too_many` when the site asks us to slow down, and `503` with `unavailable` when it does not answer.
 
 ### POST /api/players
@@ -1090,13 +1157,15 @@ Adds a player and returns their `PlayerDetails`.
 Send an account, or how well they play:
 
 ```json
-{ "site": "chess.com", "username": "example_friend", "name": null, "level": null, "time_zone": "Europe/London" }
+{ "site": "chess.com", "username": "example_friend", "since": "2026-09-27", "name": null, "level": null, "time_zone": "Europe/London" }
 ```
 
 ```json
 { "site": null, "username": null, "name": "Sam", "level": "new", "time_zone": "Europe/London" }
 ```
 
+- `since` is the day from which games are brought in, not after today, and may be left out: then it is the day three months ago.
+  It goes with an account only.
 - `time_zone` is the browser's own IANA name, and may be left out.
 - `name` is at most 40 characters, and may be `null`: then the coach uses no name, and `PATCH /api/player` can give it later.
 - `level` is a `name` from [`Level`](#level), or `null` when they have not said: then it goes by the rating, as soon as there is one.
@@ -1105,7 +1174,8 @@ Send an account, or how well they play:
 - An account that `look-up` showed in the last 10 minutes is taken as it was, and the site is not asked again.
 - The errors are those of `look-up`, and `409` with `conflict` when the account is already here.
 - Players are kept in the data folder of this computer, each in a folder of their own.
-  Like removing and restoring one, it answers `503` with `unavailable` on the hosted copy.
+- On the hosted copy this makes the one player of the account, which has `added_here` `true`, and sets `link_asked`.
+  `409` with `conflict` when it has one, or is the owner's, and `429` with `too_many` and `retry_at` when `link_from` has not come yet or too many people are waiting for their first game.
 
 ### GET /api/player
 
@@ -1121,11 +1191,22 @@ Send only what changes:
 ```
 
 - `level: null` goes back to the rating, and `name: null` to no name.
-- `{ "site": "chess.com", "username": "example_friend" }` gives an account to a player who had none, and starts their `first` job.
+- `{ "site": "chess.com", "username": "example_friend", "since": "2026-09-27" }` gives an account to a player who had none, and starts their `first` job.
   A player who has an account keeps it: `409` with `conflict`.
-- `level` can be changed on the hosted copy too; anything else gets `503` with `unavailable` there.
+  On the hosted copy it has the same `429` as adding a player.
+- `{ "since": "2025-12-27" }` alone, an earlier day than before, brings in older games with a `refresh` job.
+  A later day than before gets `400`.
+- On the hosted copy a player from the settings can only change their `level`; anything else gets `503` with `unavailable` for them.
 - The usual player can be changed like any other.
   Their file in `.local` is left as it is, and what was changed in the app is used instead of it.
+
+### DELETE /api/player/account
+
+Only on the hosted copy: unlinks the account on Chess.com or Lichess from the player the request is about.
+Its games go for good, with their analysis and the puzzles and numbers made from them.
+Puzzle sets, talks, lessons and notes stay, and so does the player, who now has no account.
+Returns the `PlayerDetails`.
+A player without an account gets `409` with `conflict`, and one from the settings `503` with `unavailable`.
 
 ### GET /api/notes
 
@@ -1162,6 +1243,7 @@ Returns `{ "id": "p7k2m9x4qd", "backup": "..." }`, where `backup` is the folder 
 - Nothing is erased: the folder is where it was and the app no longer reads it, until someone deletes it by hand or the player is brought back.
 - The app says beforehand what goes, from `saved` and `games` in `PlayerDetails`, and offers to undo it afterwards.
 - A player who was not added in the app gets `409` with `conflict`.
+- On the hosted copy it answers `503` with `unavailable`, like restoring one: there `DELETE /api/account` is the way, and it is final.
 
 ### GET /api/players/removed
 
@@ -1987,7 +2069,12 @@ Request: `{ "kind": "refresh", "days": 7 }`, `{ "kind": "game", "game": "https:/
 A player without an account gets `400` for `refresh` and `first`.
 Returns the `Job` at once.
 Asking for work that is already queued or running returns the same job.
-The hosted copy has no computer to do this work on, so it answers `503` with `unavailable` and a message that says where games are fetched.
+On the hosted copy the work is queued for the owner's computer.
+
+- A `refresh` that has ended less than 10 minutes ago is returned as it is, and no other is started.
+  The app asks for one by itself when it is opened and `fetched_at` is over an hour old, and the computer does so every night for everyone who was here in the last 14 days.
+- A `refresh` analyses the newest 3 new games of the player's `time_class` by itself; any other is analysed when it is asked for with `game`.
+- A player from the settings gets `503` with `unavailable` and a message that says where their games are fetched.
 
 ### GET /api/jobs/{id}
 
