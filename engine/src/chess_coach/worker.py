@@ -31,7 +31,6 @@ import httpx
 from chess_coach import (
     accounts_store,
     build,
-    collect,
     config,
     endpoints,
     fullspeed,
@@ -460,7 +459,7 @@ def _refresh(job: dict, telling: _Telling) -> After:
     the others follow, some in each turn, for as long as that adds any. The rest is analysed when somebody opens it.
 
     The job's `result` has what is known of it so far, for its next turn, for another try, and for `work_queue.refresh`
-    also when it fails."""
+    also when it fails. Its `ready` is how many are analysed, once the site has what the first turn found."""
     from chess_coach import analyse
     from chess_coach.classify import MIN_GAMES
 
@@ -468,12 +467,12 @@ def _refresh(job: dict, telling: _Telling) -> After:
     with _with_their_tables(job):
         found = {"games_before": _games_here(), "new_games": 0, "analysed": False} | (job["result"] or {})
         found["time_class"] = config.time_class()
+        if job["part"] == 0:
+            found["ready"] = None
         work_queue.tell(job, result=found)
-        if job["part"] == 0 or not (config.raw_dir() / "games").exists():
+        if job["part"] == 0 or not analyse.fetched_whole():
             doing.tell(step=jobs.fetching())
-            collect.run()
-            config.parquet_dir().mkdir(parents=True, exist_ok=True)
-            analyse.build_games()
+            analyse.fetch_games()
             newcomer.settle_kind(partial(_set_kind, job))
         kind = config.time_class()
         games = newcomer.games_to_look_at().filter(time_class=kind)["game_id"].to_list()
@@ -490,14 +489,14 @@ def _refresh(job: dict, telling: _Telling) -> After:
         if todo:
             doing.tell(step=step, done=0, total=len(todo))
             analyse.run(game_ids=todo, workers=jobs.workers(), on_progress=doing.progress(step))
+        ready = found["ready"] = len(games) - len(_waiting_of(games))
         if todo or newcomer.cut_short():
             jobs.name_mistakes(doing)
-            doing.show()
+            doing.show(result=found)
             jobs.check_puzzles(doing, jobs.workers())
         elif found["new_games"] or not config.coach_db().exists():
             jobs.show_games()
-        doing.show()  # also with nothing new, for the time at which it was looked
-        ready = len(games) - len(_waiting_of(games))
+        doing.show(result=found)  # also with nothing new, for the time at which it was looked
     goes_on = ready < wanted and (job["part"] == 0 or ready > ready_before)
     if goes_on and not work_queue.has_first(job["player_id"]):
         return partial(work_queue.next_part, job, f"{ready} of {wanted} games {_are(ready)} ready.")

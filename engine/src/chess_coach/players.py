@@ -222,7 +222,8 @@ def _since(text: str | None, zone: ZoneInfo) -> str:
         raise PlayerError("Games can only be brought in from today or a day before it.")
     if day < FIRST_DAY:
         named = f"{FIRST_DAY.day} {FIRST_DAY:%B %Y}"
-        raise PlayerError(f"Neither Chess.com nor Lichess has games from before {named}. Choose that day or a later.")
+        none = f"Neither Chess.com nor Lichess has games from before {named}."
+        raise PlayerError(f"{none} Choose that day or a later one.")
     return day.isoformat()
 
 

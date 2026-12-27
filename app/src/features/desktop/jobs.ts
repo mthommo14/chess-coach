@@ -12,7 +12,7 @@ const POLL_MS = 1500;
 const GAME_POLL_MS = 1000;
 /** The server does not answer, or it is not this player's turn yet. */
 const SLOW_POLL_MS = 6000;
-/** A new player's first game is there. The others come in parts, minutes apart, and nobody watches them come. */
+/** What came first is there: a new player's first game, or the newest games. The others come in parts, minutes apart, and nobody watches them come. */
 const PARTS_POLL_MS = 10_000;
 /** Nothing goes on until a computer is back. */
 const ASLEEP_POLL_MS = 30_000;
@@ -20,7 +20,7 @@ const ASLEEP_POLL_MS = 30_000;
 /** How long until it is worth asking about a job again. */
 export function pollAfter({ kind, ready, ahead, asleep }: Pick<Job, 'kind' | 'ready' | 'ahead' | 'asleep'>): number {
   if (asleep) return ASLEEP_POLL_MS;
-  if (kind === 'first' && ready) return PARTS_POLL_MS;
+  if (kind !== 'game' && ready) return PARTS_POLL_MS;
   if (ahead) return SLOW_POLL_MS;
   return kind === 'game' ? GAME_POLL_MS : POLL_MS;
 }
@@ -67,6 +67,7 @@ function finished(job: Job, before: Job) {
 
 /** News of a job that goes on, or that failed. The review of a game grows while it is looked at, and is whole before its puzzles are. */
 function went(job: Job, before: Job) {
+  if (job.kind === 'refresh' && job.ready !== null && job.ready !== before.ready) changed(job);
   if (job.status === 'failed' && quiet.delete(job.id)) return set(jobs.filter((other) => other.id !== job.id));
   put(job);
   if (job.kind !== 'game') return;

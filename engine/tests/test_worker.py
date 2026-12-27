@@ -34,7 +34,7 @@ from chess_coach import (  # fmt: skip
 from chess_coach import work_queue as q
 from tests import queue_world as world
 from tests import worker_child
-from tests.sites_fake import chess_com_game
+from tests.sites_fake import chess_com_game, lichess_game
 
 pytestmark = pytest.mark.usefixtures("shared")
 
@@ -290,6 +290,45 @@ def test_a_refresh_goes_on_in_turns_until_there_are_enough_to_see_a_pattern(one,
     ]
     assert looked_at(three_of_many) == [str(n) for n in range(100, 120)]
     assert len(sites.asked) == asked, "they were fetched in the first turn"
+
+
+def test_a_refresh_says_how_many_are_ready_once_the_site_has_them(one, three_of_many, sites, on_the_site):
+    """From its first turn on, together with the games that came in, and also when none of those counts."""
+    sites.chess_com["example_friend"] += more_games(200, 2, "blitz")
+    q.refresh(three_of_many)
+    told = []
+    while q.active(three_of_many):
+        one.look()
+        here = on_the_site(three_of_many)
+        told.append((jobs.shown(q.latest(three_of_many, 1)[0])["ready"], len(here.looked_at), len(here.games)))
+    assert told == [(3, 3, 27), (13, 13, 27), (20, 20, 27)]
+
+
+def test_nothing_is_said_to_be_ready_before_the_site_has_it(one, three_of_many, sites, monkeypatch):
+    sites.chess_com["example_friend"] += more_games(200, 2)
+    q.refresh(three_of_many)
+    ready, publish = [], published.publish_player
+
+    def noted():
+        ready.append(jobs.shown(q.latest(three_of_many, 1)[0])["ready"])
+        return publish()
+
+    monkeypatch.setattr(published, "publish_player", noted)
+    one.look()
+    assert ready[0] is None and jobs.shown(q.latest(three_of_many, 1)[0])["ready"] == 5
+
+
+def test_a_refresh_that_fetches_once_more_counts_anew(one, three_of_many, sites, monkeypatch):
+    q.refresh(three_of_many)
+    one.look()
+    world.change("UPDATE work SET updated_at = 1 WHERE kind = 'refresh'")
+    q.refresh(three_of_many)
+    ready, run = [], collect.run
+    monkeypatch.setattr(
+        collect, "run", lambda **how: ready.append(jobs.shown(q.latest(three_of_many, 1)[0])["ready"]) or run(**how)
+    )
+    one.look()
+    assert ready == [None] and jobs.shown(q.latest(three_of_many, 1)[0])["ready"] == 3
 
 
 def test_older_games_are_looked_at_too_while_there_are_few(one, fetched, sites, monkeypatch):
@@ -638,6 +677,97 @@ def test_one_game_on_an_empty_disk_changes_neither_the_rating_nor_when_they_were
     after = on_the_site("acct_00000000p1")
     assert after.looked_at == before.looked_at | {"110"}
     assert (after.rating, after.fetched_at) == (before.rating, before.fetched_at)
+
+
+@pytest.fixture(params=["chess.com", "lichess"])
+def over_months(request, one, sites):
+    """Somebody with 25 games in five months."""
+    ended = [worker_child.NOW - i * 6 * 86_400 for i in range(25)]
+    if request.param == "lichess":
+        found = [lichess_game(f"{100 + i:08}", "Example_Friend", "opp", at) for i, at in enumerate(ended)]
+        sites.lichess["example_friend"] = found
+    else:
+        found = [chess_com_game(100 + i, "Example_Friend", "opp", at) for i, at in enumerate(ended)]
+        sites.chess_com["example_friend"] = found
+    return world.add("acct_00000000p1", site=request.param, since="2026-01-01")
+
+
+def stopping(monkeypatch, months: int):
+    """In the block a fetch stops once it has kept the games of so many months."""
+    save, kept = collect.save, []
+
+    def until_then(path, data):
+        if path.parent.name == "games":
+            if len(kept) == months:
+                raise OSError("the computer was switched off")
+            kept.append(path)
+        save(path, data)
+
+    @contextlib.contextmanager
+    def block():
+        with monkeypatch.context() as patch:
+            patch.setattr(collect, "save", until_then)
+            yield
+
+    return block()
+
+
+def games_after_each_look(one, player_id: str, on_the_site) -> list[set[str]]:
+    """Which games the site has, from now until nothing of this player waits any more."""
+    seen = [on_the_site(player_id).games]
+    for _ in range(9):
+        if not q.active(player_id):
+            return seen
+        world.change("UPDATE work SET not_before = 0")
+        one.look()
+        seen.append(on_the_site(player_id).games)
+    pytest.fail("it never came to an end")
+
+
+@pytest.mark.parametrize("months", [0, 1])
+@pytest.mark.parametrize("kind", ["first", "refresh"])
+def test_a_later_fetch_that_was_cut_short_takes_no_game_off_the_site(
+    one, over_months, on_the_site, monkeypatch, kind, months
+):
+    monkeypatch.setattr(newcomer, "PARTS", (1, 1, 2, 2) if kind == "first" else (1, 1))
+    q.first(over_months)
+    if kind == "refresh":
+        work(one)
+        q.refresh(over_months)
+    one.look()
+    everything = on_the_site(over_months).games
+    assert len(everything) == 25 and q.active(over_months)[0]["kind"] == kind
+    shutil.rmtree(worker.folder_of(over_months))
+    with stopping(monkeypatch, months):
+        one.look()
+    assert q.active(over_months)[0]["step"].startswith(worker.STOPPED)
+    seen = games_after_each_look(one, over_months, on_the_site)
+    assert [len(games) for games in seen] == [25] * len(seen) and seen[-1] == everything
+    done = q.latest(over_months, 1)[0]
+    assert (done["kind"], done["status"], len(looked_at(over_months))) == (kind, "done", 6 if kind == "first" else 20)
+
+
+@pytest.mark.parametrize("over_months", ["lichess"], indirect=True)
+def test_the_quick_first_part_takes_no_game_off_the_site(one, over_months, on_the_site, monkeypatch):
+    """It is tried again on an empty disk, after a refresh has brought in all the games."""
+    monkeypatch.setattr(collect, "ENOUGH", 3)
+    q.first(over_months)
+    with monkeypatch.context() as patch:
+        patch.setattr(newcomer, "_look", lambda *_: (_ for _ in ()).throw(ZeroDivisionError))
+        one.look()
+    q.refresh(over_months)
+    one.look()
+    assert q.latest(over_months, 1)[0]["status"] == "done" and q.active(over_months)[0]["kind"] == "first"
+    shutil.rmtree(worker.folder_of(over_months))
+    assert {len(games) for games in games_after_each_look(one, over_months, on_the_site)} == {25}
+
+
+@pytest.mark.parametrize("over_months", ["lichess"], indirect=True)
+def test_the_first_part_waits_only_for_the_newest_games_of_lichess(one, over_months, on_the_site, monkeypatch):
+    monkeypatch.setattr(collect, "ENOUGH", 3)
+    q.first(over_months)
+    one.look()
+    assert [len(games) for games in games_after_each_look(one, over_months, on_the_site)] == [3, 25, 25]
 
 
 def test_what_was_found_in_a_part_that_was_cut_short_is_not_looked_for_again(one, fetched, monkeypatch):

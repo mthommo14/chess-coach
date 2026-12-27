@@ -985,7 +985,10 @@ Long work in the background.
   `ready` turns from `null` to 1 when the whole review is there and the game is among the others.
   What is left then is the player's kinds of mistakes and the puzzles from the game.
   It does not wait for a `refresh` or a `first` that is going on, except to be put among the others.
-- `ready` is `null` for a `refresh`.
+- A `refresh` on the hosted copy can take several turns (`POST /api/jobs`), and after each of them the screens can be read again.
+  `ready` turns from `null` to a number in the first, and is how many games of the player's `time_class` are analysed and on the screens.
+  The games that were fetched are there from then on too, also when none of them was analysed.
+  It is `null` again while such a job looks for new games once more, and always for a `refresh` on the player's own computer.
 - `status` is `queued`, `running`, `done` or `failed`.
 - On the hosted copy the owner's computer does the work, for one player at a time, and everybody's first game comes before anybody's second part.
   A later part steps aside when somebody waits for a first game or for a game they have asked for, and goes on afterwards with what it had found.

@@ -196,7 +196,7 @@ export function createAccounts({ hosted, pace = 1 }) {
       return dayText(day.getTime());
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(since) || Number.isNaN(Date.parse(since)) || Date.parse(since) > Date.now() + DAY) throw new Refused(400, 'bad_request', 'That day cannot be used.');
-    if (since < '2007-01-01') throw new Refused(400, 'bad_request', 'Neither Chess.com nor Lichess has games from before 1 January 2007. Choose that day or a later.');
+    if (since < '2007-01-01') throw new Refused(400, 'bad_request', 'Neither Chess.com nor Lichess has games from before 1 January 2007. Choose that day or a later one.');
     return since;
   }
 
@@ -265,16 +265,17 @@ export function createAccounts({ hosted, pace = 1 }) {
         return;
       }
       Object.assign(player, { games: all, fetched_at: iso(Date.now()), older: false });
+      if (all === 0) return;
       const first = job.kind === 'first';
       const goal = Math.min(all, first ? 40 : 20);
       let ready = first ? 0 : player.analysed_games;
       for (const part of first ? [1, 3, 10, 10, 16] : [Math.max(0, 3 - ready), 10, 10]) {
-        const more = Math.min(part, goal - ready);
-        if (more <= 0) continue;
+        const more = Math.max(0, Math.min(part, goal - ready));
         for (let done = 0; done < more; done += 1) yield [{ status: 'running', step: 'Looking at your newest rapid games', done, total: more }, 8000];
         ready += more;
         player.analysed_games = ready;
-        yield [first ? { status: 'queued', step: null, done: 0, total: 0, ready } : { status: 'queued', step: `${ready} of ${goal} games are ready.`, done: 0, total: 0 }, 3000];
+        yield [{ status: 'queued', step: first || ready >= goal ? null : `${ready} of ${goal} games are ready.`, done: 0, total: 0, ready }, 3000];
+        if (ready >= goal) return;
       }
     };
     for await (const [changes, ms] of steps()) if (!(await set(changes, ms))) return;
@@ -434,7 +435,7 @@ export function createAccounts({ hosted, pace = 1 }) {
     throw new Refused(503, 'unavailable', 'Stockfish on this site has thought as long as it can today for you. It is back tomorrow at 12:00 am. Reviews, puzzles and games still work.', until);
   }
   const shown = ({ held: _held, ...job }) => job;
-  const detailsOf = ({ older: _older, stopped: _stopped, ...player }) => ({ ...player, job: isGoing(player.job) ? shown(player.job) : null });
+  const detailsOf = ({ older: _older, stopped: _stopped, refreshed: _refreshed, ...player }) => ({ ...player, job: isGoing(player.job) ? shown(player.job) : null });
 
   return {
     /** Whether anybody may ask for this. */

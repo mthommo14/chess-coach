@@ -218,7 +218,7 @@ def test_a_day_before_either_site_had_games_is_refused_by_its_name(client, sites
     assert "1 January 2007" in refused(client.post("/api/players", json=body | {"since": day}), 400, "bad_request")
     friend = add(client, **body, since="2026-10-01")
     told = refused(client.patch("/api/player", headers=as_(friend), json={"since": day}), 400, "bad_request")
-    assert "1 January 2007" in told
+    assert "1 January 2007" in told and told.endswith("Choose that day or a later one.")
     first = client.patch("/api/player", headers=as_(friend), json={"since": "2007-01-01"})
     assert first.json()["since"] == "2007-01-01"
 

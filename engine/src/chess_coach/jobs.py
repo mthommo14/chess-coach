@@ -412,7 +412,7 @@ def _refresh(doing: Doing, args: dict) -> dict:
 
 def _find(game_id: str) -> dict:
     """The game, which is fetched only when it is not here yet."""
-    from chess_coach import analyse, collect, pasted
+    from chess_coach import analyse, pasted
     from chess_coach.review import UnknownGameError
 
     def among(games: "pl.DataFrame") -> dict | None:
@@ -422,9 +422,7 @@ def _find(game_id: str) -> dict:
     found = pasted.find(game_id) or (among(pl.read_parquet(path)) if path.exists() else None)
     if not found and config.username():
         with alone():
-            config.parquet_dir().mkdir(parents=True, exist_ok=True)
-            collect.run()
-            found = among(analyse.build_games())
+            found = among(analyse.fetch_games())
     if not found:
         raise UnknownGameError(
             f"Game {game_id} is not among your games. A new game can take a few minutes to appear, and an older one or "

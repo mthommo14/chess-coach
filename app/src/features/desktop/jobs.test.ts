@@ -40,6 +40,51 @@ test('a look for new games that nobody asked for says nothing, whatever comes of
   expect(showToast).not.toHaveBeenCalled();
 });
 
+describe('a look for new games in turns', () => {
+  const looking = (changes: Partial<Job>) => job({ id: 'job_t', status: 'queued', ready: null, ...changes });
+  const dropped = () => {
+    const names = (invalidate as jest.Mock).mock.calls.flat();
+    jest.mocked(invalidate).mockClear();
+    return names;
+  };
+  const next = async (answer: Partial<Job>, after: number) => {
+    read.mockResolvedValueOnce(looking(answer));
+    await jest.advanceTimersByTimeAsync(after);
+    return dropped();
+  };
+  const PAGES = ['games', 'player', 'progress', 'game:'];
+
+  test('has the pages read again after each of them, and says once that it is done', async () => {
+    start.mockResolvedValue(looking({}));
+    await startJob({ kind: 'refresh' });
+    expect(await next({ status: 'running', done: 2, total: 3 }, 1500)).toEqual([]);
+    expect(await next({ ready: 3 }, 1500)).toEqual(expect.arrayContaining(PAGES));
+    expect(await next({ status: 'running', ready: 3, done: 4, total: 10 }, 10_000)).toEqual([]);
+    expect(await next({ ready: 13 }, 10_000)).toEqual(expect.arrayContaining(PAGES));
+    expect(showToast).not.toHaveBeenCalled();
+    expect(await next({ status: 'done', ready: 20 }, 10_000)).toEqual(expect.arrayContaining(PAGES));
+    expect(jest.mocked(showToast).mock.calls).toEqual([['Your games are up to date']]);
+  });
+
+  test('shows the games that came in also when none of them could be looked at', async () => {
+    start.mockResolvedValue(looking({}));
+    await startJob({ kind: 'refresh' });
+    expect(await next({ ready: 0 }, 1500)).toEqual(expect.arrayContaining(PAGES));
+    await next({ status: 'done', ready: 0 }, 10_000);
+  });
+
+  test('is quiet when nobody asked for it, also when a later one fails', async () => {
+    start.mockResolvedValue(looking({}));
+    lookQuietly();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(await next({ ready: 3 }, 1500)).toEqual(expect.arrayContaining(PAGES));
+    expect(await next({ status: 'failed', ready: 13, error: 'It stopped.' }, 10_000)).toEqual(expect.arrayContaining(PAGES));
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(showToast).not.toHaveBeenCalled();
+  });
+});
+
 test('one that was done a moment ago is said to be done, and is not waited for', async () => {
   start.mockResolvedValue(job({ id: 'job_d', status: 'done' }));
   await startJob({ kind: 'refresh' });
@@ -124,6 +169,12 @@ test('a game is read again at each step of its analysis, for it is ready before 
 
 describe('how often it is asked', () => {
   const waiting = { kind: 'first', ready: null, ahead: null, asleep: false } as const;
+
+  test('slows down once the first turn of a look for new games is over', () => {
+    expect(pollAfter({ ...waiting, kind: 'refresh' })).toBeLessThan(2000);
+    expect(pollAfter({ ...waiting, kind: 'refresh', ready: 13 })).toBe(10_000);
+    expect(pollAfter({ ...waiting, kind: 'refresh', ready: 13, ahead: 2 })).toBe(10_000);
+  });
 
   test('slows down once the first game of a new player is there, and while nothing can go on', () => {
     expect(pollAfter(waiting)).toBeLessThan(2000);

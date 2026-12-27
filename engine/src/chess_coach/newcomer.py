@@ -55,9 +55,7 @@ def settle_kind(set_kind: Callable[[str], None]) -> None:
 
 def _fetch(doing: jobs.Doing, quickly: bool) -> None:
     doing.tell(step=jobs.fetching(), done=0, total=0)
-    collect.run(quickly=quickly)
-    config.parquet_dir().mkdir(parents=True, exist_ok=True)
-    analyse.build_games()
+    analyse.fetch_games(quickly)
     jobs.show_games()
 
 
@@ -80,8 +78,10 @@ def part(n: int, doing: jobs.Doing, set_kind: Callable[[str], None] = _set_kind)
     """One part, after which the newest `sum(PARTS[: n + 1])` games are analysed, with their mistakes and puzzles. One
     that stopped half way carries on where it was. Returns how many are `ready`, `of` how many, and whether there are
     `more`."""
-    if n == 0 or not config.games_parquet().exists() or not (config.raw_dir() / "games").exists():
-        _fetch(doing, quickly=n == 0)
+    whole = analyse.fetched_whole()
+    if n == 0 or not whole:
+        none_to_lose = whole or not config.games_parquet().exists()
+        _fetch(doing, quickly=n == 0 and none_to_lose)
         if games_to_look_at().is_empty():
             note = "There are no games on this account yet. They come here once you have played."
             if collect.starts() is not None:

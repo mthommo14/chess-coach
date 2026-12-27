@@ -892,7 +892,10 @@ export interface Job {
   readonly done: number;
   readonly total: number;
   readonly error: string | null;
-  /** How many analysed games are on the screens already, for `first`. For `game` it is 1 once its whole review is there. */
+  /**
+   * How many analysed games are on the screens already, for `first`, and for a `refresh` of the hosted copy once its first
+   * turn is over. For `game` it is 1 once its whole review is there.
+   */
   readonly ready: number | null;
   /** How many players come before this one on the hosted copy. Null when it is their turn, or where that does not apply. */
   readonly ahead: number | null;
