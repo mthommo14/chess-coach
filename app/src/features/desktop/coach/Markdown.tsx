@@ -45,11 +45,12 @@ interface Run {
   readonly under?: string;
 }
 
-/** A paragraph, a list or a table, with its texts and the moves in them. */
+/** A paragraph, a list or a table, with its texts and the moves in them, and the web addresses its links go to. */
 interface Written {
   readonly token: Token;
   readonly runs: readonly Run[];
   readonly pieces: readonly (readonly Tied[])[];
+  readonly addresses: readonly string[];
 }
 
 interface Drawn extends Written {
@@ -63,7 +64,7 @@ const Block = memo(
   function Block(block: Drawn) {
     return draw(block);
   },
-  (one, two) => one.token.raw === two.token.raw && one.side === two.side && one.apart === two.apart && one.onMove === two.onMove && areSame(one.pieces.flat(), two.pieces.flat()),
+  (one, two) => one.token.raw === two.token.raw && one.side === two.side && one.apart === two.apart && one.onMove === two.onMove && areSame(one.pieces.flat(), two.pieces.flat()) && one.addresses.join('\n') === two.addresses.join('\n'),
 );
 
 /** What comes later can still make a move of a word, or a move of another line. */
@@ -103,11 +104,12 @@ function blocksIn(source: string, moves: Moves | undefined): readonly Written[] 
   const blocks = lexer(source).map((token) => {
     const from = texts.length;
     const runs: Run[] = [];
-    drawn(token, note, (under) => runs.push({ begins: texts.length - from, under }));
-    return { token, runs, from, to: texts.length };
+    const addresses: string[] = [];
+    drawn(token, note, (under) => runs.push({ begins: texts.length - from, under }), (address) => addresses.push(address));
+    return { token, runs, addresses, from, to: texts.length };
   });
   const pieces: readonly (readonly Tied[])[] = moves ? tied(readMoves(texts, moves.lines, moves.at).pieces) : texts.map((text) => [{ kind: 'words', text }]);
-  return blocks.map(({ token, runs, from, to }) => ({ token, runs, pieces: pieces.slice(from, to) }));
+  return blocks.map(({ token, runs, addresses, from, to }) => ({ token, runs, addresses, pieces: pieces.slice(from, to) }));
 }
 
 function draw({ token, runs, pieces, side, apart, onMove }: Drawn): ReactNode {
@@ -136,8 +138,9 @@ function draw({ token, runs, pieces, side, apart, onMove }: Drawn): ReactNode {
 /**
  * A block as elements. `plain` draws a text without anything in it, and is called for one after another as they stand.
  * `begin` is called before the first of those that belong together, with the head of the column for a cell of a table.
+ * `leads` is told the address of each link, whose words `plain` is not called for.
  */
-function drawn(source: Token, plain: (text: string) => ReactNode, begin: (under?: string) => void): ReactNode {
+function drawn(source: Token, plain: (text: string) => ReactNode, begin: (under?: string) => void, leads?: (address: string) => void): ReactNode {
   const blocks = (tokens: readonly Token[]): ReactNode => tokens.map((token, index) => <Fragment key={index}>{block(token)}</Fragment>);
   const inline = (tokens: readonly Token[] | undefined, text: string): ReactNode =>
     tokens ? tokens.map((token, index) => <Fragment key={index}>{phrase(token)}</Fragment>) : plain(text);
@@ -210,8 +213,10 @@ function drawn(source: Token, plain: (text: string) => ReactNode, begin: (under?
         return <br />;
       case 'link': {
         const { href, tokens, text } = token as Tokens.Link;
+        if (!WEB_ADDRESS.test(href)) return inline(tokens, text);
+        leads?.(href);
         // A button does not go inside a link.
-        return WEB_ADDRESS.test(href) ? <a href={href} target="_blank" rel="noreferrer">{decode(text)}</a> : inline(tokens, text);
+        return <a href={href} target="_blank" rel="noreferrer">{decode(text)}</a>;
       }
       case 'image':
         return (token as Tokens.Image).text;

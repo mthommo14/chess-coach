@@ -47,8 +47,10 @@ test('a chance has its colour and tells a finger what it means, also in bold, af
   expect(chances('| Move | Your chance |\n| --- | --- |\n| Qh4 | **24%** |\n\n30% is a number of its own.')).toEqual([['24%', 'score-of bad', 'White is better']]);
 });
 
-test('an answer that comes letter by letter looks at each of them as if it had come at once', () => {
-  const text = 'First **1.e4** e5, and\nyou have 62%.\n\n- Then *2.Nf3*,\n- or 2.f4\n\n| Move | Your chance |\n| --- | --- |\n| 2.Nc3 | 40% |\n\n> Read [this](https://example.org).';
+test.each([
+  ['moves, a list, a table and a link', 'First **1.e4** e5, and\nyou have 62%.\n\n- Then *2.Nf3*,\n- or 2.f4\n\n| Move | Your chance |\n| --- | --- |\n| 2.Nc3 | 40% |\n\n> Read [this](https://example.org).'],
+  ['links whose addresses come last', 'Read [the rules][1] first.\n\n- Or **[the short ones][2]**\n\n| Where |\n| --- |\n| [here][2] |\n\n> And [this][1].\n\n[1]: https://www.fide.com/laws\n[2]: https://example.org/short'],
+])('an answer that comes letter by letter looks at each of them as if it had come at once: %s', (_, text) => {
   const moves = { lines: [], at: null, onMove: () => undefined };
   const upTo = (end: number) => <Markdown arriving text={text.slice(0, end)} moves={moves} />;
   const page = draw(upTo(0));
@@ -79,5 +81,19 @@ test('a paragraph that is whole is not drawn again, but what comes after it can 
   // There is no knight to take on f7 in the first line.
   page.again(said('Black goes 5...h6\n\n6.Nxf7 is the answer.'));
   expect(before()).toBe('Ng5');
+  page.end();
+});
+
+test('a paragraph with a link is drawn again while the address is written, and not after that', () => {
+  const moves = { lines: [], at: null, onMove: () => undefined };
+  const said = (address: string) => <Markdown arriving text={`Play 1.e4 and read [the rules][1].\n\n[1]: ${address}`} moves={moves} />;
+  const page = draw(said('https:'));
+  const address = () => page.box.querySelector('a')!.getAttribute('href');
+  page.again(said('https://www.fide.com/laws'));
+  expect(address()).toBe('https://www.fide.com/laws');
+  jest.mocked(SaidMove).mockClear();
+  page.again(said('https://www.fide.com/laws\n\nIt is short.'));
+  expect(SaidMove).not.toHaveBeenCalled();
+  expect(address()).toBe('https://www.fide.com/laws');
   page.end();
 });
