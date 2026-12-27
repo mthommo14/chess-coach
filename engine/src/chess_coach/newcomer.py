@@ -67,13 +67,14 @@ def run(doing: jobs.Doing) -> dict:
         found = part(n, doing)
         if not found["more"]:
             break
-    return {key: value for key, value in found.items() if key != "more"}
+    return {key: value for key, value in found.items() if key not in ("more", "of")}
 
 
 def part(n: int, doing: jobs.Doing, set_kind: Callable[[str], None] = _set_kind) -> dict:
     """One part, after which the newest `sum(PARTS[: n + 1])` games are analysed, with their mistakes and puzzles. One
-    that stopped half way carries on where it was. Returns how many are `ready`, and whether there are `more`."""
-    if n == 0 or not config.games_parquet().exists():
+    that stopped half way carries on where it was. Returns how many are `ready`, `of` how many, and whether there are
+    `more`."""
+    if n == 0 or not config.games_parquet().exists() or not (config.raw_dir() / "games").exists():
         _fetch(doing, quickly=True)
         if games_to_look_at().is_empty():
             note = "There are no games on this account yet. They come here once you have played."
@@ -93,15 +94,17 @@ def part(n: int, doing: jobs.Doing, set_kind: Callable[[str], None] = _set_kind)
     cores = os.cpu_count() or 2
     workers = jobs.workers() if waited_for or doing.all_cores else max(1, cores // 2)
     if waited_for:
-        for game in wanted.filter(~pl.col("game_id").is_in(_analysed())).to_dicts():
+        if cut_short():
+            jobs.name_mistakes(doing)
+        for game in wanted.filter(~pl.col("game_id").is_in(analysed())).to_dicts():
             patiently(partial(_look, game, workers, doing))
     else:
         step = f"Analysing more of your {kind} games"
-        todo = wanted.filter(~pl.col("game_id").is_in(_analysed()))["game_id"].to_list()
+        todo = wanted.filter(~pl.col("game_id").is_in(analysed()))["game_id"].to_list()
         doing.tell(step=step, done=0, total=len(todo))
         patiently(partial(analyse.run, game_ids=todo, workers=workers, on_progress=doing.progress(step)))
         jobs.name_mistakes(doing)
-    ready = wanted.filter(pl.col("game_id").is_in(_analysed())).height
+    ready = wanted.filter(pl.col("game_id").is_in(analysed())).height
     doing.show(result={"ready": ready})
     if waited_for:  # the review does not wait for this
         doing.tell(step="Working out what went wrong", done=0, total=0)
@@ -109,10 +112,17 @@ def part(n: int, doing: jobs.Doing, set_kind: Callable[[str], None] = _set_kind)
 
         cluster.run()
     patiently(partial(jobs.check_puzzles, doing, workers))
-    return {"ready": ready, "more": chosen.height > upto}
+    return {"ready": ready, "more": chosen.height > upto, "of": chosen.height}
 
 
-def _analysed() -> list[str]:
+def cut_short() -> bool:
+    """Whether the work stopped between a game's moves and what follows from them: its mistakes, and the database, which
+    is made last."""
+    moves, made = config.moves_parquet(), config.coach_db()
+    return moves.exists() and (not made.exists() or made.stat().st_mtime < moves.stat().st_mtime)
+
+
+def analysed() -> list[str]:
     path = config.moves_parquet()
     return pl.read_parquet(path, columns=["game_id"])["game_id"].unique().to_list() if path.exists() else []
 

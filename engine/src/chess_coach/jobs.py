@@ -305,7 +305,7 @@ def run(job_id: str) -> None:
         state.update_job(job_id, pid=os.getpid(), step="Waiting for Stockfish to be free")
         if job["kind"] == "game":
             state.update_job(job_id, status="running", step="Reading the game")
-            result = _game(Doing(tell, tell), job["args"])
+            result = look_at(Doing(tell, tell), job["args"])
         else:
             with alone():
                 state.update_job(job_id, status="running", step=fetching())
@@ -423,7 +423,7 @@ def _find(game_id: str) -> dict:
     return found
 
 
-def _game(doing: Doing, args: dict) -> dict:
+def look_at(doing: Doing, args: dict) -> dict:
     """One game. Somebody waits for it, so it is looked at while another job goes on, its review can be read as it
     grows, and only then does it wait for its turn to be put among the others."""
     from chess_coach import brilliant_games, classify, db, one_game, openings

@@ -92,7 +92,7 @@ def test_a_failed_job_says_why_in_plain_words(data_dir, monkeypatch):
     def fail(doing, args):
         raise jobs.JobError("That game is a variant.")
 
-    monkeypatch.setattr(jobs, "_game", fail)
+    monkeypatch.setattr(jobs, "look_at", fail)
     with pytest.raises(jobs.JobError):
         jobs.run(job["id"])
     assert jobs.get(job["id"])["error"] == "That game is a variant."

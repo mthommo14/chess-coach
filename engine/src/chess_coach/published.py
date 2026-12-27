@@ -138,7 +138,7 @@ def bring_back() -> bool:
     Returns whether there was anything."""
     import duckdb
 
-    from chess_coach import analyse, db
+    from chess_coach import db
 
     stored = supabase.download(f"{_own_shelf()}/{MANIFEST}")
     entry = json.loads(stored)["files"].get("coach.duckdb") if stored else None
@@ -149,9 +149,11 @@ def bring_back() -> bool:
     path.write_bytes(_unpacked(entry))
     config.parquet_dir().mkdir(parents=True, exist_ok=True)
     with contextlib.closing(duckdb.connect(str(path), read_only=True)) as con:
-        for name, file in db.files().items():
+        # The games last: by them a worker sees that the others are here.
+        for name, file in sorted(db.files().items(), key=lambda f: f[0] == "games"):
+            target = str(config.parquet_dir() / file).replace("'", "''")
             with contextlib.suppress(duckdb.CatalogException):  # it is from before there was such a table
-                analyse.write_parquet(con.execute(f"SELECT * FROM {name}").pl(), config.parquet_dir() / file)
+                con.execute(f"COPY {name} TO '{target}' (FORMAT parquet)")
     return True
 
 

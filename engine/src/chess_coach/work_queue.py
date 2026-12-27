@@ -283,6 +283,26 @@ def seen(worker: str, build: str) -> None:
         )
 
 
+# Of the jobs in `work w`: those that could start now, or once the job named second is given back.
+_READY = f"""
+w.status = 'queued' AND w.not_before <= ? AND (w.kind = 'remove' OR w.player_id IN ({_ALLOWED}))
+AND NOT EXISTS (SELECT 1 FROM work o WHERE o.player_id = w.player_id AND o.id <> w.id AND o.id <> ?
+                AND (o.status = 'running' OR (o.kind = 'remove' AND o.status = 'queued')))
+"""
+
+
+def pressing(job: dict) -> bool:
+    """Whether somebody waits for a game, who may be the same player, while this is something that nobody waits for. A
+    later part of a `first` takes up to twenty minutes, and a new player is to have their first game within one."""
+    if job["priority"] <= GAME:
+        return False
+    with state.common() as con:
+        found = con.execute(
+            f"SELECT 1 FROM work w WHERE {_READY} AND w.priority <= ? LIMIT 1", (time.time(), job["id"], GAME)
+        )
+        return bool(found.fetchall())
+
+
 def claim(worker: str) -> dict | None:
     """Take the next job, or None when there is nothing to do. It has its `player_id`, `part` and `token`."""
     with state.common() as con:
@@ -292,11 +312,7 @@ def claim(worker: str) -> dict | None:
         _bury(con)
         now = time.time()
         found = con.execute(
-            "SELECT w.id FROM work w WHERE w.status = 'queued' AND w.not_before <= ? "
-            f"AND (w.kind = 'remove' OR w.player_id IN ({_ALLOWED})) AND NOT EXISTS ("
-            "SELECT 1 FROM work o WHERE o.player_id = w.player_id AND o.id <> w.id "
-            "AND (o.status = 'running' OR (o.kind = 'remove' AND o.status = 'queued'))) "
-            "ORDER BY w.priority, w.created_at, w.id LIMIT 1", (now,),
+            f"SELECT w.id FROM work w WHERE {_READY} ORDER BY w.priority, w.created_at, w.id LIMIT 1", (now, "")
         ).fetchone()  # fmt: skip
         if found is None:
             return None
@@ -323,7 +339,7 @@ def _bury(con) -> None:
 
 
 def _taken(row) -> dict:
-    keys = ("id", "player_id", "kind", "part", "token", "attempts")
+    keys = ("id", "player_id", "kind", "part", "priority", "token", "attempts")
     return {key: row[key] for key in keys} | {"args": json.loads(row["args_json"])}
 
 
@@ -407,7 +423,7 @@ def fail(job: dict, why: str, again: bool = True) -> None:
 
 
 def give_back(job: dict) -> None:
-    """The worker stops before this is done, and it does not count as a try."""
+    """The worker lets go of it before it is done, and that does not count as a try."""
     _write(job, status="queued", step=WAITS, attempts=job["attempts"] - 1, not_before=time.time(), **_LET_GO)
 
 

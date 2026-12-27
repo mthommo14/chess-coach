@@ -2,10 +2,13 @@
 
 import json
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 
 from chess_coach import accounts, analyse, collect, config, endpoints, lichess, lock
+from chess_coach.config import Player
 from tests.sites_fake import chess_com_game, lichess_game, pgn
 
 NOW = 1_797_000_000
@@ -168,9 +171,99 @@ def test_a_first_fetch_that_was_cut_short_has_no_gap(sites, data_dir, slept, mon
 
 
 @pytest.fixture
-def on_lichess(sites, data_dir):
-    from chess_coach.config import Player
+def since(monkeypatch):
+    """The chosen player wants their games from this day on, in Perth."""
 
+    def want(day: str) -> None:
+        chosen = config.player()
+        config.play_all_along(replace(chosen, since=day))
+
+    config.play_all_along(
+        Player("p1", "example_player", "Sam", config.shared_dir() / "players" / "p1", added_here=True))  # fmt: skip
+    yield want
+    config.play_all_along(None)
+
+
+def _moment(text: str) -> int:
+    return int(datetime.fromisoformat(f"{text}+08:00").timestamp())
+
+
+def _fetched() -> list[int]:
+    return sorted(int(g["url"].rsplit("/", 1)[1]) for p in (config.raw_dir() / "games").glob("*.json")
+                  for g in json.loads(p.read_text())["games"])  # fmt: skip
+
+
+def test_games_from_a_day_on_whatever_month_the_site_has_them_in(sites, since):
+    ended = ["2026-08-31T12:00", "2026-09-30T23:59", "2026-10-01T00:01", "2026-10-20T12:00", "2026-12-01T12:00"]
+    sites.chess_com["example_player"] = [
+        chess_com_game(n, "Example_Player", "opp", _moment(at)) for n, at in enumerate(ended)
+    ]  # the game of one minute past midnight in Perth is in the month before, as it is with the real site
+    since("2026-10-01")
+    collect.run()
+    assert _fetched() == [2, 3, 4] and _here() == ["2026-09", "2026-10", "2026-12"]
+    assert not any(path.endswith("2026/08") for path in sites.asked)
+    sites.asked.clear()
+    since("2026-09-30")  # an earlier day, in a month that was cut
+    collect.run()
+    assert _fetched() == [1, 2, 3, 4] and not any(path.endswith("2026/08") for path in sites.asked)
+    since("2026-01-01")
+    collect.run()
+    assert _fetched() == [0, 1, 2, 3, 4]
+    sites.asked.clear()
+    collect.run()
+    assert [p for p in sites.asked if "/games/2" in p] == [
+        f"/pub/player/example_player/games/2026/{m}" for m in (12, 10)
+    ]
+
+
+def test_a_month_that_has_not_changed_is_not_sent_again(sites, since):
+    games = [chess_com_game(n, "Example_Player", "opp", NOW - n * 40 * DAY) for n in range(3)]
+    sites.chess_com["example_player"] = list(games)
+    since("2026-01-01")
+    collect.run()
+    assert sites.unchanged == []
+    collect.run()
+    assert len(sites.unchanged) == 2 and len(_fetched()) == 3
+    sites.chess_com["example_player"].append(chess_com_game(9, "Example_Player", "opp", NOW + 60))
+    collect.run()
+    assert len(sites.unchanged) == 3 and 9 in _fetched()
+
+
+def test_no_more_than_so_many_games_and_the_newest_of_them(sites, since, monkeypatch):
+    monkeypatch.setattr(collect, "MOST", 3)
+    sites.chess_com["example_player"] = [
+        chess_com_game(n, "Example_Player", "opp", NOW - n * 20 * DAY) for n in range(6)
+    ]  # fmt: skip
+    since("2026-01-01")
+    collect.run()
+    assert _fetched() == [0, 1, 2]
+    collect.run()
+    assert _fetched() == [0, 1, 2]
+
+
+def test_from_lichess_the_newest_come_first_and_the_rest_afterwards(sites, since, monkeypatch):
+    monkeypatch.setattr(collect, "ENOUGH", 2)
+    config.play_all_along(replace(config.player(), username="example_friend", site=config.LICHESS))
+    sites.lichess["example_friend"] = [
+        lichess_game(str(n) * 8, "Example_Friend", "Opp", NOW - n * 20 * DAY) for n in range(6)
+    ]  # fmt: skip
+    day = datetime.fromtimestamp(NOW - 90 * DAY, UTC)
+    since(f"{day:%Y-%m-%d}")
+    collect.run(quickly=True)
+    assert _fetched() == [0, 11111111] and collect.unfinished()
+    collect.run()
+    assert _fetched() == [n * 11111111 for n in range(5)] and not collect.unfinished()
+    sites.lichess["example_friend"].append(lichess_game("7" * 8, "Example_Friend", "Opp", NOW + 60))
+    collect.run()
+    assert 77777777 in _fetched()
+    since("2026-01-01")
+    assert collect.unfinished()
+    collect.run()
+    assert 55555555 in _fetched() and not collect.unfinished()
+
+
+@pytest.fixture
+def on_lichess(sites, data_dir):
     who = Player("p1", "example_friend", "Sam", data_dir / "players" / "p1", site=config.LICHESS, added_here=True)
     with config.playing_as(who):
         yield sites
