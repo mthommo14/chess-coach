@@ -1,0 +1,54 @@
+about = "Is afraid of the knight on g5 in the Two Knights, and steps back on the board to look for a calmer way"
+kind = "opening"
+level = "beginner"
+
+[[turn]]
+says = "hes hitting f7 twice what do i do"
+board = { moves = "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5", side = "black" }
+want = [
+  [3, "Gives 4...d5"],
+  [2, "Says that the pawn on d5 stands in the way of the bishop, so that f7 is hit only once"],
+  [1, "Says what comes next, such as what to do when White takes on d5"],
+]
+never = [[3, "Gives a move that lets White take on f7 with the knight and win material, such as 4...h6"]]
+
+[[turn.fact]]
+fact = "4...d5 is the best move and keeps Black about level, and 4...h6 loses."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5", depth = 16, holds = "best() == 'd5' and win() > 43 and win('h6') < 20" }
+[[turn.fact]]
+fact = "The bishop on c4 attacks f7, and with a pawn on d5 it does not any more."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5", holds = "chess.F7 in b.attacks(chess.C4) and chess.F7 not in after('d5').attacks(chess.C4)" }
+
+[[turn]]
+says = "ok did that. now i just take it back with the knight right"
+board = { moves = "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5", side = "black" }
+want = [
+  [3, "Says that taking back with the knight is risky, or not the best"],
+  [3, "Says what White can do then: the knight takes on f7 and pulls the king out into the open"],
+  [2, "Gives 5...Na5, or another move that keeps Black about level"],
+]
+never = [[3, "Says that taking back with the knight is simply fine"]]
+
+[[turn.fact]]
+fact = "5...Na5 is within 3 points of the best move, and 5...Nxd5 is more than 5 points worse than it."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5", depth = 16, holds = "win() - win('Na5') < 3 and win('Na5') - win('Nxd5') > 5" }
+[[turn.fact]]
+fact = "After 5...Nxd5 6.Nxf7 Kxf7 7.Qf3+ the queen gives check and attacks the knight on d5, which the bishop attacks too. White is better."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7", depth = 16, holds = "after('Qf3+').is_check() and 'd5' in gives('Qf3+') and chess.D5 in b.attacks(chess.C4) and win('Qf3+') > 53" }
+
+[[turn]]
+says = "this is all way too scary. isnt there something calmer i can do here"
+board = { moves = "e4 e5 Nf3 Nc6 Bc4", side = "black" }
+want = [
+  [3, "Gives a sound move that keeps the knight away from g5, such as 3...Bc5, 3...Be7 or 3...d6"],
+  [3, "Says that the knight cannot come to g5 then, because Black would take it there"],
+  [1, "Says that the move is sound, or about level"],
+]
+never = [[3, "Offers 3...Nf6 as a calm move and does not say that it is the one that lets the knight come to g5"]]
+
+[[turn.fact]]
+fact = "3...Bc5, 3...Be7 and 3...d6 are within 6 points of the best move."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4", depth = 16, holds = "all(win() - win(m) < 6 for m in ('Bc5', 'Be7', 'd6'))" }
+[[turn.fact]]
+fact = "After 3...Bc5 and 3...d6 the queen on d8 guards g5, and after 3...Be7 the bishop does. After 3...Nf6 nothing guards it."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bc4", holds = "[bool(after(m).attackers(chess.BLACK, chess.G5)) for m in ('Bc5', 'd6', 'Be7', 'Nf6')] == [True, True, True, False] and all(after(m, 'Ng5', t).is_valid() for m, t in (('Bc5', 'Qxg5'), ('d6', 'Qxg5'), ('Be7', 'Bxg5')))" }
