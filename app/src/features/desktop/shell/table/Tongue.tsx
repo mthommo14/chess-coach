@@ -33,7 +33,7 @@ export function Tongue({ of: name, side }: { readonly of: 'talk' | 'score'; read
         const next: Pulled = hasWidth(name, plan) ? pulled(name, { x: x - edge, y: 0 }, plan, open, table.draft) : { moved: open, gone: false };
         const over = next.past ? pushed(name, side, next.past, table.draft(before)) : null;
         const comes = over !== null || !next.gone;
-        if (out || comes) table.lay(over ?? table.draft(comes ? next.moved : before), over || out === comes ? 'along' : 'travel');
+        if (out || comes) table.lay(over ?? next.held ?? table.draft(comes ? next.moved : before), over || out === comes ? 'along' : 'travel');
         // Where nothing can make room for it little by little, only the sheet comes out from under the edge of the window
         // until it is wide enough to be read.
         if (!comes) table.put({ [name]: { x: side === 'l' ? x - sheet.w : x, y: sheet.y, w: sheet.w, h: sheet.h } });

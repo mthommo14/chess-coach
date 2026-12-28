@@ -10,10 +10,51 @@ const pull = (name: 'talk' | 'score', x: number, y: number, moved: Moved, frame 
 test('an edge that is pulled away from its sheet makes it wider, on both sides', () => {
   const talk = width(UNMOVED, 'talk');
   expect(pull('talk', -60, 5, UNMOVED)).toEqual({ gone: false, moved: { ...UNMOVED, talk: { ...UNMOVED.talk, w: talk + 60 } } });
+  // At the left it is as wide as the hand makes it, and has whole rows of the board more or less when it is let go.
   const score = width(UNMOVED, 'score');
-  expect(pull('score', 30, 0, UNMOVED).moved.score.w).toBe(score + 30);
   const left: Moved = { ...UNMOVED, talk: { ...UNMOVED.talk, side: 'l' }, score: { ...UNMOVED.score, side: 'r' } };
-  expect(pull('talk', 60, 0, left).moved.talk.w).toBe(width(left, 'talk') + 60);
+  const [wider, talkWider] = [pull('score', 30, 0, UNMOVED), pull('talk', 62, 0, left)];
+  expect([wider.held!.things.score!.w, wider.moved.score.w]).toEqual([score + 30, score + 32]);
+  expect([talkWider.held!.things.talk!.w, talkWider.moved.talk.w]).toEqual([width(left, 'talk') + 62, width(left, 'talk') + 64]);
+});
+
+test('while an edge is pulled each edge of a board goes one way only, a row of squares at a time, and is where it was when the hand lets go', () => {
+  const LISTED: Moved = { ...UNMOVED, list: { open: true, w: null } };
+  const TURNED: Moved = { ...UNMOVED, talk: { ...UNMOVED.talk, side: 'l' }, score: { ...UNMOVED.score, side: 'r' } };
+  const wrong: string[] = [];
+  let [steps, helds, far] = [0, 0, 0];
+  for (const [width, height] of [[1024, 768], [1280, 720], [1366, 768], [1440, 900], [1740, 900], [1920, 1080]] as const) {
+    for (const two of [null, 'r'] as const) {
+      for (const [laid, moved] of Object.entries({ begins: UNMOVED, listed: LISTED, turned: TURNED })) {
+        const draft = (next: Moved) => planOf({ width, height }, { two }, next);
+        const before = draft(moved);
+        for (const name of ['talk', 'score', 'list'] as const) {
+          if (!isInSight(name, before) || !hasWidth(name, before)) continue;
+          const side = sideOf(name, before, moved);
+          let last = before;
+          for (let way = 1; way <= 120; way++) {
+            const { moved: next, held } = pulled(name, { x: side === 'l' ? way : -way, y: 0 }, before, moved, draft);
+            const [plan, after] = [held ?? draft(next), draft(next)];
+            const edges = ({ things: { board, beside } }: Plan) => [board!.x, (beside ?? board!).x + (beside ?? board!).w];
+            const by = edges(plan).map((x, index) => (side === 'l' ? 1 : -1) * (x - edges(last)[index]!));
+            const said = `${width} by ${height}, ${two ? 'two boards' : 'one board'}, ${laid}: ${name} by ${way}`;
+            if (by.some((one) => one < 0 || one > (two ? 16 : 8))) wrong.push(`${said} goes ${by}`);
+            // The sheet goes half a row at most, and more only from the most that it can have.
+            const closes = Math.abs(after.things[name]!.w - plan.things[name]!.w);
+            if (edges(after).join() !== edges(plan).join() || closes >= (two ? 16 : 8)) wrong.push(`${said} is let go`);
+            far += closes > (two ? 8 : 4) ? 1 : 0;
+            last = plan;
+            steps += 1;
+            helds += held ? 1 : 0;
+          }
+        }
+      }
+    }
+  }
+  expect(wrong).toEqual([]);
+  expect(steps).toBeGreaterThan(5000);
+  expect(helds).toBeGreaterThan(1000);
+  expect(far).toBeLessThan(steps / 20);
 });
 
 test('the edge is where the hand is, also where everything stands in the middle of a wide window', () => {

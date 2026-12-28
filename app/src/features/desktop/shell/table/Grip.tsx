@@ -25,7 +25,7 @@ export function Grip({ of: name, size, flat }: { readonly of: SheetName; /** How
         // Let go too narrow it goes, and until then it comes back with a hand that turns round.
         now = next.gone ? withSheet(next.moved, name, false) : next.moved;
         const over = next.past ? pushed(name, sideOf(name, plan, before), next.past, table.draft(withSheet(before, name, false))) : null;
-        const draft = over ?? table.draft(now);
+        const draft = over ?? next.held ?? table.draft(now);
         const goes = next.gone && !over;
         // Where two boards become so small that there is room under them, the scoresheet goes there from over the talk.
         table.lay(draft, draft.stacked === stacked && goes === away ? 'along' : 'travel');
