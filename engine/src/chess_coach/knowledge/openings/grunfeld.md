@@ -12,7 +12,7 @@ related: openings/kings-indian, strategy/center, games/game-of-the-century
 Moves: 1.d4 Nf6 2.c4 g6 3.Nc3 d5
 Black gives White a big pawn centre on purpose and attacks it with the bishop on g7, the c-pawn and the pieces.
 White must keep the centre together or push it forward at the right time.
-It is dynamic, fully sound, and much loved by Garry Kasparov and Bobby Fischer.
+It is dynamic and fully sound: it was a favourite of Garry Kasparov, and Bobby Fischer won the Game of the Century with it.
 It asks for exact knowledge, because a slow move leaves Black simply worse.
 
 ## Asked

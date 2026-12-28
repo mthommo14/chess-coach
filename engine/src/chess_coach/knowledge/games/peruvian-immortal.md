@@ -17,4 +17,4 @@ What to learn: before you castle long, look at the squares c7, b8 and a6.
 
 ## Boards
 
-- `2kr2nr/pp1n1ppp/2p1p3/8/1P1P1B2/2N2Q1P/1PPKBPP1/7q w - - 0 13` | mate in 2 | A queen sacrifice opens the b-file, and the two bishops cross.
+- `2kr2nr/pp1n1ppp/2p1p3/8/1P1P1B2/2N2Q1P/1PPKBPP1/7q w - - 0 13` | mate in 2 | A queen sacrifice on c6 opens the way to a6, and the two bishops cross.

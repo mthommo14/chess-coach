@@ -12,7 +12,8 @@ related: openings/ruy-lopez, openings/fishing-pole, people/world-champions
 Moves: 1.e4 e5 2.Nf3 Nc6 3.Bb5 Nf6
 Black develops and attacks e4 at once instead of asking the bishop.
 In the main line the queens come off early, Black cannot castle, and still nobody can easily break in.
-That is why it is called the Berlin Wall: Vladimir Kramnik used it to take the title from Garry Kasparov in 2000.
+It is also called the Berlin Wall.
+Vladimir Kramnik used it to take the title from Garry Kasparov in 2000.
 It suits players who like endgames and do not mind a slightly passive position.
 White can keep the queens on with 4.d3.
 

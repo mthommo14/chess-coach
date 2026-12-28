@@ -11,7 +11,7 @@ related: openings/ruy-lopez, games/capablanca-marshall, terms/compensation
 
 Moves: 1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O Be7 6.Re1 b5 7.Bb3 O-O 8.c3 d5
 Black gives a pawn in the Spanish for a long attack against White's king.
-White's rook and queen are drawn away, the kingside is short of defenders, and Black's bishops and queen aim at it.
+White has traded the knight from f3 and not yet brought out the queenside, so the kingside is short of defenders, and Black's bishops and queen aim at it.
 With exact play White holds, and Black usually regains the balance, so it is fully sound.
 Both sides have to know a great deal, which is why many White players avoid it with an early a4 or h3.
 It suits Black players who enjoy learning lines by heart and having the initiative.

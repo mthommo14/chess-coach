@@ -12,7 +12,7 @@ related: openings/stafford-gambit, openings/against-e4
 Moves: 1.e4 e5 2.Nf3 Nf6
 Instead of protecting e5, Black attacks e4.
 After White takes, Black first plays 3...d6 to chase the knight, and only then takes back on e4.
-Taking back at once is the classic mistake, as the second board shows.
+Taking back at once is the classic mistake, as the last board shows.
 The defence is very solid and even a little dry, and top players use it to draw with Black.
 It suits players who want a safe answer to 2.Nf3 with little to learn.
 

@@ -10,7 +10,7 @@ source: https://en.wikipedia.org/wiki/Opera_Game
 
 Moves: 1.e4 e5 2.Nf3 d6 3.d4 Bg4 4.dxe5 Bxf3 5.Qxf3 dxe5 6.Bc4 Nf6 7.Qb3 Qe7 8.Nc3 c6 9.Bg5 b5 10.Nxb5 cxb5 11.Bxb5+ Nbd7 12.O-O-O Rd8 13.Rxd7 Rxd7 14.Rd1 Qe6 15.Bxd7+ Nxd7 16.Qb8+ Nxb8 17.Rd8#
 
-Morphy played this at the opera against two noblemen who discussed their moves.
+Morphy played this in a box at the Paris opera, against two noblemen who chose their moves together.
 Every white move brings a new piece out or makes a threat, and Black never gets the king to safety.
 Look at the last position: White's two remaining pieces mate, while Black's rook and bishop on the kingside have not moved.
 If you study one game as a beginner, take this one, and ask at every move what the new piece does.

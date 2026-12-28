@@ -18,9 +18,10 @@ So the least work is to play what you play against 1.d4: the same pawns and the 
   Or set up as you do against 1.d4, because White often plays d4 later.
   Nothing is attacked yet, so there is no trap to fear.
 - What do I play against 1.Nf3?
-  Play 1...d5, then ...Nf6, and bring the light-squared bishop out before you play ...e6.
+  Play 1...d5, then ...Nf6.
+  If White goes d4 and c4, you are in a Queen's Gambit, so use the set-up you know from 1.d4.
+  If White plays quietly with g3, bring the light-squared bishop to g4 or f5 before you play ...e6.
   Do not play 1...e5, because the knight simply takes the pawn.
-  White may still go d4 or c4, so use the set-up you know from 1.d4.
 
 ## Boards
 

@@ -10,7 +10,7 @@ related: openings/principles, strategy/king-safety
 Moves: 1.e4 e5 2.Ke2
 White moves the king on the second move, as a joke.
 It blocks the queen and the bishop, gives up castling, and puts the king in the middle: everything you should not do.
-Strong players have used it in fast online games to tease each other.
+Magnus Carlsen and Hikaru Nakamura have both played it in online blitz all the same.
 Black needs nothing special: develop, open the centre, and enjoy it.
 
 ## Asked
@@ -18,7 +18,7 @@ Black needs nothing special: develop, open the centre, and enjoy it.
 - What is the Bongcloud?
   It is a joke: White moves the king on the second move.
   That gives up castling and blocks the queen and the bishop.
-  Strong players have used it in fast online games to tease each other.
+  Magnus Carlsen and Hikaru Nakamura have both played it in online blitz all the same.
   Against it, develop and open the centre.
 
 ## Boards

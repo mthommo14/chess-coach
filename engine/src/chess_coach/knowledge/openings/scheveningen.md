@@ -13,7 +13,7 @@ From there Black can choose the moment for ...e5 or ...d5, and plays on the c-fi
 White attacks on the kingside, often with f4 or g4.
 The sharpest try is g4 at once, the Keres Attack, and many players avoid it by starting with the Najdorf move ...a6.
 It is sound and flexible, and asks for a cool head.
-The name is from a Dutch seaside village, where it was played several times in a tournament in 1923.
+The name is from a Dutch seaside village, where it became known in a tournament in 1923.
 
 ## Asked
 
