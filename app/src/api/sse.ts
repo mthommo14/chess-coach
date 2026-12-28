@@ -5,7 +5,7 @@
 import { isChatEvent, isEventName } from './shapes';
 import type { ChatEvent } from './types';
 
-export interface RawSseEvent {
+interface RawSseEvent {
   readonly event: string;
   readonly data: string;
 }
@@ -93,7 +93,7 @@ export class SseParser {
 export class ChatProtocolError extends Error {}
 
 /** Turns a raw event into a chat event, or null for one that this app does not know or whose data does not fit. */
-export function toChatEvent({ event, data }: RawSseEvent): ChatEvent | null {
+function toChatEvent({ event, data }: RawSseEvent): ChatEvent | null {
   if (!isEventName(event)) return null;
   let read: { readonly event: string; readonly data: unknown };
   try {

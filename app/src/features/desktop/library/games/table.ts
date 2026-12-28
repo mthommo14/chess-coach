@@ -17,7 +17,7 @@ const SPARE = 8;
 /** The rows that are drawn change by so many at a time. */
 const STEP = 4;
 
-export interface Span {
+interface Span {
   readonly from: number;
   /** The first that is not drawn any more. */
   readonly to: number;
@@ -92,7 +92,7 @@ const ENDED: Readonly<Record<GameOutcome, string>> = { won: ' you won', lost: ' 
 const ENDED_OF_OTHERS: Readonly<Record<GameOutcome, string>> = { won: ' that our side won', lost: ' that our side lost', drew: ' that ended in a draw' };
 
 /** Whether the list is all there is of the player's games, in whatever order. */
-export const isEvery = ({ outcome, kind, seen, words }: Asked): boolean => outcome === null && kind === EVERY.kind && !seen && words === '';
+const isEvery = ({ outcome, kind, seen, words }: Asked): boolean => outcome === null && kind === EVERY.kind && !seen && words === '';
 
 /** What the games that count for nothing can be, when all or only some of them were read. */
 const OF = { stockfish: ' against Stockfish', others: ' of others', both: ' against Stockfish and of others', either: ' against Stockfish or of others' } as const;

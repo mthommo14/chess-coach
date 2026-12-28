@@ -7,7 +7,7 @@ import { localId } from '@/lib/ids';
 
 import type { ChatAction, UserItem } from './chatReducer';
 
-export interface TurnHost {
+interface TurnHost {
   /** The conversation as it is now; null starts a new one. */
   readonly sessionId: () => string | null;
   readonly dispatch: (action: ChatAction) => void;

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { LastMove } from '../store/line';
 
-export interface Glimpse {
+interface Glimpse {
   readonly fen: string;
   readonly last: LastMove | null;
 }

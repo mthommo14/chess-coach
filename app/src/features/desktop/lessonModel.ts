@@ -5,7 +5,7 @@ import { playUci } from '@/features/puzzle/puzzleMachine';
 
 import { START_FEN } from './store/model';
 
-export interface LessonStart {
+interface LessonStart {
   readonly line: LessonLine;
   readonly leave: LessonLeave;
   /** The lesson's move where the player went another way. */

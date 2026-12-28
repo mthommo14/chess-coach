@@ -5,7 +5,7 @@ const TIMING = { duration: 150, easing: 'ease-out' };
 /** However far a row really goes, it is seen to come only this far. */
 const MOST_TRAVEL = 40;
 
-export interface Slide {
+interface Slide {
   readonly id: string;
   /** Pixels from where it is now to where it seems to come from; null for a row that was not there before. */
   readonly from: number | null;

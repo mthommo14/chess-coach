@@ -34,7 +34,7 @@ export function printedOf(spot: Spot, lines: readonly KnownLine[] = []): Printed
   return { fen: endOf(event), flip: event.orientation === 'black', last: last ? ends(last.uci) : null, arrows: at === 0 ? event.arrows : [], squares: at === 0 ? event.highlights : [] };
 }
 
-export interface PrintedMove {
+interface PrintedMove {
   /** "5." before White's move, "5..." before the first one when it is Black's, and nothing before the others. */
   readonly number: string;
   readonly san: string;

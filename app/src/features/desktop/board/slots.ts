@@ -12,7 +12,7 @@ import { moveName, nameAt } from '../store/line';
 import { gradeName, gradeOf, type Grade } from '../reviewModel';
 import { turnOf, type Board, type Line } from '../store/model';
 
-export type SlotKind = 'chapters' | 'graph' | 'tally' | null;
+type SlotKind = 'chapters' | 'graph' | 'tally' | null;
 
 /** `over`: a game against Stockfish or between two people has ended on this board, and may be looked at. */
 export function slotOf({ subject, caption }: Pick<Board, 'subject' | 'caption'>, over = false): SlotKind {

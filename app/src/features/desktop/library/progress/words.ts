@@ -9,7 +9,7 @@ import { THEMES } from '../../themes';
 const NOT_LUCK = 8;
 
 /** "left a piece hanging", for after "you". */
-export const didWhat = ({ title }: Pick<ProgressMistake, 'title'>): string => lowerFirst(title);
+const didWhat = ({ title }: Pick<ProgressMistake, 'title'>): string => lowerFirst(title);
 
 // ---------- the first sentence ----------
 

@@ -2,7 +2,7 @@ import type { IconName } from '../Icon';
 import type { LibraryView } from '../store/model';
 
 /** What the list says at the right of a place, when it is known and there is something to say. */
-export interface PlaceFacts {
+interface PlaceFacts {
   /** The player's first name or username. Somebody who began by playing has neither yet. */
   readonly name: string | null;
   readonly games: number | null;

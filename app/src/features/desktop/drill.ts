@@ -13,13 +13,13 @@ export interface Drill {
   readonly slips: Readonly<Record<number, string | null>>;
 }
 
-export const TRIES_BEFORE_HINT = 2;
+const TRIES_BEFORE_HINT = 2;
 
 export function startDrill(line: LessonLine): Drill {
   return { line, at: 0, mistakes: 0, tries: 0, wrong: null, slips: {} };
 }
 
-export type DrillTurn = 'you' | 'opponent' | 'done';
+type DrillTurn = 'you' | 'opponent' | 'done';
 
 export function drillTurn(drill: Drill): DrillTurn {
   return drill.line.moves[drill.at]?.by ?? 'done';

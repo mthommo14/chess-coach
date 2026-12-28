@@ -259,7 +259,7 @@ export interface Drawn {
 }
 
 /** What a page of the library says of the board beside it, in place of what is said of a board by itself. */
-export interface Caption {
+interface Caption {
   readonly left: string;
   /** Null leaves the place to Stockfish. */
   readonly right: string | null;

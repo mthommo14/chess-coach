@@ -14,7 +14,7 @@ function fieldOf(target: EventTarget | null): Field | null {
   return typeof value === 'string' && type !== 'button' && type !== 'submit' ? (target as Field) : null;
 }
 
-export interface Aim {
+interface Aim {
   /** The place of the one that the key is for. */
   readonly index: number;
   /** The empty field that the number goes into. Null when it can be nothing but an answer. */

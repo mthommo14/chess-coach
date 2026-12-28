@@ -85,7 +85,7 @@ export function captionOf({ name, text, verdict, question }: Pick<NoteBoard, 'na
 /** Where a diagram is taken: an opening and a whole game are what they lead to, and all else is where it begins. */
 export const pointOf = ({ start_fen: start, moves }: Pick<NoteBoard, 'start_fen' | 'moves'>, asks: boolean): number => (!asks && start === START_FEN ? moves.length : 0);
 
-export interface PlayOut {
+interface PlayOut {
   readonly fen: string;
   readonly color: Color;
   readonly goal: 'win' | 'draw' | null;

@@ -9,10 +9,10 @@ export type Pane = 'chat' | 'practice';
 export type Layout = 'split' | 'single';
 
 /** Both panes fit side by side from here: two 360-point columns and the divider. */
-export const SPLIT_MIN_WIDTH = 768;
-export const PANE_MIN_WIDTH = 360;
-export const PRACTICE_MAX_SHARE = 0.7;
-export const PRACTICE_DEFAULT_SHARE = 0.46;
+const SPLIT_MIN_WIDTH = 768;
+const PANE_MIN_WIDTH = 360;
+const PRACTICE_MAX_SHARE = 0.7;
+const PRACTICE_DEFAULT_SHARE = 0.46;
 
 export function layoutFor(width: number): Layout {
   return width >= SPLIT_MIN_WIDTH ? 'split' : 'single';
@@ -37,7 +37,7 @@ export interface PaneState {
 
 export const INITIAL_PANES: PaneState = { active: 'chat', unseen: { chat: false, practice: false } };
 
-export type PaneAction =
+type PaneAction =
   | { readonly type: 'select'; readonly pane: Pane }
   /** The coach put something on the board. */
   | { readonly type: 'board_changed'; readonly layout: Layout }

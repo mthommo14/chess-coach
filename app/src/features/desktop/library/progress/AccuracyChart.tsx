@@ -8,7 +8,7 @@ import { Btn } from '../../ui';
 import { averageOf, gameAfter, levelsOf, nearest, resultWords, spotsOf, ticksOf, type Average } from './chart';
 
 /** Won is a full dot, lost a ring and drawn a square, so that nobody has to tell them by their colours. */
-export function Dot({ outcome, left, top, size }: { readonly outcome: GameOutcome; readonly left: number; readonly top: number; readonly size: number }) {
+function Dot({ outcome, left, top, size }: { readonly outcome: GameOutcome; readonly left: number; readonly top: number; readonly size: number }) {
   const place = { x: `${left}%`, y: `${top}%` };
   if (outcome === 'drew') return <rect className="drew" {...place} width={size * 1.7} height={size * 1.7} rx="1.5" transform={`translate(${-size * 0.85} ${-size * 0.85})`} />;
   return <circle className={outcome} cx={place.x} cy={place.y} r={outcome === 'lost' ? size - 0.75 : size} />;

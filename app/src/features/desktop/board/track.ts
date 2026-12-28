@@ -13,7 +13,7 @@ export interface Tried {
 }
 
 /** The pieces on the board and how they got there from the position before. */
-export interface Track {
+interface Track {
   readonly fen: string | null;
   readonly orientation: Color;
   readonly size: number;

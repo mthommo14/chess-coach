@@ -12,7 +12,7 @@ const LIGHT = ['player', 'steps', 'strength', 'path', 'brilliant', 'walks', 'set
 /** These speak of today, so tomorrow they are wrong. */
 const OF_THE_DAY = ['brilliant'];
 
-export interface KeptAnswer {
+interface KeptAnswer {
   readonly data: unknown;
   /** Something has happened since that changes it. It can still stand until the new one is here. */
   readonly old: boolean;

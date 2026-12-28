@@ -139,7 +139,7 @@ function ToolbarButton(props: {
 }
 
 /** Chess.com's label for a move that lost `loss` expected points, the words the player sees in its reviews. */
-export function moveLabel(loss: number): string {
+function moveLabel(loss: number): string {
   if (loss >= 0.2) return 'a blunder';
   if (loss >= 0.1) return 'a mistake';
   if (loss >= 0.05) return 'an inaccuracy';
@@ -147,7 +147,7 @@ export function moveLabel(loss: number): string {
 }
 
 /** The line under the board once a puzzle is over: what he played in the game, numbered. */
-export function playedLine(puzzle: Puzzle): string | null {
+function playedLine(puzzle: Puzzle): string | null {
   if (puzzle.played) return `You played ${formatLine(puzzle.fen, [puzzle.played])} here, ${moveLabel(puzzle.played.loss)}.`;
   if (puzzle.flavour === 'refute_mine' && puzzle.lead_in && puzzle.fen_before_lead_in) {
     return `You played ${formatLine(puzzle.fen_before_lead_in, [puzzle.lead_in])}, which allowed this.`;

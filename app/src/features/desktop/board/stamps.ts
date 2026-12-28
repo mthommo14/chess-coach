@@ -53,7 +53,7 @@ function stripOf(set: PieceSet, images: Images, side: number): HTMLCanvasElement
 }
 
 /** A piece, and the column and the row of its square as they are seen. */
-export interface Stamp {
+interface Stamp {
   readonly code: PieceCode;
   readonly col: number;
   readonly row: number;

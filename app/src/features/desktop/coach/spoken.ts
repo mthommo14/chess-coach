@@ -49,7 +49,7 @@ export function spokenAnswer(item: AssistantItem): string {
 export const spokenChoices = ({ prompt, options }: Choices): string => [...(prompt ? [ended(prompt)] : []), ...options.map((option, index) => `${index + 1}: ${ended(option.label)}`)].join(' ');
 
 /** What the app says by itself about the board, as it is read out. */
-export const spokenTold = ({ speaker, parts, note }: Told): string =>
+const spokenTold = ({ speaker, parts, note }: Told): string =>
   [speaker ? `${speaker.name}:` : '', ...parts.map((part) => (typeof part === 'string' ? sayMoves(plainWords(part)) : '')), note ? sayMoves(ended(note)) : ''].filter(Boolean).join(' ');
 
 /** What makes a row another one: a count that goes on, "6 of 43", is not news each time. */

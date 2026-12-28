@@ -40,7 +40,7 @@ interface StoredChat {
   readonly items: readonly TranscriptItem[];
 }
 
-export type Connection = 'checking' | 'ok' | 'unreachable';
+type Connection = 'checking' | 'ok' | 'unreachable';
 
 interface ChatContextValue {
   readonly state: ChatState;

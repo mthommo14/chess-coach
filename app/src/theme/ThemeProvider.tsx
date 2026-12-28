@@ -3,7 +3,7 @@ import { useColorScheme } from 'react-native';
 
 import { darkColors, lightColors, type ThemeColors } from './tokens';
 
-export interface Theme {
+interface Theme {
   readonly scheme: 'light' | 'dark';
   readonly colors: ThemeColors;
 }

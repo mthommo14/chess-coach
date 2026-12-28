@@ -63,7 +63,7 @@ function lineEvent({ line, comment }: BrilliantLine, fen: string, orientation: C
 }
 
 /** Why a sacrifice works: each way to take it, and what happens when it is left alone, with its line on the board. */
-export function brilliantParts({ comment, fen, if_taken, if_refused }: BrilliantWhy, orientation: Color): readonly AssistantPart[] {
+function brilliantParts({ comment, fen, if_taken, if_refused }: BrilliantWhy, orientation: Color): readonly AssistantPart[] {
   const text = (words: string): AssistantPart => ({ kind: 'text', id: localId('p'), text: words });
   return [text(comment), ...[...if_taken, ...(if_refused ? [if_refused] : [])].flatMap((one) => [{ kind: 'board', id: localId('p'), event: lineEvent(one, fen, orientation) } as const, text(one.comment)])];
 }

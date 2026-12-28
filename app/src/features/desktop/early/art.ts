@@ -5,7 +5,7 @@ import { fields, text } from '@/lib/check';
 const KEY = 'chess-coach.pieces.v1';
 export const CODES = ['wP', 'wN', 'wB', 'wR', 'wQ', 'wK', 'bP', 'bN', 'bB', 'bR', 'bQ', 'bK'] as const;
 
-export interface Art {
+interface Art {
   readonly set: string;
   /** The app that kept them, whose next version can have others. */
   readonly version: string | null;

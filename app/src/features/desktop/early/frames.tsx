@@ -33,7 +33,7 @@ export function thingOf(ref: unknown): Thing | null {
 
 const noMove = () => undefined;
 
-export interface Scenes {
+interface Scenes {
   /** The app as it begins for somebody of whom nothing is kept, and on a page of the library. */
   readonly app: () => ReactNode;
   readonly page: () => ReactNode;
