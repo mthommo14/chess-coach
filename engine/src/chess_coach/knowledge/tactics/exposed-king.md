@@ -17,7 +17,7 @@ Before the first one, look where the king can run, because a few checks without 
 
 - Their king is exposed, with no pawns in front of it. What do I do?
   Look at every check, and ask of each what else it attacks.
-  A check that also hits the queen or a loose piece wins it, because the king has to be saved first.
+  A check that also hits the queen or a loose piece often wins it, because the king has to be saved first.
   If there is no such check, see whether two or three in a row lead to mate.
 - My own king has no cover. What do I do?
   Trade the queens if you can, because the queen gives the most checks.
