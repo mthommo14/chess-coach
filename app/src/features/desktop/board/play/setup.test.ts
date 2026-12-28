@@ -1,3 +1,5 @@
+import { Chess } from 'chess.js';
+
 import { START_FEN } from '../../store/model';
 import { allows, EMPTY, endOf, fenOf, FULL, possible, problemOf, put, readSetup, setupFrom, shift, toggle, type Setup } from './setup';
 
@@ -17,8 +19,30 @@ test('a position comes back as it was', () => {
 test('a position is read from what was pasted, and nothing else is', () => {
   expect(fenOf(readSetup('  4k3/8/8/8/8/8/8/4K2R   w K - 3 40 ')!)).toBe('4k3/8/8/8/8/8/8/4K2R w K - 0 1');
   expect(readSetup('4k3/8/8/8/8/8/8/4K3')).toEqual(KINGS);
-  expect(readSetup('8/8/8/8/8/8/6p1/8 b')).toEqual({ pieces: { g2: 'bP' }, turn: 'black', lost: [] });
+  expect(readSetup('8/8/8/8/8/8/6p1/8 b')).toEqual({ pieces: { g2: 'bP' }, turn: 'black', lost: [], passed: null });
   expect(['', '1. e4 e5', '4k3/8/8/8/8/8/4K3 w - - 0 1', '4k3/8/8/8/8/8/8/4K4 w - - 0 1', '4k3/8/8/8/8/8/8/4K3 x'].map(readSetup)).toEqual([null, null, null, null, null]);
+});
+
+describe('a pawn that has just gone two squares', () => {
+  const fen = 'rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 1';
+  const typed = readSetup(fen)!;
+  const passing = (setup: Setup) => fenOf(setup).split(' ')[3];
+  test('can be taken by the one beside it', () => {
+    expect(fenOf(typed)).toBe(fen);
+    expect(passing(readSetup('4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1')!)).toBe('e3');
+    expect(new Chess(fenOf(typed)).move('exf6').san).toBe('exf6');
+  });
+  test('only by who is to move, and only while both stand there', () => {
+    const turned: Setup = { ...typed, turn: 'black' };
+    expect(passing(turned)).toBe('-');
+    expect(problemOf(typed)).toBeNull();
+    expect(problemOf(turned)).toBeNull();
+    expect([shift(typed, 'f5', 'f4'), shift(typed, 'e5', 'e4'), put(typed, 'f6', 'bN'), put(typed, 'f7', 'bB')].map(passing)).toEqual(['-', '-', '-', '-']);
+    expect(passing(shift(shift(typed, 'f5', 'f4'), 'f4', 'f5'))).toBe('f6');
+  });
+  test('not when that leaves the king in check', () => expect(passing(readSetup('4r2k/8/8/4Pp2/8/8/8/4K3 w - f6 0 1')!)).toBe('-'));
+  test('and nothing else that stands in its place counts', () =>
+    expect(['f', 'f5', 'f66', 'd3', 'a6', '-', ''].map((square) => passing(readSetup(fen.replace('f6', square))!))).toEqual(Array(7).fill('-')));
 });
 
 test('a second king is the first one moved', () => expect(put(KINGS, 'g1', 'wK').pieces).toEqual({ g1: 'wK', e8: 'bK' }));
