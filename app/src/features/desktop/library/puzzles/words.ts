@@ -46,7 +46,7 @@ export function leadOf({ today }: Pick<BrilliantPage, 'today'>, { due }: Pick<Tr
     if (today.result === 'solved') return { lead: 'You found today’s brilliant move.', about: 'There is another one tomorrow, and as many as you like now.' };
     if (today.result === 'good') return { lead: 'You found a good move, and not yet the brilliant one.', about: 'There is another one tomorrow, and as many as you like now.' };
     if (today.result === null) return { lead: 'Today’s brilliant move is still open.', about: `It is from a real game.${rated}` };
-    return { lead: 'Today’s brilliant move got away.', about: 'It comes back in a few days. There are others now.' };
+    return { lead: 'Today’s brilliant move got away.', about: 'It comes back until you know it. There are others now.' };
   }
   if (due > 0) return { lead: due === 1 ? 'A puzzle is waiting to come back.' : `${due} puzzles are waiting to come back.`, about: againWords(due) };
   return { lead: 'What do you want to practise?', about: 'Pick something here, or say it in your own words.' };

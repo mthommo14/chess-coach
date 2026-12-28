@@ -224,10 +224,10 @@ def test_it_comes_back_in_the_morning_whatever_the_hour_it_went_wrong(wrong, due
     assert comeback.schedule([one])["p"] == datetime.fromisoformat(due)
 
 
-def test_what_went_wrong_on_one_day_comes_back_in_that_order():
-    rows = [one | {"puzzle_id": puzzle} for puzzle in "cab" for one in _tries((-1, "failed", False))]
+def test_what_went_wrong_on_one_day_comes_back_in_the_order_it_was_tried():
+    rows = [one | {"puzzle_id": puzzle} for puzzle in "cabc" for one in _tries((-1, "failed", False))]
     older = _tries((-3, "failed", False))
-    assert comeback.due(comeback.schedule(rows + older)) == ["p", "c", "a", "b"]
+    assert comeback.due(comeback.schedule(rows + older)) == ["p", "a", "b", "c"]
 
 
 def _went_wrong(monkeypatch, **days: float) -> None:

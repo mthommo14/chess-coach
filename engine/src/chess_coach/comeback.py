@@ -31,16 +31,19 @@ def schedule(attempts: list[dict]) -> dict[str, datetime]:
             continue
         is_due, good = puzzle in back and at >= back[puzzle][1], one["result"] == "good"
         if not good and not one["first_try"]:
-            back[puzzle] = (0, after(0, at))
+            wait = 0
         elif is_due:
-            wait = back.pop(puzzle)[0] + (0 if good else 1)
-            if wait < len(WAITS):
-                back[puzzle] = (wait, after(wait, at))
+            wait = back[puzzle][0] + (0 if good else 1)
+        else:
+            continue
+        back.pop(puzzle, None)  # it goes to the end, so that those of one morning stand in the order they were tried
+        if wait < len(WAITS):
+            back[puzzle] = (wait, after(wait, at))
     return {puzzle: due for puzzle, (_, due) in back.items()}
 
 
 def due(back: dict[str, datetime]) -> list[str]:
-    """The puzzles whose wait is over, the longest overdue first, and those of one morning as they went wrong."""
+    """The puzzles whose wait is over, the longest overdue first, and those of one morning as they were tried."""
     now = datetime.now(UTC)
     return sorted((puzzle for puzzle, at in back.items() if at <= now), key=back.__getitem__)
 
