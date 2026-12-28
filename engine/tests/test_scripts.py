@@ -161,7 +161,6 @@ def test_the_worker_starts_again_after_an_error_and_gets_only_its_own_settings(i
     engine, folder = installed / "engine", installed.parent / "a folder"
     subprocess.run([sys.executable, "-m", "venv", "--without-pip", engine / ".venv"], check=True, timeout=120)
     (engine / "chess_coach").mkdir()
-    (engine / "chess_coach" / "__init__.py").touch()  # without it the real one is run where PYTHONPATH names it
     (engine / "chess_coach" / "cli.py").write_text(WORKER)
     folder.mkdir()
     settings = installed.parent / "settings"
@@ -228,7 +227,8 @@ class Site:
         folder = '[ "$1 $2 $3" = "run build:web --" ] || exit 1\nout="$4"'
         shell.stand_in(self.first, "npm", f'{folder}\nmkdir -p "$out"\n{page}')
         shell.stand_in(self.first, "python3", f'exec "{Path(sys.executable).as_posix()}" "$@"')
-        shell.stand_in_for_uv(self.first)
+        # `uv run --frozen python`, with this checkout's packages and code
+        shell.stand_in(self.first, "uv", f'shift 3\nexec "{Path(sys.executable).as_posix()}" "$@"')
 
     def git(self, *words: str) -> str:
         env = shell.environment(
