@@ -493,6 +493,12 @@ def library_puzzles() -> int:
     return part["puzzles"] if part else 0
 
 
+def library_from() -> int:
+    """The rating that the published puzzles begin at."""
+    part = _library_part()
+    return part["part"]["low"] if part else 0
+
+
 def forget() -> None:
     """Start again as a new copy would, for the tests."""
     with _shelves_lock:

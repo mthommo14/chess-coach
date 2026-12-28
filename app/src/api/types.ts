@@ -919,6 +919,8 @@ export type TrainingSetRequest =
       readonly title?: string;
       readonly pattern?: string;
       readonly theme?: string;
+      /** Only half of the puzzles have the theme, and nothing says which. */
+      readonly mixed?: boolean;
       /** An opening of the puzzle library, as a note of the encyclopedia names it. */
       readonly opening?: string;
       readonly source?: TrainingSource;

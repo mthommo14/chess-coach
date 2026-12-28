@@ -2,6 +2,7 @@
 import type { GameReview, ReviewMove } from '@/api/types';
 
 import type { Act, Facts } from '../board/controlTable';
+import { goOnAfterSet } from '../coach/doing';
 import { gradeOf, isBad } from '../reviewModel';
 import { canStep } from '../store/line';
 import { other, type Board, type LibraryView } from '../store/model';
@@ -68,6 +69,7 @@ const DOES: Record<Act, () => void> = {
   others: () => visit(PAGES[workspace.onShow().subject.kind]),
   reload: () => readAgain(workspace.onShow()),
   follow: () => {
+    if (workspace.onShow().subject.kind === 'puzzles') return goOnAfterSet();
     const first = choicesNow(workspace.active())?.options[0];
     if (first) choose(first);
   },
@@ -90,7 +92,7 @@ function stepsOf(board: Board): Facts['can'] {
   };
 }
 
-export function factsOf(board: Board, review: GameReview | null, gone: boolean, failed: boolean, down = false, follows: string | null = null): Facts {
+export function factsOf(board: Board, review: GameReview | null, gone: boolean, failed: boolean, down = false, follows: Facts['follows'] = null): Facts {
   const { subject, line, retry, trial, show } = board;
   const moves = subject.kind === 'game' && review?.id === subject.id && retry === null && !trial && !show ? review.moves : [];
   const isSlip = (move: ReviewMove | undefined) => move?.by === 'you' && isBad(gradeOf(move));

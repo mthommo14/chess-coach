@@ -290,6 +290,45 @@ def test_ideas_are_mixed_when_there_are_enough_to_choose_from():
     assert [p["id"] for p in chosen] == ["f0", "f1", "p", "m", "x", "f2"]
 
 
+EVERY = (400, 3000)  # the few puzzles of the test library are far apart
+
+
+def test_half_of_a_mixed_set_is_on_the_theme_and_nothing_says_which(ready):
+    made = training.build(2, themes=["mateIn1"], ratings=EVERY, mixed=True, title="Step")
+    puzzles = state.get_set_items(made["id"])
+    assert sorted("mateIn1" in p["themes"] for p in puzzles) == [False, True]
+    longer = pick(4, themes=["mateIn1"], ratings=EVERY, mixed=True)
+    assert [p["source"] for p in longer].count("mine") == 1  # Alex has three from one mistake, and one is enough
+    assert made["title"] == "Step" and made["rationale"].endswith("Which ones is for you to find out.")
+    assert training._subject(training.Wish(themes=["mateIn1"], mixed=True)) == "Mixed puzzles"
+    with pytest.raises(training.TrainingError):
+        training.Wish(mixed=True)
+
+
+def test_a_mixed_set_brings_back_what_is_due_whatever_it_is_about(ready, monkeypatch):
+    monkeypatch.setattr(comeback, "due", lambda back: [MISSED])
+    ids = [p["id"] for p in pick(5, themes=["mateIn2"], ratings=EVERY, mixed=True)]
+    assert MISSED in ids and "lichess:00sHx" in ids and len(ids) == len(set(ids))
+    assert MISSED not in [p["id"] for p in pick(5, themes=["mateIn2"], ratings=EVERY)]
+
+
+def test_a_mixed_set_is_all_on_the_theme_when_there_is_nothing_else(ready):
+    made = training.build(2, themes=["opening"], source="mine", mixed=True)  # which all of Alex's puzzles have
+    assert made["count"] == 1 and "half" not in made["rationale"]
+
+
+def test_the_ideas_of_a_mixed_set_take_turns():
+    pins = [_puzzle(name, 1000, ("fork", "pin")) for name in "abc"]
+    others = [_puzzle(name, 1100, (idea,)) for name, idea in (("x", "fork"), ("y", "skewer"), ("z", "fork"))]
+    assert _order(*pins, *others, themes=["pin"], mixed=True) == "axbycz"
+
+
+def test_the_second_mixed_set_of_a_step_is_not_taken_for_the_first(ready):
+    begun = training.build(2, themes=["mateIn1"], ratings=EVERY, mixed=True, title="Step")["id"]
+    assert training._unfinished("Step", training.Wish(2, themes=["mateIn1"], mixed=True))["id"] == begun
+    assert training._unfinished("Step", training.Wish(2, themes=["skewer"], mixed=True)) is None
+
+
 def asked_by_the_coach(name: str, args: dict) -> dict:
     payload, ok = tools.call(next(s for s in tools.specs("app") if s.name == name), args, "s1", board=True)
     assert ok, payload
