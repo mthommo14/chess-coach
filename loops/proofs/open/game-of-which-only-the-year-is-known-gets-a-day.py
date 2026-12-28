@@ -11,7 +11,7 @@ DARK = False
 
 def proof(player):
     game = (
-        '[Event "Paris"]\n[Date "1858.??.??"]\n[White "Sam"]\n[Black "example_friend"]\n[Result "1-0"]\n\n'
+        '[Event "Paris"]\n[Date "1858.??.??"]\n[Result "1-0"]\n\n'
         "1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 "
         "10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0"
     )
@@ -23,6 +23,6 @@ def proof(player):
     player.opens("games")
     player.presses("Which games")
     player.presses("Stockfish and others")
-    player.must_read("Sam against example_friend")
+    player.must_read("White against Black")
     player.must("1 Jan 1858" not in player.words(), "A game that names only its year is said to be from 1 January.")
     player.must_read("1858")
