@@ -19,6 +19,6 @@ Such a name gives a part of the answer away, so solve first and read it afterwar
 
 - How far ahead is "crushing", and what are "advantage" and "equality"?
   They say where the solution leaves you, as an engine counts it.
-  "Crushing" is six pawns or more, often a whole rook or a queen.
+  "Crushing" is six pawns or more, which is more than a rook.
   "Advantage" is two to six, such as a knight or a bishop won.
   "Equality" is a rescue: you were losing, and now it is a draw or level.

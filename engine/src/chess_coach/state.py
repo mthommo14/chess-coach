@@ -68,7 +68,14 @@ def connect() -> Iterator[_Connection]:
 
     Inside of such a block another one for the same player is a part of it, and opens nothing. So whoever has many
     things to ask puts one around them all: opening takes longer than most questions, and on a hosted copy each opening
-    is four more ways to the database. Nothing may be awaited in it, because it belongs to the thread."""
+    is four more ways to the database. But:
+
+    - Nothing may be awaited in it, because it belongs to the thread. Nothing slow belongs in it either, such as DuckDB
+      or a download, because a hosted copy has only a few connections for everybody.
+    - An inner block that fails is not undone by itself. When the outer one catches the error, what the inner one had
+      written until then is kept.
+    - For the usual player `common()` is the same state, so it is a part of the outer block as well.
+    - `begin_exclusive()` fails in SQLite when the outer block has written something before."""
     if shared_state():
         from chess_coach import postgres
 
