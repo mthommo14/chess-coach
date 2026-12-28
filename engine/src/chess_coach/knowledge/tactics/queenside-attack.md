@@ -1,7 +1,7 @@
 ---
 title: Queenside attack
 level: improver
-keywords: attack on the queenside, their king castled long, attack a king that castled long, sacrifice on b7, sacrifice on b2, attack down the a-file
+keywords: attack on the queenside, attack a king that castled long, sacrifice on b7, sacrifice on b2, attack down the a-file
 patterns: missed_mate, walked_into_mate
 themes: queensideAttack
 related: tactics/kingside-attack, strategy/opposite-castling, tactics/mating-attack, mates/boden, rules/castling

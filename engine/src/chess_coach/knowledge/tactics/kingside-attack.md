@@ -1,7 +1,7 @@
 ---
 title: Kingside attack
 level: improver
-keywords: attack on the kingside, their king castled short, attack a king that castled short, break through on h7, break through on g7, open the h-file
+keywords: attack on the kingside, attack a king that castled short, break through on h7, break through on g7, open the h-file
 patterns: missed_mate, walked_into_mate
 themes: kingsideAttack
 related: tactics/mating-attack, tactics/queenside-attack, tactics/greek-gift, tactics/bishop-takes-h6, strategy/pawn-storm
@@ -29,7 +29,7 @@ A knight on f6 also guards h7, so trade it or drive it away first.
 
 - `3r2rk/1p4pp/p3qp2/4pP2/3p2RR/7P/PP4P1/7K w - - 0 1` | best Rxh7+ | {Both rooks are near the king, and only the king guards h7.} Rxh7+! Kxh7 Rh4#! | name: Open the h-file | One rook pulls the king out, and the other gives mate. Black's own rook and pawn take the king's squares.
 - `r4rk1/p4p2/2p4p/1p1p1Rp1/8/2qQ2P1/PbB3PP/5RK1 w - - 0 1` | best Rxg5+ | {Your queen and your bishop both look towards h7, but your own rook stands between.} Rxg5+! hxg5 Qh7#! | name: Clear the diagonal | The rook leaves with a check, so Black has no time to guard h7.
-- `3r2rk/1p5p/p3qpp1/4pP2/3p2RR/7P/PP4P1/7K w - - 0 1` | legal Rxh7+ | {This is the first position again, but the black pawn stands on g6 and not on g7.} Rxh7+ Kxh7 Rh4+ Kg7 | name: When it does not work | The king walks out over g7, and White gave a rook for a pawn.
+- `r4rk1/pbq1bppp/2p1pn2/6B1/1n1PN3/3Q4/PPB1NPPP/1R3RK1 w - - 0 1` | best Nxf6+ | {Your own knight is in the queen's way, and the black knight on f6 guards h7. One move settles both.} Nxf6+! gxf6 Qxh7#! | name: Take the guard | The knight takes the guard with a check. Whatever Black answers, the queen gives mate on h7.
 
 ## Remember
 

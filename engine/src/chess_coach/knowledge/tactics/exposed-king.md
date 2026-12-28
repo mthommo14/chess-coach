@@ -1,7 +1,7 @@
 ---
 title: The exposed king
 level: improver
-keywords: exposed king, open king, king without cover, king with no pawns around it, king out in the open, chase the king, checks that win a piece, my king is exposed
+keywords: exposed king, king without cover, king out in the open, chase the king, checks that win a piece
 patterns: missed_check, missed_mate, walked_into_mate
 themes: exposedKing
 related: strategy/uncastled-king, strategy/king-safety, tactics/forcing-moves, tactics/fork, tactics/perpetual-check

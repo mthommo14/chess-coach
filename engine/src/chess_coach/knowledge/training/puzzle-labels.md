@@ -9,7 +9,7 @@ Puzzles from Lichess carry labels, and each tells you one thing about the puzzle
 Three of them say what you have at the end, as an engine counts it.
 "Crushing" means that you are ahead by six pawns or more, and "advantage" by two to six.
 "Equality" means that you were losing and get back to a draw or a level game.
-Others say how many moves of your own you have to find: two in a "short" puzzle, three in a "long" one, and four or more in a "very long" one.
+Others say how many moves of your own you have to find: one in a "one-move" puzzle, two in a "short" one, three in a "long" one, and four or more in a "very long" one.
 Some say which pieces are left, so a "knight endgame" has only knights and pawns beside the kings.
 "Master" says that the position comes from a game of a titled player.
 Many name the idea, such as a fork or a quiet move, or the kind of mate.

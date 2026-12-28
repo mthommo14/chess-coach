@@ -1,7 +1,7 @@
 ---
 title: The advanced pawn
 level: improver
-keywords: advanced pawn, far advanced pawn, pawn on the sixth rank, pawn on the seventh rank, pawn about to promote, pawn close to promotion, get my pawn through, give a rook to promote
+keywords: advanced pawn, far advanced pawn, pawn on the sixth rank, pawn on the seventh rank, pawn about to promote, get my pawn through
 patterns: missed_tactic, endgame_slip
 themes: advancedPawn, promotion
 related: strategy/passed-pawns, rules/promotion, tactics/deflection, tactics/underpromotion, endgames/outside-passed-pawn

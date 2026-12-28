@@ -1,7 +1,7 @@
 ---
 title: The defensive move
 level: improver
-keywords: defensive move, defending puzzle, only move, only one move holds, find the defence, stop the threat, parry the threat, one move saves me
+keywords: defensive move, only one move holds, stop the threat, parry the threat, one move saves me
 patterns: walked_into_mate, allowed_tactic, lost_material
 themes: defensiveMove
 related: tactics/answering-an-attack, strategy/defending, rules/check-and-mate, training/blunder-check
@@ -28,7 +28,7 @@ The best defence does a second job as well, such as attacking a piece.
 
 - `2r3k1/pp1bNpb1/q2p4/6Q1/4P3/1N5P/PPr3P1/1K1R3R b - - 0 1` | best Kf8 | {The knight gives check, and your king has three squares.} Kf8! | name: Which square? | On h7 or h8 the queen checks on the h-file and mates. On f8 the king is safe and attacks the knight.
 - `4r2k/bp3p1P/p1ppq1p1/P2R2p1/1PP1P3/2Q5/5P2/4K2R b K - 0 1` | best f6 | {The queen gives check from c3, and four moves can block it.} f6! Rd3 Qxe4+! | name: Block with the right piece | A bishop or a queen that steps in is lost. The pawn is safe there, and now White's rook has to run.
-- `5Q2/8/1p6/1K6/8/5P2/1q6/1k6 w - - 0 1` | best Qb4 | {The queen gives check. Can you block and offer a trade at once?} Qb4! Qxb4+ Kxb4! | name: Block with a trade | Without the queens your pawn wins. After any king move Black goes on giving checks and holds the draw.
+- `5Q2/8/1p6/1K6/8/5P2/1q6/1k6 w - - 0 1` | best Qb4 | {The queen gives check. Can you block and offer a trade at once?} Qb4! Qxb4+ Kxb4! | name: Block with a trade | Without the queens your pawn wins. Every king move throws the win away, and the one to c4 even loses.
 
 ## Remember
 
