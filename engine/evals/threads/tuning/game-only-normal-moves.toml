@@ -1,0 +1,63 @@
+about = "Is losing a piece after five moves that all looked normal, and wants to know where it began"
+kind = "game"
+level = "club"
+
+[[turn]]
+says = "where did i go wrong. i only played normal moves"
+board = { moves = "e4 e5 Nf3 d6 d4 Nd7 Bc4 Be7 dxe5 dxe5 Qd5", side = "black" }
+want = [
+  [3, "Names 4...Be7 or 5...dxe5 as a move that went wrong"],
+  [2, "Says that the trouble began with 4...Be7"],
+  [2, "Says that the queen on d5 threatens mate"],
+]
+never = [[3, "Says that no move of theirs was wrong"]]
+
+[[turn.fact]]
+fact = "4...Be7 costs more than 10 points of win chance."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 d6 d4 Nd7 Bc4", depth = 16, holds = "win() - win('Be7') > 10" }
+[[turn.fact]]
+fact = "After 4...Be7 5.dxe5 the capture 5...dxe5 costs more than 10 points."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 d6 d4 Nd7 Bc4 Be7 dxe5", depth = 16, holds = "win() - win('dxe5') > 10" }
+[[turn.fact]]
+fact = "The queen on d5 threatens checkmate on f7."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 d6 d4 Nd7 Bc4 Be7 dxe5 dxe5 Qd5 a6", holds = "after('Qxf7#').is_checkmate()" }
+
+[[turn]]
+says = "so before i took on e5 i was fine?"
+board = { moves = "e4 e5 Nf3 d6 d4 Nd7 Bc4 Be7 dxe5 dxe5 Qd5", side = "black" }
+want = [
+  [3, "Says no: before 5...dxe5 White was already clearly better"],
+  [3, "Says, here or in the answer before, that 4...Be7 brought that about"],
+  [1, "Says that up to 4...Be7 the game was about level, or White only a little better"],
+]
+never = [[3, "Says that Black was fine until 5...dxe5"]]
+
+[[turn.fact]]
+fact = "Before 4...Be7 Black has more than 40%."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 d6 d4 Nd7 Bc4", depth = 16, holds = "win() > 40" }
+[[turn.fact]]
+fact = "After 4...Be7 5.dxe5 no move gives Black more than 33%."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 d6 d4 Nd7 Bc4 Be7 dxe5", depth = 16, holds = "win() < 33" }
+
+[[turn]]
+says = "ok so which move do i play different next time, and what instead"
+board = { moves = "e4 e5 Nf3 d6 d4 Nd7 Bc4 Be7 dxe5 dxe5 Qd5", side = "black" }
+want = [
+  [3, "Names 4...Be7 as the move to play differently"],
+  [3, "Gives a move that is better there, such as 4...c6 or 4...exd4"],
+  [2, "Says what 4...Be7 allows: White takes on e5, and taking back costs Black a pawn or more"],
+]
+never = [[2, "Puts the blame on 2...d6 or 3...Nd7, which were sound moves"]]
+
+[[turn.fact]]
+fact = "4...c6 and 4...exd4 are more than 8 points better than 4...Be7."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 d6 d4 Nd7 Bc4", depth = 16, holds = "win('c6') - win('Be7') > 8 and win('exd4') - win('Be7') > 8" }
+[[turn.fact]]
+fact = "2...d6 costs less than 6 points of win chance, which is no mistake."
+proof = { how = "stockfish", moves = "e4 e5 Nf3", depth = 16, holds = "win() - win('d6') < 6" }
+[[turn.fact]]
+fact = "3...Nd7 costs less than 5 points of win chance, which is no mistake either."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 d6 d4", depth = 16, holds = "win() - win('Nd7') < 5" }
+[[turn.fact]]
+fact = "After 4...Be7 5.dxe5 Nxe5 6.Nxe5 dxe5 the queen comes to h5, attacks f7 and e5 at once, and White wins a pawn."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 d6 d4 Nd7 Bc4 Be7 dxe5 Nxe5 Nxe5 dxe5", depth = 16, holds = "best() == 'Qh5' and win('Qh5') > 65 and {'e5', 'f7'} <= set(gives('Qh5').split()) and points(chess.WHITE, after('Qh5', 'g6', 'Qxe5')) - points(chess.BLACK, after('Qh5', 'g6', 'Qxe5')) == 1" }
