@@ -10,8 +10,9 @@ import pytest
 from chess_coach import config
 
 SCRIPTS = config.ENGINE_ROOT.parent / "scripts"
-# What a script reads as a setting: none of this computer's may reach a run in a test.
-_SETTINGS = ("CHESS_COACH_", "SUPABASE_", "OPENROUTER_", "RESEND_", "ALLOWED_EMAIL", "VERCEL_", "EXPO_")
+# What a script reads as a setting: none of this computer's may reach a run in a test. Nor where Python looks first:
+# with the real package there, the worker's script started that one in place of the stand-in, again and again.
+_SETTINGS = ("CHESS_COACH_", "SUPABASE_", "OPENROUTER_", "RESEND_", "ALLOWED_EMAIL", "VERCEL_", "EXPO_", "PYTHONPATH")
 
 
 def bash() -> str:
