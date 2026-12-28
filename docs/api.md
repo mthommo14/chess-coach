@@ -2468,7 +2468,8 @@ A `PathStep`:
   | `play` | Start a game against Stockfish: `{ "title", "fen", "color", "level", "goal" }`, as in `PlayStart`. A `goal` of `queen` is only here: the first to promote a pawn has won, and the game is over |
   | `ask` | `POST /api/chat` with its `message`, as if the player had typed it. Only on a `desk` |
 
-  From `beginner` up the puzzles of the player's own level are `mixed`: half of them are on what the step is about and count for it, and neither the `label` nor the `title` of the set names it.
+  From `beginner` up the puzzles of the player's own level are `mixed`: half of them are on what the step is about and count for it.
+  The `label` does not say what that is, and the `title` is the name of the step.
   Endings, and what somebody new to chess gets, stay on the one theme, and the `label` names it.
 - `notes` are notes of the encyclopedia to read beside it.
 - `board` is a position that stands for the step: the one before the newest of the player's own mistakes that belongs to it, with the player to move, or one the step shows.

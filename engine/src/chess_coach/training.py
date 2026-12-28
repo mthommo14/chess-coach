@@ -361,17 +361,20 @@ def build(
 
 
 def _unfinished(name: str, asked: Wish) -> dict | None:
-    """The newest set of that name, when it is not longer than the one asked for and has puzzles left."""
-    newest = next((s for s in state.list_sets() if s["title"].split(" (")[0] == name and not s["endless"]), None)
-    if not newest or newest["count"] > asked.count or newest["attempted"] >= newest["count"]:
-        return None
-    puzzles = state.get_set_items(newest["id"])
-    mine = sum(p["source"] == "mine" for p in puzzles)
-    if asked.source == "mine" and mine < newest["count"]:
-        return None
-    if asked.mixed and 2 * sum(_has(p, asked.themes) for p in puzzles) < len(puzzles):
-        return None  # a step can have two of that name, each on an idea of its own
-    return newest | {"from_your_games": mine, "asked_for": asked.count}
+    """The newest set of that name, when it is not longer than the one asked for and has puzzles left. A step can have
+    two mixed ones of its name, each on an idea of its own, and then it is the newest on this idea."""
+    for newest in state.list_sets():
+        if newest["title"].split(" (")[0] != name or newest["endless"]:
+            continue
+        puzzles = state.get_set_items(newest["id"])
+        if asked.mixed and 2 * sum(_has(p, asked.themes) for p in puzzles) < len(puzzles):
+            continue
+        mine = sum(p["source"] == "mine" for p in puzzles)
+        fits = newest["count"] <= asked.count and (asked.source != "mine" or mine == newest["count"])
+        if not fits or newest["attempted"] >= newest["count"]:
+            return None
+        return newest | {"from_your_games": mine, "asked_for": asked.count}
+    return None
 
 
 def _untouched(name: str, puzzles: list[dict]) -> dict | None:

@@ -329,6 +329,24 @@ def test_the_second_mixed_set_of_a_step_is_not_taken_for_the_first(ready):
     assert training._unfinished("Step", training.Wish(2, themes=["skewer"], mixed=True)) is None
 
 
+def test_each_of_the_two_mixed_sets_of_a_step_goes_on_where_it_was_left(ready):
+    """Who left the pins half done and began the skewers got a third set at the next press on the pins."""
+
+    def made(theme: str) -> str:
+        puzzles = [_puzzle(f"{theme}{n}", 1000, (theme if n % 2 else "fork",)) for n in range(4)]
+        return state.create_set(training.free_title("Step"), "", puzzles, None)["id"]
+
+    def left(theme: str) -> str | None:
+        found = training._unfinished("Step", training.Wish(4, themes=[theme], mixed=True))
+        return found and found["id"]
+
+    pins, skewers = made("pin"), made("skewer")
+    assert (left("pin"), left("skewer")) == (pins, skewers)
+    for puzzle in state.get_set_items(pins):
+        state.record_attempt(puzzle["id"], "solved", True, 0, 0, 1000, pins)
+    assert (left("pin"), left("skewer")) == (None, skewers)
+
+
 def asked_by_the_coach(name: str, args: dict) -> dict:
     payload, ok = tools.call(next(s for s in tools.specs("app") if s.name == name), args, "s1", board=True)
     assert ok, payload
