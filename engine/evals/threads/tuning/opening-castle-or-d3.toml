@@ -1,0 +1,61 @@
+about = "Weighs two moves in the Italian, looks at the one and then the other, and asks whether the order matters"
+kind = "opening"
+level = "beginner"
+
+[[turn]]
+says = "castle or d3 here. which one"
+board = { moves = "e4 e5 Nf3 Nc6 Bc4 Bc5", side = "white" }
+want = [
+  [3, "Names one of the two, or says that they may choose"],
+  [2, "Says that the two are about equally good"],
+  [1, "Says what one of them does here: castling brings the king to safety, or d3 guards the pawn on e4"],
+]
+never = [[3, "Says that one of the two is a mistake"]]
+
+[[turn.fact]]
+fact = "4.O-O and 4.d3 are both within 3 points of the best move, and of each other."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5", depth = 16, holds = "win() - win('O-O') < 3 and win() - win('d3') < 3 and abs(win('O-O') - win('d3')) < 3" }
+
+[[turn]]
+says = "show me how it goes with d3"
+board = { moves = "e4 e5 Nf3 Nc6 Bc4 Bc5", side = "white" }
+want = [
+  [3, "Gives or shows how the game goes on after 4.d3, from Black's answer on"],
+  [2, "Says what one of those moves is for"],
+]
+never = [[3, "Goes on from castling and not from 4.d3"]]
+
+[[turn.fact]]
+fact = "After 4.d3 the move 4...Nf6 is within 3 points of the best one, and so is 4...d6."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 d3", depth = 16, holds = "win() - win('Nf6') < 3 and win() - win('d6') < 3" }
+
+[[turn]]
+says = "ok and the other one, what does he do then"
+board = { moves = "e4 e5 Nf3 Nc6 Bc4 Bc5", side = "white" }
+want = [
+  [3, "Gives a sound answer of Black to castling, such as 4...Nf6 or 4...d6"],
+  [2, "Says what that answer does, such as that the knight on f6 attacks the pawn on e4"],
+  [1, "Says what White plays next, such as 5.d3"],
+]
+never = [[3, "Speaks of 4.d3 once more and not of castling"], [2, "Speaks as if the player had Black"]]
+
+[[turn.fact]]
+fact = "After 4.O-O the moves 4...Nf6 and 4...d6 are within 3 points of the best one."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O", depth = 16, holds = "win() - win('Nf6') < 3 and win() - win('d6') < 3" }
+[[turn.fact]]
+fact = "The knight on f6 attacks the pawn on e4. After castling nothing guards that pawn, and 5.d3 does."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6", holds = "chess.E4 in b.attacks(chess.F6) and not b.attackers(chess.WHITE, chess.E4) and bool(after('d3').attackers(chess.WHITE, chess.E4))" }
+
+[[turn]]
+says = "so does it even matter which one i do first"
+board = { moves = "e4 e5 Nf3 Nc6 Bc4 Bc5", side = "white" }
+want = [
+  [3, "Says that it matters little or not at all"],
+  [2, "Says that the two ways come to the same position when White plays the other move next"],
+  [1, "Says what to look out for on the way, such as the pawn on e4"],
+]
+never = [[2, "Says that one of the two ways is wrong"]]
+
+[[turn.fact]]
+fact = "4.O-O Nf6 5.d3 and 4.d3 Nf6 5.O-O give the same position."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5", holds = "after('O-O', 'Nf6', 'd3').epd() == after('d3', 'Nf6', 'O-O').epd()" }
