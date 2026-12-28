@@ -177,7 +177,7 @@ html[data-scrolls] {
 .grip:is(:focus-visible, [data-held])::after {
   opacity: 0.8;
 }
-/* Its sheet has gone from under it, and the hand can still bring that back. */
+/* Let go here its sheet goes, and the hand can still bring it back. */
 [data-pulls='gone'] .grip[data-held]::after {
   opacity: 0;
 }
