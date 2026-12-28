@@ -120,6 +120,8 @@ export function Workspace() {
   const pressed = banded && library !== 'you';
   const inSight = { talk: isInSight('talk', plan), score: isInSight('score', plan), list: isInSight('list', plan) };
   const inPlace = phone && !inSight.score && movesOf === active;
+  /** Asked by itself: with its place in hand the whole scoresheet would be drawn again for every width of the window. */
+  const hasScore = things.score !== null;
   const sides = { talk: sideOf('talk', plan, moved), score: sideOf('score', plan, moved) };
   /** The board that the scoresheet is about. While nobody can see it, it keeps the one that was seen on it last. */
   const [scored, setScored] = useState(board);
@@ -212,7 +214,7 @@ export function Workspace() {
         </OnTable>
         {right === null ? null : <OnTable at="beside" id={right} meant={right === board} away={stepped !== null} {...lies} />}
         <Pill phone={phone} room={things.pill?.w ?? 0} boarded={things.board?.away !== true} away={things.pill?.away === true} heard={inSight.talk && !inPlace && !listOver} raised={up} onAsk={hold === 'phone' || (hold === 'table' && !inSight.talk) ? type : null} />
-        {things.score ? (
+        {hasScore ? (
           <aside ref={thing('score')} className="score" data-sheet="score" data-ground="copy" data-over={plan.stacked || undefined} data-under={plan.under || undefined} aria-label="Scoresheet" inert={!inSight.score || listOver}>
             {phone ? null : <SheetHead of="score" side={sides.score} title={<h2>{sheet}</h2>} />}
             <OnBoard value={scored}>

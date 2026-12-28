@@ -45,8 +45,9 @@ export function useKnown(board: Board): Known {
 export function useAfterSet(board: Board): string | null | undefined {
   const over = isThrough(board);
   const [training, path] = [useTraining(over), usePath(over)];
-  const thread = usePick(activeThread);
-  if (!over) return null;
-  if ([training, path].some(({ data, loading }) => loading && data === null)) return undefined;
-  return afterSet(board, { again: training.data?.again ?? null, path: path.data }, thread)?.label ?? null;
+  const known = { again: training.data?.again ?? null, path: path.data };
+  // Only what it says: the thread is another one with every word that the coach writes, and the bar would be drawn again with each.
+  const label = usePick((space) => (over ? (afterSet(board, known, activeThread(space))?.label ?? null) : null));
+  if (over && [training, path].some(({ data, loading }) => loading && data === null)) return undefined;
+  return label;
 }

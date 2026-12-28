@@ -1,6 +1,6 @@
 // The board, in plain DOM: every piece is one element that CSS moves, so a move is one style change and nothing else on
 // the page is touched. The rules of a hand on it are in hand.ts, the tracking of pieces is the shared one.
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 
 import type { Color } from '@/api/types';
 import { cellToSquare, isLightSquare, pointToSquare, squareToCell } from '@/features/board/geometry';
@@ -178,13 +178,15 @@ export function DeskBoard(props: DeskBoardProps) {
   const turn = fen ? turnOf(fen) : 'white';
   const early = fen !== null && !interactive && props.ahead && props.ahead !== turn ? props.ahead : null;
   const mover = interactive ? turn : early;
-  const own = fen && mover ? ownSquares(fen, mover) : NO_SQUARES;
+  // The position is read once: the board is drawn again for each size of it, and for each square that a piece is pulled over.
+  const own = useMemo(() => (fen && mover ? ownSquares(fen, mover) : NO_SQUARES), [fen, mover]);
+  const lone = useMemo(() => (fen && mover ? lonePiece(fen, mover) : null), [fen, mover]);
+  const check = useMemo(() => (fen ? checkSquare(fen) : null), [fen]);
   const inHand = picked && fen && own.has(picked.square) && (picked.fen === fen || (picked.ahead && isNext(picked.fen, fen))) ? picked.square : null;
   const targets = fen && inHand ? (reachOf(fen, early).get(inHand) ?? []) : [];
   const promoting = promotion?.fen === fen ? promotion : null;
   const waiting = early && lined?.fen === fen ? lined : null;
   const drawn = props.drawing && props.drawing.fen === fen ? props.drawing : NOT_DRAWN;
-  const check = fen ? checkSquare(fen) : null;
   const at = new Map(shown.pieces.map((piece) => [piece.square, piece.code]));
 
   const wrap = useRef<HTMLDivElement>(null);
@@ -558,7 +560,7 @@ export function DeskBoard(props: DeskBoardProps) {
   const { pieces: set } = useAppearance();
   useEffect(() => void loadSet(set).catch(() => undefined), [set]);
 
-  const stop = focus ?? inHand ?? (fen && mover ? lonePiece(fen, mover) : null) ?? cellToSquare(0, 7, orientation)!;
+  const stop = focus ?? inHand ?? lone ?? cellToSquare(0, 7, orientation)!;
   const shade = (square: string) => (isLightSquare(square) ? 'on-l' : 'on-d');
   const tile = (square: string, name: string, key = name) => <i key={`${key}${square}`} className={`sq ${name} ${shade(square)}`} style={{ transform: place(square) }} />;
 

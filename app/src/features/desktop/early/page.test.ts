@@ -63,6 +63,8 @@ function open({ kept = {}, path = '/', size = [1440, 900], hosted = false, playe
   const { window } = new JSDOM(hosted ? html.replace('<html ', '<html data-hosted="yes" ') : html, {
     url: `http://localhost${path}`,
     runScripts: 'dangerously',
+    // It has frames, as the page of every browser does.
+    pretendToBeVisual: true,
     beforeParse(page) {
       for (const [key, value] of Object.entries(kept)) page.localStorage.setItem(key, value);
       Object.assign(page, {

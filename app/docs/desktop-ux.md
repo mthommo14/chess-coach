@@ -60,6 +60,8 @@ Every thing registers itself with `ref={thing('talk')}` and is brought to its pl
 Nothing else gives a thing on the table a place: another part asks for a change of the plan.
 While a hand pulls, the same plan is worked out for each frame without React, which hears of it when the hand lets go.
 The board is only stretched until then, and is drawn for its new size at the end (`data-pulls` in `stage.css`).
+While the window itself is pulled, each step reads its size and nothing else, because every other question makes the browser lay the page out once more in between (`shell/viewport.ts`).
+What the glass and the keyboard keep is asked two frames after the last step, and at once where they keep something already, where the window is turned and where the page scrolls.
 
 ## The boards that hang at the edge
 

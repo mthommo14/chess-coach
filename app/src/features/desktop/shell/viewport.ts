@@ -1,7 +1,7 @@
 // The size of the window, and how much of it a phone's keyboard leaves.
 import { useSyncExternalStore } from 'react';
 
-import { tallOf, type Safe } from '../geometry';
+import { holdOf, tallOf, type Hold, type Safe } from '../geometry';
 
 interface Viewport {
   readonly width: number;
@@ -42,9 +42,44 @@ const listeners = new Set<() => void>();
 
 const numbers = ({ width, height, safe, above }: Viewport) => [width, height, above?.height, above?.top, safe.top, safe.right, safe.bottom, safe.left].join(' ');
 
+/**
+ * Whether the rest has to be asked at once with a new size: the glass or a keyboard keeps some of the window already, it is
+ * turned, which is how a phone comes to keep some, or the page scrolls or is about to.
+ */
+function isAsked({ width, height, safe, above }: Viewport, next: { readonly width: number; readonly height: number }): boolean {
+  const keeps = above !== null || safe.top + safe.right + safe.bottom + safe.left > 0;
+  const turned = width > height !== next.width > next.height;
+  return keeps || turned || tallOf(next) > next.height || document.documentElement.hasAttribute('data-scrolls');
+}
+
+/** The frame in which the rest is asked of a window whose size is known already. */
+let later = 0;
+
+/**
+ * To ask how much of the window is free makes the browser lay the page out for it at once, with everything where it was in the
+ * window before, only to do it again when all of it has its new place. So while a window is pulled its size is enough, and the
+ * rest is asked two frames after that, when the page is laid out anyway.
+ */
+function nextOf(was: Viewport): Viewport {
+  const { innerWidth: width, innerHeight: height } = window;
+  const same = width === was.width && height === was.height;
+  // The browser tells of one size twice, for the window and for what is seen of it.
+  if (same && later) return was;
+  if (same || isAsked(was, { width, height })) return measure();
+  cancelAnimationFrame(later);
+  later = requestAnimationFrame(() => {
+    later = requestAnimationFrame(() => {
+      later = 0;
+      update();
+    });
+  });
+  return { ...was, width, height };
+}
+
 function update() {
-  const next = measure();
-  if (numbers(viewportNow()) === numbers(next)) return;
+  const was = viewportNow();
+  const next = nextOf(was);
+  if (numbers(was) === numbers(next)) return;
   now = next;
   tellStyles(next);
   for (const listener of listeners) listener();
@@ -67,8 +102,13 @@ export function onViewport(listener: () => void) {
     window.removeEventListener('resize', update);
     window.visualViewport?.removeEventListener('resize', update);
     window.visualViewport?.removeEventListener('scroll', update);
+    if (later) cancelAnimationFrame(later);
+    later = 0;
   };
 }
 
 const NOWHERE: Viewport = { width: 1440, height: 900, safe: { top: 0, right: 0, bottom: 0, left: 0 }, above: null };
 export const useViewport = (): Viewport => useSyncExternalStore(onViewport, viewportNow, () => NOWHERE);
+/** For who asks no more than this, and is not drawn again for each width then. */
+export const useHold = (): Hold => useSyncExternalStore(onViewport, () => holdOf(viewportNow()), () => holdOf(NOWHERE));
+export const useNarrower = (than: number): boolean => useSyncExternalStore(onViewport, () => viewportNow().width < than, () => NOWHERE.width < than);
