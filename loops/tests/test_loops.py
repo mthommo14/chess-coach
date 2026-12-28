@@ -336,6 +336,48 @@ def test_pausing_stops_the_next_round(small):
         run.next_round(1, None)
 
 
+def test_the_loops_stop_when_round_after_round_ends_without_having_been_measured(small, monkeypatch):
+    monkeypatch.setattr(places, "private", lambda folder, since: ["the look for private words cannot run"])
+    for n in range(run.UNMEASURED):
+        a_round = run.next_round(1, "lines")
+        change(a_round, "slow.txt", f"one\n{n}\n")
+        run.judging(a_round["name"])
+        run.drop(a_round["name"], "Finished, and never judged", "The judge is broken", 0)
+    with pytest.raises(run.Stop, match="without having been measured"):
+        run.next_round(1, "lines")
+    assert places.PAUSE.exists() and "without having been measured" in run.status()
+
+    places.PAUSE.unlink()  # somebody has mended it, and the next rounds have as many tries again
+    monkeypatch.setattr(places, "private", lambda folder, since: [])
+    a_round = run.next_round(1, "lines")
+    change(a_round, "slow.txt", "one\n")
+    assert run._judge(a_round["name"])["yes"]
+
+
+def test_a_dropped_round_keeps_new_files_that_nobody_added(small):
+    a_round = run.next_round(1, "lines")
+    (places.Path(a_round["folder"]) / "new.txt").write_text("the work of an hour\n", encoding="utf-8")
+    run.drop(a_round["name"], "Began", "It stopped", 0)
+    assert "+the work of an hour" in (places.HOME / "dropped" / f"{a_round['name']}.patch").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("path", ["C:/Users/alex/x", "C:\\Users\\alex\\x", "/c/Users/alex/x", "/home/alex/x"])
+def test_no_folder_of_this_computer_is_written_down(path):
+    with pytest.raises(run.Stop, match="folder of this computer"):
+        run.fit("Fine", f"The patch is in {path}.")
+    run.fit("The patch is in .scratch_loops/work/x, and /api/players/home/ is an address.")
+
+
+def test_a_round_that_the_judge_could_not_measure_says_nothing_against_its_loop():
+    loop, now = Loop("x", "", ()), 1e9
+    lost = [row(n, False, now) for n in range(5)]
+    assert "brought nothing" in run._rests(loop, lost, now)
+    assert not run._rests(loop, [r | {"kind": run.UNJUDGED} for r in lost], now)
+    [(tired, _)] = run.turns([loop], {"x": lost[:3]}, set(), now)
+    [(fresh, _)] = run.turns([loop], {"x": [r | {"kind": run.UNJUDGED} for r in lost[:3]]}, set(), now)
+    assert fresh > tired
+
+
 def test_a_test_that_goes_away_is_seen(small):
     a_round = run.next_round(1, None)
     folder = places.Path(a_round["folder"])
