@@ -19,7 +19,7 @@ import { engine, STEP_DEPTH, useEngine } from '../engine/engine';
 import { stepOf } from '../engine/steps';
 import { resumeJobs } from '../jobs';
 import { openingLine } from '../lessonModel';
-import { invalidate, readFailed, reload } from '../resource';
+import { invalidate, outgrow, readFailed, reload } from '../resource';
 import { todayTried } from './today';
 import { goingOf, goOnOne } from '../store/going';
 import { pauseShow, scoreStep } from '../store/layers';
@@ -211,6 +211,11 @@ function useBeginning(board: Board) {
 const PUZZLE_MS = { intro: 500, replying: 400, revealing: 800, refuted: 1100 } as const;
 const PUZZLE_DOES = { intro: 'lead_in_played', replying: 'auto_move_played', revealing: 'auto_move_played', refuted: 'taken_back' } as const;
 
+/** Reads again what the results of puzzles change. */
+function readCounted() {
+  for (const kind of ['sets', 'path', 'brilliant', 'starts', 'progress']) invalidate(kind);
+}
+
 function usePuzzle(board: Board) {
   const { id } = board;
   const session = sessionOf(board);
@@ -244,9 +249,9 @@ function usePuzzle(board: Board) {
   useEffect(() => {
     if (!attempt) return;
     todayTried(attempt);
-    void submitAttempt(attempt).then(() => {
-      for (const kind of ['sets', 'path', 'brilliant', 'starts', 'progress']) invalidate(kind);
-    });
+    void submitAttempt(attempt).finally(readCounted);
+    // What comes next hangs on it.
+    for (const kind of ['sets:training', 'path']) outgrow(kind);
     change(attemptSaved, id);
   }, [attempt, id]);
 }
@@ -319,7 +324,7 @@ function useWords() {
 function useComingBack() {
   useEffect(() => {
     const read = () => {
-      void flushAttempts();
+      void flushAttempts().then((went) => went && readCounted());
       resumeJobs();
       readAll();
       // The threads of the other devices first: a conversation whose thread is here is no row of its own.

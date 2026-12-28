@@ -270,7 +270,7 @@ def _puzzles(one: dict, level: str, record: Record, step: str, more: bool = Fals
     Only half of a set is on the theme, and neither the button nor the set names it, because finding out what to look
     for is the work. The set then goes by the name of the `step`. `more` says that it is not the first one there. A set
     is all on its theme for who is new to chess or for easier puzzles, where the idea itself is what they learn, and in
-    an ending, which is there to be seen. With `unsaid` in the table easier ones do not name it either."""
+    an ending, which is there to be seen."""
     theme, low, high = one["theme"], *training.LEVELS[one["level"]]
     own = one["level"] == level and theme is not None
     mixed = own and level != "new" and not theme.endswith("Endgame")
@@ -284,9 +284,9 @@ def _puzzles(one: dict, level: str, record: Record, step: str, more: bool = Fals
              "go_on": True}  # fmt: skip
     named = f": {training.theme_name(theme)}" if theme else " without a theme"
     kind_of = {"label": f"{one['count']} {easier}puzzles{named}", "start": start}
-    if mixed or one.get("unsaid"):
-        kind_of = {"label": f"{one['count']} {'more ' if more else ''}{'mixed ' if mixed else ''}puzzles",
-                   "start": start | {"title": step} | ({"mixed": True} if mixed else {})}  # fmt: skip
+    if mixed:
+        kind_of = {"label": f"{one['count']} {'more ' if more else ''}mixed puzzles",
+                   "start": start | {"title": step, "mixed": True}}  # fmt: skip
     count, which = (one["count"] // 2, " on this idea") if mixed else (one["count"], "")  # so many of a set count
     return _from_tries(tries, one.get("right", OF), count, record, kind_of, which)
 

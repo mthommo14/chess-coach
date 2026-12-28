@@ -89,6 +89,12 @@ export function useDraft(): string {
 
 // ---------- the pages ----------
 
+/** What the results of puzzles decide. Those go first, also one that came a moment ago. */
+async function afterResults<T>(load: () => Promise<T>): Promise<T> {
+  await settleAttempts();
+  return load();
+}
+
 /** What the pages read, by the name it is kept under. */
 const LISTS = {
   sets: () => api.puzzleSets(),
@@ -99,8 +105,8 @@ const LISTS = {
   brilliant: () => api.brilliant(),
   encyclopedia: () => api.encyclopedia(),
   progress: () => api.progress(),
-  'sets:training': () => api.trainingOptions(),
-  path: () => api.path(),
+  'sets:training': () => afterResults(api.trainingOptions),
+  path: () => afterResults(api.path),
   player: (): Promise<PlayerDetails> => api.player(),
   kept: (): Promise<Kept> => api.kept(),
 };

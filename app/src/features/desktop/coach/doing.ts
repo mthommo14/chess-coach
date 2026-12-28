@@ -12,7 +12,7 @@ import { messageOf, tell } from '../drive/walks';
 import { engine } from '../engine/engine';
 import { startJob } from '../jobs';
 import { teachPress } from '../library/teach';
-import { invalidate, peek } from '../resource';
+import { invalidate, stateOf } from '../resource';
 import { boardForCoach } from '../store/forCoach';
 import { shownFen } from '../store/line';
 import type { Board, Thread } from '../store/model';
@@ -21,7 +21,7 @@ import { setBoard } from '../store/subjects';
 import { putBoard, touch } from '../store/threads';
 import { newId, workspace } from '../store/workspace';
 import { showToast } from '../toast';
-import { afterSet, type Act, type Offer, type Sacrifice } from './offers';
+import { afterSet, nextKnown, type Act, type Offer, type Sacrifice } from './offers';
 
 /** Presses that wait for the server, by their thread: a second one waits for the first. */
 const busy = new Set<string>();
@@ -141,8 +141,8 @@ export function press(offer: Offer, at: Element) {
   else choose(offer);
 }
 
-/** The light button after a set, by what is known now. */
+/** The light button after a set, by what is known now. Nothing while that is not known. */
 export function goOnAfterSet() {
-  const next = afterSet(workspace.onShow(), { again: peek<TrainingOptions>('sets:training')?.again ?? null, path: peek<Path>('path') }, workspace.active());
+  const next = afterSet(workspace.onShow(), nextKnown(stateOf<TrainingOptions>('sets:training'), stateOf<Path>('path')), workspace.active());
   if (next) press(next, document.body);
 }

@@ -6,7 +6,7 @@ import { useJobs } from '../jobs';
 import type { Board } from '../store/model';
 import { usePick } from '../store/pick';
 import { activeThread } from '../store/threads';
-import { afterSet, isThrough } from './offers';
+import { afterSet, isThrough, nextKnown } from './offers';
 import type { Known } from './told';
 
 const NONE: Known['ideas'] = [];
@@ -18,7 +18,7 @@ export function useWaits(board: Board): boolean {
 }
 
 export function useKnown(board: Board): Known {
-  const training = useTraining().data;
+  const training = useTraining();
   const { subject } = board;
   const miss = useMiss(board);
   const game = subject.kind === 'game' ? subject.id : null;
@@ -34,19 +34,18 @@ export function useKnown(board: Board): Known {
     level: usePlayer().data?.level.name ?? null,
     job: useJobs().find((job) => game !== null && job.game_id === game) ?? null,
     analyses: useCanFetch(),
-    ideas: training?.patterns ?? NONE,
-    again: training?.again ?? null,
-    path: usePath().data,
+    ideas: training.data?.patterns ?? NONE,
+    ...nextKnown(training, usePath()),
     lost: useLoss(board),
   };
 }
 
-/** What the light button says once a set is over. Undefined while the server has not said what is due and what is next. */
+/** What the light button says once a set is over. Undefined while that is not known. */
 export function useAfterSet(board: Board): string | null | undefined {
   const over = isThrough(board);
-  const [training, path] = [useTraining(over), usePath(over)];
+  const known = nextKnown(useTraining(over), usePath(over));
   const thread = usePick(activeThread);
   if (!over) return null;
-  if ([training, path].some(({ data, loading }) => loading && data === null)) return undefined;
-  return afterSet(board, { again: training.data?.again ?? null, path: path.data }, thread)?.label ?? null;
+  const next = afterSet(board, known, thread);
+  return next && next.label;
 }

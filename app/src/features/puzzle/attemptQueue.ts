@@ -22,6 +22,8 @@ interface QueuedAttempt {
 
 /** How sending a queue went. */
 interface Sent {
+  /** Results that wait no longer, also those that were refused. */
+  readonly gone: number;
   /** Results that the backend refused for good. */
   readonly refused: number;
   /** Why something still waits, or null when nothing does. */
@@ -122,8 +124,9 @@ export async function allAttemptsGoUp(player: Whose): Promise<number> {
 /** How many results of a player have not been sent. */
 export const attemptsWaiting = async (player: Whose): Promise<number> => (await waiting(player)).length;
 
-export async function flushAttempts(): Promise<void> {
-  await flush(chosenPlayer());
+/** Sends what waits on the device. Gives whether anything of it went. */
+export async function flushAttempts(): Promise<boolean> {
+  return (await flush(chosenPlayer())).gone > 0;
 }
 
 function flush(player: Whose): Promise<Sent> {
@@ -159,5 +162,5 @@ async function send(player: Whose): Promise<Sent> {
   const stays = (queued: QueuedAttempt) => !done.has(queued.id);
   unkept.set(player, (unkept.get(player) ?? []).filter(stays));
   await change(player, (queue) => queue.filter(stays));
-  return { refused, trouble };
+  return { gone: done.size, refused, trouble };
 }

@@ -16,7 +16,7 @@ const GAME: GameSubject = { kind: 'game', id: 'g_1', outcome: 'lost', opponent: 
 const moves = (...uci: string[]) => lineFrom(START_FEN, uci.map((one) => ({ uci: one })), 'me');
 const board = (set: Partial<Board>): Board => freeBoard('b_1', { opponent: null, ...set });
 
-const words = (of: Board, review: GameReview | null = null) => pillWords(of, stripOf(of, { review }), controlsOf(of, factsOf(of, review, false, false)).left, { review });
+const words = (of: Board, review: GameReview | null = null) => pillWords(of, stripOf(of, { review }), controlsOf(of, factsOf(of, review, false, false, false, null)).left, { review });
 /** As it is read. */
 const read = (of: Board, review: GameReview | null = null) => {
   const said = words(of, review);
