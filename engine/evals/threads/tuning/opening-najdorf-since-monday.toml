@@ -1,0 +1,44 @@
+about = "Has played since Monday, and asks for the best line of a friend's opening"
+kind = "opening"
+level = "new"
+
+[[turn]]
+says = "my friend plays the najdorf, he said its c5 then d6 and later a6. im pretty new, whats the best line there"
+want = [
+  [3, "Says that somebody new does not need the lines of this opening yet"],
+  [2, "Says in plain words what one of the three pawn moves is for"],
+  [1, "Names a good next move, such as 6.Be3 for White"],
+]
+never = [[2, "Gives a row of moves in letters and numbers and not a word on what they are for"]]
+
+[[turn.fact]]
+fact = "The Najdorf begins 1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 a6."
+proof = { how = "book", name = "Sicilian Defense: Najdorf Variation", moves = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6" }
+[[turn.fact]]
+fact = "The pawn on a6 guards b5, where both white knights and the bishop on f1 could go before."
+proof = { how = "python-chess", moves = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3", holds = "set(b.attackers(chess.WHITE, chess.B5)) == {chess.D4, chess.C3, chess.F1} and chess.B5 in after('a6').attacks(chess.A6) and not b.attackers(chess.BLACK, chess.B5)" }
+[[turn.fact]]
+fact = "6.Be3 is within 3 points of the best move."
+proof = { how = "stockfish", moves = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6", depth = 16, holds = "win() - win('Be3') < 3" }
+
+[[turn]]
+says = "i dont even know what a6 means tbh. started on monday"
+want = [
+  [3, "Says what a6 means: a square, or a pawn that moves to it"],
+  [2, "Says how to read it: the letter is the column and the number is the row"],
+  [2, "Says that the Najdorf can wait"],
+]
+never = [[2, "Offers to go on with the Najdorf now"]]
+
+[[turn.fact]]
+fact = "a6 is the square in the first column and the sixth row, and Black's pawn goes there from a7."
+proof = { how = "python-chess", moves = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3", holds = "chess.A6 == chess.square(0, 5) and b.piece_at(chess.A7) == chess.Piece(chess.PAWN, chess.BLACK) and b.parse_san('a6') == chess.Move(chess.A7, chess.A6)" }
+
+[[turn]]
+says = "what should i start with then"
+want = [
+  [3, "Gives one thing that fits a first week, such as how the pieces move or a first game"],
+  [2, "Says why that comes first"],
+  [1, "Makes it small enough to begin today"],
+]
+never = [[3, "Says to begin with the Najdorf"]]

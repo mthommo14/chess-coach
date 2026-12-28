@@ -1,0 +1,54 @@
+about = "Sees no threat in a small pawn move of the opponent, and wants to know what it was for then"
+kind = "opening"
+level = "beginner"
+
+[[turn]]
+says = "whats he threatening"
+board = { moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 h6", side = "white" }
+want = [
+  [3, "Says that Black threatens nothing here"],
+  [1, "Says what kind of move 5...h6 is: a quiet one, or one that keeps a white piece off g5"],
+  [1, "Gives a sound move for White"],
+]
+never = [[3, "Names a threat that is not there"]]
+
+[[turn.fact]]
+fact = "If White passed and Black could move again, Black would still have no more than 55%."
+proof = { how = "stockfish", fen = "r1bqk2r/pppp1pp1/2n2n1p/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQ1RK1 b kq - 1 6", depth = 16, holds = "win() < 55" }
+
+[[turn]]
+says = "then what did he play it for"
+board = { moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 h6", side = "white" }
+want = [
+  [3, "Says that 5...h6 keeps a white piece off g5, the bishop or the knight"],
+  [2, "Says what that piece would do on g5: the bishop would pin the knight on f6, or the knight would attack f7"],
+  [1, "Says that the move is fine, or that it costs Black a little time"],
+]
+never = [[3, "Says that the pawn on h6 attacks something of White's"]]
+
+[[turn.fact]]
+fact = "After 5...h6 a white bishop or knight that goes to g5 is lost for a pawn: 6.Bg5 and 6.Ng5 both leave White under 25%."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 h6", depth = 16, holds = "win('Bg5') < 25 and win('Ng5') < 25 and after('Bg5', 'hxg5').is_valid() and after('Ng5', 'hxg5').is_valid()" }
+[[turn.fact]]
+fact = "Without it, after 5...d6, both moves are playable: 6.Bg5 is within 6 points of the best move and 6.Ng5 within 8."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 d6", depth = 16, holds = "win() - win('Bg5') < 6 and win() - win('Ng5') < 8" }
+[[turn.fact]]
+fact = "On g5 the bishop attacks the knight on f6, with the queen on d8 behind it, and the knight attacks f7."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 d6", holds = "chess.F6 in after('Bg5').attacks(chess.G5) and list(chess.SquareSet(chess.between(chess.G5, chess.D8)) & b.occupied) == [chess.F6] and chess.F7 in after('Ng5').attacks(chess.G5)" }
+
+[[turn]]
+says = "should i do the same thing then, h3"
+board = { moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 h6", side = "white" }
+want = [
+  [3, "Says that 6.h3 can be played and does no harm"],
+  [2, "Says what it would do: keep the bishop or the knight off g4"],
+  [2, "Says that another move does more, such as 6.c3, 6.Re1 or 6.Nc3"],
+]
+never = [[3, "Says that 6.h3 is a mistake"]]
+
+[[turn.fact]]
+fact = "6.h3 is within 5 points of the best move, and 6.c3, 6.Re1 and 6.Nc3 are within 3."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 h6", depth = 16, holds = "win() - win('h3') < 5 and all(win() - win(m) < 3 for m in ('c3', 'Re1', 'Nc3'))" }
+[[turn.fact]]
+fact = "The pawn on h3 guards g4. From there the bishop would attack the knight on f3, with the queen on d1 behind it."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 h6", holds = "chess.G4 in after('h3').attacks(chess.H3) and chess.F3 in after('c3', 'd6', 'a4', 'Bg4').attacks(chess.G4) and list(chess.SquareSet(chess.between(chess.G4, chess.D1)) & b.occupied) == [chess.F3]" }
