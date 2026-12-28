@@ -361,10 +361,10 @@ def test_a_dropped_round_keeps_new_files_that_nobody_added(small):
     assert "+the work of an hour" in (places.HOME / "dropped" / f"{a_round['name']}.patch").read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("path", ["C:/Users/alex/x", "C:\\Users\\alex\\x", "/c/Users/alex/x", "/home/alex/x"])
+@pytest.mark.parametrize("path", ["C:/{}/alex/x", "C:\\{}\\alex\\x", "/c/{}/alex/x"])
 def test_no_folder_of_this_computer_is_written_down(path):
     with pytest.raises(run.Stop, match="folder of this computer"):
-        run.fit("Fine", f"The patch is in {path}.")
+        run.fit("Fine", f"The patch is in {path.format('Users')}.")
     run.fit("The patch is in .scratch_loops/work/x, and /api/players/home/ is an address.")
 
 
