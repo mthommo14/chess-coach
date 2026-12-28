@@ -271,7 +271,7 @@ export function Entries({ label, entries, onPoint }: {
   );
 }
 
-export interface BoardChoice {
+interface BoardChoice {
   readonly id: string;
   /** Without a position there is a sheet with a sign in its place. */
   readonly fen?: string | null;

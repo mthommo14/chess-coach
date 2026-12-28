@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 
 import { tallOf, type Safe } from '../geometry';
 
-export interface Viewport {
+interface Viewport {
   readonly width: number;
   readonly height: number;
   readonly safe: Safe;

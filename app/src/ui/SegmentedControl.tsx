@@ -7,7 +7,7 @@ import { space } from '@/theme/typography';
 
 import { AppText } from './AppText';
 
-export interface SegmentOption<Value extends string> {
+interface SegmentOption<Value extends string> {
   readonly value: Value;
   readonly label: string;
   /** A dot after the label: something happened there while it was not selected. */

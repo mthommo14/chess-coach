@@ -12,7 +12,7 @@ export interface Telling {
   readonly numbers: boolean;
 }
 
-export interface TellingGood extends Telling {
+interface TellingGood extends Telling {
   /** The player has left it at that move. */
   readonly over: boolean;
   /** It is not the first move of the answer. */

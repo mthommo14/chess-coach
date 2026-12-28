@@ -32,7 +32,7 @@ export const gamesHere = (threads: readonly Thread[]): readonly GameHere[] =>
 const SAID: Readonly<Record<GameOutcome, string>> = { won: 'You beat', lost: 'You lost to', drew: 'You drew with' };
 
 /** "Stockfish, step 3" reads as a name in a list, and not in a sentence. */
-export const inWords = (opponent: string): string => opponent.replace(', step', ' at step');
+const inWords = (opponent: string): string => opponent.replace(', step', ' at step');
 /** What is so about one of them: "You lost to Stockfish at step 3". */
 export const saidHere = ({ outcome, opponent }: Pick<GameHere, 'outcome' | 'opponent'>): string => `${SAID[outcome]} ${inWords(opponent)}`;
 

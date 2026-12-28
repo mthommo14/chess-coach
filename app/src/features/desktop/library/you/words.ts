@@ -10,7 +10,7 @@ import { LEVEL_NAME, LEVELS } from '../../shell/first/levels';
 import { SITE_NAME, speedName } from '../../shell/first/link';
 import { doingWords } from '../../shell/first/told';
 
-export interface LevelChoice {
+interface LevelChoice {
   readonly id: string;
   /** What is kept when it is picked. Null goes by the rating again. */
   readonly level: LevelName | null;

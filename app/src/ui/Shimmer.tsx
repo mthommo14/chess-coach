@@ -24,7 +24,7 @@ const PAUSE_MS = 1450;
 const SLICE_OPACITY = [0.04, 0.12, 0.3, 0.55, 0.8, 1, 0.8, 0.55, 0.3, 0.12, 0.04, 0];
 const SLICE_WIDTH = BAND_WIDTH / SLICE_OPACITY.length;
 
-export interface ShimmerTextProps {
+interface ShimmerTextProps {
   readonly label: string;
   readonly color: string;
   readonly highlightColor: string;

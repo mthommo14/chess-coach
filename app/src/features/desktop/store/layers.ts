@@ -75,7 +75,7 @@ const HOLD_MS = 2000;
 /** A move that attacks two things at once is what the player is meant to see. */
 const LONG_HOLD_MS = 3000;
 
-export type ShowPlan = Pick<Show, 'kind' | 'title' | 'start'> &
+type ShowPlan = Pick<Show, 'kind' | 'title' | 'start'> &
   Partial<Pick<Show, 'ask' | 'startCp' | 'opening' | 'arrows' | 'highlights' | 'event' | 'until'>> & {
     readonly steps: readonly Omit<ShowStep, 'fen'>[];
   };

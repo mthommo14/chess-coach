@@ -6,7 +6,7 @@ import { space } from '@/theme/typography';
 
 import { AppText } from './AppText';
 
-export interface EmptyStateProps {
+interface EmptyStateProps {
   readonly title: string;
   readonly detail: string;
   readonly action?: ReactNode;

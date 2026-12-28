@@ -71,7 +71,7 @@ export function averageOf(games: readonly Pick<ProgressGame, 'accuracy'>[], each
 
 // ---------- the days under it ----------
 
-export interface Tick {
+interface Tick {
   readonly left: number;
   readonly label: string;
 }

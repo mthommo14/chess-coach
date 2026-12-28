@@ -8,7 +8,7 @@ import { useAppearance, type PieceSet } from './appearance';
 import { PieceInPicture } from './board/pieces';
 import { stamp } from './board/stamps';
 
-export interface Placed {
+interface Placed {
   readonly code: PieceCode;
   /** Columns from the left and rows from the top, as White sees the board. */
   readonly file: number;

@@ -12,7 +12,7 @@ import { workingLabel, type WorkingStatus } from './workingStatus';
 
 // T3's floating working control: a 44px capsule centred above the composer, with a round
 // scroll-to-end button beside it when the reader has scrolled up.
-export const CONTROL_HEIGHT = 44;
+const CONTROL_HEIGHT = 44;
 const CONTROL_GAP = 10;
 const COMPOSER_CAPSULE_INSET = 6;
 export const CONTROL_OVERLAY_OFFSET = CONTROL_HEIGHT + CONTROL_GAP - COMPOSER_CAPSULE_INSET;

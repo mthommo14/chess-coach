@@ -5,7 +5,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
 
-export interface IconButtonProps {
+interface IconButtonProps {
   readonly icon: IconName;
   readonly accessibilityLabel: string;
   readonly onPress: () => void;

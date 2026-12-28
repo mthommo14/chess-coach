@@ -15,7 +15,7 @@ import { drillOf, isMyAiGame, isMyAiMove, isUnsolved, missOf } from './subjects'
 import { phaseOf, walkQuestion } from './walk';
 
 /** Who can move the pieces: the player, the player because something asks them to, or the coach. */
-export type Controller = 'you' | 'both' | 'coach';
+type Controller = 'you' | 'both' | 'coach';
 
 export function controllerOf(board: Board): Controller {
   const { trial } = board;

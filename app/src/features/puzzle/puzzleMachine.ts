@@ -17,7 +17,7 @@ import { fields, text } from '@/lib/check';
 
 import { goodName, worthOf, type Chances } from './worth';
 
-export type PuzzlePhase =
+type PuzzlePhase =
   | 'intro' // showing fen_before_lead_in, about to play the lead-in
   | 'solving' // the solver to move
   | 'replying' // a correct move was played; the opponent's reply is pending
@@ -363,7 +363,7 @@ export function readAttempt(value: unknown): AttemptRequest | null {
 }
 
 /** The solver's own move that ended a puzzle, where that was not the answer: after how many moves of it, and what it did. */
-export interface Own {
+interface Own {
   readonly ply: number;
   readonly uci: string;
   readonly chances?: Chances;

@@ -12,7 +12,7 @@ import { pairOf } from './threads';
  * Where a lesson is: its step has yet to arrive, the coach is showing it, it waits because the player stopped it,
  * it asks for a move, the move is being looked at, the move was found, it waits for the player to go on, or it is over.
  */
-export type WalkPhase = 'loading' | 'showing' | 'paused' | 'asking' | 'looking' | 'answered' | 'waiting' | 'done';
+type WalkPhase = 'loading' | 'showing' | 'paused' | 'asking' | 'looking' | 'answered' | 'waiting' | 'done';
 
 const subjectOf = (board: Board): WalkSubject | null => (board.subject.kind === 'walk' ? board.subject : null);
 

@@ -13,7 +13,7 @@ interface How {
   readonly waited?: boolean;
 }
 
-export interface Tries<T> {
+interface Tries<T> {
   /** Says whether it was begun: nothing is while another try goes on. */
   readonly go: (what: string, work: () => Promise<T>, how?: How) => boolean;
   /** The last thing once more, and whether it was begun. */

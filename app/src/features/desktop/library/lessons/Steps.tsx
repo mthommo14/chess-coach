@@ -22,7 +22,7 @@ import { beginWords, nextOf, stepNow, stepWords, todoKind } from './shelf';
 export const placeOf = (id: string) => `step:${id}`;
 
 /** The step's own position, or the first board of the first note that goes with it. */
-export function sightOfStep({ id, title, board, notes }: PathStep): Sight | null {
+function sightOfStep({ id, title, board, notes }: PathStep): Sight | null {
   if (board) return pictureSight(placeOf(id), title, board);
   return notes[0] ? noteSight(notes[0].id, placeOf(id)) : null;
 }

@@ -85,7 +85,7 @@ export interface TurnError {
   readonly retryOf: string | null;
 }
 
-export interface TurnState {
+interface TurnState {
   readonly status: 'idle' | 'running' | 'stopping';
   readonly startedAt: string | null;
   readonly assistantId: string | null;

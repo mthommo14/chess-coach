@@ -3,14 +3,14 @@
 import type { KeyAct } from './keymap';
 import { MENU_PLACES, PLACE_KEYS } from './places';
 
-export interface KeyRow {
+interface KeyRow {
   /** Any of them, each as it is written on the keyboard. "Alt N" is two that are pressed together. */
   readonly keys: readonly string[];
   readonly does: string;
   /** What keymap.ts calls it. None for a key that a part of the page hears itself. */
   readonly acts: readonly KeyAct[];
 }
-export interface KeyGroup {
+interface KeyGroup {
   readonly title: string;
   readonly rows: readonly KeyRow[];
 }

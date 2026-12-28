@@ -13,7 +13,7 @@ const GOES = 400;
 const n = (value: number) => String(Math.round(value * 1000) / 1000);
 
 /** Through the points without a corner at any of them, also where a fast hand has left them far apart. */
-export function lineThrough(points: readonly Point[]): string {
+function lineThrough(points: readonly Point[]): string {
   const [first, ...rest] = points;
   if (!first) return '';
   const curves = rest.map((point, index) => {
@@ -96,4 +96,3 @@ export function makeInkHand() {
     drop,
   };
 }
-export type InkHand = ReturnType<typeof makeInkHand>;

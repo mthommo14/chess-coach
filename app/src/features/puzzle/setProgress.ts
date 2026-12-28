@@ -15,7 +15,7 @@ export interface LocalResult extends Ended {
 }
 
 /** What has already happened in a puzzle that was left before it was finished. */
-export interface StartedPuzzle extends Counted {
+interface StartedPuzzle extends Counted {
   readonly id: string;
 }
 
@@ -160,7 +160,7 @@ export function setProgressText(status: SetStatus): string {
   return `${status.done} of ${status.total} done, ${status.firstTry} first try`;
 }
 
-export interface SetSummaryCounts {
+interface SetSummaryCounts {
   readonly total: number;
   readonly firstTry: number;
   readonly solvedWithHelp: number;

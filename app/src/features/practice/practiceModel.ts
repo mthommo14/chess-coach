@@ -140,7 +140,7 @@ export function findSolved(state: PracticeState): boolean {
 // ---------- what the board is about ----------
 
 /** "Move 14, White to play"; null for the start of a game, which is about nothing. */
-export function placeName(fen: string): string | null {
+function placeName(fen: string): string | null {
   if (samePlace(fen, START_FEN)) return null;
   const [, turn, , , , number] = fen.split(' ');
   return `Move ${number ?? 1}, ${turn === 'b' ? 'Black' : 'White'} to play`;
