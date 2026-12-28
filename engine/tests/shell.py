@@ -3,7 +3,6 @@
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -11,8 +10,9 @@ import pytest
 from chess_coach import config
 
 SCRIPTS = config.ENGINE_ROOT.parent / "scripts"
-# What a script reads as a setting: none of this computer's may reach a run in a test.
-_SETTINGS = ("CHESS_COACH_", "SUPABASE_", "OPENROUTER_", "RESEND_", "ALLOWED_EMAIL", "VERCEL_", "EXPO_")
+# What a script reads as a setting: none of this computer's may reach a run in a test. Nor where Python looks first:
+# with the real package there, the worker's script started that one in place of the stand-in, again and again.
+_SETTINGS = ("CHESS_COACH_", "SUPABASE_", "OPENROUTER_", "RESEND_", "ALLOWED_EMAIL", "VERCEL_", "EXPO_", "PYTHONPATH")
 
 
 def bash() -> str:
@@ -35,15 +35,11 @@ def stand_in(folder: Path, name: str, does: str) -> None:
     file.chmod(0o755)
 
 
-def stand_in_for_uv(folder: Path) -> None:
-    """`uv run --frozen python` with this checkout's packages and code. The real one could install others into the
-    environment that these tests run from, and that may be shared with a checkout that is in use."""
-    stand_in(folder, "uv", f'shift 3\nexec "{Path(sys.executable).as_posix()}" "$@"')
-
-
 def environment(**more: str) -> dict[str, str]:
-    """This computer's environment without its settings, and with these."""
-    return {name: value for name, value in os.environ.items() if not name.upper().startswith(_SETTINGS)} | more
+    """This computer's environment without its settings, and with these. `uv` installs nothing: several checkouts can
+    share one folder of packages, and it would make the chess_coach of this one the installed one for all of them."""
+    kept = {name: value for name, value in os.environ.items() if not name.upper().startswith(_SETTINGS)}
+    return kept | {"UV_NO_SYNC": "1"} | more
 
 
 def run(script: Path, *options: str, first: Path, **settings: str) -> subprocess.CompletedProcess:

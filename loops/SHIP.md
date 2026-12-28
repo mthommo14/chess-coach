@@ -4,6 +4,7 @@ What the loops kept is on the branch `loops`.
 This round brings it into `main` through the gate and a pull request, and stops there: the live site changes only when the owner says so.
 
 Your checkout is on a branch of its own that starts at `loops`.
+Its packages are shared with the program that serves the live site: `uv run` only with `--no-sync`, never `uv sync` or `npm ci`.
 
 1. **See what is in it.** `git log --first-parent --oneline origin/main..HEAD` and the new lines of `loops/ledger/`. Read the whole diff once: do the changes fit together?
 2. **Test the whole.** Every test of `engine/` and `app/`, types, lint and the web build, through `loops/heavy.py`; the bugs that were mended, when there are any: `python -m loops.walking.ground loops.walking.proving <checkout> mended`. Each round was tested alone, and two that are fine alone can break each other.
