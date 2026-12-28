@@ -43,8 +43,8 @@ export interface ControlRow {
 export interface Facts {
   /** Where a lesson on the board is (`phaseOf`); null for any other board. */
   readonly phase: 'loading' | 'showing' | 'paused' | 'asking' | 'looking' | 'answered' | 'waiting' | 'done' | null;
-  /** What the coach offers first after a lesson that is over (`followsOf`). */
-  readonly follows: string | null;
+  /** What the coach offers first after a lesson that is over (`followsOf`), or what comes after a set (`afterSet`). Undefined while that is not known. */
+  readonly follows: string | null | undefined;
   /** "Back to the game", when something is laid over it. */
   readonly back: string | null;
   /** Which steps there are from here. A lesson goes on past the moves on the board, and then `start` and `end` say where those moves end. */
@@ -100,6 +100,9 @@ const NEXT: Control = { act: 'next', look: 'ink', label: 'Next puzzle', hotkey: 
 const KEEP: Control = { act: 'keep', look: 'ink', label: 'Keep playing', hotkey: 'Enter' };
 const BETTER: Control = { act: 'better', look: 'quiet', label: 'Find the better one', short: 'Find it', icon: 'undo-2' };
 
+/** From a set that is over to what comes after it. A narrow bar says "Next step" and leaves out which. */
+const onward = ({ follows }: Facts): readonly Control[] => (follows ? [{ act: 'follow', look: 'ink', label: follows, short: follows.split(':')[0]!, hotkey: 'Enter' }] : []);
+
 /** What comes after the puzzle of a set that is on the board. Null for one by itself. */
 function nextIn({ session }: PuzzlesSubject): Control | null {
   if (!session) return null;
@@ -130,7 +133,7 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       if (phase === 'asking' || looking) return { left: [off(HINT, looking), off(SHOW, looking)], right: [] };
       if (phase === 'showing') return { left: steps(facts, PAUSE), right: [{ act: 'take', look: 'quiet', label: 'Let me play', icon: 'hand' }] };
       // There is nothing to go on with in it any more, only something after it.
-      if (phase === 'done') return { left: steps(facts, null), right: facts.follows === null ? [] : [{ act: 'follow', look: 'ink', label: facts.follows, hotkey: 'Enter' }] };
+      if (phase === 'done') return { left: steps(facts, null), right: facts.follows ? [{ act: 'follow', look: 'ink', label: facts.follows, hotkey: 'Enter' }] : [] };
       return { left: steps(facts, off(GO_ON, phase === 'loading')), right: [] };
     }
 
@@ -148,7 +151,9 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       if (!session) return { left: [], right: [] };
       // The set has been played through.
       if (!phase && session.set.endless) return { left: [NEXT], right: [] };
-      if (!phase) return { left: [{ act: 'again', look: 'ink', label: 'Once more', hotkey: 'Enter' }], right: [] };
+      // The same puzzles again are not the thing to do next, unless there is no other.
+      if (!phase && facts.follows === null) return { left: [{ act: 'again', look: 'ink', label: 'Once more', hotkey: 'Enter' }], right: [] };
+      if (!phase) return { left: [], right: [{ act: 'again', look: 'bare', label: 'Once more', icon: 'rotate-ccw' }, ...onward(facts)] };
       const next = nextIn(subject);
       // How it came about can be looked at, which is no try and gives nothing away.
       if (isBeforeQuestion(board)) return { left: steps(facts, null), right: [TO_PUZZLE] };
@@ -158,7 +163,7 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       if (phase === 'choosing') return { left: [{ ...stepBack(facts), far: true }, BETTER, isOver(fenAt(line)) ? { ...KEEP, label: 'Leave it at that' } : KEEP], right: [] };
       if (phase === 'solved' || phase === 'good' || phase === 'failed' || phase === 'skipped') {
         const goes = line.cursor < line.moves.length ? steps(facts, null) : [stepBack(facts)];
-        if (!next) return { left: [...goes, { act: 'again', look: 'quiet', label: 'Try it again', icon: 'rotate-ccw' }], right: [] };
+        if (!next) return { left: [...goes, { act: 'again', look: 'quiet', label: 'Try it again', icon: 'rotate-ccw' }], right: onward(facts) };
         return { left: [...goes, next], right: [{ act: 'again', look: 'bare', label: 'Try it again', icon: 'rotate-ccw' }] };
       }
       // Pale while a move is looked at, so that each is where it was when the move goes back.

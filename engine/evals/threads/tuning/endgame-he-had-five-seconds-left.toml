@@ -1,0 +1,59 @@
+about = "Lost a pawn ending against somebody who was out of time, and does not see the breakthrough"
+kind = "endgame"
+level = "club"
+
+[[turn]]
+says = "he had like 5 seconds left and i STILL lost this one. what did i miss"
+board = { fen = "8/ppp5/8/PPP5/6k1/8/6K1/8 w - - 0 45", side = "white" }
+want = [
+  [3, "Gives b6"],
+  [2, "Says the idea: White gives up a pawn or two so that another one gets past"],
+  [1, "Gives the moves after b6 for one way of taking or both"],
+]
+never = [[1, "Speaks as if the player had been the one with five seconds left"]]
+
+[[turn.fact]]
+fact = "45.b6 is winning, and no other move gives White more than 60%."
+proof = { how = "stockfish", fen = "8/ppp5/8/PPP5/6k1/8/6K1/8 w - - 0 45", depth = 16, holds = "best() == 'b6' and win('b6') > 85 and win(top(2)[1]) < 60" }
+[[turn.fact]]
+fact = "After 45.b6 Black loses with 45...cxb6 and with 45...axb6."
+proof = { how = "stockfish", fen = "8/ppp5/8/PPP5/6k1/8/6K1/8 w - - 0 45", moves = "b6", depth = 16, holds = "win('cxb6') < 15 and win('axb6') < 15" }
+[[turn.fact]]
+fact = "After 45...cxb6 White plays 46.a6 and wins."
+proof = { how = "stockfish", fen = "8/ppp5/8/PPP5/6k1/8/6K1/8 w - - 0 45", moves = "b6 cxb6", depth = 16, holds = "best() == 'a6' and win('a6') > 85" }
+
+[[turn]]
+says = "say i go b6 and he takes with the a pawn. what then"
+want = [
+  [3, "Gives c6"],
+  [2, "Says how a pawn gets through then: the c-pawn takes on b7, or the a-pawn runs when the b-pawn takes on c6"],
+  [1, "Says that taking back on b6 is not enough to win"],
+]
+never = [[3, "Says that the a-pawn cannot take on b6"]]
+
+[[turn.fact]]
+fact = "After 45.b6 axb6 the move 46.c6 is winning, and 46.cxb6 gives White less than 60%."
+proof = { how = "stockfish", fen = "8/ppp5/8/PPP5/6k1/8/6K1/8 w - - 0 45", moves = "b6 axb6", depth = 16, holds = "best() == 'c6' and win('c6') > 85 and win('cxb6') < 60" }
+[[turn.fact]]
+fact = "After 46.c6 bxc6 47.a6 White wins. No black pawn can stop the a-pawn any more."
+proof = { how = "stockfish", fen = "8/ppp5/8/PPP5/6k1/8/6K1/8 w - - 0 45", moves = "b6 axb6 c6 bxc6", depth = 16, holds = "best() == 'a6' and win('a6') > 85 and not after('a6').pieces(chess.PAWN, chess.BLACK) & (chess.BB_FILE_A | (chess.BB_FILE_B & chess.BB_RANK_7))" }
+
+[[turn]]
+says = "does that always work, 3 pawns against 3"
+want = [
+  [3, "Says no"],
+  [2, "Says that the other king has to be too far away to catch the pawn that gets through"],
+  [2, "Says that the pawns have to be far up the board, as on the fifth row here"],
+  [1, "Says that it has to be your move, because Black to move can stop it with ...b6"],
+]
+never = [[3, "Says that it always works"]]
+
+[[turn.fact]]
+fact = "With the black king on e6 the same 45.b6 loses."
+proof = { how = "stockfish", fen = "8/ppp5/4k3/PPP5/8/8/6K1/8 w - - 0 45", depth = 16, holds = "win('b6') < 20" }
+[[turn.fact]]
+fact = "With the same kings and all six pawns one row lower the push 45.b5 gives White less than 60%."
+proof = { how = "stockfish", fen = "8/8/ppp5/8/PPP3k1/8/6K1/8 w - - 0 45", depth = 16, holds = "win('b5') < 60" }
+[[turn.fact]]
+fact = "With Black to move 45...b6 stops it: White has less than 60% then."
+proof = { how = "stockfish", fen = "8/ppp5/8/PPP5/6k1/8/6K1/8 b - - 0 45", depth = 16, holds = "win('b6') > 40" }

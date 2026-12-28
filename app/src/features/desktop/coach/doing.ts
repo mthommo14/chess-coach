@@ -1,6 +1,6 @@
 // What pressing an answer does: the app does it by itself where it can, and the coach is asked where it cannot.
 import { api } from '@/api/client';
-import type { AppPlace, BoardEvent, BrilliantLine, BrilliantWhy, Color, TrainingSetRequest } from '@/api/types';
+import type { AppPlace, BoardEvent, BrilliantLine, BrilliantWhy, Color, Path, TrainingOptions, TrainingSetRequest } from '@/api/types';
 import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/chatReducer';
 import { localId } from '@/lib/ids';
 
@@ -8,11 +8,12 @@ import { newGame, newGameForTwo, setUp } from '../board/play/open';
 import { choose, drillLine, endAiGame, goOn, goTo, keepPlaying, leaveIt, noWarnings, playOnBoard, playStockfish, retry, showBest, showBoard, showLine, showMiss, showSolution, showTried, showTry, takeBack, visit } from '../drive/actions';
 import { keepPasted } from '../drive/keep';
 import { begin } from '../drive/path';
+import { isComing } from '../drive/results';
 import { messageOf, tell } from '../drive/walks';
 import { engine } from '../engine/engine';
 import { startJob } from '../jobs';
 import { teachPress } from '../library/teach';
-import { invalidate } from '../resource';
+import { invalidate, peek } from '../resource';
 import { boardForCoach } from '../store/forCoach';
 import { shownFen } from '../store/line';
 import type { Board, Thread } from '../store/model';
@@ -21,7 +22,7 @@ import { setBoard } from '../store/subjects';
 import { putBoard, touch } from '../store/threads';
 import { newId, workspace } from '../store/workspace';
 import { showToast } from '../toast';
-import type { Act, Offer, Sacrifice } from './offers';
+import { afterSet, type Act, type Offer, type Sacrifice } from './offers';
 
 /** Presses that wait for the server, by their thread: a second one waits for the first. */
 const busy = new Set<string>();
@@ -139,4 +140,10 @@ export function press(offer: Offer, at: Element) {
   if (offer.act) act(offer.act, offer.message, at);
   else if (offer.open) goThere(offer.open);
   else choose(offer);
+}
+
+/** The light button after a set, by what is known now. Nothing while that is not known. */
+export function goOnAfterSet() {
+  const next = afterSet(workspace.onShow(), { again: peek<TrainingOptions>('sets:training')?.again ?? null, path: peek<Path>('path'), coming: isComing() }, workspace.active());
+  if (next) press(next, document.body);
 }

@@ -2,8 +2,12 @@
 
 import { useLoss } from '../board/play/loss';
 import { useAiGame, useCanFetch, useGone, useLesson, useMiss, useNote, usePath, usePlayer, useReview, useSet, useStrength, useTraining, useWalk } from '../drive/data';
+import { useComing } from '../drive/results';
 import { useJobs } from '../jobs';
 import type { Board } from '../store/model';
+import { usePick } from '../store/pick';
+import { activeThread } from '../store/threads';
+import { afterSet, isThrough } from './offers';
 import type { Known } from './told';
 
 const NONE: Known['ideas'] = [];
@@ -32,8 +36,19 @@ export function useKnown(board: Board): Known {
     job: useJobs().find((job) => game !== null && job.game_id === game) ?? null,
     analyses: useCanFetch(),
     ideas: training?.patterns ?? NONE,
-    backAfter: training?.again.after_days ?? null,
+    again: training?.again ?? null,
     path: usePath().data,
+    coming: useComing(),
     lost: useLoss(board),
   };
+}
+
+/** What the light button says once a set is over. Undefined while that is not known. */
+export function useAfterSet(board: Board): string | null | undefined {
+  const over = isThrough(board);
+  const [training, path, coming] = [useTraining(over).data, usePath(over).data, useComing()];
+  const thread = usePick(activeThread);
+  if (!over) return null;
+  const next = afterSet(board, { again: training?.again ?? null, path, coming }, thread);
+  return next && next.label;
 }

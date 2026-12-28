@@ -237,32 +237,43 @@ def _known(tries: list[Try], need: int) -> tuple[bool, bool]:
     return known, shaky
 
 
-def _from_tries(tries: list[Try], need: int, count: int, record: Record, kind_of: dict) -> Task:
+def _from_tries(tries: list[Try], need: int, count: int, record: Record, kind_of: dict, which: str = "") -> Task:
     known, shaky = _known(tries, need)
     last, says = tries[-OF:], None
     right = sum(t.right for t in last)
     if shaky:
-        says = "The last ones went wrong. Two right in a row and it is yours again."
+        says = f"The last ones{which} went wrong. Two right in a row and it is yours again."
     elif known:
         pass
     elif len(last) == OF and right >= need:
-        says = f"{right} of your last {OF} right at the first try. Do it again on another day and you know it."
+        says = f"{right} of your last {OF}{which} right at the first try. Do it again on another day and you know it."
     elif len(last) == OF:
-        says = f"{right} of your last {OF} right at the first try. It takes {need}, on two different days."
+        says = f"{right} of your last {OF}{which} right at the first try. It takes {need}, on two different days."
     elif last:
-        says = f"{right} of {len(last)} right at the first try. It takes {need} of {OF}, on two different days."
+        says = f"{right} of {len(last)}{which} right at the first try. It takes {need} of {OF}, on two different days."
     today = sum(t.on == record.today for t in tries)
     return Task("puzzles", begun=len(tries) >= A_FEW, known=known, shaky=shaky, rests=today >= min(count, A_DAY),
                 says=says, last=tries[-1].on if tries else None, **kind_of)  # fmt: skip
 
 
+def _there(data: dict, level: str) -> list[dict]:
+    """The puzzles of a step that the library goes down to: that of a hosted copy begins a little under its players.
+    Those of the player's own level can come from their games too. A step of only easier ones has them at that level."""
+    puzzles, lowest = data.get("puzzles", []), queries.library_from()
+    there = [one for one in puzzles if one["level"] == level or training.LEVELS[one["level"]][1] >= lowest]
+    return there or [one | {"level": level} for one in puzzles]
+
+
 def _puzzles(one: dict, level: str, record: Record, step: str, more: bool = False) -> Task:
     """Puzzles on a theme. The player's own mistakes count and are mixed in where the puzzles are of their level.
 
-    With `unsaid` in the table neither the button nor the set says what to look for, because finding that is the work.
-    The set then goes by the name of the `step`. `more` says that it is not the first one there."""
+    Only half of a set is on the theme, and neither the button nor the set names it, because finding out what to look
+    for is the work. The set then goes by the name of the `step`. `more` says that it is not the first one there. A set
+    is all on its theme for who is new to chess or for easier puzzles, where the idea itself is what they learn, and in
+    an ending, which is there to be seen."""
     theme, low, high = one["theme"], *training.LEVELS[one["level"]]
     own = one["level"] == level and theme is not None
+    mixed = own and level != "new" and not theme.endswith("Endgame")
     tries = [
         t for t in record.tries
         if (theme is None or theme in t.themes)
@@ -273,9 +284,11 @@ def _puzzles(one: dict, level: str, record: Record, step: str, more: bool = Fals
              "go_on": True}  # fmt: skip
     named = f": {training.theme_name(theme)}" if theme else " without a theme"
     kind_of = {"label": f"{one['count']} {easier}puzzles{named}", "start": start}
-    if one.get("unsaid"):
-        kind_of = {"label": f"{one['count']} {'more ' if more else ''}puzzles", "start": start | {"title": step}}
-    return _from_tries(tries, one.get("right", OF), one["count"], record, kind_of)
+    if mixed:
+        kind_of = {"label": f"{one['count']} {'more ' if more else ''}mixed puzzles",
+                   "start": start | {"title": step, "mixed": True}}  # fmt: skip
+    count, which = (one["count"] // 2, " on this idea") if mixed else (one["count"], "")  # so many of a set count
+    return _from_tries(tries, one.get("right", OF), count, record, kind_of, which)
 
 
 def _own(one: dict, record: Record) -> Task:
@@ -434,7 +447,7 @@ def _tasks(data: dict, level: str, record: Record) -> list[Task]:
         out.append(_boards(data, record))
     if "openings" in data:
         out += _openings(data["openings"], record)
-    out += [_puzzles(one, level, record, data["title"], i > 0) for i, one in enumerate(data.get("puzzles", ()))]
+    out += [_puzzles(one, level, record, data["title"], i > 0) for i, one in enumerate(_there(data, level))]
     if "own" in data and record.own_puzzles >= data["own"]["count"]:
         out.append(_own(data["own"], record))
     out += [_play(one, record) for one in data.get("play", ())]

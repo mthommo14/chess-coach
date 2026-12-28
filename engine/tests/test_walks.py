@@ -469,7 +469,7 @@ def test_a_lesson_of_the_path_leads_on_to_the_next_thing_of_its_step(stockfish):
     level.say("club")
     end = through(walks.start(plan.of_note(knowledge.notes()["tactics/greek-gift"]), "watch", "s1"))[-1]
     first = end["choices"]["options"][0]
-    assert first["label"] == "Next: 8 puzzles, Sacrifice"
+    assert first["label"] == "Next: 8 mixed puzzles"  # which of them are sacrifices is not said
     assert first["do"] == {"tool": "whats_next", "args": {"start": "sacrifice"}}
 
 

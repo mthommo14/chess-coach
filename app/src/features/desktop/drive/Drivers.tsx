@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { onServerBack } from '@/api/server';
 import type { Strength } from '@/api/types';
-import { flushAttempts, onFull, submitAttempt } from '@/features/puzzle/attemptQueue';
+import { flushAttempts, onFull, onGone, submitAttempt } from '@/features/puzzle/attemptQueue';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 import { loadProgress, saveProgress } from '@/features/puzzle/setProgress';
 
@@ -40,6 +40,7 @@ import { carryOn, comeIn } from './carry';
 import { moreKey, readAhead, useLesson, useMorePuzzles, useReview, useSet, useSteps, useStrength, useWalk } from './data';
 import { looksFor } from './evaluation';
 import { useServerWatch } from './serverWatch';
+import { waitFor } from './results';
 import { giveNumbers, isUnnumbered, isWeighing, weigh } from './weigh';
 import { beginWaiting } from './waiting';
 import { withoutWalk } from '../store/walk';
@@ -58,6 +59,7 @@ export function Drivers({ beside }: { readonly beside: string | null }) {
   useServerWatch();
   useWords();
   useFull();
+  useCounted();
   useComingBack();
   useEffect(() => carryOn(), []);
   useEffect(() => followAhead(readAhead), []);
@@ -244,15 +246,23 @@ function usePuzzle(board: Board) {
   useEffect(() => {
     if (!attempt) return;
     todayTried(attempt);
-    void submitAttempt(attempt).then(() => {
-      for (const kind of ['sets', 'path', 'brilliant', 'starts', 'progress']) invalidate(kind);
-    });
+    waitFor(submitAttempt(attempt));
     change(attemptSaved, id);
   }, [attempt, id]);
 }
 
 /** The results of a player who keeps as much as they can are not kept, and they are told so. */
 const useFull = () => useEffect(() => onFull((says) => showToast(says, { short: 'No room to keep this. Delete a chat.', tone: 'error' })), []);
+
+/** What the results of puzzles and drills change is read again once they are with the server, whoever has sent them. */
+const useCounted = () =>
+  useEffect(
+    () =>
+      onGone(() => {
+        for (const kind of ['sets', 'path', 'brilliant', 'starts', 'progress', 'lesson']) invalidate(kind);
+      }),
+    [],
+  );
 
 const WEIGH_TICK_MS = 100;
 
@@ -337,6 +347,8 @@ function useComingBack() {
       if (hidden) change((now) => hold(pauseShow(now)));
       else again();
     };
+    // Results of the last visit can wait here, and what it knew is from before them.
+    waitFor(flushAttempts());
     watch();
     document.addEventListener('visibilitychange', watch);
     window.addEventListener('online', again);

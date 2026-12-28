@@ -1,4 +1,4 @@
-import type { GameReview, Job, Lesson, LessonLine, Path, PathDo, PuzzleSet, ReviewMove, WrongMoveAnswer } from '@/api/types';
+import type { GameReview, Job, Lesson, LessonLine, Path, PathDo, PuzzleSet, ReviewMove, TrainingOptions, WrongMoveAnswer } from '@/api/types';
 import { INITIAL_CHAT_STATE, type TranscriptItem } from '@/features/chat/chatReducer';
 import { sessionAt } from '@/features/puzzle/session';
 import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
@@ -9,7 +9,7 @@ import { lineFrom } from '../store/line';
 import { freeBoard, newBoard, PLAY, START_FEN, type Board, type GameSubject, type Subject, type WalkSubject } from '../store/model';
 import { gameFrom, positionBoard, resign } from '../store/play';
 import { actOnPuzzle, answerWhole, playOn } from '../store/subjects';
-import { offersOf, questionsAbout, startOffers, withWhy } from './offers';
+import { afterSet, offersOf, questionsAbout, startOffers, withWhy } from './offers';
 import type { Known } from './told';
 
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 0 };
@@ -19,7 +19,7 @@ const review = {
   moments: [{ ply: 2 }, { ply: 3 }],
   moves: [move(1), move(2, { by: 'opponent', label: 'Mistake' }), move(3, { label: 'Blunder', puzzles: ['p'] }), move(4)],
 } as unknown as GameReview;
-const KNOWN: Known = { review, lesson: null, ai: null, note: null, miss: null, noMiss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, path: null, gone: false, lost: null };
+const KNOWN: Known = { review, lesson: null, ai: null, note: null, miss: null, noMiss: null, strength: null, level: null, job: null, analyses: true, ideas: [], again: null, path: null, coming: false, gone: false, lost: null };
 const subject: GameSubject = { kind: 'game', id: 'g', outcome: 'lost', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [2, 3] };
 const at = (cursor: number, set: Partial<Board> = {}) => newBoard('b', subject, { line: { ...LINE, cursor }, ...set });
 const inThread = (board: Board, items: readonly TranscriptItem[] = [], ...others: readonly Board[]) => ({ boards: [board, ...others], active: board.id, chat: { ...INITIAL_CHAT_STATE, items } });
@@ -110,10 +110,10 @@ test('after the last puzzle of a set there are more of them, and a set that wait
   const offers = offersOf(over, KNOWN, inThread(over, [], waiting))!;
   expect(offers.options.map(({ label }) => label)).toEqual(['Start them', 'Put a set together']);
   expect(offers.options[0]!.act).toEqual({ kind: 'board', id: 'two' });
-  // A game that was left for them is one press away, and one that is over is not.
+  // A game that was left for them is the first thing to go back to, and one that is over is not there.
   const left = gameFrom('mine', { level: 3 });
   const game = { ...left, line: LINE };
-  expect(labels(over, [], KNOWN, game)).toEqual([null, 'Three more like these', 'Put a set together', 'Back to your game']);
+  expect(labels(over, [], KNOWN, game)).toEqual([null, 'Back to your game', 'Three more like these', 'Put a set together']);
   for (const other of [left, resign(game)]) expect(labels(over, [], KNOWN, other)).not.toContain('Back to your game');
   // Once it was begun, it is a board like any other.
   expect(labels(over, [], KNOWN, set('two', { phase: 'solving' }, { b: { result: 'failed' } }))).toContain('Three more like these');
@@ -198,9 +198,9 @@ describe('what a step of the path began leads on along the path', () => {
   const game: PathDo = { kind: 'play', label: 'Pawns only', done: true, start: { title: 'Pawns only', fen: PAWNS, color: 'white', level: 1, goal: null } };
   const pins: PathDo = { kind: 'puzzles', label: '8 puzzles: Pin', done: false, start: { count: 8, theme: 'pin' } };
   const rook: PathDo = { kind: 'walk', label: 'The lesson: The rook', done: false, start: { note: 'first-steps/2-rook', how: 'together' } };
-  const path = (next: number | null, now = 'pawn') => ({ ...KNOWN, path: { now, steps: [{ id: 'pawn', title: 'The pawn', next, do: [game, pins] }, { id: 'rook', title: 'The rook.', next: 0, do: [rook] }] } as unknown as Path });
+  const path = (next: number | null, now = 'pawn', puzzles: PathDo = pins) => ({ ...KNOWN, path: { now, steps: [{ id: 'pawn', title: 'The pawn', next, do: [game, puzzles] }, { id: 'rook', title: 'The rook.', next: 0, do: [rook] }] } as unknown as Path });
   const over = resign({ ...gameFrom('b', { fen: PAWNS, title: 'Pawns only' }), line: lineFrom(PAWNS, [{ uci: 'e2e4' }], 'me') });
-  const set = (...themes: string[]) => newBoard('s', { kind: 'puzzles', id: 's', title: null, count: 1, done: 0, resume: null, waits: null, session: { set: { id: 's', puzzles: [{ themes }], endless: false }, index: 1, puzzle: null, progress: { version: 1, results: { a: { result: 'solved' } } } } } as unknown as Subject);
+  const set = (...themes: string[]) => newBoard('s', { kind: 'puzzles', id: 's', title: null, count: 1, done: 0, resume: null, waits: null, session: { set: { id: 's', title: 'The pawn (2)', puzzles: [{ id: 'here', themes }], endless: false }, index: 1, puzzle: null, progress: { version: 1, results: { a: { result: 'solved' } } } } } as unknown as Subject);
 
   test('to the next thing of the same step, and then to the next step', () => {
     expect(labels(over, [], path(1))).toEqual([null, 'Next: 8 puzzles, Pin']);
@@ -209,10 +209,29 @@ describe('what a step of the path began leads on along the path', () => {
     expect(offersOf(over, path(null, 'rook'), inThread(over))!.options[0]!.act).toEqual({ kind: 'path', what: rook });
   });
 
-  test('and not to what was just done, or from anything else', () => {
+  test('from any set, and from a mixed one, which has the name of its step, to more of that', () => {
+    expect(labels(set('fork'), [], path(1, 'rook'))).toEqual([null, 'Next step: The rook', 'Three more like these', 'Put a set together']);
+    const mixed = { ...pins, start: { count: 8, theme: 'pin', mixed: true, title: 'The pawn' } } as PathDo;
+    expect(labels(set('fork'), [], path(1, 'rook', mixed))).toContain('Next: 8 puzzles, Pin');
+  });
+
+  test('but what was made for the set, what is due and what was left in the talk come before it', () => {
+    const due = (count: number, puzzle_id = 'old') => ({ ...path(null, 'rook'), again: { due: count, first: { puzzle_id } } as TrainingOptions['again'] });
+    const next = (known: Known, ...others: readonly Board[]) => afterSet(done, known, inThread(done, [], ...others));
+    const [done, left] = [set('fork'), { ...gameFrom('mine', { level: 3 }), line: LINE }];
+    const made = newBoard('two', { ...done.subject, id: 'two', session: null } as unknown as Subject);
+    expect(next(path(null, 'rook'), left)).toMatchObject({ label: 'Back to your game', act: { kind: 'board', id: 'mine' } });
+    expect(next(due(1), left)).toMatchObject({ label: 'Next: one that comes back today', act: { what: { start: { count: 1, again: true } } } });
+    expect(next(due(3), left, made)).toMatchObject({ label: 'Start them', act: { kind: 'board', id: 'two' } });
+    // One sitting of them, and none that was skipped in this set.
+    expect(next(due(40))).toMatchObject({ act: { what: { start: { count: 10 } } } });
+    expect(next(due(1, 'here'))!.label).toBe('Next step: The rook');
+    expect(next(path(null, 'nothing'))).toBeNull();
+  });
+
+  test('and not to the game that was just played, or from any other game', () => {
     expect(labels(over, [], path(0))).toBeNull();
     expect(labels(over, [], path(null))).toBeNull();
-    expect(labels(set('fork'), [], path(null, 'rook'))).toEqual([null, 'Three more like these', 'Put a set together']);
     expect(labels(resign({ ...gameFrom('b', {}), line: LINE }), [], path(1))).toBeNull();
   });
 });

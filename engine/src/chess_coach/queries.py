@@ -10,6 +10,8 @@ import re
 import secrets
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from functools import lru_cache
+from pathlib import Path
 
 import duckdb
 
@@ -18,6 +20,7 @@ from chess_coach.config import (
     STUDY,
     TIME_CLASSES,
     PlayerNotSetError,
+    coach_db,
     coaching,
     hosted,
     level,
@@ -60,6 +63,20 @@ def library() -> Iterator[duckdb.DuckDBPyConnection | None]:
         yield con
     finally:
         con.close()
+
+
+def library_from() -> int:
+    """The rating of the easiest puzzle in the library, without fetching it. 0 where there is no library."""
+    if hosted():
+        return published.library_from()
+    path = library_db()
+    return _lowest(path, path.stat().st_mtime_ns) if path.exists() else 0
+
+
+@lru_cache(maxsize=1)  # closing the file can take DuckDB a second
+def _lowest(path: Path, _changed: int) -> int:
+    with contextlib.closing(duckdb.connect(str(path), read_only=True)) as con:
+        return con.execute("SELECT min(rating) FROM puzzles").fetchone()[0] or 0
 
 
 # ---------- counts and profile ----------
@@ -138,12 +155,26 @@ def rating_of(kind: str) -> int | None:
     if path.exists():
         with contextlib.suppress(KeyError, ValueError, TypeError):
             return int(json.loads(path.read_text(encoding="utf-8"))[f"chess_{kind}"]["last"]["rating"])
-    with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
-        row = con.execute(
-            "SELECT my_rating FROM games WHERE time_class = ? ORDER BY end_time DESC LIMIT 1", [kind]
-        ).fetchone()
-        return row[0] if row else None
-    return None
+    return _in_their_games(kind)[0]
+
+
+def _in_their_games(kind: str) -> tuple[int | None, int]:
+    """The rating in the player's newest game of one kind, and how many rated ones are here."""
+    by_kind = {}
+    with contextlib.suppress(db.DatabaseMissingError, OSError):  # Windows may hold it while it is replaced
+        by_kind = _by_kind(coach_db(), coach_db().stat().st_mtime_ns)
+    return by_kind.get(kind, (None, 0))
+
+
+@lru_cache(maxsize=64)
+def _by_kind(_file: Path, _built: int) -> dict[str, tuple[int | None, int]]:
+    """Kept until the data is rebuilt: the coach asks for the player's level many times in one answer. Each player has
+    a file of their own, so it is part of what is kept."""
+    with db.connect() as con:
+        rows = con.execute(
+            "SELECT time_class, first(my_rating ORDER BY end_time DESC), count(*) FILTER (rated) FROM games GROUP BY 1"
+        ).fetchall()
+    return {kind: (rating, games) for kind, rating, games in rows}
 
 
 def rapid_rating() -> int | None:
@@ -160,9 +191,7 @@ def rating() -> dict | None:
 
 def rated_games(kind: str) -> int:
     """How many rated games of one kind are here, which is what the rating at it rests on."""
-    with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
-        return con.execute("SELECT count(*) FROM games WHERE time_class = ? AND rated", [kind]).fetchone()[0]
-    return 0
+    return _in_their_games(kind)[1]
 
 
 def player() -> dict:

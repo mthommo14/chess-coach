@@ -2,7 +2,7 @@
 // and a hand pulls it in.
 import type { SideOf, Thing } from '../../geometry';
 import { kept, withSheet } from './kept';
-import { hasWidth, pulled } from './moving';
+import { hasWidth, pulled, pushed, type Pulled } from './moving';
 import { bringBack, SHEET_KEY } from './sheets';
 import { table, thing } from './things';
 import { usePulled } from './usePulled';
@@ -24,23 +24,26 @@ export function Tongue({ of: name, side }: { readonly of: 'talk' | 'score'; read
     const sheet = plan.things[name];
     if (!sheet) return null;
     const edge = side === 'l' ? sheet.x + sheet.w : sheet.x;
-    let [now, out] = [open, false];
+    let [now, wanted, out] = [open, false, false];
     return {
       cursor: 'ew-resize',
       to: (_, { x }) => {
         // From here it is as when its edge is pulled (Grip.tsx). Under the other sheet or under two boards its place is as
         // wide as those, and it is there at once.
-        const next = hasWidth(name, plan) ? pulled(name, { x: x - edge, y: 0 }, plan, open, table.draft) : { moved: open, gone: false };
-        if (out || !next.gone) table.lay(table.draft(next.gone ? before : next.moved), out === !next.gone ? 'along' : 'travel');
-        // Until it is wide enough to be read, it only comes out from under the edge of the window.
-        if (next.gone) table.put({ [name]: { x: side === 'l' ? x - sheet.w : x, y: sheet.y, w: sheet.w, h: sheet.h } });
-        [now, out] = [next.moved, !next.gone];
-        document.documentElement.dataset.pulls = out ? 'edge' : 'gone';
+        const next: Pulled = hasWidth(name, plan) ? pulled(name, { x: x - edge, y: 0 }, plan, open, table.draft) : { moved: open, gone: false };
+        const over = next.past ? pushed(name, side, next.past, table.draft(before)) : null;
+        const comes = over !== null || !next.gone;
+        if (out || comes) table.lay(over ?? next.held ?? table.draft(comes ? next.moved : before), over || out === comes ? 'along' : 'travel');
+        // Where nothing can make room for it little by little, only the sheet comes out from under the edge of the window
+        // until it is wide enough to be read.
+        if (!comes) table.put({ [name]: { x: side === 'l' ? x - sheet.w : x, y: sheet.y, w: sheet.w, h: sheet.h } });
+        [now, wanted, out] = [next.moved, !next.gone, comes];
+        document.documentElement.dataset.pulls = wanted ? 'edge' : 'gone';
         return true;
       },
       end: (done) => {
         delete document.documentElement.dataset.pulls;
-        table.release(() => done && out && bringBack(name, now));
+        table.release(() => done && wanted && bringBack(name, now));
       },
     };
   }, { after: PULLED });

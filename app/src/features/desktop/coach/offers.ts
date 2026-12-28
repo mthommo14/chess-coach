@@ -3,10 +3,11 @@
 // fact, and not because it often fits. Pure.
 import { Chess, type Color as ChessColor, type Square } from 'chess.js';
 
-import type { GameReview, Lesson, LessonLine, Path, PathDo, WrongMoveAnswer } from '@/api/types';
+import type { GameReview, Lesson, LessonLine, Path, PathDo, TrainingOptions, WrongMoveAnswer } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 
+import { countWord } from '../format';
 import { inSentence, lineToDrill, nextOf, stepNow } from '../library/lessons/shelf';
 import { gradeOf, hasBetter, isBad, isBest, momentsOf } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
@@ -17,6 +18,7 @@ import { walkOf, walkQuestion } from '../store/walk';
 import { aiOffers, type AiOffer } from './aiTalk';
 import { withLesson } from './pieces';
 import type { Known } from './told';
+import { MOST_PUZZLES } from './ways';
 
 /** A move, the position it was played in and the move that led there: what the server is asked about a sacrifice. */
 export interface Sacrifice {
@@ -181,18 +183,21 @@ function afterMoment(subject: GameSubject, review: GameReview, ideas: Known['ide
 function isOf({ subject, line }: Board, what: PathDo): boolean {
   if (what.kind === 'play') return subject.kind === 'play' && subject.label === what.start.title && line.start === what.start.fen;
   if (what.kind !== 'puzzles' || subject.kind !== 'puzzles') return false;
-  const theme = 'theme' in what.start ? what.start.theme : undefined;
+  const { theme, title } = 'theme' in what.start ? what.start : {};
   const puzzles = subject.session?.set.puzzles ?? [];
+  // A mixed set has the name of its step, with a number after it when there was one before.
+  if (title) return subject.session?.set.title.replace(/ \(\d+\)$/, '') === title;
   return theme !== undefined && puzzles.length > 0 && puzzles.every(({ themes }) => themes.includes(theme));
 }
 
-/** What the player's path goes on with after what it began here: the next thing of the same step, or else the next step. */
+/** What the player's path goes on with after what it began here: the next thing of the same step, or else the next step. Any set leads on to it. */
 function alongPath(board: Board, path: Path | null): readonly Offer[] {
+  const played = board.subject.kind === 'play';
   const step = path?.steps.find((one) => one.do.some((what) => isOf(board, what)));
-  if (!path || !step) return [];
-  const own = nextOf(step);
-  // It is not done with yet, and to do it once more is offered anyway.
-  if (own) return isOf(board, own) ? [] : [does(`Next: ${own.label.replace(/^(?:The lesson|Play): /, '').replaceAll(': ', ', ')}`, { kind: 'path', what: own })];
+  if (played && !step) return [];
+  const own = step && nextOf(step);
+  // A game that is not done with yet is offered once more anyway. Of the puzzles there are others.
+  if (own) return played && isOf(board, own) ? [] : [does(`Next: ${own.label.replace(/^(?:The lesson|Play): /, '').replaceAll(': ', ', ')}`, { kind: 'path', what: own })];
   const after = stepNow(path);
   const what = after && after !== step ? nextOf(after) : null;
   return what ? [does(`Next step: ${after!.title.replace(/[.?]$/, '')}`, { kind: 'path', what })] : [];
@@ -201,9 +206,36 @@ function alongPath(board: Board, path: Path | null): readonly Offer[] {
 /** Every puzzle of the set was on the board. */
 const isDone = ({ subject }: Pick<Board, 'subject'>): boolean => subject.kind === 'puzzles' && subject.session !== null && !subject.session.puzzle && !subject.session.set.endless;
 
-function afterPuzzle(board: Board, subject: PuzzlesSubject, path: Path | null, fen: string, items: readonly TranscriptItem[]): Offers | null {
+/** There is nothing left to solve: the set is over, or the one puzzle that it has. */
+export function isThrough(board: Pick<Board, 'subject'>): boolean {
+  const session = board.subject.kind === 'puzzles' ? board.subject.session : null;
+  return isDone(board) || (session?.set.puzzles.length === 1 && !session.set.endless && session.puzzle !== null && isFinished(session.puzzle));
+}
+
+/** One sitting of the puzzles that are due. Those of this set were skipped a moment ago, and are not asked again at once. */
+function comingBack({ session }: PuzzlesSubject, again: TrainingOptions['again'] | null): readonly Offer[] {
+  if (!again?.first || session?.set.puzzles.some(({ id }) => id === again.first!.puzzle_id)) return [];
+  const count = Math.min(again.due, MOST_PUZZLES);
+  const label = `Next: ${countWord(count)} that ${count === 1 ? 'comes' : 'come'} back today`;
+  return [does(label, { kind: 'path', what: { kind: 'puzzles', label, done: false, start: { count, again: true } } })];
+}
+
+/**
+ * The one thing to do after a set: a set that was made for it, the puzzles that are due, because those get worse by waiting,
+ * what was left in this thread for the set, and then what is next on the player's path. Undefined while that is
+ * still on its way.
+ */
+export function afterSet(board: Board, { again, path, coming }: Pick<Known, 'again' | 'path' | 'coming'>, thread: Pick<Thread, 'boards' | 'active'>): Offer | null | undefined {
+  if (board.subject.kind !== 'puzzles') return null;
+  const [made] = newSet(thread, board);
+  if (made) return made;
+  if (coming || board.subject.session?.pendingAttempt) return undefined;
+  return [...comingBack(board.subject, again), ...waiting(thread, board), ...alongPath(board, path)][0] ?? null;
+}
+
+function afterPuzzle(board: Board, subject: PuzzlesSubject, fen: string, items: readonly TranscriptItem[]): Offers | null {
   const { session } = subject;
-  if (isDone(board)) return { prompt: null, options: [...alongPath(board, path), say('Three more like these'), does('Put a set together', { kind: 'newSet' })] };
+  if (isDone(board)) return { prompt: null, options: [say('Three more like these'), does('Put a set together', { kind: 'newSet' })] };
   const state = session?.puzzle;
   if (!state || !isFinished(state) || state.phase === 'skipped') return null;
   const { puzzle } = state;
@@ -244,9 +276,20 @@ function afterTry({ trial, subject, from }: Board, review: GameReview | null): O
 }
 
 /** A set that was made in this thread since the board that is on show, and that nobody has begun. */
-function newSet({ boards }: Pick<Thread, 'boards'>, board: Board): Board | undefined {
+function newSet({ boards }: Pick<Thread, 'boards'>, board: Board): readonly Offer[] {
   const since = boards.slice(boards.indexOf(board) + 1);
-  return since.find(({ subject }) => subject.kind === 'puzzles' && subject.done === 0 && Object.keys(subject.session?.progress.results ?? {}).length === 0);
+  const set = since.find(({ subject }) => subject.kind === 'puzzles' && subject.done === 0 && Object.keys(subject.session?.progress.results ?? {}).length === 0);
+  return set ? [does('Start them', { kind: 'board', id: set.id })] : [];
+}
+
+/** What was left half way on another board of this thread: a lesson, and after the last puzzle of a set a game. */
+function waiting(thread: Pick<Thread, 'boards' | 'active'>, board: Board): readonly Offer[] {
+  const lesson = walkOf(thread);
+  const game = isThrough(board) ? thread.boards.findLast((one) => isGame(one) && one.line.moves.length > 0) : undefined;
+  return [
+    ...(lesson && lesson.id !== board.id ? [does(backTo(lesson, board), { kind: 'board', id: lesson.id })] : []),
+    ...(game ? [does('Back to your game', { kind: 'board', id: game.id })] : []),
+  ];
 }
 
 const runsInto = (board: Board, miss: WrongMoveAnswer | null): boolean => {
@@ -278,7 +321,7 @@ function onBoard(board: Board, known: Known, items: readonly TranscriptItem[]): 
       if (!subject.ready || known.gone) return null;
       return review && review.moves.length > 0 ? afterMoment(subject, review, ideas, line.cursor, fen, items) : beforeAnalysis(subject, known, line.cursor);
     case 'puzzles':
-      return runsInto(board, miss) ? only(WHY_BAD) : afterPuzzle(board, subject, known.path, fen, items);
+      return runsInto(board, miss) ? only(WHY_BAD) : afterPuzzle(board, subject, fen, items);
     case 'walk':
       return walkQuestion(board) !== null && subject.reply?.result === 'wrong' && subject.reply.line.length > 1 ? only(HAPPENS) : null;
     case 'note':
@@ -332,15 +375,13 @@ export function offersOf(board: Board, known: Known, thread: Pick<Thread, 'board
   if (board.show) return null;
   const offers = withLesson(onBoard(board, known, thread.chat.items), thread.chat.items);
   const set = newSet(thread, board);
-  const lesson = walkOf(thread);
-  const game = isDone(board) ? thread.boards.findLast((one) => isGame(one) && one.line.moves.length > 0) : undefined;
-  const back = [
-    ...(lesson && lesson.id !== board.id ? [does(backTo(lesson, board), { kind: 'board', id: lesson.id })] : []),
-    ...(game ? [does('Back to your game', { kind: 'board', id: game.id })] : []),
-  ];
-  const start = set ? [does('Start them', { kind: 'board', id: set.id })] : [];
+  const next = isDone(board) ? afterSet(board, known, thread) : null;
+  // The first of them would be another one a moment later.
+  if (next === undefined) return null;
+  const start = next ? [next] : set;
+  const back = waiting(thread, board).filter(({ label }) => label !== next?.label);
   // Nobody is offered more of what waits already.
-  const rest = (offers?.options ?? []).filter(({ label }) => !set || !label.startsWith('Three more'));
+  const rest = (offers?.options ?? []).filter(({ label }) => set.length === 0 || !label.startsWith('Three more'));
   const options = [...start, ...rest.slice(0, Math.max(0, MOST - start.length - back.length)), ...back];
   return options.length === 0 ? null : { prompt: offers?.prompt ?? null, options };
 }

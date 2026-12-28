@@ -63,6 +63,8 @@ class Wish:
     count: int = 10
     pattern: str | None = None  # a kind of mistake, one of PATTERNS
     themes: list[str] | None = None  # of Lichess, all of them in each puzzle
+    mixed: bool = False  # only half of the puzzles have the themes, and nothing says which
+    beside: list[str] | None = None  # themes that no new puzzle has together: the other half of a mixed set
     opening: str | None = None
     source: str = "mix"  # or "mine" or "library"
     harder: int = 0  # steps of 200 rating points
@@ -85,6 +87,8 @@ class Wish:
                                 f"{', '.join(brilliant.KINDS)}.")  # fmt: skip
         if self.brilliant and (self.pattern or self.themes or self.opening):
             raise TrainingError("Brilliant moves cannot be combined with a mistake, a theme or an opening.")
+        if self.mixed and not self.themes:
+            raise TrainingError("A mixed set needs the theme that half of it is about.")
 
     @property
     def band(self) -> tuple[int, int]:
@@ -112,6 +116,22 @@ def pick(wish: Wish) -> list[dict]:
 
 
 def _fitting(wish: Wish, attempts: list[dict]) -> list[dict]:
+    found = _mixed(wish, attempts) if wish.mixed else _chosen(wish, attempts, wish.count // AGAIN)
+    return _in_order(found, wish)
+
+
+def _mixed(wish: Wish, attempts: list[dict]) -> list[dict]:
+    """At least half of the set has what was asked for and the rest has not, so that finding out what to look for is
+    part of every puzzle. What is due to come back fits in whatever it is about."""
+    plain, others = replace(wish, mixed=False), []
+    with contextlib.suppress(TrainingError):
+        apart = replace(plain, themes=None, beside=wish.themes, count=wish.count // 2)
+        others = _chosen(apart, attempts, wish.count // AGAIN)
+    asked = _chosen(replace(plain, count=wish.count - len(others)), attempts, 0)
+    return list({p["id"]: p for p in asked + others[: len(asked)]}.values())
+
+
+def _chosen(wish: Wish, attempts: list[dict], most_due: int) -> list[dict]:
     """A mix takes up to half from the player's games and the rest from the library, more of one when the other is
     short."""
     back = comeback.schedule(attempts)
@@ -119,8 +139,8 @@ def _fitting(wish: Wish, attempts: list[dict]) -> list[dict]:
     if wish.again:
         if not due:
             raise TrainingError("No puzzle like that is due to come back yet.")
-        return _in_order(due[: wish.count], wish)
-    due = due[: wish.count // AGAIN]
+        return due[: wish.count]
+    due = due[:most_due]
     room = wish.count - len(due)
     want = room if wish.source == "mine" else max(0, wish.count // 2 - sum(p["source"] == "mine" for p in due))
     own, aside = _own(wish, set(back)) if wish.source != "library" else ([], [])
@@ -130,7 +150,7 @@ def _fitting(wish: Wish, attempts: list[dict]) -> list[dict]:
     own = own[: max(want, room - len(found))]  # what the library cannot give comes from the player's games
     if not (due or own or found):
         raise TrainingError(_nothing_fits(wish))
-    return _in_order(due + own + found, wish)
+    return due + own + found
 
 
 def _nothing_fits(wish: Wish) -> str:
@@ -159,10 +179,14 @@ def _fits(p: dict, wish: Wish) -> bool:
         wish.source in ("mix", "mine" if p["source"] == "mine" else "library")
         and (wish.level is None or p["rating"] is None or wish.band[0] <= p["rating"] <= wish.band[1])
         and (not wish.brilliant or (bool(p["brilliant"]) and wish.brilliant in ("any", p["brilliant"]["kind"])))
-        and (not wish.themes or (set(wish.themes) <= set(p["themes"]) and not _asks_the_opposite(p, wish)))
+        and (not wish.themes or (_has(p, wish.themes) and not _asks_the_opposite(p, wish)))
         and (not wish.pattern or any(theme in p["themes"] for theme in PATTERNS[wish.pattern][2]))
         and (not wish.opening or queries._norm(wish.opening) in queries._norm(p["opening"] or ""))
     )
+
+
+def _has(p: dict, themes: list[str] | None) -> bool:
+    return bool(themes) and set(themes) <= set(p["themes"])
 
 
 def _asks_the_opposite(p: dict, wish: Wish) -> bool:
@@ -183,7 +207,8 @@ def _own(wish: Wish, waiting: set[str]) -> tuple[list[dict], list[dict]]:
         rows = queries.search_my_puzzles(themes=wish.themes, opening=wish.opening, pattern=wish.pattern, limit=100)
         found = [row["puzzle"] for row in rows if validate.is_valid(row["puzzle"])]
     just_seen = "mine:{}:{}:".format(*wish.seen_move) if wish.seen_move else None
-    own, aside, had = [], [], set()
+    own, aside = [], []
+    had = {(p["game"]["id"], p["game"]["move_no"]) for p in found if _has(p, wish.beside)}  # for the other half
     for p in found:
         mistake = (p["game"]["id"], p["game"]["move_no"])
         if mistake in had or _asks_the_opposite(p, wish):
@@ -224,7 +249,8 @@ def _from_library(wish: Wish, need: int) -> list[dict]:
             limit=min(100, SPARE * share + len(out)),
         )
         have = {p["id"] for p in out}
-        out += _varied([p for p in found if p["id"] not in have and validate.is_valid(p)], share, wish)
+        fit = [p for p in found if p["id"] not in have and not _has(p, wish.beside) and validate.is_valid(p)]
+        out += _varied(fit, share, wish)
     return out
 
 
@@ -247,6 +273,8 @@ def _idea(p: dict, wish: Wish) -> str | None:
     if wish.brilliant:
         return p["brilliant"]["kind"] if p["brilliant"] else None
     asked = wish.themes or ()
+    if wish.mixed and _has(p, wish.themes):
+        return wish.themes[0]
     if any(theme.startswith("mate") for theme in p["themes"]) and not any(theme.startswith("mate") for theme in asked):
         return "mate"
     return next((theme for theme in p["themes"] if theme in MOTIFS and theme not in asked), None)
@@ -322,6 +350,8 @@ def build(
     mine = sum(p["source"] == "mine" for p in puzzles)
     rated = [p["rating"] for p in puzzles if p["rating"]]
     rationale = _where_from(mine, len(puzzles) - mine, rated)
+    if asked.mixed and not all(_has(p, asked.themes) for p in puzzles):
+        rationale += " About half of them turn on the same idea. Which ones is for you to find out."
     back = comeback.schedule(state.attempts())
     if not asked.again and (again := sum(p["id"] in back for p in puzzles)):
         rationale += f" {again} of them went wrong before and {'comes' if again == 1 else 'come'} back."
@@ -331,14 +361,20 @@ def build(
 
 
 def _unfinished(name: str, asked: Wish) -> dict | None:
-    """The newest set of that name, when it is not longer than the one asked for and has puzzles left."""
-    newest = next((s for s in state.list_sets() if s["title"].split(" (")[0] == name and not s["endless"]), None)
-    if not newest or newest["count"] > asked.count or newest["attempted"] >= newest["count"]:
-        return None
-    mine = sum(p["source"] == "mine" for p in state.get_set_items(newest["id"]))
-    if asked.source == "mine" and mine < newest["count"]:
-        return None
-    return newest | {"from_your_games": mine, "asked_for": asked.count}
+    """The newest set of that name, when it is not longer than the one asked for and has puzzles left. A step can have
+    two mixed ones of its name, each on an idea of its own, and then it is the newest on this idea."""
+    for newest in state.list_sets():
+        if newest["title"].split(" (")[0] != name or newest["endless"]:
+            continue
+        puzzles = state.get_set_items(newest["id"])
+        if asked.mixed and 2 * sum(_has(p, asked.themes) for p in puzzles) < len(puzzles):
+            continue
+        mine = sum(p["source"] == "mine" for p in puzzles)
+        fits = newest["count"] <= asked.count and (asked.source != "mine" or mine == newest["count"])
+        if not fits or newest["attempted"] >= newest["count"]:
+            return None
+        return newest | {"from_your_games": mine, "asked_for": asked.count}
+    return None
 
 
 def _untouched(name: str, puzzles: list[dict]) -> dict | None:
@@ -372,7 +408,7 @@ def _subject(wish: Wish) -> str:
         return "Puzzles that come back"
     if wish.brilliant:
         return "Brilliant moves" if wish.brilliant == "any" else brilliant.KINDS[wish.brilliant][0]
-    named = ", ".join(theme_name(theme) for theme in wish.themes or ())
+    named = "" if wish.mixed else ", ".join(theme_name(theme) for theme in wish.themes or ())
     subject = DRILLS[wish.pattern] if wish.pattern else wish.opening or named or "Mixed puzzles"
     return f"{subject[0].upper()}{subject[1:]}"
 

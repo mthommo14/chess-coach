@@ -1,7 +1,7 @@
 import { doing, draw, press, type Drawn } from '../../../../../dev/fake-page';
 import { frame, hand, newHand, pull } from '../../../../../dev/fake-hand';
 
-import { planOf, UNMOVED, type Frame, type Lying } from '../../geometry';
+import { planOf, TALK, UNMOVED, type Frame, type Lying, type Moved } from '../../geometry';
 import { Grip } from './Grip';
 import { kept, useKept } from './kept';
 import { SheetHead } from './SheetHead';
@@ -97,14 +97,16 @@ test('in a hand no key moves a sheet, and on a page only the list', () => {
   expect(kept.get().list.open).toBe(true);
 });
 
-test('a sheet is carried by its head: it stays under the hand, the board makes room, and it is kept when it is let go', () => {
+test('a sheet is carried by its head: it stays under the hand, the talk makes room, and it is kept when it is let go', () => {
   const [from, board] = [lies('score'), place(find('main'))];
   pull(sheet('score').querySelector('h2')!, [from.x + 40, from.y + 20], [1200, 200]);
   // It has the width that it would have there, and the hand keeps the same part of its head.
   expect(place(sheet('score'))[1]).toBe(180);
   expect(place(sheet('score'))[0]).toBeGreaterThan(1200 - Number.parseInt(sheet('score').style.width, 10));
   expect(place(sheet('score'))[0]).toBeLessThan(1200);
-  expect(place(find('main'))[0]).toBeLessThan(board[0]!);
+  // The talk goes under it. Its place at the left is left free, so the board stays where it is.
+  expect(place(sheet('talk'))[1]).toBeGreaterThan(180);
+  expect(place(find('main'))).toEqual(board);
   expect(kept.get()).toEqual(UNMOVED);
   hand('pointerup', 1200, 200);
   expect(kept.get()).toMatchObject({ score: { side: 'r', open: true }, first: 'score' });
@@ -163,16 +165,24 @@ test('an edge is under the hand that pulls it, and is only kept when it is let g
   expect(kept.get().talk.w).toBeNull();
 });
 
-test('a sheet that is pulled so narrow that it goes comes back when the hand turns round, and goes for good when it is let go', () => {
+test('a sheet that gets no narrower goes over the edge with the hand, comes back when that turns round, and goes for good when it is let go there', () => {
   const from = lies('talk');
   const grip = find('.grip');
+  const boardWith = (talk: Partial<Moved['talk']>) => planOf(WINDOW, NOTHING, { ...UNMOVED, talk: { ...UNMOVED.talk, ...talk } }).things.board!.x;
   const away = () => sheet('talk').hasAttribute('data-away');
   const go = (x: number) => {
     hand('pointermove', x, 400, 100);
     frame();
   };
   pull(grip, [from.x - 10, 400], [from.x + 300, 400]);
-  expect(away()).toBe(true);
+  expect(Math.abs(place(sheet('talk'))[0]! - (from.x + 310))).toBeLessThanOrEqual(1);
+  expect(sheet('talk').style.width).toBe(`${TALK.least}px`);
+  // The board is on its way into the middle, and there once the whole sheet is over the edge.
+  expect(place(find('main'))[0]).toBeGreaterThan(boardWith({ w: TALK.least }) + 100);
+  expect(place(find('main'))[0]).toBeLessThan(boardWith({ open: false }));
+  go(WINDOW.width - 10);
+  expect(place(find('main'))[0]).toBe(boardWith({ open: false }));
+  expect([away(), document.documentElement.dataset.pulls]).toEqual([false, 'gone']);
   expect(kept.get()).toEqual(UNMOVED);
   go(from.x + 40);
   expect(away()).toBe(false);
@@ -188,14 +198,16 @@ test('a sheet that was put away is pulled in again by what looks out of it, and 
   doing(() => toggleSheet('talk'));
   const [before, board] = [kept.get(), place(find('main'))];
   const tongue = find('[data-tongue="talk"]');
-  // Its edge is under the hand, and the board makes room when it is wide enough to be read.
+  // Its edge is under the hand, and the board makes room for as much of it as is there.
   pull(tongue, [1434, 170], [1340, 170]);
   expect(sheet('talk').hasAttribute('data-away')).toBe(false);
-  expect([place(sheet('talk'))[0], place(find('main'))]).toEqual([1340, board]);
+  expect([place(sheet('talk'))[0], sheet('talk').style.width]).toEqual([1340, `${TALK.least}px`]);
+  const some = place(find('main'))[0]!;
+  expect(some).toBeLessThan(board[0]! - 40);
   hand('pointermove', 1000, 170, 100);
   frame();
   expect(Math.abs(place(sheet('talk'))[0]! - 1000)).toBeLessThanOrEqual(1);
-  expect(place(find('main'))[0]).toBeLessThan(board[0]!);
+  expect(place(find('main'))[0]).toBeLessThan(some - 80);
   expect(kept.get()).toBe(before);
   // Back at the edge it is not wanted, and the end of the pull is no press.
   hand('pointermove', 1430, 170, 100);
@@ -208,6 +220,28 @@ test('a sheet that was put away is pulled in again by what looks out of it, and 
   hand('pointerup', 1000, 170);
   expect(kept.get().talk).toMatchObject({ open: true, side: 'r', w: Number.parseInt(sheet('talk').style.width, 10) });
   expect(find('[data-tongue="talk"]')).toBeNull();
+});
+
+test('where the scoresheet lies over the coach, that has no way over the edge with the hand, and everything goes when it does', () => {
+  const low: Frame = { width: 1280, height: 800 };
+  page.again(<Table window={low} />);
+  const [least, board] = [planOf(low, NOTHING, { ...UNMOVED, talk: { ...UNMOVED.talk, w: TALK.least } }).things, () => place(find('main'))[0]];
+  const from = planOf(low).things.talk!;
+  pull(find('.grip'), [from.x, 700], [least.talk!.x + 60, 700]);
+  expect([place(sheet('talk'))[0], board()]).toEqual([least.talk!.x, least.board!.x]);
+  hand('pointermove', least.talk!.x + 200, 700, 100);
+  frame();
+  expect(sheet('talk').hasAttribute('data-away')).toBe(true);
+  expect(board()).toBe(planOf(low, NOTHING, { ...UNMOVED, talk: { ...UNMOVED.talk, open: false }, newest: 'score' }).things.board!.x);
+  // By what looks out of it, it comes from under the edge first, and the board makes room when it is wide enough to be read.
+  hand('pointerup', least.talk!.x + 200, 700);
+  const alone = board();
+  pull(find('[data-tongue="talk"]'), [1274, 170], [1200, 170]);
+  expect([place(sheet('talk'))[0], board()]).toEqual([1200, alone]);
+  hand('pointermove', 900, 170, 100);
+  frame();
+  expect(board()).toBeLessThan(alone!);
+  hand('pointerup', 900, 170);
 });
 
 test('a sheet that was only taken by what looks out of it comes with the next press, also with one of a key', () => {

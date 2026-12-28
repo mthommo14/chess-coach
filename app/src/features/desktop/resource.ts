@@ -127,6 +127,17 @@ export function read<T>(key: string, load: () => Promise<T>) {
   if (entry.stale) fetchEntry(key, entry);
 }
 
+/** Reads it like any reader, and waits until the last answer that was asked for is here or could not be had. */
+export async function settled<T>(key: string, load: () => Promise<T>): Promise<void> {
+  read(key, load);
+  const entry = ensure(key, load);
+  let last: Promise<unknown> | null = null;
+  while (last !== entry.coming) {
+    last = entry.coming;
+    await last.catch(() => undefined);
+  }
+}
+
 /** Somebody who wants to spare their connection asked the browser for it, and gets nothing that they did not open. */
 const spares = () => (globalThis.navigator as { connection?: { saveData?: boolean } } | undefined)?.connection?.saveData === true;
 

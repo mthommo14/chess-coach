@@ -58,7 +58,7 @@ const MOST = 3;
 /** So many besides the one that was used last. */
 const MOST_OPEN = 2;
 /** One sitting. The others are still due tomorrow. */
-const MOST_PUZZLES = 10;
+export const MOST_PUZZLES = 10;
 
 /** "the Alien Gambit", in the middle of a sentence. */
 const called = (title: string) => title.replace(/^The /, 'the ');

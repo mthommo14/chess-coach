@@ -2131,6 +2131,8 @@ Request, every field optional:
 ```
 
 - `pattern` is a kind of mistake from `GET /api/training-options`, and `theme` a Lichess theme name.
+- `mixed` is `true` for a set in which only half of the puzzles have the `theme` and the others turn on something else of the same level, so that finding out what to look for is part of each.
+  The set is then called "Mixed puzzles" unless it gets a `title`, and its `rationale` says that half of it is on one idea and not on which.
 - `opening` is an opening of the puzzle library, as `puzzles` in `GET /api/encyclopedia/{topic}/{note}` gives it, for puzzles from that opening.
 - `count` is 1 to 50.
 - `title` is what the set is called, up to 80 characters, in place of a name from what is in it.
@@ -2456,6 +2458,7 @@ A `PathStep`:
 - `why` is one sentence on why this step is there, with the player's own numbers when there are any, and `progress` is what they have done and what is missing, or `null` before they begin.
 - `do` is what the step opens, in order, and `next` the place in it of the one to offer first, or `null` when enough was done for today.
   Everything in `do` can be started at any time, whatever the state.
+  Puzzles that are easier than the easiest of the library are not in it, and a step that has only such puzzles has them at the player's own level.
 - `start` has everything to start it with one press, by `kind`:
 
   | `kind` | What to do with `start` |
@@ -2465,7 +2468,9 @@ A `PathStep`:
   | `play` | Start a game against Stockfish: `{ "title", "fen", "color", "level", "goal" }`, as in `PlayStart`. A `goal` of `queen` is only here: the first to promote a pawn has won, and the game is over |
   | `ask` | `POST /api/chat` with its `message`, as if the player had typed it. Only on a `desk` |
 
-  Where finding the idea is the work, as in "Calculate to the end", the `label` is only "8 puzzles", and `start` has a `title` for the set that does not name it either.
+  From `beginner` up the puzzles of the player's own level are `mixed`: half of them are on what the step is about and count for it.
+  The `label` does not say what that is, and the `title` is the name of the step.
+  Endings, and what somebody new to chess gets, stay on the one theme, and the `label` names it.
 - `notes` are notes of the encyclopedia to read beside it.
 - `board` is a position that stands for the step: the one before the newest of the player's own mistakes that belongs to it, with the player to move, or one the step shows.
   It is `null` where there is neither, as for a step of puzzles before the player has games.

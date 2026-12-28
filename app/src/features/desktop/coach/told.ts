@@ -1,7 +1,7 @@
 // What the app itself says in the talk about the board on show, in the coach's voice: the first words of a thread, the
 // verdict on a game and its moments, how a puzzle went, the moves of two AIs, where a lesson waits. It is worked out each
 // time from what the server already said, without a model, and nothing of it is kept. Pure.
-import type { AiGame, GameReview, Job, Lesson, LevelName, Move, Note, Path, Puzzle, ReviewMove, Strength, TrainingPattern, TriedMove, WrongMoveAnswer } from '@/api/types';
+import type { AiGame, GameReview, Job, Lesson, LevelName, Move, Note, Path, Puzzle, ReviewMove, Strength, TrainingOptions, TrainingPattern, TriedMove, WrongMoveAnswer } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { formatLine } from '@/features/puzzle/moveText';
 import { attemptResult, ownOf, type Ended } from '@/features/puzzle/puzzleMachine';
@@ -44,10 +44,12 @@ export interface Known {
   readonly analyses: boolean;
   /** The kinds of mistake there are puzzles for. */
   readonly ideas: readonly TrainingPattern[];
-  /** In how many days a puzzle that went wrong comes back. */
-  readonly backAfter: number | null;
+  /** The puzzles that went wrong and are due, and in how many days one comes back. */
+  readonly again: TrainingOptions['again'] | null;
   /** What the player could learn next. */
   readonly path: Path | null;
+  /** Those two are from before the last puzzle that was solved, and the server is still asked what comes after its set. */
+  readonly coming: boolean;
   /** The piece that they lost a moment ago against Stockfish, where they want to hear of it. */
   readonly lost: Loss | null;
 }
@@ -303,7 +305,7 @@ export function standsOf(board: Board, known: Known): Told | null {
   switch (subject.kind) {
     case 'walk': return row(waitsAt(board, subject));
     case 'game': return row(trial?.judged && trial.retryOf !== null ? judgedWords(trial.judged, trial.line.start) : null);
-    case 'puzzles': return aboutTry(board, known) ?? row(subject.session && scoreWords(subject.session, known.backAfter, Date.now()));
+    case 'puzzles': return aboutTry(board, known) ?? row(subject.session && scoreWords(subject.session, known.again?.after_days ?? null, Date.now()));
     case 'ai': return row(known.ai && endOf(known.ai, board.line));
     case 'play': {
       const end = row(endOfPlay(board, known.level));

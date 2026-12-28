@@ -1,6 +1,8 @@
 """How well a player plays: what they say, else their rating, else a careful guess."""
 
 import json
+import os
+from datetime import timedelta
 
 import polars as pl
 import pytest
@@ -70,13 +72,32 @@ def test_a_lichess_rating_counts_for_less(data_dir):
         assert config.level() == level.Level("beginner", "rating", 950, "beginner")
 
 
-def with_games(count: int) -> None:
+def with_games(ratings: list[int | None], kind: str = "rapid") -> None:
+    """Rated games of one kind with the rating they had in each, the newest first, and before them all one that was
+    not rated and counts for nothing."""
     config.parquet_dir().mkdir(parents=True, exist_ok=True)
-    row = {c: None for c in schemas.GAMES} | {"time_class": "rapid", "rated": True, "end_time": world.END}
-    pl.DataFrame([row | {"game_id": str(n)} for n in range(count)], schema=schemas.GAMES).write_parquet(
-        config.games_parquet()
-    )
+    row = {c: None for c in schemas.GAMES} | {"time_class": kind, "rated": True}
+    games = [
+        row | {"game_id": str(n), "my_rating": rating, "end_time": world.END - timedelta(days=n)}
+        for n, rating in enumerate([*ratings, None])
+    ]
+    games[-1]["rated"] = False
+    pl.DataFrame(games, schema=schemas.GAMES).write_parquet(config.games_parquet())
     db.build()
+
+
+def test_the_rating_in_their_games_is_kept_until_a_rebuild_and_for_each_player_alone(data_dir, monkeypatch):
+    with_games([1134, 1700])
+    assert config.level().rating == 1134
+    with config.playing_as(config.Player("p1", "example_friend", None, data_dir / "p1")):
+        with_games([1650, 900], "blitz")
+        at_once = (data_dir / "coach.duckdb").stat().st_mtime_ns  # as if both were built in the same moment
+        os.utime(config.coach_db(), ns=(at_once, at_once))
+        assert config.level().rating == 1650
+    with_games([1201, 1134, 1700])
+    assert config.level().rating == 1201
+    monkeypatch.setattr(db, "connect", None)
+    assert config.level().rating == 1201  # and nobody opened the games again for it
 
 
 def test_a_rating_they_say_counts_until_their_own_games_are_enough(data_dir):
@@ -87,9 +108,9 @@ def test_a_rating_they_say_counts_until_their_own_games_are_enough(data_dir):
     assert level.say_rating(1950, config.LICHESS) and config.level().rating == 1700
     rated(rapid=1134)
     assert config.level() == level.Level("strong", "said", 1700, "club")  # nobody knows yet what the 1134 rests on
-    with_games(level.ENOUGH_GAMES - 1)
+    with_games([None] * (level.ENOUGH_GAMES - 1))
     assert config.level().rating == 1700
-    with_games(level.ENOUGH_GAMES)
+    with_games([None] * level.ENOUGH_GAMES)
     assert config.level() == level.Level("club", "rating", 1134, "club")
     assert not level.say_rating(2100, None) and config.level().name == "club"
     said = doing.set_level({"rating": 2100})
