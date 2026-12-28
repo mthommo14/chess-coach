@@ -2,6 +2,7 @@
 // device and are sent the next time a puzzle screen opens or another attempt goes out.
 import { api, ApiError } from '@/api/client';
 import { chosenPlayer } from '@/api/player';
+import { serverNow } from '@/api/server';
 import type { AttemptRequest, LessonProgressRequest } from '@/api/types';
 import { fields, known, list, text } from '@/lib/check';
 import { localId } from '@/lib/ids';
@@ -22,8 +23,6 @@ interface QueuedAttempt {
 
 /** How sending a queue went. */
 interface Sent {
-  /** Results that wait no longer, also those that were refused. */
-  readonly gone: number;
   /** Results that the backend refused for good. */
   readonly refused: number;
   /** Why something still waits, or null when nothing does. */
@@ -59,6 +58,20 @@ function sayFull({ message }: ApiError) {
   isTold = true;
   tellFull(message);
 }
+
+/** Who reads again what the results change. */
+let tellGone: (() => void) | null = null;
+
+/** Runs each time that results have gone to the backend, whoever sent them. */
+export function onGone(tell: () => void): () => void {
+  tellGone = tell;
+  return () => {
+    if (tellGone === tell) tellGone = null;
+  };
+}
+
+/** Nobody answered, or only something in between did. */
+const reachedNobody = (error: unknown): boolean => error instanceof ApiError && error.code === 'unavailable' && (error.status === null || serverNow().away);
 
 function readQueued(value: unknown): QueuedAttempt | null {
   const { id, attempt, drill } = fields(value);
@@ -124,9 +137,8 @@ export async function allAttemptsGoUp(player: Whose): Promise<number> {
 /** How many results of a player have not been sent. */
 export const attemptsWaiting = async (player: Whose): Promise<number> => (await waiting(player)).length;
 
-/** Sends what waits on the device. Gives whether anything of it went. */
-export async function flushAttempts(): Promise<boolean> {
-  return (await flush(chosenPlayer())).gone > 0;
+export async function flushAttempts(): Promise<void> {
+  await flush(chosenPlayer());
 }
 
 function flush(player: Whose): Promise<Sent> {
@@ -155,12 +167,17 @@ async function send(player: Whose): Promise<Sent> {
         done.add(queued.id);
         refused += 1;
         if (isFull(error)) sayFull(error);
-      } else trouble ??= error;
+      } else {
+        trouble ??= error;
+        // Those after it would wait just as long for nobody.
+        if (reachedNobody(error)) break;
+      }
     }
   }
   // Re-read so attempts queued while this flush ran are kept.
   const stays = (queued: QueuedAttempt) => !done.has(queued.id);
   unkept.set(player, (unkept.get(player) ?? []).filter(stays));
   await change(player, (queue) => queue.filter(stays));
-  return { gone: done.size, refused, trouble };
+  if (done.size > 0) tellGone?.();
+  return { refused, trouble };
 }

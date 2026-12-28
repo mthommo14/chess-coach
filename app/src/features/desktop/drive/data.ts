@@ -7,7 +7,7 @@ import { ledTo } from '@/features/puzzle/puzzleMachine';
 
 import { aheadOfGames } from '../games';
 import { setAtHand } from '../library/puzzles/words';
-import { peek, prefetch, reload, useResource } from '../resource';
+import { peek, prefetch, reload, settled, useResource } from '../resource';
 import type { Board, LibraryView, Subject } from '../store/model';
 import { rowsOf } from '../store/names';
 import { failedOf, isGone } from '../store/status';
@@ -89,12 +89,6 @@ export function useDraft(): string {
 
 // ---------- the pages ----------
 
-/** What the results of puzzles decide. Those go first, also one that came a moment ago. */
-async function afterResults<T>(load: () => Promise<T>): Promise<T> {
-  await settleAttempts();
-  return load();
-}
-
 /** What the pages read, by the name it is kept under. */
 const LISTS = {
   sets: () => api.puzzleSets(),
@@ -105,8 +99,8 @@ const LISTS = {
   brilliant: () => api.brilliant(),
   encyclopedia: () => api.encyclopedia(),
   progress: () => api.progress(),
-  'sets:training': () => afterResults(api.trainingOptions),
-  path: () => afterResults(api.path),
+  'sets:training': () => api.trainingOptions(),
+  path: () => api.path(),
   player: (): Promise<PlayerDetails> => api.player(),
   kept: (): Promise<Kept> => api.kept(),
 };
@@ -130,6 +124,9 @@ export const useTraining = (wanted = true) => useResource(wanted ? 'sets:trainin
 
 /** What the player could learn next. What was solved, learnt or played counts, so it is asked for again after those. */
 export const usePath = (wanted = true) => useResource(wanted ? 'path' : null, LISTS.path);
+
+/** Waits until the server has said, by what it knows now, what comes after a set, or could not say it. */
+export const nextRead = () => Promise.all((['sets:training', 'path'] as const).map((key) => settled<unknown>(key, LISTS[key])));
 
 /** Who the page is about, with their level. */
 export const usePlayer = () => useResource('player', LISTS.player);

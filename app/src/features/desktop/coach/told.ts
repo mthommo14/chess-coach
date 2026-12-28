@@ -48,7 +48,7 @@ export interface Known {
   readonly again: TrainingOptions['again'] | null;
   /** What the player could learn next. */
   readonly path: Path | null;
-  /** Those two are not here yet, or from before the last puzzle that was solved, so what comes after a set is not known. */
+  /** Those two are from before the last puzzle that was solved, and the server is still asked what comes after its set. */
   readonly coming: boolean;
   /** The piece that they lost a moment ago against Stockfish, where they want to hear of it. */
   readonly lost: Loss | null;

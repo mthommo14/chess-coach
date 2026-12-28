@@ -40,8 +40,11 @@ let away: boolean;
 let server: ((what: string) => readonly [answer: unknown, status?: number]) | null;
 const answerOf = (answer: unknown, status: number) => ({ ok: status < 400, status, headers: new Headers({ 'X-Chess-Build': 'b' }), json: async () => answer, text: async () => JSON.stringify(answer) }) as unknown as Response;
 
+const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
 /** Lets everything that was answered be read. */
-const settled = () => act(() => jest.advanceTimersByTimeAsync(20));
+const settled = () => pass(20);
+/** So long a set that is over waits for its next thing. */
+const LIMIT = 5000;
 const open = (what: string) => asked.filter((one) => one.what === what);
 async function answer(what: string, with_: unknown, status = 200) {
   const waits = open(what);
@@ -91,6 +94,11 @@ afterEach(async () => {
   jest.useRealTimers();
 });
 
+/** The server takes every result that waits, one after another. */
+async function takesAll() {
+  while (open('attempts').length > 0) await answer('attempts', { ok: true });
+}
+
 const light = () => [...page.box.querySelectorAll('.pill .ink')].map((one) => one.getAttribute('aria-label'));
 /** What can be pressed in the talk. */
 const talk = () => [...page.box.querySelectorAll('.answers:not(.gone) .opt')].map((one) => one.textContent);
@@ -103,7 +111,7 @@ async function before(puzzles: readonly Puzzle[]) {
   provide(`set:${set.id}`, set);
   provide('path', pathWith(0));
   provide('sets:training', TRAINING);
-  const opened = actOnPuzzle(setLoaded(setBoard(newId(), set.id), set, { version: 1, results }, 0), { type: 'lead_in_played', now: 0 });
+  const opened = actOnPuzzle(setLoaded(setBoard(workspace.onShow().id, set.id), set, { version: 1, results }, 0), { type: 'lead_in_played', now: 0 });
   const last = FORK.solution.length - 1;
   workspace.change(() => FORK.solution.slice(0, last).reduce((board, one, at) => (at % 2 === 0 ? move(board, one.uci, 0) : actOnPuzzle(board, { type: 'auto_move_played', now: 0 })), opened));
   page = draw(<Table />);
@@ -144,6 +152,8 @@ test.each([
   await answer('attempts', { ok: true });
   leadsNowhere();
   if (over) expect(talk()).toEqual([]);
+  // One result, and each is asked for once.
+  expect(['path', 'training-options'].map((what) => open(what).length)).toEqual([1, 1]);
   await answer('path', pathWith(1));
   leadsNowhere();
   await answer('training-options', TRAINING);
@@ -169,9 +179,54 @@ test('a game that is read while the last answer is on its way does not bring bac
   await settled();
   doing(() => ['path', 'sets:training'].forEach((kind) => invalidate(kind)));
   await settled();
-  // It is not asked for before the puzzle counts.
-  expect([open('attempts').length, open('path').length]).toEqual([1, 0]);
+  await answer('path', pathWith(0));
+  await answer('training-options', TRAINING);
   leadsNowhere();
+  await answer('attempts', { ok: true });
+  leadsNowhere();
+  await answer('path', pathWith(1));
+  await answer('training-options', TRAINING);
+  expect(light()).toEqual([SKEWERS]);
+});
+
+test.each([
+  ['one result', 0],
+  ['eight results', 7],
+])('with %s waiting for a server that does not answer, what was known before leads on after some seconds', async (_, more) => {
+  const attempt = { set_id: 'before', result: 'solved', first_try: true, mistakes: 0, hints: 0, ms: 1000 };
+  await writeJson(ATTEMPTS_KEY, Array.from({ length: more }, (__, at) => ({ id: `att_${at}`, attempt: { ...attempt, puzzle_id: `p${at}` } })));
+  const solve = await before([OTHER, FORK]);
+  // What was left from the last visit has long been waited for.
+  await pass(LIMIT);
+  solve();
+  press('Enter');
+  await pass(LIMIT - 100);
+  leadsNowhere();
+  await pass(100);
+  expect([light(), talk()[0]]).toEqual([[PINS], PINS]);
+  await starts('pin');
+
+  // It stays until the new answer is here, however late that is.
+  await takesAll();
+  expect([light(), talk()[0]]).toEqual([[PINS], PINS]);
+  await answer('training-options', TRAINING);
+  expect([light(), talk()[0]]).toEqual([[PINS], PINS]);
+  await answer('path', pathWith(1));
+  expect([light(), talk()[0]]).toEqual([[SKEWERS], SKEWERS]);
+});
+
+test('when the server counts the last puzzle and does not say what is next, what was known before leads on as well', async () => {
+  const solve = await before([FORK]);
+  solve();
+  await pass(3000);
+  await answer('attempts', { ok: true });
+  await answer('training-options', TRAINING);
+  leadsNowhere();
+  // From the last answer on, and not from when it was counted.
+  await pass(LIMIT - 3000);
+  expect(light()).toEqual([PINS]);
+  await answer('path', pathWith(1));
+  expect(light()).toEqual([SKEWERS]);
 });
 
 test('with the server away what was known before leads on, and what is right does once it is back', async () => {
@@ -193,8 +248,11 @@ test('with the server away what was known before leads on, and what is right doe
   expect([light(), talk()[0]]).toEqual([[SKEWERS], SKEWERS]);
 });
 
-test('an answer that the server could not take counts when it is sent again, and what is next follows', async () => {
-  const solve = await before([FORK]);
+test.each([
+  ['when the browser is online again', [FORK], () => window.dispatchEvent(new Event('online'))],
+  ['when the coach looks at how the set went', [OTHER, FORK], () => press('Enter')],
+])('an answer that the server could not take counts %s, and what is next follows', async (_, puzzles, again) => {
+  const solve = await before(puzzles);
   let [works, counted] = [false, false];
   server = (what) => {
     if (what === 'attempts' && works) counted = true;
@@ -204,9 +262,9 @@ test('an answer that the server could not take counts when it is sent again, and
   };
   solve();
   await settled();
-  expect(light()).toEqual([PINS]);
+  expect(light()).toEqual([puzzles.length > 1 ? 'See how it went' : PINS]);
   works = true;
-  doing(() => window.dispatchEvent(new Event('online')));
+  doing(again);
   await settled();
   expect(light()).toEqual([SKEWERS]);
 });

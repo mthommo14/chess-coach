@@ -2,11 +2,12 @@
 
 import { useLoss } from '../board/play/loss';
 import { useAiGame, useCanFetch, useGone, useLesson, useMiss, useNote, usePath, usePlayer, useReview, useSet, useStrength, useTraining, useWalk } from '../drive/data';
+import { useComing } from '../drive/results';
 import { useJobs } from '../jobs';
 import type { Board } from '../store/model';
 import { usePick } from '../store/pick';
 import { activeThread } from '../store/threads';
-import { afterSet, isThrough, nextKnown } from './offers';
+import { afterSet, isThrough } from './offers';
 import type { Known } from './told';
 
 const NONE: Known['ideas'] = [];
@@ -18,7 +19,7 @@ export function useWaits(board: Board): boolean {
 }
 
 export function useKnown(board: Board): Known {
-  const training = useTraining();
+  const training = useTraining().data;
   const { subject } = board;
   const miss = useMiss(board);
   const game = subject.kind === 'game' ? subject.id : null;
@@ -34,8 +35,10 @@ export function useKnown(board: Board): Known {
     level: usePlayer().data?.level.name ?? null,
     job: useJobs().find((job) => game !== null && job.game_id === game) ?? null,
     analyses: useCanFetch(),
-    ideas: training.data?.patterns ?? NONE,
-    ...nextKnown(training, usePath()),
+    ideas: training?.patterns ?? NONE,
+    again: training?.again ?? null,
+    path: usePath().data,
+    coming: useComing(),
     lost: useLoss(board),
   };
 }
@@ -43,9 +46,9 @@ export function useKnown(board: Board): Known {
 /** What the light button says once a set is over. Undefined while that is not known. */
 export function useAfterSet(board: Board): string | null | undefined {
   const over = isThrough(board);
-  const known = nextKnown(useTraining(over), usePath(over));
+  const [training, path, coming] = [useTraining(over).data, usePath(over).data, useComing()];
   const thread = usePick(activeThread);
   if (!over) return null;
-  const next = afterSet(board, known, thread);
+  const next = afterSet(board, { again: training?.again ?? null, path, coming }, thread);
   return next && next.label;
 }

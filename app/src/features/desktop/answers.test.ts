@@ -60,8 +60,8 @@ test('what has changed since it was read stands at the next visit, and is not ta
   // Also what this visit has not read yet.
   next.invalidate('path');
   for (const key of ['walks', 'path']) next.read(key, () => new Promise(() => undefined));
-  expect(next.stateOf('walks')).toMatchObject({ data: [{ id: 'w1' }], loading: true, kept: false, old: true });
-  expect(next.stateOf('path')).toMatchObject({ data: { now: 'rook' }, loading: true, kept: false, old: true });
+  expect(next.stateOf('walks')).toMatchObject({ data: [{ id: 'w1' }], loading: true, kept: false });
+  expect(next.stateOf('path')).toMatchObject({ data: { now: 'rook' }, loading: true, kept: false });
 });
 
 test('every player has their own, and a visitor who is nobody yet leaves nothing', () => {

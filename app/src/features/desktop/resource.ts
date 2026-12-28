@@ -17,8 +17,6 @@ export interface Resource<T> {
   readonly loading: boolean;
   /** From the last visit, and nothing has happened here since that changes it. A fresh copy is on its way. */
   readonly kept?: boolean;
-  /** Something has happened since that changes it, so it no longer holds. It is all there is until the fresh copy is here. */
-  readonly old?: boolean;
 }
 
 interface Entry {
@@ -62,7 +60,7 @@ function fetchEntry(key: string, entry: Entry, ahead = false) {
       // Whoever comes next asks again, unless there is nothing to ask for.
       entry.stale = !missing;
       if (ahead && entry.listeners.size === 0) return;
-      publish(entry, { ...entry.value, error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.', missing, later: (error instanceof ApiError && error.retryAt !== null) || undefined, loading: false, kept: undefined, old: undefined });
+      publish(entry, { ...entry.value, error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.', missing, later: (error instanceof ApiError && error.retryAt !== null) || undefined, loading: false, kept: undefined });
     },
   );
 }
@@ -71,7 +69,7 @@ function ensure(key: string, load: () => Promise<unknown>): Entry {
   let entry = entries.get(key);
   if (!entry) {
     const kept = keptAnswer(key);
-    entry = { value: kept ? { ...EMPTY, data: kept.data, kept: !kept.old, old: kept.old || undefined } : EMPTY, load, stale: true, run: 0, coming: Promise.resolve(null), listeners: new Set() };
+    entry = { value: kept ? { ...EMPTY, data: kept.data, kept: !kept.old } : EMPTY, load, stale: true, run: 0, coming: Promise.resolve(null), listeners: new Set() };
     entries.set(key, entry);
   }
   return entry;
@@ -87,20 +85,6 @@ export function invalidate(prefix: string) {
     if (entry.listeners.size > 0) fetchEntry(key, entry);
     // Whoever looks next sees at once that a fresh copy is on its way.
     else entry.value = { ...entry.value, loading: true };
-  }
-}
-
-/**
- * Marks everything whose key starts with `prefix` as changed by something that was done here a moment ago and that the
- * server has yet to hear of. What is on its way is from before it too. `invalidate` asks again once the server has heard.
- */
-export function outgrow(prefix: string) {
-  outdate(prefix);
-  for (const [key, entry] of entries) {
-    if (!key.startsWith(prefix)) continue;
-    entry.stale = true;
-    entry.run += 1;
-    publish(entry, { ...entry.value, loading: true, kept: undefined, old: true });
   }
 }
 
@@ -141,6 +125,17 @@ export function read<T>(key: string, load: () => Promise<T>) {
   const entry = ensure(key, load);
   entry.load = load;
   if (entry.stale) fetchEntry(key, entry);
+}
+
+/** Reads it like any reader, and waits until the last answer that was asked for is here or could not be had. */
+export async function settled<T>(key: string, load: () => Promise<T>): Promise<void> {
+  read(key, load);
+  const entry = ensure(key, load);
+  let last: Promise<unknown> | null = null;
+  while (last !== entry.coming) {
+    last = entry.coming;
+    await last.catch(() => undefined);
+  }
 }
 
 /** Somebody who wants to spare their connection asked the browser for it, and gets nothing that they did not open. */

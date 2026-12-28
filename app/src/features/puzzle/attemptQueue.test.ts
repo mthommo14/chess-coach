@@ -2,9 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { api, ApiError } from '@/api/client';
 import { becomePlayer } from '@/api/player';
+import { heard, missed } from '@/api/server';
 import type { AttemptRequest } from '@/api/types';
 
-import { allAttemptsGoUp, attemptsWaiting, flushAttempts, onFull, settleAttempts, submitAttempt, submitDrill } from './attemptQueue';
+import { allAttemptsGoUp, attemptsWaiting, flushAttempts, onFull, onGone, settleAttempts, submitAttempt, submitDrill } from './attemptQueue';
 
 jest.mock('@/api/client', () => {
   const actual = jest.requireActual('@/api/client');
@@ -132,6 +133,57 @@ describe('attempt queue', () => {
     await submitAttempt(attempt('p3'));
     await submitAttempt(attempt('p4'));
     expect(told).toHaveLength(2);
+    leave();
+  });
+});
+
+describe('several results that wait', () => {
+  const sent = () => postAttempt.mock.calls.map(([{ puzzle_id: puzzle }]) => puzzle);
+  const nobody = new ApiError('unavailable', 'Down.', null);
+  beforeEach(() => AsyncStorage.setItem(KEY, JSON.stringify(['p1', 'p2', 'p3'].map((id) => ({ id, attempt: attempt(id) })))));
+  afterEach(() => heard(null));
+
+  it('wait on in their order after the first that reached nobody, and are not tried', async () => {
+    postAttempt.mockResolvedValueOnce({ ok: true }).mockRejectedValueOnce(nobody);
+    await submitAttempt(attempt('p4'));
+    expect(sent()).toEqual(['p1', 'p2']);
+    expect(await queued()).toEqual(['p2', 'p3', 'p4']);
+    postAttempt.mockReset().mockResolvedValue({ ok: true });
+    await flushAttempts();
+    expect(sent()).toEqual(['p2', 'p3', 'p4']);
+    expect(await queued()).toEqual([]);
+  });
+
+  it('are not tried either when only something in between has answered', async () => {
+    postAttempt.mockImplementation(async () => {
+      missed();
+      throw new ApiError('unavailable', 'Down.', 502);
+    });
+    await flushAttempts();
+    expect(sent()).toEqual(['p1']);
+    expect(await queued()).toEqual(['p1', 'p2', 'p3']);
+  });
+
+  it('are tried when the backend itself could not take the one before them', async () => {
+    postAttempt.mockRejectedValueOnce(new ApiError('unavailable', 'The data is being refreshed.', 503)).mockRejectedValueOnce(new ApiError('internal', 'Something broke.', 500)).mockResolvedValue({ ok: true });
+    await flushAttempts();
+    expect(sent()).toEqual(['p1', 'p2', 'p3']);
+    expect(await queued()).toEqual(['p1', 'p2']);
+  });
+
+  it('are told of once when they have gone, whoever sent them, and not when none has', async () => {
+    const tell = jest.fn();
+    const leave = onGone(tell);
+    postAttempt.mockRejectedValueOnce(nobody).mockResolvedValue({ ok: true });
+    await flushAttempts();
+    expect(tell).not.toHaveBeenCalled();
+    await settleAttempts();
+    expect([tell.mock.calls.length, await queued()]).toEqual([1, []]);
+    await settleAttempts();
+    expect(tell).toHaveBeenCalledTimes(1);
+    postLessonProgress.mockResolvedValue({ ok: true });
+    await submitDrill({ lesson_id: 'lesson_1', line_id: 'main', mistakes: 0, completed: true });
+    expect(tell).toHaveBeenCalledTimes(2);
     leave();
   });
 });

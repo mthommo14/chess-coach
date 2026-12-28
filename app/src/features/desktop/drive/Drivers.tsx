@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { onServerBack } from '@/api/server';
 import type { Strength } from '@/api/types';
-import { flushAttempts, onFull, submitAttempt } from '@/features/puzzle/attemptQueue';
+import { flushAttempts, onFull, onGone, submitAttempt } from '@/features/puzzle/attemptQueue';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 import { loadProgress, saveProgress } from '@/features/puzzle/setProgress';
 
@@ -19,7 +19,7 @@ import { engine, STEP_DEPTH, useEngine } from '../engine/engine';
 import { stepOf } from '../engine/steps';
 import { resumeJobs } from '../jobs';
 import { openingLine } from '../lessonModel';
-import { invalidate, outgrow, readFailed, reload } from '../resource';
+import { invalidate, readFailed, reload } from '../resource';
 import { todayTried } from './today';
 import { goingOf, goOnOne } from '../store/going';
 import { pauseShow, scoreStep } from '../store/layers';
@@ -40,6 +40,7 @@ import { carryOn, comeIn } from './carry';
 import { moreKey, readAhead, useLesson, useMorePuzzles, useReview, useSet, useSteps, useStrength, useWalk } from './data';
 import { looksFor } from './evaluation';
 import { useServerWatch } from './serverWatch';
+import { waitFor } from './results';
 import { giveNumbers, isUnnumbered, isWeighing, weigh } from './weigh';
 import { beginWaiting } from './waiting';
 import { withoutWalk } from '../store/walk';
@@ -58,6 +59,7 @@ export function Drivers({ beside }: { readonly beside: string | null }) {
   useServerWatch();
   useWords();
   useFull();
+  useCounted();
   useComingBack();
   useEffect(() => carryOn(), []);
   useEffect(() => followAhead(readAhead), []);
@@ -211,11 +213,6 @@ function useBeginning(board: Board) {
 const PUZZLE_MS = { intro: 500, replying: 400, revealing: 800, refuted: 1100 } as const;
 const PUZZLE_DOES = { intro: 'lead_in_played', replying: 'auto_move_played', revealing: 'auto_move_played', refuted: 'taken_back' } as const;
 
-/** Reads again what the results of puzzles change. */
-function readCounted() {
-  for (const kind of ['sets', 'path', 'brilliant', 'starts', 'progress']) invalidate(kind);
-}
-
 function usePuzzle(board: Board) {
   const { id } = board;
   const session = sessionOf(board);
@@ -249,15 +246,23 @@ function usePuzzle(board: Board) {
   useEffect(() => {
     if (!attempt) return;
     todayTried(attempt);
-    void submitAttempt(attempt).finally(readCounted);
-    // What comes next hangs on it.
-    for (const kind of ['sets:training', 'path']) outgrow(kind);
+    waitFor(submitAttempt(attempt));
     change(attemptSaved, id);
   }, [attempt, id]);
 }
 
 /** The results of a player who keeps as much as they can are not kept, and they are told so. */
 const useFull = () => useEffect(() => onFull((says) => showToast(says, { short: 'No room to keep this. Delete a chat.', tone: 'error' })), []);
+
+/** What the results of puzzles and drills change is read again once they are with the server, whoever has sent them. */
+const useCounted = () =>
+  useEffect(
+    () =>
+      onGone(() => {
+        for (const kind of ['sets', 'path', 'brilliant', 'starts', 'progress', 'lesson']) invalidate(kind);
+      }),
+    [],
+  );
 
 const WEIGH_TICK_MS = 100;
 
@@ -324,7 +329,7 @@ function useWords() {
 function useComingBack() {
   useEffect(() => {
     const read = () => {
-      void flushAttempts().then((went) => went && readCounted());
+      void flushAttempts();
       resumeJobs();
       readAll();
       // The threads of the other devices first: a conversation whose thread is here is no row of its own.
@@ -342,6 +347,8 @@ function useComingBack() {
       if (hidden) change((now) => hold(pauseShow(now)));
       else again();
     };
+    // Results of the last visit can wait here, and what it knew is from before them.
+    waitFor(flushAttempts());
     watch();
     document.addEventListener('visibilitychange', watch);
     window.addEventListener('online', again);
