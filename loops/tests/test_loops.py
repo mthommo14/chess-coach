@@ -134,7 +134,7 @@ def small(tmp_path, monkeypatch):
         subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@example.com", *args], cwd=at, check=True,
                        capture_output=True)  # fmt: skip
 
-    git("init", "-q", "-b", "main")
+    git("init", "-q", "--template=", "-b", "main")  # without the hooks that this machine gives every new repository
     git("config", "user.name", "x")
     git("config", "user.email", "x@example.com")
     (top / "slow.txt").write_text("one\ntwo\nthree\nfour\n", encoding="utf-8")
