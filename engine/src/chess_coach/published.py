@@ -7,8 +7,13 @@ Lichess library. Each file is stored compressed under a name that carries a hash
 shared manifest also has each player's coaching settings, because the app needs their time zone before their games.
 
 The hosted copy fetches the files into its temporary folder when the first signed-in request arrives, and looks for a
-newer manifest once a minute. The library is fetched only when something needs it, because it is the largest file
-and most visits do without it.
+newer manifest once a minute. The player of an account that has no games yet, or no longer, has an empty file there.
+The library is fetched only when something needs it, because it is the largest file and most visits do without it.
+
+The players of the accounts are not in `chess-coach publish`. The worker (`worker.py`) puts each on a shelf of their
+own with `publish_player`, a version after every part of its work, and touches nobody else's shelf and nothing in
+`shared/`. The queue says which version is out (`work_queue.version`), so the hosted copy fetches it at the next request
+and not up to a minute later.
 """
 
 import contextlib
@@ -17,6 +22,7 @@ import hashlib
 import json
 import logging
 import os
+import shutil
 import sqlite3
 import threading
 import time
@@ -27,18 +33,24 @@ from pathlib import Path
 
 import httpx
 
-from chess_coach import config, players, supabase
+from chess_coach import accounts_store, config, db, players, supabase, work_queue
 from chess_coach.config import coach_db, library_db, raw_dir
 
 log = logging.getLogger("chess_coach.published")
 
 MANIFEST = "manifest.json"
 CHECK_SECONDS = 60.0  # how often the hosted copy looks for a newer version
+MISSED_SECONDS = 10.0  # before a newer version that could not be fetched is asked for again
 KEEP_SECONDS = 365 * 86400  # a file's name changes with its contents, so it may be cached for as long as anyone likes
 
 
 class NotPublishedError(RuntimeError):
     """The hosted copy has no data to show, or could not fetch it."""
+
+
+class NothingYetError(NotPublishedError):
+    """The bucket was asked and has nothing for this player. One of an account then has an empty `coach.duckdb` here, so
+    everything can be read for them and is empty. Storage that cannot be reached is no reason for this one."""
 
 
 @dataclass(frozen=True)
@@ -109,6 +121,69 @@ def publish(with_library: bool = True) -> dict[str, dict]:
     return out
 
 
+def publish_player() -> str:
+    """Upload what changed for the chosen player, who has an account. Returns the version, for `work_queue.show`."""
+    chosen = config.player()
+    if chosen is None or not chosen.added_here:
+        raise ValueError("Only an account's player is published by themselves.")
+    return _publish(chosen.id)["version"]
+
+
+def remove(player_id: str) -> None:
+    """Take everything of an account's player off the site: first the manifest, so that nobody is told of a file that
+    is gone. It can be done again after it was cut short. Raises what `supabase` raises when the storage is away."""
+    if not accounts_store.is_theirs(player_id):
+        raise ValueError(f"The shelf {player_id} is not an account's.")
+    there = supabase.names(player_id)
+    supabase.delete([f"{player_id}/{MANIFEST}"] if MANIFEST in there else [])
+    supabase.delete(sorted(f"{player_id}/{name}" for name in there if name != MANIFEST))
+
+
+def _version_file() -> Path:
+    return config.data_dir() / "shelf.version"
+
+
+def version_here() -> str | None:
+    """Which version of their shelf the chosen player's tables on a worker's disk go back to."""
+    path = _version_file()
+    return path.read_text(encoding="utf-8") if path.exists() else None
+
+
+def keep_version(version: str) -> None:
+    """The tables here are that version, and what a worker finds from now on comes on top of it."""
+    _version_file().write_text(version, encoding="utf-8")
+
+
+def bring_back(version: str | None) -> None:
+    """Have on a worker's disk what is on the chosen player's shelf, in the place of what is here of them. The games as
+    their site sent them can be as old as the tables were, so they go too and are fetched again. With None nothing is
+    out, or not any more, and nothing stays here. When the bucket has lost what was out, all that is here stays."""
+    import duckdb
+
+    shelf = _Shelf(_own_shelf())
+    stored = supabase.download(f"{shelf.name}/{MANIFEST}") if version else None
+    if version and stored is None:
+        return
+    for folder in (config.parquet_dir(), config.data_dir() / "raw"):
+        if folder.exists():
+            shutil.rmtree(folder)
+    for path in (_version_file(), coach_db()):
+        path.unlink(missing_ok=True)
+    if stored is None:
+        return
+    entries = json.loads(stored)["files"]
+    for file in _files(shelf.name):
+        if file.name in entries:
+            shelf.place(file, entries[file.name])
+    config.parquet_dir().mkdir(parents=True)
+    with contextlib.closing(duckdb.connect(str(coach_db()), read_only=True)) as con:
+        for name, file in db.files().items():
+            target = str(config.parquet_dir() / file).replace("'", "''")
+            with contextlib.suppress(duckdb.CatalogException):  # it is from before there was such a table
+                con.execute(f"COPY {name} TO '{target}' (FORMAT parquet)")
+    keep_version(version)
+
+
 def _publish(shelf: str, with_library: bool = False) -> dict:
     """Upload what changed on one shelf, then the manifest that names it."""
     stored = supabase.download(f"{shelf}/{MANIFEST}")
@@ -126,7 +201,9 @@ def _publish(shelf: str, with_library: bool = False) -> dict:
     part = before["library"]
     if with_library and library_db().exists():
         part = _publish_library(part, there)
-    manifest = {"published_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "files": files, "library": part}
+    version = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()[:16]
+    manifest = {"published_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "version": version, "files": files,
+                "library": part}  # fmt: skip
     if shelf == SHARED:
         manifest["players"] = _coaching_settings()
     body = json.dumps(manifest, indent=1).encode()
@@ -209,20 +286,82 @@ class _Shelf:
         self.manifest: dict | None = None
         self.placed: dict[str, str] = {}  # each file here and the hash it has
         self.checked_at = 0.0
+        self.heard: str | None = None  # the version the queue named when this was fetched
+        self.missed_at = -MISSED_SECONDS
+        self.whose: tuple[str | None, str] | None = None  # the account the files here are from, for an account's player
+        self.is_empty = False
+
+    def belong_to(self, player: config.Player) -> None:
+        """What is here is from this account on Chess.com or Lichess, or else it is fetched anew. Another copy of the
+        program may have unlinked the one before, and its games are not shown for a moment longer."""
+        whose = (player.site, player.username)
+        with self.lock:
+            if self.whose != whose:
+                self.manifest, self.placed, self.is_empty, self.whose = None, {}, False, whose
+            if not player.username:
+                self._empty()
+                raise NothingYetError("This player has no account to fetch games from.")
+
+    def ensure_version(self, version: str | None) -> None:
+        """The same as `ensure`, but a version that was not named before is fetched at once. The manifest goes up before
+        its version is named, so whoever hears of one finds it, or a newer one. With None nothing is shown, whatever the
+        bucket still has: nothing was published yet, or it was of an account that was unlinked."""
+        if version is None:
+            with self.lock:
+                self._empty()
+            raise NothingYetError("Nothing has been published yet.")
+        if self.manifest is not None and version == self.heard:
+            self.ensure()
+            return
+        if self.manifest is not None and time.monotonic() - self.missed_at < MISSED_SECONDS:
+            return
+        with self.lock:
+            if self.manifest is not None and version == self.heard:  # another request has fetched it
+                return
+            try:
+                self._update(timeout=20)
+            except NotPublishedError as err:
+                if self.manifest is None:
+                    raise
+                log.warning("could not fetch the newer data: %s", err)  # what is here still works
+                self.missed_at = time.monotonic()
+                return
+            self.heard, self.checked_at = version, time.monotonic()
+
+    def _empty(self) -> None:
+        """Nothing of the chosen player's is here. A file that changes tells the review cache that it is new."""
+        self.manifest, self.placed = None, {}
+        if self.is_empty and coach_db().exists():
+            return
+        try:
+            shutil.rmtree(config.data_dir() / "raw", ignore_errors=True)
+            coach_db().parent.mkdir(parents=True, exist_ok=True)
+            fresh = coach_db().with_name("coach.duckdb.new")
+            shutil.copyfile(db.empty_db(), fresh)
+            os.replace(fresh, coach_db())
+        except OSError as err:
+            raise NotPublishedError(f"The empty tables could not be put here: {err}") from err
+        self.is_empty = True
 
     def ensure(self) -> None:
         """The first call waits for the data; later ones look for a newer version now and then."""
         if self.manifest is None:
+            wanted_at = time.monotonic()
             with self.lock:
                 if self.manifest is None:
-                    self._update(timeout=20)
+                    if self.is_empty and self.checked_at > wanted_at:  # one screen asks for many things at once
+                        raise NothingYetError("Nothing has been published yet.")
                     self.checked_at = time.monotonic()
+                    self._update(timeout=20)
             return
         if time.monotonic() - self.checked_at < CHECK_SECONDS or not self.lock.acquire(blocking=False):
             return
         try:
             self.checked_at = time.monotonic()
             self._update(timeout=5)
+        except NothingYetError:
+            if self.manifest is None:  # what was here is gone
+                raise
         except NotPublishedError as err:
             log.warning("could not look for newer data: %s", err)  # what is here still works
         finally:
@@ -232,7 +371,10 @@ class _Shelf:
         try:
             stored = supabase.download(f"{self.name}/{MANIFEST}", timeout=timeout)
             if stored is None:
-                raise NotPublishedError("Nothing has been published yet.")
+                chosen = config.player()
+                if chosen and chosen.added_here and chosen.id == self.name:
+                    self._empty()
+                raise NothingYetError("Nothing has been published yet.")
             manifest = json.loads(stored)
             for file in _files(self.name):
                 entry = manifest["files"].get(file.name)
@@ -240,29 +382,36 @@ class _Shelf:
                     self.place(file, entry)
         except (httpx.HTTPError, supabase.StorageError, OSError, ValueError) as err:
             raise NotPublishedError(f"The data could not be fetched: {err or type(err).__name__}") from err
-        self.manifest = manifest
+        self.manifest, self.is_empty = manifest, False
 
     def place(self, file: File, entry: dict) -> None:
-        if self.placed.get(file.name) == entry["sha256"]:
-            return
-        packed = supabase.download(entry["object"])
-        if packed is None:
-            raise NotPublishedError(f"{entry['object']} is named in the manifest but missing.")
-        body = gzip.decompress(packed)
-        if hashlib.sha256(body).hexdigest() != entry["sha256"]:
-            raise NotPublishedError(f"{entry['object']} is damaged.")
+        # The time it was made here says when the games were last fetched, and tells the review cache it is new.
+        times = (entry["changed"], entry["changed"])
         path = file.path()
+        if self.placed.get(file.name) == entry["sha256"]:
+            os.utime(path, times)  # the site was asked again, and had nothing new
+            return
+        body = _unpacked(entry)
         path.parent.mkdir(parents=True, exist_ok=True)
         fresh = path.with_name(f"{path.name}.new")
         fresh.write_bytes(body)
-        # The time it was made here says when the games were last fetched, and tells the review cache it is new.
-        os.utime(fresh, (entry["changed"], entry["changed"]))
+        os.utime(fresh, times)
         os.replace(fresh, path)
         self.placed[file.name] = entry["sha256"]
         if file.name == "openings.parquet":
             from chess_coach import openings
 
             openings.book.cache_clear()
+
+
+def _unpacked(entry: dict) -> bytes:
+    packed = supabase.download(entry["object"])
+    if packed is None:
+        raise NotPublishedError(f"{entry['object']} is named in the manifest but missing.")
+    body = gzip.decompress(packed)
+    if hashlib.sha256(body).hexdigest() != entry["sha256"]:
+        raise NotPublishedError(f"{entry['object']} is damaged.")
+    return body
 
 
 _shelves: dict[str, _Shelf] = {}
@@ -276,9 +425,35 @@ def _shelf(name: str) -> _Shelf:
 
 def ensure() -> None:
     """Have the published data of the chosen player here, and what all players share."""
-    own = _own_shelf()
-    for name in (SHARED, own):
-        _shelf(name).ensure()
+    chosen, own = config.player(), _shelf(_own_shelf())
+    _shelf(SHARED).ensure()
+    if chosen is None or not chosen.added_here:
+        own.ensure()
+        return
+    own.belong_to(chosen)
+    try:
+        version = work_queue.version(chosen.id)
+    except _database_away() as err:
+        log.warning("the queue did not say which version is out: %s", type(err).__name__)
+        own.ensure()  # which looks for itself, once a minute
+        return
+    own.ensure_version(version)
+
+
+def _database_away() -> type[Exception]:
+    from chess_coach import postgres  # which this computer may not have
+
+    return postgres.UnavailableError
+
+
+def put_away(player_id: str) -> None:
+    """Take what was fetched for this player off this computer. It is no longer in the bucket either."""
+    folder = config.shared_dir() / "players" / player_id
+    with _shelf(player_id).lock:
+        shutil.rmtree(folder / "raw", ignore_errors=True)
+        (folder / "coach.duckdb").unlink(missing_ok=True)
+    with _shelves_lock:
+        _shelves.pop(player_id, None)
 
 
 def ensure_shared() -> None:
@@ -287,7 +462,11 @@ def ensure_shared() -> None:
 
 
 def coaching() -> config.Coaching:
-    """The published coaching settings of the chosen player: none of them before anything was published."""
+    """The published coaching settings of the chosen player: none of them before anything was published. An account's
+    player has their own in the accounts' tables."""
+    chosen = config.player()
+    if chosen and chosen.added_here:
+        return chosen.coaching
     named = (_shelf(SHARED).manifest or {}).get("players", {})
     return config.Coaching.read(named.get(_own_shelf(), {}))
 

@@ -15,10 +15,11 @@ import threading
 import time
 from pathlib import Path
 
+import duckdb
 import pytest
 import uvicorn
 
-from chess_coach import config, players, server, state
+from chess_coach import config, mail, players, server, state
 from tests import shell
 
 ROOT = config.ENGINE_ROOT.parent
@@ -140,6 +141,48 @@ def test_start_ps1_goes_on_without_games_and_knows_whom_the_backend_is_for(insta
     assert says in done.stdout
 
 
+# ---------- the worker ----------
+
+# What the script starts in place of `chess-coach worker`: it fails the first time, and then was told to stop.
+WORKER = """
+import json, os, sys
+from pathlib import Path
+told = Path("told.jsonl")
+names = ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_DB_HOST", "OPENROUTER_API_KEY", "CHESS_COACH_DATA_DIR")
+with told.open("a") as out:
+    out.write(json.dumps([sys.argv[1:], *map(os.environ.get, names)]) + "\\n")
+print("said by the worker")
+sys.exit(len(told.read_text().splitlines()) == 1)
+"""
+
+
+@pytest.mark.skipif(os.name != "nt", reason="The scheduled task is for Windows.")
+def test_the_worker_starts_again_after_an_error_and_gets_only_its_own_settings(installed):
+    engine, folder = installed / "engine", installed.parent / "a folder"
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", engine / ".venv"], check=True, timeout=120)
+    (engine / "chess_coach").mkdir()
+    (engine / "chess_coach" / "cli.py").write_text(WORKER)
+    folder.mkdir()
+    settings = installed.parent / "settings"
+    settings.write_text(
+        "SUPABASE_URL='https://project.supabase.example'\nSUPABASE_SECRET_KEY=\"a=secret\"\n"
+        "SUPABASE_DB_HOST=from-the-file\nOPENROUTER_API_KEY=not-for-the-worker\n"
+    )
+    script, log = installed / "scripts" / "lib" / "run-worker.ps1", folder / "worker.log"
+    command = f"function Start-Sleep {{}}\n& '{script}' -DataDir '{folder}' -Settings '{settings}' -Log '{log}'"
+    done = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
+        capture_output=True, encoding="utf-8", errors="replace", timeout=300, check=False,
+        env=shell.environment(SUPABASE_DB_HOST="from-the-environment"),
+    )  # fmt: skip
+    assert done.returncode == 0, done.stdout + done.stderr
+    once = [["worker"], "https://project.supabase.example", "a=secret", "from-the-environment", None, str(folder)]
+    assert [json.loads(line) for line in (engine / "told.jsonl").read_text().splitlines()] == [once, once]
+    said = log.read_text(encoding="utf-8")
+    assert said.count("said by the worker") == 2 and "starts again in a minute" in said and "secret" not in said
+    assert said.rstrip().endswith("stopped")
+
+
 # ---------- deploying ----------
 
 SITE = (
@@ -184,6 +227,8 @@ class Site:
         folder = '[ "$1 $2 $3" = "run build:web --" ] || exit 1\nout="$4"'
         shell.stand_in(self.first, "npm", f'{folder}\nmkdir -p "$out"\n{page}')
         shell.stand_in(self.first, "python3", f'exec "{Path(sys.executable).as_posix()}" "$@"')
+        # `uv run --frozen python`, with this checkout's packages and code
+        shell.stand_in(self.first, "uv", f'shift 3\nexec "{Path(sys.executable).as_posix()}" "$@"')
 
     def git(self, *words: str) -> str:
         env = shell.environment(
@@ -298,9 +343,44 @@ def test_only_what_is_named_is_laid_out_and_nothing_is_sent(site):
         "app.py", "trim.py", "pyproject.toml", "uv.lock", "vercel.json", ".vercelignore",
         "engine/src/chess_coach/server.py", "third_party/lichess-puzzler-tagger/tagger.py", "ai-games/one.json",
         "stockfish/stockfish-19-lite-single.js", "stockfish/stockfish-19-lite-single.wasm", "stockfish/Copying.txt",
-        "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "commissioner-OFL.txt",
+        "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "commissioner-OFL.txt", "empty.duckdb",
     }  # fmt: skip
     assert (staged / "app.py").read_text() == "hosting/app.py"
+    with duckdb.connect(str(staged / "empty.duckdb"), read_only=True) as con:
+        assert con.execute("SELECT count(*) FROM games").fetchone() == (0,)
+        assert con.execute("SELECT count(*) FROM puzzles").fetchone() == (0,)
+
+
+def test_who_may_sign_up_and_who_the_email_is_from_are_sent_also_when_nobody_said(site):
+    """Vercel keeps what was sent before, so a site that was open would stay open."""
+    assert site.deploy("--settings-only").returncode == 0
+    assert site.setting("CHESS_COACH_SIGN_UP") == "owner"
+    assert site.setting("CHESS_COACH_MAIL_FROM") == mail.SENDER
+    assert site.setting(mail.ANSWERS) == "none"
+    env = site.tree / ".env"
+    env.write_text(
+        f'{env.read_text()}CHESS_COACH_SIGN_UP=open\nCHESS_COACH_MAIL_FROM="Chess <code@chess.example>"\n'
+        f"{mail.ANSWERS}=help@chess.example\n"
+    )
+    assert site.deploy("--settings-only").returncode == 0
+    assert site.setting(mail.ANSWERS) == "help@chess.example"
+    assert site.setting("CHESS_COACH_SIGN_UP") == "open"
+    assert site.setting("CHESS_COACH_MAIL_FROM") == "Chess <code@chess.example>"
+    done = site.deploy("--settings-only", CHESS_COACH_SIGN_UP="everyone")
+    assert done.returncode != 0 and "owner or open" in done.stderr
+
+
+@pytest.mark.parametrize(("lacks", "says"), [("CHESS_COACH_MAIL_FROM", "reaches only"), (mail.ANSWERS, "privacy page")])
+def test_a_site_is_not_opened_whose_codes_reach_nobody_or_whose_owner_cannot_be_written_to(site, lacks, says):
+    """Whoever asked for a code would wait for an email that never comes."""
+    settings = {
+        "CHESS_COACH_SIGN_UP": "open",
+        "CHESS_COACH_MAIL_FROM": "Chess <code@chess.example>",
+        mail.ANSWERS: "help@chess.example",
+    }
+    done = site.deploy("--settings-only", **(settings | {lacks: ""}))
+    assert done.returncode != 0 and says in done.stderr
+    assert site.setting("CHESS_COACH_SIGN_UP") is None, "and nothing was sent"
 
 
 # ---------- the verify skill's server ----------

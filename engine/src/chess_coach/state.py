@@ -16,9 +16,21 @@ import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
-from chess_coach import migrations
-from chess_coach.config import Player, data_dir, player, playing_as, shared_dir, shared_state, state_db
+from chess_coach import ceilings, migrations
+from chess_coach.ceilings import OverBudgetError
+from chess_coach.config import (
+    Player,
+    data_dir,
+    hosted,
+    player,
+    playing_as,
+    shared_dir,
+    shared_state,
+    state_db,
+    time_zone,
+)
 
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
@@ -101,6 +113,41 @@ def common() -> Iterator[_Connection]:
         yield con
 
 
+MOST_KEPT_BYTES = 20_000_000  # of one player on the hosted copy, whose database is small and shared by all
+
+
+class FullError(RuntimeError):
+    """The player keeps as much as they can. The words are for them."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            f"This cannot be kept, because your {MOST_KEPT_BYTES // 1_000_000} MB on this site are full. Delete "
+            "conversations you no longer need. That makes room after about ten minutes."
+        )
+
+
+def is_an_accounts() -> bool:
+    """Whether the work at hand is for a player who came with an account of their own, and not for one of the owner's.
+    These have ceilings on the hosted copy."""
+    who = player() if hosted() else None
+    return who is not None and who.added_here
+
+
+@contextlib.contextmanager
+def adding() -> Iterator[_Connection]:
+    """`connect` for what adds to what the player keeps: it raises FullError when there is no room for more. What makes
+    nothing larger uses `connect`, and so does what belongs to an answer that has begun: its question was let in."""
+    with connect() as con:
+        if is_an_accounts():
+            _find_room(con)
+        yield con
+
+
+def _find_room(con) -> None:
+    if con.kept_bytes() >= MOST_KEPT_BYTES:
+        raise FullError
+
+
 def init() -> None:
     """Create state.sqlite. Postgres makes its tables on the first connection, so a start does not wait for it."""
     if shared_state():
@@ -117,7 +164,7 @@ def create_set(
 ) -> dict:
     """With `goes_on` it has no end: that is what its next puzzles should be like (practice.py)."""
     set_id = new_id("set")
-    with connect() as con:
+    with adding() as con:
         con.execute(
             "INSERT INTO puzzle_sets (id, title, rationale, created_at, session_id, goes_on) VALUES (?, ?, ?, ?, ?, ?)",
             (set_id, title, rationale, now_iso(), session_id, json.dumps(goes_on) if goes_on is not None else None),
@@ -140,7 +187,7 @@ def goes_on(set_id: str) -> dict | None:
 
 def add_to_set(set_id: str, position: int, puzzle: dict) -> None:
     """At that place. Two windows that ask at once get the puzzle of the first."""
-    with connect() as con:
+    with adding() as con:
         con.execute(
             "INSERT INTO puzzle_set_items (set_id, position, puzzle_id, puzzle_json) VALUES (?, ?, ?, ?) "
             "ON CONFLICT (set_id, position) DO NOTHING",
@@ -212,7 +259,7 @@ def record_attempt(
     `write_id` that is here already changes nothing."""
     good = result == "good"
     kept = "skipped" if good else result
-    with connect() as con:
+    with adding() as con:
         con.execute(
             "INSERT INTO attempts "
             "(set_id, puzzle_id, result, good, first_try, mistakes, hints, ms, created_at, write_id) "
@@ -222,7 +269,7 @@ def record_attempt(
 
 
 def add_puzzle_mistake(set_id: str, puzzle_id: str) -> None:
-    with connect() as con:
+    with adding() as con:
         con.execute(
             "INSERT INTO puzzle_mistakes VALUES (?, ?, 1) "
             "ON CONFLICT(set_id, puzzle_id) DO UPDATE SET mistakes = puzzle_mistakes.mistakes + 1",
@@ -295,7 +342,7 @@ def add_chat_messages(session_id: str, messages: list[dict]) -> None:
 
 def add_chat_turn(session_id: str, message: str, board: dict | None) -> int:
     """What the player asked, kept before it is answered."""
-    with connect() as con:
+    with adding() as con:
         # Only one turn runs at a time, so one that still says so was cut off with the program that ran it.
         con.execute(
             "UPDATE chat_history SET status = 'failed' WHERE session_id = ? AND status = 'running'", (session_id,)
@@ -446,37 +493,71 @@ def titles(wanted: list[tuple[str, str]]) -> dict[tuple[str, str], str]:
     return out
 
 
-ONE_PLAYERS_PART = 0.6  # of the day's limit, so that with two players neither can leave the other nothing
+ONE_PLAYERS_PART = 0.6  # of the day's limit, so that with two players neither can leave the other nothing. The rest is
+# also the most that all accounts but the owner's may have together, when the limit is a small one.
+
+
+def spender() -> str | None:
+    """The account that whatever the work at hand uses is counted for, or None when that is the owner. It goes by the
+    account and not by the player, so that another player does not start it again."""
+    from chess_coach import accounts_store
+
+    who = player()
+    if who is None or not is_an_accounts():
+        return None
+    return accounts_store.account_of(who.id) or who.id  # the account is being deleted: what is under way still counts
+
+
+def clock() -> ZoneInfo:
+    """The time zone in which the player is told when something is back."""
+    who = player()
+    return who.coaching.time_zone if who is not None and is_an_accounts() else time_zone()
 
 
 def add_spend(usd: float) -> None:
-    who = player()
+    who, account = player(), spender()
     with common() as con:
-        _add_spend(con, usd, who)
+        _add_spend(con, usd, who, account)
 
 
-def _add_spend(con, usd: float, who: Player | None) -> int:
+def _add_spend(con, usd: float, who: Player | None, account: str | None) -> int:
     sql = "INSERT INTO model_spend (usd, created_at) VALUES (?, ?) RETURNING id"
     spend_id = con.execute(sql, (usd, now_iso())).fetchone()[0]
     if who:
-        con.execute("INSERT INTO model_spend_by (spend_id, player) VALUES (?, ?)", (spend_id, who.id))
+        sql = "INSERT INTO model_spend_by (spend_id, player, account_id) VALUES (?, ?, ?)"
+        con.execute(sql, (spend_id, who.id, account))
     return spend_id
 
 
-def reserve_spend(usd: float, limit: float) -> int | None:
-    """Set `usd` aside for a call about to be made for the chosen player, or None when that would take the day over
-    `limit`, or this player over their part of it when there are more of them.
+def reserve_spend(usd: float, limit: float) -> int:
+    """Set `usd` aside for a call about to be made for the chosen player. Raises OverBudgetError when that would take
+    the day over `limit`, one of the owner's players over their part of it when there are more of them, or an account
+    over what `ceilings.py` lets it have.
 
     Looking and writing are one step, so calls made at the same moment cannot pass the limit together."""
     from chess_coach import players
 
-    who = player()
+    who, account, zone = player(), spender(), clock()  # asked here, because `common` is about nobody
     part = limit * ONE_PLAYERS_PART if len(players.everyone()) > 1 else limit
     with common() as con:
         con.begin_exclusive()
-        if _spent(con) + usd > limit or _spent_by(con, who) + usd > part:
-            return None
-        return _add_spend(con, usd, who)
+        if account:
+            own, everyone = _spent_by_accounts(con, account)
+            ceilings.find_money(own, everyone, usd, zone, limit * (1 - ONE_PLAYERS_PART))
+        over = ceilings.is_over
+        if over(_spent(con), usd, limit) or (not account and over(_spent_by(con, who), usd, part)):
+            raise OverBudgetError("The coach has used up today's budget.", ceilings.midnight(), zone)
+        return _add_spend(con, usd, who, account)
+
+
+def _spent_by_accounts(con, account: str) -> tuple[dict[str, float], dict[str, float]]:
+    """What each day of the last 30 has cost for this account, and for all that are not the owner's together."""
+    rows = con.execute(
+        "SELECT substr(s.created_at, 1, 10) AS day, sum(CASE WHEN b.account_id = ? THEN s.usd ELSE 0 END), sum(s.usd) "
+        "FROM model_spend s JOIN model_spend_by b ON b.spend_id = s.id "
+        "WHERE b.account_id IS NOT NULL AND s.created_at >= ? GROUP BY 1", (account, f"{ceilings.first_day()}"),
+    ).fetchall()  # fmt: skip
+    return {day: own for day, own, _ in rows}, {day: usd for day, _, usd in rows}
 
 
 def settle_spend(spend_id: int, usd: float) -> None:
@@ -504,6 +585,30 @@ def spent_today() -> float:
         return _spent(con)
 
 
+# ---------- Stockfish on the hosted copy (coach/engine.py) ----------
+
+
+def engine_use(account: str | None) -> tuple[float, float, float]:
+    """The seconds Stockfish has searched since midnight UTC: for this account, for all accounts but the owner's, and
+    for everyone."""
+    with common() as con:
+        return tuple(con.execute(
+            "SELECT coalesce(sum(CASE WHEN account_id = ? THEN seconds END), 0), "
+            "coalesce(sum(CASE WHEN account_id <> '' THEN seconds END), 0), coalesce(sum(seconds), 0) "
+            "FROM engine_use WHERE day = ?", (account or "", now_iso()[:10]),
+        ).fetchone())  # fmt: skip
+
+
+def note_engine(account: str | None, seconds: float) -> None:
+    """Count a search of that long. None is the owner."""
+    with common() as con:
+        con.execute(
+            "INSERT INTO engine_use (day, account_id, seconds) VALUES (?, ?, ?) ON CONFLICT (day, account_id) "
+            "DO UPDATE SET seconds = engine_use.seconds + excluded.seconds", (now_iso()[:10], account or "", seconds),
+        )  # fmt: skip
+        con.execute("DELETE FROM engine_use WHERE day < ?", (f"{ceilings.first_day()}",))
+
+
 # ---------- board events ----------
 
 
@@ -529,7 +634,7 @@ def _lines_json(lesson: dict) -> str:
 
 
 def create_lesson(lesson_id: str, lesson: dict, puzzle_set_id: str | None, session_id: str | None) -> None:
-    with connect() as con:
+    with adding() as con:
         con.execute(
             "INSERT INTO lessons (id, title, opening_name, eco, side, intro, lines_json, links_json, puzzle_set_id, "
             "session_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -616,7 +721,7 @@ def get_lesson(lesson_id: str) -> dict | None:
 
 def record_drill(lesson_id: str, line_id: str, mistakes: int, completed: bool, write_id: str | None = None) -> None:
     """One with a `write_id` that is here already changes nothing."""
-    with connect() as con:
+    with adding() as con:
         con.execute(
             "INSERT INTO lesson_drills (lesson_id, line_id, mistakes, completed, created_at, write_id) "
             "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (write_id) DO NOTHING",
@@ -637,7 +742,7 @@ MEMORY_KINDS = ("goal", "session", "check", "preference")
 def add_memory(kind: str, text: str, evidence: str | None = None) -> dict:
     ts = now_iso()
     memory_id = new_id("mem")
-    with connect() as con:
+    with adding() as con:
         con.execute(
             "INSERT INTO coach_memory (id, kind, text, evidence, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
             (memory_id, kind, text, evidence, ts, ts),
@@ -692,7 +797,7 @@ def delete_memory(memory_id: str) -> bool:
 def keep_plan(title: str, days_json: str) -> None:
     """The new plan takes the place of the one there was."""
     ts = now_iso()
-    with connect() as con:
+    with adding() as con:
         con.execute("UPDATE plans SET ended_at = ? WHERE ended_at IS NULL", (ts,))
         con.execute(
             "INSERT INTO plans (id, title, days_json, created_at) VALUES (?, ?, ?, ?)",
@@ -830,7 +935,7 @@ def _simulation(row: sqlite3.Row) -> dict:
 def add_simulation(start_fen: str, color: str, level: int, game_id: str | None, ply: int | None) -> dict:
     ts = now_iso()
     sim_id = new_id("sim")
-    with connect() as con:
+    with adding() as con:
         con.execute(
             "INSERT INTO simulations (id, game_id, ply, start_fen, color, level, moves_json, created_at, updated_at) "
             "VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?)",
@@ -865,13 +970,17 @@ def list_simulations() -> list[dict]:
 
 def keep_simulation(sim_id: str, start_fen: str, color: str, level: int, moves: list[str], result: str | None) -> None:
     """A game that was played in the browser, or as far as it has come."""
-    ts = now_iso()
+    ts, text = now_iso(), json.dumps(moves)
     with connect() as con:
+        if is_an_accounts():
+            there = con.execute("SELECT moves_json FROM simulations WHERE id = ?", (sim_id,)).fetchone()
+            if there is None or len(text) > len(there[0]):
+                _find_room(con)
         con.execute(
             "INSERT INTO simulations (id, start_fen, color, level, moves_json, result, created_at, updated_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET level = excluded.level, "
             "moves_json = excluded.moves_json, result = excluded.result, updated_at = excluded.updated_at",
-            (sim_id, start_fen, color, level, json.dumps(moves), result, ts, ts),
+            (sim_id, start_fen, color, level, text, result, ts, ts),
         )
 
 
@@ -885,7 +994,7 @@ def _walk(row: sqlite3.Row) -> dict:
 
 def add_walk(session_id: str | None, plan: dict, place: dict) -> str:
     ts, walk_id = now_iso(), new_id("walk")
-    with connect() as con:
+    with adding() as con:
         con.execute(
             "INSERT INTO walks (id, session_id, plan_json, place_json, created_at, updated_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",
@@ -954,6 +1063,8 @@ def keep_thread(thread_id: str, knew: int, text: str, changed_at: float, most: i
             count = con.execute("SELECT count(*) FROM threads WHERE thread_json IS NOT NULL").fetchone()[0]
             if count >= most:
                 return None, None
+        if is_an_accounts() and len(text) > len((there and there["thread_json"]) or ""):
+            _find_room(con)
         return _write_thread(con, thread_id, text, changed_at), None
 
 

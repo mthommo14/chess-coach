@@ -1,5 +1,6 @@
 """Stand-ins for Chess.com and Lichess behind `urlopen`, so everything of ours runs up to the network."""
 
+import hashlib
 import io
 import json
 import threading
@@ -38,8 +39,15 @@ def lichess_game(game_id: str, white: str, black: str, ended: int, **more) -> di
     } | more  # fmt: skip
 
 
+class Answer(io.BytesIO):
+    def __init__(self, body: bytes, tag: str | None = None):
+        super().__init__(body)
+        self.headers = {"ETag": tag} if tag else {}
+
+
 class Sites:
-    """`chess_com` and `lichess` map a username to its games. `refuse` answers the next requests with these codes."""
+    """`chess_com` and `lichess` map a username to its games. `refuse` answers the next requests with these codes.
+    `unchanged` has the addresses that were asked for with the tag they still have."""
 
     def __init__(self):
         self.chess_com: dict[str, list[dict]] = {}
@@ -48,6 +56,7 @@ class Sites:
         self.closed: set[str] = set()
         self.refuse: list[int] = []
         self.asked: list[str] = []
+        self.unchanged: list[str] = []
         self.headers: list[dict] = []
         self.at_once = self.most_at_once = 0
         self._lock = threading.Lock()
@@ -68,7 +77,14 @@ class Sites:
         finally:
             with self._lock:
                 self.at_once -= 1
-        return io.BytesIO(found if isinstance(found, bytes) else json.dumps(found).encode())
+        body = found if isinstance(found, bytes) else json.dumps(found).encode()
+        if url.netloc == "lichess.org":
+            return Answer(body)
+        tag = f'W/"{hashlib.sha256(body).hexdigest()[:16]}"'
+        if request.get_header("If-none-match") == tag:
+            self.unchanged.append(url.path)
+            raise urllib.error.HTTPError(request.full_url, 304, "Not Modified", None, None)
+        return Answer(body, tag)
 
     def _chess_com(self, path: str, _query: dict) -> dict | None:
         user, *rest = path.removeprefix("/pub/player/").split("/")
@@ -100,8 +116,8 @@ class Sites:
             wanted = path.rsplit("/", 1)[-1]
             return next((g for games in self.lichess.values() for g in games if g["id"] == wanted), None)
         games = sorted(self.lichess[path.rsplit("/", 1)[-1]], key=lambda g: -g["lastMoveAt"])
-        since = int(query.get("since", ["0"])[0])
-        games = [g for g in games if g["createdAt"] >= since][: int(query["max"][0])]
+        since, until = int(query.get("since", ["0"])[0]), int(query.get("until", ["9" * 15])[0])
+        games = [g for g in games if since <= g["createdAt"] <= until][: int(query["max"][0])]
         return b"".join(json.dumps(g).encode() + b"\n" for g in games)
 
 

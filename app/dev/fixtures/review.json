@@ -1,0 +1,2259 @@
+{
+ "id": "mock-0",
+ "url": null,
+ "ended_at": "2026-12-26T12:00:00Z",
+ "time_class": "rapid",
+ "time_control": "600",
+ "color": "white",
+ "outcome": "won",
+ "how": "checkmated",
+ "rating": null,
+ "opponent": "sam_example",
+ "opponent_rating": null,
+ "opening": "Philidor Defense",
+ "analysed": true,
+ "story": "controlled_win",
+ "verdict": "Never in trouble.",
+ "accuracy": 95.6,
+ "opponent_accuracy": 85.3,
+ "mistakes": 0,
+ "blunders": 0,
+ "patterns": [],
+ "yours": true,
+ "players": null,
+ "report": {
+  "accuracy_opening": 93.6,
+  "accuracy_middlegame": 98.5,
+  "accuracy_endgame": null,
+  "worst_phase": "opening",
+  "chances": 2,
+  "chances_taken": 2,
+  "best_win": 100.0,
+  "worst_win": 52.9,
+  "clock_move_20": null,
+  "under_a_minute_from": null,
+  "turning_ply": null
+ },
+ "moments": [
+  {
+   "ply": 18,
+   "move": "9...b5",
+   "by": "opponent",
+   "label": "Mistake",
+   "fen": "rn2kb1r/pp2qppp/2p2n2/4p1B1/2B1P3/1QN5/PPP2PPP/R3K2R b KQkq - 1 9",
+   "their_last_move": "9.Bg5",
+   "win_before": 28.1,
+   "win_after": 15.4,
+   "best_move": "Na6",
+   "best_line": "9...Na6 10. Bxa6 bxa6 11. O-O Qb4 12. Bxf6 gxf6 13. Rfd1",
+   "clock_s": null,
+   "spent_s": null,
+   "pattern": null,
+   "contexts": []
+  },
+  {
+   "ply": 20,
+   "move": "10...cxb5",
+   "by": "opponent",
+   "label": "Mistake",
+   "fen": "rn2kb1r/p3qppp/2p2n2/1N2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 10",
+   "their_last_move": "10.Nxb5",
+   "win_before": 18.5,
+   "win_after": 7.7,
+   "best_move": "Qb4+",
+   "best_line": "10...Qb4+ 11. Qxb4 Bxb4+ 12. c3 cxb5 13. Bxb5+ Nbd7 14. cxb4",
+   "clock_s": null,
+   "spent_s": null,
+   "pattern": null,
+   "contexts": []
+  },
+  {
+   "ply": 31,
+   "move": "16.Qb8+",
+   "by": "you",
+   "label": "Best",
+   "fen": "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16",
+   "their_last_move": "15...Nxd7",
+   "win_before": 100.0,
+   "win_after": 100.0,
+   "best_move": "Qb8+",
+   "best_line": "16. Qb8+ Nxb8 17. Rd8#",
+   "clock_s": null,
+   "spent_s": null,
+   "pattern": null,
+   "contexts": []
+  }
+ ],
+ "moves": [
+  {
+   "ply": 1,
+   "san": "e4",
+   "uci": "e2e4",
+   "fen_before": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 32,
+   "win": 52.9,
+   "best": "e4",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": "book",
+   "brilliant": null,
+   "comment": "A book move: King's Pawn Game.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "e7e5",
+     "san": "e5",
+     "says": "They play the pawn to e5.",
+     "attacks": []
+    },
+    {
+     "uci": "g1f3",
+     "san": "Nf3",
+     "says": "Your knight attacks their pawn on e5.",
+     "attacks": [
+      "e5"
+     ]
+    },
+    {
+     "uci": "b8c6",
+     "san": "Nc6",
+     "says": "They play the knight to c6.",
+     "attacks": []
+    },
+    {
+     "uci": "d2d4",
+     "san": "d4",
+     "says": "Your pawn attacks their pawn on e5.",
+     "attacks": [
+      "e5"
+     ]
+    },
+    {
+     "uci": "e5d4",
+     "san": "exd4",
+     "says": "The pawn takes your pawn on d4.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 2,
+   "san": "e5",
+   "uci": "e7e5",
+   "fen_before": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+   "label": "Best",
+   "by": "opponent",
+   "eval_cp": 34,
+   "win": 53.1,
+   "best": "e5",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": "book",
+   "brilliant": null,
+   "comment": "A book move: King's Pawn Game.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "g1f3",
+     "san": "Nf3",
+     "says": "Your knight attacks their pawn on e5.",
+     "attacks": [
+      "e5"
+     ]
+    },
+    {
+     "uci": "b8c6",
+     "san": "Nc6",
+     "says": "They play the knight to c6.",
+     "attacks": []
+    },
+    {
+     "uci": "d2d4",
+     "san": "d4",
+     "says": "Your pawn attacks their pawn on e5.",
+     "attacks": [
+      "e5"
+     ]
+    },
+    {
+     "uci": "e5d4",
+     "san": "exd4",
+     "says": "The pawn takes your pawn on d4.",
+     "attacks": []
+    },
+    {
+     "uci": "f3d4",
+     "san": "Nxd4",
+     "says": "You take back on d4.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 3,
+   "san": "Nf3",
+   "uci": "g1f3",
+   "fen_before": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 33,
+   "win": 53.0,
+   "best": "Nf3",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": "book",
+   "brilliant": null,
+   "comment": "A book move: King's Knight Opening.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "b8c6",
+     "san": "Nc6",
+     "says": "They play the knight to c6.",
+     "attacks": []
+    },
+    {
+     "uci": "d2d4",
+     "san": "d4",
+     "says": "Your pawn attacks their pawn on e5.",
+     "attacks": [
+      "e5"
+     ]
+    },
+    {
+     "uci": "e5d4",
+     "san": "exd4",
+     "says": "The pawn takes your pawn on d4.",
+     "attacks": []
+    },
+    {
+     "uci": "f3d4",
+     "san": "Nxd4",
+     "says": "You take back on d4.",
+     "attacks": []
+    },
+    {
+     "uci": "g8f6",
+     "san": "Nf6",
+     "says": "The knight attacks your pawn on e4.",
+     "attacks": [
+      "e4"
+     ]
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 4,
+   "san": "d6",
+   "uci": "d7d6",
+   "fen_before": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+   "label": "Good",
+   "by": "opponent",
+   "eval_cp": 64,
+   "win": 55.9,
+   "best": "Nc6",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": "book",
+   "brilliant": null,
+   "comment": "A book move: Philidor Defense.",
+   "best_line": [
+    {
+     "uci": "b8c6",
+     "san": "Nc6",
+     "says": "They play the knight to c6.",
+     "attacks": []
+    },
+    {
+     "uci": "d2d4",
+     "san": "d4",
+     "says": "Your pawn attacks their pawn on e5.",
+     "attacks": [
+      "e5"
+     ]
+    },
+    {
+     "uci": "e5d4",
+     "san": "exd4",
+     "says": "The pawn takes your pawn on d4.",
+     "attacks": []
+    },
+    {
+     "uci": "f3d4",
+     "san": "Nxd4",
+     "says": "You take back on d4.",
+     "attacks": []
+    },
+    {
+     "uci": "g8f6",
+     "san": "Nf6",
+     "says": "The knight attacks your pawn on e4.",
+     "attacks": [
+      "e4"
+     ]
+    }
+   ],
+   "reply_line": [
+    {
+     "uci": "d2d4",
+     "san": "d4",
+     "says": "Your pawn attacks their pawn on e5.",
+     "attacks": [
+      "e5"
+     ]
+    },
+    {
+     "uci": "e5d4",
+     "san": "exd4",
+     "says": "The pawn takes your pawn on d4.",
+     "attacks": []
+    },
+    {
+     "uci": "f3d4",
+     "san": "Nxd4",
+     "says": "You take back on d4.",
+     "attacks": []
+    },
+    {
+     "uci": "g8f6",
+     "san": "Nf6",
+     "says": "The knight attacks your pawn on e4.",
+     "attacks": [
+      "e4"
+     ]
+    },
+    {
+     "uci": "b1c3",
+     "san": "Nc3",
+     "says": "You play your knight to c3.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": "Develops the knight.",
+   "puzzles": []
+  },
+  {
+   "ply": 5,
+   "san": "d4",
+   "uci": "d2d4",
+   "fen_before": "rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 53,
+   "win": 54.9,
+   "best": "d4",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": "book",
+   "brilliant": null,
+   "comment": "A book move: Philidor Defense.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "b8d7",
+     "san": "Nd7",
+     "says": "They play the knight to d7.",
+     "attacks": []
+    },
+    {
+     "uci": "b1c3",
+     "san": "Nc3",
+     "says": "You play your knight to c3.",
+     "attacks": []
+    },
+    {
+     "uci": "g8f6",
+     "san": "Ngf6",
+     "says": "They play the knight to f6.",
+     "attacks": []
+    },
+    {
+     "uci": "h2h3",
+     "san": "h3",
+     "says": "You play your pawn to h3.",
+     "attacks": []
+    },
+    {
+     "uci": "f8e7",
+     "san": "Be7",
+     "says": "They play the bishop to e7.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 6,
+   "san": "Bg4",
+   "uci": "c8g4",
+   "fen_before": "rnbqkbnr/ppp2ppp/3p4/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 3",
+   "label": "Good",
+   "by": "opponent",
+   "eval_cp": 106,
+   "win": 59.6,
+   "best": "Nd7",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": "book",
+   "brilliant": null,
+   "comment": "A book move: Philidor Defense.",
+   "best_line": [
+    {
+     "uci": "b8d7",
+     "san": "Nd7",
+     "says": "They play the knight to d7.",
+     "attacks": []
+    },
+    {
+     "uci": "b1c3",
+     "san": "Nc3",
+     "says": "You play your knight to c3.",
+     "attacks": []
+    },
+    {
+     "uci": "g8f6",
+     "san": "Ngf6",
+     "says": "They play the knight to f6.",
+     "attacks": []
+    },
+    {
+     "uci": "h2h3",
+     "san": "h3",
+     "says": "You play your pawn to h3.",
+     "attacks": []
+    },
+    {
+     "uci": "f8e7",
+     "san": "Be7",
+     "says": "They play the bishop to e7.",
+     "attacks": []
+    }
+   ],
+   "reply_line": [
+    {
+     "uci": "d4e5",
+     "san": "dxe5",
+     "says": "Your pawn takes their pawn on e5.",
+     "attacks": []
+    },
+    {
+     "uci": "b8d7",
+     "san": "Nd7",
+     "says": "The knight attacks your pawn on e5.",
+     "attacks": [
+      "e5"
+     ]
+    },
+    {
+     "uci": "e5d6",
+     "san": "exd6",
+     "says": "Your pawn takes their pawn on d6.",
+     "attacks": []
+    },
+    {
+     "uci": "f8d6",
+     "san": "Bxd6",
+     "says": "They take back on d6.",
+     "attacks": []
+    },
+    {
+     "uci": "f1e2",
+     "san": "Be2",
+     "says": "You play your bishop to e2.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": "Develops the knight.",
+   "puzzles": []
+  },
+  {
+   "ply": 7,
+   "san": "dxe5",
+   "uci": "d4e5",
+   "fen_before": "rn1qkbnr/ppp2ppp/3p4/4p3/3PP1b1/5N2/PPP2PPP/RNBQKB1R w KQkq - 1 4",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 119,
+   "win": 60.8,
+   "best": "dxe5",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": "book",
+   "brilliant": null,
+   "comment": "A book move: Philidor Defense.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "b8c6",
+     "san": "Nc6",
+     "says": "The knight attacks your pawn on e5.",
+     "attacks": [
+      "e5"
+     ]
+    },
+    {
+     "uci": "e5d6",
+     "san": "exd6",
+     "says": "Your pawn takes their pawn on d6.",
+     "attacks": []
+    },
+    {
+     "uci": "f8d6",
+     "san": "Bxd6",
+     "says": "They take back on d6.",
+     "attacks": []
+    },
+    {
+     "uci": "h2h3",
+     "san": "h3",
+     "says": "Your pawn attacks their bishop on g4.",
+     "attacks": [
+      "g4"
+     ]
+    },
+    {
+     "uci": "g4h5",
+     "san": "Bh5",
+     "says": "They move the bishop out of danger.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 8,
+   "san": "Bxf3",
+   "uci": "g4f3",
+   "fen_before": "rn1qkbnr/ppp2ppp/3p4/4P3/4P1b1/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 4",
+   "label": "Good",
+   "by": "opponent",
+   "eval_cp": 157,
+   "win": 64.1,
+   "best": "Nc6",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Completes an even trade.",
+   "best_line": [
+    {
+     "uci": "b8c6",
+     "san": "Nc6",
+     "says": "The knight attacks your pawn on e5.",
+     "attacks": [
+      "e5"
+     ]
+    },
+    {
+     "uci": "e5d6",
+     "san": "exd6",
+     "says": "Your pawn takes their pawn on d6.",
+     "attacks": []
+    },
+    {
+     "uci": "f8d6",
+     "san": "Bxd6",
+     "says": "They take back on d6.",
+     "attacks": []
+    },
+    {
+     "uci": "h2h3",
+     "san": "h3",
+     "says": "Your pawn attacks their bishop on g4.",
+     "attacks": [
+      "g4"
+     ]
+    },
+    {
+     "uci": "g4h5",
+     "san": "Bh5",
+     "says": "They move the bishop out of danger.",
+     "attacks": []
+    }
+   ],
+   "reply_line": [
+    {
+     "uci": "d1f3",
+     "san": "Qxf3",
+     "says": "Your queen takes their bishop on f3.",
+     "attacks": []
+    },
+    {
+     "uci": "d6e5",
+     "san": "dxe5",
+     "says": "The pawn takes your pawn on e5.",
+     "attacks": []
+    },
+    {
+     "uci": "f3b3",
+     "san": "Qb3",
+     "says": "Your queen attacks their pawn on b7.",
+     "attacks": [
+      "b7"
+     ]
+    },
+    {
+     "uci": "b8d7",
+     "san": "Nd7",
+     "says": "They play the knight to d7.",
+     "attacks": []
+    },
+    {
+     "uci": "c1e3",
+     "san": "Be3",
+     "says": "You play your bishop to e3.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": "Attacks the pawn on e5.",
+   "puzzles": []
+  },
+  {
+   "ply": 9,
+   "san": "Qxf3",
+   "uci": "d1f3",
+   "fen_before": "rn1qkbnr/ppp2ppp/3p4/4P3/4P3/5b2/PPP2PPP/RNBQKB1R w KQkq - 0 5",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 130,
+   "win": 61.7,
+   "best": "Qxf3",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Takes back.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "d6e5",
+     "san": "dxe5",
+     "says": "The pawn takes your pawn on e5.",
+     "attacks": []
+    },
+    {
+     "uci": "f3b3",
+     "san": "Qb3",
+     "says": "Your queen attacks their pawn on b7.",
+     "attacks": [
+      "b7"
+     ]
+    },
+    {
+     "uci": "b8d7",
+     "san": "Nd7",
+     "says": "They play the knight to d7.",
+     "attacks": []
+    },
+    {
+     "uci": "c1e3",
+     "san": "Be3",
+     "says": "You play your bishop to e3.",
+     "attacks": []
+    },
+    {
+     "uci": "f8c5",
+     "san": "Bc5",
+     "says": "They play the bishop to c5.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 10,
+   "san": "dxe5",
+   "uci": "d6e5",
+   "fen_before": "rn1qkbnr/ppp2ppp/3p4/4P3/4P3/5Q2/PPP2PPP/RNB1KB1R b KQkq - 0 5",
+   "label": "Best",
+   "by": "opponent",
+   "eval_cp": 166,
+   "win": 64.8,
+   "best": "dxe5",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Completes an even trade.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "f3b3",
+     "san": "Qb3",
+     "says": "Your queen attacks their pawn on b7.",
+     "attacks": [
+      "b7"
+     ]
+    },
+    {
+     "uci": "b8d7",
+     "san": "Nd7",
+     "says": "They play the knight to d7.",
+     "attacks": []
+    },
+    {
+     "uci": "c1e3",
+     "san": "Be3",
+     "says": "You play your bishop to e3.",
+     "attacks": []
+    },
+    {
+     "uci": "f8c5",
+     "san": "Bc5",
+     "says": "They play the bishop to c5.",
+     "attacks": []
+    },
+    {
+     "uci": "e3c5",
+     "san": "Bxc5",
+     "says": "Your bishop takes their bishop on c5.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 11,
+   "san": "Bc4",
+   "uci": "f1c4",
+   "fen_before": "rn1qkbnr/ppp2ppp/8/4p3/4P3/5Q2/PPP2PPP/RNB1KB1R w KQkq - 0 6",
+   "label": "Good",
+   "by": "you",
+   "eval_cp": 142,
+   "win": 62.8,
+   "best": "Qb3",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Develops the bishop.",
+   "best_line": [
+    {
+     "uci": "f3b3",
+     "san": "Qb3",
+     "says": "Your queen attacks their pawn on b7.",
+     "attacks": [
+      "b7"
+     ]
+    },
+    {
+     "uci": "b8d7",
+     "san": "Nd7",
+     "says": "They play the knight to d7.",
+     "attacks": []
+    },
+    {
+     "uci": "c1e3",
+     "san": "Be3",
+     "says": "You play your bishop to e3.",
+     "attacks": []
+    },
+    {
+     "uci": "f8c5",
+     "san": "Bc5",
+     "says": "They play the bishop to c5.",
+     "attacks": []
+    },
+    {
+     "uci": "e3c5",
+     "san": "Bxc5",
+     "says": "Your bishop takes their bishop on c5.",
+     "attacks": []
+    }
+   ],
+   "reply_line": [
+    {
+     "uci": "d8d7",
+     "san": "Qd7",
+     "says": "They play the queen to d7.",
+     "attacks": []
+    },
+    {
+     "uci": "b1c3",
+     "san": "Nc3",
+     "says": "You play your knight to c3.",
+     "attacks": []
+    },
+    {
+     "uci": "g8f6",
+     "san": "Nf6",
+     "says": "They play the knight to f6.",
+     "attacks": []
+    },
+    {
+     "uci": "c1g5",
+     "san": "Bg5",
+     "says": "Your bishop attacks their knight on f6.",
+     "attacks": [
+      "f6"
+     ]
+    },
+    {
+     "uci": "b8c6",
+     "san": "Nc6",
+     "says": "They play the knight to c6.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": "Attacks the pawn on b7.",
+   "puzzles": []
+  },
+  {
+   "ply": 12,
+   "san": "Nf6",
+   "uci": "g8f6",
+   "fen_before": "rn1qkbnr/ppp2ppp/8/4p3/2B1P3/5Q2/PPP2PPP/RNB1K2R b KQkq - 1 6",
+   "label": "Inaccuracy",
+   "by": "opponent",
+   "eval_cp": 256,
+   "win": 72.0,
+   "best": "Qd7",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Lets you win a pawn, starting with 7.Qb3. Their win chance went from 37% to 28%.",
+   "best_line": [
+    {
+     "uci": "d8d7",
+     "san": "Qd7",
+     "says": "They play the queen to d7.",
+     "attacks": []
+    },
+    {
+     "uci": "b1c3",
+     "san": "Nc3",
+     "says": "You play your knight to c3.",
+     "attacks": []
+    },
+    {
+     "uci": "g8f6",
+     "san": "Nf6",
+     "says": "They play the knight to f6.",
+     "attacks": []
+    },
+    {
+     "uci": "c1g5",
+     "san": "Bg5",
+     "says": "Your bishop attacks their knight on f6.",
+     "attacks": [
+      "f6"
+     ]
+    },
+    {
+     "uci": "b8c6",
+     "san": "Nc6",
+     "says": "They play the knight to c6.",
+     "attacks": []
+    }
+   ],
+   "reply_line": [
+    {
+     "uci": "f3b3",
+     "san": "Qb3",
+     "says": "Your queen attacks their pawn on b7.",
+     "attacks": [
+      "b7"
+     ]
+    },
+    {
+     "uci": "f8c5",
+     "san": "Bc5",
+     "says": "They play the bishop to c5.",
+     "attacks": []
+    },
+    {
+     "uci": "c4f7",
+     "san": "Bxf7+",
+     "says": "Your bishop takes their pawn on f7, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "e8e7",
+     "san": "Ke7",
+     "says": "They have to answer the check first.",
+     "attacks": []
+    },
+    {
+     "uci": "e1g1",
+     "san": "O-O",
+     "says": "You castle.",
+     "attacks": []
+    },
+    {
+     "uci": "b8c6",
+     "san": "Nc6",
+     "says": "They play the knight to c6.",
+     "attacks": []
+    },
+    {
+     "uci": "f7c4",
+     "san": "Bc4",
+     "says": "You play your bishop to c4.",
+     "attacks": []
+    },
+    {
+     "uci": "c6a5",
+     "san": "Na5",
+     "says": "The knight attacks your queen on b3.",
+     "attacks": [
+      "b3"
+     ]
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 13,
+   "san": "Qb3",
+   "uci": "f3b3",
+   "fen_before": "rn1qkb1r/ppp2ppp/5n2/4p3/2B1P3/5Q2/PPP2PPP/RNB1K2R w KQkq - 2 7",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 272,
+   "win": 73.1,
+   "best": "Qb3",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Attacks the pawn on b7.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "f8c5",
+     "san": "Bc5",
+     "says": "They play the bishop to c5.",
+     "attacks": []
+    },
+    {
+     "uci": "c4f7",
+     "san": "Bxf7+",
+     "says": "Your bishop takes their pawn on f7, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "e8e7",
+     "san": "Ke7",
+     "says": "They have to answer the check first.",
+     "attacks": []
+    },
+    {
+     "uci": "f7c4",
+     "san": "Bc4",
+     "says": "You play your bishop to c4.",
+     "attacks": []
+    },
+    {
+     "uci": "b8c6",
+     "san": "Nc6",
+     "says": "They play the knight to c6.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 14,
+   "san": "Qe7",
+   "uci": "d8e7",
+   "fen_before": "rn1qkb1r/ppp2ppp/5n2/4p3/2B1P3/1Q6/PPP2PPP/RNB1K2R b KQkq - 3 7",
+   "label": "Excellent",
+   "by": "opponent",
+   "eval_cp": 297,
+   "win": 74.9,
+   "best": "Bc5",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Holds on in a difficult position.",
+   "best_line": [
+    {
+     "uci": "f8c5",
+     "san": "Bc5",
+     "says": "They play the bishop to c5.",
+     "attacks": []
+    },
+    {
+     "uci": "c4f7",
+     "san": "Bxf7+",
+     "says": "Your bishop takes their pawn on f7, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "e8e7",
+     "san": "Ke7",
+     "says": "They have to answer the check first.",
+     "attacks": []
+    },
+    {
+     "uci": "f7c4",
+     "san": "Bc4",
+     "says": "You play your bishop to c4.",
+     "attacks": []
+    },
+    {
+     "uci": "b8c6",
+     "san": "Nc6",
+     "says": "They play the knight to c6.",
+     "attacks": []
+    }
+   ],
+   "reply_line": [
+    {
+     "uci": "b3b7",
+     "san": "Qxb7",
+     "says": "Your queen takes their pawn on b7.",
+     "attacks": []
+    },
+    {
+     "uci": "e7b4",
+     "san": "Qb4+",
+     "says": "One queen attacks your king and queen.",
+     "attacks": [
+      "e1",
+      "b7"
+     ]
+    },
+    {
+     "uci": "b7b4",
+     "san": "Qxb4",
+     "says": "Your queen takes their queen on b4.",
+     "attacks": []
+    },
+    {
+     "uci": "f8b4",
+     "san": "Bxb4+",
+     "says": "They take back on b4, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "c1d2",
+     "san": "Bd2",
+     "says": "You have to answer the check first.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": "Develops the bishop.",
+   "puzzles": []
+  },
+  {
+   "ply": 15,
+   "san": "Nc3",
+   "uci": "b1c3",
+   "fen_before": "rn2kb1r/ppp1qppp/5n2/4p3/2B1P3/1Q6/PPP2PPP/RNB1K2R w KQkq - 4 8",
+   "label": "Good",
+   "by": "you",
+   "eval_cp": 239,
+   "win": 70.7,
+   "best": "Qxb7",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Develops the knight.",
+   "best_line": [
+    {
+     "uci": "b3b7",
+     "san": "Qxb7",
+     "says": "Your queen takes their pawn on b7.",
+     "attacks": []
+    },
+    {
+     "uci": "e7b4",
+     "san": "Qb4+",
+     "says": "One queen attacks your king and queen.",
+     "attacks": [
+      "e1",
+      "b7"
+     ]
+    },
+    {
+     "uci": "b7b4",
+     "san": "Qxb4",
+     "says": "Your queen takes their queen on b4.",
+     "attacks": []
+    },
+    {
+     "uci": "f8b4",
+     "san": "Bxb4+",
+     "says": "They take back on b4, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "c1d2",
+     "san": "Bd2",
+     "says": "You have to answer the check first.",
+     "attacks": []
+    }
+   ],
+   "reply_line": [
+    {
+     "uci": "c7c6",
+     "san": "c6",
+     "says": "They play the pawn to c6.",
+     "attacks": []
+    },
+    {
+     "uci": "c1g5",
+     "san": "Bg5",
+     "says": "You play your bishop to g5.",
+     "attacks": []
+    },
+    {
+     "uci": "e7c7",
+     "san": "Qc7",
+     "says": "They play the queen to c7.",
+     "attacks": []
+    },
+    {
+     "uci": "a2a4",
+     "san": "a4",
+     "says": "You play your pawn to a4.",
+     "attacks": []
+    },
+    {
+     "uci": "h7h6",
+     "san": "h6",
+     "says": "The pawn attacks your bishop on g5.",
+     "attacks": [
+      "g5"
+     ]
+    }
+   ],
+   "stop": false,
+   "best_comment": "Wins a pawn.",
+   "puzzles": []
+  },
+  {
+   "ply": 16,
+   "san": "c6",
+   "uci": "c7c6",
+   "fen_before": "rn2kb1r/ppp1qppp/5n2/4p3/2B1P3/1QN5/PPP2PPP/R1B1K2R b KQkq - 5 8",
+   "label": "Best",
+   "by": "opponent",
+   "eval_cp": 289,
+   "win": 74.3,
+   "best": "c6",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "The best there is in a difficult position.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "c1g5",
+     "san": "Bg5",
+     "says": "You play your bishop to g5.",
+     "attacks": []
+    },
+    {
+     "uci": "a7a6",
+     "san": "a6",
+     "says": "They play the pawn to a6.",
+     "attacks": []
+    },
+    {
+     "uci": "a2a4",
+     "san": "a4",
+     "says": "You play your pawn to a4.",
+     "attacks": []
+    },
+    {
+     "uci": "h7h6",
+     "san": "h6",
+     "says": "The pawn attacks your bishop on g5.",
+     "attacks": [
+      "g5"
+     ]
+    },
+    {
+     "uci": "g5f6",
+     "san": "Bxf6",
+     "says": "Your bishop takes their knight on f6.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 17,
+   "san": "Bg5",
+   "uci": "c1g5",
+   "fen_before": "rn2kb1r/pp2qppp/2p2n2/4p3/2B1P3/1QN5/PPP2PPP/R1B1K2R w KQkq - 0 9",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 255,
+   "win": 71.9,
+   "best": "Bg5",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Develops the bishop.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "b8a6",
+     "san": "Na6",
+     "says": "They play the knight to a6.",
+     "attacks": []
+    },
+    {
+     "uci": "c4a6",
+     "san": "Bxa6",
+     "says": "Your bishop takes their knight on a6.",
+     "attacks": []
+    },
+    {
+     "uci": "b7a6",
+     "san": "bxa6",
+     "says": "They take back on a6.",
+     "attacks": []
+    },
+    {
+     "uci": "e1g1",
+     "san": "O-O",
+     "says": "You castle.",
+     "attacks": []
+    },
+    {
+     "uci": "e7b4",
+     "san": "Qb4",
+     "says": "The queen attacks your pawn on e4.",
+     "attacks": [
+      "e4"
+     ]
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 18,
+   "san": "b5",
+   "uci": "b7b5",
+   "fen_before": "rn2kb1r/pp2qppp/2p2n2/4p1B1/2B1P3/1QN5/PPP2PPP/R3K2R b KQkq - 1 9",
+   "label": "Mistake",
+   "by": "opponent",
+   "eval_cp": 462,
+   "win": 84.6,
+   "best": "Na6",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "There was a piece still to develop. Their win chance went from 28% to 15%.",
+   "best_line": [
+    {
+     "uci": "b8a6",
+     "san": "Na6",
+     "says": "They play the knight to a6.",
+     "attacks": []
+    },
+    {
+     "uci": "c4a6",
+     "san": "Bxa6",
+     "says": "Your bishop takes their knight on a6.",
+     "attacks": []
+    },
+    {
+     "uci": "b7a6",
+     "san": "bxa6",
+     "says": "They take back on a6.",
+     "attacks": []
+    },
+    {
+     "uci": "e1g1",
+     "san": "O-O",
+     "says": "You castle.",
+     "attacks": []
+    },
+    {
+     "uci": "e7b4",
+     "san": "Qb4",
+     "says": "The queen attacks your pawn on e4.",
+     "attacks": [
+      "e4"
+     ]
+    }
+   ],
+   "reply_line": [
+    {
+     "uci": "c3b5",
+     "san": "Nxb5",
+     "says": "Your knight takes their pawn on b5.",
+     "attacks": []
+    },
+    {
+     "uci": "e7b4",
+     "san": "Qb4+",
+     "says": "The queen gives check.",
+     "attacks": []
+    },
+    {
+     "uci": "b3b4",
+     "san": "Qxb4",
+     "says": "Your queen takes their queen on b4.",
+     "attacks": []
+    },
+    {
+     "uci": "f8b4",
+     "san": "Bxb4+",
+     "says": "They take back on b4, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "c2c3",
+     "san": "c3",
+     "says": "You have to answer the check first.",
+     "attacks": []
+    }
+   ],
+   "stop": true,
+   "best_comment": "Develops the knight.",
+   "puzzles": []
+  },
+  {
+   "ply": 19,
+   "san": "Nxb5",
+   "uci": "c3b5",
+   "fen_before": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 402,
+   "win": 81.5,
+   "best": "Nxb5",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "The right answer to their mistake.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "e7b4",
+     "san": "Qb4+",
+     "says": "The queen gives check.",
+     "attacks": []
+    },
+    {
+     "uci": "b3b4",
+     "san": "Qxb4",
+     "says": "Your queen takes their queen on b4.",
+     "attacks": []
+    },
+    {
+     "uci": "f8b4",
+     "san": "Bxb4+",
+     "says": "They take back on b4, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "c2c3",
+     "san": "c3",
+     "says": "You have to answer the check first.",
+     "attacks": []
+    },
+    {
+     "uci": "c6b5",
+     "san": "cxb5",
+     "says": "The pawn takes your knight on b5.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 20,
+   "san": "cxb5",
+   "uci": "c6b5",
+   "fen_before": "rn2kb1r/p3qppp/2p2n2/1N2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 10",
+   "label": "Mistake",
+   "by": "opponent",
+   "eval_cp": 674,
+   "win": 92.3,
+   "best": "Qb4+",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Lets you win material: the bishop on c4 guarded b5. Their win chance went from 19% to 8%.",
+   "best_line": [
+    {
+     "uci": "e7b4",
+     "san": "Qb4+",
+     "says": "The queen gives check.",
+     "attacks": []
+    },
+    {
+     "uci": "b3b4",
+     "san": "Qxb4",
+     "says": "Your queen takes their queen on b4.",
+     "attacks": []
+    },
+    {
+     "uci": "f8b4",
+     "san": "Bxb4+",
+     "says": "They take back on b4, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "c2c3",
+     "san": "c3",
+     "says": "You have to answer the check first.",
+     "attacks": []
+    },
+    {
+     "uci": "c6b5",
+     "san": "cxb5",
+     "says": "The pawn takes your knight on b5.",
+     "attacks": []
+    }
+   ],
+   "reply_line": [
+    {
+     "uci": "c4b5",
+     "san": "Bxb5+",
+     "says": "Your bishop takes their pawn on b5, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "e7d7",
+     "san": "Qd7",
+     "says": "They have to answer the check first.",
+     "attacks": []
+    },
+    {
+     "uci": "b5d7",
+     "san": "Bxd7+",
+     "says": "Your bishop takes their queen on d7, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "b8d7",
+     "san": "Nbxd7",
+     "says": "They get a bishop for their queen.",
+     "attacks": []
+    },
+    {
+     "uci": "e1g1",
+     "san": "O-O",
+     "says": "You castle.",
+     "attacks": []
+    }
+   ],
+   "stop": true,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 21,
+   "san": "Bxb5+",
+   "uci": "c4b5",
+   "fen_before": "rn2kb1r/p3qppp/5n2/1p2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R w KQkq - 0 11",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 650,
+   "win": 91.6,
+   "best": "Bxb5+",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Takes back.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "b8d7",
+     "san": "Nbd7",
+     "says": "They have to answer the check first.",
+     "attacks": []
+    },
+    {
+     "uci": "e1c1",
+     "san": "O-O-O",
+     "says": "You castle.",
+     "attacks": []
+    },
+    {
+     "uci": "a8b8",
+     "san": "Rb8",
+     "says": "They play the rook to b8.",
+     "attacks": []
+    },
+    {
+     "uci": "d1d7",
+     "san": "Rxd7",
+     "says": "Your rook takes their knight on d7.",
+     "attacks": []
+    },
+    {
+     "uci": "e7d7",
+     "san": "Qxd7",
+     "says": "They get a rook for their knight.",
+     "attacks": []
+    },
+    {
+     "uci": "b5d7",
+     "san": "Bxd7+",
+     "says": "You get a queen for your rook, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "f6d7",
+     "san": "Nxd7",
+     "says": "They get a bishop for their queen.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 22,
+   "san": "Nbd7",
+   "uci": "b8d7",
+   "fen_before": "rn2kb1r/p3qppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 11",
+   "label": "Best",
+   "by": "opponent",
+   "eval_cp": 653,
+   "win": 91.7,
+   "best": "Nbd7",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "The game is already lost here.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "e1c1",
+     "san": "O-O-O",
+     "says": "You castle.",
+     "attacks": []
+    },
+    {
+     "uci": "e7c5",
+     "san": "Qc5",
+     "says": "The queen attacks your pawn on f2.",
+     "attacks": [
+      "f2"
+     ]
+    },
+    {
+     "uci": "g5f6",
+     "san": "Bxf6",
+     "says": "Your bishop takes their knight on f6.",
+     "attacks": []
+    },
+    {
+     "uci": "f8d6",
+     "san": "Bd6",
+     "says": "They protect the knight on d7.",
+     "attacks": []
+    },
+    {
+     "uci": "b5d7",
+     "san": "Bxd7+",
+     "says": "Your bishop takes their knight on d7, with check.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 23,
+   "san": "O-O-O",
+   "uci": "e1c1",
+   "fen_before": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R w KQkq - 1 12",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 699,
+   "win": 92.9,
+   "best": "O-O-O",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Castles, and gets the king to safety.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "a8d8",
+     "san": "Rd8",
+     "says": "They play the rook to d8.",
+     "attacks": []
+    },
+    {
+     "uci": "d1d7",
+     "san": "Rxd7",
+     "says": "Your rook takes their knight on d7.",
+     "attacks": []
+    },
+    {
+     "uci": "d8d7",
+     "san": "Rxd7",
+     "says": "They get a rook for their knight.",
+     "attacks": []
+    },
+    {
+     "uci": "h1d1",
+     "san": "Rd1",
+     "says": "You play your rook to d1.",
+     "attacks": []
+    },
+    {
+     "uci": "e7c5",
+     "san": "Qc5",
+     "says": "The queen attacks your pawn on f2.",
+     "attacks": [
+      "f2"
+     ]
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 24,
+   "san": "Rd8",
+   "uci": "a8d8",
+   "fen_before": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R b kq - 2 12",
+   "label": "Best",
+   "by": "opponent",
+   "eval_cp": 755,
+   "win": 94.2,
+   "best": "Rd8",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "The game is already lost here.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "d1d7",
+     "san": "Rxd7",
+     "says": "Your rook takes their knight on d7.",
+     "attacks": []
+    },
+    {
+     "uci": "f6d7",
+     "san": "Nxd7",
+     "says": "They get a rook for their knight.",
+     "attacks": []
+    },
+    {
+     "uci": "g5e7",
+     "san": "Bxe7",
+     "says": "Your bishop takes their queen on e7.",
+     "attacks": []
+    },
+    {
+     "uci": "f8e7",
+     "san": "Bxe7",
+     "says": "They get a bishop for their queen.",
+     "attacks": []
+    },
+    {
+     "uci": "b5d7",
+     "san": "Bxd7+",
+     "says": "Your bishop takes their knight on d7, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "d8d7",
+     "san": "Rxd7",
+     "says": "They take back on d7.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 25,
+   "san": "Rxd7",
+   "uci": "d1d7",
+   "fen_before": "3rkb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R w k - 3 13",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 737,
+   "win": 93.8,
+   "best": "Rxd7",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Wins material.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "f6d7",
+     "san": "Nxd7",
+     "says": "The knight takes your rook on d7.",
+     "attacks": []
+    },
+    {
+     "uci": "g5e7",
+     "san": "Bxe7",
+     "says": "Your bishop takes their queen on e7.",
+     "attacks": []
+    },
+    {
+     "uci": "f8e7",
+     "san": "Bxe7",
+     "says": "They get a bishop for their queen.",
+     "attacks": []
+    },
+    {
+     "uci": "b5d7",
+     "san": "Bxd7+",
+     "says": "Your bishop takes their knight on d7, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "e8d7",
+     "san": "Kxd7",
+     "says": "They take back on d7.",
+     "attacks": []
+    },
+    {
+     "uci": "c1b1",
+     "san": "Kb1",
+     "says": "You play your king to b1.",
+     "attacks": []
+    },
+    {
+     "uci": "d7c7",
+     "san": "Kc7",
+     "says": "They play the king to c7.",
+     "attacks": []
+    },
+    {
+     "uci": "b3f7",
+     "san": "Qxf7",
+     "says": "Your queen takes their pawn on f7.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 26,
+   "san": "Rxd7",
+   "uci": "d8d7",
+   "fen_before": "3rkb1r/p2Rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2K4R b k - 0 13",
+   "label": "Excellent",
+   "by": "opponent",
+   "eval_cp": 827,
+   "win": 95.5,
+   "best": "Nxd7",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Takes back.",
+   "best_line": [
+    {
+     "uci": "f6d7",
+     "san": "Nxd7",
+     "says": "The knight takes your rook on d7.",
+     "attacks": []
+    },
+    {
+     "uci": "g5e7",
+     "san": "Bxe7",
+     "says": "Your bishop takes their queen on e7.",
+     "attacks": []
+    },
+    {
+     "uci": "f8e7",
+     "san": "Bxe7",
+     "says": "They get a bishop for their queen.",
+     "attacks": []
+    },
+    {
+     "uci": "b5d7",
+     "san": "Bxd7+",
+     "says": "Your bishop takes their knight on d7, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "e8d7",
+     "san": "Kxd7",
+     "says": "They take back on d7.",
+     "attacks": []
+    },
+    {
+     "uci": "c1b1",
+     "san": "Kb1",
+     "says": "You play your king to b1.",
+     "attacks": []
+    },
+    {
+     "uci": "d7c7",
+     "san": "Kc7",
+     "says": "They play the king to c7.",
+     "attacks": []
+    },
+    {
+     "uci": "b3f7",
+     "san": "Qxf7",
+     "says": "Your queen takes their pawn on f7.",
+     "attacks": []
+    }
+   ],
+   "reply_line": [
+    {
+     "uci": "h1d1",
+     "san": "Rd1",
+     "says": "You play your rook to d1.",
+     "attacks": []
+    },
+    {
+     "uci": "a7a5",
+     "san": "a5",
+     "says": "They play the pawn to a5.",
+     "attacks": []
+    },
+    {
+     "uci": "b5d7",
+     "san": "Bxd7+",
+     "says": "Your bishop takes their rook on d7, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "f6d7",
+     "san": "Nxd7",
+     "says": "They get a bishop for their rook.",
+     "attacks": []
+    },
+    {
+     "uci": "g5e7",
+     "san": "Bxe7",
+     "says": "Your bishop takes their queen on e7.",
+     "attacks": []
+    },
+    {
+     "uci": "f8e7",
+     "san": "Bxe7",
+     "says": "They get a bishop for their queen.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 27,
+   "san": "Rd1",
+   "uci": "h1d1",
+   "fen_before": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2K4R w k - 0 14",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 753,
+   "win": 94.1,
+   "best": "Rd1",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "You keep the advantage.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "e7b4",
+     "san": "Qb4",
+     "says": "They play the queen to b4.",
+     "attacks": []
+    },
+    {
+     "uci": "g5f6",
+     "san": "Bxf6",
+     "says": "Your bishop takes their knight on f6.",
+     "attacks": []
+    },
+    {
+     "uci": "g7f6",
+     "san": "gxf6",
+     "says": "They take back on f6.",
+     "attacks": []
+    },
+    {
+     "uci": "b5d7",
+     "san": "Bxd7+",
+     "says": "Your bishop takes their rook on d7, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "e8d8",
+     "san": "Kd8",
+     "says": "They have to answer the check first.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 28,
+   "san": "Qe6",
+   "uci": "e7e6",
+   "fen_before": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 1 14",
+   "label": "Good",
+   "by": "opponent",
+   "eval_cp": 1192,
+   "win": 98.8,
+   "best": "Qb4",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "The game is already lost here.",
+   "best_line": [
+    {
+     "uci": "e7b4",
+     "san": "Qb4",
+     "says": "They play the queen to b4.",
+     "attacks": []
+    },
+    {
+     "uci": "g5f6",
+     "san": "Bxf6",
+     "says": "Your bishop takes their knight on f6.",
+     "attacks": []
+    },
+    {
+     "uci": "g7f6",
+     "san": "gxf6",
+     "says": "They take back on f6.",
+     "attacks": []
+    },
+    {
+     "uci": "b5d7",
+     "san": "Bxd7+",
+     "says": "Your bishop takes their rook on d7, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "e8d8",
+     "san": "Kd8",
+     "says": "They have to answer the check first.",
+     "attacks": []
+    }
+   ],
+   "reply_line": [
+    {
+     "uci": "b5d7",
+     "san": "Bxd7+",
+     "says": "Your bishop takes their rook on d7, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "e6d7",
+     "san": "Qxd7",
+     "says": "They get a bishop for their rook.",
+     "attacks": []
+    },
+    {
+     "uci": "b3b8",
+     "san": "Qb8+",
+     "says": "Your queen gives check.",
+     "attacks": []
+    },
+    {
+     "uci": "e8e7",
+     "san": "Ke7",
+     "says": "They have to answer the check first.",
+     "attacks": []
+    },
+    {
+     "uci": "b8e5",
+     "san": "Qxe5+",
+     "says": "Your queen takes their pawn on e5, with check.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 29,
+   "san": "Bxd7+",
+   "uci": "b5d7",
+   "fen_before": "4kb1r/p2r1ppp/4qn2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 2 15",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 1210,
+   "win": 98.8,
+   "best": "Bxd7+",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Completely winning.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "e6d7",
+     "san": "Qxd7",
+     "says": "The queen takes your bishop on d7.",
+     "attacks": []
+    },
+    {
+     "uci": "b3b8",
+     "san": "Qb8+",
+     "says": "Your queen gives check.",
+     "attacks": []
+    },
+    {
+     "uci": "e8e7",
+     "san": "Ke7",
+     "says": "They have to answer the check first.",
+     "attacks": []
+    },
+    {
+     "uci": "b8e5",
+     "san": "Qxe5+",
+     "says": "Your queen takes their pawn on e5, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "e7d8",
+     "san": "Kd8",
+     "says": "They have to answer the check first.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 30,
+   "san": "Nxd7",
+   "uci": "f6d7",
+   "fen_before": "4kb1r/p2B1ppp/4qn2/4p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 0 15",
+   "label": "Excellent",
+   "by": "opponent",
+   "eval_cp": 9998,
+   "win": 100.0,
+   "best": "Qxd7",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": "allowed_mate",
+   "brilliant": null,
+   "comment": "Allows mate in 2, starting with 16.Qb8+.",
+   "best_line": [
+    {
+     "uci": "e6d7",
+     "san": "Qxd7",
+     "says": "The queen takes your bishop on d7.",
+     "attacks": []
+    },
+    {
+     "uci": "b3b8",
+     "san": "Qb8+",
+     "says": "Your queen gives check.",
+     "attacks": []
+    },
+    {
+     "uci": "e8e7",
+     "san": "Ke7",
+     "says": "They have to answer the check first.",
+     "attacks": []
+    },
+    {
+     "uci": "b8e5",
+     "san": "Qxe5+",
+     "says": "Your queen takes their pawn on e5, with check.",
+     "attacks": []
+    },
+    {
+     "uci": "e7d8",
+     "san": "Kd8",
+     "says": "They have to answer the check first.",
+     "attacks": []
+    }
+   ],
+   "reply_line": [
+    {
+     "uci": "b3b8",
+     "san": "Qb8+",
+     "says": "Your queen gives check.",
+     "attacks": []
+    },
+    {
+     "uci": "d7b8",
+     "san": "Nxb8",
+     "says": "The knight takes your queen on b8.",
+     "attacks": []
+    },
+    {
+     "uci": "d1d8",
+     "san": "Rd8#",
+     "says": "Checkmate. You win.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 31,
+   "san": "Qb8+",
+   "uci": "b3b8",
+   "fen_before": "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 9999,
+   "win": 100.0,
+   "best": "Qb8+",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": "brilliant",
+   "brilliant": {
+    "kind": "queen",
+    "title": "Queen sacrifice",
+    "gives": "queen",
+    "square": "b8",
+    "cost": 9,
+    "score": 8,
+    "reasons": [
+     "Nothing guards the queen.",
+     "At first sight it just loses the queen."
+    ]
+   },
+   "comment": "You leave the queen to be taken, and it is mate in 1.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "d7b8",
+     "san": "Nxb8",
+     "says": "The knight takes your queen on b8.",
+     "attacks": []
+    },
+    {
+     "uci": "d1d8",
+     "san": "Rd8#",
+     "says": "Checkmate. You win.",
+     "attacks": []
+    }
+   ],
+   "stop": true,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 32,
+   "san": "Nxb8",
+   "uci": "d7b8",
+   "fen_before": "1Q2kb1r/p2n1ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 b k - 1 16",
+   "label": "Best",
+   "by": "opponent",
+   "eval_cp": 9999,
+   "win": 100.0,
+   "best": "Nxb8",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "The only legal move.",
+   "best_line": [],
+   "reply_line": [
+    {
+     "uci": "d1d8",
+     "san": "Rd8#",
+     "says": "Checkmate. You win.",
+     "attacks": []
+    }
+   ],
+   "stop": false,
+   "best_comment": null,
+   "puzzles": []
+  },
+  {
+   "ply": 33,
+   "san": "Rd8#",
+   "uci": "d1d8",
+   "fen_before": "1n2kb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 w k - 0 17",
+   "label": "Best",
+   "by": "you",
+   "eval_cp": 10000,
+   "win": 100.0,
+   "best": "Rd8#",
+   "clock_s": null,
+   "spent_s": null,
+   "mark": null,
+   "brilliant": null,
+   "comment": "Checkmate.",
+   "best_line": [],
+   "reply_line": [],
+   "stop": true,
+   "best_comment": null,
+   "puzzles": []
+  }
+ ],
+ "depth": 18,
+ "note": "One game is noise: use it to learn, not to judge progress.",
+ "line": [],
+ "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+ "opening_played": "Philidor Defense",
+ "board": {
+  "fen": "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17",
+  "orientation": "white",
+  "last_move": {
+   "uci": "d1d8",
+   "san": "Rd8#"
+  }
+ },
+ "player": "Alex"
+}

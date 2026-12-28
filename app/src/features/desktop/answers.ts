@@ -80,6 +80,11 @@ export function forgetAnswers() {
   keepOnlyOf([]);
 }
 
+/** Somebody else goes on in the same page, and what is answered to them is kept again. */
+export function keepAnswers() {
+  over = false;
+}
+
 /** Forgets the answers of players who are no longer here. Null is the usual player. */
 export function keepOnlyOf(players: readonly (string | null)[]) {
   try {

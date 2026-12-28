@@ -1,6 +1,7 @@
 """Turn raw Chess.com JSON into parquet.
 
 Stage 1 rebuilds parquet/games.parquet from every month in config.raw_dir() (one row per game, takes seconds).
+A fetch that stops half way leaves only some of the months there, so `fetch_games` marks one that was whole.
 Stage 2 runs Stockfish 19 lite over every position of the selected games and adds one row per move to
 parquet/moves.parquet. Games already in moves.parquet are skipped, so reruns only analyse new games.
 Progress is saved every 10 games, so an interrupted run loses little.
@@ -26,7 +27,7 @@ import chess
 import chess.engine
 import chess.pgn
 
-from chess_coach import exchange, stockfish, triage
+from chess_coach import collect, exchange, stockfish, triage
 from chess_coach.collect import played_in
 from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir, raw_dir, time_zone, username
 from chess_coach.lazy import pl, schemas
@@ -124,6 +125,27 @@ def build_games() -> pl.DataFrame:
     df = pl.DataFrame(rows, schema=schemas.GAMES).unique("game_id", keep="last").sort("end_time")
     write_parquet(df, games_parquet())
     return df
+
+
+def _whole() -> Path:
+    return raw_dir() / "games" / "whole"
+
+
+def fetched_whole() -> bool:
+    """Whether the last fetch of the player's games came to its end, and the table was made from it. While it did not,
+    the table can have games that are not among the months on disk, and must not be made from those alone."""
+    return _whole().exists() and games_parquet().exists()
+
+
+def fetch_games(quickly: bool = False) -> pl.DataFrame:
+    """The games from the player's site, and the table of them. `quickly` is that of `collect.run`."""
+    _whole().unlink(missing_ok=True)
+    collect.run(quickly=quickly)
+    parquet_dir().mkdir(parents=True, exist_ok=True)
+    games = build_games()
+    _whole().parent.mkdir(parents=True, exist_ok=True)
+    _whole().touch()
+    return games
 
 
 # ---------- stage 2: engine analysis ----------

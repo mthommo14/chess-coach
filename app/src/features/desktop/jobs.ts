@@ -10,13 +10,28 @@ import { showToast } from './toast';
 const POLL_MS = 1500;
 /** Somebody waits for each moment of a game. */
 const GAME_POLL_MS = 1000;
+/** The server does not answer, or it is not this player's turn yet. */
 const SLOW_POLL_MS = 6000;
+/** What came first is there: a new player's first game, or the newest games. The others come in parts, minutes apart, and nobody watches them come. */
+const PARTS_POLL_MS = 10_000;
+/** Nothing goes on until a computer is back. */
+const ASLEEP_POLL_MS = 30_000;
+
+/** How long until it is worth asking about a job again. */
+export function pollAfter({ kind, ready, ahead, asleep }: Pick<Job, 'kind' | 'ready' | 'ahead' | 'asleep'>): number {
+  if (asleep) return ASLEEP_POLL_MS;
+  if (kind !== 'game' && ready) return PARTS_POLL_MS;
+  if (ahead) return SLOW_POLL_MS;
+  return kind === 'game' ? GAME_POLL_MS : POLL_MS;
+}
 
 /** Jobs still going, and failed ones until they are started again. */
 let jobs: readonly Job[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let misses = 0;
 const names = new Map<string, string>();
+/** Those that nobody asked for. */
+const quiet = new Set<string>();
 const listeners = new Set<() => void>();
 
 function set(next: readonly Job[]) {
@@ -25,11 +40,14 @@ function set(next: readonly Job[]) {
 }
 
 const going = (job: Job) => job.status === 'queued' || job.status === 'running';
-const sameWork = (a: Job, b: Job) => a.kind === b.kind && a.game_id === b.game_id;
+/** Another try at it, or a newer one. Two looks for games can go on at once, for new ones and for older ones. */
+const replaces = (job: Job, other: Job) => job.kind === other.kind && job.game_id === other.game_id && !(other.kind === 'refresh' && going(other));
 
 function put(job: Job) {
-  set([...jobs.filter((other) => other.id !== job.id && !sameWork(other, job)), job]);
+  set([...jobs.filter((other) => other.id !== job.id && !replaces(job, other)), job]);
 }
+
+const renew = (job: Job) => set(jobs.map((other) => (other.id === job.id ? job : other)));
 
 /** What it changed is read again. */
 function changed(job: Job) {
@@ -43,15 +61,19 @@ const sayReady = (job: Job) => showToast(names.has(job.id) ? `Analysis ready: ${
 function finished(job: Job, before: Job) {
   set(jobs.filter((other) => other.id !== job.id));
   changed(job);
-  if (job.kind === 'refresh') showToast('Your games are up to date');
+  if (quiet.delete(job.id)) return;
+  if (job.kind === 'refresh') showToast(names.get(job.id) ?? 'Your games are up to date');
   // The first of them were ready long ago, and an account without games has none to announce.
   else if (job.kind === 'first') showToast(job.ready ? 'All your newest games are ready' : 'There are no games to read yet');
   else if (!before.ready) sayReady(job);
+  names.delete(job.id);
 }
 
 /** News of a job that goes on, or that failed. The review of a game grows while it is looked at, and is whole before its puzzles are. */
 function went(job: Job, before: Job) {
-  put(job);
+  if (job.kind === 'refresh' && job.ready !== null && job.ready !== before.ready) changed(job);
+  if (job.status === 'failed' && quiet.delete(job.id)) return set(jobs.filter((other) => other.id !== job.id));
+  renew(job);
   if (job.kind !== 'game') return;
   if (job.ready && !before.ready) {
     changed(job);
@@ -78,16 +100,31 @@ async function poll() {
   schedule();
 }
 
-function schedule() {
-  if (timer || !jobs.some(going)) return;
-  timer = setTimeout(() => void poll(), misses > 2 ? SLOW_POLL_MS : jobs.some((job) => job.kind === 'game' && going(job)) ? GAME_POLL_MS : POLL_MS);
+const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
+/** Nothing is asked for while nobody sees the page. */
+function schedule(after?: number) {
+  const active = jobs.filter(going);
+  if (timer || active.length === 0 || isHidden()) return;
+  timer = setTimeout(() => void poll(), after ?? Math.max(misses > 2 ? SLOW_POLL_MS : 0, Math.min(...active.map(pollAfter))));
 }
+
+/** The page is hidden, or somebody looks at it again and sees at once how far it is. */
+function watch() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  schedule(0);
+}
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', watch);
 
 /** Picks up work that was already going, for example after a reload. */
 export function resumeJobs() {
   api.jobs().then(
     (found) => {
-      for (const job of found) put(job);
+      for (const job of found) {
+        if (jobs.some(({ id }) => id === job.id)) renew(job);
+        else put(job);
+      }
       schedule();
     },
     () => undefined,
@@ -98,13 +135,30 @@ export function resumeJobs() {
 export function followJob(job: Job, name?: string) {
   if (name) names.set(job.id, name);
   put(job);
+  // It was done a moment ago, and is not done again so soon.
+  if (job.status === 'done') finished(job, job);
   schedule();
+}
+
+/** Looks for new games without anybody having asked for it, and says nothing of it. */
+export function lookQuietly() {
+  api.startJob({ kind: 'refresh', days: 7 }).then(
+    (job) => {
+      quiet.add(job.id);
+      followJob(job);
+    },
+    () => undefined,
+  );
 }
 
 /** Starts a job. `name` is what its toast calls it. */
 export function startJob(request: JobRequest, name?: string) {
   return api.startJob(request).then(
-    (job) => followJob(job, name),
+    (job) => {
+      // It can be the look that nobody asked for until now.
+      quiet.delete(job.id);
+      followJob(job, name);
+    },
     (error: unknown) => {
       showToast(error instanceof ApiError ? error.message : 'That could not be started.', { tone: 'error' });
     },

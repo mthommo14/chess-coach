@@ -102,6 +102,16 @@ def test_a_newer_version_is_noticed(there, monkeypatch):
     assert queries.rapid_rating() == 1300
 
 
+def test_a_look_that_found_nothing_new_moves_the_time_of_the_last_look(there, monkeypatch):
+    published.ensure()
+    manifest = json.loads(there.objects["main/manifest.json"])
+    manifest["files"]["stats.json"]["changed"] = 1_700_009_000
+    there.objects["main/manifest.json"] = json.dumps(manifest).encode()
+    monkeypatch.setattr(published, "CHECK_SECONDS", -1)
+    published.ensure()
+    assert review.freshness()["fetched_at"] == "2023-11-15T00:43:20Z"
+
+
 def _stats(rating: int):
     path = config.data_dir() / "newer.json"
     path.write_text(json.dumps({"chess_rapid": {"last": {"rating": rating}}}))
@@ -200,8 +210,9 @@ def test_each_players_coaching_settings_are_published(friend, supabase, tmp_path
         assert config.coaching() == config.Coaching()  # nothing was fetched yet
         published.ensure()
         assert config.coaching() == mine and mine.start and "benchmark" in queries.kpi_summary()
-    assert [p["time_zone"] for p in players.listed()] == ["Australia/Perth", "Europe/London"]
-    with config.playing_as(players.find("friend")):
+        assert config.time_zone().key == "Australia/Perth"
+    with config.playing_as(players.more()[0]):
+        assert config.time_zone().key == "Europe/London"
         published.ensure()
         assert config.coaching().start is None and config.coaching().focus is None
         assert "benchmark" not in queries.kpi_summary()

@@ -4,7 +4,7 @@ import type { GameSummary, PlayerSite, ProgressMistake, ProgressReport } from '@
 import { visit } from '../../drive/actions';
 import { useNewestGames } from '../../games';
 import { reload } from '../../resource';
-import { speedName } from '../../shell/first/visit';
+import { speedName } from '../../shell/first/link';
 import { useBoard, useWorkspace } from '../../store/workspace';
 import { Btn, Failed, Notice, Skeleton } from '../../ui';
 import { Back } from '../Back';

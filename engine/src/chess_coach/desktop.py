@@ -34,6 +34,7 @@ from chess_coach import (
     strength,
     training,
     verdict,
+    work_queue,
 )
 from chess_coach.config import player_name
 
@@ -182,6 +183,8 @@ def router() -> APIRouter:
             raise ApiError(404, "not_found", str(err)) from err
         except (jobs.NoJobsHereError, arena.NotHereError, brilliant_section.NoLibraryError) as err:
             raise ApiError(503, "unavailable", str(err)) from err
+        except work_queue.QueueFullError:  # which has a time at which to try again
+            raise
         except (jobs.JobError, arena.ArenaError, retry.RetryError, training.TrainingError,
                 verdict.VerdictError, brilliant_why.WhyError) as err:  # fmt: skip
             raise ApiError(400, "bad_request", str(err)) from err

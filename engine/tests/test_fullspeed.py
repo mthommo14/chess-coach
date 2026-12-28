@@ -24,11 +24,19 @@ def asked(pid: int) -> bool:
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="only Windows does this")
-def test_stockfish_and_the_command_line_are_asked_for():
+def test_stockfish_and_the_command_line_are_asked_for(monkeypatch):
+    """Stockfish before its first word: on the slow cores the start alone can take longer than anybody waits for it."""
+    greet, before = chess.engine.UciProtocol.initialize, []
+
+    async def initialize(process):
+        before.append(asked(process.transport.get_pid()))
+        await greet(process)
+
+    monkeypatch.setattr(chess.engine.UciProtocol, "initialize", initialize)
     engine = stockfish.Engine()
     try:
         engine.analyse(chess.Board(), chess.engine.Limit(depth=1))
-        assert asked(engine._process.transport.get_pid())
+        assert before == [True] and asked(engine._process.transport.get_pid())
     finally:
         engine.quit()
     code = "import os\nfrom chess_coach import fullspeed\nprint(fullspeed.ask(), os.getpid(), flush=True)\ninput()"

@@ -61,7 +61,7 @@ export const SCENES: Scenes = {
     </>
   ),
   first: () => <First others={[]} />,
-  signIn: () => <SignIn />,
+  signIn: () => <SignIn onIn={async () => false} />,
 };
 
 /** The openings of the sign-in page, by the number of the day. */

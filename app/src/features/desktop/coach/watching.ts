@@ -10,7 +10,8 @@ import { isFinished, type PuzzleState } from '@/features/puzzle/puzzleMachine';
 import { useAppearance } from '../appearance';
 import { tellWords } from '../drive/walks';
 import { boardForCoach } from '../store/forCoach';
-import type { Board, Thread } from '../store/model';
+import type { Board, Choices, Thread } from '../store/model';
+import { besideStanding, goneOn, standing } from '../store/standing';
 import { sessionOf } from '../store/subjects';
 import { asChoices } from '../store/words';
 import { useBoard, useThread, workspace } from '../store/workspace';
@@ -37,8 +38,12 @@ export const foundSince = (before: string, now: string): boolean => before.slice
 /** Whether the coach can ask if a clue is wanted: only while a move is looked for, and not after one was given or the answer shown. */
 const wantsClue = ({ phase, hints, revealed }: PuzzleState): boolean => phase === 'solving' && hints === 0 && !revealed;
 
-/** What there is to say now, or null. The server does not know which question comes too late here. */
-export const sayable = (say: WatchAnswer['say'], puzzle: PuzzleState | null): WatchAnswer['say'] => (say?.reason === 'stuck' && !(puzzle && wantsClue(puzzle)) ? null : say);
+/**
+ * What there is to say now, or null. The server does not know which question comes too late here, nor that another one of the
+ * app's is open: two at once are one too many, and the clue is on the pill.
+ */
+export const sayable = (say: WatchAnswer['say'], puzzle: PuzzleState | null, open: Choices | null = null): WatchAnswer['say'] =>
+  say?.reason === 'stuck' && (standing(open) !== null || !(puzzle && wantsClue(puzzle))) ? null : say;
 
 /**
  * A thread without the question whether a clue is wanted, once a move has answered it, or a clue that came by another way. It
@@ -53,14 +58,15 @@ export function withoutQuestion(thread: Thread): Thread {
   if (!board) return thread;
   const { puzzle } = sessionOf(board)!;
   if (puzzle?.puzzle.id === asked.puzzle && wantsClue(puzzle) && puzzle.wrongMoves.length === last.board.puzzle.wrong_moves.length) return thread;
-  return { ...thread, chat: { ...chat, items: chat.items.slice(0, -1) }, choices: choices?.at === board.id ? null : choices };
+  return { ...thread, chat: { ...chat, items: chat.items.slice(0, -1) }, choices: choices?.at === board.id ? standing(choices) : choices };
 }
 
 /** Puts a remark into the talk, and notes that it was made: nothing is said twice. */
 function remark(thread: string, board: string, set: string, about: BoardState, { reason, text, choices }: NonNullable<WatchAnswer['say']>) {
   const said = { set, puzzle: about.puzzle?.puzzle_id ?? null, reason, text };
-  const watch = workspace.thread(thread)?.watch;
-  if (watch) tellWords(thread, text, { choices: choices && asChoices(choices, board), watch: { ...watch, said: [...watch.said, said] } }, about);
+  const home = workspace.thread(thread);
+  if (!home) return;
+  tellWords(thread, text, { choices: besideStanding(home.choices, choices && asChoices(choices, board)), watch: { ...home.watch, said: [...home.watch.said, said] } }, about);
 }
 
 /** What the coach has said in this set so far. */
@@ -81,7 +87,7 @@ export function useWatching() {
   }, [thread, id]);
   useEffect(() => {
     if (at === null) return undefined;
-    if (last.current?.thread === id && foundSince(last.current.at, at)) workspace.changeThread((now) => (now.choices ? { ...now, choices: null } : now), id);
+    if (last.current?.thread === id && foundSince(last.current.at, at)) workspace.changeThread(goneOn, id);
     last.current = { thread: id, at };
     const since = Date.now();
     let over = false;
@@ -102,7 +108,7 @@ export function useWatching() {
       const about = boardForCoach(now, home);
       const answer = await api.watch({ board: about, seconds: Math.round((Date.now() - since) / 1000), said: saidIn(home, session.set.id) }).catch(() => null);
       if (over || !answer) return;
-      const say = sayable(answer.say, sessionOf(workspace.board(boardId) ?? now)?.puzzle ?? null);
+      const say = sayable(answer.say, sessionOf(workspace.board(boardId) ?? now)?.puzzle ?? null, workspace.thread(id)?.choices);
       if (say) remark(id, boardId, session.set.id, about, say);
       else if (answer.again_s !== null) again(answer.again_s);
     };

@@ -268,6 +268,12 @@ def of_line(fen: str, moves: list[str], title: str, side: str | None = None) -> 
 # ---------- what takes Stockfish some time ----------
 
 
+RESTED = (
+    "Stockfish was resting when this lesson was made, so what usually comes next is not in it. Start it anew on "
+    "another day for that."
+)
+
+
 def finished(plan: dict) -> bool:
     return all(p["moves"] is not None for p in plan["parts"])
 
@@ -296,6 +302,8 @@ def finish(plan: dict) -> dict:
             out["parts"].append(_part("trap", "A trap", fen, moves, side, asks=asks, slip=slip))
     except EngineFailedError as err:
         log.warning("the rest of a lesson could not be worked out: %s", err)
+        if isinstance(err, engine.RestingError):  # no time of day in it: the lesson is kept, and may be read next week
+            out["missing"] = RESTED
     return out
 
 

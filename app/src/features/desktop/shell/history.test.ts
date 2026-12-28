@@ -214,3 +214,23 @@ test('the steps of a first visit are gone once the app is on show', () => {
   go(-1);
   expect(url()).toBe('/');
 });
+
+test.each(['/join', '/thread/of-somebody-else', '/games'])('what was begun on a first visit that %s led to is what the app shows', (link) => {
+  open(link, false);
+  page.run(({ beginHere }) => beginHere());
+  const asks = lay();
+  page.run(({ workspace, move }) => workspace.change((board) => move({ ...board, opponent: null }, 'e2e4', 0)));
+  const begun = page.run(({ workspace }) => workspace.active().id);
+  asks.lift();
+  page.run(({ follow }) => follow());
+  later();
+  expect(url()).toBe(`/thread/${begun}`);
+  expect(page.run(({ workspace }) => workspace.get())).toMatchObject({ library: null, active: begun });
+});
+
+test('somebody new in a window that another player has left begins with their own', () => {
+  open();
+  begin('t2');
+  page.run(({ beginHere }) => beginHere());
+  expect([url(), page.run(() => window.history.state)]).toMatchObject(['/', { place: { spot: null, before: null } }]);
+});

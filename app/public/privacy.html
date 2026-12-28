@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What I keep about you</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      /* A sheet on the green table, in the colours of src/features/desktop/styles/tokens.css. */
+      :root { color-scheme: light dark; --table: #2f5546; --sheet: #fdfdfb; --sunk: #f1f3ef; --ink: #17211c; --ink-2: #47524c; --pen: #1d43ad; }
+      @media (prefers-color-scheme: dark) { :root { --table: #15211c; --sheet: #243029; --sunk: #2e3b34; --ink: #eef0e8; --ink-2: #c0c8c2; --pen: #afc1ff; } }
+      @font-face { font-family: 'Commissioner'; src: url(/fonts/commissioner.woff2) format('woff2'); font-weight: 400 750; font-display: swap; }
+      @font-face { font-family: 'Commissioner Title'; src: url(/fonts/commissioner.woff2) format('woff2'); font-weight: 400 750; font-variation-settings: 'FLAR' 100, 'VOLM' 25; font-display: swap; }
+      * { box-sizing: border-box; }
+      html { background: var(--table); }
+      body { max-width: 744px; margin: 32px auto 64px; padding: 32px 40px 48px; border-radius: 14px; background: var(--sheet); color: var(--ink); font: 430 16px/25px 'Commissioner', system-ui, sans-serif; overflow-wrap: anywhere; }
+      @media (max-width: 780px) { body { margin: 0; padding: 24px 20px 48px; border-radius: 0; } }
+      h1 { margin: 24px 0 8px; font: 640 30px/36px 'Commissioner Title', system-ui, sans-serif; }
+      h2 { margin: 40px 0 8px; font: 640 19px/25px 'Commissioner Title', system-ui, sans-serif; }
+      p { margin: 0 0 12px; }
+      ul { margin: 0 0 12px; padding-left: 20px; }
+      li { margin-bottom: 8px; }
+      li::marker { color: var(--ink-2); }
+      strong { font-weight: 640; }
+      a { color: var(--pen); text-underline-offset: 3px; }
+      a:focus-visible { outline: 2px solid; outline-offset: 2px; border-radius: 2px; }
+      pre { margin: 12px 0; padding: 16px; border-radius: 12px; background: var(--sunk); color: var(--ink-2); font-size: 13px; line-height: 19px; white-space: pre-wrap; }
+      code { font-size: 0.92em; }
+    </style>
+  </head>
+  <body>
+    <a href="/">Back to ChessBrain</a>
+    <h1>What I keep about you</h1>
+    <p>ChessBrain is run by one person and not by a company.
+To reach them, answer the email that brought you your code.</p>
+<h2>What I keep, and what for</h2>
+<ul>
+<li><strong>Your email address</strong>, to let you in and to send you a code when you ask for one.</li>
+<li><strong>Your username on Chess.com or Lichess</strong>, if you link it, and your public games from the day you choose.
+I read nothing there that is not public, and I never ask for your password.</li>
+<li><strong>What I work out from your games:</strong> the moments that decided them, your puzzles and your numbers.</li>
+<li><strong>What you tell me and do here:</strong> your name if you give it, the puzzles you try, the lessons, our talks, and the notes I make to remember how to help you.</li>
+</ul>
+<p>All of it is there to sign you in and to coach you.
+There is no advertising here, and nothing is sold.</p>
+<p>Your browser keeps one cookie, which says that you are signed in.
+It also keeps what is on your board and how you like the page to look.
+Signing out clears your games and our talks from it.</p>
+<h2>Who else gets something</h2>
+<ul>
+<li><strong>Supabase</strong> stores all of this.</li>
+<li><strong>Vercel</strong> runs the site.</li>
+<li><strong>Resend</strong> sends the email with your code.</li>
+<li><strong>OpenRouter</strong> passes what you ask me to the model that answers, with the position on the board and what I know about your games.
+It only uses providers that agree to keep nothing and to learn nothing from it.</li>
+<li><strong>Chess.com or Lichess</strong> is asked for your public games by your username.</li>
+</ul>
+<p>Your games are looked at on a computer that belongs to whoever runs ChessBrain.
+That person is able to read what is stored here.</p>
+<h2>How long I keep it</h2>
+<ul>
+<li><strong>A code</strong> works for 15 minutes.
+After a day it is deleted, as soon as anybody asks for a new one.</li>
+<li><strong>The network you ask from</strong> is kept for as long as a code, in a form that nobody can read back.
+It is only there to stop somebody who tries too often.</li>
+<li><strong>The email with the code</strong> stays at Resend for 30 days.</li>
+<li><strong>You stay signed in</strong> on a device for 30 days, or until you sign out.</li>
+<li><strong>A talk you delete</strong> can be brought back for 10 minutes, and is then gone.</li>
+<li><strong>Everything else</strong> stays until you delete it.</li>
+</ul>
+<h2>How to delete it</h2>
+<p>Open the page about you, go to &quot;Your account&quot; and press &quot;Delete my account&quot;.
+It erases your account, your games, your puzzles and our talks at once, and nobody can bring them back.
+If you only want your games gone, press &quot;Unlink&quot; on the same page.</p>
+  </body>
+</html>

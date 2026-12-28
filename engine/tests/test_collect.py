@@ -36,6 +36,7 @@ def chess_com(data_dir, monkeypatch):
         return {"username": user} if not rest else {"chess_rapid": {"last": {"rating": 1000 + len(user)}}}
 
     monkeypatch.setattr(endpoints, "get", get)
+    monkeypatch.setattr(endpoints, "get_if_new", lambda url, tag: (get(url), None))
     return asked
 
 

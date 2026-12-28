@@ -22,6 +22,7 @@ import { lineFrom, moveName } from '../store/line';
 import type { Board, Thread, Workspace } from '../store/model';
 import { laidName } from '../store/names';
 import { gameFrom, isPlaying, onOwnBoard, positionBoard } from '../store/play';
+import { besideStanding, standing } from '../store/standing';
 import { contextOf } from '../store/status';
 import { givesAway, helpedWith, lessonBoard, setBoard, tells } from '../store/subjects';
 import { boardOf, changeThread, layBeside, openThread, putBoard, showBoard, threadOf, touch } from '../store/threads';
@@ -216,7 +217,7 @@ async function read(id: string) {
     workspace.changeThread((thread) => {
       const chat = thread.chat === before.chat ? said : chatOf(thread);
       // What was said here after the newest answer has its own.
-      const choices = found && chat.items.at(-1)?.local === undefined ? choicesFrom(found, thread.choices) : thread.choices;
+      const choices = found && chat.items.at(-1)?.local === undefined ? besideStanding(thread.choices, choicesFrom(found, thread.choices)) : thread.choices;
       if (later) return { ...thread, chat: waitingFor(chat, later, { assistantId: `${later.id}:a`, startedAt: later.createdAt }), words: 'here', cut: asked, choices };
       return { ...thread, chat, words: 'here', cut: mine ? asked : null, choices };
     }, id);
@@ -354,7 +355,7 @@ function act(turn: Turn, thread: Thread, event: ChatEvent) {
     case 'choices': {
       const kind = workspace.board(turn.board)?.subject.kind;
       const choices = asChoices(event.data, kind === 'puzzles' || kind === 'walk' ? turn.board : undefined);
-      return workspace.changeThread((now) => ({ ...now, choices }), turn.thread);
+      return workspace.changeThread((now) => ({ ...now, choices: besideStanding(now.choices, choices) }), turn.thread);
     }
     case 'watch':
       // What was said yes or no to in words is the setting under You as well.
@@ -475,13 +476,16 @@ const userItem = (board: Board, thread: Thread, set: Partial<UserItem>): UserIte
   ...set,
 });
 
-/** The question goes out as soon as the words before it are here, so that it stands after them. */
-function send(id: string, board: string, user: UserItem) {
+/**
+ * The question goes out as soon as the words before it are here, so that it stands after them. Words of the player's own are
+ * an answer to all that was open, and a button that was `pressed` only to what it was about.
+ */
+function send(id: string, board: string, user: UserItem, pressed = false) {
   const begin = () => {
     asking.delete(id);
     if (!workspace.thread(id)) return;
     update((space) => {
-      const asked = changeThread(space, id, (thread) => ({ ...thread, chat: settled(thread.chat), choices: null, unread: false, asked: thread.asked ?? (user.text || null) }));
+      const asked = changeThread(space, id, (thread) => ({ ...thread, chat: settled(thread.chat), choices: pressed ? standing(thread.choices) : null, unread: false, asked: thread.asked ?? (user.text || null) }));
       return touch(asked, id, Date.now());
     });
     start(id, board, user);
@@ -495,13 +499,13 @@ function send(id: string, board: string, user: UserItem) {
 const isBusy = (thread: Thread) => thread.chat.turn.status !== 'idle' || turnOn(thread.id) !== null || asking.has(thread.id);
 
 /** Asks about a board of a thread, wherever the player goes afterwards. False while another question is on its way or being answered. */
-export function askIn(id: string, text: string): boolean {
+export function askIn(id: string, text: string, pressed = false): boolean {
   const thread = workspace.thread(id);
   const words = text.trim();
   if (!thread || !words || isBusy(thread)) return false;
   const board = boardOf(thread);
   workspace.changeThread((now) => ({ ...now, draft: '' }), id);
-  send(id, board.id, userItem(board, thread, { text: words }));
+  send(id, board.id, userItem(board, thread, { text: words }), pressed);
   if (board.drawn) change((now) => ({ ...now, drawn: now.drawn && { ...now.drawn, asked: true } }), board.id);
   return true;
 }
@@ -547,7 +551,7 @@ export function retryIn(id: string) {
   if (user?.kind !== 'user') return;
   // What there was of the answer goes, and the question stands last again.
   const items = chat.items.filter((item, index) => index !== at && !(index === at + 1 && item.kind === 'assistant' && item.local === undefined));
-  workspace.changeThread((now) => ({ ...now, chat: { ...chat, items, error: null }, choices: null }), id);
+  workspace.changeThread((now) => ({ ...now, chat: { ...chat, items, error: null }, choices: standing(now.choices) }), id);
   start(id, user.at ?? thread.active, user);
 }
 

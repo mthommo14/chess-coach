@@ -1,13 +1,16 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
 import { api, ApiError } from '@/api/client';
 import type { Job } from '@/api/types';
 
-import { startJob } from './jobs';
+import { followJob, lookQuietly, pollAfter, resumeJobs, startJob, useJobs } from './jobs';
 import { invalidate } from './resource';
 import { showToast } from './toast';
 
 jest.mock('@/api/client', () => {
   const actual = jest.requireActual('@/api/client');
-  return { ...actual, api: { startJob: jest.fn(), job: jest.fn() } };
+  return { ...actual, api: { startJob: jest.fn(), job: jest.fn(), jobs: jest.fn() } };
 });
 jest.mock('./resource', () => ({ invalidate: jest.fn() }));
 jest.mock('./toast', () => ({ showToast: jest.fn() }));
@@ -16,6 +19,8 @@ const job = (changes: Partial<Job>): Job =>
   ({ id: 'job_1', kind: 'refresh', status: 'running', step: null, done: 0, total: 0, error: null, game_id: null, ...changes }) as Job;
 const start = api.startJob as jest.Mock;
 const read = api.job as jest.Mock;
+/** The jobs that a page shows. */
+const listed = () => renderToStaticMarkup(createElement(() => useJobs().map(({ id }) => id).join(' '))).split(' ');
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -29,6 +34,137 @@ test('fetching new games puts every kept review out of date, for one of them may
   await startJob({ kind: 'refresh' });
   await jest.advanceTimersByTimeAsync(2000);
   expect((invalidate as jest.Mock).mock.calls.flat()).toEqual(expect.arrayContaining(['games', 'game:', 'progress']));
+});
+
+test('a look for new games that nobody asked for says nothing, whatever comes of it', async () => {
+  start.mockResolvedValue(job({ id: 'job_q' }));
+  read.mockResolvedValue(job({ id: 'job_q', status: 'done' }));
+  lookQuietly();
+  await jest.advanceTimersByTimeAsync(2000);
+  expect(invalidate).toHaveBeenCalledWith('games');
+  expect(showToast).not.toHaveBeenCalled();
+});
+
+test.each([
+  { ends: { status: 'done' } as const, says: 'Your games are up to date', stays: false },
+  { ends: { status: 'failed', error: 'Chess.com does not answer.' } as const, says: null, stays: true },
+])('but when the player asks for one while it goes on, they are told that it is $ends.status', async ({ ends, says, stays }) => {
+  const id = `job_asked_${ends.status}`;
+  start.mockResolvedValue(job({ id }));
+  lookQuietly();
+  await jest.advanceTimersByTimeAsync(0);
+  await startJob({ kind: 'refresh' });
+  read.mockResolvedValue(job({ id, ...ends }));
+  await jest.advanceTimersByTimeAsync(2000);
+  expect(jest.mocked(showToast).mock.calls.flat()).toEqual(says ? [says] : []);
+  // One that failed stays in the list, from which the page tells of it and offers to try again.
+  expect(listed().includes(id)).toBe(stays);
+});
+
+describe('a look for new games in turns', () => {
+  const looking = (changes: Partial<Job>) => job({ id: 'job_t', status: 'queued', ready: null, ...changes });
+  const dropped = () => {
+    const names = (invalidate as jest.Mock).mock.calls.flat();
+    jest.mocked(invalidate).mockClear();
+    return names;
+  };
+  const next = async (answer: Partial<Job>, after: number) => {
+    read.mockResolvedValueOnce(looking(answer));
+    await jest.advanceTimersByTimeAsync(after);
+    return dropped();
+  };
+  const PAGES = ['games', 'player', 'progress', 'game:'];
+
+  test('has the pages read again after each of them, and says once that it is done', async () => {
+    start.mockResolvedValue(looking({}));
+    await startJob({ kind: 'refresh' });
+    expect(await next({ status: 'running', done: 2, total: 3 }, 1500)).toEqual([]);
+    expect(await next({ ready: 3 }, 1500)).toEqual(expect.arrayContaining(PAGES));
+    expect(await next({ status: 'running', ready: 3, done: 4, total: 10 }, 10_000)).toEqual([]);
+    expect(await next({ ready: 13 }, 10_000)).toEqual(expect.arrayContaining(PAGES));
+    expect(showToast).not.toHaveBeenCalled();
+    expect(await next({ status: 'done', ready: 20 }, 10_000)).toEqual(expect.arrayContaining(PAGES));
+    expect(jest.mocked(showToast).mock.calls).toEqual([['Your games are up to date']]);
+  });
+
+  test('shows the games that came in also when none of them could be looked at', async () => {
+    start.mockResolvedValue(looking({}));
+    await startJob({ kind: 'refresh' });
+    expect(await next({ ready: 0 }, 1500)).toEqual(expect.arrayContaining(PAGES));
+    await next({ status: 'done', ready: 0 }, 10_000);
+  });
+
+  test('is quiet when nobody asked for it, also when a later one fails', async () => {
+    start.mockResolvedValue(looking({}));
+    lookQuietly();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(await next({ ready: 3 }, 1500)).toEqual(expect.arrayContaining(PAGES));
+    expect(await next({ status: 'failed', ready: 13, error: 'It stopped.' }, 10_000)).toEqual(expect.arrayContaining(PAGES));
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(showToast).not.toHaveBeenCalled();
+  });
+});
+
+describe('older games', () => {
+  const OLDER = 'Your older games are here';
+  const older = job({ id: 'job_older', status: 'queued' });
+  const end = async (changes: Partial<Job>) => {
+    read.mockImplementation((id: string) => Promise.resolve(job({ id, ...changes })));
+    await jest.advanceTimersByTimeAsync(2000);
+  };
+
+  test('are said to be here also when they were asked for while a look for new ones was asked about', async () => {
+    let answer: (look: Job) => void = () => undefined;
+    start.mockResolvedValue(job({ id: 'job_look' }));
+    read.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    lookQuietly();
+    await jest.advanceTimersByTimeAsync(1500);
+    followJob(older, OLDER);
+    answer(job({ id: 'job_look' }));
+    await end({ status: 'done' });
+    expect(jest.mocked(showToast).mock.calls).toEqual([[OLDER]]);
+  });
+
+  test.each([['before', true], ['after', false]])('are still waited for when they were asked for %s new ones, and a look for those that failed stays in the list', async (_, before) => {
+    if (before) followJob(older, OLDER);
+    start.mockResolvedValue(job({ id: 'job_new' }));
+    await startJob({ kind: 'refresh' });
+    if (!before) followJob(older, OLDER);
+    read.mockImplementation((id: string) => Promise.resolve(id === 'job_new' ? job({ id, status: 'failed', error: 'It stopped.' }) : older));
+    await jest.advanceTimersByTimeAsync(2000);
+    expect([...listed()].sort()).toEqual(['job_new', 'job_older']);
+    await jest.advanceTimersByTimeAsync(3000);
+    expect([...listed()].sort()).toEqual(['job_new', 'job_older']);
+    // The page asks what goes on after each answer of the coach, and when somebody comes back to it.
+    jest.mocked(api.jobs).mockResolvedValue([older]);
+    resumeJobs();
+    await jest.advanceTimersByTimeAsync(0);
+    expect([...listed()].sort()).toEqual(['job_new', 'job_older']);
+    await end({ status: 'done' });
+    expect(jest.mocked(showToast).mock.calls).toEqual([[OLDER]]);
+    expect(listed()).toEqual(['job_new']);
+    start.mockResolvedValue(job({ id: 'job_again' }));
+    await startJob({ kind: 'refresh' });
+    expect(listed()).toEqual(['job_again']);
+    await end({ status: 'done' });
+  });
+
+  test('are said to be here once, also when the same job is the answer to a look for new ones', async () => {
+    followJob(older, OLDER);
+    await end({ status: 'done' });
+    start.mockResolvedValue(job({ id: 'job_older', status: 'done' }));
+    await startJob({ kind: 'refresh' });
+    expect(jest.mocked(showToast).mock.calls).toEqual([[OLDER], ['Your games are up to date']]);
+  });
+});
+
+test('one that was done a moment ago is said to be done, and is not waited for', async () => {
+  start.mockResolvedValue(job({ id: 'job_d', status: 'done' }));
+  await startJob({ kind: 'refresh' });
+  await jest.advanceTimersByTimeAsync(5000);
+  expect(showToast).toHaveBeenCalledWith('Your games are up to date');
+  expect(read).not.toHaveBeenCalled();
 });
 
 test('analysing one game leaves the other reviews alone', async () => {
@@ -103,4 +239,45 @@ test('a game is read again at each step of its analysis, for it is ready before 
   await jest.advanceTimersByTimeAsync(1000);
   expect(invalidate).toHaveBeenCalledTimes(1);
   expect(invalidate).toHaveBeenCalledWith('game:5');
+});
+
+describe('how often it is asked', () => {
+  const waiting = { kind: 'first', ready: null, ahead: null, asleep: false } as const;
+
+  test('slows down once the first turn of a look for new games is over', () => {
+    expect(pollAfter({ ...waiting, kind: 'refresh' })).toBeLessThan(2000);
+    expect(pollAfter({ ...waiting, kind: 'refresh', ready: 13 })).toBe(10_000);
+    expect(pollAfter({ ...waiting, kind: 'refresh', ready: 13, ahead: 2 })).toBe(10_000);
+  });
+
+  test('slows down once the first game of a new player is there, and while nothing can go on', () => {
+    expect(pollAfter(waiting)).toBeLessThan(2000);
+    expect(pollAfter({ ...waiting, ahead: 3 })).toBeGreaterThan(pollAfter(waiting));
+    expect(pollAfter({ ...waiting, ready: 1 })).toBe(10_000);
+    expect(pollAfter({ ...waiting, asleep: true })).toBe(30_000);
+    // Somebody watches one game being looked at, moment by moment, and it is ready before its puzzles are.
+    expect(pollAfter({ ...waiting, kind: 'game', ready: 1 })).toBe(1000);
+  });
+
+  test('is never while the page is hidden, and at once when it is seen again', async () => {
+    const page = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    const own = (globalThis as { document?: unknown }).document;
+    (globalThis as { document?: unknown }).document = page;
+    await jest.isolateModulesAsync(async () => {
+      const { api: isolated } = jest.requireMock<{ api: { startJob: jest.Mock; job: jest.Mock } }>('@/api/client');
+      const { startJob: begin } = jest.requireActual<typeof import('./jobs')>('./jobs');
+      isolated.startJob.mockResolvedValue(job({}));
+      isolated.job.mockResolvedValue(job({}));
+      await begin({ kind: 'refresh' });
+      page.visibilityState = 'hidden';
+      page.dispatchEvent(new Event('visibilitychange'));
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(isolated.job).not.toHaveBeenCalled();
+      page.visibilityState = 'visible';
+      page.dispatchEvent(new Event('visibilitychange'));
+      await jest.advanceTimersByTimeAsync(1);
+      expect(isolated.job).toHaveBeenCalledTimes(1);
+    });
+    (globalThis as { document?: unknown }).document = own;
+  });
 });

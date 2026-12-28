@@ -12,6 +12,9 @@ import contextlib
 import json
 import os
 import re
+import shutil
+import sys
+import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -21,7 +24,7 @@ from pathlib import Path
 
 import duckdb
 
-from chess_coach import state
+from chess_coach import config, state
 from chess_coach.config import coach_db, hosted, library_db, parquet_dir
 from chess_coach.lazy import pl
 
@@ -81,6 +84,11 @@ def _tables() -> list[Table]:
     ]
 
 
+def files() -> dict[str, str]:
+    """The parquet file that each table is made from."""
+    return {table.name: table.parquet for table in _tables()}
+
+
 def build(retry_seconds: float = 15.0) -> dict[str, int]:
     """Rebuild coach.duckdb from the parquet files and swap it into place. Returns the row count per table."""
     target = coach_db()
@@ -125,6 +133,26 @@ def _swap(tmp: Path, target: Path, retry_seconds: float) -> None:
                     "a query). Nothing was changed; run the command again."
                 ) from err
             time.sleep(0.2)
+
+
+EMPTY = config.ENGINE_ROOT.parent / "empty.duckdb"  # what a hosted copy brings along, put there by scripts/deploy.sh
+
+
+def empty_db() -> Path:
+    """The file with every table and nothing in them, for a player whose games are not here. Building it needs the
+    pipeline's packages, so a hosted copy brings it along, and on this computer it is built when it is first needed."""
+    if EMPTY.exists():
+        return EMPTY
+    made = config.shared_dir() / "empty" / "coach.duckdb"
+    if not made.exists() or made.stat().st_mtime < Path(__file__).with_name("schemas.py").stat().st_mtime:
+        _build_empty(made.parent)
+    return made
+
+
+def _build_empty(folder: Path) -> Path:
+    with config.playing_as(config.Player("empty", "", None, folder, site=None, added_here=True)):
+        build()
+        return coach_db()
 
 
 @contextlib.contextmanager
@@ -269,3 +297,8 @@ def _jsonable(value):
     if value is None or isinstance(value, int | str | bool):
         return value
     return str(value)
+
+
+if __name__ == "__main__":  # for scripts/deploy.sh: put the empty file here
+    with tempfile.TemporaryDirectory() as made_in:
+        shutil.copyfile(_build_empty(Path(made_in)), sys.argv[1])

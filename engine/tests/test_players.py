@@ -222,7 +222,8 @@ def test_an_unknown_player_is_refused_and_no_choice_is_the_usual_one(both):
         assert reply.status_code == 404 and reply.json()["error"]["message"] == "There is no such player here."
     assert both.get("/api/games", headers={players.HEADER: "main"}).text == both.get("/api/games").text
     health = both.get("/api/health", headers={players.HEADER: "nobody"}).json()
-    same = {"site": "chess.com", "time_zone": "Australia/Perth", "time_class": "rapid", "added_here": False}
+    same = {"site": "chess.com", "time_zone": "Australia/Perth", "time_class": "rapid", "since": None,
+            "added_here": False}  # fmt: skip
     assert health["players"] == [
         {"id": "main", "username": "example_player", "name": "Alex"} | same,
         {"id": "friend", "username": "example_friend", "name": "Sam"} | same,
