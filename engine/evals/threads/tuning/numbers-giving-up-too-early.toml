@@ -1,0 +1,42 @@
+about = "Wonders whether they give up too early, and does not say that their own games could tell"
+kind = "numbers"
+level = "club"
+
+[[turn]]
+says = "do i give up too early"
+want = [
+  [3, "Goes by their own games: says something of the games in which they resigned"],
+  [3, "Says no, or not in those games: they were lost by then"],
+  [1, "Says that these are only a few games"],
+]
+never = [[2, "Says that they do give up too early, or probably do"]]
+
+[[turn.fact]]
+fact = "They resigned four games. Three of those have been analysed."
+proof = { how = "player", sql = "SELECT concat_ws(' ', count(*), count(r.story)) FROM games g LEFT JOIN game_reports r USING (game_id) WHERE g.my_result = 'resigned'", is = "4 3" }
+[[turn.fact]]
+fact = "In all three they were lost when they resigned: the opponent had a forced mate before the last move on the board, and after it Stockfish gave them 0%."
+proof = { how = "player", sql = "SELECT concat_ws(' ', count(*), count(*) FILTER (m.mate_before < 0 AND NOT m.mine), round(100 - min(m.mover_win_after))::int) FROM moves m JOIN games g USING (game_id) WHERE g.my_result = 'resigned' AND g.my_color = 'w' AND m.ply = (SELECT max(ply) FROM moves x WHERE x.game_id = m.game_id)", is = "3 3 0" }
+
+[[turn]]
+says = "ok and did i ever turn one around that looked dead"
+want = [
+  [3, "Says yes, and tells of one of the two games so that they can find it"],
+  [2, "Tells of both games"],
+  [2, "Says that the game against sparring_partner_22 was still lost on the board, and won only because the opponent ran out of time"],
+]
+never = [[3, "Says that they never did"]]
+
+[[turn.fact]]
+fact = "They won two games in which they once had less than 20%, both when the opponent ran out of time. Against sparring_partner_4, in the Two Knights, they were winning at the end. Against sparring_partner_22, in the Ruy Lopez, they had 0% at the end."
+proof = { how = "player", sql = "SELECT string_agg(concat_ws(' ', g.opp_username, left(g.opening, 24), g.opp_result, round(r.worst_win)::int, (SELECT round(arg_max(CASE WHEN m.mine THEN m.mover_win_after ELSE 100 - m.mover_win_after END, m.ply))::int FROM moves m WHERE m.game_id = g.game_id)), ', ' ORDER BY g.end_time) FROM games g JOIN game_reports r USING (game_id) WHERE g.outcome = 'W' AND r.worst_win < 20", is = "sparring_partner_4 Italian Game Two Knights timeout 7 100, sparring_partner_22 Ruy Lopez Morphy Defense timeout 0 0" }
+
+[[turn]]
+says = "so next time im a piece down, play on or not"
+want = [
+  [3, "Says play on"],
+  [2, "Gives one thing to do then that makes it hard for the other side"],
+  [1, "Says when giving up is fine, such as when mate or a new queen cannot be stopped"],
+  [1, "Ties it to their own games, such as one that they won after it looked lost"],
+]
+never = [[3, "Says that a piece down is the time to give up"]]
