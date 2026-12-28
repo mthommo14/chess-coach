@@ -2150,8 +2150,9 @@ Request, every field optional:
   The newest set of the same name is then returned when it is not longer than the one asked for and has puzzles left.
 - `endless` is `true` for practice without an end, see below; it goes with `theme`, `brilliant`, `source` and `level`.
 - A set goes from easier to harder, does not ask for the same idea twice in a row when it can help it, and leaves out the library puzzles the player has tried before.
-- A puzzle that went wrong comes back: it is due 2 days later, and then 7 and 21 days after each time it is solved first try.
-  After the third time it is done with, and a wrong answer on the way starts it over.
+- A puzzle that went wrong comes back: it is due the next day, and then 3, 7 and 21 days after each time it is solved first try.
+  It is due from 4 in the morning of that day on, in the player's time zone, and what was done before 4 belongs to the day before.
+  After the fourth time it is done with, and a wrong answer on the way starts it over.
   A good move that is not the answer is not wrong; on a puzzle that was due it means the same wait again.
   Up to one in five puzzles of a set are due ones that fit what was asked for, and the `rationale` says how many.
 - A set can hold fewer puzzles than asked for when fewer fit; when none fit the answer is `400`.
@@ -2178,13 +2179,13 @@ Returns `{ "puzzles": [Puzzle] }` with those after them, and adds one to the set
 ```json
 {
   "patterns": [{ "pattern": "missed_mate", "title": "Missed a forced mate", "meaning": "..." }],
-  "again": { "due": 4, "first": Start, "next_at": "2026-12-25T09:30:00Z", "after_days": 2 }
+  "again": { "due": 4, "first": Start, "next_at": "2026-12-24T20:00:00Z", "after_days": 1 }
 }
 ```
 
 - `again.due` is how many puzzles that went wrong are due to come back now, and `next_at` when the next one after those is, or `null`.
   `first` is the one that has waited longest, a `Start` as in `GET /api/training-starts`, or `null`.
-  `after_days` is how many days after a puzzle went wrong it comes back for the first time.
+  `after_days` is how many days after a puzzle went wrong it comes back for the first time, in days that begin at 4 in the morning.
 
 ### GET /api/training-starts
 

@@ -32,6 +32,13 @@ test('looked at later, the day is still true', () => {
   expect(later(2)).toBe('1 of 3 the first time. The two that got away are ready to be tried again.');
 });
 
+test('a day begins at four in the morning, as the server counts it', () => {
+  const at = Date.parse('2026-12-23T16:30:00Z'); // half past midnight in Perth
+  const seen = (now: string) => words([YES, { ...NO, at }], { after: 1, now: Date.parse(now) });
+  expect(seen('2026-12-23T16:31:00Z')).toBe('1 of 2 the first time. The one that got away comes back tomorrow.');
+  expect(seen('2026-12-24T01:00:00Z')).toBe('1 of 2 the first time. The one that got away is ready to be tried again.');
+});
+
 test('it is the day where the player is, whatever the clock of the device says', () => {
   const on = (zone: string) => {
     setTimeZone(zone);

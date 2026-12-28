@@ -363,8 +363,9 @@ Its set is found again by its title.
 - **Level**: library puzzles are rated from 50 under to 350 over the player's rating (`config.level`), because puzzle ratings on Lichess run higher than ratings on Chess.com.
   A level that is asked for by name has fixed ratings, `LEVELS`, which meet, so that every puzzle belongs to one.
 - **Where from**: a mix takes up to half from the player's own games, one from each game before a second, and the rest from the library.
-- **Coming back** (`comeback.py`): a puzzle that was not solved at the first try is due again after 2 days, then 7, then 21, and after that it is done with.
-  A wrong answer starts again at 2 days, and solving it before it is due changes nothing.
+- **Coming back** (`comeback.py`): a puzzle that was not solved at the first try is due again the next day, then after 3 days, 7 and 21, and after that it is done with.
+  It is due from 4 in the morning of its day on, by the player's clock.
+  A wrong answer starts again at the next day, and solving it before it is due changes nothing.
   A good move that is not the answer is not wrong: it brings nothing back, and one that was due waits as long again.
   Up to one puzzle in five of a set is one that is due.
   It is worked out from `attempts`, so there is no table for it.
