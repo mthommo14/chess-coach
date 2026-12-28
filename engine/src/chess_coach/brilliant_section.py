@@ -16,10 +16,18 @@ class NoLibraryError(RuntimeError):
     """There is no puzzle library to take a brilliant move from."""
 
 
-@training.files_open()
-@state.connect()
 def section() -> dict:
-    attempts, level = state.attempts(), config.level().name
+    date, title = _day()
+    with state.connect():
+        attempts, kept = state.attempts(), _started(date, title)
+        puzzle = state.get_set_items(kept["id"])[0] if kept else None
+    with training.files_open():
+        level = config.level().name
+        today = _today(date, kept, puzzle or _puzzle_of(date, level), attempts)
+        return _put_together(attempts, level, today)
+
+
+def _put_together(attempts: list[dict], level: str, today: dict | None) -> dict:
     counted = library.count_brilliant()
     kinds = {kind: sum(n for k, _, n in counted if k == kind) for kind in brilliant.KINDS}
     levels = []
@@ -33,7 +41,7 @@ def section() -> dict:
                   for kind, (title, meaning) in brilliant.KINDS.items()],
         "levels": levels,
         "level": level,
-        "today": _today(attempts, level),
+        "today": today,
         "tried": tried,
         "solved_first_try": solved,
         "mine": {
@@ -85,10 +93,8 @@ def _puzzle_of(date: str, level: str) -> dict | None:
     return queries.get_puzzles([f"lichess:{found}"]).get(f"lichess:{found}") if found else None
 
 
-def _today(attempts: list[dict], level: str) -> dict | None:
-    date, title = _day()
-    kept = _started(date, title)
-    puzzle = state.get_set_items(kept["id"])[0] if kept else _puzzle_of(date, level)
+def _today(date: str, kept: dict | None, puzzle: dict | None, attempts: list[dict]) -> dict | None:
+    """`kept` is the set of that day, once the player has started it."""
     if puzzle is None:
         return None
     tried = next((a for a in attempts if kept and a["set_id"] == kept["id"]), None)
