@@ -8,5 +8,5 @@ related: people/kasparov, people/anand, openings/berlin, games/deep-fritz-kramni
 Vladimir Kramnik of Russia took the world title from Kasparov in 2000 and held it until 2007.
 He did not lose a single game of that match, and his Berlin Defence held Kasparov's king's pawn.
 In 2006 he beat Veselin Topalov, and after thirteen years there was one title again.
-He lost it to Viswanathan Anand in 2007 and stopped playing slow chess in 2019.
+He lost it to Viswanathan Anand in 2007 and stopped playing as a professional in 2019.
 Study him for trades that lead into better endings.
