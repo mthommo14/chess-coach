@@ -792,7 +792,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 
 | Window | How it is laid | Beside the board |
 |---|---|---|
-| 1700 wide and over | A table, with the list lying there from the beginning | The talk 27.8% of the width, from 340 to 520, the scoresheet from 176 to 280, the list 272 |
+| 1700 wide and over | A table, with the list lying there from the beginning | The talk 27.8% of the width, from 340 to 520, the scoresheet from 176 to 280, the list 272, or less where the scoresheet needs the room |
 | Under that | A table | The same without the list, which comes when it is asked for |
 | The same, where the board and both sheets do not fit beside each other | A table | The scoresheet over the talk, with 42% of the height |
 | A table, with two boards and at least 140 between their names and the pill | A table | The scoresheet under the two boards, the talk beside them |
@@ -809,6 +809,16 @@ In a low window the pill is wider than the board, and goes aside for the talk an
   In a wider window the table is back in the middle once twice as much is free.
   With the list on the table everything stands in the middle at every width, because the free place would be a hole beside it.
   So does everything with two boards, which have the scoresheet under them.
+- Before the scoresheet has to go over the talk for the list, the list gives way, down to 220, and then the talk, down to 340.
+  Narrower than 254, its head has the name without the sign.
+  So in a window up to 960 high the scoresheet stays at its side of the board when the list comes or goes by itself, and it changes its side only once while the window is pulled from its largest width down to 1100.
+  They give way in at most 92 widths, just under the one at which all of it fits: at 900 high from 1640 to 1731 with a list that a hand has opened, and from 1700 with one that lies there by itself.
+  What a hand has made wider, the talk, the scoresheet or the list, takes that from the board there, as it does in every wider window.
+  At 1700 by 900 the board is 760 wide by itself, 616 beside a talk of 520, 600 beside a list of 400 and 512 beside a scoresheet of 420.
+  A list or a talk that a hand has pulled does not give way, so the board gives that as well: with a list that was opened and a talk of 520 it is 576 at 1640 by 900.
+  Only where the board would have less than 400 do they give way too, and from 608 high none of the three has to go.
+  In a lower window the talk goes when a wide list is opened, because the names of the two sides would then stand over and under the board.
+  When the list is opened or put away there, the scoresheet stays at its side of the board, and the board moves by up to 180 with it.
 - What a hand has pulled stays between 300 and 760 for the talk, 168 and 420 for the scoresheet and 220 and 400 for the list, and each board keeps 400, also where two lie there.
 - The scoresheet goes by the room it has itself: from 320 it has two moves of each side in a row, and a low one keeps the moves before everything else.
   Where moves are out of sight, the last row that is seen fades, at the top and at the foot, and where none are no row does.

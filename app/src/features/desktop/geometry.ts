@@ -310,19 +310,30 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const [bar, edge] = two ? [0, EDGE_WITH_BAR] : [BAR, EDGE];
   const highest = H - TOP - FOOT - edge - (two ? LABEL : 0);
 
-  const lw = clamp(moved.list.w ?? LIST.w, LIST.least, LIST.most);
+  // The window says how wide the talk is by itself and whether the two fit beside each other, and no edge that is pulled:
+  // then the board gives way, and nothing leaps to another place under the hand.
+  const wish = clamp(Math.round(W * TALK.share), TALK.from, TALK.to);
+  const narrow = Math.min(wish, TALK.easy);
+  /** What the window lacks for all of it beside each other. It goes with the window and not in whole squares. */
+  const lack = 2 * GAP + (list ? LIST.w + GAP : 0) + SCORE.from + GAP + bar + highest * count + between + (talk ? GAP + narrow : 0) - W;
+  // The list gives way before the scoresheet has to go over the talk, and then the talk. Two boards have the scoresheet
+  // under them.
+  const most = LIST.w - LIST.least + narrow - TALK.from;
+  const inOneRow = list && talk && !two && moved.score.side !== moved.talk.side && lack <= most;
+  const given = inOneRow ? Math.max(0, lack) : 0;
+  const lacking = lack - given;
+  const ownList = Math.max(LIST.least, LIST.w - given);
+  // One that a hand has made wider leaves the board and the others their least, or one of them would have to go.
+  const beyondList = 3 * GAP + bar + Math.min(LEAST_BOARD, squares(highest)) + GAP + TALK.least + (scored ? GAP + SCORE.from : 0);
+  const mostOfList = inOneRow ? clamp(W - beyondList, ownList, LIST.most) : LIST.most;
+  const lw = clamp(moved.list.w ?? ownList, LIST.least, mostOfList);
   const listed = list ? lw + GAP : 0;
   const room = W - 2 * GAP - listed - bar;
 
   /** What is left beside the largest board and a talk of this width. */
   const leftBy = (width: number) => room - squares(highest) * count - between - (talk ? width + GAP : 0) - GAP;
-  // The window says how wide the talk is by itself and whether the two fit beside each other, and no edge that is pulled:
-  // then the board gives way, and nothing leaps to another place under the hand.
-  const leftWith = (width: number) => leftBy(width) + (list ? lw - LIST.w : 0);
-  const wish = clamp(Math.round(W * TALK.share), TALK.from, TALK.to);
-  const narrow = Math.min(wish, TALK.easy);
-  /** What the window lacks for all three beside each other. It goes with the window and not in whole squares. */
-  const lacking = SCORE.from - leftWith(narrow) + (highest - squares(highest)) * count;
+  /** The same with the list as wide as it is by itself. */
+  const leftWith = (width: number) => leftBy(width) + (list ? lw - ownList : 0);
   const stacked = talk && scored && (moved.score.side === moved.talk.side || lacking > 0);
   // Where the window sends the scoresheet over the talk, the board and the talk stay where they were: the place that it had
   // is left free, and closes as the window gets smaller. It is as free when a hand has laid the scoresheet over the talk or

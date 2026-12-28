@@ -1,11 +1,24 @@
 /* The list of the threads and the library (shell/Side.tsx), and what opens over the page: the box to paste into. */
 
+.side {
+  container: list / inline-size;
+}
 .side > .head {
   padding-left: 18px;
 }
 .side > .head > .name {
   flex: 1;
   min-width: 0;
+}
+/* The name and its three buttons have no room for the sign in a list that gives way to the scoresheet, or that a hand has
+   made so narrow. */
+@container list (max-width: 253.98px) {
+  .side > .head {
+    padding-left: 14px;
+  }
+  .side > .head .sign {
+    display: none;
+  }
 }
 .all-of-it {
   display: flex;
