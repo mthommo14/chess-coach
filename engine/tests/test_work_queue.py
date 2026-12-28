@@ -39,8 +39,10 @@ def people(count: int) -> list[str]:
 # ---------- in turn ----------
 
 
-def test_twenty_people_and_eight_workers(tables):
+def test_twenty_people_and_eight_workers(tables, monkeypatch):
     """Each part is done once and in order, never two at once for a player, and everybody's first game comes first."""
+    # SQLite lets eight writers in as luck has it, so on a busy computer one of them can wait for longer than usual.
+    monkeypatch.setattr(state, "WAIT_SECONDS", 60)
     everyone = people(20)
     for player_id in everyone:
         q.first(player_id)

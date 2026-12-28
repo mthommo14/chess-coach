@@ -3,6 +3,8 @@
 No test needs Stockfish. Where the rule asks it, the scores are the ones it gave at depth 18.
 """
 
+import sqlite3
+
 import chess
 import chess.engine
 import duckdb
@@ -375,6 +377,32 @@ def test_another_good_move_on_the_brilliant_day_is_neither_right_nor_wrong(clien
     state.record_attempt(state.get_set_items(first["id"])[0]["id"], "good", False, 0, 0, 0, first["id"])
     out = client.get("/api/brilliant").json()
     assert out["today"]["result"] == "good" and (out["tried"], out["solved_first_try"]) == (0, 0)
+
+
+def test_the_section_opens_the_state_once_however_many_puzzles_come_back(client, monkeypatch):
+    opened, asked, connect = [], [], sqlite3.connect
+
+    def watched(*args, **kwargs):
+        opened.append(connect(*args, **kwargs))
+        opened[-1].set_trace_callback(asked.append)
+        return opened[-1]
+
+    def statements() -> int:
+        opened.clear()
+        asked.clear()
+        assert client.get("/api/brilliant").status_code == 200
+        assert len(opened) == 1
+        return len(asked)
+
+    monkeypatch.setattr(sqlite3, "connect", watched)
+    before = statements()
+    with monkeypatch.context() as then:
+        then.setattr(state, "now_iso", lambda: "2025-06-01T03:00:00Z")
+        for puzzle in CLUB:
+            state.record_attempt(f"lichess:{puzzle}", "failed", False, 1, 0, 0, None)
+    assert training.coming_back()["due"] == len(CLUB)
+    # How well the player plays is asked once more, for how the puzzles are explained, and not for each of them.
+    assert statements() <= before + 2
 
 
 def test_without_the_library_there_is_no_move_of_the_day(client):
