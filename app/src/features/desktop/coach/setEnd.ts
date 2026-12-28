@@ -9,6 +9,7 @@ const DAY_MS = 86_400_000;
 const NIGHT_MS = DAY_MS / 6;
 /** The day it is for the player at a time, as the midnight in UTC that it begins with. */
 const dayOf = (ms: number) => Date.parse(formatDay(new Date(ms - NIGHT_MS).toISOString()));
+export const isSameDay = (one: number, other: number): boolean => dayOf(one) === dayOf(other);
 
 /** "come back on Friday". A puzzle that was finished before that was noted comes back another day. */
 function backWords(one: boolean, last: number, afterDays: number | null, now: number): string {
