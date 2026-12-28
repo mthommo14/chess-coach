@@ -209,7 +209,7 @@ const isDone = ({ subject }: Pick<Board, 'subject'>): boolean => subject.kind ==
 /** There is nothing left to solve: the set is over, or the one puzzle that it has. */
 export function isThrough(board: Pick<Board, 'subject'>): boolean {
   const session = board.subject.kind === 'puzzles' ? board.subject.session : null;
-  return isDone(board) || (session?.set.puzzles.length === 1 && session.puzzle !== null && isFinished(session.puzzle));
+  return isDone(board) || (session?.set.puzzles.length === 1 && !session.set.endless && session.puzzle !== null && isFinished(session.puzzle));
 }
 
 /** One sitting of the puzzles that are due. Those of this set were skipped a moment ago, and are not asked again at once. */

@@ -207,10 +207,11 @@ def _own(wish: Wish, waiting: set[str]) -> tuple[list[dict], list[dict]]:
         rows = queries.search_my_puzzles(themes=wish.themes, opening=wish.opening, pattern=wish.pattern, limit=100)
         found = [row["puzzle"] for row in rows if validate.is_valid(row["puzzle"])]
     just_seen = "mine:{}:{}:".format(*wish.seen_move) if wish.seen_move else None
-    own, aside, had = [], [], set()
+    own, aside = [], []
+    had = {(p["game"]["id"], p["game"]["move_no"]) for p in found if _has(p, wish.beside)}  # for the other half
     for p in found:
         mistake = (p["game"]["id"], p["game"]["move_no"])
-        if mistake in had or _asks_the_opposite(p, wish) or _has(p, wish.beside):
+        if mistake in had or _asks_the_opposite(p, wish):
             continue
         had.add(mistake)
         later = p["id"] in waiting or (just_seen and p["id"].startswith(just_seen))

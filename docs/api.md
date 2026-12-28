@@ -2458,7 +2458,7 @@ A `PathStep`:
 - `why` is one sentence on why this step is there, with the player's own numbers when there are any, and `progress` is what they have done and what is missing, or `null` before they begin.
 - `do` is what the step opens, in order, and `next` the place in it of the one to offer first, or `null` when enough was done for today.
   Everything in `do` can be started at any time, whatever the state.
-  Puzzles that are easier than the easiest of the library are not in it.
+  Puzzles that are easier than the easiest of the library are not in it, and a step that has only such puzzles has them at the player's own level.
 - `start` has everything to start it with one press, by `kind`:
 
   | `kind` | What to do with `start` |

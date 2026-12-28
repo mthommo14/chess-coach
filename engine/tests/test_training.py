@@ -294,10 +294,11 @@ EVERY = (400, 3000)  # the few puzzles of the test library are far apart
 
 
 def test_half_of_a_mixed_set_is_on_the_theme_and_nothing_says_which(ready):
-    made = training.build(4, themes=["mateIn1"], ratings=EVERY, mixed=True, title="Step")
+    made = training.build(2, themes=["mateIn1"], ratings=EVERY, mixed=True, title="Step")
     puzzles = state.get_set_items(made["id"])
-    assert ["mateIn1" in p["themes"] for p in puzzles].count(True) == 2 and len(puzzles) == 4
-    assert {p["source"] for p in puzzles} == {"mine", "lichess"}
+    assert sorted("mateIn1" in p["themes"] for p in puzzles) == [False, True]
+    longer = pick(4, themes=["mateIn1"], ratings=EVERY, mixed=True)
+    assert [p["source"] for p in longer].count("mine") == 1  # Alex has three from one mistake, and one is enough
     assert made["title"] == "Step" and made["rationale"].endswith("Which ones is for you to find out.")
     assert training._subject(training.Wish(themes=["mateIn1"], mixed=True)) == "Mixed puzzles"
     with pytest.raises(training.TrainingError):

@@ -664,10 +664,12 @@ def test_a_mixed_set_is_enough_for_a_day_although_half_of_it_counts(life):
 def test_puzzles_easier_than_the_library_has_are_not_offered(built, life, monkeypatch):
     """That of a hosted copy begins a little under its players, and they were refused at every press."""
     alex, levels = life(), lambda s: [t["start"]["level"] for t in s["do"] if t["kind"] == "puzzles"]
-    assert levels(alex.step("free-pieces")) == ["new", "beginner"]
+    steps = ids(alex.path())
+    assert levels(alex.step("free-pieces")) == ["new", "beginner"] and levels(alex.step("mate-in-one")) == ["new"] * 2
     assert path.queries.library_from() == 650
     monkeypatch.setattr(path.queries, "library_from", lambda: 800)
-    assert levels(alex.step("free-pieces")) == ["beginner"]
+    assert levels(alex.step("free-pieces")) == ["beginner"] and ids(alex.path()) == steps  # none goes away with them
+    assert levels(alex.step("mate-in-one")) == ["beginner"] * 2
 
 
 def test_a_press_begins_what_the_step_opens(client):

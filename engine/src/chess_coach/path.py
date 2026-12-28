@@ -256,10 +256,12 @@ def _from_tries(tries: list[Try], need: int, count: int, record: Record, kind_of
                 says=says, last=tries[-1].on if tries else None, **kind_of)  # fmt: skip
 
 
-def _is_there(one: dict, level: str) -> bool:
-    """Whether the library goes down to these puzzles: that of a hosted copy begins a little under its players. Those of
-    the player's own level can come from their games too."""
-    return one["level"] == level or training.LEVELS[one["level"]][1] >= queries.library_from()
+def _there(data: dict, level: str) -> list[dict]:
+    """The puzzles of a step that the library goes down to: that of a hosted copy begins a little under its players.
+    Those of the player's own level can come from their games too. A step of only easier ones has them at that level."""
+    puzzles, lowest = data.get("puzzles", []), queries.library_from()
+    there = [one for one in puzzles if one["level"] == level or training.LEVELS[one["level"]][1] >= lowest]
+    return there or [one | {"level": level} for one in puzzles]
 
 
 def _puzzles(one: dict, level: str, record: Record, step: str, more: bool = False) -> Task:
@@ -445,8 +447,7 @@ def _tasks(data: dict, level: str, record: Record) -> list[Task]:
         out.append(_boards(data, record))
     if "openings" in data:
         out += _openings(data["openings"], record)
-    puzzles = [one for one in data.get("puzzles", ()) if _is_there(one, level)]
-    out += [_puzzles(one, level, record, data["title"], i > 0) for i, one in enumerate(puzzles)]
+    out += [_puzzles(one, level, record, data["title"], i > 0) for i, one in enumerate(_there(data, level))]
     if "own" in data and record.own_puzzles >= data["own"]["count"]:
         out.append(_own(data["own"], record))
     out += [_play(one, record) for one in data.get("play", ())]
