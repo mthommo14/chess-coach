@@ -51,6 +51,7 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{head}{tail}"
 
 
+WAIT_SECONDS = 10  # for another one that writes to the same file
 _opening = threading.Lock()
 _open = threading.local()  # the connections that are open in this thread, by the file or the schema they are to
 
@@ -90,7 +91,7 @@ def connect() -> Iterator[_Connection]:
 def _file() -> Iterator[_Connection]:
     path = state_db()
     path.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(path, timeout=10, factory=_Connection)
+    con = sqlite3.connect(path, timeout=WAIT_SECONDS, factory=_Connection)
     try:
         con.row_factory = sqlite3.Row
         # SQLite does not wait its turn to switch a new file to WAL, so threads that open it together would fail.
