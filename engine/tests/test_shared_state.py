@@ -114,6 +114,26 @@ def test_a_failed_block_is_undone(shared):
     assert state.spent_today() == 0
 
 
+@pytest.mark.parametrize("kept_in", ["sqlite", "postgres"])
+def test_a_block_inside_another_is_a_part_of_it(friend, request, kept_in):
+    if kept_in == "postgres":
+        request.getfixturevalue("shared")
+    with ThreadPoolExecutor(1) as elsewhere, pytest.raises(ValueError), state.connect() as con:
+        state.set_setting("level", "club")
+        with state.connect() as inside:
+            assert inside is con
+        assert state.get_setting("level") == "club"
+        assert elsewhere.submit(state.get_setting, "level").result() is None  # it is not kept yet
+        with config.playing_as(friend):
+            state.set_setting("level", "master")  # another player's is a block of its own
+        raise ValueError
+    assert state.get_setting("level") is None
+    with config.playing_as(friend):
+        assert state.get_setting("level") == "master"
+    with state.connect() as con:
+        assert con is not inside
+
+
 def test_the_ceiling_holds_when_calls_arrive_together(shared):
     with ThreadPoolExecutor(8) as pool:
         assert sum(pool.map(lambda _: has_room(0.01, 0.055), range(24))) == 5

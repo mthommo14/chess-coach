@@ -1,12 +1,13 @@
 ---
-title: Promoting to something else
+title: Underpromotion
 level: improver
-keywords: underpromotion, promote to a knight, promote to a rook, why not a queen, promote to a rook instead of a queen, promoting to a knight, queening to a knight
+keywords: promoting to something else, promote to a knight, promote to a rook, why not a queen, promote to a rook instead of a queen, promoting to a knight, queening to a knight
 patterns: endgame_slip, missed_tactic
 themes: underPromotion
 related: rules/promotion, rules/stalemate
 ---
 
+Underpromotion means that a pawn becomes a rook, a bishop or a knight, and not a queen.
 A queen is nearly always right, but two cases are worth a look.
 A knight can give a check or a fork that a queen cannot, because a queen does not move like one.
 A rook can avoid a stalemate that a queen would cause.

@@ -105,11 +105,9 @@ def library_explanation(before: str, lead_uci: str, fen: str, solution: list[str
     """'After 17...Bxf1, 18.Ne6 wins. The idea is a fork.' The app shows the rating and the full solution next to
     it, so neither is repeated here."""
     first = numbered(fen, solution[:1])
-    mate_in = next((int(t.removeprefix("mateIn")) for t in themes if t.startswith("mateIn") and t[6:].isdigit()), None)
-    if mate_in is not None:
-        verb = "mates" if mate_in == 1 else f"mates in {mate_in}"
-    elif "mate" in themes:
-        verb = "mates"
+    if any(t.startswith("mate") for t in themes):
+        moves = (len(solution) + 1) // 2  # counted here: Lichess calls every mate of five moves or more mateIn5
+        verb = "mates" if moves == 1 else f"mates in {moves}"
     elif "equality" in themes:
         verb = "saves the game"
     else:

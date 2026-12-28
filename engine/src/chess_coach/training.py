@@ -98,22 +98,23 @@ class Wish:
 
 def pick(wish: Wish) -> list[dict]:
     """The puzzles for a set, in the order to play them."""
+    attempts = state.attempts()
     if wish.first is None:
-        return _fitting(wish)
+        return _fitting(wish, attempts)
     begins = _puzzles([wish.first])
     if not begins:
         raise TrainingError("That puzzle is not there any more.")
     try:
-        others = [p for p in _fitting(replace(wish, first=None)) if p["id"] != wish.first]
+        others = [p for p in _fitting(replace(wish, first=None), attempts) if p["id"] != wish.first]
     except TrainingError:
         others = []
     return begins + others[: wish.count - 1]
 
 
-def _fitting(wish: Wish) -> list[dict]:
+def _fitting(wish: Wish, attempts: list[dict]) -> list[dict]:
     """A mix takes up to half from the player's games and the rest from the library, more of one when the other is
     short."""
-    back = comeback.schedule(state.attempts())
+    back = comeback.schedule(attempts)
     due = [p for p in _puzzles(comeback.due(back)) if _fits(p, wish)]
     if wish.again:
         if not due:
@@ -154,10 +155,9 @@ def _puzzles(ids: list[str]) -> list[dict]:
 
 def _fits(p: dict, wish: Wish) -> bool:
     """Whether a puzzle that comes back belongs in this set."""
-    low, high = wish.band
     return (
         wish.source in ("mix", "mine" if p["source"] == "mine" else "library")
-        and (wish.level is None or p["rating"] is None or low <= p["rating"] <= high)
+        and (wish.level is None or p["rating"] is None or wish.band[0] <= p["rating"] <= wish.band[1])
         and (not wish.brilliant or (bool(p["brilliant"]) and wish.brilliant in ("any", p["brilliant"]["kind"])))
         and (not wish.themes or (set(wish.themes) <= set(p["themes"]) and not _asks_the_opposite(p, wish)))
         and (not wish.pattern or any(theme in p["themes"] for theme in PATTERNS[wish.pattern][2]))
@@ -301,8 +301,9 @@ def free_title(title: str) -> str:
 
 
 def theme_name(theme: str) -> str:
-    """A Lichess theme as words: 'rookEndgame' is 'Rook endgame', 'mateIn2' is 'Mate in 2'."""
-    text = re.sub(r"(?<=[a-z])(?=[A-Z0-9])", " ", theme).lower()
+    """A Lichess theme as words: 'rookEndgame' is 'Rook endgame', 'mateIn2' is 'Mate in 2'. Longer mates than five have
+    no theme of their own, and are in 'mateIn5'."""
+    text = re.sub(r"(?<=[a-z])(?=[A-Z0-9])", " ", theme).lower() + (" or more" if theme == "mateIn5" else "")
     return text[:1].upper() + text[1:]
 
 
@@ -393,11 +394,11 @@ def coming_back() -> dict:
             "next_at": queries.iso(comeback.next_after(back)), "after_days": comeback.WAITS[0].days}  # fmt: skip
 
 
-def own_brilliant() -> dict:
+def own_brilliant(attempts: list[dict]) -> dict:
     """The brilliant moves the player missed that are puzzles still to be solved: how many a set of them has now, and
-    the one it begins with."""
+    the one it begins with. `attempts` is `state.attempts()`."""
     try:
-        puzzles = pick(Wish(brilliant="any", source="mine"))
+        puzzles = _fitting(Wish(brilliant="any", source="mine"), attempts)
     except TrainingError:
         return {"count": 0, "first": None}
     return {"count": len(puzzles), "first": start_of(puzzles[0])}

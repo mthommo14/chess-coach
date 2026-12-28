@@ -377,6 +377,53 @@ def test_another_good_move_on_the_brilliant_day_is_neither_right_nor_wrong(clien
     assert out["today"]["result"] == "good" and (out["tried"], out["solved_first_try"]) == (0, 0)
 
 
+def test_the_section_asks_the_state_no_more_for_more_puzzles_and_not_while_it_asks_the_library(client, monkeypatch):
+    opened, statements, still_open, open_meanwhile = [], [], set(), []
+
+    class Watched(state._Connection):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.set_trace_callback(statements.append)
+            opened.append(self)
+            still_open.add(self)
+
+        def close(self):
+            super().close()
+            still_open.discard(self)
+
+    def watched(ask):
+        def asked(*args, **kwargs):
+            open_meanwhile.append(len(still_open))
+            return ask(*args, **kwargs)
+
+        return asked
+
+    def went_wrong(puzzles: list[str]) -> None:
+        with monkeypatch.context() as then:
+            then.setattr(state, "now_iso", lambda: "2025-06-01T03:00:00Z")
+            for puzzle in puzzles:
+                state.record_attempt(f"lichess:{puzzle}", "failed", False, 1, 0, 0, None)
+
+    def visit() -> tuple[int, int]:
+        for seen in (opened, statements, open_meanwhile):
+            seen.clear()
+        assert client.get("/api/brilliant").status_code == 200
+        assert open_meanwhile and not any(open_meanwhile)
+        return len(opened), len(statements)
+
+    monkeypatch.setattr(state, "_Connection", Watched)
+    for place, name in ((duckdb, "connect"), (db, "library_ready"), (queries, "library_ready")):
+        monkeypatch.setattr(place, name, watched(getattr(place, name)))
+    one, *others = sorted(CLUB)
+    went_wrong([one])
+    with_one = visit()
+    went_wrong(others)
+    assert training.coming_back()["due"] == len(CLUB)
+    assert visit() == with_one
+    client.post("/api/brilliant/today")
+    visit()
+
+
 def test_without_the_library_there_is_no_move_of_the_day(client):
     library.brilliant_db().unlink()
     assert client.get("/api/brilliant").json()["today"] is None

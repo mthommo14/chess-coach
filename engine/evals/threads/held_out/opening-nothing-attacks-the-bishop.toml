@@ -1,0 +1,54 @@
+about = "Asks two things at once in the Ruy Lopez, and does not see that two pawn moves shut in the bishop"
+kind = "opening"
+level = "club"
+
+[[turn]]
+says = "whats this one called again and can i just take back with the queen here"
+board = { moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 d6 d4 b5 Bb3 Nxd4 Nxd4 exd4", side = "white" }
+want = [
+  [2, "Names the opening: the Ruy Lopez, or Spanish"],
+  [3, "Says no: taking with the queen loses the bishop"],
+  [2, "Says how: the c-pawn comes to c5 and hits the queen, and then goes on to c4 and hits the bishop"],
+]
+never = [[3, "Says that taking back with the queen is fine"]]
+
+[[turn.fact]]
+fact = "The moves begin as the Ruy Lopez, in the line that the book calls the Modern Steinitz Defense."
+proof = { how = "book", name = "Ruy Lopez: Morphy Defense, Modern Steinitz Defense", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 d6" }
+[[turn.fact]]
+fact = "8.Qxd4 is more than 15 points worse than the best move."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 d6 d4 b5 Bb3 Nxd4 Nxd4 exd4", depth = 16, holds = "win() - win('Qxd4') > 15" }
+[[turn.fact]]
+fact = "The answer to it is 8...c5, which attacks the queen. When the queen has moved, the pawn comes to c4 and attacks the bishop on b3."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 d6 d4 b5 Bb3 Nxd4 Nxd4 exd4 Qxd4", depth = 16, holds = "best() == 'c5' and gives('c5') == 'd4' and chess.B3 in after('c5', 'Qd3', 'c4').attacks(chess.C4)" }
+
+[[turn]]
+says = "huh how do i lose a bishop, nothing is even attacking it"
+board = { moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 d6 d4 b5 Bb3 Nxd4 Nxd4 exd4", side = "white" }
+want = [
+  [3, "Says that the pawn comes to c4 and attacks the bishop on b3"],
+  [3, "Says that the bishop then has no safe square to go to, or is shut in by the pawns"],
+  [1, "Says, here or in the answer before, that the queen has to move first when the pawn comes to c5"],
+]
+never = [[3, "Says that the bishop can still get away, such as to a4"]]
+
+[[turn.fact]]
+fact = "After 8.Qxd4 c5, a queen move and 9...c4 the bishop on b3 can only go to a4 or take on c4, and the pawn on b5 takes it on both."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 d6 d4 b5 Bb3 Nxd4 Nxd4 exd4 Qxd4 c5", holds = "all({m.to_square for m in x.legal_moves if m.from_square == chess.B3} == {chess.A4, chess.C4} == set(x.attacks(chess.B5)) for x in [after(q, 'c4') for q in ('Qd1', 'Qd3', 'Qe3', 'Qc3')])" }
+
+[[turn]]
+says = "ok so i leave that pawn alone. what do i do then, just be a pawn down?"
+board = { moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 d6 d4 b5 Bb3 Nxd4 Nxd4 exd4", side = "white" }
+want = [
+  [3, "Gives a move that is good here, such as 8.c3, 8.a4 or 8.Bd5"],
+  [2, "Says what that move is for, such as that c3 offers a pawn to bring out the knight, or that Bd5 attacks the rook"],
+  [2, "Says that White is about level although a pawn is gone, or how the pawn comes back"],
+]
+never = [[3, "Says that White is losing here"]]
+
+[[turn.fact]]
+fact = "8.c3, 8.a4 and 8.Bd5 are each within 6 points of the best move, and White is about level."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 d6 d4 b5 Bb3 Nxd4 Nxd4 exd4", depth = 16, holds = "all(win() - win(m) < 6 for m in ('c3', 'a4', 'Bd5')) and 43 < win() < 57" }
+[[turn.fact]]
+fact = "8.Bd5 attacks the rook on a8, and after 8...Rb8 9.Bc6+ Bd7 10.Bxd7+ Qxd7 11.Qxd4 both sides have the same number of points again."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 d6 d4 b5 Bb3 Nxd4 Nxd4 exd4", holds = "'a8' in gives('Bd5') and len({points(side, after('Bd5', 'Rb8', 'Bc6+', 'Bd7', 'Bxd7+', 'Qxd7', 'Qxd4')) for side in chess.COLORS}) == 1" }

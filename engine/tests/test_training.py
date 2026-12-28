@@ -104,6 +104,7 @@ def test_the_text_board_is_drawn_from_the_players_side():
 
 def test_theme_names_read_as_words():
     assert [training.theme_name(t) for t in ("rookEndgame", "mateIn2", "fork")] == ["Rook endgame", "Mate in 2", "Fork"]
+    assert training.theme_name("mateIn5") == "Mate in 5 or more"  # the longest one that Lichess names
 
 
 @pytest.mark.parametrize(
