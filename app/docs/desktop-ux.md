@@ -29,6 +29,8 @@ Where the code and this page disagree, one of them has a mistake.
   Everything else makes room while the sheet is still in the hand.
 - Their edges are pulled, with the pointer or with the arrow keys, and a double press gives the best size for the window again.
   The edge stays under the hand and the board gives way by whole squares: whether the two sheets fit beside each other is said by the window, and never by a pull.
+  The edge of the board across from the hand stands still for that, and the one at the hand goes a row of squares at a time.
+  At the left of the board the sheet has a whole number of rows more or less when it is let go, so its edge goes up to 4 from the hand then, up to 8 with two boards, and up to a row less a pixel from the most or the least that it can have (`rowsNear` in `shell/table/moving.ts`).
   An edge that is pulled sends no other sheet away: it stops where a board would have less than 400, or where another sheet would have no place any more.
 - Without the scoresheet the two sides stand at the board, with what they took and their clocks: in a column beside it where there is room, so that the board stays as large as it was, and over and under it elsewhere.
 - One that is pushed over the edge of the window, pulled very narrow, or put away with its button leaves a tongue there, and a press on that brings it back, or a hand that pulls it in.
@@ -806,7 +808,11 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | 480 high and less, and up to 960 wide | A phone on its side | The board at the left, the talk and the pill at the right |
 | The same, with less than 240 left beside the board, as at 400 % | As a phone, 568 high, and the page scrolls | Nothing; the talk under the board |
 
-- What lies on the table stands in the middle of the window, except around the size where the scoresheet goes over the talk.
+- The board is 20 from what lies at its left, with its chances between them, and what its whole squares leave over is at its right: up to 7 more than 20, and up to 15 with two boards.
+  So while the window is pulled the left edge of the board stands still where the width decides how large it is, and its right edge only ever goes one way.
+  Where more than that is free it closes by a pixel for each 12 that are free, and then the board is 20 from both sheets.
+  Where the names stand at the board and the height decides how large it is, it is at most 24 from what lies at its right, so that its edge at the talk goes no further than 4 when the scoresheet is put away.
+- What is free besides that is half at each side of the window, so what lies on the table stands in the middle of it, except around the size where the scoresheet goes over the talk.
   When the window is pulled over that size, either way, the board and the talk stay where they are.
   The 196 that the scoresheet had beside the board are left free, and they close as the window gets smaller.
   At that size the talk is no wider than 380, and it has its best width back by the time that they are closed.

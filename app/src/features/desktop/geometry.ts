@@ -103,6 +103,8 @@ export interface Plan {
   readonly stacked: boolean;
   /** The scoresheet lies under two boards, or would where it was put away. */
   readonly under?: boolean;
+  /** What the width has over because the boards have whole squares, and nothing where the height says how large they are. */
+  readonly rest?: number;
   /** Null is not there at all. */
   readonly things: Readonly<Record<Thing, Place | null>>;
 }
@@ -375,16 +377,20 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
 
   const boards = b * count + between;
   // All of it stands in the middle, but for the place that is kept across from the talk. What is less than a row of squares
-  // goes to both sides of the board, so that the outer edges are still while the board becomes smaller by whole squares.
+  // is at the right of the board: so the outer edges and its left one are still while it becomes smaller by whole squares, and
+  // its right one only ever goes one way. Where more is free, that closes little by little, and the board is in the middle.
+  // With the names at the board that is half a row at most, so that its edge at the talk is within half a row of where it was
+  // with the scoresheet over that.
   const spare = Math.max(0, room - cols - boards);
-  const rest = Math.min(spare, 8 * count - 1);
+  const row = 8 * count - 1;
+  const rest = names && b === tallest ? Math.min(4, spare) : clamp(row - Math.floor((spare - row) / 12), 0, spare);
   const free = spare - rest;
   const across = Math.round(free * share);
   const beyond = share > 0.5 ? free - across : across;
   const [atLeft, atRight] = moved.talk.side === 'r' ? [across, beyond] : [beyond, across];
   const x0 = GAP + atLeft;
   const xl = x0 + listed;
-  const bx = Math.max(GAP, xl + (col.l ? col.l + GAP : 0) + Math.floor(rest / 2)) + bar;
+  const bx = Math.max(GAP, xl + (col.l ? col.l + GAP : 0)) + bar;
   // What stands beside each other begins on one line, also where the board is not as high as there would be room for.
   const by = TOP + head;
   const x = { l: xl, r: Math.max(bx + boards + GAP, W - GAP - atRight - col.r) };
@@ -418,6 +424,7 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
     bar: two ? 'front' : 'side',
     stacked,
     under: low,
+    rest: b < tallest ? rest : 0,
     things: {
       ...NOTHING,
       board: { x: bx, y: by, w: b, h: b + edge },
@@ -461,6 +468,7 @@ function withLeaf({ width: W, height: H }: Frame, plan: Plan, moved: Moved): Pla
     size: b,
     names: null,
     bar: 'side',
+    rest: 0,
     things: {
       ...NOTHING,
       board,

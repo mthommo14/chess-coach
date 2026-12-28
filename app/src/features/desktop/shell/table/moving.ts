@@ -32,6 +32,8 @@ export interface Pulled {
   readonly moved: Moved;
   /** It was pulled so narrow that it goes. */
   readonly gone: boolean;
+  /** How everything lies as long as the hand has it, where the edge goes a little when it is let go: see `rowsNear`. */
+  readonly held?: Plan;
   /** Only while the edge stays behind the hand, because its sheet gets no narrower. */
   readonly past?: Past;
 }
@@ -79,12 +81,43 @@ export function pulled(name: SheetName, by: { readonly x: number; readonly y: nu
       width = next;
     }
   }
-  const narrowest = width === from.w ? moved : to(width);
-  const least = way < 0 ? draft(narrowest) : plan;
+  const as = (w: number): Moved => (w === from.w ? moved : to(w));
+  const there = draft(as(width));
+  const keepsBoard = (w: number) => {
+    const next = draft(as(w));
+    return next.rest === plan.rest && fits(next, w);
+  };
+  const near = side === 'l' ? rowsNear(width, there, plan).find(keepsBoard) : undefined;
+  const held = near === undefined ? null : heldAt(there, draft(as(near)));
+  const least = held ?? there;
   const past = edge(least) > wanted && way < 0 ? { past: { least, by: edge(least) - wanted } } : {};
   const gone = from.w + way < LIMITS[name].least * NOT_WANTED;
-  return { moved: gone ? to(null) : narrowest, gone, ...past };
+  return { moved: gone ? to(null) : as(near ?? width), gone, ...(held && !gone ? { held } : {}), ...past };
 }
+
+/**
+ * A sheet at the left pushes the board to the right as it gets wider, until that has a row of squares less: its right edge
+ * would go there and back all the time. These are the widths next to `width`, the nearest first, with which as much is over at
+ * the right of the board as when the hand came, so that this edge is where it was. The sheet has one of them when it is let go.
+ */
+function rowsNear(width: number, there: Plan, plan: Plan): readonly number[] {
+  const row = there.things.beside ? 16 : 8;
+  const over = (there.rest ?? 0) - (plan.rest ?? 0);
+  if (over === 0) return [];
+  const other = over - Math.sign(over) * row;
+  return (Math.abs(over) <= row / 2 ? [over, other] : [other, over]).map((by) => width + by);
+}
+
+/** What is at the left of the board goes with the hand. The board and everything else lie as in the plan for a width near it. */
+function heldAt(hand: Plan, near: Plan): Plan {
+  const place = (thing: Thing): Place | null => {
+    const [at, there] = [hand.things[thing], near.things[thing]];
+    return at && there && at.x + at.w / 2 < hand.things.board!.x ? { ...there, x: at.x, w: at.w } : there;
+  };
+  return { ...near, things: placed(near, place) };
+}
+
+const placed = ({ things }: Plan, place: (thing: Thing) => Place | null) => Object.fromEntries((Object.keys(things) as Thing[]).map((thing) => [thing, place(thing)])) as unknown as Plan['things'];
 
 /**
  * How everything lies while a sheet that is as narrow as it gets is pulled on: it goes over the edge of the window with the
@@ -109,18 +142,19 @@ export function pushed(name: SheetName, side: SideOf, { least, by }: Past, after
     const [left, top] = [Math.round(x), Math.round(y)];
     return { x: left, y: top, w: Math.round(x + w) - left, h: Math.round(y + h) - top };
   };
-  // The boards have whole squares on the way too, each in the middle of its room, and what is as high as they are stays so.
+  // The boards have whole squares on the way too, each across from the hand in its room, so that no edge goes there and back.
+  // What is as high as they are stays so.
   const edge = from.board!.h - least.size;
-  const size = squares(mixed(from.board!, to.board!).w);
+  const size = squares(between(from.board!, to.board!, gone / all).w);
   const place = (thing: Thing): Place | null => {
     const [a, b] = [from[thing], to[thing]];
     if (a && (thing === name || thing === GRIPS[name])) return { ...a, x: a.x + (side === 'l' ? -gone : gone) };
     if (!a || !b || (a.away && b.away)) return a;
     const there = mixed(a, b);
-    if (thing === 'board' || thing === 'beside') return { x: there.x + Math.floor((there.w - size) / 2), y: there.y, w: size, h: size + edge };
+    if (thing === 'board' || thing === 'beside') return { x: side === 'l' ? there.x + there.w - size : there.x, y: there.y, w: size, h: size + edge };
     return a.h === from.board!.h && b.h === to.board!.h ? { ...there, h: size + edge } : there;
   };
-  return { ...least, size, things: Object.fromEntries((Object.keys(from) as Thing[]).map((thing) => [thing, place(thing)])) as unknown as Plan['things'] };
+  return { ...least, size, things: placed(least, place) };
 }
 
 /** Back to the best size for the window. */

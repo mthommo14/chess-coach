@@ -313,7 +313,7 @@ describe('where the scoresheet goes over the talk', () => {
           const edge = ({ things: { board } }: Plan) => (moved === ALONE ? board!.x + board!.w : board!.x);
           for (const [name, lying, next] of [['away', {}, away(moved)], ['away with the names', { names: true }, away(moved)], ['laid there', { names: true }, together(moved)]] as const) {
             const after = at(width, height, lying, next);
-            // What is less than a row of squares lies on both sides of the board.
+            // What is less than a row of squares is at the right of the board, and half of one at most where the names stand at it.
             if (after.things.talk!.w !== before.things.talk!.w || Math.abs(after.things.talk!.x - before.things.talk!.x) > 4 || Math.abs(edge(after) - edge(before)) > 4) wrong.push(`${width} by ${height}, ${name}`);
           }
         }
@@ -322,6 +322,27 @@ describe('where the scoresheet goes over the talk', () => {
     expect(wrong).toEqual([]);
     expect(many).toBeGreaterThan(1000);
   });
+});
+
+test('while the window is pulled and the board gives way by whole squares, its left edge is still and its right one never goes back', () => {
+  const wrong: string[] = [];
+  let rows = 0;
+  for (const [name, lying, moved] of [['one board', {}, UNMOVED], ['with the list', {}, WITH_LIST], ['two boards', { two: 'r' }, UNMOVED]] as const) {
+    for (const height of [640, 720, 800, 900, 1000]) {
+      const plans = Array.from({ length: 1840 }, (_, index) => at(2600 - index, height, lying, moved)).filter(({ hold }) => hold === 'table');
+      plans.slice(1).forEach((plan, index) => {
+        const last = plans[index]!;
+        const lies = ({ stacked, things: { talk, score, list } }: Plan) => [stacked, talk!.w, score!.w, talk!.away, score!.away, list!.away].join();
+        const edges = ({ things: { board, beside } }: Plan) => [board!.x, (beside ?? board!).x + (beside ?? board!).w] as const;
+        if (plan.size === last.size || plan.stacked !== last.stacked || lies(plan) !== lies(last)) return;
+        rows += 1;
+        const [left, right] = edges(plan).map((x, side) => x - edges(last)[side]!) as [number, number];
+        if (left !== 0 || right >= 0) wrong.push(`${plan.frame.width} by ${height}, ${name}: ${left} and ${right}`);
+      });
+    }
+  }
+  expect(wrong).toEqual([]);
+  expect(rows).toBeGreaterThan(300);
 });
 
 test('while the list is pulled the two sheets keep their place, and the talk its width as long as the board has room to give', () => {

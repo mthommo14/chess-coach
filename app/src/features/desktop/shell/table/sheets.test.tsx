@@ -97,14 +97,16 @@ test('in a hand no key moves a sheet, and on a page only the list', () => {
   expect(kept.get().list.open).toBe(true);
 });
 
-test('a sheet is carried by its head: it stays under the hand, the board makes room, and it is kept when it is let go', () => {
+test('a sheet is carried by its head: it stays under the hand, the talk makes room, and it is kept when it is let go', () => {
   const [from, board] = [lies('score'), place(find('main'))];
   pull(sheet('score').querySelector('h2')!, [from.x + 40, from.y + 20], [1200, 200]);
   // It has the width that it would have there, and the hand keeps the same part of its head.
   expect(place(sheet('score'))[1]).toBe(180);
   expect(place(sheet('score'))[0]).toBeGreaterThan(1200 - Number.parseInt(sheet('score').style.width, 10));
   expect(place(sheet('score'))[0]).toBeLessThan(1200);
-  expect(place(find('main'))[0]).toBeLessThan(board[0]!);
+  // The talk goes under it. Its place at the left is left free, so the board stays where it is.
+  expect(place(sheet('talk'))[1]).toBeGreaterThan(180);
+  expect(place(find('main'))).toEqual(board);
   expect(kept.get()).toEqual(UNMOVED);
   hand('pointerup', 1200, 200);
   expect(kept.get()).toMatchObject({ score: { side: 'r', open: true }, first: 'score' });
