@@ -379,9 +379,11 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   // All of it stands in the middle, but for the place that is kept across from the talk. What is less than a row of squares
   // is at the right of the board: so the outer edges and its left one are still while it becomes smaller by whole squares, and
   // its right one only ever goes one way. Where more is free, that closes little by little, and the board is in the middle.
+  // With the names at the board that is half a row at most, so that its edge at the talk is within half a row of where it was
+  // with the scoresheet over that.
   const spare = Math.max(0, room - cols - boards);
   const row = 8 * count - 1;
-  const rest = clamp(row - Math.floor((spare - row) / 12), 0, spare);
+  const rest = names && b === tallest ? Math.min(4, spare) : clamp(row - Math.floor((spare - row) / 12), 0, spare);
   const free = spare - rest;
   const across = Math.round(free * share);
   const beyond = share > 0.5 ? free - across : across;

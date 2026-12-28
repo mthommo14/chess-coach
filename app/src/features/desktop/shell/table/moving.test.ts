@@ -23,7 +23,7 @@ test('while an edge is pulled each edge of a board goes one way only, a row of s
   const TURNED: Moved = { ...UNMOVED, talk: { ...UNMOVED.talk, side: 'l' }, score: { ...UNMOVED.score, side: 'r' } };
   const wrong: string[] = [];
   let [steps, helds, far] = [0, 0, 0];
-  for (const [width, height] of [[1024, 768], [1280, 720], [1366, 768], [1440, 900], [1740, 900], [1920, 1080]] as const) {
+  for (const [width, height] of [[1024, 768], [1280, 720], [1366, 768], [1440, 900], [1510, 900], [1740, 900], [1920, 1080]] as const) {
     for (const two of [null, 'r'] as const) {
       for (const [laid, moved] of Object.entries({ begins: UNMOVED, listed: LISTED, turned: TURNED })) {
         const draft = (next: Moved) => planOf({ width, height }, { two }, next);
@@ -32,13 +32,15 @@ test('while an edge is pulled each edge of a board goes one way only, a row of s
           if (!isInSight(name, before) || !hasWidth(name, before)) continue;
           const side = sideOf(name, before, moved);
           let last = before;
-          for (let way = 1; way <= 120; way++) {
+          for (let way = 1; way <= 140; way++) {
             const { moved: next, held } = pulled(name, { x: side === 'l' ? way : -way, y: 0 }, before, moved, draft);
             const [plan, after] = [held ?? draft(next), draft(next)];
             const edges = ({ things: { board, beside } }: Plan) => [board!.x, (beside ?? board!).x + (beside ?? board!).w];
             const by = edges(plan).map((x, index) => (side === 'l' ? 1 : -1) * (x - edges(last)[index]!));
             const said = `${width} by ${height}, ${two ? 'two boards' : 'one board'}, ${laid}: ${name} by ${way}`;
             if (by.some((one) => one < 0 || one > (two ? 16 : 8))) wrong.push(`${said} goes ${by}`);
+            const [sheet, grip] = [plan.things[name]!, plan.things[GRIPS[name]]!];
+            if (side === 'l' ? grip.x !== sheet.x + sheet.w || grip.x >= plan.things.board!.x : grip.x + grip.w !== sheet.x) wrong.push(`${said} has its grip at ${grip.x}`);
             // The sheet goes half a row at most, and more only from the most that it can have.
             const closes = Math.abs(after.things[name]!.w - plan.things[name]!.w);
             if (edges(after).join() !== edges(plan).join() || closes >= (two ? 16 : 8)) wrong.push(`${said} is let go`);

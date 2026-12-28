@@ -112,7 +112,7 @@ function rowsNear(width: number, there: Plan, plan: Plan): readonly number[] {
 function heldAt(hand: Plan, near: Plan): Plan {
   const place = (thing: Thing): Place | null => {
     const [at, there] = [hand.things[thing], near.things[thing]];
-    return at && there && at.x + at.w / 2 < near.things.board!.x ? { ...there, x: at.x, w: at.w } : there;
+    return at && there && at.x + at.w / 2 < hand.things.board!.x ? { ...there, x: at.x, w: at.w } : there;
   };
   return { ...near, things: placed(near, place) };
 }

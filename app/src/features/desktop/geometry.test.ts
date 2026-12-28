@@ -313,8 +313,8 @@ describe('where the scoresheet goes over the talk', () => {
           const edge = ({ things: { board } }: Plan) => (moved === ALONE ? board!.x + board!.w : board!.x);
           for (const [name, lying, next] of [['away', {}, away(moved)], ['away with the names', { names: true }, away(moved)], ['laid there', { names: true }, together(moved)]] as const) {
             const after = at(width, height, lying, next);
-            // What is less than a row of squares lies at the right of the board.
-            if (after.things.talk!.w !== before.things.talk!.w || Math.abs(after.things.talk!.x - before.things.talk!.x) > 4 || Math.abs(edge(after) - edge(before)) > 7) wrong.push(`${width} by ${height}, ${name}`);
+            // What is less than a row of squares is at the right of the board, and half of one at most where the names stand at it.
+            if (after.things.talk!.w !== before.things.talk!.w || Math.abs(after.things.talk!.x - before.things.talk!.x) > 4 || Math.abs(edge(after) - edge(before)) > 4) wrong.push(`${width} by ${height}, ${name}`);
           }
         }
       }

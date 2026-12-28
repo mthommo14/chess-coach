@@ -811,7 +811,8 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 - The board is 20 from what lies at its left, with its chances between them, and what its whole squares leave over is at its right: up to 7 more than 20, and up to 15 with two boards.
   So while the window is pulled the left edge of the board stands still where the width decides how large it is, and its right edge only ever goes one way.
   Where more than that is free it closes by a pixel for each 12 that are free, and then the board is 20 from both sheets.
-- What lies on the table stands in the middle of the window, except around the size where the scoresheet goes over the talk.
+  Where the names stand at the board and the height decides how large it is, it is at most 24 from what lies at its right, so that its edge at the talk goes no further than 4 when the scoresheet is put away.
+- What is free besides that is half at each side of the window, so what lies on the table stands in the middle of it, except around the size where the scoresheet goes over the talk.
   When the window is pulled over that size, either way, the board and the talk stay where they are.
   The 196 that the scoresheet had beside the board are left free, and they close as the window gets smaller.
   At that size the talk is no wider than 380, and it has its best width back by the time that they are closed.
