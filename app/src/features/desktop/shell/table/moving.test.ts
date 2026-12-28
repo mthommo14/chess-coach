@@ -52,6 +52,8 @@ describe('an edge that is pulled, in windows of all sizes, with one board and wi
   };
   const WINDOWS: readonly (readonly [number, number])[] = [
     [1280, 720], [1366, 768], [1366, 650], [1440, 900], [1100, 800], [1203, 733], [1800, 650], [1920, 650], [1920, 1080], [2560, 1440],
+    // Where the list gives way, by itself and opened by a hand.
+    [1750, 900], [1700, 945], [1500, 720],
     ...Array.from({ length: 12 }, (_, index) => [780 + index * 151, 560 + ((index * 97) % 700)] as const),
   ];
 

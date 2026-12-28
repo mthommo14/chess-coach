@@ -256,6 +256,51 @@ describe('where the scoresheet goes over the talk', () => {
     expect(leaps.length).toBeGreaterThan(10);
   });
 
+  describe('and where the list comes and goes by itself', () => {
+    const LOW = upTo(0, 46).map((index) => 500 + 10 * index);
+
+    test('it goes there once while a window that is up to 960 high is made smaller down to 1100, and does not come back', () => {
+      const often = (height: number) => {
+        const plans = upTo(1100, 2600).map((width) => at(width, height));
+        return plans.slice(1).filter(({ stacked }, index) => stacked !== plans[index]!.stacked).length;
+      };
+      expect(LOW.filter((height) => often(height) > 1)).toEqual([]);
+      expect(LOW.filter((height) => often(height) === 1).length).toBeGreaterThan(30);
+    });
+
+    test('where the list gives way, a sheet that a hand has made wider takes from the board what it takes in a wider window, and what this one is narrower, and none has to go', () => {
+      const HAND: readonly (readonly [string, Moved])[] = [
+        ['nothing', WITH_LIST],
+        ['the talk', { ...WITH_LIST, talk: { ...UNMOVED.talk, w: 520 } }],
+        ['the scoresheet', { ...WITH_LIST, score: { ...UNMOVED.score, w: 420 } }],
+        ['the list', { ...WITH_LIST, list: { open: true, w: 400 } }],
+        ['the list, opened last', { ...WITH_LIST, list: { open: true, w: 400 }, newest: 'list' }],
+        ['all of them', { ...WITH_LIST, talk: { ...UNMOVED.talk, w: 760 }, score: { ...UNMOVED.score, w: 420 }, list: { open: true, w: 400 } }],
+      ];
+      const wrong: string[] = [];
+      for (const height of [...LOW, 1080, 1200]) {
+        const fits = upTo(1100, 2600).find((width) => (({ stacked, things: { list, talk } }) => !stacked && !list!.away && list!.w === 272 && talk!.w >= Math.min(380, Math.round(width * 0.278)))(at(width, height, {}, WITH_LIST)))!;
+        for (const [name, moved] of HAND) {
+          const { size } = at(fits, height, {}, moved);
+          for (let less = 1; !at(fits - less, height, {}, WITH_LIST).stacked; less++) {
+            const plan = at(fits - less, height, {}, moved);
+            // A list or a talk that is pulled does not give way, so the board gives what the window lacks, in whole squares.
+            const own = Math.max(Math.min(400, size), size - (name === 'nothing' ? 0 : less + 7));
+            const { talk, score, list } = plan.things;
+            if (plan.stacked || plan.size < own || [talk, score, list].some((sheet) => sheet!.away)) wrong.push(`${fits - less} by ${height}, ${name}: ${plan.size} and not ${own}`);
+          }
+        }
+      }
+      expect(wrong).toEqual([]);
+    });
+
+    test('before the scoresheet goes, the list gives way and then the talk, and neither is too narrow to read', () => {
+      const widths = (width: number, moved?: Moved) => (({ stacked, things: { list, talk } }) => [stacked, list!.w, talk!.w])(at(width, 900, {}, moved));
+      expect([1740, 1700].map((width) => widths(width))).toEqual([[false, 272, 388], [false, 240, 380]]);
+      expect([1690, 1650, 1640, 1639].map((width) => widths(width, WITH_LIST))).toEqual([[false, 230, 380], [false, 220, 350], [false, 220, 340], [true, 272, 456]]);
+    });
+  });
+
   test('neither the talk nor the edge of the board at it moves when the scoresheet is put away or laid there by a hand', () => {
     const wrong: string[] = [];
     let many = 0;
