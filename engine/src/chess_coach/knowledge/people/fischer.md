@@ -19,7 +19,7 @@ Study him for clear, direct play: good openings, active bishops, and no rest unt
   Play through his games for clear, direct chess.
 - Is Beth Harmon from The Queen's Gambit a real person?
   She is made up, for a novel by Walter Tevis that became the series.
-  The chess in it is real, though: the games were taken from games that people had played.
+  The chess in it is real, though: almost all of her games were taken from games that people had played.
 - Why did Fischer stop playing?
   He was to defend his title against Karpov in 1975, and asked for conditions that the world federation did not accept in full.
   So he gave up the title without a game and disappeared from chess.

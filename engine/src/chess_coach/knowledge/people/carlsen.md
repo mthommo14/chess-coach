@@ -23,8 +23,9 @@ Study him for endgames, and for the habit of playing on when others would agree 
   Magnus Carlsen reached 2882 in 2014, the highest classical rating a person has had.
   Engines are rated far higher, on lists of their own.
 - What is Magnus Carlsen's IQ?
-  Nobody outside knows, and the numbers you find on the internet have no source.
-  Chess strength comes mostly from years of work and from patterns learnt early, so an IQ would tell you little about it.
+  He was asked in 2010, and said that he had no idea and did not want to know.
+  An IQ would tell you little about his chess anyway: a review of the studies found only a loose link between the two, and a weaker one still among rated players.
 - What is Magnus Carlsen's best game?
-  The most famous one is his last rapid game against Sergey Karjakin in 2016, which kept him world champion.
+  That is a matter of taste, but start with his last rapid game against Sergey Karjakin in 2016, which kept him world champion.
   He ended it with a queen sacrifice on h6, and either way of taking her is mate.
+  The grandmaster Lubomir Kavalek called it the most brilliant last move of any world championship.

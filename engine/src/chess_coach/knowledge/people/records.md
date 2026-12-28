@@ -30,5 +30,5 @@ Records in chess change, and these stood in December 2026.
   Ding Liren had 100 before him, and Tal 95 in the seventies.
 - Who are the best players in the world right now?
   In the rating list of December 2026 Magnus Carlsen is first with 2804.
-  Fabiano Caruana and Hikaru Nakamura share second place with 2792, and world champion Javokhir Sindarov is fourth with 2782.
+  Fabiano Caruana and Hikaru Nakamura come next with 2792 each, and world champion Javokhir Sindarov is fourth with 2782.
   The world federation brings out a new list every month.
