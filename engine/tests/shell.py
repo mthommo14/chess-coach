@@ -36,8 +36,10 @@ def stand_in(folder: Path, name: str, does: str) -> None:
 
 
 def environment(**more: str) -> dict[str, str]:
-    """This computer's environment without its settings, and with these."""
-    return {name: value for name, value in os.environ.items() if not name.upper().startswith(_SETTINGS)} | more
+    """This computer's environment without its settings, and with these. `uv` installs nothing: several checkouts can
+    share one folder of packages, and it would make the chess_coach of this one the installed one for all of them."""
+    kept = {name: value for name, value in os.environ.items() if not name.upper().startswith(_SETTINGS)}
+    return kept | {"UV_NO_SYNC": "1"} | more
 
 
 def run(script: Path, *options: str, first: Path, **settings: str) -> subprocess.CompletedProcess:

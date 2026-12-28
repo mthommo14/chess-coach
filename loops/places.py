@@ -128,11 +128,12 @@ def python(folder: Path) -> str:
 
 def environment(folder: Path, **more: str) -> dict[str, str]:
     """For a program that runs the code of this checkout: its engine is found before the installed one, nothing goes
-    out to Chess.com, and no key of this computer is handed on."""
+    out to Chess.com, no key of this computer is handed on, and `uv` leaves the shared packages alone."""
     keys = ("OPENROUTER", "SUPABASE", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "RESEND")
     env = {k: v for k, v in os.environ.items() if not any(key in k.upper() for key in keys)}
     paths = [folder / "engine" / "src", folder / "engine", folder]
-    return env | {"PYTHONPATH": os.pathsep.join(map(str, paths)), "PYTHONUTF8": "1", "CHESS_COACH_OFFLINE": "1"} | more
+    return env | {"PYTHONPATH": os.pathsep.join(map(str, paths)), "PYTHONUTF8": "1", "CHESS_COACH_OFFLINE": "1",
+                  "UV_NO_SYNC": "1"} | more  # fmt: skip
 
 
 def heavy() -> list[str]:
