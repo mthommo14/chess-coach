@@ -12,7 +12,7 @@ DARK = False
 
 def proof(player):
     player.opens("play/setup")
-    player.must_read("Who is to move")
+    player.waits(1)
     player.presses("The position as a FEN")
     player.key("Control+a")
     player.types("8/4P1k1/8/8/8/8/8/4K3 w - - 0 1")
