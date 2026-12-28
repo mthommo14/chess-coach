@@ -25,10 +25,13 @@ def proof(player):
     player.moves("e7e8q")
     player.waits(3)
     player.presses("Why is it brilliant?")
-    player.waits(12)
-    player.must_read("If their rook takes the queen, you win material")
+    for _ in range(20):
+        if "Play it" not in player.names():
+            player.waits(2)
+    player.must_read("If their rook takes the queen, you win")
     player.scrolls(-100)
-    player.points_at("king h3")
+    line = player.names()[: player.names().index("Play it")]
+    player.points_at(line[-1], line.count(line[-1]) - 1)
     player.waits(1)
     end = chess.Board(player.position())
     worth = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
@@ -36,5 +39,5 @@ def proof(player):
         sum(n * (len(at.pieces(kind, chess.WHITE)) - len(at.pieces(kind, chess.BLACK))) for kind, n in worth.items())
         for at in (before, end)
     ]
-    said = "They have won a rook" in player.words()
+    said = "They have won" in player.words()
     player.must(not (said and ahead[1] > ahead[0]), "A line that leaves the player ahead is said to win them a rook.")

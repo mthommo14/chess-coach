@@ -10,7 +10,7 @@ DARK = False
 
 def proof(player):
     player.opens("encyclopedia")
-    player.presses("Search 412 notes in your own words")
+    player.presses("notes in your own words")
     player.types("King's Gambit Declined Classical")
     player.waits(3)
     player.presses("Classical Variation, King's Gambit Declined")
@@ -31,5 +31,6 @@ def proof(player):
     player.waits(4)
     player.moves("h4e4")
     player.waits(3)
-    said = "You have your pawn back" in player.in_sight()
-    player.must(not said, "The lesson says of a checkmate that the player has a pawn back.")
+    player.must_read("What do you play?")
+    said = player.in_sight().split("What do you play?")[-1].lower()
+    player.must("mate" in said and "pawn back" not in said, "The lesson does not say of a checkmate that it is one.")

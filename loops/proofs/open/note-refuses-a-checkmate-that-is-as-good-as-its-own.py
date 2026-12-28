@@ -18,5 +18,5 @@ def proof(player):
     player.moves("e4d6")
     player.waits(2)
     board.push_uci("e4d6")
-    refused = "Not that one" in player.in_sight()
+    refused = "Not that one" in player.in_sight() or not chess.Board(player.position()).is_checkmate()
     player.must(not (refused and board.is_checkmate()), "The note says of a checkmate that it is not the move.")

@@ -28,5 +28,4 @@ def proof(player):
     board.push(chess.Move.null())
     mates = [move for move in board.legal_moves if board.san(move).endswith("#")]
     said = player.in_sight().split("it is a mistake")[-1].lower()
-    lost = "they have won a knight" in said and "mate" not in said
-    player.must(not (mates and lost), "A trap that ends with a mate to come is said to have lost a knight.")
+    player.must("mate" in said or not mates, "A trap ends with a mate to come, and its lesson does not say so.")
