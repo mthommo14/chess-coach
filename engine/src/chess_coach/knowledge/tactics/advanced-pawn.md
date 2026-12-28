@@ -26,7 +26,7 @@ Then check that the new queen cannot be taken at once.
 
 ## Boards
 
-- `3nr3/p1P3k1/5np1/5p2/4p3/1P5K/P1P5/3R4 w - - 0 1` | best Rxd8 | {Your pawn needs one step. If it goes now, the knight moves away and the rook on e8 attacks your new queen.} Rxd8! Re7 c8=Q! | name: Take the guard | Black could not take back: after ...Rxd8 the pawn takes that rook and becomes a queen.
+- `3nr3/p1P3k1/5np1/5p2/4p3/1P5K/P1P5/3R4 w - - 0 1` | best Rxd8 | {Your pawn needs one step. If it goes now, the knight can jump away, and then the rook on e8 attacks your new queen.} Rxd8! Re7 c8=Q! | name: Take the guard | Black could not take back: after ...Rxd8 the pawn takes that rook and becomes a queen.
 - `8/R1P1Kpk1/4p1p1/4P3/5PP1/8/p1r5/8 b - - 0 1` | best Rxc7+ | {The white rook holds your pawn from behind.} Rxc7+! Rxc7 a1=Q! | name: Pull the guard away | When the rook takes, it leaves the a-file, and nobody holds the pawn any more.
 - `8/1q1k1p2/3np1p1/P2p3p/1Q1P3P/4P1P1/5PK1/8 w - - 0 1` | best Qxb7+ | {Your pawn has three steps to go, and the queens face each other.} Qxb7+! Nxb7 a6! Nd6 a7! | name: Trade, then run | With the queens gone, neither the king nor the knight gets back in time.
 

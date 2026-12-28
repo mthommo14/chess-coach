@@ -437,16 +437,16 @@ can i use the keyboard instead of a mouse	computers/find-your-way
 where do i change the colours of the board	computers/find-your-way
 how do i play against somebody next to me on this computer	computers/find-your-way
 how do i turn off the engine	computers/find-your-way
-how do I get at a king that castled short	tactics/kingside-attack,tactics/mating-attack
-what is a kingside attack	tactics/kingside-attack
+he castled short, how do I break through	tactics/kingside-attack,tactics/mating-attack
+the puzzle says kingside attack, where do I look	tactics/kingside-attack
 he castled long, how do I attack him	tactics/queenside-attack,strategy/opposite-castling
-why move the king to b1 after castling long	tactics/queenside-attack
+whats the point of kb1 after you castle long	tactics/queenside-attack
 my pawn is two steps from queening, how do I get it through	tactics/advanced-pawn,strategy/passed-pawns
-is it worth giving a rook to promote	tactics/advanced-pawn
+should I throw in my rook to get a queen	tactics/advanced-pawn
 their king is wide open, how do I use that	tactics/exposed-king
-my king is exposed, what now	tactics/exposed-king
-how do I find the only move that holds	tactics/defensive-move
-what is a quiet move	tactics/quiet-move
+there are no pawns left around my king, help	tactics/exposed-king,strategy/king-safety
+how do I see the one move that saves me	tactics/defensive-move
+why is the answer a move that isnt even a check	tactics/quiet-move
 what does crushing mean on a puzzle	training/puzzle-labels
-how many moves does a long puzzle have	training/puzzle-labels
+how many moves do I have to find in a long puzzle	training/puzzle-labels
 what does underpromotion mean	tactics/underpromotion

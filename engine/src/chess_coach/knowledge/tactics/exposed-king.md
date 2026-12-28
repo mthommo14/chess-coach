@@ -1,7 +1,7 @@
 ---
 title: The exposed king
 level: improver
-keywords: exposed king, king without cover, king out in the open, chase the king, checks that win a piece
+keywords: exposed king, king without cover, no pawns around my king, king out in the open, chase the king, checks that win a piece
 patterns: missed_check, missed_mate, walked_into_mate
 themes: exposedKing
 related: strategy/uncastled-king, strategy/king-safety, tactics/forcing-moves, tactics/fork, tactics/perpetual-check
@@ -27,7 +27,11 @@ Before the first one, look where the king can run, because a few checks without 
 ## Boards
 
 - `2kr1b1r/p2n1p2/2p2p2/8/6pP/2P3q1/PP2Q1B1/R1B2RK1 w - - 0 1` | best Qa6+ | {Black's b-pawn is gone, so your queen can give check. Where will the king stand in line with its own queen?} Qa6+! Kb8 Bf4+! Qxf4 Rxf4! | name: Win the queen with check | On b8, and on c7 as well, the king is on one diagonal with the queen, and the bishop attacks both.
-- `8/1pp2QBk/p2p3p/2PP1b2/8/PP2K3/2q2P1P/8 b - - 0 1` | best Qd3+ | {White is about to move the bishop away and give mate, so each of your moves has to be a check.} Qd3+! Kf4 Qe4+! Kg3 Qg4#! | name: Chase it to the end | The bishop on f5 guards the queen on every square, so the king can never take her.
+- `8/1pp2QBk/p2p3p/2PP1b2/8/PP2K3/2q2P1P/8 b - - 0 1` | best Qd3+ | {White threatens to move the bishop away, with check and mate. Your queen can give check first, and go on until it is mate.} Qd3+! Kf4 Qe4+! Kg3 Qg4#! | name: Chase it to the end | The bishop on f5 guards all three squares, so the king cannot take your queen.
+
+## Practise
+
+Before you give the first check, count the checks you have, and say what each one attacks besides the king.
 
 ## Remember
 

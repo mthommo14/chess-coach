@@ -26,9 +26,13 @@ When your checks run out, ask where one more piece would give mate, and bring it
 
 ## Boards
 
-- `7k/pp2rBp1/6Pp/4p3/8/1P6/P1P3r1/1K2R3 w - - 0 1` | best Rd1 | {The black king has no square at all, so any check on the last row is mate.} Rd1! Re8 Bxe8! | name: Go to the open file | White threatens mate on d8, and Black can only stop it by giving a rook.
+- `7k/pp2rBp1/6Pp/4p3/8/1P6/P1P3r1/1K2R3 w - - 0 1` | best Rd1 | {The black king has no square at all, so a check from your rook on the last row leads to mate.} Rd1! Re8 Bxe8! | name: Go to the open file | White threatens a check on d8 that leads to mate, and Black can only stop it by giving a rook.
 - `8/6pk/7p/8/1R5n/2P4P/1P3rr1/R4N1K b - - 0 1` | best Nf3 | {Your rooks hold the king in the corner, and White attacks your knight.} Nf3! Rg4 Rh2+! Nxh2 Rxh2#! | name: Bring the last piece | From f3 the knight guards h2, and White has no move that stops the mate there.
 - `8/8/8/1K1p4/2Pk4/8/8/8 w - - 0 1` | best c5 | {You can take the pawn, but then the last one falls and it is a draw.} c5! Ke5 c6! Kd6 Kb6! | name: Walk past | Your king guards the way of the pawn, and Black's own pawn is too slow.
+
+## Practise
+
+When no check and no capture works, name the squares their king still has, and look for the move that takes them away.
 
 ## Remember
 
