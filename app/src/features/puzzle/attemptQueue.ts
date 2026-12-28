@@ -2,6 +2,7 @@
 // device and are sent the next time a puzzle screen opens or another attempt goes out.
 import { api, ApiError } from '@/api/client';
 import { chosenPlayer } from '@/api/player';
+import { serverNow } from '@/api/server';
 import type { AttemptRequest, LessonProgressRequest } from '@/api/types';
 import { fields, known, list, text } from '@/lib/check';
 import { localId } from '@/lib/ids';
@@ -57,6 +58,20 @@ function sayFull({ message }: ApiError) {
   isTold = true;
   tellFull(message);
 }
+
+/** Who reads again what the results change. */
+let tellGone: (() => void) | null = null;
+
+/** Runs each time that results have gone to the backend, whoever sent them. */
+export function onGone(tell: () => void): () => void {
+  tellGone = tell;
+  return () => {
+    if (tellGone === tell) tellGone = null;
+  };
+}
+
+/** Nobody answered, or only something in between did. */
+const reachedNobody = (error: unknown): boolean => error instanceof ApiError && error.code === 'unavailable' && (error.status === null || serverNow().away);
 
 function readQueued(value: unknown): QueuedAttempt | null {
   const { id, attempt, drill } = fields(value);
@@ -152,12 +167,17 @@ async function send(player: Whose): Promise<Sent> {
         done.add(queued.id);
         refused += 1;
         if (isFull(error)) sayFull(error);
-      } else trouble ??= error;
+      } else {
+        trouble ??= error;
+        // Those after it would wait just as long for nobody.
+        if (reachedNobody(error)) break;
+      }
     }
   }
   // Re-read so attempts queued while this flush ran are kept.
   const stays = (queued: QueuedAttempt) => !done.has(queued.id);
   unkept.set(player, (unkept.get(player) ?? []).filter(stays));
   await change(player, (queue) => queue.filter(stays));
+  if (done.size > 0) tellGone?.();
   return { refused, trouble };
 }

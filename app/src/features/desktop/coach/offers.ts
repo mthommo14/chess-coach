@@ -222,11 +222,15 @@ function comingBack({ session }: PuzzlesSubject, again: TrainingOptions['again']
 
 /**
  * The one thing to do after a set: a set that was made for it, the puzzles that are due, because those get worse by waiting,
- * what was left in this thread for the set, and then what is next on the player's path.
+ * what was left in this thread for the set, and then what is next on the player's path. Undefined while that is
+ * still on its way.
  */
-export function afterSet(board: Board, { again, path }: Pick<Known, 'again' | 'path'>, thread: Pick<Thread, 'boards' | 'active'>): Offer | null {
+export function afterSet(board: Board, { again, path, coming }: Pick<Known, 'again' | 'path' | 'coming'>, thread: Pick<Thread, 'boards' | 'active'>): Offer | null | undefined {
   if (board.subject.kind !== 'puzzles') return null;
-  return [...newSet(thread, board), ...comingBack(board.subject, again), ...waiting(thread, board), ...alongPath(board, path)][0] ?? null;
+  const [made] = newSet(thread, board);
+  if (made) return made;
+  if (coming || board.subject.session?.pendingAttempt) return undefined;
+  return [...comingBack(board.subject, again), ...waiting(thread, board), ...alongPath(board, path)][0] ?? null;
 }
 
 function afterPuzzle(board: Board, subject: PuzzlesSubject, fen: string, items: readonly TranscriptItem[]): Offers | null {
@@ -372,6 +376,8 @@ export function offersOf(board: Board, known: Known, thread: Pick<Thread, 'board
   const offers = withLesson(onBoard(board, known, thread.chat.items), thread.chat.items);
   const set = newSet(thread, board);
   const next = isDone(board) ? afterSet(board, known, thread) : null;
+  // The first of them would be another one a moment later.
+  if (next === undefined) return null;
   const start = next ? [next] : set;
   const back = waiting(thread, board).filter(({ label }) => label !== next?.label);
   // Nobody is offered more of what waits already.

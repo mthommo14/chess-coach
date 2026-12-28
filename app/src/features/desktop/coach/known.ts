@@ -2,6 +2,7 @@
 
 import { useLoss } from '../board/play/loss';
 import { useAiGame, useCanFetch, useGone, useLesson, useMiss, useNote, usePath, usePlayer, useReview, useSet, useStrength, useTraining, useWalk } from '../drive/data';
+import { useComing } from '../drive/results';
 import { useJobs } from '../jobs';
 import type { Board } from '../store/model';
 import { usePick } from '../store/pick';
@@ -37,17 +38,18 @@ export function useKnown(board: Board): Known {
     ideas: training?.patterns ?? NONE,
     again: training?.again ?? null,
     path: usePath().data,
+    coming: useComing(),
     lost: useLoss(board),
   };
 }
 
-/** What the light button says once a set is over. Undefined while the server has not said what is due and what is next. */
+/** What the light button says once a set is over. Undefined while that is not known. */
 export function useAfterSet(board: Board): string | null | undefined {
   const over = isThrough(board);
-  const [training, path] = [useTraining(over), usePath(over)];
-  const known = { again: training.data?.again ?? null, path: path.data };
+  const known = { again: useTraining(over).data?.again ?? null, path: usePath(over).data, coming: useComing() };
   // Only what it says: the thread is another one with every word that the coach writes, and the bar would be drawn again with each.
-  const label = usePick((space) => (over ? (afterSet(board, known, activeThread(space))?.label ?? null) : null));
-  if (over && [training, path].some(({ data, loading }) => loading && data === null)) return undefined;
-  return label;
+  return usePick((space) => {
+    const next = over ? afterSet(board, known, activeThread(space)) : null;
+    return next && next.label;
+  });
 }

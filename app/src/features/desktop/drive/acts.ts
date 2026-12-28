@@ -92,7 +92,7 @@ function stepsOf(board: Board): Facts['can'] {
   };
 }
 
-export function factsOf(board: Board, review: GameReview | null, gone: boolean, failed: boolean, down = false, follows: Facts['follows'] = null): Facts {
+export function factsOf(board: Board, review: GameReview | null, gone: boolean, failed: boolean, down: boolean, follows: Facts['follows']): Facts {
   const { subject, line, retry, trial, show } = board;
   const moves = subject.kind === 'game' && review?.id === subject.id && retry === null && !trial && !show ? review.moves : [];
   const isSlip = (move: ReviewMove | undefined) => move?.by === 'you' && isBad(gradeOf(move));

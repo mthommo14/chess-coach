@@ -677,6 +677,11 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
 - "Ask" is there while no text box is in sight.
   It goes when the sheet of a phone is raised, and the other buttons glide into its room in 180 ms (`useMakesRoom` in `shell/fold/grow.ts`).
 - After a lesson the light button is what the coach offers first (`followsOf` in `store/walk.ts`), and there is no "Go on".
+- After a set the light button is the one thing to do next, and the first answer in the talk is the same (`afterSet` in `coach/offers.ts`).
+  Neither is there from the last answer until the server has counted it and said what is next, because what was next before can be the step that was just finished (`drive/results.ts`).
+  That takes 5 seconds at most, whatever does not answer.
+  After that, and at once where the server cannot be reached, what was known before stands, and the button keeps its words until the new answer is here.
+  It keeps them as well when what is next is only read again, for example because another game has been read.
 - What is pressed many times in a row stays under the mouse.
   In a game with a mistake of the player's, "Try it again" stands in the bar on every move and is pale where there is nothing to try again.
   It once came only with the mistake: the bar grew, "To the end" came to lie under the mouse, and the next step was the end of the game.
