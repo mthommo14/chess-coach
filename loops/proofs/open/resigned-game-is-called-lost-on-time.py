@@ -20,7 +20,7 @@ def proof(player):
     player.opens("games")
     player.presses("Lost to Black")
     player.waits(3)
-    player.must_read("One early blunder decided it")
+    player.must_read("The turn came when you played")
     said = "You ran out of time" in player.in_sight()
     player.must(not said, "A game that the player resigned is said to have been lost on time.")
     player.must_read("You resigned after move 6")
