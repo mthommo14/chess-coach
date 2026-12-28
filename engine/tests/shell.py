@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,12 @@ def stand_in(folder: Path, name: str, does: str) -> None:
     file = folder / name
     file.write_text(f"#!/usr/bin/env bash\n{does}\n", encoding="utf-8", newline="\n")
     file.chmod(0o755)
+
+
+def stand_in_for_uv(folder: Path) -> None:
+    """`uv run --frozen python` with this checkout's packages and code. The real one could install others into the
+    environment that these tests run from, and that may be shared with a checkout that is in use."""
+    stand_in(folder, "uv", f'shift 3\nexec "{Path(sys.executable).as_posix()}" "$@"')
 
 
 def environment(**more: str) -> dict[str, str]:
