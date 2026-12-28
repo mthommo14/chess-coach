@@ -33,6 +33,11 @@ Where the code and this page disagree, one of them has a mistake.
 - Without the scoresheet the two sides stand at the board, with what they took and their clocks: in a column beside it where there is room, so that the board stays as large as it was, and over and under it elsewhere.
 - One that is pushed over the edge of the window, pulled very narrow, or put away with its button leaves a tongue there, and a press on that brings it back, or a hand that pulls it in.
   As long as a hand has it, it comes back with a hand that turns round.
+- A sheet that gets no narrower goes on with the hand: it keeps that width and goes over the edge of the window, or under the list where that lies between, and everything else comes into its room by the same measure (`pushed` in `shell/table/moving.ts`).
+  Let go before 62% of its least width it comes back, and after that it goes; the line under the hand is there only as long as it would come back.
+  A hand that pulls it in by its tongue sees the same the other way round.
+  On a page of the library the board goes along with the page there and has its new size when the hand lets go, because the words beside it are only laid out then.
+  Where another sheet would come or go for that, or the scoresheet would cross the board, the edge waits for the hand to come to that point, and then everything goes at once: with the scoresheet over the talk, for example, as at 1280 by 800.
 - For a set of puzzles the scoresheet has their list over the moves: the number, the rating, and a tick, a cross, a thumb up for one that ended with another good move, or "Skipped".
   A press opens one again, and those after the one where the player is now cannot be opened yet.
   Who has picked one of the set on the page of puzzles can open them all here too.

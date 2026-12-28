@@ -1,5 +1,6 @@
-import { holdOf, planOf, SCORE, TALK, UNMOVED, type Moved, type Plan, type SheetName } from '../../geometry';
-import { carried, hasWidth, isFlat, isInSight, isOverTheEdge, pulled, sideOf, STEP, toggled, untouched } from './moving';
+import { holdOf, LIST, planOf, SCORE, TALK, UNMOVED, type Moved, type Plan, type SheetName, type Thing } from '../../geometry';
+import { withSheet } from './kept';
+import { carried, GRIPS, hasWidth, isFlat, isInSight, isOverTheEdge, pulled, pushed, sideOf, STEP, toggled, untouched } from './moving';
 
 const FRAME = { width: 1440, height: 900 };
 const plan = (moved: Moved = UNMOVED) => planOf(FRAME, {}, moved);
@@ -117,6 +118,64 @@ describe('an edge that is pulled, in windows of all sizes, with one board and wi
   test('keeps the width that the sheet has there, and leaves everything as it was where it could not go anywhere', () => {
     expect(wrong(({ name, moved, before, result, after }) => (after.things[name]!.w === before.things[name]!.w ? result !== moved : result[name].w !== after.things[name]!.w))).toEqual([]);
   });
+
+  test('goes on with the hand over the edge of the window once the sheet gets no narrower, and everything else comes into its room by as much', () => {
+    const [wrongs, went, atOnce]: [string[], string[], string[]] = [[], [], []];
+    for (const { name, way, moved, before, said } of PULLS) {
+      if (way !== 0) continue;
+      const { frame } = before;
+      const two = before.things.beside ? 'r' : null;
+      const draft = (next: Moved) => planOf(frame, { two }, next);
+      const side = sideOf(name, before, moved);
+      const after = draft(withSheet(moved, name, false));
+      const edge = ({ things }: Plan) => (side === 'l' ? things[name]!.x + things[name]!.w : frame.width - things[name]!.x);
+      const { least } = pulled(name, { x: side === 'l' ? -edge(before) : edge(before), y: 0 }, before, moved, draft).past!;
+      /** With the hand so far from where the sheet has its least. */
+      const at = (far: number) => {
+        const by = edge(before) - edge(least) + far;
+        const { past } = pulled(name, { x: side === 'l' ? -by : by, y: 0 }, before, moved, draft);
+        return past ? pushed(name, side, past, after) : null;
+      };
+      const steps = [1, 0.3, 0.6, 1].map((share, index) => (index === 0 ? 1 : Math.round(edge(least) * share)));
+      const plans = steps.map(at);
+      if (plans.includes(null)) {
+        // Never a part of the way.
+        if (plans.some((one) => one !== null)) wrongs.push(`${said}: only sometimes`);
+        atOnce.push(said);
+        continue;
+      }
+      went.push(said);
+      const isSeen = (one: Thing, { things }: Plan) => things[one] !== null && !things[one].away;
+      const others = (Object.keys(after.things) as Thing[]).filter((one) => one !== name && one !== GRIPS[name] && isSeen(one, least) && isSeen(one, after));
+      plans.forEach((plan, index) => {
+        const [sheet, board, last] = [plan!.things[name]!, plan!.things.board!, plan!.things.beside ?? plan!.things.board!];
+        if (sheet.w !== least.things[name]!.w || Math.abs(edge(plan!) - (edge(least) - steps[index]!)) > 1) wrongs.push(`${said}: the edge at ${edge(plan!)}`);
+        if (board.w % 8 !== 0 || board.w !== plan!.size || last.w !== plan!.size) wrongs.push(`${said}: a board of ${board.w}`);
+        if (side === 'l' ? sheet.x + sheet.w > board.x : sheet.x < last.x + last.w) wrongs.push(`${said}: the sheet on the board`);
+      });
+      const isNear = (one: Thing, a: Plan, b: Plan, most: number) => (['x', 'y', 'w', 'h'] as const).every((what) => Math.abs(a.things[one]![what] - b.things[one]![what]) <= most);
+      // It begins where everything lies, and ends where everything lies without the sheet.
+      for (const one of others) if (!isNear(one, plans[0]!, least, 11) || !isNear(one, plans.at(-1)!, after, 0)) wrongs.push(`${said}: ${one} leaps`);
+    }
+    expect(wrongs).toEqual([]);
+    expect(went.length).toBeGreaterThan(2 * atOnce.length);
+    for (const [size, name] of [['1280 by 720', 'talk'], ['1366 by 768', 'talk'], ['1440 by 900', 'talk'], ['1920 by 1080', 'talk'], ['1440 by 900', 'score']] as const) expect(went).toContain(`${size}, one board, as it begins: ${name} by 0`);
+  });
+});
+
+test('on a page of the library the edge of the list is under the hand too, and the page comes into its room', () => {
+  const draft = (moved: Moved) => planOf({ width: 1172, height: 720 }, { page: 'board' }, moved);
+  const listed: Moved = { ...UNMOVED, list: { open: true, w: null } };
+  const before = draft(listed);
+  expect(pulled('list', { x: -30, y: 0 }, before, listed, draft)).toEqual({ gone: false, moved: { ...listed, list: { open: true, w: LIST.w - 30 } } });
+  const { past } = pulled('list', { x: -100, y: 0 }, before, listed, draft);
+  const there = pushed('list', 'l', past!, draft(withSheet(listed, 'list', false)))!.things;
+  expect([there.list!.x, there.list!.w]).toEqual([before.things.list!.x - 100 + LIST.w - LIST.least, LIST.least]);
+  expect(there.leaf!.x).toBeGreaterThanOrEqual(there.list!.x + there.list!.w + 20);
+  expect(there.leaf!.x).toBeLessThan(before.things.leaf!.x - 90);
+  // The board goes with the page, and is no larger before the words beside it have made room.
+  expect([there.board!.x - there.leaf!.x, there.board!.w]).toEqual([past!.least.things.board!.x - past!.least.things.leaf!.x, past!.least.size]);
+  expect(there.pill!.w).toBe(past!.least.things.pill!.w);
 });
 
 test('an arrow key takes the talk beside two boards as wide as they can bear, a step at a time', () => {
