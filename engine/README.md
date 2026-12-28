@@ -348,6 +348,7 @@ The table `brilliants` has a row for each: `game_id`, `ply`, `mine`, `found` (fa
 A review marks a brilliant move that was played, and says of a mistake when the better move was a brilliant one.
 
 **Why it works** (`brilliant_why.py`, `POST /api/brilliant/why`) asks Stockfish what happens when the piece is taken and when it is left alone.
+It looks to depth 18 like the lists, and to depth 26 before it says that a move is not brilliant, or that a reply leaves the player much less than the move is worth.
 The sentences are made by code from its lines: what is won, how soon it is mate, or how the player stands when nothing is won back at once.
 
 `brilliant_section.py` puts the section together: the kinds and levels with their counts, the player's own moves, and the move of the day.

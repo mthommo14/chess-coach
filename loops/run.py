@@ -39,6 +39,8 @@ SHIP_ANY = 24 * 3600  # after so long, any kept change is enough
 LONGEST = 3 * 3600  # seconds that judging may take
 PATIENCE = 540  # seconds that `judge` waits before it says that it is still at work
 SHIP = "ship"
+UNMEASURED = 4  # rounds in a row that ended before anything was measured, and then something is wrong with the judge
+UNJUDGED = "not judged"  # in the ledger: the judge was asked and measured nothing, which says nothing against the loop
 PARTS = {  # what is tested when a file under it has changed
     "engine": ("engine/", "docs/shared.json"),
     "app": ("app/", "docs/shared.json"),
@@ -77,6 +79,7 @@ def open_rounds() -> list[dict]:
 
 def _rests(loop: Loop, rows: list[dict], now: float) -> str:
     """Why this loop has no turn now, or nothing."""
+    rows = [r for r in rows if r.get("kind") != UNJUDGED]
     if loop.paused:
         return f"paused: {loop.paused}"
     lost = 0
@@ -97,7 +100,7 @@ def turns(loops: list[Loop], rows: dict[str, list[dict]], busy: set[str], now: f
     areas = [area for loop in loops if loop.name in busy for area in loop.may]
     out = []
     for loop in loops:
-        mine = rows.get(loop.name, [])
+        mine = [r for r in rows.get(loop.name, []) if r.get("kind") != UNJUDGED]
         if loop.name in busy or _rests(loop, mine, now) or (loop.alone and busy):
             continue
         if any(book.overlap(a, b) for a in loop.may for b in areas) and not loop.beside:
@@ -114,6 +117,19 @@ def _left_behind(rounds: list[dict], now: float) -> None:
     for r in rounds:
         if now - r["at"] > BUSY_FOR:
             _drop(r, "nothing was handed in", "The agent of this round stopped before the end.", kind="left behind")
+
+
+def _unmeasured(now: float) -> str:
+    """Why the loops stop by themselves, or nothing: when no round comes as far as a number, the fault is not theirs,
+    and each one more is an hour of work that nobody can keep. Whoever takes the pause away gives them as many again."""
+    since = places.STATE / "measured.json"
+    after = json.loads(since.read_text(encoding="utf-8"))["at"] if since.exists() else 0.0
+    every = [json.loads(f.read_text(encoding="utf-8")) for f in (places.STATE / "rounds").glob("*.json")]
+    ended = sorted((r for r in every if r.get("closed", 0) > after), key=lambda r: r["closed"])[-UNMEASURED:]
+    if len(ended) < UNMEASURED or any(r.get("judged") or r["kind"] == "plan" or r["state"] == "shipped" for r in ended):
+        return ""
+    places.write(since, json.dumps({"at": now}))
+    return f"The last {UNMEASURED} rounds ended without having been measured, {ended[-1]['name']} the last of them. Look at the judge."  # noqa: E501
 
 
 def _ship_due(now: float) -> bool:
@@ -137,6 +153,9 @@ def next_round(lane: int, only: str | None) -> dict:
     with places.locked("turns"):
         now = time.time()
         _left_behind(open_rounds(), now)
+        if why := _unmeasured(now):
+            places.write(places.PAUSE, why)
+            raise Stop(f"The loops are paused: {why}")
         rounds = open_rounds()
         # A lane runs one agent at a time, so an open round of this lane is one whose agent has stopped.
         for r in (r for r in rounds if r["lane"] == lane):
@@ -326,18 +345,26 @@ def _checks(folder: Path, changed: dict, log: Path) -> list[str]:
     return [what for what, command, where in todo if not _run(command, where, log, env)]
 
 
+def _begin(name: str) -> None:
+    how = {"creationflags": 0x00000200 | places.QUIET} if os.name == "nt" else {"start_new_session": True}
+    with (places.HOME / "work" / name / "judging.log").open("w", encoding="utf-8") as log:
+        subprocess.Popen([sys.executable, "-m", "loops.run", "judging", name], cwd=places.BASE, stdout=log,
+                         stderr=subprocess.STDOUT, **how)  # fmt: skip
+
+
 def judge(name: str) -> dict | None:
     """Starts judging, or finds the one that runs, and waits for a while. None while it is still at work: a program that
-    an agent starts may not run for as long as this takes."""
+    an agent starts may not run for as long as this takes. A commit that was measured keeps its answer, however often
+    somebody asks: a second try could only hope for luck, and would write over an answer that nobody has read."""
     a_round = load(name)
     answer, running = places.HOME / "work" / name / "answer.json", places.HOME / "work" / name / "judging"
     if not running.exists():
+        last = (a_round.get("judged") or [{}])[-1]
+        if last.get("commit") == places.git("rev-parse", "HEAD", at=Path(a_round["folder"])):
+            return last
         answer.unlink(missing_ok=True)
-        places.write(running, a_round["name"])
-        how = {"creationflags": 0x00000200 | places.QUIET} if os.name == "nt" else {"start_new_session": True}
-        with (running.parent / "judging.log").open("w", encoding="utf-8") as log:
-            subprocess.Popen([sys.executable, "-m", "loops.run", "judging", name], cwd=places.BASE, stdout=log,
-                             stderr=subprocess.STDOUT, **how)  # fmt: skip
+        places.write(running, name)
+        _begin(name)
     until = time.time() + PATIENCE
     while time.time() < until:
         if answer.exists() and not running.exists():
@@ -416,6 +443,8 @@ def _close(a_round: dict, *, kept: bool, did: str, learned: str, kind: str, idea
         places.remove(folder, a_round["branch"])
         return
     last = (a_round.get("judged") or [{}])[-1]
+    if not kept and not last and (places.HOME / "work" / a_round["name"] / "answer.json").exists():
+        kind = UNJUDGED
     book.add(a_round["loop"], {
         "at": time.time(), "round": a_round["name"], "kept": kept, "did": did, "learned": learned, "kind": kind,
         "numbers": verdict.in_words(last.get("numbers") or {}), "minutes": round((time.time() - a_round["at"]) / 60),
@@ -455,6 +484,7 @@ def _drop(a_round: dict, did: str, learned: str, kind: str = "no better", idea: 
     folder = Path(a_round["folder"])
     if folder.exists():
         patch = places.HOME / "dropped" / f"{a_round['name']}.patch"
+        places.git("add", "-A", "-N", at=folder, fails=True)  # new files that nobody added are in it too
         text = places.git("diff", f"{a_round['from']}", at=folder, fails=True) or ""
         places.write(patch, text + "\n")
     with places.locked("landing"):
@@ -482,7 +512,8 @@ def planned(name: str) -> str:
 
 
 def shipped(name: str) -> str:
-    """After the pull request was merged: `loops` and the main checkout take in what `main` is now."""
+    """After the pull request was merged: `loops` takes in what `main` is now. The main checkout stays as it is: the
+    worker that reads the games of the live site runs from there, and has to be the version that is live."""
     a_round = load(name)
     if a_round["state"] != "open" or a_round["loop"] != SHIP:
         raise Stop(f"{name} is not an open round that ships.")
@@ -491,8 +522,6 @@ def shipped(name: str) -> str:
         raise Stop("What this round took from `loops` is not in `origin/main`. Merge the pull request first.")
     with places.locked("landing"):
         places.git("merge", "-m", "Take in main", "origin/main")
-        if places.git("branch", "--show-current", at=places.MAIN) == "main":
-            places.git("merge", "--ff-only", "origin/main", at=places.MAIN)
         places.write(places.STATE / "shipped.json", json.dumps({"at": a_round["at"], "commit": a_round["from"]}))
         _close(a_round, kept=True, did="", learned="", kind="shipped")
     return f"`main` has everything up to {a_round['from'][:8]}."
@@ -523,6 +552,14 @@ def status() -> str:
     lines += ["", "Waits for the owner:", *waits] if waits else []
     ahead = places.git("rev-list", "--count", "--no-merges", "main..loops")
     return "\n".join([*lines, "", f"`loops` is {ahead} commits ahead of `main`."])
+
+
+def fit(*texts: str) -> None:
+    """Whether words may stand in the ledger or in an idea, which go to GitHub with everything else."""
+    if found := next(
+        (m for t in texts if (m := re.search(r"(?:[A-Za-z]:[\\/]+|/[a-z]/|/)(?:Users|home)[\\/]+\w+", t))), None
+    ):
+        raise Stop(f"{found[0]} is a folder of this computer. Name the file from .scratch_loops on, and say it again.")
 
 
 def _answer(name: str, said: dict | None) -> str:
@@ -573,6 +610,7 @@ def main() -> None:
             case "status":
                 print(status())
             case "idea":
+                fit(args.text, args.why)
                 with places.locked("landing"):
                     idea = book.add_idea(args.loop, args.text, args.why, args.worth, args.by, owner=args.owner)
                     places.commit(["loops/ideas"], f"loops: an idea for {args.loop}")
@@ -580,6 +618,7 @@ def main() -> None:
             case "planned" | "shipped":
                 print((planned if args.what == "planned" else shipped)(args.round))
             case _:
+                fit(args.did, args.learned)
                 print((keep if args.what == "keep" else drop)(args.round, args.did, args.learned, args.idea))
     except Stop as stop:
         sys.exit(str(stop))

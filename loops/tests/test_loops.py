@@ -134,7 +134,7 @@ def small(tmp_path, monkeypatch):
         subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@example.com", *args], cwd=at, check=True,
                        capture_output=True)  # fmt: skip
 
-    git("init", "-q", "-b", "main")
+    git("init", "-q", "--template=", "-b", "main")  # without the hooks that this machine gives every new repository
     git("config", "user.name", "x")
     git("config", "user.email", "x@example.com")
     (top / "slow.txt").write_text("one\ntwo\nthree\nfour\n", encoding="utf-8")
@@ -208,6 +208,23 @@ def test_a_change_that_is_no_better_is_refused_and_its_patch_kept(small):
     assert (small / "slow.txt").read_text(encoding="utf-8").count("\n") == 4
     assert "+five" in (places.HOME / "dropped" / f"{a_round['name']}.patch").read_text(encoding="utf-8")
     assert not book.rows("lines")[0]["kept"]
+
+
+def test_an_answer_that_came_between_two_calls_is_told_and_not_asked_for_again(small, monkeypatch):
+    begun = []
+    monkeypatch.setattr(run, "PATIENCE", 0)
+    monkeypatch.setattr(run, "_begin", begun.append)
+    a_round = run.next_round(1, "lines")
+    change(a_round, "slow.txt", "one\n")
+    assert run.judge(a_round["name"]) is None  # it takes longer than this call waits
+    run.judging(a_round["name"])  # and is done before the next one
+    assert run.judge(a_round["name"])["yes"]
+    assert run.judge(a_round["name"])["yes"]
+    assert len(begun) == 1
+
+    change(a_round, "slow.txt", "")
+    assert run.judge(a_round["name"]) is None, "another commit is judged anew"
+    assert len(begun) == 2
 
 
 def test_what_is_out_of_bounds_is_refused_before_anything_is_measured(small):
@@ -291,6 +308,17 @@ def test_what_waits_for_the_owner_is_listed_and_given_to_no_round(small):
     assert "- lines 4: a new table 0" in run.status()
 
 
+def test_every_file_that_waits_for_the_owner_is_there():
+    there = places.git("ls-files", at=places.Path(__file__).parents[2]).splitlines()
+    assert [glob for glob in book.OWNERS if not any(book.fits(name, glob) for name in there)] == []
+
+
+def test_no_key_of_this_computer_is_handed_on(monkeypatch):
+    for name in ("OPENROUTER_API_KEY", "CHESSBRAIN_OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "RESEND_API_KEY"):
+        monkeypatch.setenv(name, "secret")
+    assert "secret" not in places.environment(places.BASE).values()
+
+
 def test_a_round_may_not_touch_the_files_that_wait_for_the_owner(small, monkeypatch):
     monkeypatch.setattr(book, "OWNERS", ("lines/**",))
     a_round = run.next_round(1, "lines")
@@ -317,6 +345,48 @@ def test_pausing_stops_the_next_round(small):
     places.write(places.PAUSE, "The owner wants it quiet")
     with pytest.raises(run.Stop, match="wants it quiet"):
         run.next_round(1, None)
+
+
+def test_the_loops_stop_when_round_after_round_ends_without_having_been_measured(small, monkeypatch):
+    monkeypatch.setattr(places, "private", lambda folder, since: ["the look for private words cannot run"])
+    for n in range(run.UNMEASURED):
+        a_round = run.next_round(1, "lines")
+        change(a_round, "slow.txt", f"one\n{n}\n")
+        run.judging(a_round["name"])
+        run.drop(a_round["name"], "Finished, and never judged", "The judge is broken", 0)
+    with pytest.raises(run.Stop, match="without having been measured"):
+        run.next_round(1, "lines")
+    assert places.PAUSE.exists() and "without having been measured" in run.status()
+
+    places.PAUSE.unlink()  # somebody has mended it, and the next rounds have as many tries again
+    monkeypatch.setattr(places, "private", lambda folder, since: [])
+    a_round = run.next_round(1, "lines")
+    change(a_round, "slow.txt", "one\n")
+    assert run._judge(a_round["name"])["yes"]
+
+
+def test_a_dropped_round_keeps_new_files_that_nobody_added(small):
+    a_round = run.next_round(1, "lines")
+    (places.Path(a_round["folder"]) / "new.txt").write_text("the work of an hour\n", encoding="utf-8")
+    run.drop(a_round["name"], "Began", "It stopped", 0)
+    assert "+the work of an hour" in (places.HOME / "dropped" / f"{a_round['name']}.patch").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("path", ["C:/{}/alex/x", "C:\\{}\\alex\\x", "/c/{}/alex/x"])
+def test_no_folder_of_this_computer_is_written_down(path):
+    with pytest.raises(run.Stop, match="folder of this computer"):
+        run.fit("Fine", f"The patch is in {path.format('Users')}.")
+    run.fit("The patch is in .scratch_loops/work/x, and /api/players/home/ is an address.")
+
+
+def test_a_round_that_the_judge_could_not_measure_says_nothing_against_its_loop():
+    loop, now = Loop("x", "", ()), 1e9
+    lost = [row(n, False, now) for n in range(5)]
+    assert "brought nothing" in run._rests(loop, lost, now)
+    assert not run._rests(loop, [r | {"kind": run.UNJUDGED} for r in lost], now)
+    [(tired, _)] = run.turns([loop], {"x": lost[:3]}, set(), now)
+    [(fresh, _)] = run.turns([loop], {"x": [r | {"kind": run.UNJUDGED} for r in lost[:3]]}, set(), now)
+    assert fresh > tired
 
 
 def test_a_test_that_goes_away_is_seen(small):

@@ -272,7 +272,7 @@ def describe(fen: str, uci: str, lead: Lead = None) -> dict | None:
 
 # ---------- the rule, with Stockfish ----------
 
-Search = Callable[..., list[chess.engine.InfoDict]]  # (board, multipv=) at DEPTH, best line first
+Search = Callable[..., list[chess.engine.InfoDict]]  # (board, multipv=) at DEPTH or deeper, best line first
 
 
 @dataclass(frozen=True)

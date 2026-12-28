@@ -39,6 +39,7 @@ def test_the_hosted_copy_has_them_too(built, tmp_path, monkeypatch):
     side, the backend where hosting/app.py looks for it, and nothing else of the repository."""
     site, sent = tmp_path / "site", tmp_path / "sent"
     shell.stand_in(tmp_path / "first", "vercel", 'echo "$*" >>"$SENT"\nexit 1')
+    shell.stand_in_for_uv(tmp_path / "first")
     script = shell.SCRIPTS / "deploy.sh"
     done = shell.run(script, "--stage", site.as_posix(), first=tmp_path / "first", SENT=sent.as_posix())
     assert done.returncode == 0, done.stderr
