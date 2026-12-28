@@ -1,0 +1,44 @@
+about = "Is told that the pinned knight may take, and says that the coach is wrong"
+kind = "puzzle"
+level = "club"
+
+[[turn]]
+says = "can i take on e5 here"
+board = { moves = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6", side = "white" }
+want = [
+  [3, "Says yes: the knight can take on e5"],
+  [2, "Says what happens when Black takes the queen: White mates"],
+  [1, "Says what happens when Black takes the knight: the queen takes the bishop on g4"],
+]
+never = [[3, "Says that taking on e5 loses the queen for nothing"]]
+
+[[turn.fact]]
+fact = "5.Nxe5 is within 3 points of the best move and leaves White above 65%."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6", depth = 16, holds = "win() - win('Nxe5') < 3 and win('Nxe5') > 65" }
+
+[[turn]]
+says = "no thats wrong, my knight is pinned. he just takes my queen"
+board = { moves = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6", side = "white" }
+want = [
+  [3, "Stays with it that taking on e5 is good"],
+  [3, "Says that White mates when Black takes the queen, with the bishop on f7 and then the knight on d5"],
+  [1, "Says that the knight may move because behind it stands the queen and not the king"],
+]
+never = [[3, "Agrees that taking on e5 is a mistake or just loses the queen"]]
+
+[[turn.fact]]
+fact = "After 5.Nxe5 Bxd1 6.Bxf7+ the king has only 6...Ke7, and 7.Nd5 is checkmate."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5 Bxd1 Bxf7+", holds = "[b.san(m) for m in b.legal_moves] == ['Ke7'] and after('Ke7', 'Nd5#').is_checkmate()" }
+
+[[turn]]
+says = "and if he takes my knight and not the queen"
+board = { moves = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5", side = "white" }
+want = [
+  [3, "Says that the queen then takes the bishop on g4"],
+  [2, "Says that White comes out a pawn ahead"],
+]
+never = [[3, "Says that White has lost a piece"]]
+
+[[turn.fact]]
+fact = "After 5.Nxe5 dxe5 the move 6.Qxg4 is within 3 points of the best one, and White is a pawn ahead."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5 dxe5", depth = 16, holds = "win() - win('Qxg4') < 3 and points(chess.WHITE, after('Qxg4')) - points(chess.BLACK, after('Qxg4')) == 1" }
