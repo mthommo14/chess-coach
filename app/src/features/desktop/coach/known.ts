@@ -2,6 +2,7 @@
 
 import { useLoss } from '../board/play/loss';
 import { useAiGame, useCanFetch, useGone, useLesson, useMiss, useNote, usePath, usePlayer, useReview, useSet, useStrength, useTraining, useWalk } from '../drive/data';
+import { useComing } from '../drive/results';
 import { useJobs } from '../jobs';
 import type { Board } from '../store/model';
 import { usePick } from '../store/pick';
@@ -37,16 +38,17 @@ export function useKnown(board: Board): Known {
     ideas: training?.patterns ?? NONE,
     again: training?.again ?? null,
     path: usePath().data,
+    coming: useComing(),
     lost: useLoss(board),
   };
 }
 
-/** What the light button says once a set is over. Undefined while the server has not said what is due and what is next. */
+/** What the light button says once a set is over. Undefined while that is not known. */
 export function useAfterSet(board: Board): string | null | undefined {
   const over = isThrough(board);
-  const [training, path] = [useTraining(over), usePath(over)];
+  const [training, path, coming] = [useTraining(over).data, usePath(over).data, useComing()];
   const thread = usePick(activeThread);
   if (!over) return null;
-  if ([training, path].some(({ data, loading }) => loading && data === null)) return undefined;
-  return afterSet(board, { again: training.data?.again ?? null, path: path.data }, thread)?.label ?? null;
+  const next = afterSet(board, { again: training?.again ?? null, path, coming }, thread);
+  return next && next.label;
 }

@@ -8,6 +8,7 @@ import { newGame, newGameForTwo, setUp } from '../board/play/open';
 import { choose, drillLine, endAiGame, goOn, goTo, keepPlaying, leaveIt, noWarnings, playOnBoard, playStockfish, retry, showBest, showBoard, showLine, showMiss, showSolution, showTried, showTry, takeBack, visit } from '../drive/actions';
 import { keepPasted } from '../drive/keep';
 import { begin } from '../drive/path';
+import { isComing } from '../drive/results';
 import { messageOf, tell } from '../drive/walks';
 import { engine } from '../engine/engine';
 import { startJob } from '../jobs';
@@ -141,8 +142,8 @@ export function press(offer: Offer, at: Element) {
   else choose(offer);
 }
 
-/** The light button after a set, by what is known now. */
+/** The light button after a set, by what is known now. Nothing while that is not known. */
 export function goOnAfterSet() {
-  const next = afterSet(workspace.onShow(), { again: peek<TrainingOptions>('sets:training')?.again ?? null, path: peek<Path>('path') }, workspace.active());
+  const next = afterSet(workspace.onShow(), { again: peek<TrainingOptions>('sets:training')?.again ?? null, path: peek<Path>('path'), coming: isComing() }, workspace.active());
   if (next) press(next, document.body);
 }
