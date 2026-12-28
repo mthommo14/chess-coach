@@ -301,8 +301,9 @@ def free_title(title: str) -> str:
 
 
 def theme_name(theme: str) -> str:
-    """A Lichess theme as words: 'rookEndgame' is 'Rook endgame', 'mateIn2' is 'Mate in 2'."""
-    text = re.sub(r"(?<=[a-z])(?=[A-Z0-9])", " ", theme).lower()
+    """A Lichess theme as words: 'rookEndgame' is 'Rook endgame', 'mateIn2' is 'Mate in 2'. Longer mates than five have
+    no theme of their own, and are in 'mateIn5'."""
+    text = re.sub(r"(?<=[a-z])(?=[A-Z0-9])", " ", theme).lower() + (" or more" if theme == "mateIn5" else "")
     return text[:1].upper() + text[1:]
 
 

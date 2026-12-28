@@ -285,6 +285,7 @@ Field rules:
 - `refutation` is the engine line that punishes `played`, starting with the opponent's reply.
   It is filled for `safe_move` and empty otherwise.
 - `themes` uses Lichess theme names, for example `fork`, `pin`, `hangingPiece`, `mateIn2`, `endgame`.
+  `mateIn5` is a mate in five moves or more: how many it takes is counted along `solution`.
 - `rating` is the Lichess puzzle rating for `library` puzzles and `null` for `mine`.
 - `opening` is a readable opening name or `null`.
 - `phase` is `opening`, `middlegame`, or `endgame`.
