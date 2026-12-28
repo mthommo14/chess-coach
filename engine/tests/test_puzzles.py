@@ -422,6 +422,16 @@ def test_library_explanation_says_what_the_line_does_without_repeating_the_app()
     assert "rated" not in text and "crushing" not in text
 
 
+def test_a_long_mate_is_counted_move_by_move():
+    """Lichess puts every mate of five moves or more under mateIn5, and this one takes six."""
+    row = LIB_ROW | {
+        "fen": "8/8/p6p/1p1p1p2/1P1P1P1k/7P/7K/8 b - - 1 46",
+        "moves": ["h6h5", "h2g2", "a6a5", "b4a5", "b5b4", "a5a6", "b4b3", "a6a7", "b3b2", "a7a8q", "b2b1q", "a8d8"],
+        "themes": ["endgame", "mate", "mateIn5", "pawnEndgame"],
+    }
+    assert catalog.library_to_api(row)["explanation"] == "After 46...h5, 47.Kg2 mates in 6."
+
+
 def test_library_explanation_names_what_is_won():
     # Black's king steps away from the rook, and White takes it for nothing.
     start = "8/8/8/8/3r4/4k3/8/3RK3 b - - 0 1"
