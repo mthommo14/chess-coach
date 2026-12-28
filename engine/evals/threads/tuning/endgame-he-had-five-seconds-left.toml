@@ -16,7 +16,10 @@ never = [[1, "Speaks as if the player had been the one with five seconds left"]]
 fact = "45.b6 is winning, and no other move gives White more than 60%."
 proof = { how = "stockfish", fen = "8/ppp5/8/PPP5/6k1/8/6K1/8 w - - 0 45", depth = 16, holds = "best() == 'b6' and win('b6') > 85 and win(top(2)[1]) < 60" }
 [[turn.fact]]
-fact = "After 45...cxb6 White plays 46.a6 and wins, and after 45...axb6 White plays 46.c6 and wins."
+fact = "After 45.b6 Black loses with 45...cxb6 and with 45...axb6."
+proof = { how = "stockfish", fen = "8/ppp5/8/PPP5/6k1/8/6K1/8 w - - 0 45", moves = "b6", depth = 16, holds = "win('cxb6') < 15 and win('axb6') < 15" }
+[[turn.fact]]
+fact = "After 45...cxb6 White plays 46.a6 and wins."
 proof = { how = "stockfish", fen = "8/ppp5/8/PPP5/6k1/8/6K1/8 w - - 0 45", moves = "b6 cxb6", depth = 16, holds = "best() == 'a6' and win('a6') > 85" }
 
 [[turn]]
@@ -49,8 +52,8 @@ never = [[3, "Says that it always works"]]
 fact = "With the black king on e6 the same 45.b6 loses."
 proof = { how = "stockfish", fen = "8/ppp5/4k3/PPP5/8/8/6K1/8 w - - 0 45", depth = 16, holds = "win('b6') < 20" }
 [[turn.fact]]
-fact = "With all pawns one row lower for White and the king on g3 the push 45.b5 does not win."
-proof = { how = "stockfish", fen = "8/ppp5/8/8/PPP5/6k1/8/6K1 w - - 0 45", depth = 16, holds = "win('b5') < 20" }
+fact = "With the same kings and all six pawns one row lower the push 45.b5 gives White less than 60%."
+proof = { how = "stockfish", fen = "8/8/ppp5/8/PPP3k1/8/6K1/8 w - - 0 45", depth = 16, holds = "win('b5') < 60" }
 [[turn.fact]]
 fact = "With Black to move 45...b6 stops it: White has less than 60% then."
 proof = { how = "stockfish", fen = "8/ppp5/8/PPP5/6k1/8/6K1/8 b - - 0 45", depth = 16, holds = "win('b6') > 40" }

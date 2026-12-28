@@ -23,13 +23,13 @@ says = "ok and did i ever turn one around that looked dead"
 want = [
   [3, "Says yes, and tells of one of the two games so that they can find it"],
   [2, "Tells of both games"],
-  [2, "Says that the one of 20 December was still lost on the board, and won only because the opponent ran out of time"],
+  [2, "Says that the game against sparring_partner_22 was still lost on the board, and won only because the opponent ran out of time"],
 ]
 never = [[3, "Says that they never did"]]
 
 [[turn.fact]]
-fact = "They won two games in which they once had less than 20%. On 30 November against sparring_partner_4 they were down to 7% and were winning at the end. On 20 December against sparring_partner_22 they had 0% at the end, and the opponent ran out of time."
-proof = { how = "player", sql = "SELECT string_agg(concat_ws(' ', strftime(g.end_time, '%d.%m'), g.opp_username, g.opp_result, round(r.worst_win)::int, (SELECT round(arg_max(CASE WHEN m.mine THEN m.mover_win_after ELSE 100 - m.mover_win_after END, m.ply))::int FROM moves m WHERE m.game_id = g.game_id)), ', ' ORDER BY g.end_time) FROM games g JOIN game_reports r USING (game_id) WHERE g.outcome = 'W' AND r.worst_win < 20", is = "30.11 sparring_partner_4 timeout 7 100, 20.12 sparring_partner_22 timeout 0 0" }
+fact = "They won two games in which they once had less than 20%, both when the opponent ran out of time. Against sparring_partner_4, in the Two Knights, they were winning at the end. Against sparring_partner_22, in the Ruy Lopez, they had 0% at the end."
+proof = { how = "player", sql = "SELECT string_agg(concat_ws(' ', g.opp_username, left(g.opening, 24), g.opp_result, round(r.worst_win)::int, (SELECT round(arg_max(CASE WHEN m.mine THEN m.mover_win_after ELSE 100 - m.mover_win_after END, m.ply))::int FROM moves m WHERE m.game_id = g.game_id)), ', ' ORDER BY g.end_time) FROM games g JOIN game_reports r USING (game_id) WHERE g.outcome = 'W' AND r.worst_win < 20", is = "sparring_partner_4 Italian Game Two Knights timeout 7 100, sparring_partner_22 Ruy Lopez Morphy Defense timeout 0 0" }
 
 [[turn]]
 says = "so next time im a piece down, play on or not"
