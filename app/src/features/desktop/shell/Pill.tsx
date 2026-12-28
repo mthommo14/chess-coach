@@ -12,7 +12,8 @@ import { flip, leaveLibrary, rubOut } from '../drive/actions';
 import { useAiGame } from '../drive/data';
 import { Icon } from '../Icon';
 import { GRADE_SYMBOL } from '../reviewModel';
-import { useBoard, useWorkspace } from '../store/workspace';
+import { usePick } from '../store/pick';
+import { useBoard } from '../store/workspace';
 import { holdToast, letToastGo, pressToast, toastAt, useToast } from '../toast';
 import { Btn, IconBtn, MenuBtn, Notation } from '../ui';
 import { back, useBack } from './boards/back';
@@ -55,7 +56,9 @@ export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
   /** Brings the text box. */
   readonly onAsk: (() => void) | null;
 }) {
-  const { library, active } = useWorkspace();
+  // Only these two, or it is drawn again for every word that the coach writes.
+  const library = usePick((space) => space.library);
+  const active = usePick((space) => space.active);
   const onPage = library !== null;
   const board = useBoard();
   const ai = useAiGame(board).data;

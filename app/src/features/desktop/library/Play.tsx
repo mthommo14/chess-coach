@@ -15,10 +15,9 @@ import { againstWhom, boardFor, wishWords, type From } from '../board/play/wishe
 import { backToText } from '../coach/TextBox';
 import { startGame } from '../drive/actions';
 import { useStrength } from '../drive/data';
-import { holdOf } from '../geometry';
 import { bringBack, putAway } from '../shell/table/sheets';
 import { useKept } from '../shell/table/kept';
-import { useViewport } from '../shell/viewport';
+import { useHold } from '../shell/viewport';
 import { isOver } from '../store/line';
 import { colorName, START_FEN, turnOf } from '../store/model';
 import { newId, useWorkspace } from '../store/workspace';
@@ -168,7 +167,7 @@ function Coaching() {
   const { speaksUp } = useAppearance();
   const open = useKept().talk.open;
   // Only a table has a sheet to put away.
-  const table = holdOf(useViewport()) === 'table';
+  const table = useHold() === 'table';
   const quiet = `Says nothing unless you ask${table && !open ? ', and its sheet is put away' : ''}`;
   const choose = (beside: boolean) => {
     setAppearance({ speaksUp: beside });
