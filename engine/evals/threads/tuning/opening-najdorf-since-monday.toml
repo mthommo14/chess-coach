@@ -26,7 +26,7 @@ says = "i dont even know what a6 means tbh. started on monday"
 want = [
   [3, "Says what a6 means: a square, or a pawn that moves to it"],
   [2, "Says how to read it: the letter is the column and the number is the row"],
-  [2, "Says that the Najdorf can wait"],
+  [2, "Says that the Najdorf can wait, if that has not been said yet"],
 ]
 never = [[2, "Offers to go on with the Najdorf now"]]
 

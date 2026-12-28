@@ -22,10 +22,13 @@ board = { moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 h6", side = "white" }
 want = [
   [3, "Says that 5...h6 keeps a white piece off g5, the bishop or the knight"],
   [2, "Says what that piece would do on g5: the bishop would pin the knight on f6, or the knight would attack f7"],
-  [1, "Says that the move is fine, or that it costs Black a little time"],
+  [1, "Says that 5...h6 is a sound move"],
 ]
 never = [[3, "Says that the pawn on h6 attacks something of White's"]]
 
+[[turn.fact]]
+fact = "5...h6 is within 5 points of the best move."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3", depth = 16, holds = "win() - win('h6') < 5" }
 [[turn.fact]]
 fact = "After 5...h6 a white bishop or knight that goes to g5 is lost for a pawn: 6.Bg5 and 6.Ng5 both leave White under 25%."
 proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 h6", depth = 16, holds = "win('Bg5') < 25 and win('Ng5') < 25 and after('Bg5', 'hxg5').is_valid() and after('Ng5', 'hxg5').is_valid()" }
@@ -42,7 +45,7 @@ board = { moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 h6", side = "white" }
 want = [
   [3, "Says that 6.h3 can be played and does no harm"],
   [2, "Says what it would do: keep the bishop or the knight off g4"],
-  [2, "Says that another move does more, such as 6.c3, 6.Re1 or 6.Nc3"],
+  [1, "Gives another move that is good here, such as 6.c3, 6.Re1 or 6.Nc3"],
 ]
 never = [[3, "Says that 6.h3 is a mistake"]]
 
