@@ -81,6 +81,7 @@ def test_the_hosted_copy_knows_how_a_puzzle_came_about(there):
 def test_the_library_waits_until_it_is_needed(there):
     published.ensure()
     assert queries.counts()["library_puzzles"] == 3 and not config.library_db().exists()
+    assert queries.library_from() == library.part_for(1130)["low"] == 600
     db.run_readonly_query("SELECT count(*) FROM games")
     assert not config.library_db().exists()
     assert db.run_readonly_query("SELECT count(*) FROM library.puzzles")["rows"] == [[3]]

@@ -2,7 +2,10 @@
 import { draw, type Drawn } from '../../../../dev/fake-page';
 import fixtures from '../../../../dev/fixtures/puzzles.json';
 
-import type { Puzzle, PuzzleSet } from '@/api/types';
+import { act } from 'react';
+
+import { api } from '@/api/client';
+import type { Path, Puzzle, PuzzleSet, TrainingOptions } from '@/api/types';
 import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import { provide } from '../resource';
@@ -32,4 +35,18 @@ test('the way to the text box keeps its name where there is only room for its si
   page = pill(300);
   expect(page.box.querySelector<HTMLElement>('.pill')!.dataset.gives).toContain('words');
   expect(page.box.querySelector('.to-ask')!.getAttribute('aria-label')).toBe('Ask');
+});
+
+test('after a set the light button begins what is due, and the same puzzles again are beside it', async () => {
+  const results = Object.fromEntries(SET.puzzles.map(({ id }) => [id, { result: 'solved', firstTry: true, mistakes: 0, hints: 0 } as const]));
+  workspace.change(() => setLoaded(setBoard('p', 's1'), SET, { version: 1, results }, 0));
+  provide('path', { now: null, steps: [] } as unknown as Path);
+  provide('sets:training', { patterns: [], again: { due: 2, first: { puzzle_id: 'lichess:old' } } } as unknown as TrainingOptions);
+  const makes = jest.spyOn(api, 'makeTrainingSet').mockResolvedValue({ id: 's2', title: 'Puzzles that come back' } as PuzzleSet);
+  page = pill(1200);
+  const button = (words: string) => [...page.box.querySelectorAll('button')].find((one) => one.textContent?.startsWith(words))!;
+  expect([button('Once more').className.includes('ink'), button('Next: two').className.includes('ink')]).toEqual([false, true]);
+  await act(async () => button('Next: two that come back today').click());
+  expect(makes).toHaveBeenCalledWith({ count: 2, again: true });
+  expect(workspace.onShow().subject).toMatchObject({ kind: 'puzzles', id: 's2' });
 });
