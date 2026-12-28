@@ -245,7 +245,8 @@ class Site:
 
     def deploy(self, *options: str, **settings: str) -> subprocess.CompletedProcess:
         script = self.tree / "scripts" / "deploy.sh"
-        return shell.run(script, *options, first=self.first, SENT=self.sent_to.as_posix(), **settings)
+        return shell.run(script, *options, first=self.first, SENT=self.sent_to.as_posix(),
+                         PYTHONPATH=str(ROOT / "engine" / "src"), **settings)  # fmt: skip
 
     def sent(self) -> list[str]:
         """What Vercel was told, a line for each time, with what a setting was given after it."""
