@@ -512,7 +512,8 @@ def planned(name: str) -> str:
 
 
 def shipped(name: str) -> str:
-    """After the pull request was merged: `loops` and the main checkout take in what `main` is now."""
+    """After the pull request was merged: `loops` takes in what `main` is now. The main checkout stays as it is: the
+    worker that reads the games of the live site runs from there, and has to be the version that is live."""
     a_round = load(name)
     if a_round["state"] != "open" or a_round["loop"] != SHIP:
         raise Stop(f"{name} is not an open round that ships.")
@@ -521,8 +522,6 @@ def shipped(name: str) -> str:
         raise Stop("What this round took from `loops` is not in `origin/main`. Merge the pull request first.")
     with places.locked("landing"):
         places.git("merge", "-m", "Take in main", "origin/main")
-        if places.git("branch", "--show-current", at=places.MAIN) == "main":
-            places.git("merge", "--ff-only", "origin/main", at=places.MAIN)
         places.write(places.STATE / "shipped.json", json.dumps({"at": a_round["at"], "commit": a_round["from"]}))
         _close(a_round, kept=True, did="", learned="", kind="shipped")
     return f"`main` has everything up to {a_round['from'][:8]}."

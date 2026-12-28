@@ -13,6 +13,6 @@ Your checkout is on a branch of its own that starts at `loops`.
 6. **The gate.** From your checkout, with `NM_HOME` set to the folder `.no-mistakes-chessbrain` in the home folder of this computer's user and `NO_MISTAKES_NO_UPDATE_CHECK=1`: `no-mistakes axi run --skip=document --intent "..."`. The intent says what the owner asked for (`.scratch_loops/REQUEST.md`) and, for each kept round, what changed and the numbers. The skill `no-mistakes` tells how to drive it. The owner has asked not to be asked: decide on every finding yourself, and send back with `--action fix` whatever a player would meet. Never update no-mistakes, never use `git push`.
 7. **The pull request.** Give it a title and a text that a person can read in a minute: what a player notices, the numbers before and after, what was dropped. No paths of this computer in it. Link it with `link_pull_request` when you have that tool.
 8. **Merge** when the gate says `checks-passed`: `gh pr merge <n> --merge`.
-9. `python -m loops.run shipped <round>` from `.scratch_loops/base`. It checks that `main` has it all, and brings `loops` and the main checkout up to date.
+9. `python -m loops.run shipped <round>` from `.scratch_loops/base`. It checks that `main` has it all, and brings `loops` up to date. Leave the main checkout as it is: the worker that reads the games of the live site runs from there.
 
 Then end your turn with three sentences for the owner: what is new for a player, the best number, and that it is not live yet.

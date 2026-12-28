@@ -308,6 +308,17 @@ def test_what_waits_for_the_owner_is_listed_and_given_to_no_round(small):
     assert "- lines 4: a new table 0" in run.status()
 
 
+def test_every_file_that_waits_for_the_owner_is_there():
+    there = places.git("ls-files", at=places.Path(__file__).parents[2]).splitlines()
+    assert [glob for glob in book.OWNERS if not any(book.fits(name, glob) for name in there)] == []
+
+
+def test_no_key_of_this_computer_is_handed_on(monkeypatch):
+    for name in ("OPENROUTER_API_KEY", "CHESSBRAIN_OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "RESEND_API_KEY"):
+        monkeypatch.setenv(name, "secret")
+    assert "secret" not in places.environment(places.BASE).values()
+
+
 def test_a_round_may_not_touch_the_files_that_wait_for_the_owner(small, monkeypatch):
     monkeypatch.setattr(book, "OWNERS", ("lines/**",))
     a_round = run.next_round(1, "lines")

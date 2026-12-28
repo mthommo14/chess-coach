@@ -129,7 +129,8 @@ def python(folder: Path) -> str:
 def environment(folder: Path, **more: str) -> dict[str, str]:
     """For a program that runs the code of this checkout: its engine is found before the installed one, nothing goes
     out to Chess.com, and no key of this computer is handed on."""
-    env = {k: v for k, v in os.environ.items() if "OPENROUTER" not in k and "SUPABASE" not in k}
+    keys = ("OPENROUTER", "SUPABASE", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "RESEND")
+    env = {k: v for k, v in os.environ.items() if not any(key in k.upper() for key in keys)}
     paths = [folder / "engine" / "src", folder / "engine", folder]
     return env | {"PYTHONPATH": os.pathsep.join(map(str, paths)), "PYTHONUTF8": "1", "CHESS_COACH_OFFLINE": "1"} | more
 

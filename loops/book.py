@@ -24,11 +24,15 @@ JUDGES = (
     "engine/evals/threads/**", "engine/evals/finding.jsonl", "engine/evals/choosing.jsonl",
     "engine/src/chess_coach/harness/7-mark.md",
 )  # fmt: skip
-# Who may come in, what is kept of a player, and where the site runs. A fault here cannot be taken back, so it waits.
+# Who may come in and how much they may use, what is sent to them, what is kept of a player, where the site runs, and
+# the worker that reads everybody's games. A fault here cannot be taken back, so it waits.
 OWNERS = (
-    "engine/src/chess_coach/migrations.py", "engine/src/chess_coach/accounts.py", "engine/src/chess_coach/signin.py",
-    "engine/src/chess_coach/supabase.py", "engine/src/chess_coach/supabase-ca.crt", "app/src/features/signin/**",
-    "hosting/**",
+    "engine/src/chess_coach/migrations.py", "engine/src/chess_coach/accounts*.py", "engine/src/chess_coach/signin.py",
+    "engine/src/chess_coach/codes.py", "engine/src/chess_coach/mail.py", "engine/src/chess_coach/ceilings.py",
+    "engine/src/chess_coach/coach/paid.py", "engine/src/chess_coach/work_queue.py",
+    "engine/src/chess_coach/worker*.py", "engine/src/chess_coach/supabase.py",
+    "engine/src/chess_coach/supabase-ca.crt", "app/src/features/signin/**", "app/PRIVACY.md", "hosting/**",
+    "scripts/**",
 )  # fmt: skip
 
 
