@@ -3,7 +3,7 @@ import { makeMover, type How, type Mover, type Node } from './mover';
 
 /** An element that writes down what is done to it. A movement stands at `progress` until it is moved on. */
 function fake() {
-  const went: { readonly from: string; readonly to: string; readonly ms: number; stopped: boolean; progress: number; currentTime: number }[] = [];
+  const went: { readonly from: string; readonly to: string; readonly edges: (string | undefined)[]; readonly ms: number; stopped: boolean; progress: number; currentTime: number }[] = [];
   const away = new Set<string>();
   const node: Node = {
     style: { width: '', height: '', transform: '' },
@@ -12,10 +12,11 @@ function fake() {
       else away.delete(name);
       return Boolean(on);
     },
-    animate: ((frames: { transform: string }[], { duration }: { duration: number }) => {
+    animate: ((frames: { transform: string; top?: string; height?: string }[], { duration }: { duration: number }) => {
       const one = {
         from: frames[0]!.transform,
         to: frames[1]!.transform,
+        edges: frames.flatMap(({ top, height }) => [top, height]),
         ms: duration,
         stopped: false,
         progress: 0,
@@ -119,7 +120,7 @@ test('where nothing has changed nothing is done, and what is asked for at once i
 test('a sheet that lies another way afterwards is there at once, and only its ground goes from the one shape to the other', () => {
   const { node, went, away: marks, style } = fake();
   const mover = makeMover(node, false);
-  const [side, under] = [{ x: 24, y: 44, w: 200, h: 780 }, { x: 24, y: 564, w: 1000, h: 260 }];
+  const [side, under] = [{ x: 24, y: 44, w: 200, h: 780, grows: true as const }, { x: 24, y: 564, w: 1000, h: 260, grows: true as const }];
   lay(mover, side);
   lay(mover, under);
   expect(style).toMatchObject({ width: '1000px', height: '260px', transform: 'translate(24px, 564px) scale(1)' });
@@ -133,6 +134,46 @@ test('a sheet that lies another way afterwards is there at once, and only its gr
   expect(went[1]!.from).toBe('translate(0px, 260px) scale(3, 0.6666666666666666)');
   mover.end();
   expect(marks.size).toBe(0);
+});
+
+test('a sheet becomes higher little by little, and its lower edge stays where it is', () => {
+  const { node, went, style } = fake();
+  const mover = makeMover(node, false);
+  const [low, high] = [{ x: 820, y: 409, w: 340, h: 471, grows: true as const }, { x: 820, y: 44, w: 340, h: 836, grows: true as const }];
+  lay(mover, low);
+  lay(mover, high);
+  expect(style).toMatchObject({ height: '836px', transform: 'translate(820px, 44px) scale(1)' });
+  // Its place in the window stays the same meanwhile, and the two numbers make up for each other in each frame.
+  expect(went[0]).toMatchObject({ from: style.transform, to: style.transform, edges: ['365px', '471px', '0px', '836px'] });
+  went[0]!.progress = 0.5;
+  expect(mover.seen()).toEqual({ x: 820, y: 226.5, w: 340, h: 653.5 });
+  // Sent back on the way it goes on from what is seen of it then.
+  lay(mover, low);
+  expect(went[1]).toMatchObject({ from: 'translate(820px, 409px) scale(1)', edges: ['-182.5px', '653.5px', '0px', '471px'] });
+});
+
+test('a sheet that leaves the table goes as it lay there, and comes back so', () => {
+  const { node, went, style } = fake();
+  const mover = makeMover(node, false);
+  const under = { x: 820, y: 409, w: 340, h: 471, grows: true as const };
+  lay(mover, under);
+  // Alone it would be as high as the window.
+  const away = { x: 1220, y: 44, w: 380, h: 836, away: true as const };
+  lay(mover, away);
+  expect(style).toMatchObject({ width: '340px', height: '471px', transform: 'translate(1220px, 409px) scale(1)' });
+  expect(went[0]).toMatchObject({ from: 'translate(820px, 409px) scale(1)', to: style.transform });
+  // It is told the same once more.
+  lay(mover, away);
+  expect(went).toHaveLength(1);
+  went[0]!.progress = 1;
+  lay(mover, under);
+  expect(went[1]).toMatchObject({ from: 'translate(1220px, 409px) scale(1)', to: 'translate(820px, 409px) scale(1)', edges: [undefined, undefined, undefined, undefined] });
+  // Over the other edge nothing of it is left in sight.
+  lay(mover, { x: -216, y: 78, w: 176, h: 706, away: true });
+  expect(style).toMatchObject({ width: '340px', transform: 'translate(-380px, 409px) scale(1)' });
+  // In a window of another size it has the size that belongs there.
+  lay(mover, { x: -240, y: 78, w: 200, h: 640, away: true }, 'now');
+  expect(style).toMatchObject({ width: '200px', height: '640px', transform: 'translate(-240px, 78px) scale(1)' });
 });
 
 test('while a hand moves its place it goes along, and what is left of an earlier way goes on', () => {

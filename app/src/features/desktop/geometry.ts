@@ -11,9 +11,12 @@ export interface Rect {
 /**
  * `away` is pushed off the table: the place is where it has gone, past the edge of the window. What `rises` lies on the foot
  * of the window, so that only its upper edge is seen to go anywhere. While a finger has it, it is `sunk` by so much under that.
+ * What `grows` is a sheet on a table: it becomes higher and lower little by little on its way. In a hand none does, because the
+ * text box has to be over a keyboard at once.
  */
 export interface Place extends Rect {
   readonly away?: true;
+  readonly grows?: true;
   readonly rises?: true;
   readonly sunk?: number;
 }
@@ -404,8 +407,8 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const lowest = by + b + edge + LABEL + 2;
   const scoreAt: Rect = low ? { x: bx, y: lowest, w: boards, h: pillAt - BETWEEN - lowest } : stacked ? { x: x[sideOfScore], y: over ? TOP : TOP + h - sh, w: tw, h: sh } : { x: x[sideOfScore], y: by, w: beside, h: b + edge };
   const listAt: Rect = { x: x0, y: TOP, w: lw, h };
-  const talkPlace = talk ? talkAt : off(talkAt, moved.talk.side, W);
-  const scorePlace = score ? scoreAt : off(scoreAt, moved.score.side, W);
+  const talkPlace: Place = talk ? { ...talkAt, grows: true } : off(talkAt, moved.talk.side, W);
+  const scorePlace: Place = score ? { ...scoreAt, grows: true } : off(scoreAt, moved.score.side, W);
 
   // The pill stands under the middle of the board that is meant, and can be as wide as it is. In a low window it is wider
   // than the board, and goes aside for the talk and the list, which reach down to it.
