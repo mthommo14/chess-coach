@@ -27,4 +27,4 @@ def proof(player):
     player.key("k", "k")
     player.waits(1)
     player.must("White needs a king." not in player.words(), "Typing the black king takes the white one off the board.")
-    player.must_read("White is to move.")
+    player.must_read("Neither side can win this.")
