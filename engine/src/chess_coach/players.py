@@ -37,7 +37,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from chess_coach import accounts, accounts_store, config, state, words
+from chess_coach import accounts, accounts_store, config, files, state, words
 from chess_coach.config import ENGINE_ROOT, Coaching, Player
 
 log = logging.getLogger("chess_coach.players")
@@ -242,7 +242,7 @@ def _write(path: Path, settings: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(settings, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    files.replace(tmp, path)
 
 
 def _keep_ratings(account: accounts.Account) -> None:
