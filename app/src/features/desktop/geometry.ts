@@ -10,11 +10,12 @@ export interface Rect {
 }
 /**
  * `away` is pushed off the table: the place is where it has gone, past the edge of the window. What `rises` lies on the foot
- * of the window, so that only its upper edge is seen to go anywhere.
+ * of the window, so that only its upper edge is seen to go anywhere. While a finger has it, it is `sunk` by so much under that.
  */
 export interface Place extends Rect {
   readonly away?: true;
   readonly rises?: true;
+  readonly sunk?: number;
 }
 
 export type SheetName = 'talk' | 'score' | 'list';

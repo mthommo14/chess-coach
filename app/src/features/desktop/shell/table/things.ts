@@ -3,7 +3,8 @@
 import { useLayoutEffect, type RefCallback } from 'react';
 import { flushSync } from 'react-dom';
 
-import { planOf, type Frame, type Lying, type Moved, type Plan, type Rect, type Thing } from '../../geometry';
+import { planOf, type Frame, type Lying, type Moved, type Place, type Plan, type Rect, type Thing } from '../../geometry';
+import { makeFoot } from './foot';
 import { makeMover, type How, type Mover } from './mover';
 import { DRAWER, FORWARD_MS, isStill } from './pace';
 
@@ -44,7 +45,7 @@ export function thing(name: Thing): RefCallback<HTMLElement> {
   if (known) return known;
   const ref: RefCallback<HTMLElement> = (node) => {
     if (!node) return undefined;
-    const mover = makeMover(node, SCALES.includes(name), name === 'pill');
+    const mover = makeMover(node, SCALES.includes(name), name === 'pill', name === 'talk' ? makeFoot(node) : null);
     movers.set(name, mover);
     const place = plan?.things[name];
     if (plan && place) mover.lay(place, 'now', plan.size);
@@ -91,8 +92,8 @@ export const table = {
   /** Lays everything as in a draft: along with a pull, and on its way when something makes room for another. */
   lay: (draft: Plan, how: 'travel' | 'along') => lay(draft, how, false),
   /** Lays only some things, somewhere between two plans, as while a finger pulls. */
-  put(places: Partial<Record<Thing, Rect>>) {
-    for (const [name, place] of Object.entries(places) as [Thing, Rect][]) movers.get(name)?.lay(place, 'now', null);
+  put(places: Partial<Record<Thing, Place>>) {
+    for (const [name, place] of Object.entries(places) as [Thing, Place][]) movers.get(name)?.lay(place, 'now', null);
   },
   /** `commit` tells React what has become of it. Where nothing has, everything goes back to where React has it. */
   release(commit: () => void) {

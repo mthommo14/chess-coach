@@ -847,6 +847,9 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 - The sheet under a phone's board follows the finger that pulls it up, and the board becomes smaller by the same measure, with the scoresheet beside it at the top.
   A finger has it by its head, or anywhere else in it where there is nothing to scroll that way: a pull up on a talk that is at its end raises it, and a pull down on one that is at its top lowers it (`coach/pulled.ts`).
   The words stay under the finger meanwhile, and go to their new place with the sheet when it is let go (`coach/following.ts`).
+  The answers to press and the text box stay at the foot of the window, and the words go under them (`shell/table/foot.ts`).
+  Only the head of the sheet pushes them out, where a low phone has no room for both.
+  Where they are higher or lower once the sheet is up or down, or a keyboard comes or goes, their upper edge goes there from where it was seen.
   It comes down by the handle, by a press on the small board, by Escape, by the browser's Back, and by itself when something is put on the board.
 - Where the page scrolls, "All boards" stands at the end of the row of boards, and a row that goes along with the board never moves the page (`showInArea.ts`).
 - While it is low, the answers to press are one row that is pushed sideways.

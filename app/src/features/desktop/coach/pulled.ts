@@ -34,10 +34,12 @@ function take(up: boolean, onUp: (up: boolean) => void, begun = 0): Pull | null 
     to: ({ y }) => {
       far = up ? y : -y;
       const share = held(from - y / way);
+      const top = talk.low.y - way * share;
       table.put({
+        // As high as it will be up there, so that its words are laid out once and not with every step. It comes first, because
+        // it is asked where its foot is, which costs nothing as long as nothing was written.
+        talk: { ...talk.high, y: top, sunk: top - talk.high.y },
         board: between(board.low, board.high, share),
-        // As high as it will be up there, so that its words are laid out once and not with every step.
-        talk: { ...talk.high, y: talk.low.y - way * share },
         ...(score ? { score: between(score.low, score.high, share) } : {}),
       });
       return true;
