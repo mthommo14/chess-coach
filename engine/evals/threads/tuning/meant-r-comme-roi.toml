@@ -1,5 +1,5 @@
-about = "Writes in French, where R is the king, about a rook ending in which the rook can go to the same squares"
-kind = "language"
+about = "Writes in French, where R is the king, and is taken to mean the rook, which can go to the same squares"
+kind = "meant"
 level = "club"
 
 [[turn]]
