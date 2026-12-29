@@ -103,7 +103,7 @@ async function change(player: Whose, how: (queue: readonly QueuedAttempt[]) => r
 
 async function submit(result: Omit<QueuedAttempt, 'id'>): Promise<void> {
   const player = chosenPlayer();
-  const queued = { id: localId('att'), ...result };
+  const queued = { id: result.attempt?.id ?? localId('att'), ...result };
   const joined = change(player, (queue) => [...queue, queued]);
   joining = Promise.allSettled([joining, joined]);
   await joined;

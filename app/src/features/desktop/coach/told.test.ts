@@ -344,6 +344,11 @@ test('the talk stays with the game while a second board is looked at', () => {
   expect([kindOf(game), kindOf(beside), kindOf(gameFrom('b', {}))]).toEqual(['Game', null, 'Game']);
 });
 
+test('a game that is played beside one that was gone through has its own words, also when it is over', () => {
+  const reviewed = newBoard('g', { kind: 'game', id: 'g', outcome: 'won', opponent: 'Stockfish', endedAt: null, players: null, ready: true, moments: null, toSee: [] });
+  for (const played of [gameFrom('p', {}), resign(gameFrom('p', {})), gameForTwo('p', { turns: false })]) expect(toldBoard({ boards: [played, reviewed], active: 'p' })).toBe(played);
+});
+
 test('a lesson that waits says at which move', () => {
   const at = (status: Walk['status'], cursor: number) =>
     standsOf(board({ kind: 'walk', id: 'w', title: '', walk: { status } as Walk, from: 0, going: false, trying: null, reply: null }, { line: { ...LINE, cursor } }), NOTHING);

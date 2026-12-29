@@ -16,7 +16,7 @@ import { useSays } from '../shell/useSays';
 import { shownFen } from '../store/line';
 import type { Board, Thread } from '../store/model';
 import { usePick } from '../store/pick';
-import { sessionOf } from '../store/subjects';
+import { isUnsolved, sessionOf } from '../store/subjects';
 import { activeThread, boardOf, isUntouched } from '../store/threads';
 import { chatHere, choicesNow } from '../store/walk';
 import { useThread, workspace } from '../store/workspace';
@@ -25,7 +25,7 @@ import { Failed, MenuBtn, Skeleton } from '../ui';
 import { Composer } from './Composer';
 import { boardLines } from './context';
 import { useKnown, useWaits } from './known';
-import { entriesOf, type Spot } from './messages';
+import { entriesOf, untilSolved, type Spot } from './messages';
 import { pointIn } from './printed';
 import { Pull } from './Pull';
 import { sheetInHand, usePulledWords } from './pulled';
@@ -65,7 +65,6 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
   const more = <More key={thread.id} thread={thread} phone={phone} onRename={() => setRenaming(thread.id)} />;
   const name = renaming === thread.id ? (
     <Rename
-      key={thread.id}
       name={title}
       label="Name of this thread"
       onDone={(name, byKey) => {
@@ -219,7 +218,9 @@ function Conversation({ thread, phone }: { readonly thread: Thread; readonly pho
   const lines = boardLines({ boards, active });
   // That a piece was lost is said once: beside a board in the bar, which has no room for it on a phone.
   const stands = standsOf(about, phone ? known : { ...known, lost: null });
-  const entries = entriesOf(chat.items, toldOf(about, known, chat.items), stands);
+  const puzzle = isUnsolved(about) ? sessionOf(about)?.puzzle : null;
+  const items = puzzle ? untilSolved(chat.items, puzzle.puzzle) : chat.items;
+  const entries = entriesOf(items, toldOf(about, known, chat.items), stands);
   const step = about.subject.kind === 'walk' ? (chat.items.findLast((item) => item.local !== undefined)?.id ?? null) : null;
   if (entries.length === 0 && waits) return <div className="scroll"><div className="talk"><Skeleton label="Looking at it" /></div></div>;
   return <Talk key={thread.id} phone={phone} chat={chat} read={words === 'here'} entries={entries} choices={choicesNow(thread)} answers={stands && (stands.tried || about.trial) ? stands.parts.join('\n') : null} step={step} lines={lines} onBoard={(spot) => isOnBoard(board, about, spot)} hands={hands} />;

@@ -333,9 +333,6 @@ kbd {
   color: var(--on-chosen);
   box-shadow: 0 1px 2px rgb(var(--cast) / 22%);
 }
-.seg button:disabled {
-  opacity: 0.45;
-}
 .seg button:focus-visible {
   outline-offset: 0;
 }
@@ -966,7 +963,7 @@ kbd {
   .select select:hover {
     background: color-mix(in oklab, var(--ink) 9%, var(--press));
   }
-  .seg button:not(:disabled, [aria-checked='true']):hover {
+  .seg button:not([aria-checked='true']):hover {
     background: var(--press);
     color: var(--ink);
   }

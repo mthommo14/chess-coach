@@ -163,7 +163,6 @@ export function Segment<T extends string | number>(props: {
   readonly value: T | null;
   readonly options: readonly { readonly value: T; readonly label: ReactNode }[];
   readonly onChange: (value: T) => void;
-  readonly disabled?: boolean;
 }) {
   const at = props.options.findIndex((option) => option.value === props.value);
   return (
@@ -171,7 +170,7 @@ export function Segment<T extends string | number>(props: {
       {props.options.map((option, index) => {
         const on = index === at;
         return (
-          <button key={String(option.value)} type="button" role="radio" aria-checked={on} tabIndex={on || (at === -1 && index === 0) ? 0 : -1} disabled={props.disabled} onClick={() => props.onChange(option.value)}>
+          <button key={String(option.value)} type="button" role="radio" aria-checked={on} tabIndex={on || (at === -1 && index === 0) ? 0 : -1} onClick={() => props.onChange(option.value)}>
             {option.label}
           </button>
         );

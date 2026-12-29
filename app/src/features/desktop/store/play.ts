@@ -97,9 +97,11 @@ export function resultOf(board: Board): 'won' | 'lost' | 'drew' | null {
 /** Whether something has happened on the board, or it began from a position of its own. */
 export const hasBegun = (board: Board): boolean => board.line.moves.length > 0 || board.line.start !== START_FEN;
 
-/** A game that is going on, against Stockfish or between two people: a board that was never touched is not one yet. */
-export const isGame = (board: Board): boolean =>
-  (isTwo(board) || (isAgainst(board) && (board.line.moves.length > 0 || playOf(board)!.label !== null))) && playEnding(board) === null;
+/** A game against Stockfish or between two people, also one that is over: a board that was never touched is not one yet. */
+export const isAnyGame = (board: Board): boolean => isTwo(board) || (isAgainst(board) && (board.line.moves.length > 0 || playOf(board)!.label !== null));
+
+/** One that is going on. */
+export const isGame = (board: Board): boolean => isAnyGame(board) && playEnding(board) === null;
 
 /** Stockfish has to answer: it is the other side's turn, and nothing else is going on over the board. */
 export function owesMove(board: Board): boolean {

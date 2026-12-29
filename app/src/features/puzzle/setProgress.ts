@@ -35,7 +35,7 @@ export interface SetProgress {
   readonly round?: number;
 }
 
-const key = (setId: string) => `chess-coach.set.${setId}.v1`;
+export const progressKey = (setId: string) => `chess-coach.set.${setId}.v1`;
 
 export const EMPTY_PROGRESS: SetProgress = { version: 1, results: {} };
 export const restartedProgress = (now: number): SetProgress => ({ version: 1, results: {}, restarted: true, round: now });
@@ -69,7 +69,7 @@ export function readProgress(value: unknown): SetProgress {
 }
 
 export async function loadProgress(setId: string): Promise<SetProgress> {
-  const progress = readProgress(await readJson<unknown>(key(setId)));
+  const progress = readProgress(await readJson<unknown>(progressKey(setId)));
   remember(setId, progress);
   return progress;
 }
@@ -77,9 +77,9 @@ export async function loadProgress(setId: string): Promise<SetProgress> {
 /** Keeps what is known on the device and adds this: the same set can be open in another tab. */
 export async function saveProgress(setId: string, progress: SetProgress): Promise<void> {
   remember(setId, progress);
-  const both = mergeProgress(readProgress(await readJson<unknown>(key(setId))), progress);
+  const both = mergeProgress(readProgress(await readJson<unknown>(progressKey(setId))), progress);
   remember(setId, both);
-  await writeJson(key(setId), both);
+  await writeJson(progressKey(setId), both);
 }
 
 /** Two records of one set. The later round stands alone; within a round every result counts, `mine` first. */

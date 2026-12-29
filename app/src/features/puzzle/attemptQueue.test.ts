@@ -47,6 +47,13 @@ describe('attempt queue', () => {
     expect(other).not.toBe(first);
   });
 
+  it('sends an attempt that two windows finish under the id it has in both', async () => {
+    postAttempt.mockResolvedValue({ ok: true });
+    await submitAttempt({ ...attempt('p1'), id: 'att_p1_5' });
+    await submitAttempt({ ...attempt('p1'), id: 'att_p1_5' });
+    expect(postAttempt.mock.calls.map(([sent]) => sent.id)).toEqual(['att_p1_5', 'att_p1_5']);
+  });
+
   it('has sent an attempt that was only just made before what hangs on it is asked', async () => {
     postAttempt.mockResolvedValue({ ok: true });
     const sent = submitAttempt(attempt('p1'));

@@ -1,11 +1,17 @@
 /** The store as the page uses it: what it keeps, what another window sees of it, and what a full browser does to it. */
+import type { Puzzle, PuzzleSet } from '@/api/types';
+import { mergeProgress, progressKey, readProgress } from '@/features/puzzle/setProgress';
+
 import type * as ToastModule from '../toast';
 import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
 import version1 from '../../../../dev/fixtures/browser-version-1.json';
+import fixtures from '../../../../dev/fixtures/puzzles.json';
 
 import { makeShow } from './layers';
-import type { Thread } from './model';
+import type { Board, Thread } from './model';
 import type * as MovesModule from './moves';
+import type * as PlayModule from './play';
+import type * as SubjectsModule from './subjects';
 import type * as ThreadsModule from './threads';
 import type * as WorkspaceModule from './workspace';
 
@@ -13,6 +19,8 @@ const load = () => ({
   ...jest.requireActual<typeof WorkspaceModule>('./workspace'),
   threads: jest.requireActual<typeof ThreadsModule>('./threads'),
   move: jest.requireActual<typeof MovesModule>('./moves').move,
+  ...jest.requireActual<typeof PlayModule>('./play'),
+  sets: jest.requireActual<typeof SubjectsModule>('./subjects'),
   toast: jest.requireActual<typeof ToastModule>('../toast').toastNow,
 });
 type Page = FakeWindow<ReturnType<typeof load>>;
@@ -308,6 +316,136 @@ test('two windows on one thread have its boards in the order that one has hung t
   for (const page of [first, second, browser.open(load)]) {
     expect(active(page).boards.map((board) => [board.name, board.line.moves.map((one) => one.san)])).toEqual([['Another', ['e4']], [null, ['e4', 'e5']]]);
   }
+});
+
+describe('a set of puzzles that is open in two windows', () => {
+  const [FORK, QUEEN, ROOK] = ['mine:143211223344:21:missed_chance', 'mine:151177889900:7:refute_mine', 'lichess:01K7p'].map((id) => (fixtures as unknown as Puzzle[]).find((one) => one.id === id)!) as [Puzzle, Puzzle, Puzzle];
+  const setOf = (puzzles: readonly Puzzle[], endless = false) => ({ id: 's1', title: 'Forks', count: puzzles.length, attempted: 0, endless, puzzles }) as unknown as PuzzleSet;
+  const KEY = progressKey('s1');
+
+  const session = (page: Page) => page.run(({ workspace, sets }) => sets.sessionOf(workspace.onShow()));
+  /** The number of the puzzle, how far it is, the moves on the board, and how many results there are. */
+  const stand = (page: Page) => {
+    const { index, puzzle, progress } = session(page)!;
+    return [index, puzzle?.phase ?? null, sans(active(page)).join(' '), Object.keys(progress.results).length];
+  };
+  /** The results as the browser has them. The page keeps them at once. */
+  const known = () => readProgress(JSON.parse(browser.kept.get(KEY) ?? 'null'));
+  const keeps = (page: Page) => void (session(page) && browser.kept.set(KEY, JSON.stringify(mergeProgress(known(), session(page)!.progress))));
+  type Rule = (sets: typeof SubjectsModule, board: Board) => Board;
+  function acts(page: Page, how: Rule) {
+    page.run(({ workspace, sets }) => workspace.change((board) => how(sets, board)));
+    keeps(page);
+  }
+  /** The page loads a set that is not there. */
+  const works = (page: Page, set: PuzzleSet) => acts(page, (sets, board) => (sets.setOf(board)?.session === null ? sets.setLoaded(board, set, known(), Date.now()) : board));
+  /** The player's move. */
+  const tries = (page: Page, uci: string) => page.run(({ move }) => acts(page, (_, board) => move(board, uci, Date.now())));
+  const next: Rule = (sets, board) => sets.actOnPuzzle(board, { type: 'auto_move_played', now: Date.now() });
+  const ready: Rule = (sets, board) => sets.actOnPuzzle(board, { type: 'lead_in_played', now: Date.now() });
+  const goes = (index: number): Rule => (sets, board) => sets.openPuzzle(board, index, Date.now());
+
+  /** Both show the first puzzle, which waits for a move. */
+  function two(set: PuzzleSet): readonly [Page, Page] {
+    const first = browser.open(load);
+    acts(first, (sets, { id }) => sets.setBoard(id, 's1'));
+    works(first, set);
+    acts(first, ready);
+    settle();
+    const second = browser.open(load);
+    works(second, set);
+    return [first, second];
+  }
+  /** What is saved from now on, once both have done what they do by themselves. */
+  function saves([first, second]: readonly [Page, Page], set: PuzzleSet): number {
+    const texts = Array.from({ length: 5 }, () => {
+      settle();
+      for (const page of [first, second]) {
+        works(page, set);
+        if (session(page)?.puzzle?.phase === 'intro') acts(page, ready);
+      }
+      return keys('chess-coach.thread').map((key) => browser.kept.get(key)).join();
+    });
+    return new Set(texts.slice(1)).size - 1;
+  }
+
+  test('a puzzle that nobody touches stands still in both', () => {
+    const set = setOf([FORK, QUEEN]);
+    const pages = two(set);
+    const before = session(pages[0]);
+    expect(saves(pages, set)).toBe(0);
+    expect(session(pages[0])).toBe(before);
+    expect(pages.map(stand)).toEqual([[0, 'solving', 'Qc8', 0], [0, 'solving', 'Qc8', 0]]);
+  });
+
+  test('what is done in one is there in the other as it stands, and the results of both count', () => {
+    const set = setOf([FORK, QUEEN, ROOK]);
+    const pages = two(set);
+    const [first, second] = pages;
+    const both = (...as: unknown[]) => {
+      expect(saves(pages, set)).toBe(0);
+      expect(pages.map(stand)).toEqual([as, as]);
+    };
+    tries(first, 'd5e7');
+    acts(first, next);
+    both(0, 'solving', 'Qc8 Ne7+ Kh8', 0);
+    tries(second, 'e7c8');
+    both(0, 'solved', 'Qc8 Ne7+ Kh8 Nxc8', 1);
+    acts(first, goes(1));
+    both(1, 'solving', 'Nxe5', 1);
+    tries(first, 'd8g5');
+    both(1, 'solved', 'Nxe5 Qg5', 2);
+    acts(second, goes(2));
+    acts(second, ready);
+    acts(second, (sets, board) => sets.actOnPuzzle(board, { type: 'clue' }));
+    both(2, 'solving', 'Rb8', 2);
+    expect(session(first)!.puzzle).toMatchObject({ hints: 1 });
+    // From the beginning again, where the results of the round before count no more.
+    acts(first, (sets, board) => sets.playSetAgain(board, Date.now()));
+    both(0, 'solving', 'Qc8', 0);
+  });
+
+  test('an answer that plays to its end in both is one result, and is sent under one name', () => {
+    const set = setOf([QUEEN, ROOK]);
+    const pages = two(set);
+    acts(pages[0], (sets, board) => sets.actOnPuzzle(board, { type: 'reveal', now: Date.now() }));
+    settle();
+    for (const page of pages) acts(page, next);
+    const [one, other] = pages.map((page) => session(page)!.pendingAttempt);
+    expect(one).toMatchObject({ result: 'failed', id: expect.any(String) });
+    expect(other!.id).toBe(one!.id);
+  });
+
+  test('a practice without an end goes on in both to a puzzle that only one has got', () => {
+    const [one, more] = [setOf([QUEEN], true), setOf([QUEEN, ROOK], true)];
+    const pages = two(one);
+    const [first, second] = pages;
+    tries(first, 'd8g5');
+    acts(first, (sets, board) => sets.openPuzzle(sets.morePuzzles(board, [ROOK], 1, Date.now()), 1, Date.now()));
+    settle();
+    // The set that the second has read ends before that puzzle, so it waits for it as for any next one.
+    works(second, one);
+    expect(second.run(({ workspace, sets }) => sets.wantsMore(workspace.onShow()))).toEqual({ set: 's1', have: 1 });
+    acts(second, (sets, board) => sets.morePuzzles(board, [ROOK], 1, Date.now()));
+    expect(saves(pages, more)).toBe(0);
+    expect(pages.map(stand)).toEqual([[1, 'solving', 'Rb8', 1], [1, 'solving', 'Rb8', 1]]);
+  });
+
+  test('a game that goes on from a puzzle stands still in both too, over the set as it is', () => {
+    const set = setOf([QUEEN, ROOK]);
+    const pages = two(set);
+    const [first, second] = pages;
+    tries(first, 'd8g5');
+    acts(first, (sets, board) => sets.playOn(board, 'g-1'));
+    expect(saves(pages, set)).toBe(0);
+    // Stockfish answers in one of them.
+    second.run(({ workspace, engineMove, playFen }) => workspace.change((board) => engineMove(board, playFen(board), 'd2d3', 3)));
+    expect(saves(pages, set)).toBe(0);
+    for (const page of pages) expect(stand(page)).toEqual([0, 'solved', 'd3', 1]);
+    acts(second, goes(1));
+    expect(saves(pages, set)).toBe(0);
+    for (const page of pages) expect(stand(page)).toEqual([1, 'solving', 'Rb8', 1]);
+  });
 });
 
 describe('a browser that is full', () => {
