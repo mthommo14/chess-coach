@@ -2,7 +2,7 @@
 import type { AiGame, BoardEvent, Color, GameReview, GameSummary, Lesson, LessonLine, Move, Note, NoteBoard, Puzzle, PuzzleSet } from '@/api/types';
 import { createPuzzleState, expectedMove, isFinished, isOnTrial, type PuzzleAction, type PuzzleState, type Tried } from '@/features/puzzle/puzzleMachine';
 import { actOnSession, noteElsewhere, samePlace, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
-import { furthestIndex, restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
+import { furthestIndex, mergeProgress, restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
 
 import { drillMove, drillReply, drillShow, startDrill, type Drill } from '../drill';
 import { momentsOf } from '../reviewModel';
@@ -125,6 +125,11 @@ export function setLoaded(board: Board, set: PuzzleSet, progress: SetProgress, n
     // One that is over shows how its last puzzle ended.
     return withPuzzle(begun.puzzle ? board : withPuzzle(board, sessionAt(begun, set.puzzles.length - 1, now)), begun);
   }
+  // A practice without an end can have gone on elsewhere to a puzzle that is not here yet, and waits for it as for any next one.
+  if (set.endless && resume.puzzle && !set.puzzles[resume.index]) {
+    const waits = { set, index: resume.index, progress, puzzle: null, replay: null, pendingAttempt: null };
+    return { ...withPuzzle(board, waits), subject: { ...withSession(waits), resume } };
+  }
   const at = (known: SetProgress) => sessionAt({ set, progress: known, pendingAttempt: resume.pending }, Math.min(resume.index, set.puzzles.length), now);
   const here = at(progress).puzzle;
   const kept = here && resume.puzzle?.startFen === here.startFen ? { ...resume.puzzle, puzzle: here.puzzle } : null;
@@ -139,6 +144,53 @@ export function setLoaded(board: Board, set: PuzzleSet, progress: SetProgress, n
   const again = withPuzzle(board, over ? { ...session, puzzle: kept } : half ? { ...session, puzzle: { ...kept, openedAt: now, startedAt: now } } : session);
   // What lies over it, and the way the board is turned, stay too.
   return { ...again, orientation: board.orientation, trial: board.trial, show: board.show };
+}
+
+type Resume = NonNullable<PuzzlesSubject['resume']>;
+
+/** Where the player is in a set, as it is written down: its puzzles are fetched again. */
+export function resumeOf({ session, resume }: PuzzlesSubject): Resume | null {
+  if (!session || resume) return resume;
+  const { index, puzzle, pendingAttempt: pending } = session;
+  if (!puzzle) return { index, puzzle, pending };
+  const { puzzle: _, ...rest } = puzzle;
+  return { index, puzzle: rest, pending };
+}
+
+/**
+ * The same as one text, by what the player has done. What comes by itself is not in it: the times, what Stockfish makes of
+ * a move, and the move that leads to a puzzle that nobody has begun.
+ */
+function placeOf({ index, puzzle }: Resume): string {
+  if (!puzzle) return `${index}`;
+  const { phase, ply, played, mistakes, hints, revealed, good } = puzzle;
+  const begun = phase !== 'intro' && (phase !== 'solving' || ply > 0);
+  return JSON.stringify([index, mistakes, hints, revealed, good, ...(begun ? [phase, played.map(({ uci }) => uci)] : [])]);
+}
+
+/**
+ * `theirs` is a board as another window has written it down, and `mine` the same one here, with its set. The set is not
+ * loaded again for it: that would begin the puzzle again, which the other window would take over in turn. `played` gives
+ * the results of a set as this browser has them now, with those of the other window.
+ */
+export function elsewhere(theirs: Board, mine: Board | undefined, played: (set: string) => SetProgress): Board {
+  const [here, there] = [mine ? setOf(mine) : null, setOf(theirs)];
+  if (!mine || !here?.session || there?.id !== here.id) return theirs;
+  const { resume, id } = there;
+  const { set, progress } = here.session;
+  let next = here;
+  if (resume && placeOf(resume) !== placeOf(resumeOf(here)!)) {
+    const [one, known] = [set.puzzles[resume.index], mergeProgress(progress, played(id))];
+    // It is one that only the other window has, or has yet to get.
+    if (Boolean(one) !== Boolean(resume.puzzle)) return theirs;
+    const puzzle = one && resume.puzzle ? { ...resume.puzzle, puzzle: one } : null;
+    next = withSession({ set, index: resume.index, progress: puzzle ? noteElsewhere(known, puzzle, id) : known, puzzle, replay: null, pendingAttempt: resume.pending });
+  }
+  if (theirs.subject.kind === 'play') return withSet(theirs, next);
+  // Each window looks back through the moves by itself.
+  if (next === mine.subject) return { ...theirs, subject: next, line: mine.line };
+  const { orientation, trial, show } = theirs;
+  return { ...withPuzzle(theirs, next.session!), orientation, trial, show };
 }
 
 /** Another puzzle of the set: any up to the one after the last that was finished, or any at all once one was picked. */
@@ -176,6 +228,8 @@ export function morePuzzles(board: Board, more: readonly Puzzle[], have: number,
   const session = sessionOf(board);
   if (!session || session.set.puzzles.length !== have || more.length === 0) return board;
   const grown = { ...session, set: { ...session.set, puzzles: [...session.set.puzzles, ...more], count: have + more.length } };
+  const subject = setOf(board)!;
+  if (subject.resume) return setLoaded(withSet(board, { ...subject, session: null }), grown.set, grown.progress, now);
   return session.puzzle ? withSet(board, withSession(grown)) : withPuzzle(board, sessionAt(grown, session.index, now));
 }
 
@@ -273,8 +327,8 @@ export const canPlayOn = (puzzle: PuzzleState): boolean => (puzzle.phase === 'so
 /** The puzzle on the board is still to be solved, so its best line stays hidden. One that is loading may well be. */
 export function isUnsolved(board: Board): boolean {
   if (board.subject.kind !== 'puzzles') return false;
-  const { session } = board.subject;
-  if (!session) return true;
+  const { session, resume } = board.subject;
+  if (!session || resume) return true;
   return session.puzzle !== null && !isFinished(session.puzzle) && !session.puzzle.revealed;
 }
 

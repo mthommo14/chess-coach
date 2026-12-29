@@ -76,6 +76,7 @@ describe('puzzle state machine', () => {
     state = puzzleReducer(state, { type: 'move', uci: 'e7c8', now: 5000 });
     expect(state.phase).toBe('solved');
     expect(attemptPayload(state, 'set_1')).toEqual({
+      id: expect.stringContaining(FORK.id),
       set_id: 'set_1',
       puzzle_id: FORK.id,
       result: 'solved',
@@ -169,6 +170,7 @@ describe('puzzle state machine', () => {
     const skipped = puzzleReducer(opened(BLACK_ONE_MOVER, 1000), { type: 'skip', now: 4000 });
     expect(skipped.phase).toBe('skipped');
     expect(attemptPayload(skipped, 'set_1')).toEqual({
+      id: expect.stringContaining(BLACK_ONE_MOVER.id),
       set_id: 'set_1',
       puzzle_id: BLACK_ONE_MOVER.id,
       result: 'skipped',

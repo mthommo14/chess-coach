@@ -6,6 +6,7 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 
 import { becomePlayer, keyFor } from '@/api/player';
+import { progressKey, readProgress } from '@/features/puzzle/setProgress';
 import { localId } from '@/lib/ids';
 
 import { showToast } from '../toast';
@@ -237,7 +238,7 @@ function onStorage({ key, newValue }: StorageEvent) {
   const mine = threadOf(space, key.slice(threadKey('').length));
   const written = mine && readThread(load(key));
   if (!mine || !written) return;
-  const theirs = adopt(mine, written);
+  const theirs = adopt(mine, written, (set) => readProgress(load(keyFor(progressKey(set)))));
   // What changed here since the last save stays, and is saved next with what the other window changed.
   const base = saved.get(mine.id)?.thread ?? mine;
   const next = base === mine ? theirs : withOwn(base, mine, theirs);

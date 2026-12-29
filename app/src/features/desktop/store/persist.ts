@@ -4,7 +4,7 @@
 // starts fresh.
 import type { Move, Walk } from '@/api/types';
 import { INITIAL_CHAT_STATE, type TurnError } from '@/features/chat/chatReducer';
-import type { PuzzleState } from '@/features/puzzle/puzzleMachine';
+import type { SetProgress } from '@/features/puzzle/setProgress';
 import { count, fields, flag, known, list, oneOf, text } from '@/lib/check';
 
 import { isThreadColor, nextColor } from '../threads';
@@ -13,6 +13,7 @@ import { newBoard, PLAY, type Acted, type Board, type Carried, type Choice, type
 import { isLeft, joined, partsOf, whoseOf, type Thing } from './parts';
 import { ownLine } from './soFar';
 import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readMarks, readMoves, readResume, readShow, readTrial } from './stored';
+import { elsewhere, resumeOf } from './subjects';
 import { makeThread, newWorkspace } from './threads';
 import { untried } from './walk';
 import { askedOf, keptItems, pendingOf, withItems } from './words';
@@ -47,10 +48,7 @@ export const indexOf = ({ threads, active, library, at, draft, visits }: Workspa
 
 function keptSubject(subject: Subject): Subject {
   if (subject.kind === 'play' && subject.after) return { ...subject, after: keptSubject(subject.after) as PuzzlesSubject };
-  if (subject.kind !== 'puzzles' || !subject.session) return subject;
-  const { index, puzzle, pendingAttempt } = subject.session;
-  const { puzzle: _, ...rest } = puzzle ?? ({} as PuzzleState);
-  return { ...subject, session: null, resume: { index, puzzle: puzzle ? rest : null, pending: pendingAttempt } };
+  return subject.kind === 'puzzles' ? { ...subject, session: null, resume: resumeOf(subject) } : subject;
 }
 
 /** A thread as it is written down. `turns` is how many questions the server has of it, as far as this window knows. */
@@ -305,10 +303,12 @@ export function restore(index: Index | null, found: readonly Thread[], fresh: { 
 /**
  * What another window saved of a thread that is open here too. An answer that is being written here is only whole here,
  * so the conversation stays. When theirs has gone on, its words are read from the server again. Only one window plays a
- * lesson. That the draft goes out when the answer ends is this window's own, and never comes from another.
+ * lesson. That the draft goes out when the answer ends is this window's own, and never comes from another. `played` gives
+ * the results of a set as this browser has them now.
  */
-export function adopt(mine: Thread, { thread, turns }: { readonly thread: Thread; readonly turns: number | null }): Thread {
-  const theirs = { ...thread, boards: thread.boards.map(hold), later: mine.later };
+export function adopt(mine: Thread, { thread, turns }: { readonly thread: Thread; readonly turns: number | null }, played: (set: string) => SetProgress): Thread {
+  const boards = thread.boards.map((board) => elsewhere(hold(board), mine.boards.find(({ id }) => id === board.id), played));
+  const theirs = { ...thread, boards, later: mine.later };
   // Two that ask at once are one conversation, also for the window that has not heard its id yet.
   const sessionId = mine.chat.sessionId ?? theirs.chat.sessionId;
   if (mine.chat.turn.status !== 'idle') return { ...theirs, chat: mine.chat.sessionId === sessionId ? mine.chat : { ...mine.chat, sessionId }, words: mine.words, cut: theirs.cut && mine.cut, choices: mine.choices };

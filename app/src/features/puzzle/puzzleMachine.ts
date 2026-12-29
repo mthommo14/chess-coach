@@ -343,6 +343,8 @@ export function attemptPayload(state: PuzzleState, setId: string | null): Attemp
   if (!result) return null;
   const started = state.startedAt ?? state.openedAt;
   return {
+    // Two windows can play the end of the same try, such as the answer that is shown, and it counts once.
+    id: `att_${state.puzzle.id}_${started}`,
     set_id: setId,
     puzzle_id: state.puzzle.id,
     result,
