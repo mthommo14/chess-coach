@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from chess_coach import comeback, level, queries, state, training
+from chess_coach import comeback, config, level, queries, state, training
 from chess_coach.coach import tools
 
 MISSED = "mine:1:7:missed_chance"
@@ -182,19 +182,21 @@ def _tries(*tries: tuple[float, str, bool]) -> list[dict]:
     ("tries", "wait"),
     [
         ([(-1, "solved", True)], None),  # never went wrong
-        ([(-1, "failed", False)], 1),
-        ([(-1, "solved", False)], 1),  # solved in the end is not solved at once
-        ([(-3, "failed", False)], -1),
-        ([(-3, "failed", False), (-3, "solved", True)], -1),  # again at once proves little
-        ([(-3, "failed", False), (0, "skipped", False)], -1),
+        ([(0, "failed", False)], 1),
+        ([(0, "solved", False)], 1),  # solved in the end is not solved at once
+        ([(-1, "failed", False)], 0),
+        ([(-3, "failed", False)], -2),
+        ([(-3, "failed", False), (-3, "solved", True)], -2),  # again at once proves little
+        ([(-3, "failed", False), (0, "skipped", False)], -2),
         ([(-1, "good", False)], None),  # a good move that is not the answer is not wrong
-        ([(-3, "failed", False), (0, "good", False)], 2),  # the same wait again
-        ([(-13, "failed", False), (-10, "solved", True), (0, "good", False)], 7),
-        ([(-1, "failed", False), (0, "good", False)], 1),
-        ([(-3, "failed", False), (0, "solved", True)], 7),
-        ([(-13, "failed", False), (-10, "solved", True), (0, "solved", True)], 21),
-        ([(-13, "failed", False), (-10, "solved", True), (0, "failed", False)], 2),  # starts over
-        ([(-50, "failed", False), (-45, "solved", True), (-30, "solved", True), (0, "solved", True)], None),
+        ([(-3, "failed", False), (0, "good", False)], 1),  # the same wait again
+        ([(-13, "failed", False), (-10, "solved", True), (0, "good", False)], 3),
+        ([(0, "failed", False), (0, "good", False)], 1),
+        ([(-1, "failed", False), (0, "solved", True)], 3),
+        ([(-13, "failed", False), (-10, "solved", True), (0, "solved", True)], 7),
+        ([(-13, "failed", False), (-10, "solved", True), (0, "failed", False)], 1),  # starts over
+        ([(-50, "failed", False), (-45, "solved", True), (-30, "solved", True), (0, "solved", True)], 21),
+        ([(-60, "failed", False), *((day, "solved", True) for day in (-55, -50, -30, 0))], None),
     ],
 )
 def test_a_puzzle_that_went_wrong_comes_back_after_longer_and_longer(tries, wait):
@@ -202,9 +204,30 @@ def test_a_puzzle_that_went_wrong_comes_back_after_longer_and_longer(tries, wait
     if wait is None:
         assert back == {}
         return
-    assert abs((back["p"] - datetime.now(UTC)) - timedelta(days=wait)) < timedelta(minutes=1)
-    assert comeback.due(back) == (["p"] if wait < 0 else [])
-    assert comeback.next_after(back) == (None if wait < 0 else back["p"])
+    today = (datetime.now(config.time_zone()) - timedelta(hours=4)).date()
+    assert back["p"] == datetime.combine(today + timedelta(days=wait), comeback.MORNING, config.time_zone())
+    assert comeback.due(back) == (["p"] if wait <= 0 else [])
+    assert comeback.next_after(back) == (None if wait <= 0 else back["p"])
+
+
+@pytest.mark.parametrize(
+    ("wrong", "due"),
+    [
+        ("2026-12-21T13:00:00Z", "2026-12-21T20:00:00Z"),  # nine in the evening in Perth: from four the next morning on
+        ("2026-12-21T15:59:00Z", "2026-12-21T20:00:00Z"),  # a minute before midnight, and not a minute later
+        ("2026-12-21T16:30:00Z", "2026-12-21T20:00:00Z"),  # still the same evening
+        ("2026-12-21T23:00:00Z", "2026-12-22T20:00:00Z"),  # and seven in the morning is the next day
+    ],
+)
+def test_it_comes_back_in_the_morning_whatever_the_hour_it_went_wrong(wrong, due):
+    one = {"puzzle_id": "p", "created_at": wrong, "result": "failed", "first_try": False}
+    assert comeback.schedule([one])["p"] == datetime.fromisoformat(due)
+
+
+def test_what_went_wrong_on_one_day_comes_back_in_the_order_it_was_tried():
+    rows = [one | {"puzzle_id": puzzle} for puzzle in "cabc" for one in _tries((-1, "failed", False))]
+    older = _tries((-3, "failed", False))
+    assert comeback.due(comeback.schedule(rows + older)) == ["p", "a", "b", "c"]
 
 
 def _went_wrong(monkeypatch, **days: float) -> None:
@@ -220,7 +243,7 @@ def test_a_set_brings_back_what_is_due_and_says_so(ready, monkeypatch):
     out = training.build(5, themes=["mateIn1"], source="library", harder=-1)
     assert [p["id"] for p in state.get_set_items(out["id"])].count("lichess:tst01") == 1
     assert out["rationale"].endswith("1 of them went wrong before and comes back.")
-    _went_wrong(monkeypatch, lichess_tst01=1)
+    _went_wrong(monkeypatch, lichess_tst01=0)
     assert "lichess:tst01" not in {p["id"] for p in pick(5, themes=["mateIn1"], harder=-1)}
 
 
@@ -243,17 +266,17 @@ def test_only_what_fits_comes_back(ready, monkeypatch):
 
 
 def test_an_own_puzzle_waits_too_unless_there_is_nothing_else(ready, monkeypatch):
-    rows = [{"puzzle_id": MISSED, "set_id": None, "created_at": _at(-1), "result": "failed", "first_try": 0}]
+    rows = [{"puzzle_id": MISSED, "set_id": None, "created_at": _at(0), "result": "failed", "first_try": 0}]
     monkeypatch.setattr(state, "attempts", lambda: rows)
     assert [p["id"] for p in pick(1, themes=["mateIn1"], source="mine")] == [MISSED]  # better than nothing
     assert MISSED not in {p["id"] for p in pick(3, themes=["mateIn1"], harder=-1)}
 
 
 def test_the_options_say_what_is_due_and_what_is_next(ready, monkeypatch):
-    assert training.coming_back() == {"due": 0, "first": None, "next_at": None, "after_days": 2}
-    _went_wrong(monkeypatch, lichess_tst01=3, lichess_tst02=1)
+    assert training.coming_back() == {"due": 0, "first": None, "next_at": None, "after_days": 1}
+    _went_wrong(monkeypatch, lichess_tst01=3, lichess_tst02=0)
     out = training.coming_back()
-    assert out["due"] == 1 and out["next_at"][:10] == _at(1)[:10]
+    assert out["due"] == 1 and _at(0) < out["next_at"] <= _at(1)
 
 
 # ---------- the order ----------

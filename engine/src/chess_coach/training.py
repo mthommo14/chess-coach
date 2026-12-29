@@ -427,7 +427,7 @@ def coming_back() -> dict:
     back = comeback.schedule(state.attempts())
     due = _puzzles(comeback.due(back))
     return {"due": len(due), "first": start_of(due[0]) if due else None,
-            "next_at": queries.iso(comeback.next_after(back)), "after_days": comeback.WAITS[0].days}  # fmt: skip
+            "next_at": queries.iso(comeback.next_after(back)), "after_days": comeback.WAITS[0]}  # fmt: skip
 
 
 def own_brilliant(attempts: list[dict]) -> dict:

@@ -53,7 +53,7 @@ describe('without a set the page begins with today', () => {
     expect(leadOf(today({ set_id: 's' }), { due: 0 })).toEqual({ lead: 'Today’s brilliant move is still open.', about: 'It is from a real game. Rated 1650.' });
     expect(leadOf(today({ set_id: 's', result: 'solved' }), { due: 0 }).lead).toBe('You found today’s brilliant move.');
     expect(leadOf(today({ set_id: 's', result: 'good' }), { due: 0 }).lead).toBe('You found a good move, and not yet the brilliant one.');
-    expect(leadOf(today({ set_id: 's', result: 'failed' }), { due: 0 }).lead).toBe('Today’s brilliant move got away.');
+    expect(leadOf(today({ set_id: 's', result: 'failed' }), { due: 0 })).toEqual({ lead: 'Today’s brilliant move got away.', about: 'It comes back until you know it. There are others now.' });
   });
   test('without one it is what comes back, or a question', () => {
     expect(leadOf({ today: null }, { due: 1 }).lead).toBe('A puzzle is waiting to come back.');

@@ -6,7 +6,7 @@ import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 import { startDrill } from '../drill';
 import { tryMove } from '../store/layers';
 import { lineFrom } from '../store/line';
-import { freeBoard, newBoard, PLAY, START_FEN, type Board, type GameSubject, type Subject, type WalkSubject } from '../store/model';
+import { freeBoard, newBoard, PLAY, START_FEN, type Board, type GameSubject, type PuzzlesSubject, type Subject, type WalkSubject } from '../store/model';
 import { gameFrom, positionBoard, resign } from '../store/play';
 import { actOnPuzzle, answerWhole, playOn } from '../store/subjects';
 import { afterSet, offersOf, questionsAbout, startOffers, withWhy } from './offers';
@@ -219,13 +219,21 @@ describe('what a step of the path began leads on along the path', () => {
     const due = (count: number, puzzle_id = 'old') => ({ ...path(null, 'rook'), again: { due: count, first: { puzzle_id } } as TrainingOptions['again'] });
     const next = (known: Known, ...others: readonly Board[]) => afterSet(done, known, inThread(done, [], ...others));
     const [done, left] = [set('fork'), { ...gameFrom('mine', { level: 3 }), line: LINE }];
+    /** With the one that is due in this set, and how that went. */
+    const once = (result: string, at: number) => {
+      const subject = done.subject as PuzzlesSubject;
+      const session = { ...subject.session!, progress: { version: 1, results: { here: { result, at } } } } as unknown as PuzzlesSubject['session'];
+      return afterSet({ ...done, subject: { ...subject, session } }, due(1, 'here'), inThread(done));
+    };
     const made = newBoard('two', { ...done.subject, id: 'two', session: null } as unknown as Subject);
     expect(next(path(null, 'rook'), left)).toMatchObject({ label: 'Back to your game', act: { kind: 'board', id: 'mine' } });
     expect(next(due(1), left)).toMatchObject({ label: 'Next: one that comes back today', act: { what: { start: { count: 1, again: true } } } });
     expect(next(due(3), left, made)).toMatchObject({ label: 'Start them', act: { kind: 'board', id: 'two' } });
-    // One sitting of them, and none that was skipped in this set.
+    // One sitting of them, and none that was skipped or solved in this set a moment ago.
     expect(next(due(40))).toMatchObject({ act: { what: { start: { count: 10 } } } });
-    expect(next(due(1, 'here'))!.label).toBe('Next step: The rook');
+    for (const result of ['skipped', 'solved']) expect(once(result, Date.now())!.label).toBe('Next step: The rook');
+    // What got away in it yesterday is due today, and the page is still open there.
+    expect(once('failed', Date.now() - 86_400_000)!.label).toBe('Next: one that comes back today');
     expect(next(path(null, 'nothing'))).toBeNull();
   });
 
