@@ -22,33 +22,43 @@ If you want it from anywhere, you can also put a copy online, for you alone or f
 | `app/` | The Expo app: the web workspace and the phone app. See [app/README.md](app/README.md) and [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
 | `scripts/` | `start.sh` and `stop.sh` for a browser on Linux, macOS or Git Bash, `start.ps1` and `stop.ps1` for Windows and the phone. |
 | `hosting/` | What the private copy on Vercel needs besides the code. `scripts/deploy.sh` puts it there. |
+| `docs/how-it-works.md` | From a finished game to the coach's answer, step by step. Read this first. |
+| `docs/development.md` | How to change something: get it running, check it, bring it into `main`. |
+| `docs/operations.md`, `docs/worker.md` | Running the hosted copy, and the computer that reads everybody's games for it. |
 | `docs/api.md` | The contract between the backend and the app. |
 | `docs/shared.json` | The names and numbers that both sides must have alike: pages, the coach's tools, the steps of Stockfish. A test on each side holds its own against it. |
+| `loops/` | How agents improve ChessBrain by themselves, one measured change at a time. The app does not need it. See [loops/README.md](loops/README.md). |
+| `ai-games/` | Games that two Claude models played against each other. |
 | `third_party/` | The Lichess puzzle tagger, vendored unchanged. See [third_party/README.md](third_party/README.md). |
 | `logs/` | Made by the start scripts. One log per service, the process ids and the QR code. Not committed. |
 | `.local/` | Your player settings, and the access token `start.ps1` makes on its first run. Not committed. |
 
 ## First-time setup
 
-This needs Node.js 24, Python 3.13 and uv.
+This needs [Node.js 24](https://nodejs.org) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which brings Python 3.13 by itself.
 The commands are the same in PowerShell and in a Linux or macOS shell.
+If PowerShell says that running scripts is disabled, write `npm.cmd` for `npm`.
 
 ```powershell
-cd engine
+git clone https://github.com/mthommo14/chess-coach
+cd chess-coach/engine
 uv sync
 npm ci
 cd ../app
 npm ci
 ```
 
-Then import the puzzle library, a 300 MB download that takes a few minutes:
+Then import the puzzle library, a 300 MB download that takes about 1 GB on the disk.
+Allow 15 to 20 minutes for it, once:
 
 ```
 cd ../engine
 uv run chess-coach library
 ```
 
-The coach signs in with the Claude Code login on this computer, so Claude Code must be signed in.
+The coach signs in with the Claude Code login on this computer: install Claude Code and run `claude auth login`.
+Without a Claude plan it can run on [OpenRouter](engine/README.md#the-coach-on-openrouter), which costs money for every message.
+Everything but the coach's own answers works without either.
 
 Now [start it](#use-it-in-a-browser) and open the page.
 On the first visit it asks how well you play, or for your account on Chess.com or Lichess.
@@ -88,6 +98,7 @@ Games of every speed can be reviewed and give puzzles, but the rating and the pr
 
 Open http://localhost:8000.
 The script builds the web app when it has changed, starts the backend, and says when it is ready.
+While it runs already it only says so: stop it first to see a change.
 `./scripts/stop.sh` stops it.
 Both work in Git Bash on Windows too.
 
@@ -239,7 +250,7 @@ After new games are analysed on your computer, run `publish` again.
 The site notices within a minute, with no new deployment.
 `./scripts/deploy.sh --production` replaces the live site, and wants the settings sent for it once with `--settings`.
 It refuses while something is not committed or the last commit is not on `origin`, because the site's notice links to the commit it was made from; a preview and `--dry-run` only say so.
-To go back to the deployment before it, run `vercel rollback <its address> --scope <your Vercel team>`.
+[docs/operations.md](docs/operations.md) says how to release, how to go back to the version before, what to back up and where to look when something is wrong.
 
 The site can also hold the games of a second player of yours, and "Who plays here" on the page "You" switches between the two.
 See [engine/README.md](engine/README.md#more-than-one-player); then run `publish`, and deploy once with `--settings`.
@@ -395,7 +406,7 @@ cd engine
 uv run ruff check
 uv run ruff format --check
 uv run pytest
-cd ..\app
+cd ../app
 npm run check
 npx expo-doctor
 ```

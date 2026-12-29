@@ -2106,6 +2106,9 @@ Returns the `Job` at once.
 Asking for work that is already queued or running returns the same job.
 On the hosted copy the work is queued for the owner's computer.
 
+On the player's own computer a `refresh` analyses every game of their `time_class` from the last `days` days that is not analysed yet, with no rest between two and no limit on the games that wait.
+The rest of this list is about the hosted copy.
+
 - A `refresh` that was `done` less than 10 minutes ago is returned as it is, and no other is started, unless the player's `time_class` is another one by now.
   The app then says that everything is up to date.
   After one that `failed`, asking again starts another at once.

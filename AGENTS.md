@@ -1,6 +1,6 @@
 # Agent instructions for Chess Coach
 
-Read [README.md](README.md) first for what Chess Coach is, the layout and how to run it.
+Read [README.md](README.md) first for what Chess Coach is, the layout and how to run it, and [docs/how-it-works.md](docs/how-it-works.md) for the way from a game to an answer.
 Then read the README of the part you are changing: [engine/README.md](engine/README.md) or [app/README.md](app/README.md).
 
 ## House rules
@@ -23,6 +23,8 @@ Then read the README of the part you are changing: [engine/README.md](engine/REA
   Read the official documentation or the installed package source first.
 - Never push to `main`, and never add a co-author or an agent's name to a commit message.
   The owner reviews before anything is pushed.
+  There is one exception, which the owner has allowed: while the loops run, a round of [loops/SHIP.md](loops/SHIP.md) may bring the branch `loops` into `main` through the gate.
+  It never changes the live site.
 - A change goes into `main` as a pull request that the `no-mistakes` gate has checked ([.no-mistakes.yaml](.no-mistakes.yaml)).
   [docs/REVIEW.md](docs/REVIEW.md) says what a review reports, and that it holds the change against T3 Code's source.
 - Temporary files go in a `.scratch_<name>/` folder at the top of the repository, which git ignores.
