@@ -118,6 +118,27 @@ def test_storage_that_is_away_is_not_taken_for_no_games(alex, supabase):
     assert alex.get("/api/games").status_code == 200
 
 
+@pytest.mark.parametrize("body", [LINK, {"level": "new"}])
+def test_nobody_is_added_while_storage_is_away(alex, supabase, sites, body):
+    """Or the page would say that it failed, and then that there is a player already."""
+    published.forget()  # a server that has just started
+    supabase.away = True
+    error = told(alex.post("/api/players", json={"level": None} | body), 503, "unavailable")
+    assert error["message"] == "The games on this site cannot be reached. Try again soon."
+    assert alex.account().players == () and sites.asked == []
+    supabase.away = False
+    add(alex, **body)
+
+
+def test_an_account_is_not_linked_while_the_files_of_the_one_before_cannot_go(alex, supabase):
+    add(alex, level="new")
+    supabase.away = True
+    told(alex.patch("/api/player", json=LINK), 503, "unavailable")
+    assert theirs(alex).username == "" and jobs_of(theirs(alex)) == []
+    supabase.away = False
+    assert alex.patch("/api/player", json=LINK).json()["username"] == "example_alex"
+
+
 def test_two_people_can_have_the_same_name_there_and_are_not_told(alex, site, resend):
     add(alex, **LINK)
     sam = Browser(site.app).comes_in(resend, SAM)

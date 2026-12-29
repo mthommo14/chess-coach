@@ -254,9 +254,12 @@ def _keep_ratings(account: accounts.Account) -> None:
 
 
 def may_add(with_one: bool) -> None:
-    """Raise what adding somebody would, before Chess.com or Lichess is asked about their account there."""
+    """Raise what adding somebody would, before Chess.com or Lichess is asked about their account there. That is also
+    `NotPublishedError`: whoever is added is read at once, which needs what all players share."""
     if not config.hosted():
         return
+    from chess_coach import published
+
     mine = accounts_store.current().account
     if mine.owner:
         raise PlayerConflictError("Your players are set up on your own computer, and come here from there.")
@@ -264,6 +267,8 @@ def may_add(with_one: bool) -> None:
         raise PlayerConflictError("Your account has a player already.")
     if with_one:
         accounts_store.room_to_link(mine.id)
+    with contextlib.suppress(published.NothingYetError):
+        published.ensure_shared()
 
 
 def may_link() -> None:

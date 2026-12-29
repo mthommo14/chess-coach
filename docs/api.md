@@ -109,7 +109,8 @@ The app also reads the `Date` of every answer, so that a phone whose clock is wr
 - On the hosted copy Stockfish may search only so long a day, for one account and for everyone together (`engine/README.md` says how long).
   After that a search gets `503` with `unavailable` and `retry_at`, and the message says that Stockfish rests and until when.
   What it found before is still answered, and so is everything that needs no search.
-- On the hosted copy the same `503` means the data or the saved work could not be fetched from Supabase.
+- On the hosted copy the same `503` means the data or the saved work could not be fetched from Supabase, or that its storage did not answer when something had to be deleted there.
+  What was asked is not done then: nobody is added or linked, and the same request can be sent again.
 - When the backend cannot be reached, the dev server's `/api` proxy answers `502` with `unavailable`.
 
 ## Types
