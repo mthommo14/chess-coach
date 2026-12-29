@@ -40,6 +40,20 @@ test('a game is gone through from moment to moment', () => {
   expect(offersOf(at(0), KNOWN, inThread(at(0)))!.options[0]!.act).toEqual({ kind: 'go', ply: 2 });
 });
 
+test('a game is not played on from a position where it is over', () => {
+  const over = { ...subject, toSee: [] };
+  const end = lineFrom('8/7k/5K2/8/2Q5/8/8/8 b - - 0 4', [{ uci: 'h7h6' }, { uci: 'c4f7' }], 'me');
+  const known = { ...KNOWN, review: { ...review, moments: [{ ply: 2 }], moves: [move(1), move(2, { san: 'Qf7', label: 'Blunder', fen_before: end.moves[0]!.fen })] } as unknown as GameReview };
+  expect(labels(at(2, { subject: over, line: { ...end, cursor: 2 } }), [], known)).toEqual([null, 'Why is it bad?', 'Look at another game']);
+  // The best move in place of the one that was played can end it as well.
+  const tried = (uci: string) => {
+    const line = { ...lineFrom('7k/5K2/8/6Q1/8/8/8/8 w - - 0 5', [{ uci }], 'me'), cursor: 1 };
+    return labels(at(2, { subject: over, trial: { line, before: null, retryOf: 3, judged: { label: 'Best', mark: null, played: false, reply_line: [] } as never, find: null, lead: 0 } }));
+  };
+  expect(tried('g5a5')).toContain('Play it on from here');
+  expect(tried('g5h5')).toEqual([null, 'Puzzles from this game', 'Look at another game']);
+});
+
 test('while Stockfish is still looking, the moments that are there can be gone to, and none is the last', () => {
   const growing = { ...KNOWN, review: { ...review, analysed: false } as GameReview, job: { kind: 'game', status: 'running' } as Job };
   expect(labels(at(0), [], growing)).toEqual([null, 'Show me the first moment']);
