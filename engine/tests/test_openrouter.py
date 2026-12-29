@@ -331,7 +331,8 @@ def test_an_empty_answer_is_asked_for_again_and_never_shown(server):
     assert "".join(d["text"] for n, d in events if n == "text_delta") == openrouter.NO_ANSWER
 
 
-CUT_OFF = [{"ends": "length"}, {"done": False}]  # at the most it may be, and by a line that broke
+# At the most it may be, by the provider's filter, and by a line that broke.
+CUT_OFF = [{"ends": "length"}, {"ends": "content_filter"}, {"done": False}]
 
 
 @pytest.mark.parametrize("how", CUT_OFF)
@@ -373,12 +374,13 @@ def test_a_reply_that_came_to_its_end_is_asked_for_once(server, ends):
     assert _said(ask(client, "How did my last game go?")) == "You won" and len(sent) == 2
 
 
+@pytest.mark.parametrize("how", CUT_OFF)
 @pytest.mark.parametrize("args", ["", '{"limit": ', '{"limit": 1}'])
-def test_a_tool_call_that_was_cut_off_does_not_run(server, args):
+def test_a_tool_call_that_was_cut_off_does_not_run(server, how, args):
     """One that was cut before its arguments looks like a call without any, and one more may have been coming."""
     client, replies, sent = server
     words = {"content": "Let me look."}
-    replies += [stream(words, *asks("list_games", args), ends="length"), stream(*asks("list_games", '{"limit": 1}'))]
+    replies += [stream(words, *asks("list_games", args), **how), stream(*asks("list_games", '{"limit": 1}'))]
     replies.append(stream({"content": "You won."}))
     events = ask(client, "How did my last game go?")
     assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "text_delta", "done"]

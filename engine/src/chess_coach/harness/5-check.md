@@ -177,7 +177,7 @@ When the model sent nothing at all.
 
 ## Words: broke off
 
-One of the faults: the reply was cut off, at `tokens of a reply` (step 4) or because the line broke.
+One of the faults: the reply was cut off, at `tokens of a reply` (step 4), by the provider's filter or because the line broke.
 The second time the player gets the answer up to its last whole sentence.
 
 ```

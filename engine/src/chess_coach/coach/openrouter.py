@@ -447,9 +447,9 @@ class OpenRouterClient:
         return body
 
     async def _send(self, body: dict, what: str) -> tuple[dict, bool]:
-        """One call to the model, as the whole message, and whether that was cut off: at the most tokens it may have, or
-        because the line broke. Its words wait until they have been read (`proof.py`). `what` says for the trace what it
-        is asked for."""
+        """One call to the model, as the whole message, and whether that was cut off: at the most tokens it may have, by
+        the provider's filter, or because the line broke. Its words wait until they have been read (`proof.py`). `what`
+        says for the trace what it is asked for."""
         began = time.monotonic()
         text, calls, usage, provider = "", {}, None, "nobody"
         ended = None  # why the reply ended; some providers give no reason and only say that it is done
@@ -485,7 +485,7 @@ class OpenRouterClient:
         reply: dict = {"role": "assistant", "content": text or None}
         if calls:
             reply["tool_calls"] = [calls[i] for i in sorted(calls)]
-        return reply, ended in (None, "length")
+        return reply, ended in (None, "length", "content_filter")
 
     def _count(self, usage: dict | None, provider: str, what: str, seconds: float) -> float:
         """Add a call to what this conversation has used. Returns what it cost."""
