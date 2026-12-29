@@ -81,6 +81,11 @@ def test_contexts_say_when_it_happened():
         ("D", "agreed", "agreed", [55] * 20 + [90, 90, 50, 50], "drew_from_winning"),
         ("D", "agreed", "agreed", [55] * 20 + [10, 10, 50, 50], "saved_draw"),
         ("D", "agreed", "agreed", [55] * 20, "level_draw"),
+        # What was put right again decided nothing: the game was open after the first blunder, and the second lost it.
+        ("L", "resigned", "win", [50] * 16 + [20] * 12 + [60] * 2 + [5], "one_blunder"),
+        ("L", "resigned", "win", [50] * 4 + [30] * 2 + [55] * 4 + [30] * 2 + [55] * 20 + [5], "one_blunder"),
+        ("L", "resigned", "win", [50] * 30 + [20, 45, 15, 15], "outplayed"),  # and here it took two
+        ("L", "resigned", "win", [50] * 26 + [35], "lost"),  # one move, and no blunder
         # Whoever stood well at the end gave the game away, and no move lost it.
         ("L", "resigned", "win", [53] * 10, "gave_up"),
         ("L", "abandoned", "win", [50] * 10 + [85] * 6 + [95], "gave_up"),
@@ -233,6 +238,13 @@ def test_a_missed_way_back_in_a_lost_game_is_said_as_that():
     name = classify.story("L", "resigned", "win", moves)
     assert name != "lost_from_winning"
     assert "then missed one way back. The turn came when you played" in classify.verdict(name, "L", moves)
+
+
+def test_a_chance_that_is_missed_without_having_been_behind_is_no_way_back():
+    moves = games.curve(50, 50, 48, 100, 7, 7)
+    name = classify.story("L", "resigned", "win", moves)
+    told = classify.verdict(name, "L", moves)
+    assert told.startswith("One early blunder decided it. The turn came when you played 3.Nf3")
 
 
 def test_opening_names_read_the_way_a_player_writes_them():

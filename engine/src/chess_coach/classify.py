@@ -250,14 +250,7 @@ def story(outcome: str, my_result: str, opp_result: str, moves: list[dict], set_
             return "lost"
         if set_up and start <= LOSING:
             return "lost_from_the_start"
-        if stood[: EARLY_PLY + 1][-1] <= EARLY_BAD and not set_up:
-            # Fine until one move threw it away is not the same as drifting into a bad position.
-            slips = [m for m in moves[:EARLY_PLY] if m["mine"] and m["loss"] >= 0.10]
-            thrown = [m for m in slips if m["loss"] >= SWING and m["mover_win_before"] >= OPEN]
-            return "early_blunder" if len(slips) == 1 and thrown else "lost_in_opening"
-        if any(m["mine"] and m["loss"] >= SWING and m["mover_win_before"] >= OPEN for m in moves):
-            return "one_blunder" if sum(m["mine"] and m["loss"] >= 0.10 for m in moves) <= 2 else "outplayed"
-        return "outplayed"
+        return _how_it_was_lost(moves, stood, set_up)
     if outcome == "W":
         if opp_result == "timeout" and end <= 100 - OPEN:
             return "won_on_time"
@@ -274,6 +267,31 @@ def story(outcome: str, my_result: str, opp_result: str, moves: list[dict], set_
     if was_winning:
         return "drew_from_winning"
     return "saved_draw" if was_losing else "level_draw"
+
+
+def _how_it_was_lost(moves: list[dict], stood: list[float], set_up: bool) -> str:
+    """The story of a game that was lost on the board and never won. What the player had put right again decided
+    nothing, so it is told from when they last stood level."""
+    was_open = _last_held(stood, lambda w: w >= OPEN)
+    since = [m for m in moves[_last_held(stood, lambda w: w >= EVEN) :] if m["mine"]]
+    slips = [m for m in since if m["loss"] >= 0.10]
+    # Fine until one move threw it away is not the same as drifting into a bad position.
+    thrown = [
+        m for m in slips
+        if m["loss"] >= SWING and m["mover_win_before"] >= OPEN and m["ply"] > was_open and not _let_go(m, stood)
+    ]  # fmt: skip
+    if stood[: EARLY_PLY + 1][-1] <= EARLY_BAD and was_open <= EARLY_PLY and not set_up:
+        early = [m for m in moves[:EARLY_PLY] if m["mine"] and m["loss"] >= 0.10]
+        return "early_blunder" if len(early) == 1 and early[0] in thrown else "lost_in_opening"
+    if len(thrown) == 1 and len(slips) <= 2:
+        return "one_blunder"
+    return "outplayed" if sum(m["loss"] >= 0.02 for m in since) > 1 else "lost"
+
+
+def _let_go(m: dict, stood: list[float]) -> bool:
+    """Whether the player stood badly, was given one winning move and did not find it, which is not the same as having
+    been winning."""
+    return m["mover_win_before"] >= WINNING and stood[max(0, m["ply"] - 2)] < OPEN
 
 
 def turning_point(outcome: str, moves: list[dict]) -> dict | None:
@@ -329,8 +347,7 @@ def verdict(name: str, outcome: str, moves: list[dict], *, neutral: bool = False
     who, side = ("you", "your") if turn["mine"] else ("they", "their")
     if neutral:
         who, side = ("White", "White's") if turn["color"] == "w" else ("Black", "Black's")
-    if outcome == "L" and name != "lost_from_winning" and turn["mine"] and before >= WINNING:
-        # One winning move was there and was not found, which is not the same as having been winning.
+    if outcome == "L" and name != "lost_from_winning" and _let_go(turn, _standing(moves)):
         text += ", then missed one way back"
     change = f"{side} win chance went from {before}% to {after}%"
     return f"{text}. The turn came when {who} played {numbered(turn)}: {change}."

@@ -206,6 +206,7 @@ Every analysed game gets one of nineteen stories, such as "Winning, then lost it
 A game that was won because the other side resigned or left, while the player's win chance was 60 or less, is "They gave up a position that was not lost" and never a comeback.
 The loser of such a game "Gave up a position that was not lost".
 When it is not known how it ended, and the player's win chance does not show it either, it is just "You lost" or "You won".
+What the player put right again decided nothing, so the story of a lost game is told from when they last stood level.
 The move where a game turned is the loser's costliest one since they last stood level.
 There is none when the loser's win chance was 40 or more at the end: the clock decided it then, or somebody who gave up.
 A game that began from a set-up position had no opening, so nothing is said about one: its phases go by the pieces that are left, and it can be "Began in a losing position".
