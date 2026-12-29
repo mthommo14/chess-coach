@@ -482,6 +482,33 @@ def test_a_safe_move_explanation_says_what_the_move_is_for_and_what_the_other_on
     assert "The engine goes on" not in text
 
 
+def test_what_was_gone_before_the_move_is_not_what_it_let_them_win():
+    """ "18...Rb8, which let them win a queen": 17...Qxd1+ had traded the queens, and 18.Bxd1 only took back."""
+    before = "2r1k2r/5ppp/p3Pn2/1pp1b3/2p5/P1N1P2P/1P2BPP1/1R1qK2R w Kk - 0 18"
+    fen = "2r1k2r/5ppp/p3Pn2/1pp1b3/2p5/P1N1P2P/1P3PP1/1R1BK2R b Kk - 0 18"
+    event = _event(fen_before=fen, uci="c8b8", san="Rb8", my_color="black")
+    res = {"acceptable": [["e5c3", 70.3], ["f7e6", 70.22]], "best_cp": 234, "best_line": ["e5c3", "b2c3", "f7e6"],
+           "played_cp": 70, "played_pv": ["e6f7", "e8f7", "d1f3", "e5c3", "b2c3", "h8d8", "e1e2", "d8d3"]}  # fmt: skip
+    text = puzzles.explain("safe_move", fen=fen, lead_fen=before, lead_uci="e2d1", event=event, res=res, themes=[])
+    assert text.endswith("It takes the knight on c3. You played 18...Rb8, and you were better.")
+
+    def lost(before: str, lead: str, *line: str) -> str | None:
+        board = chess.Board(before)
+        board.push_uci(lead)
+        return puzzles._gain(board.fen(), list(line), not board.turn, (before, lead))
+
+    # A pawn that the king has taken for good, and then one more that the move lets go.
+    assert lost("1R6/1p1P3K/3kr2p/1P4p1/8/7P/6P1/8 b - - 1 49", "d6d7", "g2g4", "d7c7", "b8f8", "c7d6") is None
+    before = "r1b1kb1r/ppppqppp/2n2n2/4p3/3PP3/N2B1N2/PPP2PPP/R1BQ1RK1 b kq - 6 7"
+    line = ["c2c3", "d4c3", "e4e5", "c3b2", "c1b2", "f6d5", "d3e4", "d5f4", "a3c4", "f4e6"]
+    assert lost(before, "e5d4", *line) == "a pawn"
+    # Black gave the queen for a bishop, and the pawn on g5 is all that can still be had for it.
+    before = "r5r1/1p2kp1p/p7/3pPpq1/7P/P7/1PP4P/R4R1K w - - 0 28"
+    assert lost(before, "h4g5", "a8c8", "f1f5", "c8c2", "f5f6") is None
+    # The knight on d7 could be taken back, and 15...Ng4 lets it go.
+    assert lost("4k3/3b4/5n2/4N3/8/8/6P1/4K3 w - - 0 15", "e5d7", "f6g4", "d7c5", "e8e7", "e1e2") == "a bishop"
+
+
 def test_a_promoted_pawn_is_a_new_queen_and_not_one_that_was_won():
     start = chess.Board("8/P6k/8/8/8/2n5/1P6/K7 w - - 0 1")
     line = ["a7a8q", "h7g7", "b2c3", "g7f7", "a8b8"]
@@ -532,3 +559,25 @@ def test_a_position_stockfish_fails_on_is_left_for_the_next_run(data_dir, monkey
     assert df.height == 1 and sum(kept.values()) == 1 and rejected == {("missed_chance", puzzles.LEFT): 1}
     df, _, rejected = puzzles.compute(1)
     assert df.height == 2 and not rejected and len(searched) == 3  # only the one that was left
+
+
+def test_half_a_trade_is_not_said_to_win_a_pawn():
+    # 6...exd4 takes a pawn and 8.cxd4 takes one back, so castling wins nothing, and Stockfish has Black behind.
+    fen = "r1bqk2r/pppp1ppp/2nb1n2/4p3/2BPP3/5N2/PPP2PPP/RNBQ1RK1 b kq - 2 5"
+    event = _event(fen_before=fen, uci="e5d4", san="exd4", my_color="black")
+    res = {"acceptable": [["e8g8", 41.79], ["h7h6", 38.95]], "best_cp": -90, "played_cp": -223,
+           "best_line": ["e8g8", "c2c3", "e5d4", "f1e1", "f8e8", "c3d4"]}  # fmt: skip
+    assert puzzles.explain("safe_move", fen=fen, lead_fen=None, lead_uci=None, event=event, res=res, themes=[]) == (
+        "2 moves keep the balance, and 5...O-O is the best. The engine goes on 6.c3 exd4 7.Re1 Re8 8.cxd4. "
+        "You played 5...exd4, and you were losing."
+    )
+    # When Stockfish's score agrees that Black comes out a pawn ahead, it is said.
+    assert puzzles._purpose(fen, res["best_line"], None, 10) == "wins a pawn"
+    # The Berlin Defence: the knight takes on e4, and the pawn on e5 falls for it.
+    fen = "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3"
+    line = ["g8f6", "e1g1", "f6e4", "f1e1", "e4d6", "b5f1"]
+    assert puzzles._purpose(fen, line, None, -38) == "attacks the pawn on e4"
+    # Won later as well, and here it stays won: 43.e6 and 44.exd7 cost Black a rook for two pawns.
+    fen = "1r6/1pkPR3/7p/1P2P1p1/8/7P/5KP1/3r4 w - - 3 42"
+    line = ["e7e8", "b8d8", "e5e6", "d1d7", "e6d7", "c7d7"]
+    assert puzzles._purpose(fen, line, None, -30) == "wins a rook for two pawns"

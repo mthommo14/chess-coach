@@ -64,7 +64,7 @@ class Wish:
     pattern: str | None = None  # a kind of mistake, one of PATTERNS
     themes: list[str] | None = None  # of Lichess, all of them in each puzzle
     mixed: bool = False  # only half of the puzzles have the themes, and nothing says which
-    beside: list[str] | None = None  # themes that no new puzzle has together: the other half of a mixed set
+    beside: list[str] | None = None  # the other half of a mixed set: no new puzzle in it has all of these
     opening: str | None = None
     source: str = "mix"  # or "mine" or "library"
     harder: int = 0  # steps of 200 rating points

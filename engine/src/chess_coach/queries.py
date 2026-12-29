@@ -426,6 +426,8 @@ def _from_library(rows: list[dict]) -> list[dict]:
     return [catalog.library_to_api(row, strong=name in level.STRONG, new=name == "new") for row in rows]
 
 
+# The ids in a list are left out, and may be thousands: `list_contains` goes through them all for each puzzle.
+NONE_OF = "{} NOT IN (SELECT unnest(?::VARCHAR[]))"
 ORDERS = {
     "recent": "ended_at DESC, id",
     "fewest_safe_moves": "safe_moves NULLS LAST, safe_moves / legal_moves NULLS LAST, ended_at DESC, id",
@@ -475,7 +477,7 @@ def search_my_puzzles(
     if exclude_solved:
         solved = sorted(state.solved_ids())
         if solved:
-            where.append("NOT list_contains(?, id)")
+            where.append(NONE_OF.format("id"))
             params.append(solved)
     params.append(max(1, min(limit, 100)))
     with db.connect() as con:
@@ -524,7 +526,7 @@ def search_library(
     if exclude_attempted:
         tried = sorted(i.removeprefix("lichess:") for i in state.attempted_ids() if i.startswith("lichess:"))
         if tried:
-            where.append("NOT list_contains(?, puzzle_id)")
+            where.append(NONE_OF.format("puzzle_id"))
             params.append(tried)
     cond = " AND ".join(where)
     with library() as lib:
@@ -556,7 +558,7 @@ def library_by_tags(
         rows = fetch_dicts(
             lib.execute(
                 "SELECT * FROM puzzles WHERE list_has_any(opening_tags, ?) AND split_part(fen, ' ', 2) = ? "
-                "AND rating BETWEEN ? AND ? AND popularity >= ? AND NOT list_contains(?, puzzle_id) "
+                f"AND rating BETWEEN ? AND ? AND popularity >= ? AND {NONE_OF.format('puzzle_id')} "
                 "ORDER BY hash(puzzle_id || ?) LIMIT ?",
                 [tags, to_move, rating_min, rating_max, min_popularity, tried, salt, max(1, min(limit, 100))],
             )

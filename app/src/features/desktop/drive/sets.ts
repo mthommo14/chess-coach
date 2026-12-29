@@ -12,10 +12,10 @@ import { showToast } from '../toast';
  * not pulled back to it.
  */
 export async function openWhenHere<T>(bring: () => Promise<T>, name: (brought: T) => string, open: (brought: T) => void): Promise<void> {
-  const { active, library } = workspace.get();
+  const { active, library, at } = workspace.get();
   const brought = await bring();
   const now = workspace.get();
-  if (now.active === active && now.library === library) open(brought);
+  if (now.active === active && now.library === library && now.at === at) open(brought);
   else showToast(`${name(brought)} is ready`, { action: { label: 'Open', run: () => open(brought) } });
 }
 

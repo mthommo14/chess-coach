@@ -592,9 +592,10 @@ def _closes(here: _Here) -> list[str]:
     if part["closes"]:
         idea = _idea_of(here.plan) if part is here.plan["parts"][-1] else None
         return [part["closes"], idea.remember if idea else ""]
-    start, end = here.board(part["slip"] or 0), here.board(len(part["moves"]))
+    slip = part["slip"] or 0
+    start, end = here.board(slip), here.board(len(part["moves"]))
     if part["slip"] is not None and exchange.balance(end, here.me) > exchange.balance(start, here.me):
-        return [f"In all, it wins you {exchange.haul(start, end, here.me)}."]
+        return [f"In all, it wins you {exchange.won(start, part['moves'][slip:], here.me)}."]
     return []
 
 

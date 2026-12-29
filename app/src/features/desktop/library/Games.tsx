@@ -19,7 +19,7 @@ import { newId, useWorkspace, workspace } from '../store/workspace';
 import { Blank, Btn, Failed, Field, IconBtn, MenuBtn, Notice, Segment, Skeleton, type MenuItem } from '../ui';
 import { AddGame } from './games/AddGame';
 import { askedLast, keepAsked } from './games/asked';
-import { aboutHere, endHere, gamesHere, rowHere, saidHere, type GameHere } from './games/here';
+import { aboutHere, endHere, gamesHere, narrowed, rowHere, saidHere, type GameHere } from './games/here';
 import { countWords, filterWords, KINDS, ORDERS, OTHERS, sortedBy, whichOthers, type Whose } from './games/table';
 import { GameTable, type Place, type TableHandle } from './games/GameTable';
 import { didTurn, endWords, jobWords, rowOf, timeLeft, turnWords, type Mark } from './games/words';
@@ -133,13 +133,16 @@ export function Games() {
   );
   const fetching = jobs.find(({ kind }) => kind !== 'game') ?? null;
   const onTheirWay = fetching !== null && isGoing(fetching);
-  const goes = (
-    <>
-      {fetching ? <Fetching key={`${fetching.id} ${fetching.step}`} job={fetching} /> : null}
-      {here.length > 0 ? <Here games={here} few={newest ? 1 : 3} shown={board.id} onPoint={(id) => board.point({ here: id })} /> : null}
-      <Under shown={board.shown} jobs={jobs} fetches={fetches} />
-    </>
-  );
+  const goes = (asked: Asked) => {
+    const games = narrowed(here, asked);
+    return (
+      <>
+        {fetching ? <Fetching key={`${fetching.id} ${fetching.step}`} job={fetching} /> : null}
+        {games.length > 0 ? <Here games={games} few={newest ? 1 : 3} shown={board.id} onPoint={(id) => board.point({ here: id })} /> : null}
+        <Under shown={board.shown} jobs={jobs} fetches={fetches} />
+      </>
+    );
+  };
   return (
     <>
       {newest || other ? (
@@ -160,7 +163,7 @@ export function Games() {
               }
             />
           )}
-          {goes}
+          {goes(EVERY)}
         </Page>
       )}
       {adding ? <AddGame onClose={() => setAdding(false)} /> : null}
@@ -251,7 +254,8 @@ function All({ every, first, jobs, seen, add, board, children }: {
   readonly seen: number | null;
   readonly add: React.ReactNode;
   readonly board: ReturnType<typeof useBoardOf>;
-  readonly children: React.ReactNode;
+  /** What stands over the table, by what that is narrowed to. */
+  readonly children: (asked: Asked) => React.ReactNode;
 }) {
   const [asked, setAsked] = useState(first);
   const [typed, setTyped] = useState(first.words);
@@ -325,7 +329,7 @@ function All({ every, first, jobs, seen, add, board, children }: {
   };
   return (
     <Page name="Games" lead={list ? <span role="status">{countWords(list.asked, list.total, seen, list.others)}</span> : undefined} tools={tools}>
-      {children}
+      {children(list?.asked ?? asked)}
       {error && !data ? (
         <Failed onRetry={() => reload(pageKey(asked, 0))}>{error}</Failed>
       ) : !list ? (

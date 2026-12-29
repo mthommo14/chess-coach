@@ -94,7 +94,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 
 | Command | What it does |
 |---|---|
-| `collect [--all]` | Downloads the player's games from Chess.com or Lichess into `<data>/raw/<username>/`, or `<data>/raw/` itself where that already holds this player's games. Older months of Chess.com are cached; the newest two are always refetched because it files games by US date. A player who was added in the app starts with their newest 200 games or so. `--all` refetches every month. |
+| `collect [--all]` | Downloads the player's games from Chess.com or Lichess into `<data>/raw/<username>/`, or `<data>/raw/` itself where that already holds this player's games. Older months of Chess.com are cached; the newest two are always refetched because it files games by US date. A player who was added in the app has their games from the day they chose, which is three months back unless they say another, and the newest 5,000 at the most. Anybody else starts with their newest 200 or so. `--all` refetches every month. |
 | `analyse [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--depth 18] [--workers N] [--endings]` | Rebuilds `games.parquet` from `raw/`, then engine-analyses every selected game not yet in `moves.parquet` (rules `chess` only). `--since` is a day in the player's time zone. Progress is saved every 10 games. `--endings` analyses no new game and looks deeper at the endings of the analysed ones (see "Choosing what to search deeply"). |
 | `kpis [--since YYYY-MM-DD] [--time-class KIND]` | Prints the KPI report: the benchmark against the games since, or the last 20 games against the ones before for a player who has no benchmark. Without `--time-class` it is about the kind of game the player's numbers are about. |
 | `events` | Finds the error events in the analysed games, computes their features and tactical themes, writes `events.parquet` and rebuilds `coach.duckdb`. Prints counts and feature shares. |
@@ -117,7 +117,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
 | `worker [--stop]` | Fetches and analyses the games of everyone with an account on the hosted copy, until it is stopped (see [docs/worker.md](../docs/worker.md)). Its data directory is `engine/data-site/`. |
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
-| `accounts list` | Who has an account on the hosted copy, with their player, the size of what they saved, and what the coach cost and how long Stockfish searched for them in 30 days (see "The hosted copy"). |
+| `accounts list` | Who has an account on the hosted copy, with their player, the size of what they saved, and what the coach cost and how long Stockfish searched for them in 30 days (see "The hosted copy"). Then when the worker was last heard of. |
 | `accounts browsers <address>`, `accounts sign-out <address> [<id>]` | Lists where an account is signed in, or signs it out everywhere or in one browser, such as when a phone is lost. Your own account too. |
 | `accounts stop <address>`, `accounts let-in <address>` | Shuts an account out and keeps everything of theirs, or lets it back in. |
 | `accounts delete <address>` | Deletes an account with everything of theirs, for good, after asking. |
@@ -202,8 +202,13 @@ The same game always gets the same names.
 Every error event gets one of twelve patterns, the first rule that fits: missed a forced mate, walked into mate, moved a piece to a losing square, left a piece hanging, missed a winning capture, missed a tactic, allowed a tactic, let them win material, missed a strong check, slipped in the opening, slipped in the endgame, or slipped in the middlegame.
 Each also gets its circumstances, such as short of time, played at once or while winning.
 
-Every analysed game gets one of sixteen stories, such as "Winning, then lost it", "In trouble from the opening" or "Slipped away over several moves", and the move where it turned.
+Every analysed game gets one of nineteen stories, such as "Winning, then lost it", "In trouble from the opening" or "Slipped away over several moves", and the move where it turned.
 A game that was won because the other side resigned or left, while the player's win chance was 60 or less, is "They gave up a position that was not lost" and never a comeback.
+The loser of such a game "Gave up a position that was not lost".
+When it is not known how it ended, and the player's win chance does not show it either, it is just "You lost" or "You won".
+What the player put right again decided nothing, so the story of a lost game is told from when they last stood level.
+The move where a game turned is the loser's costliest one since they last stood level.
+There is none when the loser's win chance was 40 or more at the end: the clock decided it then, or somebody who gave up.
 A game that began from a set-up position had no opening, so nothing is said about one: its phases go by the pieces that are left, and it can be "Began in a losing position".
 
 `get_mistakes` and the Progress screen rank the patterns by how much win chance they cost.
@@ -494,6 +499,8 @@ So everything that can be worked out is worked out by code, and the model is ask
   A move, a percentage, a count, a claim about who is better or a piece on a square that no tool returned sends the answer back to the model once, with what is wrong.
   A sentence that is still wrong after that is cut, and when nothing is left the player gets the tool's own words.
   An answer over 60 words goes back once to be made shorter, unless the player asked for detail.
+  An answer that was cut off, at the most a reply may have, by the provider's filter or because the line broke, goes back once as well, and when it is cut off again it ends with its last whole sentence.
+  A tool call that was cut off does not run.
 
 The last two apply to OpenRouter models only (`coach/openrouter.py`).
 Claude gets the same facts and the same first look-up, and picks any other tool itself.
@@ -842,6 +849,9 @@ It is the same API with these switched on, and the local copy uses none of it.
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | The project, and the key for its file storage. The codes in the database are hashed with that key too. |
 | `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD` | The transaction pooler and the database password. |
 | `CHESS_COACH_BUCKET` | The private storage bucket, `chess-coach` unless set. |
+| `CHESS_COACH_DAILY_USD` | The most that the coach may cost in a day, for everyone together, 1 dollar unless set. |
+
+`hosting/app.py` sets the first two, and `scripts/deploy.sh --settings` sends the others to the site, the last two only when they are set.
 
 - **State** (`postgres.py`): the tables are in a schema of their own, `chess_coach`, and `chess_coach_<id>` for each further player, which Supabase's REST API does not serve, with row level security on and no policies.
   `migrate` brings a schema up to date on the first connection, by the same steps as `state.sqlite`, all that are missing in one transaction, under a lock of that schema's own.
@@ -867,6 +877,9 @@ It is the same API with these switched on, and the local copy uses none of it.
   Brilliant moves are there for every rating, because the player picks the level: at most 60 of each kind per 100 points.
   `publish` prints what it kept and what it left out.
   With more than one player the ratings reach from the lowest one's range to the highest one's.
+  While `CHESS_COACH_SIGN_UP` is `open`, the part has ratings 400 to 3400, which are all the levels of `training.LEVELS`, because anybody can come.
+  It then has no more puzzles than the owner's players alone would get, a fifth of them for each level at most, and within a level every theme, opening and rating gives up the same share.
+  `publish` has to see that setting, as it does with the `.env` of the site, and to run once more after the site is opened or closed.
 - **Sign-in** (`codes.py`, `signin.py`): anyone who proves an email address with a code has an account, while `CHESS_COACH_SIGN_UP` is `open`.
   A code has 8 digits and works once, for 15 minutes and 5 tries, only in the browser that asked for it.
   The limits on codes and guesses, and the chance they leave a stranger, are at the top of `codes.py`.
@@ -883,6 +896,8 @@ It is the same API with these switched on, and the local copy uses none of it.
   Another copy of the program that runs at that moment can still have fetched files on its disk: no request reaches them, and they go with that copy.
 - **The owner's commands** need the hosted copy's settings: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach accounts list`.
 - **What an instance remembers**: a conversation's current position and an unfinished lesson draft are held in memory, as they are locally, so they are lost when Vercel starts another instance.
+- **A slow answer**: Vercel ends a request after 300 seconds, so an answer that is not done after 240 is given up (`HOSTED_SECONDS` in `coach/chat.py`).
+  The stream then ends with an `error`, the answer is kept as failed, and the conversation is free for the next question.
 - **What is sent to Vercel**: `scripts/deploy.sh` names every file.
   `hosting/pyproject.toml` lists the packages, which leaves out the pipeline's and the Claude SDK; `tests/test_light.py` checks that the server starts without them.
   `hosting/trim.py` compresses Node, which Stockfish needs, to stay under Vercel's size limit.
@@ -905,6 +920,8 @@ The numbers are in `ceilings.py`, and that of the database is `MOST_KEPT_BYTES` 
   The amounts stay when an account is deleted, without anything that says whose they were, so that the ceilings for everyone hold.
 - Money is set aside before a call and put right after it, under a lock, so calls made at the same moment cannot pass a ceiling together.
 - Stockfish is counted after each search, so the searches that are under way when a ceiling is reached go over it by their own length.
+- The lines of a PGN that the coach writes (`coach/pgn.py`) share 15 seconds of Stockfish, a quarter of what an account has for a day, and 30 on the owner's computer.
+  A line that Stockfish did not get to ends where it stands and claims no chance, and the coach is told so.
 - When a ceiling is reached, the answer says what rests, for whom and until when, and `retry_at` has the time.
   Reviews, puzzles and what Stockfish has found before need no search and go on.
 - What a player keeps is measured by the values in the tables, with 200 bytes more for each row.

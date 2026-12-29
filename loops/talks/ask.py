@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from loops import places
+from loops.stand import player
 from loops.talks import child, spent, standin
 
 WORKERS = 6
@@ -100,7 +101,8 @@ def _child(stand: Stand, asks: Sequence[Ask], against: Stand | None, workers: in
     shutil.rmtree(harness, ignore_errors=True)
     standin.without_hurry(source / "harness", source / "coach" / "playbook", harness)
     todo = {"home": str(stand.home), "asks": asks, "workers": workers, "against": str(against.home) if against else "",
-            "questions": str(stand.questions), "before": [str(home) for home in stand.before]}  # fmt: skip
+            "questions": str(stand.questions), "before": [str(home) for home in stand.before],
+            "player": str(player(stand.checkout))}  # fmt: skip
     child.run("ask", todo, stand.home, coach=stand.checkout, CHESS_COACH_HARNESS=str(harness))
 
 
@@ -115,7 +117,7 @@ def _ready(home: Path, questions: str) -> None:
     spent.count(home / "tokens.jsonl")
 
 
-def _one(home: Path, against: Path | None, before: Sequence[Path], name: str, n: int) -> tuple[dict, str]:
+def _one(home: Path, data: Path, against: Path | None, before: Sequence[Path], name: str, n: int) -> tuple[dict, str]:
     """One conversation, in a process that asks several, one after the other."""
     from chess_coach.coach import openrouter
     from evals import run, threads
@@ -127,9 +129,7 @@ def _one(home: Path, against: Path | None, before: Sequence[Path], name: str, n:
     replies = standin.Replies(home / file, against / file if against else None, [had / file for had in before])
     _stand_in.begin(replies)
     standin.same_chance(f"{name}.{n}")
-    asked = run.run_case(
-        threads._case(thread), places.HOME / "world", home / "talks", "app", openrouter.DEFAULT_MODEL, None, None, n
-    )
+    asked = run.run_case(threads._case(thread), data, home / "talks", "app", openrouter.DEFAULT_MODEL, None, None, n)
     row = asyncio.run(asked) | {"asked": replies.asked, "shared": replies.shared}
     row |= {"standing": sum(_stand_in.standing.values()), "fatal": bool(_stand_in.fatal)}
     if _stand_in.fatal:  # the coach went on without the model, which is no answer of this coach
@@ -152,7 +152,7 @@ def main() -> None:
     with ProcessPoolExecutor(todo["workers"], spawn, _ready, (home, todo["questions"]), max_tasks_per_child=12) as pool:
         while left or running:
             while left and len(running) < todo["workers"]:
-                running.add(pool.submit(_one, home, against, before, *left.popleft()))
+                running.add(pool.submit(_one, home, Path(todo["player"]), against, before, *left.popleft()))
             done, running = wait(running, return_when=FIRST_COMPLETED)
             for one in done:
                 row, ended = one.result()

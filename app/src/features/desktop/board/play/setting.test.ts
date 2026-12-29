@@ -1,4 +1,4 @@
-import { putOn, moved, pressed, ready, settingFrom, undone } from './setting';
+import { changed, putOn, moved, pressed, ready, settingFrom, typed, undone, type Setting } from './setting';
 import { EMPTY, FULL, type Setup } from './setup';
 
 const with_ = (pieces: Setup['pieces']) => settingFrom({ ...EMPTY, pieces });
@@ -24,6 +24,25 @@ test('what takes pieces away leaves the empty squares alone', () => {
   const broom = ready(with_({ d4: 'bQ' }), 'none');
   expect(pressed(broom, 'd4')).toMatchObject({ setup: { pieces: {} }, says: 'd4 is empty' });
   expect(pressed(broom, 'e4')).toBe(broom);
+});
+
+test('a letter is a white piece, and the same letter again a black one', () => {
+  const one = typed(settingFrom(EMPTY), 'f3', 'N');
+  const two = typed(one, 'f3', 'N');
+  expect([one, two, typed(two, 'f3', 'N')].map(({ setup }) => setup.pieces)).toEqual([{ f3: 'wN' }, { f3: 'bN' }, { f3: 'wN' }]);
+  expect([two.says, undone(two).setup.pieces]).toEqual(['black knight on f3', {}]);
+  // All the pieces came at once, so only the one on the square changes.
+  expect(typed(changed(settingFrom(EMPTY), FULL), 'b1', 'N').setup.pieces).toEqual({ ...FULL.pieces, b1: 'bN' });
+});
+
+test('a black king that is typed leaves the white one where it was', () => {
+  const both = { e1: 'wK', e8: 'bK' };
+  const letters = (now: Setting, square: string, times: number) => Array(times).fill(square).reduce<Setting>((last) => typed(last, square, 'K'), now);
+  const kings = letters(typed(settingFrom(EMPTY), 'e1', 'K'), 'e8', 2);
+  expect(kings.setup.pieces).toEqual(both);
+  expect(letters(kings, 'd8', 1).setup.pieces).toEqual({ d8: 'wK', e8: 'bK' });
+  expect(letters(kings, 'd8', 2).setup.pieces).toEqual({ e1: 'wK', d8: 'bK' });
+  expect(letters(kings, 'd8', 3).setup.pieces).toEqual({ d8: 'wK', e8: 'bK' });
 });
 
 test('every change can be taken back, and one that changes nothing is none', () => {

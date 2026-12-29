@@ -139,8 +139,11 @@ def count(board: chess.Board, voice: Voice) -> str:
     return capital(text)
 
 
-def change(start: chess.Board, end: chess.Board, voice: Voice) -> str:
-    """What was won between two positions once even trades are taken off, and what that did to the count."""
+def change(start: chess.Board, line: list[str], voice: Voice) -> str:
+    """What was won over a line once even trades are taken off, and what that did to the count."""
+    end = start.copy(stack=False)
+    for uci in line:
+        end.push_uci(uci)
     first = chess.WHITE if voice.player is None else voice.player
     before, after = exchange.balance(start, first), exchange.balance(end, first)
     if before == after:
@@ -148,7 +151,7 @@ def change(start: chess.Board, end: chess.Board, voice: Voice) -> str:
         said = "What comes off is an even trade" if gone else "Nothing is taken"
         return f"{said}. The count does not change: {_counted(after, voice)}."
     winner = first if after > before else not first
-    won = exchange.haul(start, end, winner)
+    won = exchange.won(start, line, winner)
     won = f"{points(after - before)} of material" if won == "material" else won
     verb = "wins" if voice.player is None else "win"
     return (f"In all, {voice.who(winner)} {verb} {won}. Before it, {_counted(before, voice)}; "

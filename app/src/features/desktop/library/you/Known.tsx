@@ -1,6 +1,6 @@
 // What the app knows about the player, to put right in the same place: the account their games come from, how well they
 // play, which games count and what they are called.
-import { startTransition, useOptimistic, useState, type FormEvent } from 'react';
+import { startTransition, useOptimistic, useRef, useState, type FormEvent } from 'react';
 
 import { canFetch, useSite } from '@/api/site';
 import type { PlayerDetails } from '@/api/types';
@@ -16,16 +16,27 @@ import { Section, Setting } from '../Page';
 import { AskAccount } from './Account';
 import { accountWords, fetchingWords, levelChoices, pickedLevel, speedChoices } from './words';
 
-/** One change at a time. What goes wrong is said, and nothing has changed then. */
-function useChange() {
-  const [busy, setBusy] = useState(false);
-  const change = async (what: Parameters<typeof changePlayer>[0]) => {
-    if (busy) return;
-    setBusy(true);
-    await changePlayer(what).catch((error: unknown) => showToast(messageOf(error), { tone: 'error' }));
-    setBusy(false);
-  };
-  return { busy, change };
+type Change = Parameters<typeof changePlayer>[0];
+
+/** What goes wrong is said, and nothing has changed then. */
+async function change(what: Change) {
+  await changePlayer(what).catch((error: unknown) => showToast(messageOf(error), { tone: 'error' }));
+}
+
+/**
+ * A choice that is marked at once, and taken back when the server does not have it. Another one can be picked meanwhile:
+ * they are saved one after the other, so the last one stays.
+ */
+function usePick<T extends string | null>(now: T) {
+  const [picked, mark] = useOptimistic(now);
+  const before = useRef(Promise.resolve());
+  const pick = (next: T, what: Change) =>
+    startTransition(async () => {
+      mark(next);
+      before.current = before.current.then(() => change(what));
+      await before.current;
+    });
+  return { picked, pick };
 }
 
 export function Known({ player }: { readonly player: PlayerDetails }) {
@@ -43,7 +54,7 @@ export function Known({ player }: { readonly player: PlayerDetails }) {
 }
 
 function Games({ player, hosted }: { readonly player: PlayerDetails; readonly hosted: boolean }) {
-  const { busy, change } = useChange();
+  const { picked, pick } = usePick(player.time_class);
   const job = useJobs().find(({ kind }) => kind !== 'game') ?? null;
   const going = job !== null && isGoing(job);
   return (
@@ -54,7 +65,7 @@ function Games({ player, hosted }: { readonly player: PlayerDetails; readonly ho
         </Setting>
       )}
       <Setting title="The games that count">
-        <Segment label="The games that count" value={player.time_class} options={speedChoices(player.site)} disabled={busy} onChange={(kind) => void change({ time_class: kind })} />
+        <Segment label="The games that count" value={picked} options={speedChoices(player.site)} onChange={(kind) => pick(kind, { time_class: kind })} />
       </Setting>
     </Section>
   );
@@ -62,15 +73,18 @@ function Games({ player, hosted }: { readonly player: PlayerDetails; readonly ho
 
 function Name({ player }: { readonly player: PlayerDetails }) {
   const [name, setName] = useState(player.name ?? '');
-  const { busy, change } = useChange();
+  const [busy, setBusy] = useState(false);
   const given = name.trim() || null;
-  const save = (event: FormEvent) => {
+  const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (given !== player.name) void change({ name: given });
+    if (busy || given === player.name) return;
+    setBusy(true);
+    await change({ name: given });
+    setBusy(false);
   };
   return (
     <Section title="What I call you">
-      <form onSubmit={save}>
+      <form onSubmit={(event) => void save(event)}>
         <Field
           bare
           label="What I call you"
@@ -90,23 +104,17 @@ function Name({ player }: { readonly player: PlayerDetails }) {
 }
 
 function Level({ player }: { readonly player: PlayerDetails }) {
-  const { change } = useChange();
   const choices = levelChoices(player);
-  // Marked at once, and taken back when the server does not have it.
-  const [picked, mark] = useOptimistic(pickedLevel(player));
+  const { picked, pick } = usePick(pickedLevel(player));
   const at = choices.findIndex(({ id }) => id === picked);
-  const pick = ({ id, level }: (typeof choices)[number]) =>
-    startTransition(async () => {
-      mark(id);
-      await change({ level });
-    });
+  const choose = ({ id, level }: (typeof choices)[number]) => pick(id, { level });
   return (
     <Section title="How well you play" about="It decides which puzzles and lessons you get, and how I explain things.">
-      <div className="picks" role="radiogroup" aria-label="How well you play" onKeyDown={(event) => pickByKey(event, at, choices.length, (index) => pick(choices[index]!))}>
+      <div className="picks" role="radiogroup" aria-label="How well you play" onKeyDown={(event) => pickByKey(event, at, choices.length, (index) => choose(choices[index]!))}>
         {choices.map((choice, index) => {
           const { id, label, says } = choice;
           return (
-            <button key={id} type="button" className="row" role="radio" aria-checked={id === picked} tabIndex={index === Math.max(at, 0) ? 0 : -1} onClick={() => pick(choice)}>
+            <button key={id} type="button" className="row" role="radio" aria-checked={id === picked} tabIndex={index === Math.max(at, 0) ? 0 : -1} onClick={() => choose(choice)}>
               <span className="grow">
                 <b>{label}</b>
                 <small>{says}</small>

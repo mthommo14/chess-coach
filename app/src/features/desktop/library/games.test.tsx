@@ -8,6 +8,10 @@ import type { GameRow } from '@/api/types';
 
 import { AT_ONCE, EVERY, NOT_COUNTED, pageKey } from '../games';
 import { provide } from '../resource';
+import { lineFrom } from '../store/line';
+import { freeBoard, START_FEN } from '../store/model';
+import { gameFrom, resign } from '../store/play';
+import { workspace } from '../store/workspace';
 import { Games } from './Games';
 import { GameTable } from './games/GameTable';
 import { ROW } from './games/table';
@@ -106,6 +110,23 @@ test('the wheel does not take the focus from the row one is at', () => {
   expect(on()).toBe(0);
   press('ArrowDown');
   expect(on()).toBe(1);
+});
+
+test('a lost game against Stockfish that waits is not among those that were won', () => {
+  for (const ask of ['games', 'game', 'player'] as const) jest.spyOn(api, ask).mockReturnValue(new Promise<never>(() => undefined));
+  provide(pageKey({ ...EVERY, outcome: 'won' }, 0), { games: [game(0)], total: 1 });
+  provide(pageKey({ ...EVERY, outcome: 'lost' }, 0), { games: [], total: 0 });
+  doing(() => workspace.change((board) => resign({ ...gameFrom(board.id, { level: 3 }), line: lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'e7e5' }], 'me') })));
+  drawn = draw(<div className="scroll"><Games /></div>);
+  const choose = (name: string) => doing(() => [...drawn.box.querySelectorAll<HTMLElement>('.seg button')].find((one) => one.textContent === name)!.click());
+  expect(drawn.box.textContent).toContain('Lost to Stockfish, step 3');
+  choose('Won');
+  expect(drawn.box.textContent).toContain('1 game you won.');
+  expect(drawn.box.textContent).not.toContain('Against Stockfish');
+  choose('Lost');
+  expect(drawn.box.textContent).toContain('Lost to Stockfish, step 3');
+  choose('All');
+  doing(() => workspace.change((board) => freeBoard(board.id)));
 });
 
 test('somebody without games of their own is told so only once it is known that there are none against Stockfish either', () => {

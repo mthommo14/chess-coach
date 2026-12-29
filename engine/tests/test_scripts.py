@@ -141,6 +141,69 @@ def test_start_ps1_goes_on_without_games_and_knows_whom_the_backend_is_for(insta
     assert says in done.stdout
 
 
+# Nothing answers until the script has started something, and whoever really has port 8000 here is left out of it. The
+# process is started as ever, and what is on its command line, which everybody here can read, is written down.
+NOT_YET = r"""
+function Get-NetTCPConnection {}
+function Test-Started { if (-not (Test-Path $env:STARTED)) { throw 'Nothing answers yet.' } }
+function Invoke-CimMethod { param($ClassName, $MethodName, $Arguments)
+    [IO.File]::WriteAllText("$env:STARTED.line", $Arguments.CommandLine)
+    CimCmdlets\Invoke-CimMethod -ClassName $ClassName -MethodName $MethodName -Arguments $Arguments }
+"""
+
+# What the script starts in place of `uv run chess-coach serve`. It writes down what it was given.
+BACKEND = """
+import json, os, sys, time
+from pathlib import Path
+started = Path(__file__).with_name("started")
+given = {name: value for name, value in os.environ.items() if name.startswith(("CHESS_COACH_", "OPENROUTER_"))}
+started.with_name("given").write_text(json.dumps([sys.argv[1:], given]))
+started.with_name("given").rename(started)
+for _ in range(150):
+    if started.with_name("started.stop").exists():
+        break
+    time.sleep(0.2)
+"""
+
+
+@pytest.mark.skipif(os.name != "nt", reason="start.ps1 is for Windows.")
+def test_start_ps1_hands_over_the_settings_of_its_window(installed, backend):
+    """The backend is started outside of the window, where nothing that was set there is known."""
+    settings = {
+        "CHESS_COACH_USERNAME": "example_player",
+        "CHESS_COACH_PLAYER_NAME": 'Zo\u00eb "Z"; 100%',
+        "CHESS_COACH_MORE_PLAYERS": '[{"id": "friend", "username": "example_friend"}]',
+        "CHESS_COACH_AI_GAMES": "0",
+        "CHESS_COACH_PROVIDER": "openrouter",
+        "CHESS_COACH_DATA_DIR": str(installed.parent / "games"),
+        "OPENROUTER_API_KEY": "a=secret",
+    }
+    first, started = installed.parent / "first", installed.parent / "first" / "started"
+    first.mkdir()
+    (first / "backend.py").write_text(BACKEND)
+    (first / "uv.cmd").write_text(f'@"{sys.executable}" "%~dp0backend.py" %*\n')
+    asks = ELSEWHERE.replace("$there = ", "Test-Started; $there = ")
+    command = f"{NOT_YET}{asks}\n& '{installed / 'scripts' / 'start.ps1'}' -Browser\nexit $LASTEXITCODE"
+    here = shell.environment(TEST_PORT=str(backend()), STARTED=str(started), CHESS_COACH_TOKEN="a phone's", **settings)
+    try:
+        done = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
+            capture_output=True, encoding="utf-8", errors="replace", timeout=300, check=False,
+            env=here | {"PATH": f"{first}{os.pathsep}{here['PATH']}"},
+        )  # fmt: skip
+    finally:
+        (first / "started.stop").write_text("")
+    assert done.returncode == 0, done.stdout + done.stderr
+    asked, given = json.loads(started.read_text())
+    assert asked == ["run", "chess-coach", "serve"]
+    # By their names only: this computer can have a key of its own, which belongs in no report of a test.
+    assert [name for name, value in settings.items() if given.get(name) != value] == []
+    assert "CHESS_COACH_TOKEN" not in given, "the page in a browser has none"
+    kept = [file for file in installed.rglob("*") if file.suffix in (".log", ".once", ".json")]
+    said = [done.stdout, done.stderr, *(file.read_text(encoding="utf-8") for file in (Path(f"{started}.line"), *kept))]
+    assert not any("a=secret" in one for one in said)
+
+
 # ---------- the worker ----------
 
 # What the script starts in place of `chess-coach worker`: it fails the first time, and then was told to stop.
@@ -369,6 +432,21 @@ def test_who_may_sign_up_and_who_the_email_is_from_are_sent_also_when_nobody_sai
     assert site.setting("CHESS_COACH_MAIL_FROM") == "Chess <code@chess.example>"
     done = site.deploy("--settings-only", CHESS_COACH_SIGN_UP="everyone")
     assert done.returncode != 0 and "owner or open" in done.stderr
+
+
+def test_the_limit_for_the_day_and_the_bucket_are_sent_when_they_are_set(site):
+    """A limit that was only in .env did not hold for the site, and nothing said so."""
+    assert site.deploy("--settings-only").returncode == 0
+    assert site.setting("CHESS_COACH_DAILY_USD") is site.setting("CHESS_COACH_BUCKET") is None
+    env = site.tree / ".env"
+    env.write_text(f"{env.read_text()}CHESS_COACH_DAILY_USD=0.50\nCHESS_COACH_BUCKET=another\n")
+    done = site.deploy("--settings-only")
+    assert done.returncode == 0, done.stderr
+    assert (site.setting("CHESS_COACH_DAILY_USD"), site.setting("CHESS_COACH_BUCKET")) == ("0.50", "another")
+    assert "CHESS_COACH_DAILY_USD" in done.stdout and "0.50" not in done.stdout
+    done = site.deploy("--settings-only", CHESS_COACH_DAILY_USD="2 dollars")
+    assert done.returncode != 0 and "a number of dollars" in done.stderr
+    assert site.setting("CHESS_COACH_DAILY_USD") == "0.50"
 
 
 @pytest.mark.parametrize(("lacks", "says"), [("CHESS_COACH_MAIL_FROM", "reaches only"), (mail.ANSWERS, "privacy page")])

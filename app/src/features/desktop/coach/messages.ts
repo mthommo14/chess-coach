@@ -2,8 +2,10 @@
 // and what it is doing while it writes. Pure.
 import { Chess } from 'chess.js';
 
-import type { BoardEvent, Color, LessonSummary, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, Color, LessonSummary, Puzzle, PuzzleSetSummary } from '@/api/types';
 import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/features/chat/chatReducer';
+import { playUci } from '@/features/puzzle/puzzleMachine';
+import { samePlace } from '@/features/puzzle/session';
 
 import { READING } from '../shell/first/told';
 import { START_FEN } from '../store/model';
@@ -158,8 +160,8 @@ function placeOf({ board }: UserItem | AssistantItem, told: readonly Told[]): nu
 /**
  * The whole talk in order. What the app says about the moves of a game stands in the order of the game, and a question
  * with its answer after the move it was about, so it reads the same after a reload. How it stands now comes last, and what
- * a wrong try runs into, or how a game ended, comes before whatever was said after it. What was said before the board came
- * stays over what is said of it.
+ * a wrong try runs into, or how a game ended, comes before whatever was said after it. What was said before the board came,
+ * or of the puzzles of another set, stays over what is said of it.
  */
 export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[], stands: Told | null = null): readonly Entry[] {
   const before: Entry[] = [];
@@ -167,7 +169,7 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
   const rest: Entry[] = [];
   const at = (place: number) => (told.length === 0 ? rest : (after[place] ?? before));
   const { begins: set, board } = told[0] ?? {};
-  const led = set !== undefined ? items.findLastIndex((item) => made(item, set)) + 1 : board ? cameAt(items, board) : 0;
+  const led = set !== undefined ? ledTo(items, set) : board ? cameAt(items, board) : 0;
   let place = told.length - 1;
   let asked = false;
   const news = new Set<TranscriptItem>();
@@ -183,7 +185,7 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
       at(0).push({ kind: 'item', item });
       continue;
     }
-    const about = placeOf(item, told);
+    const about = set !== undefined && isOfAnother(item, set) ? -1 : placeOf(item, told);
     const remark = item.kind === 'assistant' && !asked;
     if (remark && about === null) news.add(item);
     // A question about another board, such as the game beside the puzzles, is the newest thing in the talk.
@@ -202,8 +204,42 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
   return [...said.slice(0, now), { kind: 'told', row: stands }, ...said.slice(now)];
 }
 
+const HIDDEN = 'The answer is hidden until you solve this puzzle.';
+
+/**
+ * While a puzzle is still to be solved, an answer from before about the same position waits: it says what was better. So it is
+ * where the player asks about a mistake in their game, and then takes the puzzles from it.
+ */
+export function untilSolved(items: readonly TranscriptItem[], { id, fen, played }: Puzzle): readonly TranscriptItem[] {
+  const after = played && playUci(fen, played.uci)?.fen;
+  let same = false;
+  let asked = false;
+  return items.map((item) => {
+    if (item.kind === 'user') {
+      asked = true;
+      const { board } = item;
+      if (board) same = board.puzzle?.puzzle_id !== id && [fen, after].some((one) => one && samePlace(one, board.fen));
+      return item;
+    }
+    const waits = item.kind === 'assistant' && asked && same;
+    if (item.kind === 'assistant') asked = false;
+    return waits ? { kind: 'notice', id: item.id, text: HIDDEN, createdAt: item.createdAt } : item;
+  });
+}
+
 /** Whether the set was made or opened in this answer. */
 const made = (item: TranscriptItem, set: string): boolean => item.kind === 'assistant' && item.parts.some((part) => part.kind === 'puzzle_set' && part.set.id === set);
+
+/** The set of the puzzle that it was said about. */
+const setOf = (item: TranscriptItem): string | null => (item.kind === 'notice' ? null : (item.board?.puzzle?.set_id ?? null));
+const isOfAnother = (item: TranscriptItem, set: string): boolean => setOf(item) !== null && setOf(item) !== set;
+
+/** How many of them were there when a set began: up to the answer that made it, and to the last word on another set before the first on this one. */
+function ledTo(items: readonly TranscriptItem[], set: string): number {
+  const first = items.findIndex((item) => setOf(item) === set);
+  const before = first === -1 ? items : items.slice(0, first);
+  return Math.max(items.findLastIndex((item) => made(item, set)), before.findLastIndex((item) => isOfAnother(item, set))) + 1;
+}
 
 /** Whether the coach has said what is in the set, after it made it, or is still at it. Then nobody has to say it once more. */
 export const saysOfSet = (items: readonly TranscriptItem[], set: string): boolean =>

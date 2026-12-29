@@ -93,6 +93,92 @@ def test_what_cannot_be_read_is_told_in_words(client, sites, text, says):
     assert sites.asked == []
 
 
+PLAYED = "1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O d6 5. Bxf7+ Kxf7 1/2-1/2"
+
+
+@pytest.mark.parametrize("text", [
+    "1. e4 e5 2. ♘f3 ♞c6 3. ♗c4 ♝c5 4. O-O d6 5. ♗xf7+ ♚xf7 1/2-1/2",
+    "1. ♙e4 ♟\ufe0ee5 2. ♘\ufe0e f3 ♞\xa0c6 3. ♗ c4 ♝ c5 4. 0\u20130 d6 5. ♗\xd7f7+ ♚xf7 \xbd\u2013\xbd",
+    "1. Pe4 Pe5 2. Nf3 Nc6 3. Bc4 Bc5 4. 0\u20140 Pd7-d6 5. Bxf7+ Kxf7 1/2-1/2",
+    "1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.o-o d6 5.Bxf7+ Kxf7 1/2-1/2",
+])  # fmt: skip
+def test_a_game_as_a_book_prints_it_is_the_same_game(client, text):
+    """The symbols of the pieces, long dashes and the sign for a capture were left out, and what was left was played."""
+    found = read(client, text)
+    assert found["moves"] == read(client, PLAYED)["moves"] and found["result"] == "1/2-1/2"
+
+
+@pytest.mark.parametrize("letters", ["KDTLS", "KDTLP", "RDTFC", "RDTAC", "RDTBC", "KHWGS"])
+def test_the_letters_of_another_language_are_read_when_they_make_one_whole_game(client, letters):
+    text = '[Event "Kd4 Sf3"]\n\n' + PLAYED.translate(str.maketrans("KQRBN", letters))
+    found = read(client, text)
+    assert found["moves"] == read(client, PLAYED)["moves"] and found["event"] == "Kd4 Sf3"
+
+
+def test_the_letters_count_in_the_main_line_of_the_first_game(client):
+    text = f"1. e4 e5 {{not Nd3}} 2. Sf3 (2. Lc4 {{or Qh5}} Sf6) 2... Sc6 1-0\n\n{PLAYED}"
+    found = read(client, text)
+    assert [m["san"] for m in found["moves"]] == ["e4", "e5", "Nf3", "Nc6"] and found["more"] == 1
+
+
+def test_a_pawn_becomes_the_piece_that_another_language_names(client):
+    ending = '[FEN "8/P1P1k3/8/8/8/8/8/4K3 w - - 0 1"]\n\n1. a8=D Kd7 2. c8S Kd8'
+    assert [m["san"] for m in read(client, ending)["moves"]] == ["a8=Q", "Kd7", "c8=N", "Kd8"]
+
+
+def test_symbols_in_a_header_stay_and_a_pawn_becomes_the_piece_that_is_named(client):
+    headers = '[Event "♘ \u2013 club"]\n[FEN "8/P3k3/8/8/8/8/8/4K3 w - - 0 1"]'
+    found = read(client, f"{headers}\n\n1. a8=♕ Kd6")
+    assert found["event"] == "♘ \u2013 club" and [m["san"] for m in found["moves"]] == ["a8=Q", "Kd6"]
+
+
+@pytest.mark.parametrize(("text", "says"), [
+    ("1. e4 e5 2. Sf3 Sc6 3. Ld4 Lc5 4. d3 d6 1/2-1/2", "Move 2 for White, Sf3, cannot be read. Use K, Q, R, B and N"),
+    ("1. e4 e5 2. Nf3 (2. Lc4 Sf6) 2... Sc6 3. Bb5", "Move 2 for Black, Sc6, cannot be read. Use K, Q, R, B and N"),
+    ("1. e4 e5 2. \u041af3 \u041ac6", "Move 2 for White, \u041af3, cannot be read. Use K, Q, R, B and N"),  # in Russian
+    ("1. e4 e5 2. \xa4f3 \xa4c6", "Move 2 for White, \xa4f3, cannot be read"),  # as a PDF with a chess font is copied
+    ("1. e4 e5 2. N f3 N c6", "Move 2 for White, N f3, cannot be read"),
+    ("Alex against Sam 1. e4 e5 2. N:f3 N:c6", "Move 2 for White, N:f3, cannot be read"),
+    ("1. e4 e5 2. knight f3 knight c6", "Move 2 for White, knight f3, cannot be read"),
+    ("1. e4 e5 2.\nN\nf3 N\nc6", "Move 2 for White, N f3, cannot be read"),
+    ("1. E4 E5 2. Nf3 NC6", "Move 1 for White, E4, cannot be read"),
+    ("1. Pe4 Pe5 2. Nf9 Nc6", "Move 2 for White, Nf9, cannot be read"),
+    ("1. e4 e5 2. Springer f3", "Move 2 for White, Springer f3, cannot be read"),
+    ("1. e4 e5 2. Nf3 Nf9 3. d5", "Move 2 for Black, Nf9, cannot be read"),
+    ("1. e4 e5 2. Nf3 Nf9", "Move 2 for Black, Nf9, cannot be read"),
+    ("1. e4 d5 2. exd Nf6 3. d4", "Move 2 for White, exd, cannot be read"),
+    ("1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. OO d6", "Move 4 for White, OO, cannot be read"),
+    ('[FEN "4k3/8/8/8/8/8/4P3/4K3 b - - 0 30"]\n\n30... Td8 31. e4', "Move 30 for Black, Td8, cannot be read"),
+    ("1. e4 e5 2. Nf6 Sc6", "Move 2 for White, Nf6, cannot be played there"),  # the first fault is the one that is told
+    ("1. e4 e5 2. Nf6) ?? Nc6", "Move 2 for White, Nf6, cannot be played there"),
+])  # fmt: skip
+def test_a_move_that_is_left_out_is_never_passed_over(client, text, says):
+    """python-chess goes on without a word about it, and the rest is a game that nobody played."""
+    assert says in refused(client.post("/api/games/read", json={"text": text}))
+
+
+@pytest.mark.parametrize("text", [
+    "Alex against Sam, C65, board B2\ne4 e5 2. Nf3 Nc6",
+    "1. e4 {Sf3 is German, Nf9 is nothing} e5 (1... Sf6 2. Lc4) 2. Nf3 ; Sf3 again\nNc6",
+    "1.e4 e5 2.Nf3! +0.3 Nc6?! \xb1 1-0 C65 Black resigned in round 2",
+    "1 e4 0.1s e5 2.3s 2 Nf3 0:05 Nc6 0.00",
+    "1... e4 1... e5 2. Nf3 This is the main line. 2... Nc6 and Black is fine",
+    "Italian Game 1.e4 e5 2.Nf3 Nc6",
+    "Ruy Lopez:1.e4 best by test e5 2.Nf3 the main line. 2...Nc6",
+    "1. e4 and I e5 2. Be careful, a Nf3 and Nc6",
+    "1. e4 00:00:05 e5 00:05 2. Nf3 10.00 Nc6 00:00:09",
+    "1. e4 D4 is next. White:e5 2. Nf3 to hold the E5 square. 2... Nc6 with an eye on D4",
+    "1. e4 N e5 D 2. Nf3 E5 2... Nc6 1-0 Board B2",
+])  # fmt: skip
+def test_what_is_said_between_the_moves_is_still_passed_over(client, text):
+    assert [m["san"] for m in read(client, text)["moves"]] == ["e4", "e5", "Nf3", "Nc6"]
+
+
+def test_a_capture_en_passant_may_be_called_one(client):
+    text = "1. e4 a6 2. e5 d5 3. exd6 e.p. Qxd6 4. Qh5 ch Nc6 5. Qxf7+ mate"
+    assert [m["san"] for m in read(client, text)["moves"]][4:6] == ["exd6", "Qxd6"]
+
+
 def test_a_move_that_is_a_pass_is_not_chess(client):
     text = "1. e4 e5 2. Nf3 -- 3. Nxe5 Nc6 1-0"
     assert "Move 2 for Black is a pass" in refused(client.post("/api/games/read", json={"text": text}))
@@ -311,6 +397,41 @@ def test_a_game_that_was_kept_before_the_checks_does_not_stop_the_refresh(client
     assert set(rows) == {game_id, "pgn000000000001"} and rows[game_id]["my_rating"] == 1100
     assert (rows["pgn000000000001"]["my_rating"], len(rows["pgn000000000001"]["opp_username"])) == (None, 40)
     assert "pgn000000000002 cannot be kept in the table and is left out" in capsys.readouterr().out
+
+
+ON_LICHESS = "https://lichess.org/abcd1234"
+
+
+@pytest.mark.parametrize(("result", "said", "how"), [
+    ("0-1", "PrimeTime won by resignation", "resigned"),
+    ("0-1", "Resigner won on time", "timeout"),
+    ("0-1", "Sam won - game abandoned", "abandoned"),
+    ("0-1", "Won on time", "timeout"),  # as a game that was played here says it
+    ("0-1", "Time forfeit", "timeout"),
+    ("0-1", "Timea gewann durch Aufgabe", "lose"),
+    ("0-1", "Normal", "lose"),
+    ("0-1", "", "lose"),
+    ("1/2-1/2", "Game drawn by timeout vs insufficient material", "timevsinsufficient"),
+    ("1/2-1/2", "Time forfeit", "timevsinsufficient"),
+    ("1/2-1/2", "Game drawn by agreement", "agreed"),
+])  # fmt: skip
+def test_how_a_game_ended_is_what_its_pgn_says_of_it(client, result, said, how):
+    kept = pasted.find(keep(client, pgn("1. e4 e5 2. Nf3", "Alex", "Sam", result, Termination=said)))
+    assert (kept["my_result"], kept["opp_result"]) == (how, how if result == "1/2-1/2" else "win")
+
+
+def test_a_normal_end_on_lichess_without_a_mate_is_a_resignation(client):
+    more = {"Termination": "Normal", "Site": ON_LICHESS}
+    kept = [pasted.find(keep(client, pgn(moves, "Alex", "Sam", result, **more))) for moves, result in
+            (("1. e4 e5", "0-1"), ("1. f3 e5 2. g4 Qh4#", "0-1"), ("1. e4 e5 2. Nf3", "1/2-1/2"))]  # fmt: skip
+    assert [row["my_result"] for row in kept] == ["resigned", "checkmated", "agreed"]
+
+
+def test_a_game_that_was_kept_with_the_wrong_end_gets_the_one_its_pgn_tells(client):
+    game_id = keep(client, pgn("1. e4 e5", "Alex", "PrimeTime", "0-1", Termination="PrimeTime won by resignation"))
+    path = pasted.pasted_file()
+    path.write_text(path.read_text(encoding="utf-8").replace('"resigned"', '"timeout"'), encoding="utf-8")
+    assert '"timeout"' in path.read_text(encoding="utf-8") and pasted.find(game_id)["my_result"] == "resigned"
 
 
 def test_the_same_game_from_the_other_side(client, quick_engine):

@@ -60,6 +60,27 @@ def test_a_wrong_board_is_noticed(line, wrong):
     assert (found == []) if wrong is None else (len(found) == 1 and wrong in found[0])
 
 
+PINNED = "4k3/3p4/8/4n3/8/8/3P4/R5K1 w - - 0 1"
+
+
+@pytest.mark.parametrize(
+    ("line", "wrong"),
+    [
+        ("Re1 Ke7 {The king comes to protect it.}", "The king comes to protect it"),
+        ("Re1 d6 {A pawn protects it now.}", None),
+        ("Re1 d6 {It guards the knight.}", None),
+        ("Re1 d6 {Your king guards the knight.}", "Your king guards the knight"),
+        ("Re1 d6 {A pawn guards the bishop.}", "A pawn guards the bishop"),
+        ("Re1 Ke7 {Nothing guards the knight, and the king has to protect it.}", None),
+        ("{The pawn protects it.} Re1 d6", "The pawn protects it"),
+    ],
+)
+def test_a_piece_that_is_said_to_guard_another_one_does(line, wrong):
+    """The lesson on pins said that the king on e7 protects a knight on e5, which the rook takes for nothing."""
+    found = knowledge.problems(_note(body=f"One idea.\n\n## Boards\n\n- `{PINNED}` | best Re1 | {line} | Won.\n"))
+    assert (found == []) if wrong is None else (len(found) == 1 and wrong in found[0]), found
+
+
 def test_what_a_board_shows_is_said_in_words():
     fork = "4k3/8/8/8/8/1q6/8/R3K3 w - - 0 1"
     boards = _note(
@@ -149,6 +170,15 @@ def test_search_finds_the_note_a_player_would_mean():
 def test_a_pass_in_a_question_is_not_one_of_its_moves(passed):
     assert notesearch.moves_in(f"is 1.e4 {passed} any good") == (["e4"], ["e2e4"])
     assert notesearch.moves_in(f"{passed} what is 1.e4 c6") == (["e4", "c6"], ["e2e4", "c7c6"])
+
+
+def test_a_long_text_is_looked_up_by_its_beginning():
+    begins = "how do i win with an extra pawn and stop the rook of my opponent"
+    article = " ".join(f"word{n}" for n in range(3000))
+    short = " ".join(f"{begins} {article}".split()[: notesearch.MOST_WORDS])
+    assert notesearch.meant(f"{begins} {article}")[:3] == notesearch.meant(begins)[:3]
+    assert len(notesearch.meant(f"{begins} {article}")) <= 2 * notesearch.MOST_WORDS
+    assert [n.id for n in notesearch.search(f"{begins} {article}")] == [n.id for n in notesearch.search(short)] != []
 
 
 def test_search_understands_how_people_ask():

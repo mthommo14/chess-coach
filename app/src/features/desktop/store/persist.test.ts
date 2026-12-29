@@ -165,6 +165,7 @@ describe('what cannot be read', () => {
 });
 
 describe('two windows', () => {
+  const nothing = () => EMPTY_PROGRESS;
   const FRESH = { thread: 'z', board: 'z-b' };
   const plain = (id: string) => makeThread(id, 'teal', [gameBoard(`${id}-b`, { id, outcome: 'won', color: 'white', opponent: 'example_friend', ended_at: '' })]);
   const row = (...ids: string[]): Workspace =>
@@ -193,7 +194,7 @@ describe('two windows', () => {
   test('an answer that is read here is not written over', () => {
     const mine = holding(freeBoard('a'), { chat: ASKING });
     const theirs = holding(freeBoard('a', { orientation: 'black' }), { draft: 'x' });
-    const next = adopt(mine, { thread: theirs, turns: 0 });
+    const next = adopt(mine, { thread: theirs, turns: 0 }, nothing);
     expect(next).toMatchObject({ draft: 'x', words: 'here', boards: [{ orientation: 'black' }] });
     expect(next.chat).toBe(mine.chat);
   });
@@ -201,8 +202,8 @@ describe('two windows', () => {
   test('a conversation that went on there is read again, and a lesson plays in one window only', () => {
     const mine = holding(freeBoard('a'), { chat: { ...ASKING, turn: INITIAL_CHAT_STATE.turn } });
     const further = readThread({ ...(written(keptThread(mine)) as object), turns: 2 })!;
-    expect(adopt(mine, further).words).toBe('kept');
+    expect(adopt(mine, further, nothing).words).toBe('kept');
     const playing = newBoard('l', { kind: 'walk', id: 'w', title: 'Forks', walk: null, from: 0, going: true, trying: null, reply: null });
-    expect(adopt(holding(playing), { thread: holding(playing), turns: 0 }).boards[0]!.subject).toMatchObject({ going: false });
+    expect(adopt(holding(playing), { thread: holding(playing), turns: 0 }, nothing).boards[0]!.subject).toMatchObject({ going: false });
   });
 });

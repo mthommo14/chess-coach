@@ -8,7 +8,8 @@ It includes or uses the work below.
 | [Lichess puzzle tagger](https://github.com/ornicar/lichess-puzzler) | AGPL-3.0 | Vendored unchanged in `third_party/lichess-puzzler-tagger/` and imported by the engine. |
 | [Stockfish](https://stockfishchess.org), through the npm package [`stockfish`](https://github.com/nmrugg/stockfish.js) | GPL-3.0 | Run as a separate program: on the computer or server, where npm installs it or `scripts/deploy.sh` copies it with its licence, and in the browser, from `app/public/engine/` with its licence. |
 | [python-chess](https://github.com/niklasf/python-chess) | GPL-3.0-or-later | A Python dependency. Not in this repository. |
-| [chess.js](https://github.com/jhlywa/chess.js) | BSD-2-Clause | An npm dependency. Not in this repository. |
+| [chess.js](https://github.com/jhlywa/chess.js) | BSD-2-Clause | An npm dependency, in the script that a browser loads. Not in this repository. Full notice in [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
+| [React](https://github.com/facebook/react), [marked](https://github.com/markedjs/marked), and small parts of [Babel](https://github.com/babel/babel), [Expo](https://github.com/expo/expo) and [React Native](https://github.com/facebook/react-native) | MIT | npm dependencies, in the script that a browser loads. Not in this repository. Full notice in [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
 | [Lichess puzzle database](https://database.lichess.org/#puzzles) | CC0 | Downloaded when you import the library. Only the evals' small sample is in this repository. |
 | [Lichess game database](https://database.lichess.org) | CC0 | Read once by `engine/experiments/triage.py` to measure the quick look. Not in this repository. |
 | [Lichess chess-openings](https://github.com/lichess-org/chess-openings) | CC0 | Downloaded when it is needed. Not in this repository. |

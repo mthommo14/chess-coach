@@ -122,6 +122,47 @@ def friend(built, tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture
+def visit(monkeypatch):
+    """Asks for one address, and says how many times that opened the state in SQLite and how many statements it took.
+    No answer may keep the state open while it asks the player's games or the library."""
+    import duckdb
+
+    from chess_coach import db, queries, state
+
+    opened, statements, still_open, open_meanwhile = [], [], set(), []
+
+    class Watched(state._Connection):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.set_trace_callback(statements.append)
+            opened.append(self)
+            still_open.add(self)
+
+        def close(self):
+            super().close()
+            still_open.discard(self)
+
+    def watched(ask):
+        def asked(*args, **kwargs):
+            open_meanwhile.append(len(still_open))
+            return ask(*args, **kwargs)
+
+        return asked
+
+    def visit(client, address: str) -> tuple[int, int]:
+        for seen in (opened, statements, open_meanwhile):
+            seen.clear()
+        assert client.get(address).status_code == 200
+        assert open_meanwhile and not any(open_meanwhile)
+        return len(opened), len(statements)
+
+    monkeypatch.setattr(state, "_Connection", Watched)
+    for place, name in ((duckdb, "connect"), (db, "library_ready"), (queries, "library_ready")):
+        monkeypatch.setattr(place, name, watched(getattr(place, name)))
+    return visit
+
+
+@pytest.fixture
 def chat_client(built, monkeypatch):
     from chess_coach import server
     from chess_coach.coach import chat

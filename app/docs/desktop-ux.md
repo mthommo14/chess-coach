@@ -35,6 +35,9 @@ Where the code and this page disagree, one of them has a mistake.
 - Without the scoresheet the two sides stand at the board, with what they took and their clocks: in a column beside it where there is room, so that the board stays as large as it was, and over and under it elsewhere.
 - One that is pushed over the edge of the window, pulled very narrow, or put away with its button leaves a tongue there, and a press on that brings it back, or a hand that pulls it in.
   As long as a hand has it, it comes back with a hand that turns round.
+- Where one of two sheets that lie over each other goes or comes, the other one becomes higher or lower little by little while everything else finds its place, and the one that goes leaves as it lay there (`grows` in `geometry.ts`, `wayFrom` in `shell/table/way.ts`).
+  A sheet has its new width at once, because its lines are wrapped anew for it.
+  When a low scoresheet has moved the rows of moves to keep the one on the board in sight, they go back once there is room (`coach/MoveRows.tsx`).
 - A sheet that gets no narrower goes on with the hand: it keeps that width and goes over the edge of the window, or under the list where that lies between, and everything else comes into its room by the same measure (`pushed` in `shell/table/moving.ts`).
   Let go before 62% of its least width it comes back, and after that it goes; the line under the hand is there only as long as it would come back.
   A hand that pulls it in by its tongue sees the same the other way round.
@@ -57,6 +60,7 @@ Where the code and this page disagree, one of them has a mistake.
 
 `geometry.ts` works out one plan for everything, from the size of the window and what a hand has moved.
 Every thing registers itself with `ref={thing('talk')}` and is brought to its place by `shell/table/`, which alone writes a `transform`.
+Only a sheet that becomes higher or lower is laid out on its way.
 Nothing else gives a thing on the table a place: another part asks for a change of the plan.
 While a hand pulls, the same plan is worked out for each frame without React, which hears of it when the hand lets go.
 The board is only stretched until then, and is drawn for its new size at the end (`data-pulls` in `stage.css`).
@@ -184,6 +188,7 @@ A board is a base line and at most one layer over it.
 - The list of threads has every conversation that the server keeps, up to 1,000.
 - All windows share the threads, and a board that another window changed never plays by itself.
   Each board, the order they hang in, and each other thing of a thread such as its name or its draft, is as in the window that changed it; what two windows both changed is as in the one that saved last (`withOwn` in `store/persist.ts`).
+  A set of puzzles goes on from where the player got to in the other window, and each window looks back through the moves by itself (`elsewhere` in `store/subjects.ts`).
 - Every thread, every page of the library and what it has open is an entry in the browser's history with an address of its own, and so is each menu and window over the page.
   Back closes what lies over the page first, then goes to the place before, and leaves the app only from its first screen.
   An address holds a page's name or a thread's id, and nothing the player typed (`store/address.ts`, `shell/history.ts`).
@@ -470,6 +475,7 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 - What the server refuses is said with the time from which it is worth another try, and the field keeps what was typed.
 - Whoever was here before is greeted, and their address is in the field.
 - When another account signs in than the last time, what the browser kept of the last one goes before anything is shown (`signin/forget.ts`).
+  A page that was about somebody else is loaded once more for them, so that nothing of the last one is in its memory either (`signin/SignInGate.web.tsx`).
 
 The account on Chess.com or Lichess is asked for in a window with two steps (`shell/first/LinkUp.tsx`): the name, and then whether that is them and from which day their games are brought in.
 
@@ -771,6 +777,8 @@ The app then stands up under it and takes its place, and nothing moves, blinks o
 - The picture lies over the app until the app shows the same, because a page begins with less than it had.
   Any press, key, turn of the wheel or of the phone takes it away at once, and so does something that is otherwise than it was.
 - What is pressed before the app stands is pressed in the app when that has the same thing at the same place.
+- When the script of the app cannot be fetched, or stops before the app has drawn itself, one sentence and **Load it again** stand there in place of all this (`early/draw.ts`).
+  That happens without a connection, and to a page from before a new version, whose script is gone.
 - What the browser kept is read as text that anybody may have written.
   Only the elements and attributes that `early/picture.ts` lists are made of it, one by one, and one thing else in it means no picture.
 
@@ -793,7 +801,7 @@ What this asks of somebody who changes a component:
 - The board, Stockfish and a game that has begun go on without it.
 - When the server is newer than the page, the same line offers to load it again.
 - A part that breaks says so and leaves the others alone.
-  When the whole page cannot be drawn it offers **Load it again** and **Start fresh**.
+  When the whole page cannot be drawn, also the first visit or the way in, it offers **Load it again** and **Start fresh** (`shell/ErrorBoundary.tsx`, around everything in `index.web.tsx`).
 
 ## Measures
 
@@ -847,6 +855,9 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 - The sheet under a phone's board follows the finger that pulls it up, and the board becomes smaller by the same measure, with the scoresheet beside it at the top.
   A finger has it by its head, or anywhere else in it where there is nothing to scroll that way: a pull up on a talk that is at its end raises it, and a pull down on one that is at its top lowers it (`coach/pulled.ts`).
   The words stay under the finger meanwhile, and go to their new place with the sheet when it is let go (`coach/following.ts`).
+  The answers to press and the text box stay at the foot of the window, and the words go under them (`shell/table/foot.ts`).
+  Only the head of the sheet pushes them out, where a low phone has no room for both.
+  Where they are higher or lower once the sheet is up or down, or a keyboard comes or goes, their upper edge goes there from where it was seen.
   It comes down by the handle, by a press on the small board, by Escape, by the browser's Back, and by itself when something is put on the board.
 - Where the page scrolls, "All boards" stands at the end of the row of boards, and a row that goes along with the board never moves the page (`showInArea.ts`).
 - While it is low, the answers to press are one row that is pushed sideways.

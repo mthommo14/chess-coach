@@ -37,9 +37,9 @@ def rows(g: dict, evals: list[int] | None = None, depth: int = 18) -> list[dict]
     return analyse.move_rows(g, nodes, positions, found, [depth] * len(positions))
 
 
-def curve(*wins: float, loss: dict[int, float] | None = None) -> list[dict]:
+def curve(*wins: float, start: float = 50.0) -> list[dict]:
     """Bare rows for the story rules: the player is White and `wins` is their win chance after every ply."""
-    out, before = [], 50.0
+    out, before = [], start
     for i, after in enumerate(wins):
         mine = i % 2 == 0
         out.append({

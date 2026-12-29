@@ -5,6 +5,7 @@ cd engine && CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach ac
 
 import argparse
 import os
+import time
 from datetime import UTC, datetime, timedelta
 
 SPENT_DAYS = 30
@@ -105,8 +106,15 @@ def _sizes() -> dict[str, int]:
         return dict(con.execute(sql, (len(postgres.SCHEMA_NAME), postgres.SCHEMA_NAME)).fetchall())
 
 
+def _ago(seconds: float) -> str:
+    for size, unit in ((86_400, "day"), (3600, "hour"), (60, "minute")):
+        if seconds >= size:
+            return f"{_count(int(seconds // size), unit)} ago"
+    return "less than a minute ago"
+
+
 def _list(_: argparse.Namespace) -> None:
-    from chess_coach import accounts_store, players, postgres
+    from chess_coach import accounts_store, players, postgres, work_queue
 
     _needs("ALLOWED_EMAIL")
     spent, searched, sizes, everybody = _spent(), _searched(), _sizes(), accounts_store.everybody()
@@ -130,6 +138,9 @@ def _list(_: argparse.Namespace) -> None:
     print(f"{_count(len(everybody), 'account')}. There can be {accounts_store.MOST_ACCOUNTS} besides yours.")
     if rest := sum(usd for who, usd in spent.items() if who not in theirs):
         print(f"Accounts that are gone spent ${rest:.2f} in the last {SPENT_DAYS} days.")
+    heard = work_queue.last_seen()
+    told = "never heard of" if heard is None else f"last heard of {_ago(time.time() - heard)}"
+    print(f"The computer that reads games was {told}.")
 
 
 def _say_player(player_id: str, where: str, usd: float, size: int) -> None:

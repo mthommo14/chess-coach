@@ -581,7 +581,7 @@ export type ChatEvent =
   | { readonly event: 'level'; readonly data: { readonly level: PlayerLevel } }
   | {
       readonly event: 'error';
-      readonly data: { readonly code: ErrorCode; readonly message: string };
+      readonly data: { readonly code: ErrorCode; readonly message: string; readonly retry_at?: IsoTimestamp | null };
     }
   | { readonly event: 'done'; readonly data: Record<string, never> };
 

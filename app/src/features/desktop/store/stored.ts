@@ -2,13 +2,14 @@
 // is checked and lines are rebuilt from their moves, so what cannot be read is its fallback and never a crash later on.
 import { SQUARES, type Square } from 'chess.js';
 
-import { isBoardEvent, isFen } from '@/api/shapes';
+import { isBoardEvent } from '@/api/shapes';
 import type { ArrowTone, AttemptRequest, BoardArrow, BoardEvent, Color, GameOutcome, MoveBy, PuzzleSet, TriedMove } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { readItem as readSaid } from '@/features/chat/readItem';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 import { count, fields, known, list, oneOf, text } from '@/lib/check';
 
+import { positionIn } from '../board/play/setup';
 import type { Drill } from '../drill';
 import { makeShow } from './layers';
 import { lineFrom } from './line';
@@ -20,7 +21,7 @@ const PLAYERS: readonly MoveBy[] = ['me', 'coach', 'puzzle', 'engine', 'lesson']
 const SHOWS: readonly Show['kind'][] = ['why', 'best', 'line', 'lesson'];
 const TONES: readonly ArrowTone[] = ['good', 'bad', 'neutral'];
 
-const legalFen = (value: unknown): string | null => (isFen(value) ? value : null);
+const legalFen = (value: unknown): string | null => positionIn(text(value) ?? '');
 
 export function readLine(value: unknown): Line | null {
   const stored = fields(value);

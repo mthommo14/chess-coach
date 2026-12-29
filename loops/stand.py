@@ -1,4 +1,5 @@
-"""Serves a checkout for a measure or a round: its own build of the app, over a fresh copy of the made-up player's data.
+"""Serves a checkout for a measure or a round: its own build of the app, over a fresh copy of the made-up player's data,
+with all that is written in it made by the engine of this checkout.
 
     python -m loops.stand <checkout> <port> [--data FOLDER]     serves until it is stopped
 
@@ -7,6 +8,8 @@ Never the data of a real player, never port 8000, and no key goes in, so no coac
 
 import argparse
 import contextlib
+import hashlib
+import os
 import shutil
 import subprocess
 import sys
@@ -20,6 +23,9 @@ from pathlib import Path
 from loops import places
 
 SERVE = "import sys, uvicorn; uvicorn.run('chess_coach.server:create_app', factory=True, host='127.0.0.1', port=int(sys.argv[1]), log_level='warning')"  # noqa: E501
+WRITE = "from chess_coach import state; from evals import world; world.pipeline(); state.init()"
+PLAYER = {"CHESS_COACH_USERNAME": "example_player", "CHESS_COACH_PLAYER_NAME": "Alex", "CHESS_COACH_MORE_PLAYERS": "[]"}
+KEPT = 24 * 3600  # seconds after which data that nobody asked for goes: it can be made again
 
 
 def built(folder: Path) -> Path:
@@ -43,8 +49,9 @@ def built(folder: Path) -> Path:
     return out
 
 
-def world(to: Path) -> Path:
-    """A copy of the made-up player's data, which `evals.world` builds once with the pipeline that every player has."""
+def _games() -> Path:
+    """The made-up player's games and what Stockfish found in them, the same for every checkout. `evals.world` made them
+    once, with the pipeline that every player has."""
     template = places.HOME / "world"
     with places.locked("world"):
         if not (template / "coach.duckdb").exists():
@@ -52,7 +59,70 @@ def world(to: Path) -> Path:
             if not (made / "coach.duckdb").exists():
                 raise RuntimeError(f"{made} is missing. Run `uv run python -m evals.run --first 1` once.")
             shutil.copytree(made, template, ignore=shutil.ignore_patterns("*.lock"))
-    shutil.copytree(template, to, dirs_exist_ok=True)
+    return template
+
+
+def _state(folder: Path) -> str:
+    """Another word for every other state of what writes the data: the engine of this checkout, the steps, the games."""
+    source, said = folder / "engine" / "src", hashlib.sha256()
+    for file in sorted(f for f in source.rglob("*") if f.is_file() and "__pycache__" not in f.parts):
+        said.update(file.relative_to(source).as_posix().encode() + b"\0" + file.read_bytes() + b"\0")
+    said.update((places.BASE / "engine" / "evals" / "world.py").read_bytes())
+    said.update(str((_games() / "coach.duckdb").stat().st_mtime_ns).encode())
+    return said.hexdigest()[:16]
+
+
+def player(folder: Path) -> Path:
+    """The made-up player as this checkout knows them. What the app says of a puzzle, a mistake or a game is worked out
+    once and stored, so words of an older version would stand there after any mend. Kept for each state of the engine:
+    a measure takes a copy (`world`) and never writes here."""
+    top, key = places.HOME / "players", _state(folder)
+    out = top / key
+    with places.locked(f"player-{key}"):
+        if not out.exists():
+            _write_anew(folder, out)
+        os.utime(out)
+    for old in top.iterdir():
+        with contextlib.suppress(OSError):
+            if time.time() - old.stat().st_mtime > KEPT:
+                shutil.rmtree(old) if old.is_dir() else old.unlink()
+    return out
+
+
+def _write_anew(folder: Path, out: Path) -> None:
+    """Seconds, because what Stockfish said is kept with the games. It does not wait for a heavy slot: whoever has one
+    may be waiting for this."""
+    from chess_coach import fullspeed
+
+    half = out.with_name(f"{out.name}.{os.getpid()}.half")
+    shutil.rmtree(half, ignore_errors=True)
+    shutil.copytree(_games(), half)
+    paths = [folder / "engine" / "src", places.BASE / "engine", places.BASE]  # its engine, and the steps of `loops`
+    env = places.environment(folder, PYTHONPATH=os.pathsep.join(map(str, paths)), CHESS_COACH_DATA_DIR=str(half),
+                             **PLAYER)  # fmt: skip
+    log = out.with_name(f"{out.name}.log")
+    with log.open("w", encoding="utf-8") as f:
+        step = subprocess.Popen([places.python(folder), "-c", WRITE], cwd=folder / "engine", env=env, stdout=f,
+                                stderr=subprocess.STDOUT, creationflags=places.QUIET)  # fmt: skip
+        fullspeed.ask(step.pid)
+        failed = step.wait()
+    if failed or not (half / "coach.duckdb").exists():
+        shutil.rmtree(half, ignore_errors=True)
+        said = log.read_text(encoding="utf-8", errors="replace")[-1500:]
+        raise RuntimeError(f"The engine of {folder} could not write the made-up player's data. See {log}:\n{said}")
+    for left in reversed(range(20)):
+        try:
+            half.replace(out)
+            return
+        except PermissionError:  # Windows may hold a file of it for a moment longer
+            if not left:
+                raise
+            time.sleep(0.5)
+
+
+def world(to: Path, folder: Path) -> Path:
+    """A copy of the made-up player's data, written by this checkout, for one measure to use and change."""
+    shutil.copytree(player(folder), to, dirs_exist_ok=True)
     return to
 
 
@@ -75,10 +145,8 @@ def serving(folder: Path, port: int, data: Path | None = None, code: str = SERVE
     web = built(folder)
     own = Path(tempfile.mkdtemp(prefix="stand-", dir=_temp())) if data is None else data
     if data is None:
-        world(own)
-    told = places.environment(folder, CHESS_COACH_DATA_DIR=str(own), CHESS_COACH_WEB_DIR=str(web),
-                              CHESS_COACH_USERNAME="example_player", CHESS_COACH_PLAYER_NAME="Alex",
-                              CHESS_COACH_MORE_PLAYERS="[]", **env)  # fmt: skip
+        world(own, folder)
+    told = places.environment(folder, CHESS_COACH_DATA_DIR=str(own), CHESS_COACH_WEB_DIR=str(web), **PLAYER, **env)
     log = (own / "server.log").open("w", encoding="utf-8")
     server = subprocess.Popen([places.python(folder), "-c", code, str(port)], cwd=folder / "engine", env=told,
                               stdout=log, stderr=subprocess.STDOUT, creationflags=places.QUIET)  # fmt: skip

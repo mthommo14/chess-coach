@@ -5,6 +5,7 @@ import asyncio
 import json
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -195,6 +196,53 @@ def test_a_coach_that_falls_silent_is_given_up(client, monkeypatch):
     sid = ask(client, "Who is better?")
     [turn] = read(client, sid)
     assert turn["status"] == "failed" and turn["events"][-1]["event"] == "error"
+
+
+async def told(manager: chat.ChatManager, message: str) -> tuple[str, list[tuple[str, dict]]]:
+    """The conversation, and what the app hears of one question. It fails when the stream does not end."""
+    sid = await manager.begin(None, message)
+    async with asyncio.timeout(10):
+        return sid, parse_stream("".join([part async for part in manager.stream(sid, message)]))
+
+
+@pytest.mark.parametrize("hosted", [True, False])
+def test_the_hosted_copy_gives_a_slow_answer_up_before_its_request_is_ended(client, monkeypatch, hosted):
+    """Vercel cuts the stream after 300 seconds, however much the coach is still saying."""
+    monkeypatch.setattr(chat, "hosted", lambda: hosted)
+    # Enough for the first words, which take half a second in a test that is run alone, and much less than the pauses.
+    monkeypatch.setattr(chat, "HOSTED_SECONDS", 3)
+    pauses = ["pause"] * (30 if hosted else 2)
+    FakeClient.script = [*text_block_events("You ask well. Let me ", "look."), *pauses, *SAID[4:]]
+    manager = chat.ChatManager()
+    sid, events = asyncio.run(told(manager, "What do I get wrong?"))
+    [turn] = state.chat_turns(sid)
+    names = [name for name, _ in events]
+    if hosted:
+        assert names[-3:] == ["text_delta", "error", "done"] and events[-2][1]["code"] == "unavailable"
+        assert turn["status"] == "failed" and turn["events"][-1]["event"] == "error"
+    else:
+        assert "error" not in names and (turn["status"], turn["events"]) == ("done", KEPT)
+    assert not manager.is_running(sid) and FakeClient.instances[-1].closed
+
+
+def test_the_coach_is_done_well_before_vercel_ends_the_request():
+    hosting = Path(__file__).parents[2] / "hosting" / "vercel.json"
+    most = json.loads(hosting.read_text(encoding="utf-8"))["functions"]["app.py"]["maxDuration"]
+    assert most > chat.HOSTED_SECONDS + 2 * chat.TAKE_OVER_SECONDS  # a question may wait for the one before it, twice
+
+
+def test_an_answer_whose_last_words_cannot_be_told_ends_all_the_same(client, monkeypatch):
+    """It went on for good: the app got its pings, and the conversation was never free again."""
+
+    def broken(self) -> str:
+        raise KeyError("uci")
+
+    monkeypatch.setattr(chat.lines.Reader, "end", broken)
+    FakeClient.script = [*text_block_events("You ask well. Let me ", "look.")[:3], result()]
+    manager = chat.ChatManager()
+    sid, events = asyncio.run(told(manager, "What do I get wrong?"))
+    assert [name for name, _ in events][-2:] == ["error", "done"] and not manager.is_running(sid)
+    assert [t["status"] for t in state.chat_turns(sid)] == ["failed"]
 
 
 def test_a_conversation_goes_on_when_claude_code_has_deleted_its_own_record(client):

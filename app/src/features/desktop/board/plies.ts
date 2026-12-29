@@ -3,7 +3,7 @@ import type { GameReview } from '@/api/types';
 
 import { gradeOf, worthMarking, type Grade } from '../reviewModel';
 import { START_FEN, type Board, type Line } from '../store/model';
-import { isGame, owesMove } from '../store/play';
+import { isGame, owesMove, playEnding } from '../store/play';
 import { brilliantAt, goodMoveAt } from '../store/subjects';
 import { chaptersOf } from './slots';
 
@@ -54,6 +54,7 @@ export function sentenceFor(board: Board): string | null {
   if (board.caption) return board.caption.under;
   switch (subject.kind) {
     case 'play':
+      if (playEnding(board) !== null) return 'The game is over.';
       return isGame(board) && owesMove(board) ? ON_ITS_WAY : 'Go on, move something. The board is always yours.';
     case 'ai':
       return subject.status === 'playing' ? ON_ITS_WAY : null;

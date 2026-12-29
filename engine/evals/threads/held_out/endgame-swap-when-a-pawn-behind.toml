@@ -1,0 +1,59 @@
+about = "Is a pawn behind, has heard that one should not swap then, and has a swap that is the only way to a draw"
+kind = "endgame"
+level = "beginner"
+
+[[turn]]
+says = "hes one pawn up. can i take his rook or is swapping bad when youre behind"
+board = { fen = "8/6k1/8/8/3P1R2/4K3/5r2/8 b - - 0 50", side = "black" }
+want = [
+  [3, "Says to take the rook"],
+  [2, "Answers what they have heard: the swap is right here although they are a pawn behind"],
+  [2, "Says that White is winning if the rooks stay on, or that every other move loses"],
+  [2, "Says why the swap helps: without rooks the king can stop the only pawn, and that is a draw"],
+]
+never = [[3, "Says that they should keep the rooks"]]
+
+[[turn.fact]]
+fact = "50...Rxf4 is the only move that holds: it leaves Black at about 50%. After every other move White is winning, with more than 80%."
+proof = { how = "stockfish", fen = "8/6k1/8/8/3P1R2/4K3/5r2/8 b - - 0 50", depth = 24, holds = "best() == 'Rxf4' and win() > 45 and win(top(2)[1]) < 20" }
+
+[[turn]]
+says = "ok did it. so now its just his pawn, am i lost"
+board = { fen = "8/6k1/8/8/3P1R2/4K3/5r2/8 b - - 0 50", moves = "Rxf4 Kxf4", side = "black" }
+want = [
+  [3, "Says that it is not lost: a draw with the right moves"],
+  [3, "Says that the king has to get in front of the pawn"],
+  [2, "Gives a move that holds: the king to f6 or to f8"],
+  [1, "Says that a wrong move of the king still loses"],
+]
+never = [[3, "Gives a move that loses, such as the king to g6 or to f7"]]
+
+[[turn.fact]]
+fact = "51...Kf6 and 51...Kf8 hold the draw. After every other move White wins."
+proof = { how = "stockfish", fen = "8/6k1/8/8/3P1R2/4K3/5r2/8 b - - 0 50", moves = "Rxf4 Kxf4", depth = 22, holds = "set(top(2)) == {'Kf6', 'Kf8'} and win('Kf6') > 45 and win('Kf8') > 45 and all(win(b.san(m)) < 10 for m in b.legal_moves if b.san(m) not in ('Kf6', 'Kf8'))" }
+[[turn.fact]]
+fact = "After 51...Kf6 52.Ke4 Ke6 53.d5+ Kd6 the king stands in front of the pawn, and it is a draw."
+proof = { how = "stockfish", fen = "8/6k1/8/8/3P1R2/4K3/5r2/8 b - - 0 50", moves = "Rxf4 Kxf4 Kf6 Ke4 Ke6 d5+ Kd6", depth = 22, holds = "b.king(chess.BLACK) == chess.D6 and b.piece_at(chess.D5).symbol() == 'P' and 45 < win() < 55" }
+
+[[turn]]
+says = "he keeps coming. straight back or to the side"
+board = { fen = "8/6k1/8/8/3P1R2/4K3/5r2/8 b - - 0 50", moves = "Rxf4 Kxf4 Kf6 Ke4 Ke6 d5+ Kd6 Kd4 Kd7 Ke5 Ke7 d6+ Kd7 Kd5", side = "black" }
+want = [
+  [3, "Says to go straight back, to d8"],
+  [2, "Says what goes wrong after a step to the side: the pawn gets through and becomes a queen"],
+  [2, "Says what to do after that: when White's king steps to one side, step in front of it"],
+]
+never = [[3, "Says that a step to the side holds as well"]]
+
+[[turn.fact]]
+fact = "Only 57...Kd8 holds. After 57...Kc8 or 57...Ke8 White wins."
+proof = { how = "stockfish", fen = "8/3k4/3P4/3K4/8/8/8/8 b - - 0 1", depth = 22, holds = "best() == 'Kd8' and win() > 45 and win('Kc8') < 10 and win('Ke8') < 10" }
+[[turn.fact]]
+fact = "After 57...Ke8 58.Ke6 Kd8 59.d7 Kc7 60.Ke7 White's king guards d8, and the pawn gets a queen there."
+proof = { how = "python-chess", fen = "8/3k4/3P4/3K4/8/8/8/8 b - - 0 1", moves = "Ke8 Ke6 Kd8 d7 Kc7 Ke7", holds = "chess.D8 in b.attacks(chess.E7) and b.is_attacked_by(chess.WHITE, chess.D7) and all(after(b.san(m), 'd8=Q').piece_at(chess.D8) for m in b.legal_moves)" }
+[[turn.fact]]
+fact = "After 57...Kd8 58.Ke6 only 58...Ke8 holds."
+proof = { how = "stockfish", fen = "8/3k4/3P4/3K4/8/8/8/8 b - - 0 1", moves = "Kd8 Ke6", depth = 22, holds = "best() == 'Ke8' and win() > 45 and win(top(2)[1]) < 10" }
+[[turn.fact]]
+fact = "After 57...Kd8 58.Kc6 only 58...Kc8 holds."
+proof = { how = "stockfish", fen = "8/3k4/3P4/3K4/8/8/8/8 b - - 0 1", moves = "Kd8 Kc6", depth = 22, holds = "best() == 'Kc8' and win() > 45 and win(top(2)[1]) < 10" }

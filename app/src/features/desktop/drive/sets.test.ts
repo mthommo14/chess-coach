@@ -5,8 +5,9 @@ import type { GameReview, PuzzleSet, PuzzleSetSummary } from '@/api/types';
 import { START_FEN } from '../store/model';
 import { workspace } from '../store/workspace';
 import { hideToast, toastNow } from '../toast';
-import { choose, newThread, playOnBoard } from './actions';
+import { choose, newThread, openSet, playOnBoard, visit } from './actions';
 import { beginIn } from './begins';
+import { openWhenMade } from './sets';
 
 jest.mock('../motion', () => ({ reducedMotion: () => true }));
 
@@ -46,6 +47,19 @@ test('whoever has gone somewhere else is told that it is ready, and goes on ther
   expect(toastNow()).toMatchObject({ text: 'Forks is ready', action: { label: 'Open' } });
   toastNow()!.action!.run();
   expect(workspace.onShow().subject).toMatchObject({ kind: 'puzzles', id: 'set-2' });
+});
+
+test('whoever has gone back to another place of the same page stays there too', async () => {
+  visit('progress', 'missed_mate');
+  void openWhenMade(() => api.makeTrainingSet({ count: 5, source: 'mix' }), openSet);
+  visit('progress', 'missed_check');
+  made('set-3');
+  await settled();
+  expect(workspace.get()).toMatchObject({ library: 'progress', at: 'missed_check' });
+  expect(toastNow()).toMatchObject({ text: 'Forks is ready', action: { label: 'Open' } });
+  toastNow()!.action!.run();
+  expect(workspace.get().library).toBeNull();
+  expect(workspace.onShow().subject).toMatchObject({ kind: 'puzzles', id: 'set-3' });
 });
 
 test('a game that the server is slow to give pulls nobody back either', async () => {

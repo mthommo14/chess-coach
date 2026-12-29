@@ -1,10 +1,10 @@
-import type { BoardEvent } from '@/api/types';
+import type { BoardEvent, Puzzle } from '@/api/types';
 import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/features/chat/chatReducer';
 
 import shared from '../../../../../docs/shared.json';
 
 import { READING } from '../shell/first/told';
-import { answerOf, DOES, endOf, entriesOf, saysOfSet, soFar, whereOf, wholeWords, type Told } from './messages';
+import { answerOf, DOES, endOf, entriesOf, saysOfSet, soFar, untilSolved, whereOf, wholeWords, type Told } from './messages';
 import { readMoves } from './moves';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -131,6 +131,34 @@ test('what led to a set stands before it, and not after the puzzles that are ove
     entriesOf([asks('ten minutes', null), opens, asks('clue', { index: 0, status: 'solving' }), asks('thanks', null)], told).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id));
   expect(order([why, over])).toEqual(['ten minutes', 'opens', 'why', 'clue', 'thanks', 'p0']);
   expect(order([{ ...why, begins: 'another' }])).toEqual(['why', 'ten minutes', 'opens', 'clue', 'thanks']);
+});
+
+test('what was said of the puzzles of another set stands before a set, and never under its puzzles', () => {
+  const said = (kind: 'user' | 'assistant', id: string, set: string | null, index = 0, status = 'failed') =>
+    ({ ...item([text(id)]), kind, id, text: id, board: { fen: 'x', puzzle: set && { set_id: set, puzzle_id: `${set}${index}`, index, status, wrong_moves: [] } } }) as unknown as TranscriptItem;
+  const order = (set: string, told: readonly number[], ...items: readonly TranscriptItem[]) =>
+    entriesOf(items, [{ id: 'why', spot: null, parts: [], begins: set }, ...told.map((ply): Told => ({ id: `p${ply}`, spot: { kind: 'ply', ply, fen: `fen${ply}`, flip: false }, parts: [] }))]).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id));
+  const last = said('assistant', 'the last of the old set', 'old', 7);
+  expect(order('new', [], said('user', 'a question', null), last)).toEqual(['a question', 'the last of the old set', 'why']);
+  expect(order('new', [0, 1], last, said('assistant', 'the first of the new set', 'new'))).toEqual(['the last of the old set', 'why', 'p0', 'the first of the new set', 'p1']);
+  // Back in the old set each word of its own is at its puzzle again.
+  const talk = [said('user', 'why', 'old', 1), said('assistant', 'because', null), said('assistant', 'the first of the new set', 'new')];
+  expect(order('old', [0, 1, 2], ...talk)).toEqual(['the first of the new set', 'why', 'p0', 'p1', 'why', 'because', 'p2']);
+});
+
+test('an answer about the position of a puzzle waits until that is solved, and one about the puzzle itself does not', () => {
+  // The player has castled, and Black took on e4 where it was better to take back on c6.
+  const fen = 'r1bqkb1r/1ppp1ppp/p1B2n2/4p3/4P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 0 5';
+  const after = 'r1bqkb1r/1ppp1ppp/p1B5/4p3/4n3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 0 6';
+  const puzzle = { id: 'p', fen, played: { uci: 'f6e4', san: 'Nxe4', loss: 0.3 } } as unknown as Puzzle;
+  const asks = (id: string, board: object | null) => ({ kind: 'user', id, text: id, createdAt: '', board }) as unknown as UserItem;
+  const reply = (id: string): AssistantItem => ({ ...item([text('Taking on c6 was better.')]), id });
+  const seen = (...items: readonly TranscriptItem[]) => untilSolved(items, puzzle).map(({ kind, id }) => (kind === 'notice' ? 'hidden' : id));
+  const why = [asks('why', { fen: after, puzzle: null }), reply('because')];
+  expect(seen(...why, asks('and then', null), reply('more'), reply('a remark'))).toEqual(['why', 'hidden', 'and then', 'hidden', 'a remark']);
+  expect(seen(asks('what now', { fen, puzzle: null }), reply('because'), asks('the start', { fen: START, puzzle: null }), reply('a pawn'))).toEqual(['what now', 'hidden', 'the start', 'a pawn']);
+  expect(seen(asks('a clue', { fen, puzzle: { puzzle_id: 'p' } }), reply('look at c6'))).toEqual(['a clue', 'look at c6']);
+  expect(untilSolved(why, puzzle)[1]).toMatchObject({ kind: 'notice', text: 'The answer is hidden until you solve this puzzle.' });
 });
 
 test('what is said of a board that was pasted stands under what was said before it came', () => {

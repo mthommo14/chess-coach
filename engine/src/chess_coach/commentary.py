@@ -3,7 +3,7 @@
 Fixed rules over what is already stored: the move's label, Stockfish's line before it and Stockfish's line after it.
 Nothing is searched and no model is asked, so the same game always reads the same. A sentence only claims what the
 stored line shows: material counts as won only where the line has settled (see `exchange.py`), counted from before the
-trade the move belongs to.
+trade the move belongs to. What a better move would have won, and what a move loses, has to agree with the score too.
 """
 
 import re
@@ -121,7 +121,7 @@ def comment(
         text = f"{text} {ending}"
     slip = row["cls"] in BAD and (mine or row["cls"] != "Inaccuracy")
     shown = max(SHOWN_PLIES, move.played.ply - 1)
-    shown_best = max(SHOWN_PLIES, move.missed.ply)
+    shown_best = max(SHOWN_PLIES, move.missed.ply if move.kept else 0)
     return {
         "mark": "book" if book else mate or ("brilliant" if brilliant else None),
         "brilliant": brilliant,
@@ -160,7 +160,9 @@ class _Move:
         sign = 1 if self.me == chess.WHITE else -1
         self.cp_before, self.cp_after = sign * row["eval_before_cp"], sign * row["eval_after_cp"]
         self.capture = self.board.is_capture(self.move)
-        self.before_run = chess.Board(rows[_run_start(rows, i)]["fen_before"])
+        trade = rows[_run_start(rows, i) : i]
+        self.trade = [r["uci"] for r in trade]
+        self.before_run = chess.Board((trade[0] if trade else row)["fen_before"])
         # What the trade had already cost or won when this move was made.
         self.run = exchange.balance(self.board, self.me) - exchange.balance(self.before_run, self.me)
 
@@ -179,12 +181,37 @@ class _Move:
     def missed(self) -> exchange.Swing:
         return exchange.swing(self.board, self.best, self.me)
 
+    @cached_property
+    def kept(self) -> bool:
+        """Whether the score of Stockfish's choice bears out what its line wins, if it wins anything."""
+        return self.missed.last < 1 or exchange.borne_out(self.board, self.best, self.me, self.cp_before)
+
+    @cached_property
+    def then(self) -> int:
+        """What Stockfish's choice wins, and 0 where that is not kept. Winning back what the trade has just cost is not
+        a win."""
+        won = self.missed.last + min(self.run, 0) if self.missed.ply else 0
+        return won if won < 1 or self.kept else 0
+
+    @cached_property
+    def now(self) -> int:
+        """What the move wins, or below 0 what it loses. Giving back what the trade has just won is not a loss. One that
+        the score does not bear out counts only where the move cost as much, give or take a pawn."""
+        won = self.played.last + max(self.run, 0) if self.played.ply else 0
+        if won > -1 or (self.cp_before - self.cp_after) / 100 > -won - 1:
+            return won
+        line = [self.row["uci"], *self.reply]
+        return won if exchange.borne_out(self.board, line, not self.me, -self.cp_after) else 0
+
     def haul(self, line: list[str], ply: int, color: chess.Color, whole_trade: bool) -> str:
         """What `color` has won after `ply` moves of `line`, counted from before the trade when `whole_trade`."""
-        end = self.board.copy(stack=False)
-        for uci in line[:ply]:
-            end.push_uci(uci)
-        return exchange.haul(self.before_run if whole_trade else self.board, end, color)
+        start, before = (self.before_run, self.trade) if whole_trade else (self.board, [])
+        return exchange.won(start, [*before, *line[:ply]], color)
+
+    @property
+    def taken(self) -> str:
+        """What a capture takes: the piece that stood there, or a pawn in passing."""
+        return PIECES[self.board.piece_type_at(self.move.to_square) or chess.PAWN]
 
     def develops(self, move: chess.Move) -> bool:
         """Whether `move`, played here, brings out a piece in the opening."""
@@ -359,9 +386,7 @@ def _bad(m: _Move) -> str:
     row, board, sides = m.row, m.board, m.sides
     whose = f"{sides.own[0].upper()}{sides.own[1:]}"
     change = f"{whose} win chance went from {chance(told_from(board, m.cp_before))}% to {chance(m.cp_after)}%."
-    # Winning back what the trade has just cost is not a win, and giving back what it has just won is not a loss.
-    then = m.missed.last + min(m.run, 0) if m.missed.ply else 0
-    now = m.played.last + max(m.run, 0) if m.played.ply else 0
+    then, now = m.then, m.now
     if m.cp_before >= MATE_FROM and m.cp_after < MATE_FROM:
         lost = f", and {_lets(m, sides.them, 'lets')}" if now <= -3 else ""
         return f"Misses mate in {MATE_CP - m.cp_before}{lost}. {change}"
@@ -450,9 +475,8 @@ def _missed_mate(m: _Move) -> str | None:
     n = MATE_CP - m.cp_before
     if n > NEAR_MATE or m.cp_after > m.cp_before:
         return None
-    took = exchange.haul(m.board, m.after, m.me) if m.capture else None
     there = "There was checkmate." if n == 1 else f"There was mate in {n}."
-    return f"That takes {took}. {there}" if took else there
+    return f"That takes a {m.taken}. {there}" if m.capture else there
 
 
 def _damage(m: _Move, least: int = 1) -> tuple[str, int] | None:
@@ -509,7 +533,8 @@ def _explains(m: _Move, points: int) -> bool:
 
 
 def _loses_a_piece(m: _Move, ply: int) -> bool:
-    return not re.match(r"material|a pawn|\S+ pawns", m.haul([m.row["uci"], *m.reply], ply, not m.me, False))
+    won = m.haul([m.row["uci"], *m.reply], ply, not m.me, False).partition(" for ")[0]
+    return not re.fullmatch(r"material|a pawn|\S+ pawns", won)
 
 
 def _left_undone(m: _Move, tried: exchange.Swing) -> tuple[str, int] | None:
@@ -616,9 +641,9 @@ def _seen(m: _Move, them: str, verb: str, ply: int) -> str | None:
     if abs(exchange.balance(end, m.me) - exchange.balance(taken, m.me)) > 1:
         return None  # more is lost than that, or less
     by, piece = words.numbered(m.after.fen(), m.reply[:1]), f"{m.sides.own} {PIECES[lost]}"
-    first = f"Takes {m.sides.their} {PIECES[m.board.piece_type_at(m.move.to_square) or chess.PAWN]}"  # or in passing
+    first = f"Takes {m.sides.their} {m.taken}"
     if to == m.move.to_square:
-        same = m.haul(line, ply, not m.me, m.run > 0) == exchange.haul(m.board, taken, not m.me)
+        same = m.haul(line, ply, not m.me, m.run > 0) == m.haul(line, 2, not m.me, False)
         less = exchange.balance(taken, m.me) < exchange.balance(m.board, m.me)
         # Without a difference `_lets` says it, and what guarded the square as well.
         return f"{first}, but {by} takes {piece}" if m.capture and less and not same and verb.istitle() else None
@@ -729,14 +754,15 @@ def best_comment(rows: list[dict], i: int, *, others: bool = False, set_up: bool
     board.push(best)
     rest = [chess.Move.from_uci(u) for u in events.line_ucis(row["fen_before"], row["best_line"])[1:]]
     reply = {"fen_before": board.fen(), "best_line": board.variation_san(rest) if rest else None, "san": ""}
-    said = comment([*rows[:i], tried, reply], i, others=others, set_up=set_up)["comment"]
+    here, there = _Move(rows, i, others, set_up), _Move([*rows[:i], tried, reply], i, others, set_up)
+    if there.soon.sure + there.run >= 1 and not here.kept:
+        there.soon = exchange.Swing()  # so that nothing is said to be won
+    said, _ = _text(there, None, tried["brilliant"])
     if tried["brilliant"]:
         return f"A brilliant move: {said[0].lower()}{said[1:]}"
     if said.endswith(NOTHING_BETTER):  # what a piece was given for does not show in the move
         return None
-    here = _Move(rows, i, others, set_up)
-    won = here.missed.last + min(here.run, 0) if here.missed.ply else 0
-    if won >= 1 and here.cp_before < MATE_FROM and not said.startswith("Forks"):
+    if here.then >= 1 and here.cp_before < MATE_FROM and not said.startswith("Forks"):
         # The same count, in the same words, as the sentence that says the player missed it.
         haul = here.haul(here.best, here.missed.ply, here.me, here.run < 0)
         return f"Wins {haul}{_with(_idea(here.prev, here.best, here.cp_before))}."

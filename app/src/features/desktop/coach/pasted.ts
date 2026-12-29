@@ -2,6 +2,7 @@
 // after it that cannot. Pure.
 import { Chess } from 'chess.js';
 
+import { problemIn } from '../board/play/setup';
 import { plural } from '../format';
 import { moveName } from '../store/line';
 
@@ -43,8 +44,13 @@ function movesIn(text: string): readonly string[] {
   return left.split(/\s+/).filter(Boolean);
 }
 
-/** "I can read it up to 3...Nf6. 4.Bxf8 is not a move there." Null for a text that is no game at all, or a whole one. */
+/**
+ * What cannot be so in a position, also in the one that a game begins from, or "I can read it up to 3...Nf6. 4.Bxf8 is not a
+ * move there." Null for a text that is neither, or a whole one.
+ */
 export function whereItStops(text: string): string | null {
+  const problem = problemIn(text);
+  if (problem) return problem;
   for (const game of gamesIn(text)) {
     const stops = stopOf(game);
     if (stops) return stops;
@@ -54,6 +60,8 @@ export function whereItStops(text: string): string | null {
 
 function stopOf(text: string): string | null {
   const start = /^\s*\[FEN "([^"]+)"\]/m.exec(text)?.[1];
+  const problem = start && problemIn(start);
+  if (problem) return problem;
   let chess: Chess;
   try {
     chess = new Chess(start);

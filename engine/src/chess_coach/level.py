@@ -61,24 +61,34 @@ def of_rating(rating: int) -> str:
     return next((name for name, step in by_rating.items() if rating <= step.highest), "master")
 
 
+def said() -> dict[str, str]:
+    """What the player said about how well they play, as it is kept: the step, the rating, both or nothing."""
+    return state.get_settings(SETTING, SAID_RATING)
+
+
 def said_rating() -> int | None:
     """The rating they said they have, while there are too few rated games of theirs to know better."""
-    said = state.get_setting(SAID_RATING)
+    return _while_it_counts(state.get_setting(SAID_RATING))
+
+
+def _while_it_counts(said: str | None) -> int | None:
     known = queries.rating() if said else None
     enough = known is not None and queries.rated_games(known["time_class"]) >= ENOUGH_GAMES
     return int(said) if said and not enough else None
 
 
-def current() -> Level:
+def current(kept: dict[str, str] | None = None) -> Level:
+    """`kept` is what `said()` gave, from a caller who had more to ask of the player's saved work at the same time."""
+    kept = said() if kept is None else kept
     known = queries.rating()
     theirs = on_one_scale(known["value"], known["site"]) if known else None
     by_rating = of_rating(theirs) if theirs is not None else None
-    said, said_number = state.get_setting(SETTING), said_rating()
+    said_step, said_number = kept.get(SETTING), _while_it_counts(kept.get(SAID_RATING))
     rating = theirs if said_number is None else said_number
-    name = said or (of_rating(rating) if rating is not None else UNKNOWN)
+    name = said_step or (of_rating(rating) if rating is not None else UNKNOWN)
     step = STEPS[name]
     works_with = step.typical if rating is None else min(max(rating, step.lowest), step.highest)
-    source = "said" if said or said_number is not None else "rating" if by_rating else "unknown"
+    source = "said" if said_step or said_number is not None else "rating" if by_rating else "unknown"
     return Level(name, source, works_with, by_rating)
 
 

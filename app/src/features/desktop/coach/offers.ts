@@ -10,7 +10,7 @@ import { isFinished } from '@/features/puzzle/puzzleMachine';
 import { countWord } from '../format';
 import { inSentence, lineToDrill, nextOf, stepNow } from '../library/lessons/shelf';
 import { gradeOf, hasBetter, isBad, isBest, momentsOf } from '../reviewModel';
-import { fenAt, moveName } from '../store/line';
+import { fenAt, isOver, moveName, shownFen } from '../store/line';
 import type { Board, Choice, Choices, GameSubject, LessonSubject, PuzzlesSubject, Thread } from '../store/model';
 import { isAgainst, isGame, owesMove, playEnding } from '../store/play';
 import { canPlayOn, missOf } from '../store/subjects';
@@ -135,10 +135,10 @@ function onward(toSee: GameSubject['toSee'], moments: readonly number[], ply: nu
 const better = (ply: number): Offer => does('What was better?', { kind: 'better', ply });
 const again = (label: string, ply: number): Offer => does(label, { kind: 'again', ply });
 
-/** Where there is nothing left to look at in a game. */
-const afterGame = ({ id }: GameSubject, review: GameReview): readonly Offer[] => [
+/** Where there is nothing left to look at in a game, with `fen` on the board. */
+const afterGame = ({ id }: GameSubject, review: GameReview, fen: string): readonly Offer[] => [
   ...(review.moves.some(({ puzzles }) => puzzles.length > 0) ? [does('Puzzles from this game', { kind: 'puzzles', game: id })] : []),
-  does('Play it on from here', { kind: 'play' }),
+  ...(isOver(fen) ? [] : [does('Play it on from here', { kind: 'play' })]),
   does('Look at another game', { kind: 'games' }),
   ...openingOf(review),
 ];
@@ -175,7 +175,7 @@ function afterMoment(subject: GameSubject, review: GameReview, ideas: Known['ide
       ...(wasAsked(items, fen, why.message) ? [] : [why]),
       ...on,
       ...(idea && !last ? [does('Puzzles on this idea', { kind: 'idea', pattern: idea.pattern, game: id, ply })] : []),
-      ...(last ? afterGame(subject, review) : []),
+      ...(last ? afterGame(subject, review, fen) : []),
     ],
   };
 }
@@ -253,7 +253,8 @@ function afterPuzzle(board: Board, subject: PuzzlesSubject, fen: string, items: 
 }
 
 /** Another try at a move of the game, once Stockfish has looked at it. */
-function afterTry({ trial, subject, from }: Board, review: GameReview | null): Offers | null {
+function afterTry(board: Board, review: GameReview | null): Offers | null {
+  const { trial, subject, from } = board;
   if (!trial?.judged || trial.retryOf === null) return null;
   const { retryOf: ply, judged } = trial;
   const grade = gradeOf(judged);
@@ -261,7 +262,7 @@ function afterTry({ trial, subject, from }: Board, review: GameReview | null): O
   const on = game && review ? onward(game.toSee, momentsOf(review), ply) : [];
   const back = from === 'progress' ? [does('Back to Progress', { kind: 'progress' })] : [];
   if (isBest(grade) && !judged.played) {
-    const next = on.length > 0 || !game || !review ? on : afterGame(game, review);
+    const next = on.length > 0 || !game || !review ? on : afterGame(game, review, shownFen(board));
     const options = [...back, ...next];
     return options.length === 0 ? null : { prompt: null, options };
   }

@@ -55,10 +55,11 @@ def details(started: dict | None = None) -> dict:
         games, analysed = con.execute(
             "SELECT count(*), count(*) FILTER (game_id IN (SELECT game_id FROM moves)) FROM games WHERE rules = 'chess'"
         ).fetchone()
-    kept = state.counts()
+    with state.connect():
+        kept, said = state.counts(SAVED.values()), level.said()
     running = [started] if started else [j for j in jobs.active() if j["kind"] in ("first", "refresh")]
     return players.card() | {
-        "level": level.current().as_dict(), "rating": queries.rating(), "games": games, "analysed_games": analysed,
+        "level": level.current(said).as_dict(), "rating": queries.rating(), "games": games, "analysed_games": analysed,
         "fetched_at": queries.fetched_at(), "saved": {name: kept[table] for name, table in SAVED.items()},
         "job": jobs.shown(running[-1]) if running else None,
     }  # fmt: skip

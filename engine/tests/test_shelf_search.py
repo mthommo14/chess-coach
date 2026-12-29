@@ -76,6 +76,18 @@ def test_the_words_of_a_question_find_the_note_and_its_answers():
     assert found[0].ranks == {"words": 1, "meaning": None, "position": None}
 
 
+def test_an_answer_is_found_by_its_own_question_wherever_in_the_note_it_stands():
+    for i, (question, _) in enumerate(knowledge.notes()["rules/castling"].asked):
+        assert f"answer:rules/castling#{i}" in {f.passage.id for f in shelf.find(question, limit=5)}, question
+
+
+def test_one_word_of_many_brings_no_answer_forward():
+    note = passages.by_note()["rules/castling"]
+    chance, asked = (stems.of_question(q) for q in ("the rook, a draw, my rating and the clock", note[-1].title))
+    assert finding._best_of(note, finding._fitting(chance)) == note[: finding.PER_NOTE]
+    assert finding._best_of(note, finding._fitting(asked))[:2] == [note[0], note[-1]]
+
+
 def test_the_position_on_the_board_finds_what_is_about_it():
     found = shelf.find("what is this", key=_after("e4", "c6"))
     assert [f.passage.id for f in found if f.ranks["position"]] == ["note:openings/caro-kann#0"]

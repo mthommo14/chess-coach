@@ -399,7 +399,7 @@ def go(checkout: Path, port: int, who: Who, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     data = Path(tempfile.mkdtemp(prefix="learner-", dir=stand._temp()))
     try:
-        stand.world(data)
+        stand.world(data, checkout)
         starts = (newest_game(data) + timedelta(hours=AT).total_seconds()) * 1000
         env = {"LEARNER_NOW": str(starts / 1000), "LEARNER_SEED": str(who.seed)}
         code = (HERE / "server.py").read_text(encoding="utf-8")

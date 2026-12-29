@@ -5,6 +5,8 @@ import { startDrill } from '../drill';
 import { boardForCoach } from './forCoach';
 import { lineFrom } from './line';
 import { newBoard, START_FEN } from './model';
+import { keptThread, readThread } from './persist';
+import { positionBoard } from './play';
 import { readDrawn, readDrill, readMarks, readShow } from './stored';
 import { makeThread } from './threads';
 
@@ -21,6 +23,13 @@ test('arrows and squares are on the board, and of a kind that is drawn', () => {
   expect(readDrawn(loop)).toEqual(loop);
   expect(readDrawn({ ...loop, strokes: [{ ...good, go: 'x' }], asked: 1 })).toEqual({ fen: START_FEN, strokes: [good] });
   expect(readShow({ start: START_FEN, kind: 'line', arrows: [off], highlights: ['e9'], steps: [{ uci: 'e2e4', attacks: ['d5', '99'] }] })).toMatchObject({ arrows: [], highlights: [], steps: [{ attacks: ['d5'] }] });
+});
+
+test('a board on which a king was taken is left out, and the others of its thread are there', () => {
+  const taken = { id: 'taken', subject: { kind: 'play' }, line: { start: '4k3/8/8/8/8/8/4R3/4K3 w - - 0 1', moves: [{ uci: 'e2e8', by: 'me' }], cursor: 1 } };
+  const thread = keptThread(makeThread('t', 'teal', [positionBoard('mine', START_FEN)]));
+  expect(readThread({ ...thread, boards: [taken, ...thread.boards], active: 'taken' })!.thread).toMatchObject({ active: 'mine', boards: [{ id: 'mine' }] });
+  expect(readShow({ start: taken.line.start, kind: 'line', steps: [{ uci: 'e2e8' }] })).toBeNull();
 });
 
 test('a drill goes on where it was', () => {

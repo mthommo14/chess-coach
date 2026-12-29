@@ -1,7 +1,7 @@
 // What a browser sees first: the app for whoever is here already, the first visit for somebody new, and on the hosted copy
 // the way in. It asks the server once who is here, and again while that does not answer, or when somebody comes back to a
 // page that waits for them: they may have signed in, or answered the first question, in another window.
-import { Fragment, useCallback, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 
 import { api } from '@/api/client';
 import { choosePlayer, chosenPlayer, isNewcomer, KEY as PLAYER_KEY, NOBODY } from '@/api/player';
@@ -54,6 +54,13 @@ function settle({ players, hosted }: Health, open: boolean, another: boolean): b
   return true;
 }
 
+/** Loads the page from its beginning for whoever is in now. Nothing that a part of this one still has in its memory is in that. */
+function loadAfresh({ players }: Health) {
+  const right = rightChoice(players, chosenPlayer());
+  // Somebody new has no player yet. Where nothing can be kept, the page that opens finds the one of the account by itself.
+  if (right === undefined || !choosePlayer(right)) window.location.replace('/');
+}
+
 export function SignInGate({ children }: { readonly children: ReactNode }) {
   const { access, players, hosted } = useSite();
   const [failed, setFailed] = useState(false);
@@ -64,6 +71,17 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
    * place of the app.
    */
   const [early] = useState(() => chosenPlayer() !== NOBODY && (hosted ? sessionHolds() : workspace.isKept() || keptAnswer('player') !== null));
+  /**
+   * The account this page has been about since it was loaded, and null until the first answer. So it is never loaded again for
+   * the first, whatever the browser keeps.
+   */
+  const whose = useRef<string | null>(null);
+  /** Whether somebody else is in now than before in this page. */
+  const isElse = useCallback(({ account = null }: Health): boolean => {
+    const before = whose.current;
+    whose.current = account?.email.toLowerCase() ?? before;
+    return before !== null && before !== whose.current;
+  }, []);
   const check = useCallback(
     (open = early) =>
       api.health().then(
@@ -72,6 +90,7 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
           const { hosted: far, signed_in: signedIn, account = null } = health;
           if (signedIn) {
             const another = welcome(health);
+            if (isElse(health)) return loadAfresh(health);
             if (!settle(health, open, another)) return;
           }
           setZone(timeZone());
@@ -80,7 +99,7 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
         },
         () => setFailed(true),
       ),
-    [early],
+    [early, isElse],
   );
   useEffect(() => {
     void check();
@@ -101,21 +120,21 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
 
   /**
    * The code was right. Whoever has a player gets a fresh page, so that nothing that failed while they were signed out is
-   * kept. Somebody new goes on in this one. False when the browser did not keep the cookie.
+   * kept. Somebody new goes on in this one, unless it was about somebody else. False when the browser did not keep the cookie.
    */
   const enter = useCallback(async () => {
     const health = await api.health();
     if (!health.signed_in) return false;
     const another = welcome(health);
-    if (health.players.length === 0) {
-      settle(health, false, another);
-      keepAnswers();
-      setSite({ hosted: health.hosted, access: 'in', players: health.players, account: health.account });
+    if (isElse(health) || health.players.length > 0) {
+      loadAfresh(health);
       return true;
     }
-    choosePlayer(rightChoice(health.players, chosenPlayer()) ?? null);
+    settle(health, false, another);
+    keepAnswers();
+    setSite({ hosted: health.hosted, access: 'in', players: health.players, account: health.account });
     return true;
-  }, []);
+  }, [isElse]);
   const waits = hosted && (access === 'out' || players?.length === 0);
   const lookAgain = useEffectEvent(() => {
     if (document.visibilityState !== 'visible') return;

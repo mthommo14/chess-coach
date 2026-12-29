@@ -109,7 +109,8 @@ The app also reads the `Date` of every answer, so that a phone whose clock is wr
 - On the hosted copy Stockfish may search only so long a day, for one account and for everyone together (`engine/README.md` says how long).
   After that a search gets `503` with `unavailable` and `retry_at`, and the message says that Stockfish rests and until when.
   What it found before is still answered, and so is everything that needs no search.
-- On the hosted copy the same `503` means the data or the saved work could not be fetched from Supabase.
+- On the hosted copy the same `503` means the data or the saved work could not be fetched from Supabase, or that its storage did not answer when something had to be deleted there.
+  What was asked is not done then: nobody is added or linked, and the same request can be sent again.
 - When the backend cannot be reached, the dev server's `/api` proxy answers `502` with `unavailable`.
 
 ## Types
@@ -1219,6 +1220,7 @@ Send only what changes:
   On the hosted copy it has the same `429` as adding a player.
 - `{ "since": "2025-12-27" }` alone, an earlier day than before, brings in older games with a `refresh` job.
   That one is `job` in this answer, whatever else is `queued` or `running` for them.
+  On the hosted copy it takes the place of one that is still `queued` for another day, which then gets `404`.
   The same day or a later one gets `400`, and so do a day before `2007-01-01` and any day for a player whose `since` is `null`: all their games are here.
 - On the hosted copy a player from the settings can only change their `level`; anything else gets `503` with `unavailable` for them.
 - The usual player can be changed like any other.
@@ -1231,7 +1233,7 @@ Its games go for good, with their analysis and the puzzles and numbers made from
 Puzzle sets, talks, lessons and notes stay, and so does the player, who now has no account.
 Their `time_class` is `rapid` again, as for somebody new, until the next account's games say what they play.
 Work that is going on for them is stopped, and nothing of it is shown any more.
-Returns the `PlayerDetails`.
+Returns the `PlayerDetails`, also when the storage does not answer: nobody sees the files from then on, and they are deleted later.
 A player without an account gets `409` with `conflict`, and one from the settings `503` with `unavailable`.
 On a computer of the player's own this address does not exist.
 
@@ -1396,6 +1398,7 @@ This is what lets Retry work right after the app is reopened.
 
 When the app goes away and asks nothing new, the turn goes on to its end and the answer is kept.
 One that has not ended 10 minutes after the app went away is stopped.
+On the hosted copy an answer that is not done after 240 seconds ends with an `error`, whether the app is there or not, because the request itself is ended after 300.
 `GET /api/chat/{session_id}` reads it back.
 
 ### GET /api/chat/{session_id}
@@ -1991,7 +1994,12 @@ Request: `{ "text": "...", "whose": null }`, with up to 200,000 characters.
 - Chess.com's public interface cannot look a game up by its address.
   One of the player's own recent games is found, and with `whose`, one player's Chess.com username, one of that player's games of the last three months.
   Any other gets `404` with `not_found` and a message that says how to copy the PGN on Chess.com.
-- What cannot be read gets `400` with `bad_request` and a message that says where, such as "Move 14 for Black, Nxf9, cannot be played there."
+- The symbols of the pieces (♘f3), `×`, `½` and a long dash in castling or in the result are read as `N`, `x`, `1/2` and `-`, but not in the headers.
+  So are the letters for the pieces in German, Dutch, French, Spanish, Italian, Portuguese and Polish (Sf3), when all the moves can be played with them.
+- What cannot be read gets `400` with `bad_request` and a message that says where, such as "Move 14 for Black, Nxd7, cannot be played there."
+  So does a word that is a move, or a part of one, with a slip in it or in a notation that is not known: "Move 2 for Black, Nf9, cannot be read."
+  Such a word is not left out while the rest is played.
+  Other words between the moves are passed over, and so is one that only looks like a move when the numbers of the moves fit without it.
 
 ### POST /api/games
 
@@ -2061,6 +2069,7 @@ Send them whenever they are known, because a piece that was just taken and not t
 ```
 
 - When there was a mate in five moves or less, `comment` says that first: "That takes a bishop. There was checkmate."
+- What a pawn became is new and was not taken, here and wherever a sentence says what is won: "Lets them win a new queen."
 - `why` is the reason for the fall alone, for an app that says the two chances itself, and `null` when there is none to give.
   Then `comment` only says how bad the move is ("Turns a good game into a bad one.").
 - The reason is what weighs more: what the wrong move loses or allows, or what it leaves undone.
@@ -2093,10 +2102,13 @@ Returns `{ "jobs": [Job, ...] }`: the ones queued or running.
 Request: `{ "kind": "refresh", "days": 7 }`, `{ "kind": "game", "game": "https://www.chess.com/game/live/143211223344" }` or `{ "kind": "first" }`.
 `game` is an address on Chess.com or Lichess, or an id.
 `first` carries on with a new player's first games when that job failed or was cut short.
-A player without an account gets `400` for `refresh` and `first`.
+A player without an account gets `400` for `refresh` and `first`, and on the hosted copy, where no game can be pasted, for `game` too.
 Returns the `Job` at once.
 Asking for work that is already queued or running returns the same job.
 On the hosted copy the work is queued for the owner's computer.
+
+On the player's own computer a `refresh` analyses every game of their `time_class` from the last `days` days that is not analysed yet, with no rest between two and no limit on the games that wait.
+The rest of this list is about the hosted copy.
 
 - A `refresh` that was `done` less than 10 minutes ago is returned as it is, and no other is started, unless the player's `time_class` is another one by now.
   The app then says that everything is up to date.

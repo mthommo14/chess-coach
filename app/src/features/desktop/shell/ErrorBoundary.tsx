@@ -24,18 +24,33 @@ export class ErrorBoundary extends Component<Props, { readonly failed: boolean }
     return { failed: true };
   }
 
+  override componentDidCatch() {
+    // The picture of the last visit (early/draw.ts) lies over the app, and over this too. It sees that something stands under
+    // it once this script is done, and only then can it be asked to give way.
+    if (this.props.root) queueMicrotask(() => window.firstScreen?.give());
+  }
+
   override render() {
     if (!this.state.failed) return this.props.children;
-    const { root = false } = this.props;
+    const again = <Btn look="ink" onClick={() => this.setState({ failed: false })}>Load it again</Btn>;
+    if (!this.props.root) {
+      return (
+        <div className="broken" role="alert">
+          <h2>This part stopped working. The rest is fine.</h2>
+          <div className="acts">{again}</div>
+        </div>
+      );
+    }
+    // Nothing else is there, not even the table.
     return (
-      <div className="broken" role="alert">
-        <h2>{root ? 'ChessBrain stopped working.' : 'This part stopped working. The rest is fine.'}</h2>
-        {root ? <p>If it happens again, start fresh. Your games, puzzles and lessons are kept. The boards that are open are not.</p> : null}
-        <div className="acts">
-          <Btn look="ink" onClick={() => this.setState({ failed: false })}>
-            Load it again
-          </Btn>
-          {root ? <Btn onClick={startFresh}>Start fresh</Btn> : null}
+      <div className="cc no-app">
+        <div className="broken" role="alert">
+          <h1>ChessBrain stopped working.</h1>
+          <p>If it happens again, start fresh. Your games, puzzles and lessons are kept. The boards that are open are not.</p>
+          <div className="acts">
+            {again}
+            <Btn onClick={startFresh}>Start fresh</Btn>
+          </div>
         </div>
       </div>
     );

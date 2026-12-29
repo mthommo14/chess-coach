@@ -71,14 +71,11 @@ def _winnings(before: str, lead_uci: str, fen: str, solution: list[str]) -> str:
     as the solution wins, it is only taken back, and nothing is named."""
     start = chess.Board(fen)
     solver = start.turn
-    end = start.copy(stack=False)
-    for uci in solution:
-        end.push_uci(uci)
     found = exchange.swing(start, solution, solver)
     with_lead = exchange.swing(chess.Board(before), [lead_uci, *solution], solver)
     if not found.ply or found.last < 1 or found.last != found.end or not with_lead.ply or with_lead.last < 1:
         return "wins"
-    return f"wins {exchange.haul(start, end, solver, exchange.new_pieces(start, solution, solver))}"
+    return f"wins {exchange.won(start, solution, solver)}"
 
 
 def only_moves(fen: str, solution: list[str], themes: list[str]) -> str:

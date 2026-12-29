@@ -14,7 +14,7 @@ import { endedOf, jobWords } from '../library/games/words';
 import { gradeOf, isBad, isBest, momentsOf, tellsBetter } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
 import { colorName, START_FEN, turnOf, type Board, type GameSubject, type LessonSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
-import { hasBegun, isAgainst, isTwo, playFen } from '../store/play';
+import { hasBegun, isAgainst, isAnyGame, isTwo, playFen } from '../store/play';
 import { missOf, sessionOf, setOf } from '../store/subjects';
 import { endOf, isSilent, moverOf, noteOn, SILENT } from './aiTalk';
 import { badWords, goodWords, type Telling } from './chanceWords';
@@ -253,7 +253,7 @@ export function toldOf(board: Board, known: Known, items: readonly TranscriptIte
  * that has. So the moments of a game stay where they are while a second board is looked at.
  */
 export function toldBoard({ boards, active }: Pick<Thread, 'boards' | 'active'>): Board {
-  const speaks = (board: Board) => setOf(board) !== null || board.subject.kind === 'game' || board.subject.kind === 'lesson' || board.subject.kind === 'ai';
+  const speaks = (board: Board) => setOf(board) !== null || board.subject.kind === 'game' || board.subject.kind === 'lesson' || board.subject.kind === 'ai' || isAnyGame(board);
   const shown = boards.find((board) => board.id === active) ?? boards[0]!;
   return speaks(shown) ? shown : (boards.find(speaks) ?? shown);
 }

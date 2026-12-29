@@ -81,6 +81,20 @@ def test_contexts_say_when_it_happened():
         ("D", "agreed", "agreed", [55] * 20 + [90, 90, 50, 50], "drew_from_winning"),
         ("D", "agreed", "agreed", [55] * 20 + [10, 10, 50, 50], "saved_draw"),
         ("D", "agreed", "agreed", [55] * 20, "level_draw"),
+        # What was put right again decided nothing: the game was open after the first blunder, and the second lost it.
+        ("L", "resigned", "win", [50] * 16 + [20] * 12 + [60] * 2 + [5], "one_blunder"),
+        ("L", "resigned", "win", [50] * 4 + [30] * 2 + [55] * 4 + [30] * 2 + [55] * 20 + [5], "one_blunder"),
+        ("L", "resigned", "win", [50] * 30 + [20, 45, 15, 15], "outplayed"),  # and here it took two
+        ("L", "resigned", "win", [50] * 26 + [35], "lost"),  # one move, and no blunder
+        # Whoever stood well at the end gave the game away, and no move lost it.
+        ("L", "resigned", "win", [53] * 10, "gave_up"),
+        ("L", "abandoned", "win", [50] * 10 + [85] * 6 + [95], "gave_up"),
+        ("L", "lose", "win", [53] * 10, "lost"),
+        ("W", "win", "lose", [50] * 10 + [10] * 6, "won"),
+        ("W", "win", "lose", [55] * 20, "controlled_win"),
+        # No move takes back how it stood when a draw was agreed.
+        ("D", "agreed", "agreed", [55] * 13 + [94], "drew_from_winning"),
+        ("D", "agreed", "agreed", [55] * 12 + [6], "saved_draw"),
     ],
 )
 def test_every_story(outcome, mine, theirs, wins, expected):
@@ -94,7 +108,7 @@ def test_a_win_because_they_gave_up_while_ahead_is_not_told_as_a_comeback(left):
     assert classify.verdict(name, "W", moves) == "They gave up a position that was not lost."
     told = classify.verdict(name, "W", moves, neutral=True)
     assert told == "White won when the other side gave up a position that was not lost."
-    assert set(classify.STORIES_OF_OTHERS) <= set(classify.STORIES) and len(classify.STORIES) == 16
+    assert set(classify.STORIES_OF_OTHERS) <= set(classify.STORIES) and len(classify.STORIES) == 19
 
 
 def test_a_game_that_begins_with_a_queen_more_was_won_from_the_start():
@@ -103,6 +117,20 @@ def test_a_game_that_begins_with_a_queen_more_was_won_from_the_start():
         m["mover_win_before"] = 95 if m["mine"] else 5
     assert classify.story("W", "win", "checkmated", moves, set_up=True) == "won_throughout"
     assert classify.story("W", "win", "checkmated", moves) == "controlled_win"
+
+
+@pytest.mark.parametrize(
+    ("outcome", "start", "wins", "expected"),
+    [
+        ("D", 100, [50] * 9, "drew_from_winning"),
+        ("D", 0, [0, 50, 50], "saved_draw"),
+        ("L", 100, [4, 0, 0], "lost_from_winning"),
+        ("W", 0, [0, 96, 100], "comeback"),
+    ],
+)
+def test_what_a_set_up_position_was_worth_counts_when_the_first_move_gives_it_away(outcome, start, wins, expected):
+    mine, theirs = {"D": ("agreed", "agreed"), "L": ("resigned", "win"), "W": ("win", "resigned")}[outcome]
+    assert classify.story(outcome, mine, theirs, games.curve(*wins, start=start), set_up=True) == expected
 
 
 def test_a_spike_the_next_move_takes_back_is_not_a_winning_position():
@@ -129,6 +157,31 @@ def test_a_game_of_others_is_told_of_white_and_black():
     assert classify.others(g) == "Alex against Sam" and classify.others(g | {"rules": "chess"}) is None
     against_stockfish = g | {"pgn": '[White "You"]\n[Black "Stockfish"]\n\n1. e4 *'}
     assert classify.game_report(against_stockfish, played, [])["verdict"].startswith("In trouble from")
+
+
+def test_a_blunder_soon_after_a_small_slip_is_the_turn():
+    moves = games.curve(56, 56, 49, 49, 48, 49, 8, 11, 8)
+    assert classify.turning_point("L", moves)["ply"] == 7  # 49 to 8, and not 56 to 49
+
+
+def test_what_the_loser_came_back_from_is_not_the_turn():
+    moves = games.curve(59, 59, 38, 57, 57, 51, 49, 49, 46, 50, 20, 20, 18)
+    assert classify.turning_point("L", moves)["ply"] == 11  # 50 to 20, and not 59 to 38
+    moves = games.curve(70, 70, 28, 57, 26, 26, 20)
+    assert classify.turning_point("L", moves)["ply"] == 5  # what was given straight back is no turn either
+
+
+def test_a_bigger_mistake_right_before_the_line_is_crossed_is_the_turn():
+    assert classify.turning_point("L", games.curve(85, 85, 52, 52, 44, 44, 30, 30))["ply"] == 3
+
+
+@pytest.mark.parametrize("wins", [[53] * 6 + [21, 95, 95, 95], [60] * 6 + [45] * 4])
+def test_no_move_turned_a_game_that_was_not_lost_when_it_ended(wins):
+    lost, won = games.curve(*wins), games.curve(*[100 - w for w in wins])
+    assert classify.turning_point("L", lost) is None and classify.turning_point("W", won) is None
+    assert classify.verdict(classify.story("W", "win", "timeout", won), "W", won) == (
+        "Won on time without a winning position."
+    )
 
 
 def test_a_draw_and_a_game_without_a_turn_have_no_turning_point():
@@ -185,6 +238,13 @@ def test_a_missed_way_back_in_a_lost_game_is_said_as_that():
     name = classify.story("L", "resigned", "win", moves)
     assert name != "lost_from_winning"
     assert "then missed one way back. The turn came when you played" in classify.verdict(name, "L", moves)
+
+
+def test_a_chance_that_is_missed_without_having_been_behind_is_no_way_back():
+    moves = games.curve(50, 50, 48, 100, 7, 7)
+    name = classify.story("L", "resigned", "win", moves)
+    told = classify.verdict(name, "L", moves)
+    assert told.startswith("One early blunder decided it. The turn came when you played 3.Nf3")
 
 
 def test_opening_names_read_the_way_a_player_writes_them():

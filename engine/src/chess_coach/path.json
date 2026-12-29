@@ -245,7 +245,7 @@
             "says": "Nothing guarded the bishop. A pawn guards the knight."
           },
           {
-            "fen": "3r2k1/n3bpp1/7p/8/3Q4/7P/5PP1/6K1 w - - 0 1",
+            "fen": "3r2k1/n2b1p1p/6p1/8/3Q4/7P/5PP1/6K1 w - - 0 1",
             "ask": "The queen can take two things. Which one is free?",
             "move": "Qxa7",
             "says": "Nothing guarded the knight. A rook guards the bishop."

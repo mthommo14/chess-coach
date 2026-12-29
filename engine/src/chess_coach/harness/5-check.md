@@ -175,6 +175,15 @@ When the model sent nothing at all.
 [From the app, not the player. Your answer came back empty. Answer what they asked in one or two sentences.]
 ```
 
+## Words: broke off
+
+One of the faults: the reply was cut off, at `tokens of a reply` (step 4), by the provider's filter or because the line broke.
+The second time the player gets the answer up to its last whole sentence.
+
+```
+It broke off before its end, because a reply and the thinking before it can only be so long. Think less and make it shorter. A tool that you were calling has not run.
+```
+
 ## Words: the second reading
 
 For the model that reads the answer once more.

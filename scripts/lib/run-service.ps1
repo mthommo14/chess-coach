@@ -10,6 +10,9 @@ param(
     [Parameter(Mandatory = $true)][string]$Log,
     # NAME=VALUE pairs separated by ';', for values that are not secret.
     [string]$Environment = '',
+    # A one-off file with the settings of the window that started this, as JSON, deleted as soon as it is read. One can
+    # be a key, which must not be on a command line.
+    [string]$SettingsFile = '',
     # The Chess Coach token is read from its file here, so it never appears on a command line.
     [string]$TokenFile = '',
     [string]$TokenVariables = '',
@@ -26,6 +29,11 @@ foreach ($pair in ($Environment -split ';')) {
     if ($pair -notmatch '=') { continue }
     $name, $value = $pair -split '=', 2
     Set-Item -Path "Env:$name" -Value $value
+}
+if ($SettingsFile -ne '' -and (Test-Path $SettingsFile)) {
+    $given = Get-Content -Raw -Encoding UTF8 $SettingsFile
+    Remove-Item $SettingsFile -Force
+    foreach ($one in ($given | ConvertFrom-Json).PSObject.Properties) { Set-Item -Path "Env:$($one.Name)" -Value $one.Value }
 }
 if ($TokenFile -ne '') {
     $token = (Get-Content -Raw $TokenFile).Trim()

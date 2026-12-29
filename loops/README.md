@@ -5,6 +5,12 @@ Every so often an agent with a fresh head takes one loop, changes one thing, and
 What stays goes to `main` through the same gate as any other change.
 Nothing goes live by itself.
 
+**They are stopped.**
+The owner ended them on 29 December 2026.
+`ledger/` has what each round tried and what came of it, `ideas/` what could be tried next, and `proofs/open/` the bugs that are known and not mended.
+To go on, delete `.scratch_loops/PAUSE` and turn the schedule on again.
+Two files that they need are only on the owner's computer: `.scratch_loops/private.py`, which knows the private words that must not get into the repository, and `.scratch_loops/REQUEST.md`, what the owner asked for.
+
 ## The way of a change
 
 ```

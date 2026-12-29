@@ -118,6 +118,114 @@ It is the single-threaded lite build of Stockfish 19 in the npm package <code>st
 Its net is by Chris Bao (sscg13).
 Its source is at <code>https://github.com/nmrugg/stockfish.js</code> under the tag of that version, and Stockfish&#39;s own at <code>https://github.com/official-stockfish/Stockfish</code>.
 It is in <code>app/public/engine/19.0.1/</code> with the full licence, <code>COPYING.txt</code>, beside it.</p>
+<h2>Packages in the web app&#39;s script</h2>
+<p>The script that a browser loads has these packages from npm in it, unchanged but for being made smaller by the build.</p>
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Copyright</th>
+<th>Licence</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>React, react-dom and scheduler (<code>https://github.com/facebook/react</code>)</td>
+<td>Meta Platforms, Inc. and affiliates</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>marked (<code>https://github.com/markedjs/marked</code>)</td>
+<td>2018+, MarkedJS; 2011-2018, Christopher Jeffrey</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>Babel&#39;s helpers, <code>@babel/runtime</code> (<code>https://github.com/babel/babel</code>)</td>
+<td>2014-present Sebastian McKenzie and other contributors</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>Expo&#39;s and React Native&#39;s start of a script (<code>https://github.com/expo/expo</code>, <code>https://github.com/facebook/react-native</code>)</td>
+<td>2015-present 650 Industries, Inc. (aka Expo); Meta Platforms, Inc. and affiliates</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>chess.js (<code>https://github.com/jhlywa/chess.js</code>)</td>
+<td>2025, Jeff Hlywa</td>
+<td>BSD-2-Clause</td>
+</tr>
+</tbody></table>
+<p>The MIT licence, for each of the packages above that is under it:</p>
+<pre><code>Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</code></pre>
+<p>The licence of chess.js:</p>
+<pre><code>Copyright (c) 2025, Jeff Hlywa (jhlywa@gmail.com)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS &quot;AS IS&quot;
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+</code></pre>
+<p>marked goes back to Markdown by John Gruber, whose licence it passes on:</p>
+<pre><code>Copyright © 2004, John Gruber
+http://daringfireball.net/
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+* Redistributions in binary form must reproduce the above copyright notice, this
+  list of conditions and the following disclaimer in the documentation and/or
+  other materials provided with the distribution.
+* Neither the name “Markdown” nor the names of its contributors may be used to
+  endorse or promote products derived from this software without specific prior
+  written permission.
+
+This software is provided by the copyright holders and contributors “as is” and
+any express or implied warranties, including, but not limited to, the implied
+warranties of merchantability and fitness for a particular purpose are
+disclaimed. In no event shall the copyright owner or contributors be liable for
+any direct, indirect, incidental, special, exemplary, or consequential damages
+(including, but not limited to, procurement of substitute goods or services;
+loss of use, data, or profits; or business interruption) however caused and on
+any theory of liability, whether in contract, strict liability, or tort
+(including negligence or otherwise) arising in any way out of the use of this
+software, even if advised of the possibility of such damage.
+</code></pre>
 <h2>Commissioner</h2>
 <p>The web app&#39;s typeface is Commissioner, copyright 2019 The Commissioner Project Authors (<a href="https://github.com/kosbarts/Commissioner">https://github.com/kosbarts/Commissioner</a>), licensed under the SIL Open Font License, Version 1.1.
 The two files are parts of it, changed by <code>app/dev/build-font.py</code>: one has the letters of western Europe and the other those of the rest of Europe and of Vietnamese, both with only the weights and shapes the app uses, compressed to WOFF2.

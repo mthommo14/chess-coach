@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import api, config, db, jobs, state
+from chess_coach import accounts_store, api, config, db, jobs, state
 from chess_coach import work_queue as q
 from chess_coach.coach import prompts
 from tests import queue_world as world
@@ -106,6 +106,31 @@ def test_the_same_twice_is_one_job(tables):
         == q.game("acct_00000000p1", "g1")["id"]
         != q.game("acct_00000000p1", "g2")["id"]
     )
+
+
+def test_a_job_that_ends_just_as_it_is_asked_for_again_is_put_in_anew(tables):
+    """In Postgres the worker does not wait for whoever puts a job in, so it can finish the same one in between."""
+    world.add("acct_00000000p1")
+    first = q.older_games("acct_00000000p1", "2026-01-01")
+    q.claim("w")
+
+    class Between:
+        """The site's transaction, in which the worker's last word comes after the job was found to be there."""
+
+        def __init__(self, con):
+            self.con = con
+
+        def execute(self, sql, values=()):
+            done = self.con.execute(sql, values)
+            if sql.startswith("INSERT INTO work"):
+                self.con.execute("UPDATE work SET status = 'done' WHERE status = 'running'")
+            return done
+
+    with state.common() as con:
+        con.begin_exclusive()
+        again = q.older_games("acct_00000000p1", "2026-01-01", Between(con))
+    assert again["id"] != first["id"] and again["status"] == "queued"
+    assert [job["id"] for job in q.active("acct_00000000p1")] == [again["id"]]
 
 
 def test_how_many_are_before_somebody(clock):
@@ -367,6 +392,42 @@ def test_a_players_games_wait_behind_others_when_there_are_many(clock):
     assert order == ["acct_0000000p00"] * q.SOON_GAMES + ["acct_0000000p01"] + ["acct_0000000p00"] * (
         q.MOST_GAMES - q.SOON_GAMES
     )
+
+
+def test_only_the_earliest_day_waits_when_somebody_goes_back_day_by_day(clock):
+    """Each change of the day asks for all games since then, so those before it have nothing left to bring in."""
+    back, other = people(2)
+    q.refresh(back)
+    q.older_games(back, "2026-02-01")
+    q.finish(q.claim("w"), "Finished")
+    begun = q.claim("w")
+    for day in range(20, 0, -1):
+        clock.at += 1
+        accounts_store.change_player(back, since=f"2026-01-{day:02}")
+    waiting = [job for job in q.active(back) if job["status"] == "queued"]
+    assert [job["args"] for job in waiting] == [{"since": "2026-01-01"}]
+    assert q.older_games(back, "2026-01-01")["id"] == waiting[0]["id"]
+    q.renew(begun)  # what is being worked on stays
+    q.finish(begun, "Finished")
+    clock.at += 1
+    q.refresh(other)
+    turns = []
+    for _ in range(2):
+        job = q.claim("w")
+        turns.append(job["player_id"])
+        q.finish(job, "Finished")
+    assert turns == [back, other]
+
+
+def test_going_back_leaves_the_newest_games_in_the_line(clock):
+    world.add("acct_00000000p1")
+    q.refresh("acct_00000000p1")
+    q.game("acct_00000000p1", "g1")
+    q.older_games("acct_00000000p1", "2026-01-02")
+    q.older_games("acct_00000000p1", "2026-01-01")
+    assert sorted((job["kind"], str(job["args"])) for job in q.active("acct_00000000p1")) == [
+        ("game", "{'game_id': 'g1'}"), ("refresh", "{'since': '2026-01-01'}"), ("refresh", "{}"),
+    ]  # fmt: skip
 
 
 def test_the_api_says_how_it_is(data_dir, monkeypatch):

@@ -23,7 +23,7 @@ from pathlib import Path
 import chess
 import chess.pgn
 
-from chess_coach import analyse, commentary, rules, steps, stockfish
+from chess_coach import analyse, commentary, files, rules, steps, stockfish
 from chess_coach.coach import messages
 from chess_coach.config import ENGINE_ROOT, player, shared_dir, time_zone
 from chess_coach.lazy import sdk
@@ -340,14 +340,7 @@ def write(path: Path, game: dict) -> None:
             f.write(json.dumps(game, indent=1, ensure_ascii=False) + "\n")
             f.flush()
             os.fsync(f.fileno())  # or a power cut can leave the new name on an empty file
-        for wait in (0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 0):
-            try:
-                part.replace(path)
-                return
-            except PermissionError:  # another program, such as a virus scanner, has just opened it
-                if not wait:
-                    raise
-                time.sleep(wait)
+        files.replace(part, path)
 
 
 def read(path: Path) -> dict:

@@ -142,9 +142,15 @@ def _of_another_kind(con, refresh) -> bool:
 
 
 def older_games(player_id: str, since: str, con=None) -> dict:
-    """The games from an earlier day on, YYYY-MM-DD, which the player has as their `since` by now."""
+    """The games from an earlier day on, YYYY-MM-DD, which the player has as their `since` by now. It takes the place of
+    one that still waits for another day, or somebody who changes the day again and again would hold up everybody."""
+    args = {"since": since}
     with _changing(con) as con:
-        return _add(con, player_id, "refresh", {"since": since}, REFRESH)
+        con.execute(
+            "DELETE FROM work WHERE player_id = ? AND kind = 'refresh' AND status = 'queued' "
+            "AND args_json NOT IN (?, ?)", (player_id, _json({}), _json(args)),
+        )  # fmt: skip
+        return _add(con, player_id, "refresh", args, REFRESH)
 
 
 def game(player_id: str, game_id: str, con=None) -> dict:
@@ -250,8 +256,14 @@ def _ahead(con, row) -> int | None:
     return found or None
 
 
+def last_seen(con=None) -> float | None:
+    """When any worker was last heard of, in seconds since 1970, or None when none ever was."""
+    with _reading(con) as con:
+        return con.execute("SELECT max(seen_at) FROM workers").fetchone()[0]
+
+
 def _asleep(con) -> bool:
-    seen = con.execute("SELECT max(seen_at) FROM workers").fetchone()[0]
+    seen = last_seen(con)
     return seen is None or seen < time.time() - ASLEEP
 
 
@@ -285,7 +297,10 @@ def _add(con, player_id: str, kind: str, args: dict, priority: int, not_before: 
         "VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         (state.new_id("job"), player_id, kind, _json(args), priority, WAITS, not_before or now, now, now),
     )
-    return _told(con, _waiting(con, player_id, kind, args))
+    found = _waiting(con, player_id, kind, args)
+    if found is None:  # a worker has finished the same one between the two, so there is room for this one now
+        return _add(con, player_id, kind, args, priority, not_before)
+    return _told(con, found)
 
 
 # ---------- the worker ----------

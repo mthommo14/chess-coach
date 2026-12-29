@@ -60,28 +60,18 @@ Write its script as `proof.py` in your work folder, in the same shape, and it is
 The list says it, the worst first.
 What was seen about where they come from while the finders were built, on 26 December 2026:
 
-1. **A number in pawns is read as White's, and in a puzzle it is the player's.**
-   `scoresIn` in `app/src/features/desktop/coach/scores.ts` gives each number its colour and its tip.
-   For a player with Black it calls a lost position good, in green, and the other way round.
-   The words of a puzzle come from `engine/src/chess_coach/puzzles.py`, so one of the two has to say whose number it is, and older conversations keep theirs.
-   (`score-of-a-black-puzzle-is-told-for-the-wrong-side`)
-2. **What a puzzle says that a move wins.**
-   `_borne_out` in `engine/src/chess_coach/puzzles.py` believes the line as long as the score is less than two pawns below what it wins, so "It wins a pawn" is said of castling in a position where the player is behind.
-   A round that mends this should count how many puzzles of the made-up player say it wrongly before and after, not only the one of the script.
-   (`castling-is-said-to-win-a-pawn`)
-3. **The talk keeps what belongs to the step before.**
-   The answer of a puzzle stands under it, and a puzzle that is solved after it was shown is explained twice.
-   Both come from what the talk does with words that were there already.
-   (`answer-of-a-puzzle-stands-under-it`, `solved-puzzle-is-explained-twice`)
-4. **The notice that the coach is not signed in takes the room of the words on a small phone.**
+1. **The talk keeps what belongs to the step before.**
+   A puzzle that is solved after it was shown is explained twice.
+   That comes from what the talk does with words that were there already.
+   (`solved-puzzle-is-explained-twice`)
+2. **The notice that the coach is not signed in takes the room of the words on a small phone.**
    It lies on the hint of a new board, and it stands where a lesson should ask its question.
    Both have one cause, so mend the notice and not the two places.
    Players of the live site see it too, when its login has ended.
    (`hint-and-notice-lie-on-each-other`, `words-of-a-lesson-are-out-of-sight`)
-5. **What gives way first when the room is small.**
+3. **What gives way first when the room is small.**
    `pillFit.ts` lets the pencil go before the buttons to both ends, and a tablet has it nowhere else.
-   The taken pieces have a fixed size and leave the scoresheet at the end of a long game.
-   (`pencil-is-gone-where-something-is-drawn`, `taken-pieces-stick-out-of-the-scoresheet`)
+   (`pencil-is-gone-where-something-is-drawn`)
 
 The kinds that were mended most often before there was this loop, from `git log`: two places that say different numbers or words about the same move, a thing that has no room at one size, and a press or an Enter that goes to something else than what the player looks at.
 
@@ -91,7 +81,8 @@ The kinds that were mended most often before there was this loop, from `git log`
 - Taking away what showed the bug: a button that is gone cannot be out of reach, and a player who needed it has lost it.
 - Making a check blind to it, such as `aria-hidden` on something that a player presses.
 - Names of buttons, when the bug is not the name: every script finds its way by them.
-- Data of the made-up player in `.scratch_loops/world`: a wrong puzzle is mended where puzzles are made or chosen, and not in one row.
+- Data of the made-up player in `.scratch_loops/world` and `.scratch_loops/players`: a wrong puzzle is mended where puzzles are made or chosen, and not in one row.
+  What the app stores about puzzles, mistakes and games is written anew by the engine of each checkout (`player` in `stand.py`), so a mend of such words shows in the scripts at once.
 - What is a matter of taste: that is an idea for `smooth` or `learn`.
 - Signing in, accounts and what is kept of a player (`OWNERS` in `loops/book.py`).
   When the bug sits there, drop the round and write it as an idea with `--owner`.

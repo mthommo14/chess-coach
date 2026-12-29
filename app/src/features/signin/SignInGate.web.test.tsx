@@ -174,6 +174,70 @@ describe('an account', () => {
   });
 });
 
+describe('somebody else than before in the same page', () => {
+  const NAMES = ['alex@example.com', 'sam@example.com'] as const;
+  const [first, second] = NAMES.map((email) => ({ ...inside, account: { email, owner: false, link_asked: false }, players: [] }) as Health) as [Health, Health];
+  const withGames: Health = { ...first, players: [{ ...alex, id: 'p7', added_here: true }] };
+
+  /** How often the page was loaded from its beginning. jsdom cannot, and says so when that is at another address. */
+  let loads: () => number;
+  beforeEach(() => {
+    const said = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    loads = () => said.mock.calls.filter(([what]) => String(what).includes('navigation')).length;
+    window.history.replaceState(null, '', '/games');
+  });
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  /** Nobody can read or write what this browser keeps. */
+  const blocked = () => {
+    const closed = () => {
+      throw new DOMException('Closed', 'SecurityError');
+    };
+    for (const name of ['getItem', 'setItem', 'removeItem', 'key'] as const) jest.spyOn(Storage.prototype, name).mockImplementation(closed);
+  };
+  /** The session was ended somewhere else, and then this one signs in here. */
+  const thenComes = async (health: Health) => {
+    act(() => sessionEnded());
+    jest.spyOn(api, 'health').mockResolvedValue(health);
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+  };
+
+  test.each([['kept', false], ['closed', true]])('has the page loaded again, once, so that nothing of the last one is in its memory (storage is %s)', async (_, isClosed) => {
+    open(null);
+    if (isClosed) blocked();
+    await say(withGames);
+    expect([isOpen(), loads()]).toEqual([true, 0]);
+    await thenComes(second);
+    expect(loads()).toBe(1);
+    // The page that opens then is about the new one from the beginning, and stays.
+    page.end();
+    setSite({ hosted: true, access: 'checking', players: null });
+    page = draw(<SignInGate><p>The app</p></SignInGate>);
+    await act(async () => undefined);
+    expect([page.box.textContent, loads()]).toEqual(['The first visit', 1]);
+  });
+
+  test('is not the same one who comes back, and nobody was before the first', async () => {
+    open(null);
+    await say(first);
+    await thenComes(first);
+    expect([page.box.textContent, loads()]).toEqual(['The first visit', 0]);
+  });
+
+  test('or the first with games of their own comes in also where nothing can be kept', async () => {
+    for (const before of [second, outside]) {
+      open(null);
+      blocked();
+      await say(before);
+      const was = loads();
+      await thenComes(withGames);
+      expect(loads() - was).toBe(1);
+      page.end();
+    }
+    open(null);
+  });
+});
+
 /** These forget for good, as the page is loaded again after them, so they come last. */
 test('a session that was ended somewhere else closes it, and what was kept is forgotten', async () => {
   open(soon);

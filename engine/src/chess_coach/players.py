@@ -37,7 +37,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from chess_coach import accounts, accounts_store, config, state, words
+from chess_coach import accounts, accounts_store, config, files, state, words
 from chess_coach.config import ENGINE_ROOT, Coaching, Player
 
 log = logging.getLogger("chess_coach.players")
@@ -242,7 +242,7 @@ def _write(path: Path, settings: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(settings, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    files.replace(tmp, path)
 
 
 def _keep_ratings(account: accounts.Account) -> None:
@@ -254,9 +254,12 @@ def _keep_ratings(account: accounts.Account) -> None:
 
 
 def may_add(with_one: bool) -> None:
-    """Raise what adding somebody would, before Chess.com or Lichess is asked about their account there."""
+    """Raise what adding somebody would, before Chess.com or Lichess is asked about their account there. That is also
+    `NotPublishedError`: whoever is added is read at once, which needs what all players share."""
     if not config.hosted():
         return
+    from chess_coach import published
+
     mine = accounts_store.current().account
     if mine.owner:
         raise PlayerConflictError("Your players are set up on your own computer, and come here from there.")
@@ -264,6 +267,8 @@ def may_add(with_one: bool) -> None:
         raise PlayerConflictError("Your account has a player already.")
     if with_one:
         accounts_store.room_to_link(mine.id)
+    with contextlib.suppress(published.NothingYetError):
+        published.ensure_shared()
 
 
 def may_link() -> None:
@@ -393,7 +398,14 @@ def unlink() -> Player:
     may_change()
     chosen = config.player()
     assert chosen is not None  # or `may_change` had refused
-    accounts_store.unlink(chosen.id)
+    try:
+        accounts_store.unlink(chosen.id)
+    except accounts_store.AccountConflictError:
+        raise
+    except Exception:
+        if _as_now(chosen).username:  # not even the first step was done
+            raise
+        log.exception("the games of an account that was unlinked are not all gone yet")  # `finish` sees to them
     return _as_now(chosen)
 
 

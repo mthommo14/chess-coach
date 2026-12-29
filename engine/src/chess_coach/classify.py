@@ -30,6 +30,7 @@ HELD_PLIES = 2  # a winning or losing position counts once it lasted this many p
 EARLY_PLY = 24  # the position after move 12
 EARLY_BAD = 25.0
 EVEN = 50.0
+OPEN = 40.0  # from here on a position is not lost
 GAVE_UP = ("resigned", "abandoned")  # how a game ends when the other side resigns it or leaves it
 SWING = 0.20  # expected points lost by one move: Chess.com's Blunder band
 KEY_MOMENTS = 5
@@ -102,12 +103,15 @@ STORIES: dict[str, str] = {
     "one_blunder": "One blunder decided it",
     "outplayed": "Slipped away over several moves",
     "lost_from_the_start": "Began in a losing position",
+    "gave_up": "Gave up a position that was not lost",
+    "lost": "You lost",
     "comeback": "Came back from a losing position",
     "won_on_time": "Won on time without a winning position",
     "opponent_gave_up": "They gave up a position that was not lost",
     "won_throughout": "Winning from the start to the end",
     "controlled_win": "Never in trouble",
     "hard_fought_win": "Won after a real fight",
+    "won": "You won",
     "drew_from_winning": "Winning, then only drew",
     "saved_draw": "Saved a losing position",
     "level_draw": "Level draw",
@@ -121,12 +125,15 @@ STORIES_OF_OTHERS: dict[str, str] = {
     "lost_in_opening": "{side} was in trouble from the opening",
     "outplayed": "The game slipped away from {side} over several moves",
     "lost_from_the_start": "{side} began in a losing position",
+    "gave_up": "{side} gave up a position that was not lost",
+    "lost": "{side} lost",
     "comeback": "{side} came back from a losing position",
     "won_on_time": "{side} won on time without a winning position",
     "opponent_gave_up": "{side} won when the other side gave up a position that was not lost",
     "won_throughout": "{side} was winning from the start to the end",
     "controlled_win": "{side} was never in trouble",
     "hard_fought_win": "{side} won after a real fight",
+    "won": "{side} won",
     "drew_from_winning": "{side} was winning, then only drew",
     "saved_draw": "{side} saved a losing position",
 }
@@ -205,75 +212,105 @@ def win_curve(moves: list[dict]) -> list[float]:
     return [m["mover_win_after"] if m["mine"] else 100 - m["mover_win_after"] for m in moves]
 
 
-def _win_at_start(moves: list[dict]) -> float:
-    first = moves[0]
-    return first["mover_win_before"] if first["mine"] else 100 - first["mover_win_before"]
+def _standing(moves: list[dict]) -> list[float]:
+    """The player's win chance at the start and after every ply, so that the index is how many plies were made."""
+    first = moves[0]["mover_win_before"]
+    return [first if moves[0]["mine"] else 100 - first, *win_curve(moves)]
 
 
-def held(curve: list[float], test) -> bool:
-    """Whether `test` was true for HELD_PLIES plies in a row, so a one-ply spike the next move takes back is not it."""
-    run = 0
-    for w in curve:
+def _last_held(stood: list[float], test) -> int:
+    """The last ply that ends HELD_PLIES in a row for which `test` was true, so a one-ply spike the next move takes back
+    is not it. 0 when there is none."""
+    run = last = 0
+    for ply, w in enumerate(stood):
         run = run + 1 if test(w) else 0
         if run >= HELD_PLIES:
-            return True
-    return False
+            last = ply
+    return last
 
 
 def story(outcome: str, my_result: str, opp_result: str, moves: list[dict], set_up: bool = False) -> str:
     """How the game went. One from a set-up position had no opening to go wrong, and can be lost when it begins."""
-    curve = win_curve(moves)
-    # The final ply can be the mate itself, which says who won and not how the game went.
-    body = curve[:-1] or curve
-    was_winning = held(body, lambda w: w >= WINNING)
-    was_losing = held(body, lambda w: w <= LOSING)
-    early = curve[min(EARLY_PLY, len(curve)) - 1]
+    stood = _standing(moves)
+    start, end = stood[0], stood[-1]
+
+    def was(test) -> bool:
+        """Whether that was so at some time. No move takes back how it stood at the start and at the end."""
+        return _last_held(stood, test) > 0 or test(start) or test(end)
+
+    was_winning, was_losing = was(lambda w: w >= WINNING), was(lambda w: w <= LOSING)
     if outcome == "L":
-        if my_result == "timeout" and curve[-1] >= 40:
+        if end >= OPEN and my_result == "timeout":
             return "lost_on_time"
+        if end >= OPEN and my_result in GAVE_UP:
+            return "gave_up"
         if was_winning:
             return "lost_from_winning"
-        if set_up and _win_at_start(moves) <= LOSING:
+        if end >= OPEN:
+            return "lost"
+        if set_up and start <= LOSING:
             return "lost_from_the_start"
-        if early <= EARLY_BAD and not set_up:
-            # Fine until one move threw it away is not the same as drifting into a bad position.
-            slips = [m for m in moves[:EARLY_PLY] if m["mine"] and m["loss"] >= 0.10]
-            thrown = [m for m in slips if m["loss"] >= SWING and m["mover_win_before"] >= 40]
-            return "early_blunder" if len(slips) == 1 and thrown else "lost_in_opening"
-        if any(m["mine"] and m["loss"] >= SWING and m["mover_win_before"] >= 40 for m in moves):
-            return "one_blunder" if sum(m["mine"] and m["loss"] >= 0.10 for m in moves) <= 2 else "outplayed"
-        return "outplayed"
+        return _how_it_was_lost(moves, stood, set_up)
     if outcome == "W":
-        if opp_result == "timeout" and curve[-1] <= 60:
+        if opp_result == "timeout" and end <= 100 - OPEN:
             return "won_on_time"
-        if opp_result in GAVE_UP and curve[-1] <= 60:
+        if opp_result in GAVE_UP and end <= 100 - OPEN:
             return "opponent_gave_up"
+        if opp_result != "checkmated" and end < OPEN:
+            return "won"
         if was_losing:
             return "comeback"
-        if set_up and _win_at_start(moves) >= WINNING and min(body) >= WINNING:
+        lowest = min(stood[:-1])  # the final ply can be the mate itself, which does not say how the game went
+        if set_up and lowest >= WINNING:
             return "won_throughout"
-        return "controlled_win" if min(body) >= 40 else "hard_fought_win"
+        return "controlled_win" if lowest >= OPEN else "hard_fought_win"
     if was_winning:
         return "drew_from_winning"
     return "saved_draw" if was_losing else "level_draw"
 
 
+def _how_it_was_lost(moves: list[dict], stood: list[float], set_up: bool) -> str:
+    """The story of a game that was lost on the board and never won. What the player had put right again decided
+    nothing, so it is told from when they last stood level."""
+    was_open = _last_held(stood, lambda w: w >= OPEN)
+    since = [m for m in moves[_last_held(stood, lambda w: w >= EVEN) :] if m["mine"]]
+    slips = [m for m in since if m["loss"] >= 0.10]
+    # Fine until one move threw it away is not the same as drifting into a bad position.
+    thrown = [
+        m for m in slips
+        if m["loss"] >= SWING and m["mover_win_before"] >= OPEN and m["ply"] > was_open and not _let_go(m, stood)
+    ]  # fmt: skip
+    if stood[: EARLY_PLY + 1][-1] <= EARLY_BAD and was_open <= EARLY_PLY and not set_up:
+        early = [m for m in moves[:EARLY_PLY] if m["mine"] and m["loss"] >= 0.10]
+        return "early_blunder" if len(early) == 1 and early[0] in thrown else "lost_in_opening"
+    if len(thrown) == 1 and len(slips) <= 2:
+        return "one_blunder"
+    return "outplayed" if sum(m["loss"] >= 0.02 for m in since) > 1 else "lost"
+
+
+def _let_go(m: dict, stood: list[float]) -> bool:
+    """Whether the player stood badly, was given one winning move and did not find it, which is not the same as having
+    been winning."""
+    return m["mover_win_before"] >= WINNING and stood[max(0, m["ply"] - 2)] < OPEN
+
+
 def turning_point(outcome: str, moves: list[dict]) -> dict | None:
-    """The move after which the loser was never level again; None in a draw or when nobody's move crossed the line."""
+    """The move that turned the game: the loser's costliest one since they last stood level, while the game was still
+    open. None in a draw, when the position at the end was not lost, and when the loser never stood level."""
     if outcome not in ("W", "L"):
         return None
-    curve = win_curve(moves)
     lost = outcome == "L"
-    for i in range(len(moves) - 1, -1, -1):
-        m = moves[i]
-        before = m["mover_win_before"] if m["mine"] else 100 - m["mover_win_before"]
-        crossed = before >= EVEN > curve[i] if lost else before <= EVEN < curve[i]
-        # The mover must be the side that gave it away, and by enough to matter.
-        if crossed and m["mine"] == lost and m["loss"] >= 0.05:
-            # The same side may have thrown more away right beside the crossing; that is the move to talk about.
-            near = [x for x in moves[max(0, i - 2) : i + 3] if x["mine"] == lost]
-            return max(near, key=lambda x: (x["loss"], x is m))
-    return None
+    loser = [w if lost else 100 - w for w in _standing(moves)]
+    level = [ply for ply, w in enumerate(loser) if w >= EVEN]
+    if loser[-1] >= OPEN or not level:
+        return None
+    last = level[-1]
+    # Right beside the move that crossed the line the loser may have thrown more away; that is the move to talk about.
+    near = [m for i, m in enumerate(moves[last:]) if i <= 2 or loser[last + i] >= OPEN]
+    if last >= 2 and loser[last - 1] >= EVEN:  # not what the other side gave straight back
+        near.append(moves[last - 2])
+    turn = max((m for m in near if m["mine"] == lost), key=lambda m: (m["loss"], m is moves[last]), default=None)
+    return turn if turn and turn["loss"] >= 0.05 else None  # by enough to matter
 
 
 _WHITE, _BLACK = (re.compile(rf'\[{side} "([^"]*)"') for side in ("White", "Black"))
@@ -310,8 +347,7 @@ def verdict(name: str, outcome: str, moves: list[dict], *, neutral: bool = False
     who, side = ("you", "your") if turn["mine"] else ("they", "their")
     if neutral:
         who, side = ("White", "White's") if turn["color"] == "w" else ("Black", "Black's")
-    if outcome == "L" and name != "lost_from_winning" and turn["mine"] and before >= WINNING:
-        # One winning move was there and was not found, which is not the same as having been winning.
+    if outcome == "L" and name != "lost_from_winning" and _let_go(turn, _standing(moves)):
         text += ", then missed one way back"
     change = f"{side} win chance went from {before}% to {after}%"
     return f"{text}. The turn came when {who} played {numbered(turn)}: {change}."

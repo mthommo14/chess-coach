@@ -164,7 +164,8 @@ if [ "$send" = yes ]; then
   fi
   echo "Sending the settings for $target."
   for name in SUPABASE_URL SUPABASE_SECRET_KEY SUPABASE_DB_HOST SUPABASE_DB_PASSWORD OPENROUTER_API_KEY RESEND_API_KEY ALLOWED_EMAIL CHESS_COACH_SIGN_UP \
-    CHESS_COACH_MAIL_FROM CHESS_COACH_MAIL_REPLY_TO CHESS_COACH_USERNAME CHESS_COACH_PLAYER_NAME CHESS_COACH_MORE_PLAYERS CHESS_COACH_JEV CHESS_COACH_MEANING; do
+    CHESS_COACH_MAIL_FROM CHESS_COACH_MAIL_REPLY_TO CHESS_COACH_USERNAME CHESS_COACH_PLAYER_NAME CHESS_COACH_MORE_PLAYERS CHESS_COACH_JEV CHESS_COACH_MEANING \
+    CHESS_COACH_DAILY_USD CHESS_COACH_BUCKET; do
     value="$(setting "$name")"
     [ "$name" != CHESS_COACH_USERNAME ] || value="${value:-$(player username)}"
     [ "$name" != CHESS_COACH_PLAYER_NAME ] || value="${value:-$(player name)}"
@@ -177,6 +178,12 @@ if [ "$send" = yes ]; then
         ;;
       CHESS_COACH_MAIL_FROM) value="${value:-ChessBrain <onboarding@resend.dev>}" ;;
       CHESS_COACH_MAIL_REPLY_TO) value="${value:-none}" ;;
+      # The site has its own value for these two, and one that nobody has set is not sent.
+      CHESS_COACH_DAILY_USD)
+        [ -n "$value" ] || continue
+        [[ "$value" =~ ^[0-9]*\.?[0-9]+$ ]] || fail "CHESS_COACH_DAILY_USD has to be a number of dollars, such as 0.50."
+        ;;
+      CHESS_COACH_BUCKET) [ -n "$value" ] || continue ;;
     esac
     [ -n "$value" ] || fail "$name is not set. Put it in $root/.env."
     # Over standard input, because other people on this computer can read a command line.

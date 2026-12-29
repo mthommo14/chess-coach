@@ -32,6 +32,7 @@ _WEIGHTS = "0, 10, 6, 1"  # id, title, keywords, text
 _PHRASE = 3  # what the best single phrase counts for, beside the words of the whole note
 ENOUGH = 0.5  # of the words that say something: with less than that in it, a note is about something else
 _LIKE = 0.75  # how alike a misspelling must be
+MOST_WORDS = 60  # that are looked for, which is more than a question has and less than a pasted article
 MOST_READINGS = 2000  # of a question's words as words of opening names, before it is taken to name no opening
 
 _STOP = frozenset(_WORD.findall(
@@ -150,18 +151,18 @@ class _Index:
     def share(self, note: str, text: str) -> float:
         """How much of what a question is about is in this note: 1 when all of its words are."""
         with self._lock:
-            found = [self._term(word) for word in dict.fromkeys(words(text))]
+            found = [self._term(word) for word in _asked(text)]
         return sum(term is not None and note in term[2] for term in found) / len(found) if found else 0.0
 
     def meant(self, text: str) -> list[str]:
         with self._lock:
-            found = [(word, self._term(word)) for word in dict.fromkeys(words(text))]
+            found = [(word, self._term(word)) for word in _asked(text)]
         return list(dict.fromkeys(w for word, term in found for w in (word, term[0] if term else word)))
 
     def search(self, text: str) -> list[str]:
         """The ids of the notes with any of the words, best first."""
         with self._lock:
-            terms = {word: rest for word, *rest in filter(None, map(self._term, dict.fromkeys(words(text))))}
+            terms = {word: rest for word, *rest in filter(None, map(self._term, _asked(text)))}
             pairs = [self._scores(f'"{a} {b}"') for a, b in itertools.pairwise(terms)]
             phrase = self._best_phrase([query for query, _ in terms.values()])
         single = [found for _, found in terms.values()]
@@ -176,6 +177,12 @@ class _Index:
 def words(text: str) -> list[str]:
     """The words that say something, as the notes have them."""
     return [w for w in plain(text).split() if w not in _STOP]
+
+
+def _asked(text: str) -> list[str]:
+    """What is looked for: each word once, and of a long text its beginning, because one search at a time goes through
+    the notes for everybody."""
+    return list(dict.fromkeys(words(text)))[:MOST_WORDS]
 
 
 def meant(text: str) -> list[str]:

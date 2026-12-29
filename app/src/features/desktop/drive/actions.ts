@@ -15,6 +15,7 @@ import { canLookThrough, keepGame, lookedAt, lookedThrough } from '../board/play
 import { drawnNow, withoutLast } from '../board/hand';
 import { focusBoard } from '../board/play/open';
 import { keep } from '../board/play/playing';
+import { positionIn } from '../board/play/setup';
 import { lineIn } from '../coach/moves';
 import { CLUE, withoutLateClue } from '../coach/late';
 import { gamesIn, gamesWords } from '../coach/pasted';
@@ -163,7 +164,9 @@ function pastedGame(pgn: string): Board | null {
     const moves = chess.history({ verbose: true });
     if (moves.length === 0) return null;
     const { White: white, Black: black } = chess.getHeaders();
-    const line = lineFrom(moves[0]!.before, moves.map((one) => ({ uci: one.lan })), 'engine');
+    const start = positionIn(moves[0]!.before);
+    if (start === null) return null;
+    const line = lineFrom(start, moves.map((one) => ({ uci: one.lan })), 'engine');
     const known = (name: string | undefined) => (name && !/^\?*$/.test(name) ? name : null);
     const label = known(white) && known(black) ? `${white} against ${black}` : 'A pasted game';
     return positionBoard(newId(), line.start, { subject: { ...PLAY, label, pasted: chess.pgn() }, line: { ...line, cursor: 0 }, side: 'white', orientation: 'white' });
@@ -175,17 +178,14 @@ function pastedGame(pgn: string): Board | null {
 /** Of a whole collection only the first, or nobody finds anything among the boards. */
 const MOST_PASTED = 6;
 
-/** A position that was pasted, or a game or several, each on a board of its own. False when it is neither. */
+/** A position that was pasted, or a game or several, each on a board of its own. False when it is neither, or cannot be so. */
 export function pasteBoard(text: string): boolean {
-  const pasted = text.trim();
-  try {
-    const chess = new Chess(pasted);
-    addToThread(positionBoard(newId(), chess.fen()));
+  const position = positionIn(text);
+  if (position !== null) {
+    addToThread(positionBoard(newId(), position));
     return true;
-  } catch {
-    // It can still be a game.
   }
-  const texts = gamesIn(pasted);
+  const texts = gamesIn(text.trim());
   const games = texts.flatMap((text) => pastedGame(text) ?? []);
   const shown = games.slice(0, MOST_PASTED);
   if (shown.length === 0) return false;

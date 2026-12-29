@@ -295,13 +295,22 @@ def _takes(lead: Lead) -> bool:
     return lead is not None and chess.Board(lead[0]).is_capture(chess.Move.from_uci(lead[1]))
 
 
+def _can_be_undone(fen: str, lead: tuple[str, str]) -> bool:
+    """Whether taking back now wins what `lead` took, or less than a piece short of it. If not, that trade is over."""
+    board, before = chess.Board(fen), chess.Board(lead[0])
+    took = exchange.balance(before, board.turn) - exchange.balance(board, board.turn)
+    back = exchange.gain(board, chess.Move.from_uci(lead[1]).to_square)
+    return back > 0 and took - back < A_PIECE
+
+
 def _gain(fen: str, line: list[str], color: chess.Color, lead: Lead) -> str | None:
     """What `color` wins over a line, as a player would say it ("a rook"), or None when nothing is counted.
 
     When the move before it, `lead`, already took something, the count starts before that, so that half a trade is
-    never called a gain. Once a piece is won, that is what the puzzle is about: what the line takes later is often what
-    a player would have taken back at once."""
-    taken = lead is not None and _takes(lead)
+    never called a gain. For the side that made that move it only does while the other side can take back: what was
+    gone by then is not what the next move lets them win. Once a piece is won, that is what the puzzle is about: what
+    the line takes later is often what a player would have taken back at once."""
+    taken = lead is not None and _takes(lead) and (chess.Board(fen).turn == color or _can_be_undone(fen, lead))
     if lead is not None and taken:
         fen, line = lead[0], [lead[1], *line]
     board = chess.Board(fen)
@@ -310,10 +319,7 @@ def _gain(fen: str, line: list[str], color: chess.Color, lead: Lead) -> str | No
         return None
     at_once = A_PIECE <= found.first < found.last and not (taken and board.turn == color)  # not what `lead` took
     upto = exchange.settled(board, line)[0][0] if at_once else found.ply
-    end = board.copy(stack=False)
-    for uci in line[:upto]:
-        end.push_uci(uci)
-    return exchange.haul(board, end, color, exchange.new_pieces(board, line[:upto], color))
+    return exchange.won(board, line[:upto], color)
 
 
 def _opened(fen: str, line: list[str]) -> str | None:
@@ -335,23 +341,13 @@ def _opened(fen: str, line: list[str]) -> str | None:
     return None
 
 
-def _borne_out(fen: str, line: list[str], color: chess.Color, cp: int | None) -> bool:
-    """Whether the score agrees with the material at the end of a line. When it is far lower and not winning, the
-    piece is not kept or is paid for later, and saying that it is won would oversell the move."""
-    if cp is None or cp >= 300:
-        return True
-    board = chess.Board(fen)
-    found = exchange.swing(board, line, color)
-    return exchange.balance(board, color) + found.last - cp / 100 < 2
-
-
 def _purpose(fen: str, line: list[str], lead: Lead, cp: int | None = None) -> str | None:
     """What the best move is for: what it wins, or what anyone can see it do. `cp` is its score."""
     board, best = chess.Board(fen), chess.Move.from_uci(line[0])
     if board.is_capture(best) and lead is not None and _takes(lead) and lead[1][2:4] == line[0][2:4]:
         return f"takes back on {chess.square_name(best.to_square)}"
     won = _gain(fen, line, board.turn, lead)
-    if won and won != "material" and _borne_out(fen, line, board.turn, cp):
+    if won and won != "material" and (cp is None or exchange.borne_out(board, line, board.turn, cp)):
         # A pawn alone seldom explains a winning score: an opened king often does.
         file = _opened(fen, line) if won == "a pawn" else None
         return f"wins {won}" + (f" and opens the {file}-file in front of their king" if file else "")

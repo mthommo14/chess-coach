@@ -114,6 +114,19 @@ def swing(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
     return Swing(points[0][1], last, next(ply for ply, gained in points if gained == last), balance(b, color) - start)
 
 
+def borne_out(board: chess.Board, line: list[str], color: chess.Color, cp: int) -> bool:
+    """Whether `cp`, the score for `color`, agrees with the material it has at the end of a line. When it is far lower
+    and not winning, the piece is not kept or is paid for later, and saying that it is won would oversell the move.
+
+    It has to agree more closely when the other side threatens to take as much back at the last point that is counted:
+    half a trade looks like a pawn won there, only because it is not their turn."""
+    if cp >= 300:
+        return True
+    won, ends = swing(board, line, color).last, settled(board, line)
+    loose = bool(ends) and ends[-1][1].turn == color and at_risk(ends[-1][1]) >= won
+    return balance(board, color) + won - cp / 100 < (1 if loose else 2)
+
+
 @dataclass(frozen=True)
 class Given:
     """What a move of a game gave away, as the game went."""
@@ -137,8 +150,7 @@ def given_away(start: chess.Board, moves: list[str], color: chess.Color) -> list
         end = max(range(i + 2, min(i + 4, len(boards))), key=lambda n: balance(boards[n], color))
         points = balance(before, color) - balance(boards[end], color)
         if points > 0:
-            made = new_pieces(before, moves[i:end], not color)
-            out.append(Given(i, points, haul(before, boards[end], not color, made)))
+            out.append(Given(i, points, won(before, moves[i:end], not color)))
     return sorted(out, key=lambda g: -g.points)
 
 
@@ -181,6 +193,19 @@ def haul(start: chess.Board, end: chess.Board, color: chess.Color, made: Iterabl
     if not won or len(won) > 2 or len(paid) > 1:
         return "material"
     return " and ".join(won) + (f" for {paid[0]}" if paid else "")
+
+
+def won(start: chess.Board, line: list[str], color: chess.Color) -> str:
+    """What `color` has won by the end of a line, in the words of `haul`: a pawn that became a queen in it is "a new
+    queen". One each is an even trade."""
+    end = start.copy(stack=False)
+    for uci in line:
+        end.push_uci(uci)
+    made = new_pieces(start, line, color)
+    for piece in new_pieces(start, line, not color):
+        if piece in made:
+            made.remove(piece)
+    return haul(start, end, color, made)
 
 
 def material(board: chess.Board) -> dict:
@@ -226,6 +251,12 @@ def _other_to_move(board: chess.Board) -> chess.Board:
     other.turn = not board.turn
     other.ep_square = None
     return other
+
+
+def at_risk(board: chess.Board) -> int:
+    """The most that the side to move, which is not in check, would lose to a capture if it did nothing about it. A
+    pawn counts too."""
+    return offered(_other_to_move(board))
 
 
 def _mates(board: chess.Board) -> bool:

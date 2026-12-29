@@ -357,6 +357,15 @@ function saysOf(one: HTMLElement): string {
   return `${one.tagName} ${whole.textContent}`;
 }
 
+/** What stands in place of an app that did not come. One that stops later says so itself (shell/ErrorBoundary.tsx). */
+function withoutApp(): HTMLElement {
+  const all = document.createElement('div');
+  all.className = 'cc no-app';
+  all.innerHTML = '<div class="broken" role="alert"><h1>ChessBrain could not be loaded.</h1><div class="acts"><button type="button" class="btn ink">Load it again</button></div></div>';
+  all.querySelector('button')!.onclick = () => location.reload();
+  return all;
+}
+
 export function begin() {
   let pressed: Pressed | null = null;
   let scene: Scene | null | undefined;
@@ -411,8 +420,14 @@ export function begin() {
     if (root.firstElementChild) stands();
   });
   watch.observe(root, { childList: true });
-  // Without the app a table that nobody can touch would stand there for ever.
-  addEventListener('error', ({ target }) => target instanceof HTMLScriptElement && screen.replaceChildren(), true);
+  // Its script could not be fetched, or it stopped before it had drawn anything, and what nobody can touch would stand here
+  // for ever. This stands in its place like the app itself, and an app that comes after all takes the place of this.
+  addEventListener('error', ({ target }) => {
+    const isApp = target === window || (target instanceof HTMLScriptElement && target.src.includes('/_expo/'));
+    if (!isApp || root.firstElementChild) return;
+    seen = null;
+    root.append(withoutApp());
+  }, true);
 
   show(sceneNow);
   if (scene === undefined) {

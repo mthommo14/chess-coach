@@ -13,7 +13,7 @@ import secrets
 import sqlite3
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -68,7 +68,7 @@ def connect() -> Iterator[_Connection]:
 
     Inside of such a block another one for the same player is a part of it, and opens nothing. So whoever has many
     things to ask puts one around them all: opening takes longer than most questions, and on a hosted copy each opening
-    is four more ways to the database. But:
+    is four more round trips to the database. But:
 
     - Nothing may be awaited in it, because it belongs to the thread. Nothing slow belongs in it either, such as DuckDB
       or a download, because a hosted copy has only a few connections for everybody.
@@ -420,7 +420,7 @@ def hear_about_turn(session_id: str, turn_id: int, verdict: str | None, words: s
     return cur.rowcount == 1
 
 
-def _marks(values: list) -> str:
+def _marks(values: Sequence) -> str:
     """The question marks for `IN (...)`. An empty list finds nothing."""
     return ", ".join("?" * len(values)) or "NULL"
 
@@ -863,9 +863,14 @@ def active_at() -> list[str]:
 
 
 def get_setting(key: str) -> str | None:
+    return get_settings(key).get(key)
+
+
+def get_settings(*keys: str) -> dict[str, str]:
+    """Those of these settings that the player has, asked for together."""
     with connect() as con:
-        row = con.execute("SELECT value FROM player_settings WHERE key = ?", (key,)).fetchone()
-    return row[0] if row else None
+        rows = con.execute(f"SELECT key, value FROM player_settings WHERE key IN ({_marks(keys)})", keys).fetchall()
+    return {r["key"]: r["value"] for r in rows}
 
 
 def settings(prefix: str) -> dict[str, str]:
@@ -1150,10 +1155,11 @@ def shown() -> Shown:
     return out
 
 
-def counts() -> dict[str, int]:
-    """Rows in each table of the app state."""
+def counts(tables: Collection[str] = STATE_TABLES) -> dict[str, int]:
+    """Rows in each of these tables of the app state, asked for together."""
     with connect() as con:
-        return {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in STATE_TABLES}
+        row = con.execute(f"SELECT {', '.join(f'(SELECT count(*) FROM {t})' for t in tables)}").fetchone()
+    return dict(zip(tables, row, strict=True))
 
 
 class SharedStateError(RuntimeError):

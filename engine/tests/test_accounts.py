@@ -2,6 +2,7 @@
 
 import contextlib
 import shutil
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -118,6 +119,27 @@ def test_storage_that_is_away_is_not_taken_for_no_games(alex, supabase):
     assert alex.get("/api/games").status_code == 200
 
 
+@pytest.mark.parametrize("body", [LINK, {"level": "new"}])
+def test_nobody_is_added_while_storage_is_away(alex, supabase, sites, body):
+    """Or the page would say that it failed, and then that there is a player already."""
+    published.forget()  # a server that has just started
+    supabase.away = True
+    error = told(alex.post("/api/players", json={"level": None} | body), 503, "unavailable")
+    assert error["message"] == "The games on this site cannot be reached. Try again soon."
+    assert alex.account().players == () and sites.asked == []
+    supabase.away = False
+    add(alex, **body)
+
+
+def test_an_account_is_not_linked_while_the_files_of_the_one_before_cannot_go(alex, supabase):
+    add(alex, level="new")
+    supabase.away = True
+    told(alex.patch("/api/player", json=LINK), 503, "unavailable")
+    assert theirs(alex).username == "" and jobs_of(theirs(alex)) == []
+    supabase.away = False
+    assert alex.patch("/api/player", json=LINK).json()["username"] == "example_alex"
+
+
 def test_two_people_can_have_the_same_name_there_and_are_not_told(alex, site, resend):
     add(alex, **LINK)
     sam = Browser(site.app).comes_in(resend, SAM)
@@ -169,6 +191,15 @@ def test_the_answer_to_older_games_has_the_job_that_brings_them_in(alex):
     assert jobs_of(theirs(alex)) == [("first", {}), ("refresh", {}), ("refresh", {"since": "2026-01-01"})]
     assert alex.get("/api/player").json()["job"]["id"] == first["id"]
     assert alex.patch("/api/player", json={"name": "Alex"}).json()["job"]["id"] == first["id"]
+
+
+def test_without_an_account_there_no_work_is_put_in_the_line(alex):
+    """The computer fetches games by the name there, so it would never take it."""
+    add(alex, level="new")
+    for body in ({"kind": "game", "game": "143211223344"}, {"kind": "refresh"}, {"kind": "first"}):
+        error = told(alex.post("/api/jobs", json=body), 400, "bad_request")
+        assert error["message"] == "There is no account to fetch games from. Add one first."
+    assert jobs_of(theirs(alex)) == []
 
 
 def test_a_day_that_has_not_come_is_no_day_to_bring_games_in_from(alex, sites):
@@ -327,6 +358,29 @@ def test_games_that_are_taken_out_of_the_bucket_are_gone_at_the_next_look(alex, 
     assert alex.get("/api/games").json()["games"], "storage that does not answer says nothing about them"
     supabase.away = False
     assert alex.get("/api/games").json()["games"] == [] and alex.get("/api/games/1").status_code == 404
+
+
+def test_an_unlinking_while_storage_is_away_is_done_and_its_files_go_later(alex, full, supabase):
+    player = theirs(alex)
+    supabase.away = True
+    said = alex.delete("/api/player/account")
+    assert (said.status_code, said.json()["username"], said.json()["games"]) == (200, "", 0), said.text
+    told(alex.delete("/api/player/account"), 409, "conflict")
+    assert alex.get("/api/games").json()["games"] == []
+    supabase.away = False
+    assert [name for name in supabase.objects if name.startswith(player.id)], "it is not all gone yet"
+    the_worker_clears()
+    assert [name for name in supabase.objects if name.startswith(player.id)] == []
+
+
+def test_an_unlinking_that_did_not_begin_is_an_error(alex, full, monkeypatch):
+    def fails(*_):
+        raise OSError("the server stopped")
+
+    alex._transport.raise_server_exceptions = False
+    monkeypatch.setattr(work_queue, "remove", fails)
+    told(alex.delete("/api/player/account"), 500, "internal")
+    assert theirs(alex).username == "example_alex" and alex.get("/api/games").json()["games"]
 
 
 def _bytes(file: Path) -> bytes:
@@ -623,6 +677,17 @@ def test_the_list_says_who_there_is_and_how_much_they_use(run, alex, site, resen
     assert f"player {theirs(alex).id}: example_alex on chess.com, " in said and "$0.25 in 30 days" in said
     assert said.index(ALEX) < said.index("searched 12 seconds") < said.index(OWNER) < said.index("searched 7 seconds")
     assert "player main: from the settings" in said and " 0.0 MB" not in said
+
+
+def test_the_list_says_when_the_worker_was_last_heard_of(run):
+    assert "The computer that reads games was never heard of." in run("list").splitlines()
+    work_queue.seen("away", "b1")
+    work_queue.seen("worker", "b1")
+    for seconds, ago in ((5, "less than a minute"), (200, "3 minutes"), (3700, "1 hour"), (2.5 * 86400, "2 days")):
+        with state.common() as con:
+            con.execute("UPDATE workers SET seen_at = ? WHERE name = 'worker'", (time.time() - seconds,))
+            con.execute("UPDATE workers SET seen_at = ? WHERE name = 'away'", (time.time() - 9 * 86400,))
+        assert f"The computer that reads games was last heard of {ago} ago." in run("list").splitlines()
 
 
 def test_the_owner_stops_an_account_and_lets_it_back_in(run, alex, site, resend):

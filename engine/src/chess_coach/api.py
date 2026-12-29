@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 import duckdb
+import httpx
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -39,6 +40,7 @@ from chess_coach import (
     so_far,
     state,
     stockfish,
+    supabase,
     threads_api,
     work_queue,
 )
@@ -176,6 +178,14 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
     @app.exception_handler(stockfish.EngineFailedError)
     async def no_engine(_: Request, err: stockfish.EngineFailedError) -> JSONResponse:
         return JSONResponse(error_body("unavailable", str(err), getattr(err, "until", None)), 503)
+
+    async def storage_away(_: Request, err: Exception) -> JSONResponse:
+        log.warning("the storage did not answer: %s", err or type(err).__name__)
+        return JSONResponse(error_body("unavailable", "The games on this site cannot be reached. Try again soon."), 503)
+
+    # Whatever else goes out through httpx sees to its own errors.
+    for away in (published.NotPublishedError, supabase.StorageError, httpx.HTTPError):
+        app.add_exception_handler(away, storage_away)
 
     if config.shared_state():
         from chess_coach import postgres

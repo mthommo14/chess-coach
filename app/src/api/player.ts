@@ -46,14 +46,15 @@ export function playersWith(names: readonly string[]): readonly (string | null)[
   }
 }
 
-/** Starts the app again as another player's, which clears everything on the screen and in memory. */
-export function choosePlayer(id: string | null) {
+/** Starts the app again as another player's, which clears everything on the screen and in memory. Whether it does. */
+export function choosePlayer(id: string | null): boolean {
   try {
     keep(id);
   } catch {
-    return; // without storage the choice could not outlive the page it needs
+    return false; // without storage the choice could not outlive the page it needs
   }
   window.location.replace('/');
+  return true;
 }
 
 /** From here on the open page is about somebody else. Clearing what it knows of the one before is up to the caller. */

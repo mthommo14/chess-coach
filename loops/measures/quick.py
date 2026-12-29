@@ -191,10 +191,9 @@ def _engine(folder: Path, what: str) -> dict:
 
     own = Path(tempfile.mkdtemp(prefix="quick-", dir=places.HOME / "tmp"))
     try:
-        stand.world(own)
+        stand.world(own, folder)
         out = own / "said.json"
-        env = places.environment(folder, CHESS_COACH_DATA_DIR=str(own), CHESS_COACH_USERNAME="example_player",
-                                 CHESS_COACH_PLAYER_NAME="Alex", CHESS_COACH_MORE_PLAYERS="[]")  # fmt: skip
+        env = places.environment(folder, CHESS_COACH_DATA_DIR=str(own), **stand.PLAYER)
         command = [places.python(folder), str(HERE / "quick_engine.py"), str(out), what, str(folder)]
         with (own / "log").open("w+", encoding="utf-8") as log:
             process = subprocess.Popen(command, cwd=folder / "engine", env=env, stdout=log, stderr=log,
