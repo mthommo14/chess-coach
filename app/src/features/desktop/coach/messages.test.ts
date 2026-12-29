@@ -133,6 +133,19 @@ test('what led to a set stands before it, and not after the puzzles that are ove
   expect(order([{ ...why, begins: 'another' }])).toEqual(['why', 'ten minutes', 'opens', 'clue', 'thanks']);
 });
 
+test('what was said of the puzzles of another set stands before a set, and never under its puzzles', () => {
+  const said = (kind: 'user' | 'assistant', id: string, set: string | null, index = 0, status = 'failed') =>
+    ({ ...item([text(id)]), kind, id, text: id, board: { fen: 'x', puzzle: set && { set_id: set, puzzle_id: `${set}${index}`, index, status, wrong_moves: [] } } }) as unknown as TranscriptItem;
+  const order = (set: string, told: readonly number[], ...items: readonly TranscriptItem[]) =>
+    entriesOf(items, [{ id: 'why', spot: null, parts: [], begins: set }, ...told.map((ply): Told => ({ id: `p${ply}`, spot: { kind: 'ply', ply, fen: `fen${ply}`, flip: false }, parts: [] }))]).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id));
+  const last = said('assistant', 'the last of the old set', 'old', 7);
+  expect(order('new', [], said('user', 'a question', null), last)).toEqual(['a question', 'the last of the old set', 'why']);
+  expect(order('new', [0, 1], last, said('assistant', 'the first of the new set', 'new'))).toEqual(['the last of the old set', 'why', 'p0', 'the first of the new set', 'p1']);
+  // Back in the old set each word of its own is at its puzzle again.
+  const talk = [said('user', 'why', 'old', 1), said('assistant', 'because', null), said('assistant', 'the first of the new set', 'new')];
+  expect(order('old', [0, 1, 2], ...talk)).toEqual(['the first of the new set', 'why', 'p0', 'p1', 'why', 'because', 'p2']);
+});
+
 test('what is said of a board that was pasted stands under what was said before it came', () => {
   const said = (id: string, start_fen: string | null, ...moves: readonly string[]) => ({ kind: 'user', id, text: id, createdAt: '', board: start_fen && { fen: start_fen, start_fen, moves: moves.map((uci) => ({ uci })) } }) as unknown as TranscriptItem;
   const order = (items: readonly TranscriptItem[], board: Told['board']) => entriesOf(items, [{ id: 'here', spot: null, parts: [], board }]).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id));
