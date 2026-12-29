@@ -7,7 +7,7 @@ import chess.pgn
 import pytest
 
 from chess_coach import config
-from chess_coach.coach import pgn, tools
+from chess_coach.coach import engine, pgn, tools
 from tests import world
 
 START = "d4 Nf6 c4 e6 Nf3 b5"
@@ -72,6 +72,62 @@ def test_a_line_from_a_position(stockfish):
 def test_what_does_not_fit_is_told(stockfish, args, says):
     with pytest.raises(pgn.PgnError, match=says):
         pgn.write(args)
+
+
+class Clock:
+    """Stands in for the time, for `pgn`. Every search takes as long as it may, and says how long that was."""
+
+    def __init__(self, monkeypatch, stockfish):
+        self.now, self.searches, self.asked = 0.0, [], stockfish
+        self.rests_from = 1000  # the search from which on Stockfish refuses
+        monkeypatch.setattr(pgn, "time", self)
+        monkeypatch.setattr(engine, "analyse", self.search)
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def search(self, board, limit, multipv=None):
+        if len(self.searches) >= self.rests_from:
+            raise engine.RestingError("you")
+        self.searches.append(limit.time)
+        self.now += limit.time
+        return self.asked(board, limit, multipv)
+
+
+EIGHT = [line(f"e4 {reply}") for reply in ["c6", "c5", "e5", "e6", "d6", "Nf6", "d5", "g6"]]
+
+
+@pytest.mark.parametrize(("hosted", "most"), [(False, 30), (True, 15)])
+def test_all_the_lines_together_have_one_time_and_each_gets_its_part_of_it(stockfish, monkeypatch, hosted, most):
+    """Eight lines to move 60 asked for 160 searches of up to 20 seconds each."""
+    monkeypatch.setattr(pgn, "hosted", lambda: hosted)
+    clock = Clock(monkeypatch, stockfish)
+    text, ends = pgn.write({"lines": EIGHT, "to_move": 60})
+    assert clock.now <= most < 60 and len(read(text).variations[0].variations) == 8
+    assert all("% for White, Stockfish at depth 20" in one for one in ends)
+    assert all(f"did not get to move {pgn.LAST_MOVE}" in one for one in ends)
+
+
+@pytest.mark.parametrize("found", [0, 1, 3])
+def test_a_line_that_stockfish_does_not_get_to_ends_where_it_stands_and_claims_nothing(stockfish, monkeypatch, found):
+    clock = Clock(monkeypatch, stockfish)
+    clock.rests_from = found
+    args = {"lines": [line("e4 c6"), line("e4 c5"), line("e4 e5"), line("e4 e6")]}
+    text, ends = pgn.write(args)
+    nodes = read(text).variations[0].variations
+    assert [n.san() for n in nodes] == ["c6", "c5", "e5", "e6"]
+    assert ["% for White" in one for one in ends] == [bool(n.comment) for n in nodes] == [n < found for n in range(4)]
+    assert all(one.endswith(": Stockfish did not get to it") for one in ends[found:])
+    clock.searches.clear()
+    assert "what Stockfish did not get to" in pgn.told(args)["app"]["next"]
+
+
+def test_a_line_that_was_being_carried_on_keeps_the_moves_it_has(stockfish, monkeypatch):
+    clock = Clock(monkeypatch, stockfish)
+    clock.rests_from = 1
+    text, [end] = pgn.write({"lines": [line("e4 c6")], "to_move": 12})
+    last = read(text).end()
+    assert last.ply() > 2 and last.comment == "" and end.endswith("Stockfish did not get to it")
 
 
 def test_the_app_puts_it_under_the_answer_and_a_text_chat_copies_it(stockfish):

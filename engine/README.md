@@ -905,6 +905,8 @@ The numbers are in `ceilings.py`, and that of the database is `MOST_KEPT_BYTES` 
   The amounts stay when an account is deleted, without anything that says whose they were, so that the ceilings for everyone hold.
 - Money is set aside before a call and put right after it, under a lock, so calls made at the same moment cannot pass a ceiling together.
 - Stockfish is counted after each search, so the searches that are under way when a ceiling is reached go over it by their own length.
+- The lines of a PGN that the coach writes (`coach/pgn.py`) share 15 seconds of Stockfish, a quarter of what an account has for a day, and 30 on the owner's computer.
+  A line that Stockfish did not get to ends where it stands and claims no chance, and the coach is told so.
 - When a ceiling is reached, the answer says what rests, for whom and until when, and `retry_at` has the time.
   Reviews, puzzles and what Stockfish has found before need no search and go on.
 - What a player keeps is measured by the values in the tables, with 200 bytes more for each row.
