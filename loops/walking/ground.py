@@ -25,6 +25,7 @@ QUIET = {"CHESS_COACH_AI_GAMES": "0"}
 
 
 # What a server writes as it goes along, and what `fresh` takes back by itself.
+CLEAN = "state.sqlite.clean"  # what was saved before anybody walked: nothing, in the tables of this checkout
 OFTEN = ("state.sqlite", "stockfish.sqlite", "server.log", "coach_workdir", "no-login")
 
 
@@ -57,7 +58,7 @@ class Ground:
             self.begin()
             return
         with (
-            contextlib.closing(sqlite3.connect(places.HOME / "world" / "state.sqlite")) as clean,
+            contextlib.closing(sqlite3.connect(self.data / CLEAN)) as clean,
             contextlib.closing(sqlite3.connect(self.data / "state.sqlite", timeout=20)) as used,
         ):
             clean.backup(used)
@@ -103,7 +104,12 @@ def standing_on(checkout: Path, port: int = 0, **env: str) -> Iterator[Ground]:
     def begins() -> tuple[str, Path]:
         data = Path(tempfile.mkdtemp(prefix="walk-", dir=folder))
         stack.callback(shutil.rmtree, data, ignore_errors=True)
-        stand.world(data)
+        stand.world(data, checkout)
+        with (
+            contextlib.closing(sqlite3.connect(data / "state.sqlite")) as saved,
+            contextlib.closing(sqlite3.connect(data / CLEAN)) as clean,
+        ):
+            saved.backup(clean)
         nobody = data / "no-login"
         nobody.mkdir(exist_ok=True)
         with places.locked("ports", patience=200):  # so that two measures never choose the same one

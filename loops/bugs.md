@@ -91,7 +91,8 @@ The kinds that were mended most often before there was this loop, from `git log`
 - Taking away what showed the bug: a button that is gone cannot be out of reach, and a player who needed it has lost it.
 - Making a check blind to it, such as `aria-hidden` on something that a player presses.
 - Names of buttons, when the bug is not the name: every script finds its way by them.
-- Data of the made-up player in `.scratch_loops/world`: a wrong puzzle is mended where puzzles are made or chosen, and not in one row.
+- Data of the made-up player in `.scratch_loops/world` and `.scratch_loops/players`: a wrong puzzle is mended where puzzles are made or chosen, and not in one row.
+  What the app stores about puzzles, mistakes and games is written anew by the engine of each checkout (`player` in `stand.py`), so a mend of such words shows in the scripts at once.
 - What is a matter of taste: that is an idea for `smooth` or `learn`.
 - Signing in, accounts and what is kept of a player (`OWNERS` in `loops/book.py`).
   When the bug sits there, drop the round and write it as an idea with `--owner`.

@@ -7,7 +7,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from loops import places
+from loops import places, stand
 from loops.talks import child
 
 
@@ -41,8 +41,7 @@ def main() -> None:
     todo = json.loads(ap.parse_args().todo.read_text(encoding="utf-8"))
     child.read_from(todo["questions"])
     player = places.BASE / ".scratch_evals" / "world"  # where the proofs about the player's own games look
-    if not (player / "coach.duckdb").exists():
-        shutil.copytree(places.HOME / "world", player, dirs_exist_ok=True)
+    stand.world(player, places.BASE)
     data = Path(todo["home"]) / "data"
     data.mkdir(parents=True, exist_ok=True)
     world.use(data)
