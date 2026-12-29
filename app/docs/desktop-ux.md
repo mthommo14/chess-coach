@@ -35,6 +35,9 @@ Where the code and this page disagree, one of them has a mistake.
 - Without the scoresheet the two sides stand at the board, with what they took and their clocks: in a column beside it where there is room, so that the board stays as large as it was, and over and under it elsewhere.
 - One that is pushed over the edge of the window, pulled very narrow, or put away with its button leaves a tongue there, and a press on that brings it back, or a hand that pulls it in.
   As long as a hand has it, it comes back with a hand that turns round.
+- Where one of two sheets that lie over each other goes or comes, the other one becomes higher or lower little by little while everything else finds its place, and the one that goes leaves as it lay there (`grows` in `geometry.ts`, `wayFrom` in `shell/table/way.ts`).
+  A sheet has its new width at once, because its lines are wrapped anew for it.
+  When a low scoresheet has moved the rows of moves to keep the one on the board in sight, they go back once there is room (`coach/MoveRows.tsx`).
 - A sheet that gets no narrower goes on with the hand: it keeps that width and goes over the edge of the window, or under the list where that lies between, and everything else comes into its room by the same measure (`pushed` in `shell/table/moving.ts`).
   Let go before 62% of its least width it comes back, and after that it goes; the line under the hand is there only as long as it would come back.
   A hand that pulls it in by its tongue sees the same the other way round.
@@ -57,6 +60,7 @@ Where the code and this page disagree, one of them has a mistake.
 
 `geometry.ts` works out one plan for everything, from the size of the window and what a hand has moved.
 Every thing registers itself with `ref={thing('talk')}` and is brought to its place by `shell/table/`, which alone writes a `transform`.
+Only a sheet that becomes higher or lower is laid out on its way.
 Nothing else gives a thing on the table a place: another part asks for a change of the plan.
 While a hand pulls, the same plan is worked out for each frame without React, which hears of it when the hand lets go.
 The board is only stretched until then, and is drawn for its new size at the end (`data-pulls` in `stage.css`).
