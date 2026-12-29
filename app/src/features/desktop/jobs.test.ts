@@ -259,25 +259,73 @@ describe('how often it is asked', () => {
     expect(pollAfter({ ...waiting, kind: 'game', ready: 1 })).toBe(1000);
   });
 
-  test('is never while the page is hidden, and at once when it is seen again', async () => {
+  /** A page of its own that can be hidden and looked at again, with its jobs and what it asks. */
+  async function onPage(run: (page: { readonly set: (state: 'visible' | 'hidden') => void; readonly jobs: typeof import('./jobs'); readonly server: Record<'startJob' | 'job' | 'jobs', jest.Mock>; readonly toast: jest.Mock }) => Promise<void>) {
     const page = Object.assign(new EventTarget(), { visibilityState: 'visible' });
     const own = (globalThis as { document?: unknown }).document;
     (globalThis as { document?: unknown }).document = page;
-    await jest.isolateModulesAsync(async () => {
-      const { api: isolated } = jest.requireMock<{ api: { startJob: jest.Mock; job: jest.Mock } }>('@/api/client');
-      const { startJob: begin } = jest.requireActual<typeof import('./jobs')>('./jobs');
-      isolated.startJob.mockResolvedValue(job({}));
-      isolated.job.mockResolvedValue(job({}));
-      await begin({ kind: 'refresh' });
-      page.visibilityState = 'hidden';
+    const set = (state: 'visible' | 'hidden') => {
+      page.visibilityState = state;
       page.dispatchEvent(new Event('visibilitychange'));
-      await jest.advanceTimersByTimeAsync(60_000);
-      expect(isolated.job).not.toHaveBeenCalled();
-      page.visibilityState = 'visible';
-      page.dispatchEvent(new Event('visibilitychange'));
-      await jest.advanceTimersByTimeAsync(1);
-      expect(isolated.job).toHaveBeenCalledTimes(1);
-    });
+    };
+    await jest.isolateModulesAsync(() =>
+      run({
+        set,
+        jobs: jest.requireActual('./jobs'),
+        server: jest.requireMock('@/api/client').api,
+        toast: jest.requireMock('./toast').showToast,
+      }),
+    );
     (globalThis as { document?: unknown }).document = own;
-  });
+  }
+
+  test('is never while the page is hidden, and at once when it is seen again', () =>
+    onPage(async ({ set, jobs, server }) => {
+      server.startJob.mockResolvedValue(job({}));
+      server.job.mockResolvedValue(job({}));
+      await jobs.startJob({ kind: 'refresh' });
+      set('hidden');
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(server.job).not.toHaveBeenCalled();
+      set('visible');
+      await jest.advanceTimersByTimeAsync(1);
+      expect(server.job).toHaveBeenCalledTimes(1);
+    }));
+
+  const look = job({ status: 'done' });
+  const game = job({ kind: 'game', game_id: '5', ready: 1 });
+  test.each([
+    { what: 'a look that nobody asked for says nothing', now: look, quiet: true, says: [] },
+    { what: 'one that somebody asked for is told once', now: look, quiet: false, says: ['Your games are up to date'] },
+    { what: 'a game whose puzzles are still to come is told once', now: game, quiet: false, says: ['Analysis ready'] },
+  ])('is twice when somebody comes back before the first answer is here, and $what', ({ now, quiet, says }) =>
+    onPage(async ({ set, jobs, server, toast }) => {
+      const answers: ((now: Job) => void)[] = [];
+      server.startJob.mockResolvedValue({ ...now, status: 'running', ready: null });
+      server.job.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+      if (quiet) jobs.lookQuietly();
+      else await jobs.startJob({ kind: 'refresh' });
+      await jest.advanceTimersByTimeAsync(1500);
+      set('hidden');
+      set('visible');
+      await jest.advanceTimersByTimeAsync(1);
+      expect(answers).toHaveLength(2);
+      for (const answer of answers) answer(now);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(toast.mock.calls.flat()).toEqual(says);
+    }));
+
+  test('is beside the question what goes on at all, and the news is told by the answer that is first', () =>
+    onPage(async ({ set, jobs, server, toast }) => {
+      server.startJob.mockResolvedValue({ ...game, ready: null });
+      server.jobs.mockResolvedValue([game]);
+      server.job.mockReturnValue(new Promise((resolve) => setTimeout(resolve, 200, game)));
+      await jobs.startJob({ kind: 'game', game: '5' });
+      set('visible');
+      jobs.resumeJobs();
+      await jest.advanceTimersByTimeAsync(100);
+      expect(toast.mock.calls.flat()).toEqual(['Analysis ready']);
+      await jest.advanceTimersByTimeAsync(200);
+      expect(toast).toHaveBeenCalledTimes(1);
+    }));
 });

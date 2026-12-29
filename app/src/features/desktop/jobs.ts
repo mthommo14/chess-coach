@@ -81,6 +81,17 @@ function went(job: Job, before: Job) {
   } else if (job.step !== before.step || job.done !== before.done || job.status !== before.status) invalidate(`game:${job.game_id}`);
 }
 
+/**
+ * How a job is now, by the server. Several answers about the same one are on their way when somebody comes back to the page:
+ * each tells what is new since the one before it, and once a job is over there is nothing more to tell.
+ */
+function hear(job: Job) {
+  const before = jobs.find(({ id }) => id === job.id);
+  if (!before) return;
+  if (job.status === 'done') finished(job, before);
+  else went(job, before);
+}
+
 async function poll() {
   timer = null;
   const active = jobs.filter(going);
@@ -88,13 +99,10 @@ async function poll() {
   const results = await Promise.allSettled(active.map((job) => api.job(job.id)));
   let failed = false;
   for (const [index, result] of results.entries()) {
-    if (result.status === 'rejected') {
-      // The server has no such job any more, so there is nothing left to wait for.
-      if (result.reason instanceof ApiError && result.reason.code === 'not_found') set(jobs.filter((job) => job.id !== active[index]!.id));
-      else failed = true;
-    }
-    else if (result.value.status === 'done') finished(result.value, active[index]!);
-    else went(result.value, active[index]!);
+    if (result.status === 'fulfilled') hear(result.value);
+    // The server has no such job any more, so there is nothing left to wait for.
+    else if (result.reason instanceof ApiError && result.reason.code === 'not_found') set(jobs.filter((job) => job.id !== active[index]!.id));
+    else failed = true;
   }
   misses = failed ? misses + 1 : 0;
   schedule();
@@ -122,7 +130,7 @@ export function resumeJobs() {
   api.jobs().then(
     (found) => {
       for (const job of found) {
-        if (jobs.some(({ id }) => id === job.id)) renew(job);
+        if (jobs.some(({ id }) => id === job.id)) hear(job);
         else put(job);
       }
       schedule();
