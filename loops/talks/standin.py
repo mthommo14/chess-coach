@@ -22,7 +22,7 @@ import secrets
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -132,12 +132,14 @@ def size(body: dict) -> int:
 class Replies:
     """What Claude answered in one conversation, kept in a file. `also` is the file of the same conversation with the
     coach that this one is held against: a request that both send gets the same answer, so they only differ where the
-    coach differs, and not by what a model says one time and not the next."""
+    coach differs, and not by what a model says one time and not the next. `before` are those of earlier versions of
+    this coach, the newest first: what a mend left alone keeps its answer, and nobody can ask until luck says yes."""
 
-    def __init__(self, file: Path, also: Path | None = None):
+    def __init__(self, file: Path, also: Path | None = None, before: Iterable[Path] = ()):
         self.file = file
         self.kept: dict[str, dict] = _read(file)
         self.also: dict[str, dict] = _read(also) if also else {}
+        self.before = [_read(f) for f in before]
         self.seen: Counter[str] = Counter()
         self.asked = self.shared = 0
 
@@ -148,7 +150,7 @@ class Replies:
         return f"{mark}.{self.seen[mark]}"
 
     def find(self, key: str, body: dict) -> Reply | None:
-        found = self.kept.get(key) or self.also.get(key)
+        found = next((had[key] for had in (self.kept, self.also, *self.before) if key in had), None)
         self.asked += 1
         self.shared += key in self.also
         return Reply(**json.loads(_told(json.dumps(found, ensure_ascii=False), ids(body)))) if found else None

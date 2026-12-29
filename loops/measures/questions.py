@@ -126,6 +126,12 @@ def _seen_before(checkout: Path) -> list[tuple[str, str, Way]]:
 # ---------- the measure ----------
 
 
+def as_written(checkout: Path, names: Iterable[str]) -> str:
+    """A checksum of the new conversations: when a word or a point of one changes, all are asked and marked anew."""
+    files = [f for name in sorted(names) for f in sorted((checkout / THREADS).glob(f"*/{name}.toml"))]
+    return hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:12]
+
+
 def judged(a: Path, b: Path, work: Path) -> dict[str, str]:
     """For every conversation that `b` has and `a` has not: why it does not count, or nothing."""
     was, now = written(a), written(b)
@@ -142,7 +148,7 @@ def judged(a: Path, b: Path, work: Path) -> dict[str, str]:
         elif other := asked_before(name, says):
             out[name] = out[name] or f"asks nearly the same as `{other}`"
     if good := [name for name in new if not out[name]]:
-        stand = Stand(a, work / "questions", questions=b / THREADS)
+        stand = Stand(a, work / f"questions-{as_written(b, new)}", questions=b / THREADS)
         asks = [(name, n) for n in TIMES for name in good]
         with heavy.slots(1):
             ask(stand, asks)

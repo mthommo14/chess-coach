@@ -2,8 +2,11 @@
 
 import json
 
+import pytest
+
 from loops import book
 from loops.measures import questions
+from loops.talks import proven
 from loops.talks.ask import Stand
 
 THREAD = "engine/evals/threads/tuning/rule-first-day.toml"
@@ -94,3 +97,21 @@ def test_one_that_does_not_count_makes_the_round_worse(tmp_path, monkeypatch):
     assert got["new failures shown"]["said"] == "better"
     assert got["added and does not count"]["said"] == "worse"
     assert "nearly the same" in (tmp_path / "questions.md").read_text(encoding="utf-8")
+
+
+def test_a_conversation_whose_points_changed_is_asked_and_marked_anew(tmp_path):
+    folder = tmp_path / questions.THREADS / "tuning"
+    folder.mkdir(parents=True)
+    (folder / "new.toml").write_text('want = ["says why"]\n', encoding="utf-8")
+    first = questions.as_written(tmp_path, ["new"])
+    (folder / "old.toml").write_text("another one\n", encoding="utf-8")
+    assert questions.as_written(tmp_path, ["new"]) == first
+    (folder / "new.toml").write_text('want = ["says that"]\n', encoding="utf-8")
+    assert questions.as_written(tmp_path, ["new"]) != first
+
+
+def test_what_was_proven_before_is_not_read_when_the_program_fails(tmp_path, monkeypatch):
+    (tmp_path / "proven.json").write_text('{"new": []}', encoding="utf-8")
+    monkeypatch.setattr(proven.child, "run", lambda *_: 1)
+    with pytest.raises(FileNotFoundError):
+        proven.faults(tmp_path, ["new"], tmp_path)

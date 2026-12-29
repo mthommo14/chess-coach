@@ -265,7 +265,7 @@ async def _goes(walk: Walk, pool: ThreadPoolExecutor, steps: int) -> str:
         model=OPUS, system_prompt=SYSTEM.format(who=person.who, goal=person.goal, steps=steps), tools=[],
         allowed_tools=[f"mcp__app__{t.name}" for t in tools], effort="medium", max_turns=steps + 10,
         mcp_servers={"app": create_sdk_mcp_server("app", tools=tools)}, strict_mcp_config=True, setting_sources=[],
-        skills=[], plugins=[], permission_mode="dontAsk",
+        skills=[], plugins=[], permission_mode="dontAsk", max_buffer_size=places.ONE_MESSAGE,
         env={"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
              "ENABLE_CLAUDEAI_MCP_SERVERS": "false"},
     )  # fmt: skip

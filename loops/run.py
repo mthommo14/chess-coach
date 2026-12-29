@@ -23,7 +23,7 @@ import sys
 import time
 import traceback
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from loops import book, limits, places, verdict
@@ -40,6 +40,7 @@ LONGEST = 3 * 3600  # seconds that judging may take
 PATIENCE = 540  # seconds that `judge` waits before it says that it is still at work
 SHIP = "ship"
 UNMEASURED = 4  # rounds in a row that ended before anything was measured, and then something is wrong with the judge
+A_TEST = r"(?:(?:async )?def test_|(?:test|it)(?:\.each)?[(`]|describe\.each[(`])"  # where one begins, or a table
 UNJUDGED = "not judged"  # in the ledger: the judge was asked and measured nothing, which says nothing against the loop
 PARTS = {  # what is tested when a file under it has changed
     "engine": ("engine/", "docs/shared.json"),
@@ -100,12 +101,13 @@ def turns(loops: list[Loop], rows: dict[str, list[dict]], busy: set[str], now: f
     areas = [area for loop in loops if loop.name in busy for area in loop.may]
     out = []
     for loop in loops:
-        mine = [r for r in rows.get(loop.name, []) if r.get("kind") != UNJUDGED]
+        every = rows.get(loop.name, [])
+        mine = [r for r in every if r.get("kind") != UNJUDGED]
         if loop.name in busy or _rests(loop, mine, now) or (loop.alone and busy):
             continue
         if any(book.overlap(a, b) for a in loop.may for b in areas) and not loop.beside:
             continue
-        waited = (now - mine[-1]["at"]) / 3600 if mine else 48
+        waited = (now - every[-1]["at"]) / 3600 if every else 48  # a round that was not judged was a turn as well
         last = mine[-6:]
         luck = (1 + sum(r["kept"] for r in last)) / (2 + len(last))  # a new loop counts as kept half the time
         out.append((loop.weight * (1 + waited) * (0.5 + luck), loop))
@@ -164,7 +166,10 @@ def next_round(lane: int, only: str | None) -> dict:
                 save(r)
                 return r
             _drop(r, "nothing was handed in", "Several agents stopped before the end.", kind="left behind")
-        name, commit = f"{datetime.now():%m%d-%H%M%S}", places.git("rev-parse", "HEAD")
+        began, commit = datetime.now(), places.git("rev-parse", "HEAD")
+        while any((places.STATE / "rounds").glob(f"*-{began:%m%d-%H%M%S}.json")):  # one that ended in this same second
+            began += timedelta(seconds=1)
+        name = f"{began:%m%d-%H%M%S}"
         a_round = {"lane": lane, "state": "open", "at": now, "port": 8100 + 10 * lane, "from": commit}
         if only == SHIP or (not only and _ship_due(now)):
             a_round |= {"name": f"ship-{name}", "loop": SHIP, "kind": "ship", "branch": f"loops-{name}"}
@@ -282,8 +287,7 @@ def _weaker_tests(folder: Path, since: str, names: list[str]) -> list[str]:
         if not re.search(r"(^|/)(test_[^/]+\.py|[^/]+\.test\.tsx?)$", name):
             continue
         text = places.git("diff", "--no-renames", f"{since}...HEAD", "--", name, at=folder)
-        gone = len(re.findall(r"^-\s*(?:async )?(?:def test_|test\(|it\()", text, re.M))
-        came = len(re.findall(r"^\+\s*(?:async )?(?:def test_|test\(|it\()", text, re.M))
+        gone, came = (len(re.findall(rf"^{sign}\s*{A_TEST}", text, re.M)) for sign in ("-", r"\+"))
         skipped = re.findall(r"^\+.*(?:mark\.skip|mark\.xfail|\.skip\(|pytest\.skip)", text, re.M)
         if gone > came or skipped:
             out.append(f"{name}: {gone - came if gone > came else 0} tests fewer, {len(skipped)} skipped")
@@ -355,20 +359,24 @@ def _begin(name: str) -> None:
 def judge(name: str) -> dict | None:
     """Starts judging, or finds the one that runs, and waits for a while. None while it is still at work: a program that
     an agent starts may not run for as long as this takes. A commit that was measured keeps its answer, however often
-    somebody asks: a second try could only hope for luck, and would write over an answer that nobody has read."""
+    somebody asks: a second try could only hope for luck. An answer that came between two calls is given before
+    anything is judged again, also when tests failed and nothing was measured."""
     a_round = load(name)
     answer, running = places.HOME / "work" / name / "answer.json", places.HOME / "work" / name / "judging"
     if not running.exists():
-        last = (a_round.get("judged") or [{}])[-1]
-        if last.get("commit") == places.git("rev-parse", "HEAD", at=Path(a_round["folder"])):
+        last, head = (a_round.get("judged") or [{}])[-1], places.git("rev-parse", "HEAD", at=Path(a_round["folder"]))
+        if last.get("commit") == head:
             return last
+        said = json.loads(answer.read_text(encoding="utf-8")) if answer.exists() else {}
+        if said.get("commit") == head and not said.get("told"):
+            return _tell(answer)
         answer.unlink(missing_ok=True)
         places.write(running, name)
         _begin(name)
     until = time.time() + PATIENCE
     while time.time() < until:
         if answer.exists() and not running.exists():
-            return json.loads(answer.read_text(encoding="utf-8"))
+            return _tell(answer)
         if time.time() - running.stat().st_mtime > LONGEST if running.exists() else not answer.exists():
             running.unlink(missing_ok=True)
             raise Stop(f"Judging stopped without an answer. See {(running.parent / 'judging.log').as_posix()}.")
@@ -376,9 +384,17 @@ def judge(name: str) -> dict | None:
     return None
 
 
+def _tell(answer: Path) -> dict:
+    """The answer, with a note that somebody has it now."""
+    said = json.loads(answer.read_text(encoding="utf-8"))
+    places.write(answer, json.dumps(said | {"told": True}, indent=1))
+    return said
+
+
 def judging(name: str) -> None:
     """What `judge` starts: writes the answer into the work folder of the round, also when it goes wrong."""
     work = places.HOME / "work" / name
+    head = places.git("rev-parse", "HEAD", at=Path(load(name)["folder"]))
     try:
         said = _judge(name)
     except Stop as stop:
@@ -386,7 +402,7 @@ def judging(name: str) -> None:
     except Exception as wrong:
         traceback.print_exc()
         said = {"yes": False, "why": [f"The judge itself broke: {type(wrong).__name__}: {wrong}"], "numbers": {}}
-    places.write(work / "answer.json", json.dumps(said, indent=1))
+    places.write(work / "answer.json", json.dumps({"commit": head} | said, indent=1))
     (work / "judging").unlink(missing_ok=True)
 
 
@@ -550,7 +566,8 @@ def status() -> str:
     waits = [f"- {loop.name} {i['id']}: {i['what']}" for loop in book.loops() for i in book.ideas(loop.name)
              if i.get("owner") and not i["done"]]  # fmt: skip
     lines += ["", "Waits for the owner:", *waits] if waits else []
-    ahead = places.git("rev-list", "--count", "--no-merges", "main..loops")
+    main = "origin/main" if places.git("rev-parse", "--verify", "-q", "origin/main", fails=True) else "main"
+    ahead = places.git("rev-list", "--count", "--no-merges", f"{main}..loops", "--")
     return "\n".join([*lines, "", f"`loops` is {ahead} commits ahead of `main`."])
 
 

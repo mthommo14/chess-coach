@@ -16,6 +16,7 @@ from loops.talks.ask import Stand
 from loops.talks.child import BrokenError
 from loops.talks.standin import Replies, Reply, StandIn
 
+stands: list[Stand] = []  # the new versions that the judgements of a test asked
 JOB_A, JOB_B = "job_01MAQJ71EP2B5F9PZGNN1KJPFV", "job_01MAQJAVDX2B5F9PZGNN1KJPFV"
 
 
@@ -52,6 +53,20 @@ def test_a_shared_answer_speaks_of_the_job_of_its_own_conversation(tmp_path):
     found = second.find(second.key(body(JOB_B)), body(JOB_B))
     assert found.calls == [{"name": "job_status", "args": {"job_id": JOB_B}}]
     assert (second.asked, second.shared) == (1, 1)
+
+
+def test_what_a_mend_left_alone_keeps_the_answer_of_the_judgement_before(tmp_path):
+    for name, text in (("base", "from the base"), ("first", "from the first"), ("older", "from the older")):
+        had = Replies(tmp_path / f"{name}.json")
+        had.keep(had.key(body()), body(), Reply(text=text))
+        if name != "base":
+            had.keep(had.key(body(said="why?")), body(said="why?"), Reply(text=text))
+    before = [tmp_path / "first.json", tmp_path / "older.json"]
+    now = Replies(tmp_path / "now.json", also=tmp_path / "base.json", before=before)
+    assert now.find(now.key(body()), body()).text == "from the base"
+    assert now.find(now.key(body(said="why?")), body(said="why?")).text == "from the first"
+    assert now.find(now.key(body(said="new")), body(said="new")) is None
+    assert (now.asked, now.shared) == (3, 1), "only what the base sends as well is untouched by the change"
 
 
 def test_the_same_request_twice_is_two_questions(tmp_path):
@@ -217,20 +232,23 @@ def test_only_what_the_change_touched_is_asked_again(tmp_path):
     assert coach.touched(a, b, [("same", 2), ("other", 2)]) == {"other"}
 
 
-def _judged(tmp_path, monkeypatch, gain: float) -> list[set[int]]:
+def _judged(tmp_path, monkeypatch, gain: float, moved: int = 1000, key: str = "x") -> list[set[int]]:
     """Which numbers of asks a judgement asked for, when the new version gains so much in every conversation."""
     numbers: list[set[int]] = []
 
     def asked(*pairs):
+        stands.append(pairs[0][1])
+        (pairs[0][1].home).mkdir(parents=True, exist_ok=True)
         numbers.append({n for _, _, asks in pairs for _, n in asks})
         told = lambda mark, asks: {one: {"mark": mark, "false": []} for one in asks}  # noqa: E731
         return [(told(0.5, asks), told(0.5 + gain, asks)) for _, _, asks in pairs]
 
     monkeypatch.setattr(coach, "_asked", asked)
-    monkeypatch.setattr(coach, "key", lambda _: "x")
+    monkeypatch.setattr(coach, "key", lambda _: key)
     monkeypatch.setattr(coach, "COUNTS", {})
     monkeypatch.setattr(coach, "_seconds", lambda *_: coach.paired({"t": 1.0}, {"t": 1.0}, "less", "guard", real=1))
-    monkeypatch.setattr(coach, "touched", lambda *_: set(coach.kinds()))
+    monkeypatch.setattr(coach, "touched", lambda *_: set(list(coach.kinds())[:moved]))
+    monkeypatch.setattr(places, "HOME", tmp_path / "home")
     coach.run(tmp_path, tmp_path, tmp_path)
     return numbers
 
@@ -239,6 +257,31 @@ def test_it_asks_a_second_time_only_after_a_gain_that_counts(tmp_path, monkeypat
     assert _judged(tmp_path, monkeypatch, 0.001) == [{1, 2}]
     assert _judged(tmp_path, monkeypatch, -0.1) == [{1, 2}]
     assert _judged(tmp_path, monkeypatch, 0.1) == [{1, 2}, {3, 4}]
+
+
+def test_little_that_was_touched_is_asked_more_often_whatever_came_out(tmp_path, monkeypatch):
+    for gain in (0.02, 0.1):
+        assert _judged(tmp_path, monkeypatch, gain, moved=5) == [{1, 2}, set(range(3, 3 + 2 * coach.MOST_TIMES))]
+    about = coach.kinds()
+    asks = coach.apart(about)
+    assert coach.times(set(about), asks) == 1
+    assert coach.times(set(), asks) == coach.MOST_TIMES
+
+
+def test_a_second_judgement_knows_the_answers_of_the_first(tmp_path, monkeypatch):
+    stands.clear()
+    for key in ("one", "two"):
+        _judged(tmp_path, monkeypatch, 0.001, key=key)
+    first, second = stands
+    assert (first.before, second.before) == ((), (first.home,))
+
+
+def test_a_round_hears_how_far_its_change_came_and_no_name(tmp_path, monkeypatch):
+    _judged(tmp_path, monkeypatch, 0.1, moved=5)
+    said = (tmp_path / "coach.md").read_text(encoding="utf-8")
+    assert "touched 5. The mark moved by +0.100 in each, 5 of them up." in said
+    assert not any(name in said for name in coach.kinds())
+    assert coach.reach(set(), {"a": 1.0}, {"a": 1.0}).endswith("the change touched 0.")
 
 
 def _timed(tmp_path, monkeypatch, slower: float) -> str:
