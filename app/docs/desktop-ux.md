@@ -188,6 +188,7 @@ A board is a base line and at most one layer over it.
 - The list of threads has every conversation that the server keeps, up to 1,000.
 - All windows share the threads, and a board that another window changed never plays by itself.
   Each board, the order they hang in, and each other thing of a thread such as its name or its draft, is as in the window that changed it; what two windows both changed is as in the one that saved last (`withOwn` in `store/persist.ts`).
+  A set of puzzles goes on from where the player got to in the other window, and each window looks back through the moves by itself (`elsewhere` in `store/subjects.ts`).
 - Every thread, every page of the library and what it has open is an entry in the browser's history with an address of its own, and so is each menu and window over the page.
   Back closes what lies over the page first, then goes to the place before, and leaves the app only from its first screen.
   An address holds a page's name or a thread's id, and nothing the player typed (`store/address.ts`, `shell/history.ts`).

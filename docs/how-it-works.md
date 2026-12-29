@@ -16,7 +16,7 @@ Files without a folder are in `engine/src/chess_coach/`.
    It is the build that Chess.com runs in the browser.
    For each move it finds the best one, and how much the move that was played cost, as a fall in the chance to win (`analyse.py`; `one_game.py` when somebody waits for one game).
 4. **The mistakes get names.**
-   A mistake is a move that cost 10 points of that chance or more (`events.py`).
+   A mistake is a move that cost 10 points of that chance or more, or 5 right after a mistake of the other side, because that chance was missed (`events.py`).
    Fixed rules sort the mistakes into twelve kinds, such as a piece left hanging, and give the game one of nineteen stories, such as "Winning, then lost it" (`classify.py`).
    Mistakes that are alike are grouped (`cluster.py`), and puzzles are made from them and checked by Stockfish (`puzzles.py`).
    All of it goes into one database file (`db.py`).

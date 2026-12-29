@@ -177,4 +177,4 @@ node dev/mock-api.mjs --port 8056 --hosted --pace 0.4 --web <folder> --behind ht
 | `docs/t3-port-notes.md` | Which T3 Code files informed which of ours, and what was swapped to stay inside Expo Go. |
 | `docs/desktop-ux.md` | The design of the web workspace. |
 | `public/` | What the site serves as it is: Stockfish, piece sets, the typeface, the icons, the About page and "What I keep about you". |
-| `THIRD_PARTY_NOTICES.md` | Licences for the T3 Code design, the chess pieces, Stockfish, the typefaces and the icons. |
+| `THIRD_PARTY_NOTICES.md` | Licences for the T3 Code design, the chess pieces, Stockfish, the packages in the web app's script, the typefaces and the icons. |

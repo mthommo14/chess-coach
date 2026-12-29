@@ -209,8 +209,10 @@ async def told(manager: chat.ChatManager, message: str) -> tuple[str, list[tuple
 def test_the_hosted_copy_gives_a_slow_answer_up_before_its_request_is_ended(client, monkeypatch, hosted):
     """Vercel cuts the stream after 300 seconds, however much the coach is still saying."""
     monkeypatch.setattr(chat, "hosted", lambda: hosted)
-    monkeypatch.setattr(chat, "HOSTED_SECONDS", 0.2)
-    FakeClient.script = [*text_block_events("You ask well. Let me ", "look."), "pause", "pause", *SAID[4:]]
+    # Enough for the first words, which take half a second in a test that is run alone, and much less than the pauses.
+    monkeypatch.setattr(chat, "HOSTED_SECONDS", 3)
+    pauses = ["pause"] * (30 if hosted else 2)
+    FakeClient.script = [*text_block_events("You ask well. Let me ", "look."), *pauses, *SAID[4:]]
     manager = chat.ChatManager()
     sid, events = asyncio.run(told(manager, "What do I get wrong?"))
     [turn] = state.chat_turns(sid)

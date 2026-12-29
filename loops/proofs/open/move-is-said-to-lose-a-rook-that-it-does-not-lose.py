@@ -2,7 +2,7 @@
 the app shows for it, 5.Be2 Bxe2 6.Qxe2 Nxd5 7.fxe5, takes no rook, and Stockfish puts 4...Bg4 at less than two pawns
 for White. explain in puzzles.py counts what is taken along the whole of one long line, in which the queen goes to b7
 and a8 at moves 8 and 9. There Black gets as much back, and at move 8 there are better moves for Black. What the best
-move wins is held against the score first (_borne_out). What the player's own move gave away is not."""
+move wins is held against the score first (exchange.borne_out). What the player's own move gave away is not."""
 
 import re
 
