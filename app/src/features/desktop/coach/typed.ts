@@ -100,6 +100,8 @@ export function whyNotTyped(board: Board, text: string): string | null {
       : chess.findPiece({ type, color: chess.turn() }).filter((one) => one.startsWith(file || (letter ? '' : to[0]!)) && one.endsWith(row));
   const can = chess.moves({ verbose: true }).filter((move) => move.to === square && from.includes(move.from));
   if (can.length > 1 && can[0]!.from !== can.at(-1)!.from) return `Two of yours can go to ${to}. Say which one, like ${can[0]!.san}.`;
+  const queen = can.find(({ promotion }) => promotion === 'q');
+  if (queen) return `Say which piece the pawn becomes, like ${queen.san}.`;
   const one = from.find((from) => reaches(chess, from, square)) ?? from[0];
   return one ? whyNot(fen, one, to) : 'That is not a move here.';
 }

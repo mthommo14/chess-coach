@@ -5,7 +5,7 @@ import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 import { step } from '../store/line';
 import { freeBoard, START_FEN, type Board } from '../store/model';
 import { move } from '../store/moves';
-import { engineMove, playFen, playMove, positionBoard } from '../store/play';
+import { engineMove, gameFrom, playFen, playMove, positionBoard } from '../store/play';
 import { actOnPuzzle, setBoard, withPuzzle } from '../store/subjects';
 import type { Offer } from './offers';
 import { isAboutShown, moveTyped, offerTyped, playTyped, typedMove, whyNotTyped } from './typed';
@@ -69,6 +69,15 @@ test('a check, a pinned piece and two pieces for one square each have their own 
   expect(whyNotTyped(pinned, 'Ne4')).toBe('That would leave your king in check.');
   const two = against('g1f3', 'e7e6', 'd2d3', 'd7d6');
   expect(whyNotTyped(two, 'Nd2')).toMatch(/^Two of yours can go to d2\. Say which one, like N[bf]d2\.$/);
+});
+
+test('a pawn that arrives is asked what it becomes, also where that helps against a check', () => {
+  const at = (fen: string) => gameFrom('b', { fen, level: 4 });
+  const board = at('8/4P1k1/8/8/8/8/8/4K3 w - - 0 1');
+  for (const text of ['e8', 'e7e8', 'pawn to e8']) expect(whyNotTyped(board, text)).toBe('Say which piece the pawn becomes, like e8=Q.');
+  expect(playTyped(board, 'e8=Q')).toBe('e7e8q');
+  expect(whyNotTyped(at('K3r3/3P2k1/8/8/8/8/8/8 w - - 0 1'), 'dxe8')).toBe('Say which piece the pawn becomes, like dxe8=Q.');
+  expect(whyNotTyped(at('4r1k1/4P3/8/8/8/8/8/4K3 w - - 0 1'), 'e8')).toBe('The pawn cannot go to e8.');
 });
 
 test('while Stockfish is to move, a typed move waits for it', () => {
