@@ -76,7 +76,8 @@ def _openings(folder: Path) -> None:
             shutil.copy(path, folder / "openings" / path.name)
 
 
-def _pipeline() -> None:
+def pipeline() -> None:
+    """All that is worked out from the games and what Stockfish found in them, and the words for it."""
     from chess_coach import analyse, classify, cluster, db, events, openings, puzzles
 
     analyse.build_games()
@@ -105,7 +106,7 @@ def build(folder: Path) -> Path:
     shutil.copy(LIBRARY, library.csv_path())
     library.import_csv()
     library.index_brilliant(workers=1)
-    _pipeline()
+    pipeline()
     state.init()
     return folder
 
@@ -127,7 +128,7 @@ def analyse(workers: int = 1) -> None:
     step.run(game_ids=ids, workers=workers)
     shutil.copy(folder / "parquet" / "moves.parquet", MOVES)
     _openings(folder)
-    _pipeline()
+    pipeline()
     for name in CACHES:
         shutil.copy(folder / "parquet" / name, PLAYER / name)
 

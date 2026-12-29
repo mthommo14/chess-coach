@@ -593,9 +593,8 @@ def _asked(a: Path, b: Path, work: Path, turn: str) -> list[dict[str, str]]:
     for side, folder in zip("ab", (a, b), strict=True):
         data = work / f"world-{side}"
         shutil.rmtree(data, ignore_errors=True)
-        stand.world(data)
-        env = places.environment(folder, CHESS_COACH_DATA_DIR=str(data), CHESS_COACH_USERNAME="example_player",
-                                 CHESS_COACH_PLAYER_NAME="Alex", CHESS_COACH_MORE_PLAYERS="[]")  # fmt: skip
+        stand.world(data, folder)
+        env = places.environment(folder, CHESS_COACH_DATA_DIR=str(data), **stand.PLAYER)
         env = {k: v for k, v in env.items() if not k.startswith("ANTHROPIC_")}
         script = str(Path(__file__).with_name("tidy_answers.py"))
         out = work / f"answers-{side}{turn}.json"
