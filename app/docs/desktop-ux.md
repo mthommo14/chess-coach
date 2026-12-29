@@ -474,6 +474,7 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 - What the server refuses is said with the time from which it is worth another try, and the field keeps what was typed.
 - Whoever was here before is greeted, and their address is in the field.
 - When another account signs in than the last time, what the browser kept of the last one goes before anything is shown (`signin/forget.ts`).
+  A page that was about somebody else is loaded once more for them, so that nothing of the last one is in its memory either (`signin/SignInGate.web.tsx`).
 
 The account on Chess.com or Lichess is asked for in a window with two steps (`shell/first/LinkUp.tsx`): the name, and then whether that is them and from which day their games are brought in.
 
