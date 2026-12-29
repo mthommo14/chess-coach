@@ -8,9 +8,9 @@ related: training/calculation, training/blunder-check
 
 Solve for accuracy first and speed later.
 Work out the whole line, with the opponent's best replies, before you touch a piece.
-When you fail one, find what you overlooked and solve it again a few days later.
-Ten careful puzzles on one theme teach more than fifty quick mixed ones.
-Mix the themes again once a pattern feels easy, because games do not tell you which one is there.
+When you fail one, find what you overlooked, solve it again the next day, and then after a longer and longer wait.
+Ten careful puzzles teach more than fifty quick ones.
+Stay with one theme while its pattern is new to you, and then mix it with others, because games do not tell you which one is there.
 
 ## Asked
 
@@ -20,7 +20,7 @@ Mix the themes again once a pattern feels easy, because games do not tell you wh
   So in games look at every check and capture on each move, as if it were a puzzle.
 - How should I solve puzzles? How many a day?
   Ten careful ones teach more than fifty quick ones.
-  Work out the whole line with their best replies before you touch a piece, and solve the ones you missed again a few days later.
+  Work out the whole line with their best replies before you touch a piece, and solve the ones you missed again the next day.
 - Are puzzles enough to get better?
   They help a lot, but not alone.
   A puzzle tells you that something is there, and in a game nobody does.
