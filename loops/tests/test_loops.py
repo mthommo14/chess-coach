@@ -6,6 +6,7 @@ import math
 import subprocess
 import time
 from dataclasses import replace
+from datetime import datetime
 
 import pytest
 
@@ -95,6 +96,13 @@ def test_the_loop_that_waited_longest_comes_first_and_one_that_brings_nothing_re
     assert [loop.name for _, loop in run.turns([a, b, c], rows, set(), now)] == ["b", "a"]
     later = {**rows, "c": [row(h, False, now) for h in (40, 39, 38, 30)]}
     assert "c" in [loop.name for _, loop in run.turns([a, b, c], later, set(), now)]
+
+
+def test_a_round_that_was_not_judged_was_a_turn_as_well():
+    now = time.time()
+    a, b = Loop("a", "", ("a/**",)), Loop("b", "", ("b/**",))
+    rows = {"a": [row(20, True, now), row(0, False, now) | {"kind": run.UNJUDGED}], "b": [row(5, True, now)]}
+    assert [loop.name for _, loop in run.turns([a, b], rows, set(), now)] == ["b", "a"]
 
 
 def test_a_loop_waits_while_another_has_the_same_files_open():
@@ -227,6 +235,21 @@ def test_an_answer_that_came_between_two_calls_is_told_and_not_asked_for_again(s
     assert len(begun) == 2
 
 
+def test_tests_that_failed_between_two_calls_are_told_before_they_run_again(small, monkeypatch):
+    begun = []
+    monkeypatch.setattr(run, "PATIENCE", 0)
+    monkeypatch.setattr(run, "_begin", begun.append)
+    monkeypatch.setattr(run, "_checks", lambda *_: ["the tests of the engine"])
+    a_round = run.next_round(1, "lines")
+    change(a_round, "slow.txt", "one\n")
+    assert run.judge(a_round["name"]) is None
+    run.judging(a_round["name"])
+    assert "the tests of the engine" in run.judge(a_round["name"])["why"][0]
+    assert len(begun) == 1
+    assert run.judge(a_round["name"]) is None, "it was told, and a test may have failed by chance"
+    assert len(begun) == 2
+
+
 def test_what_is_out_of_bounds_is_refused_before_anything_is_measured(small):
     a_round = run.next_round(1, None)
     change(a_round, "loops/lines.md", '+++\ngoal = "Anything"\nmay = ["**"]\n+++\n')
@@ -247,7 +270,13 @@ def test_lines_that_went_can_count_less_than_lines_that_came(small, monkeypatch)
     assert run._faults(a_round, replace(loop, gone=0.5, most_lines=2))
 
 
-def test_a_round_of_an_agent_that_stopped_goes_to_the_next_one_and_not_for_ever(small):
+def test_a_round_of_an_agent_that_stopped_goes_to_the_next_one_and_not_for_ever(small, monkeypatch):
+    class Still(datetime):  # all of it in one second, as on a fast computer
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 29, 8, 0, 59, tzinfo=tz)
+
+    monkeypatch.setattr(run, "datetime", Still)
     first = run.next_round(1, None)
     assert run.next_round(1, None)["name"] == first["name"]
     assert "stopped" in run.brief(run.load(first["name"]))
@@ -397,6 +426,17 @@ def test_a_test_that_goes_away_is_seen(small):
     places.git("merge", "-q", "loops", at=folder)
     change(a_round, "test_a.py", "def test_one():\n    pass\n")
     assert run._weaker_tests(folder, "loops", ["test_a.py"]) == ["test_a.py: 1 tests fewer, 0 skipped"]
+
+
+@pytest.mark.parametrize("opens", ["test('one', () => {", "it.each([1, 2])('one', () => {", "describe.each`"])
+def test_a_table_of_tests_that_goes_away_is_seen(small, opens):
+    a_round = run.next_round(1, None)
+    folder = places.Path(a_round["folder"])
+    (small / "a.test.ts").write_text(f"{opens}\n", encoding="utf-8")
+    places.commit(["a.test.ts"], "Tests")
+    places.git("merge", "-q", "loops", at=folder)
+    change(a_round, "a.test.ts", "const contest = protest(1);\n")
+    assert run._weaker_tests(folder, "loops", ["a.test.ts"]) == ["a.test.ts: 1 tests fewer, 0 skipped"]
 
 
 def test_the_ledger_is_one_line_for_each_round(small):

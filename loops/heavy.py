@@ -71,7 +71,7 @@ def slots(how_many: int) -> Iterator[None]:
                 if slot in held:
                     continue
                 with contextlib.suppress(OSError):
-                    if time.time() - slot.stat().st_mtime > LONGEST:
+                    if places.left_behind(slot) or time.time() - slot.stat().st_mtime > LONGEST:
                         slot.unlink()
                 with contextlib.suppress(FileExistsError, PermissionError):  # the second while it goes away
                     with slot.open("x", encoding="utf-8") as f:

@@ -1,6 +1,8 @@
 """Who has a slot for a heavy command, and who is next."""
 
 import os
+import subprocess
+import sys
 import threading
 import time
 
@@ -72,3 +74,51 @@ def test_a_slot_that_somebody_else_has_by_now_is_left_alone():
         slot = places.STATE / "heavy-1.lock"
         slot.write_text("1 another command", encoding="utf-8")
     assert slot.read_text(encoding="utf-8") == "1 another command"
+
+
+@pytest.fixture
+def ended() -> int:
+    """The number of a program that is over."""
+    program = subprocess.Popen([sys.executable, "-c", "import os; print(os.getpid())"], stdout=subprocess.PIPE)
+    return int(program.communicate()[0])
+
+
+def test_the_slot_of_a_program_that_was_stopped_is_free_at_once(ended):
+    for n in range(1, heavy.SLOTS + 1):
+        (places.STATE / f"heavy-{n}.lock").write_text(f"{ended} pytest -q", encoding="utf-8")
+    had, end = [], threading.Event()
+    thread = ask("one", heavy.SLOTS, had, end)
+    end.set()
+    thread.join(10)
+    assert had == ["one"]
+
+
+def test_a_lock_is_taken_over_from_a_program_that_is_gone_and_from_no_other(ended):
+    lock = places.STATE / "build.lock"
+    lock.write_text(str(ended), encoding="utf-8")
+    with places.locked("build", patience=0):
+        assert lock.read_text(encoding="utf-8") == str(os.getpid())
+    assert not lock.exists()
+
+    lock.write_text(str(os.getppid()), encoding="utf-8")  # one that is at work, and has been for long
+    os.utime(lock, (time.time() - places.HUNG / 2,) * 2)
+    before = (places._began(os.getppid()) or 0) > lock.stat().st_mtime  # did that program begin after the lock?
+    if not before:
+        with pytest.raises(TimeoutError), places.locked("build", patience=0):
+            pass
+        assert lock.exists()
+
+
+def test_a_later_program_with_the_same_number_does_not_hold_the_lock():
+    lock = places.STATE / "build.lock"
+    lock.write_text(str(os.getpid()), encoding="utf-8")
+    assert not places.left_behind(lock)
+    os.utime(lock, (time.time() - 30 * 86400,) * 2)  # written before this program began
+    assert places.left_behind(lock) == (os.name == "nt")
+
+
+def test_whoever_took_the_lock_over_keeps_it():
+    lock = places.STATE / "build.lock"
+    with places.locked("build"):
+        lock.write_text("1", encoding="utf-8")
+    assert lock.read_text(encoding="utf-8") == "1"

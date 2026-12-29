@@ -9,7 +9,10 @@ Both versions get the same conversations through the app's own chat, with Claude
   of them would do better by luck alone the next time.
 - A request that both versions send alike has one answer for both, so what a change does not touch differs by nothing.
 - It asks once with every wording. Without a gain that counts it stops there. With one it asks what the change touched
-  again as often, and all of it is counted together: nobody stops at a lucky moment.
+  again, up to three times when that is little, and all of it is counted together: how often is settled by how much was
+  touched and never by what came out, so nobody stops at a lucky moment.
+- A second judgement of a round keeps the answers of the first wherever the coach still sends the same.
+- `coach.md` in the work folder of the round says how far the change reached, without a name.
 - The base is asked once a day for each state of its code, and afresh after every change that landed.
 
     python -m loops.measures.coach try <name> [...]   the coach of this checkout as it lies there, beside the one that
@@ -33,7 +36,8 @@ from loops.talks.ask import Ask, Stand, ask
 
 TRY_ON = ("rule", "endgame", "game", "puzzle", "nerves", "meant", "talk")  # as in evals/loop.py
 AS_WRITTEN, OTHER_WORDS = 1, 2
-AGAIN = 2  # the second time round has the numbers 3 and 4
+AGAIN = 2  # the second time round has the numbers 3 and 4, the third 5 and 6
+MOST_TIMES = 3  # that what was touched is asked again. More than that brings nothing (`coach.md`)
 REAL = 0.01  # of the mark, which goes from 0 to 1
 WORTH_MORE = REAL / 2  # what the first time round has to gain before the second is asked
 TIMED = 6  # conversations that are played again for the time the code takes
@@ -133,6 +137,20 @@ def touched(a: Stand, b: Stand, asks: Iterable[Ask]) -> set[str]:
     return {one[0] for one in asks if alone(b.row(one)) or told(a, one) != told(b, one)}
 
 
+def times(moved: set[str], asks: list[Ask]) -> int:
+    """How often what the change touched is asked again: as often as asking everything once more would cost."""
+    return max(1, min(MOST_TIMES, len(asks) // max(1, sum(name in moved for name, _ in asks))))
+
+
+def reach(moved: set[str], was: dict[str, float], now: dict[str, float]) -> str:
+    """How far the change came, for the round that made it. No name and no kind: those would teach the test."""
+    gains = [now[name] - was[name] for name in moved]
+    said = f"Of {len(was)} conversations that no round reads, the change touched {len(moved)}."
+    if gains:
+        said += f" The mark moved by {statistics.fmean(gains):+.3f} in each, {sum(g > 0 for g in gains)} of them up."
+    return said
+
+
 # ---------- the measure ----------
 
 
@@ -166,23 +184,26 @@ def _seconds(a: Stand, b: Stand, names: list[str], work: Path) -> dict:
 def run(a: Path, b: Path, work: Path) -> dict:
     about = kinds()
     kept, mine = places.HOME / "coach" / key(a), work / f"coach-{key(b)}"
-    base, new = Stand(a, kept / "apart"), Stand(b, mine / "apart")
-    base_shown, new_shown = Stand(a, kept / "shown"), Stand(b, mine / "shown")
+    had = sorted((f for f in work.glob("coach-*") if f.is_dir() and f != mine), key=lambda f: -f.stat().st_mtime)
+    base, base_shown = Stand(a, kept / "apart"), Stand(a, kept / "shown")
+    new, new_shown = (Stand(b, mine / part, before=tuple(f / part for f in had)) for part in ("apart", "shown"))
 
     asks = apart(about)
     (was, now), (was_shown, now_shown) = _asked((base, new, asks), (base_shown, new_shown, shown(about)))
+    moved = touched(base, new, asks)
     if statistics.fmean(now[one]["mark"] - was[one]["mark"] for one in asks) >= WORTH_MORE:
-        moved = touched(base, new, asks)
-        more = [one for one in apart(about, AGAIN) if one[0] in moved]
+        turns = range(1, times(moved, asks) + 1)
+        more = [one for turn in turns for one in apart(about, AGAIN * turn) if one[0] in moved]
         [(was_too, now_too)] = _asked((base, new, more))
         was, now, asks = was | was_too, now | now_too, asks + more
 
     def mark(of: dict[Ask, dict]) -> Callable[[Ask], float]:
         return lambda one: of[one]["mark"]
 
+    before, after = by_name(asks, mark(was)), by_name(asks, mark(now))
+    places.write(work / "coach.md", f"# How far the change came\n\n{reach(moved, before, after)}\n")
     out = {
-        GOAL: paired(
-            by_name(asks, mark(was)), by_name(asks, mark(now)), "more", "goal", real=REAL, absolute=True),
+        GOAL: paired(before, after, "more", "goal", real=REAL, absolute=True),
         "mark of what it has read": paired(
             by_name(shown(about), mark(was_shown)), by_name(shown(about), mark(now_shown)), "more", "guard",
             real=REAL, absolute=True),
