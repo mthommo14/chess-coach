@@ -18,7 +18,7 @@ import chess
 import chess.pgn
 
 from chess_coach import accounts, collect, config, db, endpoints, lichess, openings, review, words
-from chess_coach.analyse import fits, game_row, time_class_of
+from chess_coach.analyse import DRAWS, fits, game_row, time_class_of
 from chess_coach.config import CHESS_COM, LICHESS, STUDY
 
 LONGEST = 200_000  # characters
@@ -62,6 +62,11 @@ _LIKE_A_MOVE = re.compile(
     r"|[0Oo]{2,3})(?!\w|[:.]\d)"  # "OO", and not the clock in "00:05"
 )
 _OTHER_LETTER = re.compile(r"[^KQRBNa-h] ?[a-hx]")
+# How the tag Termination ends when a game was lost or drawn in a way that the board does not show. Chess.com has it
+# after the winner's name, and on Lichess it is the whole tag.
+_LOST = {"won by resignation": "resigned", "won on time": "timeout", "time forfeit": "timeout",
+         "abandoned": "abandoned"}  # fmt: skip
+_DREW = {"timeout vs insufficient material": "timevsinsufficient", "time forfeit": "timevsinsufficient"}
 _writing = threading.Lock()
 
 
@@ -412,11 +417,15 @@ def stored() -> list[dict]:
 
 
 def _sound(entry: dict) -> dict:
-    """A kept game with names that are names and ratings that a player can have."""
+    """A kept game with names that are names, ratings that a player can have and the end that its PGN tells."""
+    headers = chess.pgn.read_headers(io.StringIO(entry["pgn"])) or chess.pgn.Headers()
     sides = {}
     for color in ("white", "black"):
         name = words.short(words.one_name(str(entry[color]["username"]))).replace('"', "'") or color.title()
-        sides[color] = entry[color] | {"username": name, "rating": _rating(entry[color].get("rating"))}
+        ended = _ended(headers, entry[color]["result"])
+        sides[color] = entry[color] | {
+            "username": name, "rating": _rating(entry[color].get("rating")), "result": ended,
+        }  # fmt: skip
     return entry | sides
 
 
@@ -447,7 +456,7 @@ def _entry(game: chess.pgn.Game, board: chess.Board, side: str, yours: bool, res
         kind = config.time_class()  # all games of somebody without an account are pasted, and all of them count
     sides = {}
     for color, name in (("white", white), ("black", black)):
-        ended = _ended(headers, board, result, color)
+        ended = _on_the_board(board, result, color)
         sides[color] = {"username": name, "rating": headers.get(f"{color.title()}Elo"), "result": ended}
     link = headers.get("Link") or headers.get("Site", "")
     opening = _header(headers, "Opening") or (_named(moves) if usual else None)
@@ -458,16 +467,24 @@ def _entry(game: chess.pgn.Game, board: chess.Board, side: str, yours: bool, res
     } | sides | ({"eco": f"/{lichess.plain(opening)}"} if opening else {}))  # fmt: skip
 
 
-def _ended(headers: chess.pgn.Headers, board: chess.Board, result: str, color: str) -> str:
-    """How it ended for this side, in Chess.com's words."""
+def _on_the_board(board: chess.Board, result: str, color: str) -> str:
+    """How it ended for this side as far as the board shows it, in Chess.com's words."""
     if result == "1/2-1/2":
         return lichess.why_drawn(board)
     if (result == "1-0") == (color == "white"):
         return "win"
-    if board.is_checkmate():
-        return "checkmated"
-    said = headers.get("Termination", "").lower()
-    return "timeout" if "time" in said else "resigned" if "resign" in said else "lose"
+    return "checkmated" if board.is_checkmate() else "lose"
+
+
+def _ended(headers: chess.pgn.Headers, shown: str) -> str:
+    """The same with what the PGN says where the board leaves it open. Words that neither site writes say nothing."""
+    if shown in ("win", "checkmated", "stalemate"):
+        return shown
+    said, drawn = headers.get("Termination", "").strip().lower(), shown in DRAWS
+    if said == "normal" and not drawn and review.on_lichess(headers.get("Site", "")):
+        return "resigned"  # Lichess has other words for the clock and for a player who left
+    ways = _DREW if drawn else _LOST
+    return next((ended for end, ended in ways.items() if said.endswith(end)), shown if drawn else "lose")
 
 
 def _when(headers: chess.pgn.Headers) -> datetime:
