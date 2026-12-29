@@ -36,29 +36,30 @@ _NO_ADDRESS = (
 # What a book, a web page or a PDF prints in place of the signs of a keyboard.
 _SYMBOL = re.compile("([\u2654-\u265f])[\ufe0e\ufe0f]?[ \xa0]*")  # king, queen, rook, bishop, knight, pawn, twice
 _SIGNS = str.maketrans({"\xd7": "x", "\xbd": "1/2"})
-_LONG_DASH = re.compile(r"(?<=\w)[\u2010-\u2015\u2212](?=\w)")
+_LONG_DASH = re.compile(r"(?<=[0Oo12])[\u2010-\u2015\u2212](?=[0Oo1])")  # in castling and in a result
 _SMALL_CASTLING = re.compile(r"\bo-o(?:-o)?\b")
 _NO_HEADER = re.compile(r"^(?!\[).+", re.M)
 # The king, queen, rook, bishop and knight of German and the Scandinavian languages, Dutch, French, Spanish and Italian,
 # Portuguese, and Polish, and where such a letter stands: before a square, or after a pawn that is promoted.
 _LETTERS = ("KDTLS", "KDTLP", "RDTFC", "RDTAC", "RDTBC", "KHWGS")
 _LETTER = re.compile(r"\b[A-Z](?=[a-h]?[1-8]?[-x]?[a-h][1-8])|(?<=[a-h][18])[A-Z]\b|(?<=[a-h][18]=)[A-Z]")
-# The parts of a PGN: headers, comments, the ends of lines and of side lines, and words.
-_PART = re.compile(r"\{[^}]*\}?|;[^\n]*|^[%\[][^\n]*|[()\n]|[^\s(){};]+", re.M)
-_NUMBER = re.compile(r"[1-9]\d*[.\u2026]+")
+# The parts of a PGN: comments and headers, and as a group brackets, the ends of lines and words.
+_PART = re.compile(r"\{[^}]*\}?|;[^\n]*|^[%\[][^\n]*|([()\n]|[^\s(){};]+)", re.M)
+_NUMBER = re.compile(r"([1-9]\d*)([.\u2026]+)(?!00\b)")  # and not the 10 of "10.00"
+_ON_ITS_OWN = re.compile(r"-?[a-h1-8x]")  # how a move begins that names no piece
 # What can stand for a piece: a letter, or a sign that the chess font of a PDF leaves behind when it is copied. A word
 # of its own can also be a name, but not one of the small letters that are files or words, and not "I".
 _FONT = "[\xa2-\xa6\ue000-\uf8ff\ufffd]"
-_STUCK_TO_A_MOVE = re.compile(rf"(?:[^\W\d_]|{_FONT}):?$")
+_STUCK_TO_A_MOVE = re.compile(rf"(?:[^\W\d_]|(?<![^\W\d_])[^\W\d_]:|{_FONT}:?)$")
 _NAMES = (
     "king|queen|rook|bishop|knight|k\xf6nig|dame|turm|l\xe4ufer|springer|roi|tour|fou|cavalier|"
     "rey|dama|torre|alfil|caballo"
 )
 _NAMES_A_PIECE = re.compile(rf"[^\W\d_a-zI]|[kqrn]|{_FONT}|(?i:{_NAMES})")
 _LIKE_A_MOVE = re.compile(
-    r"(?:[^\W\d_]?[a-hA-H]?\d?[-x:]?[a-hA-H]\d"  # "Nf9", "E4"
+    r"(?:(?=[^\W\d_])[^\W\d_]?[a-hA-H]?\d?[-x:]?[a-hA-H]\d"  # "Nf9", "E4"
     r"|(?!Be\b)[KQRBN](?:[A-Za-z]\w{0,2}\d|x?[a-h])|[a-h]x[a-h]"  # "Nl6", "Nf", "exd"
-    r"|[0Oo]{2,3})(?!\w)"
+    r"|[0Oo]{2,3})(?!\w|[:.]\d)"  # "OO", and not the clock in "00:05"
 )
 _OTHER_LETTER = re.compile(r"[^KQRBNa-h] ?[a-hx]")
 _writing = threading.Lock()
@@ -150,27 +151,36 @@ def _one(game: chess.pgn.Game) -> str:
     return game.accept(chess.pgn.StringExporter(headers=True, variations=False, comments=True))
 
 
+class _Builder(chess.pgn.GameBuilder):
+    """A bracket that closes no side line is passed over. After a move that cannot be played python-chess takes it for
+    the end of the game's own line, and breaks at the next mark."""
+
+    def end_variation(self) -> None:
+        if len(self.variation_stack) > 1:
+            super().end_variation()
+
+
 def _parse(pgn: str) -> tuple[chess.pgn.Game, int]:
     """The first game in the text and how many more there are."""
     pgn = _NO_HEADER.sub(lambda line: _as_typed(line[0]), pgn)
     stream = io.StringIO(pgn)
     try:
-        game = chess.pgn.read_game(stream)
+        game = chess.pgn.read_game(stream, Visitor=_Builder)
         board = game.board() if game else None
     except ValueError as err:  # a set-up position or a variant that is none
         raise PastedError("The starting position in that PGN cannot be read.") from err
     if game is None or board is None:
         raise PastedError("There is no game in that. Paste a PGN or the address of a game.")
-    text = pgn[: stream.tell()]
-    moves, word = _passed_over(text)
-    if in_english := _in_english(text):
-        game, word = in_english, ""
-    nodes = [game, *game.mainline()]
-    if word and moves < len(nodes):  # or something before it cannot be played
+    first = pgn[: stream.tell()]
+    text = _in_english(first)
+    if text != first:
+        game = chess.pgn.read_game(io.StringIO(text), Visitor=_Builder)
+    if passed_over := _passed_over(text, game):
+        node, word = passed_over
         other = _OTHER_LETTER.match(word)
         advice = "Use K, Q, R, B and N for the pieces." if other else "Check that part of the PGN."
         word = words.short(words.one_name(word), LONGEST_WORD)
-        raise PastedError(f"{_turn(nodes[moves].board())}, {word}, cannot be read. {advice}")
+        raise PastedError(f"{_turn(node.board())}, {word}, cannot be read. {advice}")
     if game.errors:
         raise PastedError(_wrong(game))
     if not game.variations:
@@ -196,63 +206,95 @@ def _as_typed(line: str) -> str:
     return _SMALL_CASTLING.sub(lambda found: found[0].upper(), _LONG_DASH.sub("-", line.translate(_SIGNS)))
 
 
-def _in_english(text: str) -> chess.pgn.Game | None:
-    """The game, when its pieces have the letters of another language and one game comes out that can be played to its
-    end. A language that lacks one of the letters is not the one it was written in."""
+def _in_english(text: str) -> str:
+    """The game with the English letters for its pieces, when it has those of another language and one game comes out
+    that can be played to its end. A language that lacks one of the letters is not the one it was written in. A "P"
+    that is no Dutch knight is a pawn."""
     used = {letter for word in _main_line(text) for letter in _LETTER.findall(word)}
     if used <= set("KQRBN"):
-        return None
+        return text
     games = {}
     for letters in _LETTERS:
         if used <= set(letters):
-            spelled = _spelled(text, letters)
-            game = chess.pgn.read_game(io.StringIO(spelled))
-            if game and not game.errors and not _passed_over(spelled)[1]:
-                games[tuple(game.mainline_moves())] = game
-    return next(iter(games.values())) if len(games) == 1 else None
+            spelled = _spelled(text, str.maketrans(letters, "KQRBN"))
+            game = chess.pgn.read_game(io.StringIO(spelled), Visitor=_Builder)
+            if game and not game.errors and not _passed_over(spelled, game):
+                games[tuple(game.mainline_moves())] = spelled
+    if not games and used <= set("KQRBNP"):
+        return _spelled(text, str.maketrans("", "", "P"))
+    return next(iter(games.values())) if len(games) == 1 else text
 
 
-def _spelled(text: str, letters: str) -> str:
-    english = str.maketrans(letters, "KQRBN")
-    return _NO_HEADER.sub(lambda line: _LETTER.sub(lambda one: one[0].translate(english), line[0]), text)
+def _spelled(text: str, table: dict) -> str:
+    return _NO_HEADER.sub(lambda line: _LETTER.sub(lambda one: one[0].translate(table), line[0]), text)
 
 
 def _main_line(text: str) -> Iterator[str]:
-    """The words of a game outside its comments and side lines, and "" for each of those and for the end of a line."""
-    depth, begun = 0, False
+    """The words of a game outside its comments and side lines, and "" for each of those. The end of a line is one too
+    until the game begins, because a title can stand there."""
+    depth, begun, moved = 0, False, False
     for part in _PART.findall(text):
         if part == "(":
-            depth += begun  # before the first move python-chess knows no side line
+            depth += moved  # before the first move python-chess knows no side line
         elif part == ")":
             depth -= depth > 0
-        elif not depth and part[0] not in "{;%[\n":
-            begun = begun or any(found[1] for found in chess.pgn.MOVETEXT_REGEX.finditer(part))
+        elif part == "\n" and begun:
+            continue
+        elif part.strip() and not depth:
+            moved = moved or any(found[1] for found in chess.pgn.MOVETEXT_REGEX.finditer(part))
+            begun = begun or moved or _NUMBER.match(part) is not None
             yield part
             continue
         yield ""
 
 
-def _passed_over(text: str) -> tuple[int, str]:
-    """The first word of the main line that is a move, or a part of one, and that python-chess leaves out without an
-    error, with how many moves come before it: "Sf3" and "S f3" are f3 to it, and "Nf9" is nothing. "" for none."""
-    moves, begun, piece = 0, False, ""  # `piece` is the word in front, when it can name one
+def _passed_over(text: str, game: chess.pgn.Game) -> tuple[chess.pgn.GameNode, str] | None:
+    """The first word of the main line that is a move, or a part of one, and that python-chess left out of the game
+    without an error, with the place it stands at: "Sf3" and "S f3" are f3 to it, and "Nf9" is nothing."""
+    nodes = [game, *game.mainline()]
+    start = game.board()
+    fits = 2 * start.fullmove_number + (start.turn == chess.BLACK)  # what is left of a move's number without the moves
+    moves, begun, before = 0, False, ""  # `before` is the word in front, when it is no move and no number
+    missing = None  # looks like a move, and is one unless the next number fits without it
     for part in _main_line(text):
-        number = _NUMBER.match(part)
-        word = part[number.end() :] if number else part
-        in_front, piece = "" if number else piece, ""
-        begun, end = begun or number is not None, 0
+        in_front, before, word = before, "", part
+        if found := _NUMBER.match(part):
+            in_front, begun, word = "", True, part[found.end() :]
+            last, fits = fits, 2 * int(found[1]) + (found[2] != ".") - moves
+            if missing and fits != last:
+                return missing
+            missing = None
+        end = 0
         for found in chess.pgn.MOVETEXT_REGEX.finditer(word):
             if found[1]:
-                has_no_piece = found[0][0] in "abcdefgh12345678x-"
-                if has_no_piece and (in_front or _STUCK_TO_A_MOVE.search(word[end : found.start()])):
-                    return moves, f"{in_front} {word}".strip()
+                stuck = _STUCK_TO_A_MOVE.search(word[end : found.start()])
+                if _ON_ITS_OWN.match(found[0]) and (stuck or _goes_there(in_front, found[0], nodes[moves])):
+                    return missing or (nodes[moves], f"{in_front} {word}".strip())
                 in_front, begun, moves = "", True, moves + 1
+                if moves == len(nodes):  # this one cannot be played
+                    return missing
+            elif found[7]:
+                begun = False  # the result
             end = found.end()
-        if end == 0 and begun and _LIKE_A_MOVE.match(word):
-            return moves, word
-        if end == 0 and _NAMES_A_PIECE.fullmatch(word):
-            piece = word
-    return moves, ""
+        if end == 0:
+            before = word
+            if begun and not missing and not in_front and _LIKE_A_MOVE.match(word):
+                missing = nodes[moves], word
+    return missing
+
+
+def _goes_there(word: str, move: str, node: chess.pgn.GameNode) -> bool:
+    """Whether this word in front of a move is the piece that makes it. Books also print an "N" after a new move and a
+    "D" at a diagram, so a letter counts only when a piece that it stands for can go to that square."""
+    if not _NAMES_A_PIECE.fullmatch(word):
+        return False
+    english = [chess.KING, chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT]
+    pieces = {english[letters.index(word)] for letters in ("KQRBN", *_LETTERS) if word in letters}
+    board, squares = node.board(), re.findall(r"[a-h][1-8]", move)
+    return not pieces or any(
+        board.piece_type_at(one.from_square) in pieces and chess.square_name(one.to_square) == squares[-1]
+        for one in board.legal_moves
+    )
 
 
 def _check(headers: chess.pgn.Headers, start: chess.Board) -> None:

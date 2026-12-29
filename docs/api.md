@@ -1991,11 +1991,12 @@ Request: `{ "text": "...", "whose": null }`, with up to 200,000 characters.
 - Chess.com's public interface cannot look a game up by its address.
   One of the player's own recent games is found, and with `whose`, one player's Chess.com username, one of that player's games of the last three months.
   Any other gets `404` with `not_found` and a message that says how to copy the PGN on Chess.com.
-- The symbols of the pieces (♘f3), long dashes, `×` and `½` are read as `N`, `-`, `x` and `1/2`, but not in the headers.
+- The symbols of the pieces (♘f3), `×`, `½` and a long dash in castling or in the result are read as `N`, `x`, `1/2` and `-`, but not in the headers.
   So are the letters for the pieces in German, Dutch, French, Spanish, Italian, Portuguese and Polish (Sf3), when all the moves can be played with them.
 - What cannot be read gets `400` with `bad_request` and a message that says where, such as "Move 14 for Black, Nxd7, cannot be played there."
   So does a word that is a move, or a part of one, with a slip in it or in a notation that is not known: "Move 2 for Black, Nf9, cannot be read."
-  Such a word is never left out while the rest is played; other words between the moves are passed over.
+  Such a word is not left out while the rest is played.
+  Other words between the moves are passed over, and so is one that only looks like a move when the numbers of the moves fit without it.
 
 ### POST /api/games
 

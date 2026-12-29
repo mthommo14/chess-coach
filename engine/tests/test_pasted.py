@@ -99,7 +99,7 @@ PLAYED = "1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O d6 5. Bxf7+ Kxf7 1/2-1/2"
 @pytest.mark.parametrize("text", [
     "1. e4 e5 2. ♘f3 ♞c6 3. ♗c4 ♝c5 4. O-O d6 5. ♗xf7+ ♚xf7 1/2-1/2",
     "1. ♙e4 ♟\ufe0ee5 2. ♘\ufe0e f3 ♞\xa0c6 3. ♗ c4 ♝ c5 4. 0\u20130 d6 5. ♗\xd7f7+ ♚xf7 \xbd\u2013\xbd",
-    "1. e2\u2013e4 e7\u2013e5 2. Ng1\u2013f3 Nb8\u2013c6 3. Bf1\u2014c4 Bc5 4. 0\u20140 d6 5. Bxf7+ Kxf7 1/2-1/2",
+    "1. Pe4 Pe5 2. Nf3 Nc6 3. Bc4 Bc5 4. 0\u20140 Pd7-d6 5. Bxf7+ Kxf7 1/2-1/2",
     "1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.o-o d6 5.Bxf7+ Kxf7 1/2-1/2",
 ])  # fmt: skip
 def test_a_game_as_a_book_prints_it_is_the_same_game(client, text):
@@ -140,6 +140,9 @@ def test_symbols_in_a_header_stay_and_a_pawn_becomes_the_piece_that_is_named(cli
     ("1. e4 e5 2. N f3 N c6", "Move 2 for White, N f3, cannot be read"),
     ("Alex against Sam 1. e4 e5 2. N:f3 N:c6", "Move 2 for White, N:f3, cannot be read"),
     ("1. e4 e5 2. knight f3 knight c6", "Move 2 for White, knight f3, cannot be read"),
+    ("1. e4 e5 2.\nN\nf3 N\nc6", "Move 2 for White, N f3, cannot be read"),
+    ("1. E4 E5 2. Nf3 NC6", "Move 1 for White, E4, cannot be read"),
+    ("1. Pe4 Pe5 2. Nf9 Nc6", "Move 2 for White, Nf9, cannot be read"),
     ("1. e4 e5 2. Springer f3", "Move 2 for White, Springer f3, cannot be read"),
     ("1. e4 e5 2. Nf3 Nf9 3. d5", "Move 2 for Black, Nf9, cannot be read"),
     ("1. e4 e5 2. Nf3 Nf9", "Move 2 for Black, Nf9, cannot be read"),
@@ -147,6 +150,7 @@ def test_symbols_in_a_header_stay_and_a_pawn_becomes_the_piece_that_is_named(cli
     ("1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. OO d6", "Move 4 for White, OO, cannot be read"),
     ('[FEN "4k3/8/8/8/8/8/4P3/4K3 b - - 0 30"]\n\n30... Td8 31. e4', "Move 30 for Black, Td8, cannot be read"),
     ("1. e4 e5 2. Nf6 Sc6", "Move 2 for White, Nf6, cannot be played there"),  # the first fault is the one that is told
+    ("1. e4 e5 2. Nf6) ?? Nc6", "Move 2 for White, Nf6, cannot be played there"),
 ])  # fmt: skip
 def test_a_move_that_is_left_out_is_never_passed_over(client, text, says):
     """python-chess goes on without a word about it, and the rest is a game that nobody played."""
@@ -162,6 +166,9 @@ def test_a_move_that_is_left_out_is_never_passed_over(client, text, says):
     "Italian Game 1.e4 e5 2.Nf3 Nc6",
     "Ruy Lopez:1.e4 best by test e5 2.Nf3 the main line. 2...Nc6",
     "1. e4 and I e5 2. Be careful, a Nf3 and Nc6",
+    "1. e4 00:00:05 e5 00:05 2. Nf3 10.00 Nc6 00:00:09",
+    "1. e4 D4 is next. White:e5 2. Nf3 to hold the E5 square. 2... Nc6 with an eye on D4",
+    "1. e4 N e5 D 2. Nf3 E5 2... Nc6 1-0 Board B2",
 ])  # fmt: skip
 def test_what_is_said_between_the_moves_is_still_passed_over(client, text):
     assert [m["san"] for m in read(client, text)["moves"]] == ["e4", "e5", "Nf3", "Nc6"]
