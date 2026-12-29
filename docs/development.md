@@ -7,11 +7,11 @@ For somebody who changes the code for the first time.
 
 1. Install [Git](https://git-scm.com), [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Node.js 24](https://nodejs.org).
    uv brings the right Python by itself.
-2. Fetch the code and its packages:
+2. Clone this repository, whose address is behind the button "Code" on its page.
+   Then fetch the packages, in its folder:
 
    ```bash
-   git clone https://github.com/mthommo14/chess-coach
-   cd chess-coach/engine
+   cd engine
    uv sync
    npm ci
    cd ../app

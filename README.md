@@ -39,9 +39,10 @@ This needs [Node.js 24](https://nodejs.org) and [uv](https://docs.astral.sh/uv/g
 The commands are the same in PowerShell and in a Linux or macOS shell.
 If PowerShell says that running scripts is disabled, write `npm.cmd` for `npm`.
 
+Clone this repository, whose address is behind the button "Code" on its page, and then, in its folder:
+
 ```powershell
-git clone https://github.com/mthommo14/chess-coach
-cd chess-coach/engine
+cd engine
 uv sync
 npm ci
 cd ../app
