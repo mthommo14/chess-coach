@@ -3,7 +3,8 @@ chooses from them afterwards, and one that is missing cannot be chosen.
 
 Three ways look by themselves, and the places they give are added up (`join`), with the numbers of harness/1-find.md:
 
-- words: the search over the notes that the app has (`notesearch.py`), and the words of every passage in the store.
+- words: the search over the notes that the app has (`notesearch.py`), each note with those of its answers that fit the
+  question best, and the words of every passage in the store.
 - meaning: the vectors of the passages that are nearest to the question's (`vectors.py`).
 - position: what is about the very position on the board.
 
@@ -12,13 +13,15 @@ Without a store the notes are searched by their words, and without vectors so ar
 """
 
 import itertools
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from chess_coach import harness, notesearch
 from chess_coach.shelf import passages, stems, vectors
 from chess_coach.shelf.passages import Passage
-from chess_coach.shelf.store import Store, store
+from chess_coach.shelf.store import Store, store, weights
 
 FIND = harness.step("find")
 WAYS = {  # what a place counts for in each of them
@@ -93,11 +96,40 @@ def _fits(passage: Passage, kinds: Sequence[str]) -> bool:
 
 def _by_words(on: Store | None, text: str, kinds: Sequence[str]) -> list[list[str]]:
     """The passages of the notes that the app's own search finds, and those of the store."""
-    own = passages.by_note()
-    notes = [
-        p.id for n in notesearch.search(text, limit=DEEP) for p in own[n.id][:PER_NOTE] if _fits(p, kinds)
-    ]  # fmt: skip
-    return [notes[:DEEP]] + ([on.by_words(stems.of_question(text), kinds, DEEP)] if on else [])
+    words, own = stems.of_question(text), passages.by_note()
+    fits = _fitting(words)
+    notes = [p.id for n in notesearch.search(text, limit=DEEP) for p in _best_of(own[n.id], fits) if _fits(p, kinds)]
+    return [notes[:DEEP]] + ([on.by_words(words, kinds, DEEP)] if on else [])
+
+
+def _best_of(note: list[Passage], fits: Mapping[str, int]) -> list[Passage]:
+    """What one note brings in: how it begins, then what fits the question, wherever in the note it stands, and then
+    the rest as it stands there."""
+    begins, *others = note
+    return [begins, *sorted(others, key=lambda p: -fits.get(p.id, 0))][:PER_NOTE]
+
+
+def _fitting(words: Sequence[str]) -> dict[str, int]:
+    """The passages of the notes with more than half of these words, and how well each one fits them. Those with
+    fewer, brought forward as well, pushed out as many answers as they gave."""
+    has: Counter[str] = Counter()
+    fits: Counter[str] = Counter()
+    for word in words:
+        with_it = _in_notes().get(word, {})
+        has.update(with_it.keys())
+        fits.update(with_it)
+    return {i: fits[i] for i, times in has.items() if times > len(words) / 2}
+
+
+@lru_cache(maxsize=1)
+def _in_notes() -> dict[str, dict[str, int]]:
+    """For each word the passages of the notes with it, by id, and how well it fits them. The store has that too, but
+    there may be none, or one from before the notes were changed."""
+    own = list(passages.of_notes().values())
+    out: dict[str, dict[str, int]] = {}
+    for word, number, fits in weights(own):
+        out.setdefault(word, {})[own[number].id] = fits
+    return out
 
 
 def _by_meaning(on: Store | None, asked: list[str], kinds: Sequence[str]) -> list[list[str]]:
