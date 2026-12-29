@@ -399,6 +399,41 @@ def test_a_game_that_was_kept_before_the_checks_does_not_stop_the_refresh(client
     assert "pgn000000000002 cannot be kept in the table and is left out" in capsys.readouterr().out
 
 
+ON_LICHESS = "https://lichess.org/abcd1234"
+
+
+@pytest.mark.parametrize(("result", "said", "how"), [
+    ("0-1", "PrimeTime won by resignation", "resigned"),
+    ("0-1", "Resigner won on time", "timeout"),
+    ("0-1", "Sam won - game abandoned", "abandoned"),
+    ("0-1", "Won on time", "timeout"),  # as a game that was played here says it
+    ("0-1", "Time forfeit", "timeout"),
+    ("0-1", "Timea gewann durch Aufgabe", "lose"),
+    ("0-1", "Normal", "lose"),
+    ("0-1", "", "lose"),
+    ("1/2-1/2", "Game drawn by timeout vs insufficient material", "timevsinsufficient"),
+    ("1/2-1/2", "Time forfeit", "timevsinsufficient"),
+    ("1/2-1/2", "Game drawn by agreement", "agreed"),
+])  # fmt: skip
+def test_how_a_game_ended_is_what_its_pgn_says_of_it(client, result, said, how):
+    kept = pasted.find(keep(client, pgn("1. e4 e5 2. Nf3", "Alex", "Sam", result, Termination=said)))
+    assert (kept["my_result"], kept["opp_result"]) == (how, how if result == "1/2-1/2" else "win")
+
+
+def test_a_normal_end_on_lichess_without_a_mate_is_a_resignation(client):
+    more = {"Termination": "Normal", "Site": ON_LICHESS}
+    kept = [pasted.find(keep(client, pgn(moves, "Alex", "Sam", result, **more))) for moves, result in
+            (("1. e4 e5", "0-1"), ("1. f3 e5 2. g4 Qh4#", "0-1"), ("1. e4 e5 2. Nf3", "1/2-1/2"))]  # fmt: skip
+    assert [row["my_result"] for row in kept] == ["resigned", "checkmated", "agreed"]
+
+
+def test_a_game_that_was_kept_with_the_wrong_end_gets_the_one_its_pgn_tells(client):
+    game_id = keep(client, pgn("1. e4 e5", "Alex", "PrimeTime", "0-1", Termination="PrimeTime won by resignation"))
+    path = pasted.pasted_file()
+    path.write_text(path.read_text(encoding="utf-8").replace('"resigned"', '"timeout"'), encoding="utf-8")
+    assert '"timeout"' in path.read_text(encoding="utf-8") and pasted.find(game_id)["my_result"] == "resigned"
+
+
 def test_the_same_game_from_the_other_side(client, quick_engine):
     game_id = keep(client, CLUB)
     analysed(game_id)
