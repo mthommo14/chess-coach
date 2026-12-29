@@ -97,6 +97,8 @@ _LEVELS = {"a little better": 1, "slightly better": 1, "a bit better": 1, "clear
 # The end of a sentence. "3. Qxe5" and "3...Nxe5" are move numbers, not ends.
 END = re.compile(r"(?<!\d\.)(?<=[.!?])[\"')*]*\s+|(?<=\d\.)\s+(?![KQRBNO]|[a-h][x1-8])|\n+")
 
+_ENDED = re.compile(r"(?<!\d)(?<!\d\.\.)[.!?][\"')*]*$")  # "3." and "3..." may be half of a move
+
 CHECK = harness.step("check")
 MOST_WORDS = CHECK.count("most words")
 EMPTY = CHECK.words("empty")
@@ -399,6 +401,14 @@ def sentences(text: str) -> list[str]:
         out.append(text[at : m.end()])
         at = m.end()
     return [*out, text[at:]] if at < len(text) else out
+
+
+def whole(text: str) -> str:
+    """`text` without the sentence that it breaks off in, for an answer that was cut off."""
+    parts = sentences(text.strip())
+    if parts and not _ENDED.search(parts[-1]):
+        parts.pop()
+    return "".join(parts).strip()
 
 
 def cut(text: str, bad: list[tuple[str, str]]) -> str:

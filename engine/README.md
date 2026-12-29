@@ -494,6 +494,8 @@ So everything that can be worked out is worked out by code, and the model is ask
   A move, a percentage, a count, a claim about who is better or a piece on a square that no tool returned sends the answer back to the model once, with what is wrong.
   A sentence that is still wrong after that is cut, and when nothing is left the player gets the tool's own words.
   An answer over 60 words goes back once to be made shorter, unless the player asked for detail.
+  An answer that was cut off, at the most a reply may have or because the line broke, goes back once as well, and when it is cut off again it ends with its last whole sentence.
+  A tool call that was cut off does not run.
 
 The last two apply to OpenRouter models only (`coach/openrouter.py`).
 Claude gets the same facts and the same first look-up, and picks any other tool itself.

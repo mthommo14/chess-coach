@@ -14,11 +14,14 @@ from tests import world
 from tests.chat_fakes import parse_stream
 
 
-def stream(*deltas: dict, cost: float | None = 0.0004) -> str:
-    chunks = [{"provider": "ExampleHost", "choices": [{"delta": d}]} for d in deltas]
+def stream(*deltas: dict, cost: float | None = 0.0004, ends: str | None = None, done: bool = True) -> str:
+    """A reply. `ends` is the reason it gives for its end, which some providers leave out, and `done` its last line."""
+    chunks = [{"provider": "ExampleHost", "choices": [{"delta": d, "finish_reason": None}]} for d in deltas]
     usage = {"prompt_tokens": 1000, "completion_tokens": 20, "prompt_tokens_details": {"cached_tokens": 900}}
-    chunks.append({"choices": [{"delta": {}}], "usage": usage | ({} if cost is None else {"cost": cost})})
-    return ": OPENROUTER PROCESSING\n\n" + "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
+    last = {"delta": {}} | ({"finish_reason": ends} if ends else {})
+    chunks.append({"choices": [last], "usage": usage | ({} if cost is None else {"cost": cost})})
+    told = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks)
+    return f": OPENROUTER PROCESSING\n\n{told}" + ("data: [DONE]\n\n" if done else "")
 
 
 def asks(name: str, args: str) -> list[dict]:
@@ -56,6 +59,8 @@ def rereads(messages: list[dict]) -> bool:
 class Reading(str):
     """A reply to that. Without one among the replies the model finds nothing wrong."""
 
+    ends: str | None = None
+
 
 @pytest.fixture
 def server(chat_client, monkeypatch):
@@ -68,9 +73,9 @@ def server(chat_client, monkeypatch):
         if aside := next((usual for asks_it, usual in asides.items() if asks_it(body["messages"])), None):
             kind, said = aside
             said = replies.pop(0) if replies and isinstance(replies[0], kind) else said
-            return (
-                httpx.Response(503) if said == "fails" else httpx.Response(200, text=stream({"content": said}, cost=0))
-            )
+            if said == "fails":
+                return httpx.Response(503)
+            return httpx.Response(200, text=stream({"content": said}, cost=0, ends=getattr(said, "ends", None)))
         sent.append(body)
         reply = replies.pop(0)
         return httpx.Response(reply) if isinstance(reply, int) else httpx.Response(200, text=reply)
@@ -324,6 +329,67 @@ def test_an_empty_answer_is_asked_for_again_and_never_shown(server):
     replies += [stream({"content": ""}), stream({"content": ""})]
     events = ask(client, "how many games is that from")
     assert "".join(d["text"] for n, d in events if n == "text_delta") == openrouter.NO_ANSWER
+
+
+CUT_OFF = [{"ends": "length"}, {"done": False}]  # at the most it may be, and by a line that broke
+
+
+@pytest.mark.parametrize("how", CUT_OFF)
+def test_an_answer_that_was_cut_off_is_asked_for_again_shorter(server, how):
+    client, replies, sent = server
+    replies += [stream({"content": "Look at every check. And if you"}, **how), stream({"content": "Look at checks."})]
+    events = ask(client, "how many games is that from")
+    assert _said(events) == "Look at checks."
+    *_, said, note = sent[1]["messages"]
+    assert said["content"].endswith("And if you") and "broke off" in note["content"] and "shorter" in note["content"]
+    kept = state.chat_messages(events[0][1]["session_id"])
+    assert kept[-1]["content"] == "Look at checks." and "And if you" not in json.dumps(kept)
+
+
+@pytest.mark.parametrize("how", CUT_OFF)
+@pytest.mark.parametrize(
+    ("text", "left"),
+    [
+        ("Look at every check first. Then take back, and if you", "Look at every check first."),
+        ("Look at every check first. The best is 3.", "Look at every check first."),  # and then a move
+        ('Ask yourself "what can they take?"', 'Ask yourself "what can they take?"'),
+        ("And if you", openrouter.NO_ANSWER),
+        ("", openrouter.NO_ANSWER),
+    ],
+)
+def test_an_answer_that_is_cut_off_again_ends_with_its_last_whole_sentence(server, how, text, left):
+    client, replies, sent = server
+    replies += [stream({"content": "Look at every check. And"}, **how), stream({"content": text}, **how)]
+    events = ask(client, "how many games is that from")
+    assert _said(events) == left and len(sent) == 2
+    assert state.chat_messages(events[0][1]["session_id"])[-1] == {"role": "assistant", "content": left}
+
+
+@pytest.mark.parametrize("ends", [None, "stop", "tool_calls"])
+def test_a_reply_that_came_to_its_end_is_asked_for_once(server, ends):
+    """Some providers give no reason for the end, and only say that they are done."""
+    client, replies, sent = server
+    replies += [stream(*asks("list_games", '{"limit": 1}'), ends=ends), stream({"content": "You won"}, ends=ends)]
+    assert _said(ask(client, "How did my last game go?")) == "You won" and len(sent) == 2
+
+
+@pytest.mark.parametrize("args", ["", '{"limit": ', '{"limit": 1}'])
+def test_a_tool_call_that_was_cut_off_does_not_run(server, args):
+    """One that was cut before its arguments looks like a call without any, and one more may have been coming."""
+    client, replies, sent = server
+    words = {"content": "Let me look."}
+    replies += [stream(words, *asks("list_games", args), ends="length"), stream(*asks("list_games", '{"limit": 1}'))]
+    replies.append(stream({"content": "You won."}))
+    events = ask(client, "How did my last game go?")
+    assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "text_delta", "done"]
+    assert _said(events) == "You won." and "has not run" in sent[1]["messages"][-1]["content"]
+    assert [m["role"] for m in sent[1]["messages"]] == ["system", "user", "user"]
+
+
+def test_a_second_reading_that_was_cut_off_does_not_put_half_a_sentence_into_the_answer(server):
+    reading = Reading("2 | not so | Look at their queen first.\n1 | not so | It leaves the")
+    reading.ends = "length"
+    assert _said(_asked_about_nf6(server, reading)) == "It leaves f7 unguarded. Look at their queen first."
 
 
 def test_a_turn_that_used_every_round_still_ends_in_words(server):

@@ -73,6 +73,12 @@ MOST_PROOFS = harness.step("check").count("times sent back")
 WHOLE_TURNS = ANSWER.count("whole turns")
 SHORT_TURNS = ANSWER.count("short turns")
 NO_ANSWER = "I have no good answer to that. Ask it another way."
+# What the model is told when its reply was cut off, at MAX_TOKENS or because the line broke. The second time the player
+# gets the answer up to its last whole sentence.
+BROKE_OFF = (
+    "It broke off before its end, because a reply and the thinking before it can only be so long. Think less and make "
+    "it shorter. A tool that you were calling has not run."
+)
 # The player asks for more than the short answer: it may then be longer.
 MORE = re.compile(
     r"\b(in detail|more detail|explain (?:it |that )?(?:fully|properly)|teach me|walk me through|lesson)\b", re.I
@@ -198,12 +204,13 @@ class OpenRouterClient:
             for round_no in range(0 if text else MAX_ROUNDS + 1 + MOST_PROOFS):
                 if self._stop.is_set():
                     break
-                reply = await self._complete(use_tools=round_no < MAX_ROUNDS)
+                reply, cut_off = await self._complete(use_tools=round_no < MAX_ROUNDS)
                 if self._stop.is_set():
                     break
                 calls = reply.get("tool_calls") or []
                 if calls:
                     reply["content"] = None  # what it says on the way to a tool is not the answer
+                if calls and not cut_off:  # half a call may ask for something else than the whole one
                     self._new.append(reply)
                     async for piece in self._use(calls):
                         yield piece
@@ -216,8 +223,11 @@ class OpenRouterClient:
                     self._new.append({"role": "assistant", "content": text})
                     yield AssistantMessage(content=[TextBlock(text=text)], model=model())
                     break
-                said = reply["content"] or ""
-                text, problem = self._proof(said, last=proofs == MOST_PROOFS)
+                said, last = reply["content"] or "", proofs == MOST_PROOFS
+                if cut_off and not last:
+                    text, problem = "", proof.note([(said, BROKE_OFF)], 0, proof.MOST_WORDS)
+                else:
+                    text, problem = self._proof(proof.whole(said) if cut_off else said, last=last)
                 if problem:
                     proofs += 1
                     self._send_back(said, problem)
@@ -275,7 +285,7 @@ class OpenRouterClient:
         )  # fmt: skip
         try:
             async with asyncio.timeout(known.PATIENCE):
-                reply = await self._send(body, "which known question it is")
+                reply, _ = await self._send(body, "which known question it is")
         except (TimeoutError, httpx.HTTPError) as err:
             log.warning("Nobody said which question it is: %r", err)
             return [], True
@@ -301,7 +311,7 @@ class OpenRouterClient:
         )  # fmt: skip
         try:
             async with asyncio.timeout(known.PATIENCE):
-                reply = await self._send(body, "whether the checked answer fits")
+                reply, _ = await self._send(body, "whether the checked answer fits")
         except (TimeoutError, httpx.HTTPError, OverBudgetError) as err:
             log.warning("Nobody said whether the answer fits: %r", err)
             return False
@@ -332,11 +342,12 @@ class OpenRouterClient:
         )  # fmt: skip
         try:
             async with asyncio.timeout(reread.PATIENCE):
-                reply = await self._send(body, "a second reading")
+                reply, cut_off = await self._send(body, "a second reading")
         except (TimeoutError, httpx.HTTPError, OverBudgetError) as err:
             log.warning("Nobody read the answer again: %r", err)
             return []
-        return reread.wrong(reply["content"] or "", text)
+        found = reply["content"] or ""
+        return reread.wrong(found.rpartition("\n")[0] if cut_off else found, text)
 
     def _send_back(self, said: str, problem: str) -> None:
         self.sent_back.append((said, problem))
@@ -402,8 +413,8 @@ class OpenRouterClient:
             return proof.cut(text, bad) or proof.plainly(self._new) or NO_ANSWER, None
         return (text, proof.note(bad, words, most)) if bad or words > most else (text, None)
 
-    async def _complete(self, use_tools: bool) -> dict:
-        """The next message of the coach: words, or the tools it wants."""
+    async def _complete(self, use_tools: bool) -> tuple[dict, bool]:
+        """The next message of the coach, words or the tools it wants, and whether it was cut off."""
         messages = [
             {"role": "system", "content": self.system},
             *_sent(self._messages),
@@ -431,11 +442,13 @@ class OpenRouterClient:
             body["provider"]["order"] = route.split(",")
         return body
 
-    async def _send(self, body: dict, what: str) -> dict:
-        """One call to the model, as the whole message. Its words wait until they have been read (`proof.py`). `what`
-        says for the trace what it is asked for."""
+    async def _send(self, body: dict, what: str) -> tuple[dict, bool]:
+        """One call to the model, as the whole message, and whether that was cut off: at the most tokens it may have, or
+        because the line broke. Its words wait until they have been read (`proof.py`). `what` says for the trace what it
+        is asked for."""
         began = time.monotonic()
         text, calls, usage, provider = "", {}, None, "nobody"
+        ended = None  # why the reply ended; some providers give no reason and only say that it is done
         async with paid.set_aside(_most(body)) as call:
             try:
                 async with self._http.stream("POST", URL, json=body) as response:
@@ -443,14 +456,19 @@ class OpenRouterClient:
                     async for line in response.aiter_lines():
                         if self._stop.is_set():
                             break
-                        if not line.startswith("data: ") or line == "data: [DONE]":
+                        if not line.startswith("data: "):
                             continue  # comments keep the connection open
+                        if line == "data: [DONE]":
+                            ended = ended or "done"
+                            continue
                         chunk = json.loads(line[6:])
                         if chunk.get("error"):
                             raise httpx.ReadError(str(chunk["error"].get("message")))
                         usage = chunk.get("usage") or usage
                         provider = chunk.get("provider") or provider
-                        delta = (chunk.get("choices") or [{}])[0].get("delta") or {}
+                        choice = (chunk.get("choices") or [{}])[0]
+                        ended = choice.get("finish_reason") or ended
+                        delta = choice.get("delta") or {}
                         if delta.get("content"):
                             text += delta["content"]
                         for part in delta.get("tool_calls") or []:
@@ -463,7 +481,7 @@ class OpenRouterClient:
         reply: dict = {"role": "assistant", "content": text or None}
         if calls:
             reply["tool_calls"] = [calls[i] for i in sorted(calls)]
-        return reply
+        return reply, ended in (None, "length")
 
     def _count(self, usage: dict | None, provider: str, what: str, seconds: float) -> float:
         """Add a call to what this conversation has used. Returns what it cost."""
