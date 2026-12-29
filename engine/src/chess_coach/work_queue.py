@@ -291,7 +291,10 @@ def _add(con, player_id: str, kind: str, args: dict, priority: int, not_before: 
         "VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         (state.new_id("job"), player_id, kind, _json(args), priority, WAITS, not_before or now, now, now),
     )
-    return _told(con, _waiting(con, player_id, kind, args))
+    found = _waiting(con, player_id, kind, args)
+    if found is None:  # a worker has finished the same one between the two, so there is room for this one now
+        return _add(con, player_id, kind, args, priority, not_before)
+    return _told(con, found)
 
 
 # ---------- the worker ----------
