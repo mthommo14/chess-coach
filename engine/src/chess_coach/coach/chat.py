@@ -69,6 +69,9 @@ LOOKED_UP = ANSWER.words("looked up already", "tool", "asked", "returned")
 EARLIER = 10  # turns: the lines told in these may be gone on with
 STILL_LIVE = 4  # turns: a game against somebody that was named in these may still be going on
 SILENT_SECONDS = 300.0  # how long a coach may send nothing at all, not even a thought, before it is given up
+# How long a whole answer may take on the hosted copy, where Vercel ends the request after 300 seconds
+# (`maxDuration` in hosting/vercel.json) and nobody would hear that it had failed.
+HOSTED_SECONDS = 240.0
 # When an API key pays for Claude and not the plan: what is set aside for one answer, where Claude Code is told to
 # stop it, and the same for the one question at the start. Judged, not measured.
 MOST_AN_ANSWER_USD = 0.50
@@ -548,11 +551,12 @@ class ChatManager:
                 await queue.put(sse(name, data))
 
         try:
-            if await self._by_itself(turn, message, parsed, emit):
-                return
-            claudes = await turn.work(_claudes_own, turn.session_id)
-            async with self.pays.set_aside(MOST_AN_ANSWER_USD) as call:
-                await self._answer(turn, message, parsed, claudes, call, emit)
+            async with asyncio.timeout(HOSTED_SECONDS if hosted() else None):
+                if await self._by_itself(turn, message, parsed, emit):
+                    return
+                claudes = await turn.work(_claudes_own, turn.session_id)
+                async with self.pays.set_aside(MOST_AN_ANSWER_USD) as call:
+                    await self._answer(turn, message, parsed, claudes, call, emit)
         except _StoppedError:
             pass
         except openrouter.OverBudgetError as err:

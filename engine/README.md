@@ -885,6 +885,8 @@ It is the same API with these switched on, and the local copy uses none of it.
   Another copy of the program that runs at that moment can still have fetched files on its disk: no request reaches them, and they go with that copy.
 - **The owner's commands** need the hosted copy's settings: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach accounts list`.
 - **What an instance remembers**: a conversation's current position and an unfinished lesson draft are held in memory, as they are locally, so they are lost when Vercel starts another instance.
+- **A slow answer**: Vercel ends a request after 300 seconds, so an answer that is not done after 240 is given up (`HOSTED_SECONDS` in `coach/chat.py`).
+  The stream then ends with an `error`, the answer is kept as failed, and the conversation is free for the next question.
 - **What is sent to Vercel**: `scripts/deploy.sh` names every file.
   `hosting/pyproject.toml` lists the packages, which leaves out the pipeline's and the Claude SDK; `tests/test_light.py` checks that the server starts without them.
   `hosting/trim.py` compresses Node, which Stockfish needs, to stay under Vercel's size limit.

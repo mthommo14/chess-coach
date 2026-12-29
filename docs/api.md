@@ -1398,6 +1398,7 @@ This is what lets Retry work right after the app is reopened.
 
 When the app goes away and asks nothing new, the turn goes on to its end and the answer is kept.
 One that has not ended 10 minutes after the app went away is stopped.
+On the hosted copy an answer that is not done after 240 seconds ends with an `error`, whether the app is there or not, because the request itself is ended after 300.
 `GET /api/chat/{session_id}` reads it back.
 
 ### GET /api/chat/{session_id}
