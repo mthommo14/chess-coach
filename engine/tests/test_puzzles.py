@@ -482,6 +482,33 @@ def test_a_safe_move_explanation_says_what_the_move_is_for_and_what_the_other_on
     assert "The engine goes on" not in text
 
 
+def test_what_was_gone_before_the_move_is_not_what_it_let_them_win():
+    """ "18...Rb8, which let them win a queen": 17...Qxd1+ had traded the queens, and 18.Bxd1 only took back."""
+    before = "2r1k2r/5ppp/p3Pn2/1pp1b3/2p5/P1N1P2P/1P2BPP1/1R1qK2R w Kk - 0 18"
+    fen = "2r1k2r/5ppp/p3Pn2/1pp1b3/2p5/P1N1P2P/1P3PP1/1R1BK2R b Kk - 0 18"
+    event = _event(fen_before=fen, uci="c8b8", san="Rb8", my_color="black")
+    res = {"acceptable": [["e5c3", 70.3], ["f7e6", 70.22]], "best_cp": 234, "best_line": ["e5c3", "b2c3", "f7e6"],
+           "played_cp": 70, "played_pv": ["e6f7", "e8f7", "d1f3", "e5c3", "b2c3", "h8d8", "e1e2", "d8d3"]}  # fmt: skip
+    text = puzzles.explain("safe_move", fen=fen, lead_fen=before, lead_uci="e2d1", event=event, res=res, themes=[])
+    assert text.endswith("It takes the knight on c3. You played 18...Rb8, and you were better.")
+
+    def lost(before: str, lead: str, *line: str) -> str | None:
+        board = chess.Board(before)
+        board.push_uci(lead)
+        return puzzles._gain(board.fen(), list(line), not board.turn, (before, lead))
+
+    # A pawn that the king has taken for good, and then one more that the move lets go.
+    assert lost("1R6/1p1P3K/3kr2p/1P4p1/8/7P/6P1/8 b - - 1 49", "d6d7", "g2g4", "d7c7", "b8f8", "c7d6") is None
+    before = "r1b1kb1r/ppppqppp/2n2n2/4p3/3PP3/N2B1N2/PPP2PPP/R1BQ1RK1 b kq - 6 7"
+    line = ["c2c3", "d4c3", "e4e5", "c3b2", "c1b2", "f6d5", "d3e4", "d5f4", "a3c4", "f4e6"]
+    assert lost(before, "e5d4", *line) == "a pawn"
+    # Black gave the queen for a bishop, and the pawn on g5 is all that can still be had for it.
+    before = "r5r1/1p2kp1p/p7/3pPpq1/7P/P7/1PP4P/R4R1K w - - 0 28"
+    assert lost(before, "h4g5", "a8c8", "f1f5", "c8c2", "f5f6") is None
+    # The knight on d7 could be taken back, and 15...Ng4 lets it go.
+    assert lost("4k3/3b4/5n2/4N3/8/8/6P1/4K3 w - - 0 15", "e5d7", "f6g4", "d7c5", "e8e7", "e1e2") == "a bishop"
+
+
 def test_a_promoted_pawn_is_a_new_queen_and_not_one_that_was_won():
     start = chess.Board("8/P6k/8/8/8/2n5/1P6/K7 w - - 0 1")
     line = ["a7a8q", "h7g7", "b2c3", "g7f7", "a8b8"]

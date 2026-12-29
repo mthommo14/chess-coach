@@ -295,13 +295,22 @@ def _takes(lead: Lead) -> bool:
     return lead is not None and chess.Board(lead[0]).is_capture(chess.Move.from_uci(lead[1]))
 
 
+def _can_be_undone(fen: str, lead: tuple[str, str]) -> bool:
+    """Whether taking back now wins what `lead` took, or less than a piece short of it. If not, that trade is over."""
+    board, before = chess.Board(fen), chess.Board(lead[0])
+    took = exchange.balance(before, board.turn) - exchange.balance(board, board.turn)
+    back = exchange.gain(board, chess.Move.from_uci(lead[1]).to_square)
+    return back > 0 and took - back < A_PIECE
+
+
 def _gain(fen: str, line: list[str], color: chess.Color, lead: Lead) -> str | None:
     """What `color` wins over a line, as a player would say it ("a rook"), or None when nothing is counted.
 
     When the move before it, `lead`, already took something, the count starts before that, so that half a trade is
-    never called a gain. Once a piece is won, that is what the puzzle is about: what the line takes later is often what
-    a player would have taken back at once."""
-    taken = lead is not None and _takes(lead)
+    never called a gain. For the side that made that move it only does while the other side can take back: what was
+    gone by then is not what the next move lets them win. Once a piece is won, that is what the puzzle is about: what
+    the line takes later is often what a player would have taken back at once."""
+    taken = lead is not None and _takes(lead) and (chess.Board(fen).turn == color or _can_be_undone(fen, lead))
     if lead is not None and taken:
         fen, line = lead[0], [lead[1], *line]
     board = chess.Board(fen)
