@@ -775,6 +775,8 @@ The app then stands up under it and takes its place, and nothing moves, blinks o
 - The picture lies over the app until the app shows the same, because a page begins with less than it had.
   Any press, key, turn of the wheel or of the phone takes it away at once, and so does something that is otherwise than it was.
 - What is pressed before the app stands is pressed in the app when that has the same thing at the same place.
+- When the script of the app cannot be fetched, or stops before the app has drawn itself, one sentence and **Load it again** stand there in place of all this (`early/draw.ts`).
+  That happens without a connection, and to a page from before a new version, whose script is gone.
 - What the browser kept is read as text that anybody may have written.
   Only the elements and attributes that `early/picture.ts` lists are made of it, one by one, and one thing else in it means no picture.
 
@@ -797,7 +799,7 @@ What this asks of somebody who changes a component:
 - The board, Stockfish and a game that has begun go on without it.
 - When the server is newer than the page, the same line offers to load it again.
 - A part that breaks says so and leaves the others alone.
-  When the whole page cannot be drawn it offers **Load it again** and **Start fresh**.
+  When the whole page cannot be drawn, also the first visit or the way in, it offers **Load it again** and **Start fresh** (`shell/ErrorBoundary.tsx`, around everything in `index.web.tsx`).
 
 ## Measures
 

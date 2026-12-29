@@ -465,11 +465,45 @@ describe('when the app stands', () => {
     expect(await pressed('.desk', '<div class="desk"><i data-square="e2" tabindex="-1"></i></div>')).toEqual(['keydown e2']);
   });
 
-  test('a script that does not come leaves no table that nobody can touch', () => {
+});
+
+describe('when the app does not come', () => {
+  /** The script of the app, or another one, could not be fetched. */
+  const notFetched = (src: string) => ({ document, window }: ReturnType<typeof open>) => {
+    const script = document.body.appendChild(Object.assign(document.createElement('script'), { src }));
+    script.dispatchEvent(new window.Event('error'));
+  };
+  const threw = ({ window }: ReturnType<typeof open>) => window.dispatchEvent(new window.ErrorEvent('error', { message: 'made up' }));
+  const rootOf = ({ document }: ReturnType<typeof open>) => document.getElementById('root')!;
+
+  test.each([['could not be fetched', notFetched(VERSION)], ['stopped before it had drawn itself', threw]])('because its script %s, there is one sentence and a way on in place of what nobody can touch', async (_, fails) => {
+    const seen = open({ kept: ofPlayer(note()) });
+    expect(seen.app()).not.toBeNull();
+    for (const page of [seen, open({}), open({ hosted: true })]) {
+      fails(page);
+      await Promise.resolve();
+      const { document } = page;
+      expect(document.getElementById('first-screen')).toBeNull();
+      expect(rootOf(page).closest('[inert], [aria-hidden]')).toBeNull();
+      expect(rootOf(page).querySelector('[role="alert"] > h1')!.textContent).toBe('ChessBrain could not be loaded.');
+      expect([...rootOf(page).querySelectorAll('button')].map(({ type, textContent }) => [type, textContent])).toEqual([['button', 'Load it again']]);
+      // It is said once, and stays when the window gets another size.
+      fails(page);
+      page.resize([390, 844]);
+      expect(rootOf(page).children).toHaveLength(1);
+      expect(document.querySelector('.app')).toBeNull();
+    }
+  });
+
+  test('nothing is said of a script that is not the app, or once that stands', async () => {
     const page = open({ kept: ofPlayer(note()) });
-    const script = page.document.body.appendChild(page.document.createElement('script'));
-    script.dispatchEvent(new page.window.Event('error'));
-    expect(page.screen!.children).toHaveLength(0);
+    notFetched('/other.js')(page);
+    await Promise.resolve();
+    expect([rootOf(page).children.length, page.app() !== null]).toEqual([0, true]);
+    rootOf(page).append(page.document.createElement('main'));
+    await Promise.resolve();
+    threw(page);
+    expect(rootOf(page).innerHTML).toBe('<main></main>');
   });
 });
 

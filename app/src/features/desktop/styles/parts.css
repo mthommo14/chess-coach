@@ -926,6 +926,15 @@ kbd {
 .broken .acts {
   margin-top: 10px;
 }
+/* The whole page: there is no app, and this lies on the bare table (shell/ErrorBoundary.tsx, early/draw.ts). */
+.no-app {
+  display: grid;
+  overflow-y: auto;
+  padding: 16px;
+}
+.no-app > .broken {
+  box-shadow: var(--shadow-sheet);
+}
 
 /* ---------- pointed at ---------- */
 

@@ -5,13 +5,16 @@ import '@/features/desktop/styles';
 import { createRoot } from 'react-dom/client';
 
 import { whenPainted } from '@/features/desktop/early/painted';
+import { ErrorBoundary } from '@/features/desktop/shell/ErrorBoundary';
 import { Workspace } from '@/features/desktop/shell/Workspace';
 import { SignInGate } from '@/features/signin/SignInGate';
 
 whenPainted(() =>
   createRoot(document.getElementById('root')!).render(
-    <SignInGate>
-      <Workspace />
-    </SignInGate>,
+    <ErrorBoundary root>
+      <SignInGate>
+        <Workspace />
+      </SignInGate>
+    </ErrorBoundary>,
   ),
 );
