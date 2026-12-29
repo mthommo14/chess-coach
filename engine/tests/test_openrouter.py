@@ -599,6 +599,37 @@ def test_an_answer_stopped_while_it_was_looked_up_is_not_kept(server, monkeypatc
     assert state.chat_messages("s1") == []
 
 
+def test_stop_does_not_wait_for_the_tool_that_is_running(server, monkeypatch):
+    """A search or a PGN can take half a minute, and the button did nothing until it was over."""
+    app, replies, sent = server
+    running, go_on, ran = threading.Event(), threading.Event(), []
+
+    def slow(spec, *_, **__):
+        ran.append(spec.name)
+        running.set()
+        go_on.wait(10)
+        return {"summary": "Done"}, True
+
+    monkeypatch.setattr(tools, "call", slow)
+    asked = {"name": "list_games", "arguments": "{}"}
+    replies.append(stream({"tool_calls": [{"index": n, "id": f"call_{n}", "function": asked} for n in (0, 1)]}))
+    told = []
+    asking = threading.Thread(target=lambda: told.extend(ask(app, "How did my last game go?")))
+    asking.start()
+    try:
+        assert running.wait(10)
+        [session] = app.app.state.chat.turns
+        app.post(f"/api/chat/{session}/interrupt")
+        asking.join(3)
+        assert not asking.is_alive()
+    finally:
+        go_on.set()
+        asking.join(10)
+    assert [d["summary"] for n, d in told if n == "tool_end"] == ["Stopped"] * 2 and told[-1][0] == "done"
+    assert ran == ["list_games"] and len(sent) == 1 and state.chat_messages(session) == []
+    assert state.chat_turns(session)[-1]["status"] == "stopped"
+
+
 def test_a_turn_that_was_kept_without_its_answer_breaks_no_later_one(server):
     """There may be such turns from before they were left out."""
     client, replies, sent = server

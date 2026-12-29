@@ -79,6 +79,7 @@ BROKE_OFF = (
     "It broke off before its end, because a reply and the thinking before it can only be so long. Think less and make "
     "it shorter. A tool that you were calling has not run."
 )
+STOPPED = {"error": "The player pressed Stop.", "summary": "Stopped"}  # what a tool returned that nobody waited for
 # The player asks for more than the short answer: it may then be longer.
 MORE = re.compile(
     r"\b(in detail|more detail|explain (?:it |that )?(?:fully|properly)|teach me|walk me through|lesson)\b", re.I
@@ -392,7 +393,15 @@ class OpenRouterClient:
             self._looked_up = None
             context.given()
             spec = dataclasses.replace(spec, run=lambda *_: context.result())
-        return await asyncio.to_thread(tools.call, spec, args, self.session_id, board=True)
+        if self._stop.is_set():
+            return STOPPED, False
+        doing = asyncio.ensure_future(asyncio.to_thread(tools.call, spec, args, self.session_id, board=True))
+        stopping = asyncio.ensure_future(self._stop.wait())
+        try:  # once the player presses Stop nobody waits for the tool, which ends by itself
+            await asyncio.wait({doing, stopping}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            stopping.cancel()
+        return doing.result() if doing.done() else (STOPPED, False)
 
     def _proof(self, text: str, *, last: bool) -> tuple[str, str | None]:
         """The answer as the player may read it, or what the model has to put right first."""
