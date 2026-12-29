@@ -371,6 +371,21 @@ def test_who_may_sign_up_and_who_the_email_is_from_are_sent_also_when_nobody_sai
     assert done.returncode != 0 and "owner or open" in done.stderr
 
 
+def test_the_limit_for_the_day_and_the_bucket_are_sent_when_they_are_set(site):
+    """A limit that was only in .env did not hold for the site, and nothing said so."""
+    assert site.deploy("--settings-only").returncode == 0
+    assert site.setting("CHESS_COACH_DAILY_USD") is site.setting("CHESS_COACH_BUCKET") is None
+    env = site.tree / ".env"
+    env.write_text(f"{env.read_text()}CHESS_COACH_DAILY_USD=0.50\nCHESS_COACH_BUCKET=another\n")
+    done = site.deploy("--settings-only")
+    assert done.returncode == 0, done.stderr
+    assert (site.setting("CHESS_COACH_DAILY_USD"), site.setting("CHESS_COACH_BUCKET")) == ("0.50", "another")
+    assert "CHESS_COACH_DAILY_USD" in done.stdout and "0.50" not in done.stdout
+    done = site.deploy("--settings-only", CHESS_COACH_DAILY_USD="2 dollars")
+    assert done.returncode != 0 and "a number of dollars" in done.stderr
+    assert site.setting("CHESS_COACH_DAILY_USD") == "0.50"
+
+
 @pytest.mark.parametrize(("lacks", "says"), [("CHESS_COACH_MAIL_FROM", "reaches only"), (mail.ANSWERS, "privacy page")])
 def test_a_site_is_not_opened_whose_codes_reach_nobody_or_whose_owner_cannot_be_written_to(site, lacks, says):
     """Whoever asked for a code would wait for an email that never comes."""

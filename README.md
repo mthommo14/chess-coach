@@ -225,6 +225,8 @@ On Windows, run these commands in Git Bash.
 
    `--settings` sends the settings to Vercel as secrets, and is only needed the first time and when one changes.
    It sends your username and name as well, from `.local/player.json` or from `CHESS_COACH_USERNAME` and `CHESS_COACH_PLAYER_NAME`, and stops when one of the two is missing.
+   It also sends `CHESS_COACH_DAILY_USD`, the most that the coach may cost in a day, and `CHESS_COACH_BUCKET` when they are set.
+   Without them the site keeps what it was sent before, or 1 dollar and `chess-coach`: taking a line out of `.env` changes nothing there, so write the value that you want.
    A setting that this computer has as an environment variable goes before the one in `.env`, and the script says so.
    Run it as `env -u OPENROUTER_API_KEY ./scripts/deploy.sh --settings` to send the one in `.env`.
    Without `--production` you get a preview with an address of its own.

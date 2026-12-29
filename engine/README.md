@@ -844,6 +844,9 @@ It is the same API with these switched on, and the local copy uses none of it.
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | The project, and the key for its file storage. The codes in the database are hashed with that key too. |
 | `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD` | The transaction pooler and the database password. |
 | `CHESS_COACH_BUCKET` | The private storage bucket, `chess-coach` unless set. |
+| `CHESS_COACH_DAILY_USD` | The most that the coach may cost in a day, for everyone together, 1 dollar unless set. |
+
+`hosting/app.py` sets the first two, and `scripts/deploy.sh --settings` sends the others to the site, the last two only when they are set.
 
 - **State** (`postgres.py`): the tables are in a schema of their own, `chess_coach`, and `chess_coach_<id>` for each further player, which Supabase's REST API does not serve, with row level security on and no policies.
   `migrate` brings a schema up to date on the first connection, by the same steps as `state.sqlite`, all that are missing in one transaction, under a lock of that schema's own.
