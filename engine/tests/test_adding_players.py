@@ -8,7 +8,7 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import analyse, api, config, db, endpoints, jobs, newcomer, players, state, stockfish
+from chess_coach import analyse, api, config, db, endpoints, jobs, level, newcomer, players, state, stockfish
 from chess_coach.coach import prompts
 from tests.sites_fake import chess_com_game, lichess_game
 
@@ -173,6 +173,27 @@ def test_somebody_gets_an_account_later_and_keeps_their_work(client, sites, no_p
     assert (now["id"], now["site"], now["saved"]["notes"], now["job"]["kind"]) == (sam["id"], "lichess", 1, "first")
     assert now["level"]["source"] == "said" and now["level"]["by_rating"]
     refused(client.patch("/api/player", headers=as_(sam), json=account), 409, "conflict")
+
+
+# ---------- what is told of them ----------
+
+
+def test_what_is_kept_of_a_player_is_told_from_two_looks_at_it(client, visit):
+    for name in ("Forks", "Pins"):
+        state.create_set(name, "why", [{"id": "mine:1", "fen": "x"}])
+    for _ in range(3):
+        state.record_attempt("mine:1", "solved", True, 0, 0, 900, None)
+    state.save_chat_session("s1", None)
+    for text in ("Check captures", "Castle early", "Use the clock", "Look for forks"):
+        state.add_memory("goal", text)
+    level.say("strong")
+    level.say_rating(1900, None)
+    # One look for the numbers and what they said about their level, and one for their jobs, which are in a place of
+    # their own on the hosted copy. A look is four statements before the first question.
+    assert visit(client, "/api/player") == (2, 4 + 2 + 4 + 1)
+    told = client.get("/api/player").json()
+    assert told["saved"] == {"puzzle_sets": 2, "attempts": 3, "chats": 1, "lessons": 0, "notes": 4}
+    assert (told["level"]["name"], told["level"]["source"], told["level"]["rating"]) == ("strong", "said", 1900)
 
 
 # ---------- changing ----------
