@@ -59,18 +59,23 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
     if (list.current) fade(list.current);
   }, [shown, moves.length]);
   // A sheet that is pulled or finds another place has more or fewer rows in sight, and that move is one of them. They are
-  // whole ones: what is left under the last of them stays empty.
+  // whole ones: what is left under the last of them stays empty. A lower sheet moves the rows for it, and they go back from
+  // there once there is room, unless somebody has moved them since.
   const none = rows.length === 0;
   useEffect(() => {
     if (none || typeof ResizeObserver === 'undefined') return undefined;
     const root = list.current!;
+    let moved = { from: 0, to: 0 };
     const observer = new ResizeObserver(() => {
+      const from = root.scrollTop === moved.to ? moved.from : root.scrollTop;
       // There is no row while only a line that the coach shows is on the sheet.
       const row = root.querySelector<HTMLElement>('li:not(.branch)')?.offsetHeight;
       const room = Math.max(0, root.clientHeight - 2 * PADDING);
       root.style.setProperty('--rest', `${row ? room % row : 0}px`);
       root.toggleAttribute('data-few', row !== undefined && room < FEW * row);
+      if (from !== root.scrollTop) root.scrollTop = from;
       showInArea(root.querySelector('[aria-current]'), 'nearest');
+      moved = { from, to: root.scrollTop };
       fade(root);
     });
     observer.observe(root, { box: 'border-box' });

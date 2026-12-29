@@ -119,6 +119,27 @@ test('a list with room for one row or two says so', () => {
   });
 });
 
+test('rows that a low sheet has moved go back once there is room, and stay where somebody has moved them', () => {
+  whenSized((finds) => {
+    page = draw(rows(9));
+    const list = page.box.querySelector<HTMLElement>('[data-moves]')!;
+    let height = 300;
+    // As a browser does it: the row with the move on the board begins 112 under the first one.
+    jest.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {
+      list.scrollTop = Math.max(list.scrollTop, 112 + 28 - height);
+    });
+    const at = (next: number) => {
+      height = next;
+      finds();
+      return list.scrollTop;
+    };
+    expect([at(300), at(60), at(100), at(300)]).toEqual([0, 80, 40, 0]);
+    at(60);
+    list.scrollTop = 90;
+    expect([at(60), at(300)]).toEqual([90, 90]);
+  });
+});
+
 test('in what is tried a press and the keys go along that, and the game has no move on the board', () => {
   page = draw(rows(7, TRIED));
   expect(current()).toBe('4... pawn d6');
