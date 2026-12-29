@@ -81,6 +81,15 @@ def test_contexts_say_when_it_happened():
         ("D", "agreed", "agreed", [55] * 20 + [90, 90, 50, 50], "drew_from_winning"),
         ("D", "agreed", "agreed", [55] * 20 + [10, 10, 50, 50], "saved_draw"),
         ("D", "agreed", "agreed", [55] * 20, "level_draw"),
+        # Whoever stood well at the end gave the game away, and no move lost it.
+        ("L", "resigned", "win", [53] * 10, "gave_up"),
+        ("L", "abandoned", "win", [50] * 10 + [85] * 6 + [95], "gave_up"),
+        ("L", "lose", "win", [53] * 10, "lost"),
+        ("W", "win", "lose", [50] * 10 + [10] * 6, "won"),
+        ("W", "win", "lose", [55] * 20, "controlled_win"),
+        # No move takes back how it stood when a draw was agreed.
+        ("D", "agreed", "agreed", [55] * 13 + [94], "drew_from_winning"),
+        ("D", "agreed", "agreed", [55] * 12 + [6], "saved_draw"),
     ],
 )
 def test_every_story(outcome, mine, theirs, wins, expected):
@@ -94,7 +103,7 @@ def test_a_win_because_they_gave_up_while_ahead_is_not_told_as_a_comeback(left):
     assert classify.verdict(name, "W", moves) == "They gave up a position that was not lost."
     told = classify.verdict(name, "W", moves, neutral=True)
     assert told == "White won when the other side gave up a position that was not lost."
-    assert set(classify.STORIES_OF_OTHERS) <= set(classify.STORIES) and len(classify.STORIES) == 16
+    assert set(classify.STORIES_OF_OTHERS) <= set(classify.STORIES) and len(classify.STORIES) == 19
 
 
 def test_a_game_that_begins_with_a_queen_more_was_won_from_the_start():
@@ -103,6 +112,20 @@ def test_a_game_that_begins_with_a_queen_more_was_won_from_the_start():
         m["mover_win_before"] = 95 if m["mine"] else 5
     assert classify.story("W", "win", "checkmated", moves, set_up=True) == "won_throughout"
     assert classify.story("W", "win", "checkmated", moves) == "controlled_win"
+
+
+@pytest.mark.parametrize(
+    ("outcome", "start", "wins", "expected"),
+    [
+        ("D", 100, [50] * 9, "drew_from_winning"),
+        ("D", 0, [0, 50, 50], "saved_draw"),
+        ("L", 100, [4, 0, 0], "lost_from_winning"),
+        ("W", 0, [0, 96, 100], "comeback"),
+    ],
+)
+def test_what_a_set_up_position_was_worth_counts_when_the_first_move_gives_it_away(outcome, start, wins, expected):
+    mine, theirs = {"D": ("agreed", "agreed"), "L": ("resigned", "win"), "W": ("win", "resigned")}[outcome]
+    assert classify.story(outcome, mine, theirs, games.curve(*wins, start=start), set_up=True) == expected
 
 
 def test_a_spike_the_next_move_takes_back_is_not_a_winning_position():

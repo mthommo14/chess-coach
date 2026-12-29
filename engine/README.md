@@ -202,8 +202,10 @@ The same game always gets the same names.
 Every error event gets one of twelve patterns, the first rule that fits: missed a forced mate, walked into mate, moved a piece to a losing square, left a piece hanging, missed a winning capture, missed a tactic, allowed a tactic, let them win material, missed a strong check, slipped in the opening, slipped in the endgame, or slipped in the middlegame.
 Each also gets its circumstances, such as short of time, played at once or while winning.
 
-Every analysed game gets one of sixteen stories, such as "Winning, then lost it", "In trouble from the opening" or "Slipped away over several moves", and the move where it turned.
+Every analysed game gets one of nineteen stories, such as "Winning, then lost it", "In trouble from the opening" or "Slipped away over several moves", and the move where it turned.
 A game that was won because the other side resigned or left, while the player's win chance was 60 or less, is "They gave up a position that was not lost" and never a comeback.
+The loser of such a game "Gave up a position that was not lost".
+When it is not known how it ended, and the player's win chance does not show it either, it is just "You lost" or "You won".
 The move where a game turned is the loser's costliest one since they last stood level.
 There is none when the loser's win chance was 40 or more at the end: the clock decided it then, or somebody who gave up.
 A game that began from a set-up position had no opening, so nothing is said about one: its phases go by the pieces that are left, and it can be "Began in a losing position".

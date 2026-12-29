@@ -103,12 +103,15 @@ STORIES: dict[str, str] = {
     "one_blunder": "One blunder decided it",
     "outplayed": "Slipped away over several moves",
     "lost_from_the_start": "Began in a losing position",
+    "gave_up": "Gave up a position that was not lost",
+    "lost": "You lost",
     "comeback": "Came back from a losing position",
     "won_on_time": "Won on time without a winning position",
     "opponent_gave_up": "They gave up a position that was not lost",
     "won_throughout": "Winning from the start to the end",
     "controlled_win": "Never in trouble",
     "hard_fought_win": "Won after a real fight",
+    "won": "You won",
     "drew_from_winning": "Winning, then only drew",
     "saved_draw": "Saved a losing position",
     "level_draw": "Level draw",
@@ -122,12 +125,15 @@ STORIES_OF_OTHERS: dict[str, str] = {
     "lost_in_opening": "{side} was in trouble from the opening",
     "outplayed": "The game slipped away from {side} over several moves",
     "lost_from_the_start": "{side} began in a losing position",
+    "gave_up": "{side} gave up a position that was not lost",
+    "lost": "{side} lost",
     "comeback": "{side} came back from a losing position",
     "won_on_time": "{side} won on time without a winning position",
     "opponent_gave_up": "{side} won when the other side gave up a position that was not lost",
     "won_throughout": "{side} was winning from the start to the end",
     "controlled_win": "{side} was never in trouble",
     "hard_fought_win": "{side} won after a real fight",
+    "won": "{side} won",
     "drew_from_winning": "{side} was winning, then only drew",
     "saved_draw": "{side} saved a losing position",
 }
@@ -212,49 +218,59 @@ def _standing(moves: list[dict]) -> list[float]:
     return [first if moves[0]["mine"] else 100 - first, *win_curve(moves)]
 
 
-def held(curve: list[float], test) -> bool:
-    """Whether `test` was true for HELD_PLIES plies in a row, so a one-ply spike the next move takes back is not it."""
-    run = 0
-    for w in curve:
+def _last_held(stood: list[float], test) -> int:
+    """The last ply that ends HELD_PLIES in a row for which `test` was true, so a one-ply spike the next move takes back
+    is not it. 0 when there is none."""
+    run = last = 0
+    for ply, w in enumerate(stood):
         run = run + 1 if test(w) else 0
         if run >= HELD_PLIES:
-            return True
-    return False
+            last = ply
+    return last
 
 
 def story(outcome: str, my_result: str, opp_result: str, moves: list[dict], set_up: bool = False) -> str:
     """How the game went. One from a set-up position had no opening to go wrong, and can be lost when it begins."""
-    curve = win_curve(moves)
-    # The final ply can be the mate itself, which says who won and not how the game went.
-    body = curve[:-1] or curve
-    was_winning = held(body, lambda w: w >= WINNING)
-    was_losing = held(body, lambda w: w <= LOSING)
-    early = curve[min(EARLY_PLY, len(curve)) - 1]
+    stood = _standing(moves)
+    start, end = stood[0], stood[-1]
+
+    def was(test) -> bool:
+        """Whether that was so at some time. No move takes back how it stood at the start and at the end."""
+        return _last_held(stood, test) > 0 or test(start) or test(end)
+
+    was_winning, was_losing = was(lambda w: w >= WINNING), was(lambda w: w <= LOSING)
     if outcome == "L":
-        if my_result == "timeout" and curve[-1] >= 40:
+        if end >= OPEN and my_result == "timeout":
             return "lost_on_time"
+        if end >= OPEN and my_result in GAVE_UP:
+            return "gave_up"
         if was_winning:
             return "lost_from_winning"
-        if set_up and _standing(moves)[0] <= LOSING:
+        if end >= OPEN:
+            return "lost"
+        if set_up and start <= LOSING:
             return "lost_from_the_start"
-        if early <= EARLY_BAD and not set_up:
+        if stood[: EARLY_PLY + 1][-1] <= EARLY_BAD and not set_up:
             # Fine until one move threw it away is not the same as drifting into a bad position.
             slips = [m for m in moves[:EARLY_PLY] if m["mine"] and m["loss"] >= 0.10]
-            thrown = [m for m in slips if m["loss"] >= SWING and m["mover_win_before"] >= 40]
+            thrown = [m for m in slips if m["loss"] >= SWING and m["mover_win_before"] >= OPEN]
             return "early_blunder" if len(slips) == 1 and thrown else "lost_in_opening"
-        if any(m["mine"] and m["loss"] >= SWING and m["mover_win_before"] >= 40 for m in moves):
+        if any(m["mine"] and m["loss"] >= SWING and m["mover_win_before"] >= OPEN for m in moves):
             return "one_blunder" if sum(m["mine"] and m["loss"] >= 0.10 for m in moves) <= 2 else "outplayed"
         return "outplayed"
     if outcome == "W":
-        if opp_result == "timeout" and curve[-1] <= 60:
+        if opp_result == "timeout" and end <= 100 - OPEN:
             return "won_on_time"
-        if opp_result in GAVE_UP and curve[-1] <= 60:
+        if opp_result in GAVE_UP and end <= 100 - OPEN:
             return "opponent_gave_up"
+        if opp_result != "checkmated" and end < OPEN:
+            return "won"
         if was_losing:
             return "comeback"
-        if set_up and _standing(moves)[0] >= WINNING and min(body) >= WINNING:
+        lowest = min(stood[:-1])  # the final ply can be the mate itself, which does not say how the game went
+        if set_up and lowest >= WINNING:
             return "won_throughout"
-        return "controlled_win" if min(body) >= 40 else "hard_fought_win"
+        return "controlled_win" if lowest >= OPEN else "hard_fought_win"
     if was_winning:
         return "drew_from_winning"
     return "saved_draw" if was_losing else "level_draw"
