@@ -2,6 +2,7 @@
 
 import contextlib
 import shutil
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -676,6 +677,17 @@ def test_the_list_says_who_there_is_and_how_much_they_use(run, alex, site, resen
     assert f"player {theirs(alex).id}: example_alex on chess.com, " in said and "$0.25 in 30 days" in said
     assert said.index(ALEX) < said.index("searched 12 seconds") < said.index(OWNER) < said.index("searched 7 seconds")
     assert "player main: from the settings" in said and " 0.0 MB" not in said
+
+
+def test_the_list_says_when_the_worker_was_last_heard_of(run):
+    assert "The computer that reads games was never heard of." in run("list").splitlines()
+    work_queue.seen("away", "b1")
+    work_queue.seen("worker", "b1")
+    for seconds, ago in ((5, "less than a minute"), (200, "3 minutes"), (3700, "1 hour"), (2.5 * 86400, "2 days")):
+        with state.common() as con:
+            con.execute("UPDATE workers SET seen_at = ? WHERE name = 'worker'", (time.time() - seconds,))
+            con.execute("UPDATE workers SET seen_at = ? WHERE name = 'away'", (time.time() - 9 * 86400,))
+        assert f"The computer that reads games was last heard of {ago} ago." in run("list").splitlines()
 
 
 def test_the_owner_stops_an_account_and_lets_it_back_in(run, alex, site, resend):

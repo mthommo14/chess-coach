@@ -256,8 +256,14 @@ def _ahead(con, row) -> int | None:
     return found or None
 
 
+def last_seen(con=None) -> float | None:
+    """When any worker was last heard of, in seconds since 1970, or None when none ever was."""
+    with _reading(con) as con:
+        return con.execute("SELECT max(seen_at) FROM workers").fetchone()[0]
+
+
 def _asleep(con) -> bool:
-    seen = con.execute("SELECT max(seen_at) FROM workers").fetchone()[0]
+    seen = last_seen(con)
     return seen is None or seen < time.time() - ASLEEP
 
 
