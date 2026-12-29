@@ -110,9 +110,9 @@ def test_a_game_as_a_book_prints_it_is_the_same_game(client, text):
 
 @pytest.mark.parametrize("letters", ["KDTLS", "KDTLP", "RDTFC", "RDTAC", "RDTBC", "KHWGS"])
 def test_the_letters_of_another_language_are_read_when_they_make_one_whole_game(client, letters):
-    text = '[White "Kd Sf3"]\n\n' + PLAYED.translate(str.maketrans("KQRBN", letters))
+    text = '[Event "Kd4 Sf3"]\n\n' + PLAYED.translate(str.maketrans("KQRBN", letters))
     found = read(client, text)
-    assert found["moves"] == read(client, PLAYED)["moves"] and found["white"] == "Kd Sf3"
+    assert found["moves"] == read(client, PLAYED)["moves"] and found["event"] == "Kd4 Sf3"
 
 
 def test_a_pawn_becomes_the_piece_that_another_language_names(client):
@@ -120,10 +120,10 @@ def test_a_pawn_becomes_the_piece_that_another_language_names(client):
     assert [m["san"] for m in read(client, ending)["moves"]] == ["a8=Q", "Kd7", "c8=N", "Kd8"]
 
 
-def test_symbols_in_a_name_stay_and_a_pawn_becomes_the_piece_that_is_named(client):
-    headers = '[White "♘ Alex \u2013 club"]\n[FEN "8/P3k3/8/8/8/8/8/4K3 w - - 0 1"]'
+def test_symbols_in_a_header_stay_and_a_pawn_becomes_the_piece_that_is_named(client):
+    headers = '[Event "♘ \u2013 club"]\n[FEN "8/P3k3/8/8/8/8/8/4K3 w - - 0 1"]'
     found = read(client, f"{headers}\n\n1. a8=♕ Kd6")
-    assert found["white"] == "♘ Alex \u2013 club" and [m["san"] for m in found["moves"]] == ["a8=Q", "Kd6"]
+    assert found["event"] == "♘ \u2013 club" and [m["san"] for m in found["moves"]] == ["a8=Q", "Kd6"]
 
 
 @pytest.mark.parametrize(("text", "says"), [
