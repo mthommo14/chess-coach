@@ -204,6 +204,8 @@ Each also gets its circumstances, such as short of time, played at once or while
 
 Every analysed game gets one of sixteen stories, such as "Winning, then lost it", "In trouble from the opening" or "Slipped away over several moves", and the move where it turned.
 A game that was won because the other side resigned or left, while the player's win chance was 60 or less, is "They gave up a position that was not lost" and never a comeback.
+The move where a game turned is the loser's costliest one since they last stood level.
+There is none when the loser's win chance was 40 or more at the end: the clock decided it then, or somebody who gave up.
 A game that began from a set-up position had no opening, so nothing is said about one: its phases go by the pieces that are left, and it can be "Began in a losing position".
 
 `get_mistakes` and the Progress screen rank the patterns by how much win chance they cost.

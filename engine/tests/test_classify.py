@@ -131,6 +131,31 @@ def test_a_game_of_others_is_told_of_white_and_black():
     assert classify.game_report(against_stockfish, played, [])["verdict"].startswith("In trouble from")
 
 
+def test_a_blunder_soon_after_a_small_slip_is_the_turn():
+    moves = games.curve(56, 56, 49, 49, 48, 49, 8, 11, 8)
+    assert classify.turning_point("L", moves)["ply"] == 7  # 49 to 8, and not 56 to 49
+
+
+def test_what_the_loser_came_back_from_is_not_the_turn():
+    moves = games.curve(59, 59, 38, 57, 57, 51, 49, 49, 46, 50, 20, 20, 18)
+    assert classify.turning_point("L", moves)["ply"] == 11  # 50 to 20, and not 59 to 38
+    moves = games.curve(70, 70, 28, 57, 26, 26, 20)
+    assert classify.turning_point("L", moves)["ply"] == 5  # what was given straight back is no turn either
+
+
+def test_a_bigger_mistake_right_before_the_line_is_crossed_is_the_turn():
+    assert classify.turning_point("L", games.curve(85, 85, 52, 52, 44, 44, 30, 30))["ply"] == 3
+
+
+@pytest.mark.parametrize("wins", [[53] * 6 + [21, 95, 95, 95], [60] * 6 + [45] * 4])
+def test_no_move_turned_a_game_that_was_not_lost_when_it_ended(wins):
+    lost, won = games.curve(*wins), games.curve(*[100 - w for w in wins])
+    assert classify.turning_point("L", lost) is None and classify.turning_point("W", won) is None
+    assert classify.verdict(classify.story("W", "win", "timeout", won), "W", won) == (
+        "Won on time without a winning position."
+    )
+
+
 def test_a_draw_and_a_game_without_a_turn_have_no_turning_point():
     assert classify.turning_point("D", games.curve(50, 90, 50)) is None
     assert classify.turning_point("L", games.curve(50, 48, 47)) is None

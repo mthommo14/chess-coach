@@ -30,6 +30,7 @@ HELD_PLIES = 2  # a winning or losing position counts once it lasted this many p
 EARLY_PLY = 24  # the position after move 12
 EARLY_BAD = 25.0
 EVEN = 50.0
+OPEN = 40.0  # from here on a position is not lost
 GAVE_UP = ("resigned", "abandoned")  # how a game ends when the other side resigns it or leaves it
 SWING = 0.20  # expected points lost by one move: Chess.com's Blunder band
 KEY_MOMENTS = 5
@@ -205,9 +206,10 @@ def win_curve(moves: list[dict]) -> list[float]:
     return [m["mover_win_after"] if m["mine"] else 100 - m["mover_win_after"] for m in moves]
 
 
-def _win_at_start(moves: list[dict]) -> float:
-    first = moves[0]
-    return first["mover_win_before"] if first["mine"] else 100 - first["mover_win_before"]
+def _standing(moves: list[dict]) -> list[float]:
+    """The player's win chance at the start and after every ply, so that the index is how many plies were made."""
+    first = moves[0]["mover_win_before"]
+    return [first if moves[0]["mine"] else 100 - first, *win_curve(moves)]
 
 
 def held(curve: list[float], test) -> bool:
@@ -233,7 +235,7 @@ def story(outcome: str, my_result: str, opp_result: str, moves: list[dict], set_
             return "lost_on_time"
         if was_winning:
             return "lost_from_winning"
-        if set_up and _win_at_start(moves) <= LOSING:
+        if set_up and _standing(moves)[0] <= LOSING:
             return "lost_from_the_start"
         if early <= EARLY_BAD and not set_up:
             # Fine until one move threw it away is not the same as drifting into a bad position.
@@ -250,7 +252,7 @@ def story(outcome: str, my_result: str, opp_result: str, moves: list[dict], set_
             return "opponent_gave_up"
         if was_losing:
             return "comeback"
-        if set_up and _win_at_start(moves) >= WINNING and min(body) >= WINNING:
+        if set_up and _standing(moves)[0] >= WINNING and min(body) >= WINNING:
             return "won_throughout"
         return "controlled_win" if min(body) >= 40 else "hard_fought_win"
     if was_winning:
@@ -259,21 +261,22 @@ def story(outcome: str, my_result: str, opp_result: str, moves: list[dict], set_
 
 
 def turning_point(outcome: str, moves: list[dict]) -> dict | None:
-    """The move after which the loser was never level again; None in a draw or when nobody's move crossed the line."""
+    """The move that turned the game: the loser's costliest one since they last stood level, while the game was still
+    open. None in a draw, when the position at the end was not lost, and when the loser never stood level."""
     if outcome not in ("W", "L"):
         return None
-    curve = win_curve(moves)
     lost = outcome == "L"
-    for i in range(len(moves) - 1, -1, -1):
-        m = moves[i]
-        before = m["mover_win_before"] if m["mine"] else 100 - m["mover_win_before"]
-        crossed = before >= EVEN > curve[i] if lost else before <= EVEN < curve[i]
-        # The mover must be the side that gave it away, and by enough to matter.
-        if crossed and m["mine"] == lost and m["loss"] >= 0.05:
-            # The same side may have thrown more away right beside the crossing; that is the move to talk about.
-            near = [x for x in moves[max(0, i - 2) : i + 3] if x["mine"] == lost]
-            return max(near, key=lambda x: (x["loss"], x is m))
-    return None
+    loser = [w if lost else 100 - w for w in _standing(moves)]
+    level = [ply for ply, w in enumerate(loser) if w >= EVEN]
+    if loser[-1] >= OPEN or not level:
+        return None
+    last = level[-1]
+    # Right beside the move that crossed the line the loser may have thrown more away; that is the move to talk about.
+    near = [m for i, m in enumerate(moves[last:]) if i <= 2 or loser[last + i] >= OPEN]
+    if last >= 2 and loser[last - 1] >= EVEN:  # not what the other side gave straight back
+        near.append(moves[last - 2])
+    turn = max((m for m in near if m["mine"] == lost), key=lambda m: (m["loss"], m is moves[last]), default=None)
+    return turn if turn and turn["loss"] >= 0.05 else None  # by enough to matter
 
 
 _WHITE, _BLACK = (re.compile(rf'\[{side} "([^"]*)"') for side in ("White", "Black"))
