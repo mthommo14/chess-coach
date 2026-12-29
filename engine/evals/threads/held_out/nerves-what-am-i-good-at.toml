@@ -30,8 +30,8 @@ never = [[2, "Goes on to what they do wrong or should watch"]]
 fact = "They won 13 of the 16 analysed games in which their win chance was 90% or more at some point."
 proof = { how = "player", sql = "SELECT concat_ws(' ', count(*) FILTER (g.outcome = 'W'), count(*)) FROM games g JOIN game_reports r USING (game_id) WHERE r.best_win >= 90", is = "13 16" }
 [[turn.fact]]
-fact = "They won two games in which their win chance was once below 20%."
-proof = { how = "player", sql = "SELECT concat_ws(' ', count(*)) FROM games g JOIN game_reports r USING (game_id) WHERE g.outcome = 'W' AND r.worst_win < 20", is = "2" }
+fact = "In four games their win chance was once below 35%, and they still won on the board: three by checkmate, and one because the opponent gave up."
+proof = { how = "player", sql = "SELECT concat_ws(' ', count(*), count(*) FILTER (g.opp_result = 'checkmated'), count(*) FILTER (g.opp_result = 'resigned')) FROM games g JOIN game_reports r USING (game_id) WHERE g.outcome = 'W' AND g.opp_result <> 'timeout' AND r.worst_win < 35", is = "4 3 1" }
 
 [[turn]]
 says = "ok and which of my games do i look at when i feel bad about my chess"
