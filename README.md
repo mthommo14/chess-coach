@@ -99,6 +99,8 @@ In PowerShell on Windows, the same is:
 ```
 
 It opens nothing to the network: only this computer can reach the app, and no Expo dev server runs.
+The settings that you made in that PowerShell window, such as `$env:CHESS_COACH_AI_GAMES = '0'` or `$env:OPENROUTER_API_KEY`, go along to the backend that `start.ps1` starts.
+One that runs already keeps those it was started with, so stop it first.
 
 If it runs on another machine, forward the port and open the same address on your own computer:
 

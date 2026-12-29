@@ -298,7 +298,7 @@ foreach ($service in $needed) {
 # ----- starting a service outside this window -----
 
 function Start-Detached([string]$Name, [string]$WorkDir, [string]$Exe, [string]$Script, [string]$Arguments,
-    [string]$Environment, [string]$TokenVariables, [string]$ExpoTokenFile) {
+    [string]$Environment, [string]$TokenVariables, [string]$ExpoTokenFile, [string]$SettingsFile) {
     $log = Get-LogFile $Name
     if (Test-Path $log) { Move-Item -Force $log (Join-Path $Logs "$Name.previous.log") }
     Write-Utf8File $log ''
@@ -306,7 +306,7 @@ function Start-Detached([string]$Name, [string]$WorkDir, [string]$Exe, [string]$
     # Optional values are left out when empty: Windows PowerShell 5.1 can drop an empty quoted argument.
     $values = [ordered]@{
         WorkDir = $WorkDir; Exe = $Exe; Script = $Script; Arguments = $Arguments; Log = $log; Environment = $Environment
-        TokenFile = ''; TokenVariables = $TokenVariables; ExpoTokenFile = $ExpoTokenFile
+        TokenFile = ''; TokenVariables = $TokenVariables; ExpoTokenFile = $ExpoTokenFile; SettingsFile = $SettingsFile
     }
     if ($TokenVariables -ne '') { $values.TokenFile = $TokenFile }
     $commandLine = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$runner`""
@@ -318,7 +318,10 @@ function Start-Detached([string]$Name, [string]$WorkDir, [string]$Exe, [string]$
     $result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
         CommandLine = $commandLine; CurrentDirectory = $WorkDir; ProcessStartupInformation = $startup
     }
-    if ($result.ReturnValue -ne 0) { Stop-WithError "Windows could not start the $Name (error $($result.ReturnValue))." }
+    if ($result.ReturnValue -ne 0) {
+        foreach ($left in @($ExpoTokenFile, $SettingsFile) -ne '') { Remove-Item $left -Force -ErrorAction SilentlyContinue }
+        Stop-WithError "Windows could not start the $Name (error $($result.ReturnValue))."
+    }
     Write-Utf8File (Get-PidFile $Name) ([string]$result.ProcessId)
     return [int]$result.ProcessId
 }
@@ -341,17 +344,19 @@ if ($backendUp) {
     Write-Step 'The backend is already running.'
 } else {
     Write-Step 'Starting the backend on 127.0.0.1:8000'
-    $environment = 'PYTHONUNBUFFERED=1'
-    # The service starts outside this window, so a data folder set only here is handed over.
-    if ($env:CHESS_COACH_DATA_DIR) { $environment += ";CHESS_COACH_DATA_DIR=$env:CHESS_COACH_DATA_DIR" }
+    # The service starts outside this window, so what is set only here is handed over, in a file it deletes. The token
+    # is not: a browser has none, and the phone's is in a file of its own.
+    $settings = @{}
+    Get-ChildItem Env: | Where-Object { $_.Name -like 'CHESS_COACH_*' -or $_.Name -eq 'OPENROUTER_API_KEY' } |
+        Where-Object { $_.Name -ne 'CHESS_COACH_TOKEN' } | ForEach-Object { $settings[$_.Name] = $_.Value }
     # What comes through a tunnel is only answered under a name the backend was given. Expo's tunnels are under
     # exp.direct, with a new name whenever the old one is taken.
-    $allowedHosts = $env:CHESS_COACH_ALLOWED_HOSTS
-    if (-not $allowedHosts -and $Mode -ne 'browser') { $allowedHosts = '.exp.direct' }
-    if ($allowedHosts) { $environment += ";CHESS_COACH_ALLOWED_HOSTS=$allowedHosts" }
+    if (-not $env:CHESS_COACH_ALLOWED_HOSTS -and $Mode -ne 'browser') { $settings.CHESS_COACH_ALLOWED_HOSTS = '.exp.direct' }
+    $settingsHandoff = Join-Path $LocalDir 'backend-settings.once'
+    Write-Utf8File $settingsHandoff ($settings | ConvertTo-Json)
     $tokenVariables = if ($Mode -eq 'browser') { '' } else { 'CHESS_COACH_TOKEN' }
     $backendPid = Start-Detached -Name 'backend' -WorkDir $EngineDir -Exe $Uv -Script '' -Arguments 'run chess-coach serve' `
-        -Environment $environment -TokenVariables $tokenVariables -ExpoTokenFile ''
+        -Environment 'PYTHONUNBUFFERED=1' -TokenVariables $tokenVariables -ExpoTokenFile '' -SettingsFile $settingsHandoff
     Wait-Until 'backend' $backendPid 180 { Test-BackendHealthy }
 }
 
@@ -376,7 +381,7 @@ if ($expoUp) {
     }
     $expoCli = Join-Path $AppDir 'node_modules\expo\bin\cli'
     $expoPid = Start-Detached -Name 'expo' -WorkDir $AppDir -Exe $Node -Script $expoCli -Arguments $arguments -Environment $environment `
-        -TokenVariables 'EXPO_PUBLIC_CHESS_COACH_TOKEN' -ExpoTokenFile $ExpoTokenHandoff
+        -TokenVariables 'EXPO_PUBLIC_CHESS_COACH_TOKEN' -ExpoTokenFile $ExpoTokenHandoff -SettingsFile ''
     Wait-Until 'expo' $expoPid 180 { Test-ExpoUp }
     if ($Mode -eq 'tunnel') {
         # The tunnel comes up after the server: wait until the manifest advertises it.
