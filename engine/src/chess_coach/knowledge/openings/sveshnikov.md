@@ -13,7 +13,7 @@ In return the white knight is driven to the edge of the board, and Black gets qu
 In the sharp line White takes on f6, and Black takes back with the g-pawn.
 The pawns look wrecked, but the f-pawns push forward again and hit White's centre.
 It is fully sound, and asks both sides to know a good deal.
-It is named after Evgeny Sveshnikov, who worked it out in the 1970s.
+It is named after Evgeny Sveshnikov, who worked it out as a young man.
 
 ## Asked
 

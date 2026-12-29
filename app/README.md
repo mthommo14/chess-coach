@@ -91,6 +91,8 @@ All commands run from `app/`.
   - Every style sheet is in the page once, in the order of `styles/index.ts`.
   - Every colour, size or time that a style or the script asks for has a value.
   - Only `tokens.css` gives its names a value.
+- It also gives the variables of the script their short names once more, for the whole script at once and not file by file as Expo does.
+  The script does the same as before, and packed for its way to the browser it is about 5% smaller.
 - `npm run lint` takes each style sheet through the same part of Expo, in about a second, and looks at the last two in the styles alone.
   Which names only a script gives a value it has in a list, `BY_SCRIPTS` in `dev/check-styles.js`.
   It also finds a sheet that `styles/index.ts` does not load or loads twice.

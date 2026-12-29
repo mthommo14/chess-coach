@@ -12,9 +12,8 @@ import { PieceImage, pieceName } from '../../board/pieces';
 import { beginSetting, changed, ready, setSetting, settingGoal, undone, useSetting, type Tool } from '../../board/play/setting';
 import { allows, EMPTY, endOf, fenOf, FULL, possible, problemOf, readSetup, RIGHTS, setupFrom, toggle, type Setup } from '../../board/play/setup';
 import { flip, leaveLibrary, pasteBoard } from '../../drive/actions';
-import { holdOf } from '../../geometry';
 import { Icon } from '../../Icon';
-import { useViewport } from '../../shell/viewport';
+import { useHold } from '../../shell/viewport';
 import { colorName, turnOf } from '../../store/model';
 import { usePick } from '../../store/pick';
 import { positionBoard } from '../../store/play';
@@ -35,7 +34,7 @@ const lay = (setup: Setup) => setSetting((now) => changed(now, setup));
 
 export function SetUp() {
   const { setup, past } = useSetting();
-  const table = holdOf(useViewport()) === 'table';
+  const table = useHold() === 'table';
   const under = use(UnderPlace);
   const [there] = useState(fenOnTable);
   // Who came by the address, or after the page was loaded again, begins with what is on the board of the thread.

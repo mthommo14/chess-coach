@@ -13,6 +13,7 @@ from loops.talks import child
 
 def faults(questions: Path, names: list[str], home: Path) -> dict[str, list[str]]:
     """By conversation, what is wrong with it."""
+    (home / "proven.json").unlink(missing_ok=True)  # what an earlier judgement found says nothing about these
     child.run("proven", {"home": str(home), "questions": str(questions), "names": names}, home)
     return json.loads((home / "proven.json").read_text(encoding="utf-8"))
 

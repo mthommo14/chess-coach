@@ -46,9 +46,10 @@ export function useKnown(board: Board): Known {
 /** What the light button says once a set is over. Undefined while that is not known. */
 export function useAfterSet(board: Board): string | null | undefined {
   const over = isThrough(board);
-  const [training, path, coming] = [useTraining(over).data, usePath(over).data, useComing()];
-  const thread = usePick(activeThread);
-  if (!over) return null;
-  const next = afterSet(board, { again: training?.again ?? null, path, coming }, thread);
-  return next && next.label;
+  const known = { again: useTraining(over).data?.again ?? null, path: usePath(over).data, coming: useComing() };
+  // Only what it says: the thread is another one with every word that the coach writes, and the bar would be drawn again with each.
+  return usePick((space) => {
+    const next = over ? afterSet(board, known, activeThread(space)) : null;
+    return next && next.label;
+  });
 }

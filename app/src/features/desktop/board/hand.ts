@@ -12,7 +12,7 @@ import type { Pointed } from './overlay';
 
 export type { Drawn as Drawing, Stroke } from '../store/model';
 
-export type Destinations = ReadonlyMap<string, readonly string[]>;
+type Destinations = ReadonlyMap<string, readonly string[]>;
 
 const SQUARES = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((rank) => FILES.map((file) => `${file}${rank}`));
 

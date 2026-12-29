@@ -167,7 +167,7 @@ async def _ask(prompt: str, folder: Path) -> str:
     options = ClaudeAgentOptions(
         model=OPUS, system_prompt=ASK, cwd=str(folder), effort="high", max_turns=80, setting_sources=[],
         tools=["Read", "Grep", "Glob"], allowed_tools=["Read", "Grep", "Glob"], permission_mode="dontAsk",
-        mcp_servers={}, strict_mcp_config=True, skills=[], plugins=[],
+        mcp_servers={}, strict_mcp_config=True, skills=[], plugins=[], max_buffer_size=places.ONE_MESSAGE,
         env={"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false"},
     )  # fmt: skip
     text = ""

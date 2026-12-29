@@ -270,7 +270,7 @@ export function stateOf(thread: Thread): ThreadState | null {
 
 // ---------- the list ----------
 
-export interface ThreadRow {
+interface ThreadRow {
   readonly id: string;
   readonly title: string;
   readonly about: string;

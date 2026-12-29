@@ -16,7 +16,7 @@ const MATED = 10_000;
 /** Enough for a line that is 36 high. */
 const COURSE_DEPTH = 12;
 
-export interface EvaluatedLine {
+interface EvaluatedLine {
   /** White's evaluation. */
   readonly cp: number;
   readonly moves: readonly Move[];

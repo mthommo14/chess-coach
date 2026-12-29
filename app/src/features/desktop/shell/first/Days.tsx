@@ -5,7 +5,7 @@ import { Icon } from '../../Icon';
 import { pickByKey } from '../../ui';
 import { dateOf, dayAt, dayOfReach, EARLIEST, reachesFor, type Reach } from './from';
 
-export interface DayChoice {
+interface DayChoice {
   readonly reach: Reach;
   /** The day of their own, as typed. */
   readonly own: string;

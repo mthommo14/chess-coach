@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { Player, SignedIn } from './types';
 
-export interface Site {
+interface Site {
   /** On the internet, behind a sign-in. */
   readonly hosted: boolean;
   /** `checking` is only for a page made for hosting. It shows nothing until it knows, unless a session still holds by its own date. */

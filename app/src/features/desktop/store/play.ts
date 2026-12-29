@@ -54,7 +54,7 @@ export const hasMoved = (board: Board): boolean => ownMoves(board).some(({ by })
 
 const atEnd = (board: Board) => board.line.cursor === board.line.moves.length;
 
-export type PlayEnding = Ending | 'resigned' | 'time' | 'queen';
+type PlayEnding = Ending | 'resigned' | 'time' | 'queen';
 
 /** Whether a side has more than its king, so that it can still win when the other's time is up. */
 const canWin = (fen: string, side: Color): boolean => (side === 'white' ? /[QRBNP]/ : /[qrbnp]/).test(fen.split(' ')[0]!);

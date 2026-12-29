@@ -26,7 +26,7 @@ import { readBoard, STORAGE_KEY } from './stored';
 
 const SAVE_DELAY_MS = 300;
 
-export interface SetLoad {
+interface SetLoad {
   readonly setId: string;
   readonly status: 'loading' | 'failed';
   readonly message: string | null;

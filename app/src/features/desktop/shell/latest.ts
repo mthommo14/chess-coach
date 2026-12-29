@@ -9,7 +9,7 @@ export interface Answer<T> {
   readonly data: T;
 }
 
-export interface Latest {
+interface Latest {
   /** Asks about these words soon. Nothing is asked twice in a row, and nothing about no words. */
   readonly type: (words: string) => void;
   readonly stop: () => void;

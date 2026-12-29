@@ -7,7 +7,7 @@ import { Chess } from 'chess.js';
 import { sayMove } from '../format';
 import { START_FEN } from '../store/model';
 
-export interface FoundMove {
+interface FoundMove {
   readonly uci: string;
   readonly san: string;
 }

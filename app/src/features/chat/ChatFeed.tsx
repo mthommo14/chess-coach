@@ -28,7 +28,7 @@ export interface ChatFeedHandle {
   scrollToEnd: (animated: boolean) => void;
 }
 
-export interface ChatFeedProps {
+interface ChatFeedProps {
   readonly items: readonly TranscriptItem[];
   /** Items that existed when the app opened; only newer ones play an entrance. */
   readonly initialIds: ReadonlySet<string>;

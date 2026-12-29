@@ -1,7 +1,7 @@
 // One slot shows either Send or the running-turn action (T3's composerSendPresentation.ts).
 // T3 can queue or steer a running turn; the Chess Coach API answers a second message with
 // 409, so while a turn runs the slot is always Stop.
-export interface ComposerSendPresentation {
+interface ComposerSendPresentation {
   readonly action: 'send' | 'stop';
   readonly label: string;
   readonly icon: 'arrowUp' | 'stop';

@@ -96,7 +96,7 @@ function dayOf(iso: string): Day {
 /** Monday is 0. The first day that is counted was a Thursday. */
 const weekday = ({ number }: Day) => (number + 3) % 7;
 
-export interface Dated<Game> {
+interface Dated<Game> {
   readonly game: Game;
   /** The day, as short as it can be said there. */
   readonly end: string;

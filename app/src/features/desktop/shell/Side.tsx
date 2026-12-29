@@ -29,7 +29,7 @@ export interface SideThread {
   readonly flip: boolean;
 }
 
-export interface SidePlace<View extends string> {
+interface SidePlace<View extends string> {
   readonly view: View;
   readonly label: string;
   readonly icon: IconName;
@@ -37,7 +37,7 @@ export interface SidePlace<View extends string> {
   readonly fact?: string | null;
 }
 
-export interface SideProps<View extends string> {
+interface SideProps<View extends string> {
   /** Makes it a thing of the table. */
   readonly ref?: Ref<HTMLElement>;
   /** It is out of sight. */

@@ -1,6 +1,6 @@
 // Types that mirror docs/api.md exactly. Keep field names in snake_case, as on the wire.
 
-export type IsoTimestamp = string;
+type IsoTimestamp = string;
 
 export type ErrorCode =
   | 'unauthorized'
@@ -36,13 +36,13 @@ export interface PlayedMove extends Move {
   readonly loss: number;
 }
 
-export type PuzzleSource = 'mine' | 'lichess';
-export type PuzzleKind = 'tactic' | 'safe_move';
-export type PuzzleFlavour = 'missed_chance' | 'refute_mine' | 'safe_move' | 'library';
+type PuzzleSource = 'mine' | 'lichess';
+type PuzzleKind = 'tactic' | 'safe_move';
+type PuzzleFlavour = 'missed_chance' | 'refute_mine' | 'safe_move' | 'library';
 export type Color = 'white' | 'black';
-export type GamePhase = 'opening' | 'middlegame' | 'endgame';
+type GamePhase = 'opening' | 'middlegame' | 'endgame';
 
-export interface ClusterRef {
+interface ClusterRef {
   readonly id: number;
   readonly title: string;
 }
@@ -136,13 +136,13 @@ export interface PuzzleSet extends PuzzleSetSummary {
   readonly puzzles: readonly Puzzle[];
 }
 
-export interface ClusterFeature {
+interface ClusterFeature {
   readonly feature: string;
   readonly share: number;
   readonly lift: number;
 }
 
-export interface Cluster {
+interface Cluster {
   readonly id: number;
   readonly title: string;
   readonly summary: string;
@@ -326,7 +326,7 @@ export interface ApiChoices {
 // ---------- lessons on the board ----------
 
 export type WalkHow = 'together' | 'you_play' | 'watch';
-export type WalkStatus = 'going' | 'paused' | 'part_done' | 'done';
+type WalkStatus = 'going' | 'paused' | 'part_done' | 'done';
 
 /** Where the player is in a lesson on the board, as every step says it. */
 export interface WalkPlace {
@@ -340,7 +340,7 @@ export interface WalkPlace {
   readonly status: WalkStatus;
 }
 
-export interface WalkPart {
+interface WalkPart {
   readonly id: string;
   readonly name: string;
   /** Null until it is worked out, while the player is in the part before it. */
@@ -426,7 +426,7 @@ export interface PlayStart {
 
 export type LevelName = 'new' | 'beginner' | 'club' | 'strong' | 'master';
 
-export interface PlayerLevel {
+interface PlayerLevel {
   readonly name: LevelName;
   readonly source: 'said' | 'rating' | 'unknown';
   readonly rating: number;
@@ -486,7 +486,7 @@ export interface WatchAnswer {
   readonly again_s: number | null;
 }
 
-export type BoardMode = 'free' | BoardEventKind | 'puzzle' | 'lesson';
+type BoardMode = 'free' | BoardEventKind | 'puzzle' | 'lesson';
 /** Who played a move: `engine` is Stockfish as the opponent, and `lesson` a move of the lesson's own line. */
 export type MoveBy = 'me' | 'coach' | 'puzzle' | 'engine' | 'lesson';
 
@@ -498,7 +498,7 @@ export interface WrongMove extends Move {
   readonly fen: string;
 }
 
-export type BoardPuzzleStatus = 'solving' | 'solved' | 'good' | 'failed' | 'skipped' | 'summary';
+type BoardPuzzleStatus = 'solving' | 'solved' | 'good' | 'failed' | 'skipped' | 'summary';
 
 export interface BoardPuzzle {
   /** Null while the puzzle is on the board of the library, before there is a set with it. */
@@ -516,7 +516,7 @@ export interface BoardPuzzle {
 }
 
 /** The opening lesson on the board: `learn` steps through a line, and `drill` plays it from memory. */
-export interface BoardLesson {
+interface BoardLesson {
   readonly lesson_id: string;
   readonly line_id: string;
   readonly part: 'learn' | 'drill';
@@ -735,7 +735,7 @@ export interface GamesPage {
   readonly fetched_at: IsoTimestamp | null;
 }
 
-export interface GameReport {
+interface GameReport {
   readonly accuracy_opening: number | null;
   readonly accuracy_middlegame: number | null;
   readonly accuracy_endgame: number | null;
@@ -880,7 +880,7 @@ export interface KeepGame {
   readonly result: GameResult | null;
 }
 
-export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
+type JobStatus = 'queued' | 'running' | 'done' | 'failed';
 
 export interface Job {
   readonly id: string;
@@ -1021,13 +1021,13 @@ export interface ProgressMistake extends TrainingPattern {
   readonly board: Picture | null;
 }
 
-export interface TrendGroup {
+interface TrendGroup {
   readonly games: number;
   readonly affected: number;
 }
 
 /** Games after one another, with how accurate they were. */
-export interface ProgressBlock {
+interface ProgressBlock {
   readonly from: IsoTimestamp;
   readonly to: IsoTimestamp;
   readonly games: number;
@@ -1039,7 +1039,7 @@ export interface ProgressBlock {
   readonly affected: number;
 }
 
-export interface ThemeRate {
+interface ThemeRate {
   readonly theme: string;
   readonly title: string;
   readonly tried: number;
@@ -1153,7 +1153,7 @@ export interface BeginnerStep extends StepBase {
 }
 
 /** A step that is Stockfish's own Skill Level, 0 to 20. */
-export interface SkillStep extends StepBase {
+interface SkillStep extends StepBase {
   readonly skill: number;
 }
 
@@ -1224,7 +1224,7 @@ export interface LessonProgressRequest {
 
 // ---------- games between AIs ----------
 
-export interface AiSide {
+interface AiSide {
   readonly id: string;
   readonly name: string;
   readonly accuracy: number | null;

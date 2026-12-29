@@ -7,7 +7,7 @@ import { wentBack } from '../shell/history';
 import { workspace } from '../store/workspace';
 
 /** The page itself, a part of it, or something in that part: "tactics/fork" is deeper than "tactics". */
-export const depthOf = (at: string | null): number => (at === null ? 0 : at.split('/').length);
+const depthOf = (at: string | null): number => (at === null ? 0 : at.split('/').length);
 
 /** Where a place was left: how far down, and which of its buttons was pressed, with its words. */
 interface Left {

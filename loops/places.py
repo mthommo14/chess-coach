@@ -31,6 +31,8 @@ def git(*args: str, at: Path = BASE, fails: bool = False) -> str | None:
 MAIN = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent  # the checkout everything is in
 HOME = Path(os.environ.get("CHESSBRAIN_LOOPS_HOME") or MAIN / ".scratch_loops")
 ROUNDS, STATE, PAUSE = HOME / "rounds", HOME / "state", HOME / "PAUSE"
+HUNG = 3 * 3600  # seconds after which nobody waits for a lock any more, though its program is still there
+ONE_MESSAGE = 20_000_000  # bytes in one message of Claude Code: a picture that it read is more than the usual 1 MB
 LINKS = ("app/node_modules", "engine/node_modules", "engine/.venv")  # one copy of the packages for all checkouts
 
 
@@ -42,9 +44,49 @@ def write(path: Path, text: str) -> None:
     half.replace(path)
 
 
+def _began(pid: int) -> float | None:
+    """When the program with this number was started, 0 when nobody says, and None when there is no such program."""
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return None
+        except PermissionError:
+            pass
+        return 0.0
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+    kernel.GetProcessTimes.argtypes = (wintypes.HANDLE, *[ctypes.POINTER(ctypes.c_uint64)] * 4)
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    process = kernel.OpenProcess(0x1000, False, pid)  # to ask about it, and nothing else
+    if not process:
+        return 0.0 if ctypes.get_last_error() == 5 else None  # 5: it is there and may not be asked
+    try:
+        code, times = wintypes.DWORD(), [ctypes.c_uint64() for _ in range(4)]
+        if kernel.GetExitCodeProcess(process, ctypes.byref(code)) and code.value != 259:  # 259: it still runs
+            return None
+        kernel.GetProcessTimes(process, *map(ctypes.byref, times))
+        return times[0].value / 1e7 - 11_644_473_600  # from Windows' clock, which begins in 1601
+    finally:
+        kernel.CloseHandle(process)
+
+
+def left_behind(lock: Path) -> bool:
+    """Whether the program whose number stands in this lock is gone. A later one can have got the same number."""
+    pid = lock.read_text(encoding="utf-8").split(" ")[0]
+    if not pid.isdigit():  # it is being written
+        return False
+    began = _began(int(pid))
+    return began is None or began > lock.stat().st_mtime + 2
+
+
 @contextlib.contextmanager
 def locked(what: str, patience: float = 900) -> Iterator[None]:
-    """One at a time. A lock whose program is gone is taken over."""
+    """One at a time. A lock is taken over when its program is gone, or has hung for hours."""
     lock, until = STATE / f"{what}.lock", time.time() + patience
     lock.parent.mkdir(parents=True, exist_ok=True)
     while True:
@@ -54,7 +96,7 @@ def locked(what: str, patience: float = 900) -> Iterator[None]:
             break
         except FileExistsError:
             with contextlib.suppress(OSError):
-                if time.time() - lock.stat().st_mtime > patience:
+                if left_behind(lock) or time.time() - lock.stat().st_mtime > HUNG:
                     lock.unlink()
                     continue
             if time.time() > until:
@@ -63,7 +105,9 @@ def locked(what: str, patience: float = 900) -> Iterator[None]:
     try:
         yield
     finally:
-        lock.unlink(missing_ok=True)
+        with contextlib.suppress(FileNotFoundError):
+            if lock.read_text(encoding="utf-8") == str(os.getpid()):  # and not that of somebody who took it over
+                lock.unlink()
 
 
 # ---------- checkouts ----------

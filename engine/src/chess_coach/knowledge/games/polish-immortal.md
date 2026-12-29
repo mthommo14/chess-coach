@@ -13,7 +13,7 @@ Moves: 1.d4 f5 2.c4 Nf6 3.Nc3 e6 4.Nf3 d5 5.e3 c6 6.Bd3 Bd6 7.O-O O-O 8.Ne2 Nbd7
 
 Najdorf gave both knights and both bishops in this game, and gave mate with a pawn.
 The white king was pulled out to g4, move after move.
-Sources do not agree on the year, 1928, 1930 or 1935, or on how White's name was spelled.
+Sources do not agree on the year, or on how White's name was spelled.
 What to learn: every sacrifice here came with a check or a threat, so White never had time to use what he had won.
 
 ## Boards

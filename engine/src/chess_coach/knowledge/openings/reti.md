@@ -12,7 +12,7 @@ Moves: 1.Nf3 d5 2.c4
 White develops the knight first and attacks d5 with the c-pawn, without putting a pawn in the centre.
 Black can take, protect the pawn, or push it on to d4.
 Many games turn into other openings, so move order is the main skill here.
-It is sound and flexible, and named after Richard Reti, who showed that the centre can be held by pieces.
+It is sound and flexible, and named after Richard Reti, who taught that the centre can be ruled from the wings.
 
 ## Boards
 

@@ -22,8 +22,9 @@ Beware as White of letting the bishop on b3 be trapped by Black's pawns.
   White does not win the pawn yet, but keeps a small, lasting pull and plays for c3 and d4.
   It suits patient players; beware of Black's pawns trapping the bishop on b3.
 - What do I do as Black against the Ruy Lopez?
-  Ask the bishop with 3...a6, then develop with ...Nf6 and ...Be7 and castle.
-  After that ...b5 gains space on the queenside.
+  Ask the bishop with 3...a6, then develop with ...Nf6 and ...Be7.
+  When White guards e4 with 6.Re1, play 6...b5 first and castle next.
+  If you castle at once, White takes on c6 and wins the pawn on e5.
   If you like endings, 3...Nf6, the Berlin, is a solid choice.
 - What is the point of the pawn move to a6 in the Ruy Lopez?
   It asks the bishop at once what it wants to do.

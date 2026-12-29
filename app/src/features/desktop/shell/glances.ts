@@ -6,7 +6,7 @@ import { countWord, lowerFirst, onDay, plural, upperFirst } from '../format';
 import { START_FEN } from '../store/model';
 import type { Goes } from './places';
 
-export interface Glance {
+interface Glance {
   readonly fen: string;
   readonly flip: boolean;
   /** Null while it is not known. */

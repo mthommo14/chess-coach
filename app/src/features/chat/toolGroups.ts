@@ -6,7 +6,7 @@ import type { AssistantPart } from './chatReducer';
 
 export type ToolPart = Extract<AssistantPart, { kind: 'tool' }>;
 
-export type ReplyBlock =
+type ReplyBlock =
   | { readonly kind: 'tools'; readonly id: string; readonly parts: readonly ToolPart[] }
   | Exclude<AssistantPart, { kind: 'tool' }>;
 

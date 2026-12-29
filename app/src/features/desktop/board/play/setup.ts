@@ -1,5 +1,5 @@
-// A position that is put together by hand: the pieces on the board, who is to move, and which castling is still
-// possible. Pure. What it says is wrong is what the rules of the game do not allow.
+// A position that is put together by hand: the pieces on the board, who is to move, which castling is still possible, and
+// the pawn that can be taken en passant. Pure. What it says is wrong is what the rules of the game do not allow.
 import { Chess } from 'chess.js';
 
 import type { Color } from '@/api/types';
@@ -15,6 +15,8 @@ export interface Setup {
   readonly turn: Color;
   /** Castling that the player has ruled out. */
   readonly lost: readonly Right[];
+  /** The square behind a pawn that has just gone two squares, as a FEN names it. */
+  readonly passed: string | null;
 }
 
 const FILES = 'abcdefgh';
@@ -35,18 +37,18 @@ export const RIGHTS: readonly { readonly right: Right; readonly label: string }[
   { right: 'q', label: 'Black, queenside' },
 ];
 
-export const EMPTY: Setup = { pieces: {}, turn: 'white', lost: [] };
+export const EMPTY: Setup = { pieces: {}, turn: 'white', lost: [], passed: null };
 
 /** Read by hand, because the rules of chess.js refuse a board that is still without its kings. */
 export function setupFrom(fen: string): Setup {
-  const [placement = '', turn, rights = '-'] = fen.split(' ');
+  const [placement = '', turn, rights = '-', passed = '-'] = fen.split(' ');
   const pieces = Object.fromEntries(
     placement.split('/').flatMap((row, down) => {
       const squares = [...row].flatMap((one) => (Number(one) ? Array<string>(Number(one)).fill('') : [one]));
       return squares.flatMap((one, file) => (one ? [[`${FILES[file]}${8 - down}`, `${one === one.toUpperCase() ? 'w' : 'b'}${one.toUpperCase()}` as PieceCode]] : []));
     }),
   );
-  const setup: Setup = { pieces, turn: turn === 'b' ? 'black' : 'white', lost: [] };
+  const setup: Setup = { pieces, turn: turn === 'b' ? 'black' : 'white', lost: [], passed: /^[a-h][36]$/.test(passed) ? passed : null };
   return { ...setup, lost: possible(setup).filter((right) => !rights.includes(right)) };
 }
 
@@ -86,6 +88,14 @@ export const toggle = (setup: Setup, right: Right): Setup => ({
   lost: setup.lost.includes(right) ? setup.lost.filter((one) => one !== right) : [...setup.lost, right],
 });
 
+/** The square behind the pawn that has just gone two squares, while the pieces stand as they do after such a move. */
+function behind({ pieces, turn, passed }: Setup): string | null {
+  if (!passed) return null;
+  const [file, rank] = passed;
+  const [left, at, now, pawn] = turn === 'white' ? ['7', '6', '5', 'bP'] : ['2', '3', '4', 'wP'];
+  return rank === at && pieces[`${file}${now}`] === pawn && !pieces[passed] && !pieces[`${file}${left}`] ? passed : null;
+}
+
 export function fenOf(setup: Setup): string {
   const rows = [8, 7, 6, 5, 4, 3, 2, 1].map((rank) =>
     [...FILES]
@@ -97,7 +107,10 @@ export function fenOf(setup: Setup): string {
       .replace(/1+/g, (empty) => String(empty.length)),
   );
   const rights = RIGHTS.flatMap(({ right }) => (allows(setup, right) ? [right] : [])).join('') || '-';
-  return `${rows.join('/')} ${setup.turn === 'white' ? 'w' : 'b'} ${rights} - 0 1`;
+  const written = (square: string) => `${rows.join('/')} ${setup.turn === 'white' ? 'w' : 'b'} ${rights} ${square} 0 1`;
+  const square = behind(setup);
+  // As in every other FEN of the app, chess.js names it only when a pawn can take there.
+  return written(square ? new Chess(written(square), { skipValidation: true }).fen().split(' ')[3]! : '-');
 }
 
 /** The pieces at home. */

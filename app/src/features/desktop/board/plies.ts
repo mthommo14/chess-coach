@@ -7,7 +7,7 @@ import { isGame, owesMove } from '../store/play';
 import { brilliantAt, goodMoveAt } from '../store/subjects';
 import { chaptersOf } from './slots';
 
-export interface Ply {
+interface Ply {
   /** How many moves are on the board after it. */
   readonly at: number;
   readonly san: string;

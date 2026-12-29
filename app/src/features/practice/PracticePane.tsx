@@ -41,7 +41,7 @@ const MAX_BOARD = 560;
 const BAR_HEIGHT = 44;
 const GAP = space(2);
 
-export interface PracticePaneProps {
+interface PracticePaneProps {
   readonly width: number;
   readonly height: number;
   /** Timers that play moves out wait while the pane is not on screen. */

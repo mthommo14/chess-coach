@@ -11,7 +11,7 @@ import {
 import { useTheme } from '@/theme/ThemeProvider';
 import { FONT_FAMILY, TYPE, WEIGHT, type TextRole } from '@/theme/typography';
 
-export interface AppTextProps extends TextProps {
+interface AppTextProps extends TextProps {
   readonly textRole?: TextRole;
   readonly weight?: keyof typeof WEIGHT;
   readonly color?: string;

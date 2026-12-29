@@ -6,7 +6,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 const SUPPORTS_GLASS = Platform.OS === 'ios' && isGlassEffectAPIAvailable();
 
-export interface GlassSurfaceProps {
+interface GlassSurfaceProps {
   readonly children?: ReactNode;
   readonly style?: StyleProp<ViewStyle>;
   /** Background when liquid glass is not available. */

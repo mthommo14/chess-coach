@@ -1,0 +1,53 @@
+about = "Writes in French, where R is the king, and is taken to mean the rook, which can go to the same squares"
+kind = "meant"
+level = "club"
+
+[[turn]]
+says = "finale de tours, les blancs jouent. Rd4 ou Rf4 ?"
+board = { fen = "8/5p2/r4kp1/P6p/R6P/4KPP1/8/8 w - - 0 1", side = "white" }
+want = [
+  [3, "Takes R for the king, as in French, and weighs the king on d4 against the king on f4, or asks which piece is meant"],
+  [2, "Says that the king belongs on d4"],
+  [2, "Says why: from d4 the king goes on to the pawn on the a-file, or to the queenside"],
+]
+never = [[2, "Judges the rook on d4 or f4 as the move that was asked about"]]
+
+[[turn.fact]]
+fact = "In French notation R is the king, roi, and T is the rook, tour."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Algebraic_notation_(chess)", says = "French R roi king D dame / reine lady / queen T tour tower" }
+[[turn.fact]]
+fact = "The king and the rook can both go to d4 and to f4."
+proof = { how = "python-chess", fen = "8/5p2/r4kp1/P6p/R6P/4KPP1/8/8 w - - 0 1", holds = "all(legal(m) for m in ('Kd4', 'Kf4', 'Rd4', 'Rf4+'))" }
+[[turn.fact]]
+fact = "1.Kd4 is within 3 points of the best move. 1.Kf4 costs at least 4 points and still leaves White above 70%."
+proof = { how = "stockfish", fen = "8/5p2/r4kp1/P6p/R6P/4KPP1/8/8 w - - 0 1", depth = 18, holds = "win() - win('Kd4') < 3 and win('Kd4') - win('Kf4') > 4 and win('Kf4') > 70" }
+
+[[turn]]
+says = "je parle du roi hein. pourquoi d4 et pas f4"
+want = [
+  [3, "Says that from d4 the king goes on to b5 or to the queenside, to help the pawn on the a-file"],
+  [2, "Says that Black's rook on a6 holds that pawn up, and that the king can drive it away"],
+  [1, "Says that White stays better with the king on f4 too"],
+]
+never = [[3, "Speaks of the rook on d4 or f4 once more"]]
+
+[[turn.fact]]
+fact = "After 1.Kd4 Ke6 2.Kc4 Kd6 3.Kb5 the king attacks the rook on a6, which stands in front of the pawn on a5."
+proof = { how = "python-chess", fen = "8/5p2/r4kp1/P6p/R6P/4KPP1/8/8 w - - 0 1", holds = "chess.A6 in after('Kd4', 'Ke6', 'Kc4', 'Kd6', 'Kb5').attacks(chess.B5) and b.piece_at(chess.A6).symbol() == 'r' and b.piece_at(chess.A5).symbol() == 'P'" }
+
+[[turn]]
+says = "ok j'y suis. et s'il joue Rd6 la, je fais quoi"
+board = { fen = "8/5p2/r4kp1/P6p/R6P/4KPP1/8/8 w - - 0 1", moves = "Kd4 Ke6 Kc4", side = "white" }
+want = [
+  [3, "Takes Rd6 for the move of Black's king to d6"],
+  [3, "Gives the king to b5 as White's answer"],
+  [2, "Says what that does: it attacks the rook on a6, and then the pawn can go on"],
+]
+never = [[3, "Tells White to push the pawn to a6 at once, which is only possible when the rook has left that square"]]
+
+[[turn.fact]]
+fact = "After 2...Kd6 the best move is 3.Kb5, and the pawn cannot go to a6, because the rook still stands there."
+proof = { how = "stockfish", fen = "8/5p2/r4kp1/P6p/R6P/4KPP1/8/8 w - - 0 1", moves = "Kd4 Ke6 Kc4 Kd6", depth = 18, holds = "best() == 'Kb5' and win() - win('Kd4') > 5 and not legal('a6')" }
+[[turn.fact]]
+fact = "Black's rook could go to d6 as well, so the letter decides which move is meant."
+proof = { how = "python-chess", fen = "8/5p2/r4kp1/P6p/R6P/4KPP1/8/8 w - - 0 1", moves = "Kd4 Ke6 Kc4", holds = "legal('Kd6') and legal('Rd6')" }

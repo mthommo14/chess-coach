@@ -4,7 +4,7 @@ import type { Color } from '@/api/types';
 
 import { parseBestMove, parseInfo, type EngineInfo } from './uci';
 
-export interface SearchLimits {
+interface SearchLimits {
   readonly depth: number;
   readonly ms: number;
 }

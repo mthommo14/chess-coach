@@ -26,7 +26,7 @@ const MOVE_MS = 220;
 const TAP_SLOP = 8;
 const PROMOTION_PIECES = ['q', 'n', 'r', 'b'] as const;
 
-export interface BoardProps {
+interface BoardProps {
   readonly fen: string;
   readonly orientation: Color;
   readonly size: number;

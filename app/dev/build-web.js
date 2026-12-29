@@ -8,6 +8,8 @@ const { spawnSync } = require('node:child_process');
 const { readdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { basename, dirname, join, resolve } = require('node:path');
 
+const terser = require('terser');
+
 const { faultsOfPackages, filesIn, namesInScript, withoutMap } = require('./check-script');
 const { faultsOfNames, faultsOfOrder, faultsOfPage, sheetsInOrder, sheetsThere } = require('./check-styles');
 const { withFirstScreen } = require('./first-screen');
@@ -29,16 +31,25 @@ function withScriptFirst(page) {
 
 const inFolder = (folder, ending) => readdirSync(folder, { recursive: true }).filter((name) => name.endsWith(ending)).map((name) => join(folder, name));
 
+/**
+ * A script with the short names of its variables given once for all of it. Expo gives them file by file, so two files that
+ * do the same are written in different letters. In the same letters they pack better: about 5% less is on its way.
+ */
+async function inSameLetters(script) {
+  const { code } = await terser.minify(script, { compress: false, mangle: true, format: { ascii_only: true } });
+  return code;
+}
+
 /** The script of an export, and the files that are in it. The source map that says so goes: it is not for the site. */
-function takeScript(folder) {
-  const parts = inFolder(join(folder, '_expo', 'static', 'js'), '.js').map((path) => {
+async function takeScript(folder) {
+  const parts = await Promise.all(inFolder(join(folder, '_expo', 'static', 'js'), '.js').map(async (path) => {
     const map = `${path}.map`;
-    const code = withoutMap(readFileSync(path, 'utf8'));
+    const code = await inSameLetters(withoutMap(readFileSync(path, 'utf8')));
     const files = filesIn(JSON.parse(readFileSync(map, 'utf8')));
     writeFileSync(path, code);
     rmSync(map);
     return { code, files };
-  });
+  }));
   return { code: parts.map(({ code }) => code).join('\n'), files: parts.flatMap(({ files }) => files) };
 }
 
@@ -62,7 +73,7 @@ async function build(folder) {
   const exported = read('index.html');
   // Where there is a page, scripts/start.sh and the others take it for a build that went well.
   rmSync(page);
-  const [script, sheets, order] = [takeScript(folder), takeSheets(folder), sheetsInOrder()];
+  const [script, sheets, order] = [await takeScript(folder), takeSheets(folder), sheetsInOrder()];
   stopAt([...faultsOfPackages(script.files), ...faultsOfOrder(order, sheetsThere()), ...faultsOfNames(sheets, namesInScript(script.code))]);
   const finished = withScriptFirst(await withFirstScreen(exported, read));
   stopAt(faultsOfPage(finished, sheets, order));

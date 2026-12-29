@@ -13,7 +13,7 @@ Moves: 1.e4 e5 2.Nf3 d5
 Black offers a centre pawn on move two, to open lines quickly.
 White takes with 3.exd5 and simply stays a pawn ahead with careful moves.
 It is not sound, but it surprises people, because White has to find a few exact replies.
-Fine for fast games below about 1500.
+Fine for fast games, as long as nobody has prepared for it.
 
 ## Boards
 

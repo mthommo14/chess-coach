@@ -60,6 +60,8 @@ Every thing registers itself with `ref={thing('talk')}` and is brought to its pl
 Nothing else gives a thing on the table a place: another part asks for a change of the plan.
 While a hand pulls, the same plan is worked out for each frame without React, which hears of it when the hand lets go.
 The board is only stretched until then, and is drawn for its new size at the end (`data-pulls` in `stage.css`).
+While the window itself is pulled, each step reads its size and nothing else, because every other question makes the browser lay the page out once more in between (`shell/viewport.ts`).
+What the glass and the keyboard keep is asked two frames after the last step, and at once where they keep something already, where the window is turned and where the page scrolls.
 
 ## The boards that hang at the edge
 
@@ -680,6 +682,7 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
   That takes 5 seconds at most, whatever does not answer.
   After that, and at once where the server cannot be reached, what was known before stands, and the button keeps its words until the new answer is here.
   It keeps them as well when what is next is only read again, for example because another game has been read.
+  Puzzles that come back begin in a thread of their own, because in this one the coach can have said how they go (`puzzlesAgain` in `coach/doing.ts`).
 - What is pressed many times in a row stays under the mouse.
   In a game with a mistake of the player's, "Try it again" stands in the bar on every move and is pale where there is nothing to try again.
   It once came only with the mistake: the bar grew, "To the end" came to lie under the mouse, and the next step was the end of the game.

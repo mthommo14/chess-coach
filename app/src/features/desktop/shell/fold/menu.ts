@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 
-export type MenuWhat = 'places' | 'keys';
+type MenuWhat = 'places' | 'keys';
 
 export interface MenuNow {
   readonly what: MenuWhat;

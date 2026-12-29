@@ -8,7 +8,7 @@ related: openings/kings-indian, openings/nimzo-indian, openings/queens-indian, o
 ---
 
 Moves: 1.d4 Nf6
-All the openings with "Indian" in their name begin with the knight to f6 against 1.d4.
+The defences with "Indian" in their name begin with the knight to f6 against 1.d4.
 Black stops e4 with a piece and does not show yet where the pawns will go.
 Then the bishops give the names: on g7 it is the King's Indian or the Grunfeld, on b4 the Nimzo-Indian, on b7 or a6 the Queen's Indian.
 The name goes back to Moheschunder Bannerjee, an Indian player who liked to put his bishops on the long diagonals in his games against John Cochrane in the 1850s.

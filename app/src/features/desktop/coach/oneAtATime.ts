@@ -1,7 +1,7 @@
 // Windows of one browser that ask in the same thread wait for each other, so that every question gets its answer and all
 // of them are one conversation. The browser itself lets go when a window is closed in the middle.
 
-export interface MyTurn {
+interface MyTurn {
   /** Another window was asking, so the conversation has gone on. */
   readonly waited: boolean;
   /** Lets the next window ask. */

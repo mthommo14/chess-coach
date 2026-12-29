@@ -72,7 +72,7 @@ const MOVE_TIGHT = 76;
 const FOUND = 18;
 const FINDS = 60;
 
-export type Measure = (text: string) => number;
+type Measure = (text: string) => number;
 
 /** How wide a part is with this left out. */
 type Part = (given: Given) => number;

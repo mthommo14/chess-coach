@@ -12,7 +12,7 @@ import { useIsDown } from '../engine/engine';
 import { HOW_MENU } from '../library/teach';
 import { AskName } from '../shell/first/AskName';
 import { Paste } from '../shell/Paste';
-import { useViewport } from '../shell/viewport';
+import { useNarrower } from '../shell/viewport';
 import { shownFen } from '../store/line';
 import { START_FEN } from '../store/model';
 import { besideStanding, standing } from '../store/standing';
@@ -48,7 +48,7 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   const board = boardOf(thread);
   const known = useKnown(board);
   const { status } = thread.chat.turn;
-  const { width } = useViewport();
+  const narrow = useNarrower(PILL_WIDTH);
   const byItself = lossOffers(known.lost, thread.chat.items, phone) ?? offersOf(board, known, thread);
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
   const choices = library === null && talk ? choicesNow(thread) : null;
@@ -97,7 +97,7 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
     { id: 'game', label: 'A new game', icon: 'swords', run: () => newGame() },
     { id: 'setup', label: 'Set up a position', icon: 'board', run: setUp },
     { id: 'paste', label: 'Paste a game or a position', icon: 'clipboard-paste', run: () => setPasting(true) },
-    ...(width < PILL_WIDTH
+    ...(narrow
       ? [
           { id: 'draw', label: 'Draw on the board', icon: 'pencil', run: () => setPen(true) } as const,
           { id: 'turn', label: 'Turn the board', icon: 'arrow-down-up', run: flip } as const,

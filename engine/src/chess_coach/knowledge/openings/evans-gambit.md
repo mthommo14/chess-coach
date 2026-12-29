@@ -10,7 +10,7 @@ related: openings/italian, openings/gambits, games/evergreen-game
 
 Moves: 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.b4
 White offers the b-pawn to win time, and builds a big centre with c3 and d4 while the bishop runs.
-It was a favourite of the nineteenth century, and strong players still use it now and then.
+It was a favourite of the nineteenth century, and it is still played now and then.
 Black can take and give the pawn back at the right moment, or decline with 4...Bb6.
 It is sound enough at every level below the very top, and good for learning how to use a lead in development.
 White needs to act quickly, because the pawn is really gone.

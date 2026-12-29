@@ -15,7 +15,6 @@ import { useNumberKeys } from '../coach/numberKeys';
 import { TextBox } from '../coach/TextBox';
 import { playTyped } from '../coach/typed';
 import { pasteBoard, playOnBoard } from '../drive/actions';
-import { holdOf } from '../geometry';
 import { SmallBoard } from '../Mini';
 import { useOver } from '../over';
 import { usePage } from '../page';
@@ -38,7 +37,7 @@ import { LEVEL_NAME } from './first/levels';
 import { back, named, newVisit, noteOf, PLAYED, questionOf, startsFor, stepsBack, typedAnswer, wayOf, without, type Visit, type Way } from './first/visit';
 import { beginHere } from './history';
 import { Paste } from './Paste';
-import { useViewport } from './viewport';
+import { useHold } from './viewport';
 
 /** The pawn that is in the hand already, with its two dots, to show what the board does. */
 const OFFERED = 'e2';
@@ -148,7 +147,7 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
   // ---------- answers ----------
 
   const starts = step === 'start' ? startsFor(board) : [];
-  const table = holdOf(useViewport()) === 'table';
+  const table = useHold() === 'table';
   const begin = (way: Way) => {
     if (way === 'play') return enter('play', { kind: 'play' });
     if (way === 'account') return tried.drop() ? setLinking(true) : undefined;
