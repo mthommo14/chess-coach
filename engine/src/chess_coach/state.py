@@ -68,7 +68,7 @@ def connect() -> Iterator[_Connection]:
 
     Inside of such a block another one for the same player is a part of it, and opens nothing. So whoever has many
     things to ask puts one around them all: opening takes longer than most questions, and on a hosted copy each opening
-    is four more ways to the database. But:
+    is four more round trips to the database. But:
 
     - Nothing may be awaited in it, because it belongs to the thread. Nothing slow belongs in it either, such as DuckDB
       or a download, because a hosted copy has only a few connections for everybody.

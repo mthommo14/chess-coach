@@ -31,7 +31,7 @@ export function wayFrom(was: Place, now: Place, scales: boolean, middle = false)
   if (scales) return { x: was.x - now.x, y: was.y - now.y, s: now.w > 0 ? was.w / now.w : 1 };
   if (middle) return { x: was.x + was.w / 2 - now.x - now.w / 2, y: was.y - now.y, s: 1 };
   if (now.rises) return { x: was.x - now.x, y: was.y - now.y, s: 1 };
-  // The edge between two sheets changes as much as that, and has no ground.
+  // A thing without `grows`, such as the edge between two sheets, can turn like this as well, but has no ground to be drawn.
   if (now.grows && isTurned(was, now)) return { x: was.x - now.x, y: was.y - now.y, s: 1, ground: { w: was.w / now.w, h: was.h / now.h } };
   const x = nearer(was.x - now.x, was.x + was.w - now.x - now.w);
   if (now.grows && !was.away && was.h !== now.h) return { x, y: was.y - now.y, s: 1, tall: was.h - now.h };

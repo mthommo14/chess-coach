@@ -59,7 +59,7 @@ export function doneOf({ animation, ms, ease, begun }: Going): number {
 /** `scales` is for a board, `middle` for what stands in the middle of its place, and `foot` for a sheet whose foot stays where it is. */
 export function makeMover(node: Node, scales: boolean, middle = false, foot: Foot | null = null): Mover {
   let place: Place | null = null;
-  /** The place that it was given last, which is not where one lies that has left the table. */
+  /** The place that it was given last. Something that has left the table keeps this one, and does not lie there. */
   let given: Place | null = null;
   /** The width that it was last drawn for, if it is a board. */
   let drawnFor = 0;

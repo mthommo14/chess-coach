@@ -110,8 +110,8 @@ def _best_of(note: list[Passage], fits: Mapping[str, int]) -> list[Passage]:
 
 
 def _fitting(words: Sequence[str]) -> dict[str, int]:
-    """The passages of the notes with more than half of these words, and how well each one fits them. Those with
-    fewer, brought forward as well, pushed out as many answers as they gave."""
+    """The passages of the notes with more than half of these words, and how well each one fits them. One with
+    fewer stays where it stands in its note: brought forward, it takes the place of a better answer."""
     has: Counter[str] = Counter()
     fits: Counter[str] = Counter()
     for word in words:

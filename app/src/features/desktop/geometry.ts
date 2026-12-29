@@ -107,7 +107,9 @@ export interface Plan {
   readonly stacked: boolean;
   /** The scoresheet lies under two boards, or would where it was put away. */
   readonly under?: boolean;
-  /** What the width has over because the boards have whole squares, and nothing where the height says how large they are. */
+  /**
+   * Pixels of the width that no board uses, because squares are whole pixels. Not there where the height limits the boards.
+   */
   readonly rest?: number;
   /** Null is not there at all. */
   readonly things: Readonly<Record<Thing, Place | null>>;
