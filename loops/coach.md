@@ -26,26 +26,33 @@ Nothing else may get worse for it: false answers, checks by code, tool calls, ca
 In the place of the paid model stands Claude Haiku 5.5 with low effort, on the login of this computer.
 Claude Opus marks both, twice for each conversation, and a third time where the two readings differ.
 
-- A round reads the 27 conversations of the kinds `rule`, `endgame`, `game`, `puzzle`, `nerves`, `meant` and `talk`, as they are written.
-- What decides are the other 27, in two wordings, and the first 27 in other words: 81 conversations on each side, counted as 54 pairs.
+- A round reads the 31 conversations of the kinds `rule`, `endgame`, `game`, `puzzle`, `nerves`, `meant` and `talk`, as they are written.
+- What decides are all the others in two wordings, and those that a round reads in other words.
+  With what the loop `questions` had added by 29 December 2026 that is 103 conversations on each side, counted as 67 pairs.
 - A request that both versions send alike has one answer for both, so a change only shows where it does something.
 - With a gain under 0.005 it ends there.
-  With more it asks what the change touched once more.
+  With more it asks what the change touched again: once when that is most of them, and up to three times when it is few.
+- A second judgement keeps the answers of the first wherever the coach still sends the same, so only what the mend changed can move.
+- `coach.md` in your work folder says after each judgement how many of the 67 your change touched, and what it gained in each.
 
-What it can see, worked out from the spread of the coach as it was on 26 December 2026 (one answer moves by 0.12 when nothing changes):
+What it can see, worked out with the spread of the coach's answers in the last days of December 2026 (one answer moves by 0.10 when nothing changes):
 
 | Conversations that the change touches | What it gains in each | Called better |
 |---|---|---|
-| 3 | 0.30 | never |
-| 5 | 0.10 | 34 of 100 |
-| 5 | 0.20 | 95 of 100 |
-| 8 | 0.10 | 73 of 100 |
+| 5 | 0.10 | 19 of 100 |
+| 5 | 0.20 | 89 of 100 |
+| 8 | 0.10 | 66 of 100 |
+| 8 | 0.15 | 95 of 100 |
+| 10 | 0.10 | 81 of 100 |
 | 15 | 0.05 | 50 of 100 |
-| 15 | 0.10 | 96 of 100 |
-| 54 | 0.05 | 95 of 100 |
-| any number | nothing | 0 to 4 of 100 |
+| 15 | 0.08 | 83 of 100 |
+| 25 | 0.05 | 62 of 100 |
+| any number | nothing | 0 to 2 of 100 |
 
-So a mend has to help at least five of the 54, and a small gain has to be broad: go after what happens often.
+So a mend has to help about ten of the 67, and a small gain has to be broad: go after what happens often.
+Two rounds of 28 December gained 0.03 and 0.04 in what they had read and 0.009 at most in the rest, because their rules heard the wordings that they were built with and few others.
+Before you judge, make up thirty questions of the kind that you mend, in words of your own and on boards that no conversation has, and count in how many of them the code now does something else.
+When it is less than two in three, the rule is too narrow and a judgement is three hours for nothing.
 It is as blind to harm in a few: a planted fault that ruined two conversations and left the others alone was called "same".
 So look with `try` at what the change does to the conversations that it was not meant for.
 

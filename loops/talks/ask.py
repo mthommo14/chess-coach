@@ -39,6 +39,7 @@ class Stand:
     checkout: Path
     home: Path  # `talks/` the conversations, `replies/` what the model said in each
     questions: Path = places.BASE / "engine" / "evals" / "threads"  # where the conversations are written
+    before: tuple[Path, ...] = ()  # the homes of earlier versions of this one, the newest first
 
     @property
     def talks(self) -> Path:
@@ -99,7 +100,7 @@ def _child(stand: Stand, asks: Sequence[Ask], against: Stand | None, workers: in
     shutil.rmtree(harness, ignore_errors=True)
     standin.without_hurry(source / "harness", source / "coach" / "playbook", harness)
     todo = {"home": str(stand.home), "asks": asks, "workers": workers, "against": str(against.home) if against else "",
-            "questions": str(stand.questions)}  # fmt: skip
+            "questions": str(stand.questions), "before": [str(home) for home in stand.before]}  # fmt: skip
     child.run("ask", todo, stand.home, coach=stand.checkout, CHESS_COACH_HARNESS=str(harness))
 
 
@@ -114,7 +115,7 @@ def _ready(home: Path, questions: str) -> None:
     spent.count(home / "tokens.jsonl")
 
 
-def _one(home: Path, against: Path | None, name: str, n: int) -> tuple[dict, str]:
+def _one(home: Path, against: Path | None, before: Sequence[Path], name: str, n: int) -> tuple[dict, str]:
     """One conversation, in a process that asks several, one after the other."""
     from chess_coach.coach import openrouter
     from evals import run, threads
@@ -123,7 +124,7 @@ def _one(home: Path, against: Path | None, name: str, n: int) -> tuple[dict, str
     if in_other_words(n):
         thread = threads.in_other_words(thread)
     file = f"replies/{name}.{n}.json"
-    replies = standin.Replies(home / file, against / file if against else None)
+    replies = standin.Replies(home / file, against / file if against else None, [had / file for had in before])
     _stand_in.begin(replies)
     standin.same_chance(f"{name}.{n}")
     asked = run.run_case(
@@ -144,13 +145,14 @@ def main() -> None:
     ap.add_argument("todo", type=Path)
     todo = json.loads(ap.parse_args().todo.read_text(encoding="utf-8"))
     home, against = Path(todo["home"]), Path(todo["against"]) if todo["against"] else None
+    before = [Path(had) for had in todo["before"]]
     (home / "talks").mkdir(parents=True, exist_ok=True)
     left, running, broken = deque(todo["asks"]), set[Future](), 0
     spawn = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(todo["workers"], spawn, _ready, (home, todo["questions"]), max_tasks_per_child=12) as pool:
         while left or running:
             while left and len(running) < todo["workers"]:
-                running.add(pool.submit(_one, home, against, *left.popleft()))
+                running.add(pool.submit(_one, home, against, before, *left.popleft()))
             done, running = wait(running, return_when=FIRST_COMPLETED)
             for one in done:
                 row, ended = one.result()
