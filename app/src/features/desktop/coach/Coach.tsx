@@ -65,7 +65,6 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
   const more = <More key={thread.id} thread={thread} phone={phone} onRename={() => setRenaming(thread.id)} />;
   const name = renaming === thread.id ? (
     <Rename
-      key={thread.id}
       name={title}
       label="Name of this thread"
       onDone={(name, byKey) => {

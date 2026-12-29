@@ -1,4 +1,4 @@
-import { doing, draw, type Drawn } from '../../../../dev/fake-page';
+import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 
 import type { BoardState, Puzzle, PuzzleSet } from '@/api/types';
 import { playUci } from '@/features/puzzle/puzzleMachine';
@@ -7,6 +7,7 @@ import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 import fixtures from '../../../../dev/fixtures/puzzles.json';
 
 import { setPen, usePen } from '../board/pen';
+import { move } from '../store/moves';
 import { titleOf } from '../store/names';
 import { actOnPuzzle, setBoard, setLoaded } from '../store/subjects';
 import { useThread, workspace } from '../store/workspace';
@@ -67,6 +68,22 @@ describe('the sheet of a phone', () => {
     jest.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => undefined));
   });
   afterEach(() => jest.useRealTimers());
+
+  test('the field for a name closes with Enter, and the tabs are there again', () => {
+    doing(() => workspace.change((board) => move(board, 'e2e4', 0)));
+    open();
+    const field = () => page.box.querySelector<HTMLInputElement>('[aria-label="Name of this thread"]');
+    const tabs = () => [...page.box.querySelectorAll('.tab')].map((tab) => tab.textContent);
+    for (const name of ['Train game', 'Another name']) {
+      doing(() => [...page.box.querySelectorAll<HTMLElement>('[role^=menuitem]')].find((one) => one.textContent === 'Rename')!.click());
+      expect(tabs()).toEqual([]);
+      field()!.value = name;
+      press('Enter', {}, field()!);
+      expect(field()).toBeNull();
+      expect(tabs()).toEqual(['Coach', 'Moves']);
+      expect(workspace.active().name).toBe(name);
+    }
+  });
 
   test('what was asked about a mistake keeps its answer back while the puzzle on the board is that mistake', () => {
     const puzzle = (fixtures as unknown as Puzzle[]).find(({ id }) => id === 'mine:143211223344:21:missed_chance')!;
