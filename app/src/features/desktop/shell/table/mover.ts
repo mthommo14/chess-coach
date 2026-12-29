@@ -2,6 +2,7 @@
 // and is drawn where it belongs, so going somewhere never lays the page out again. Nothing is read from the page: where the
 // thing is seen follows from its last place and from how far a movement has come.
 import type { Place, Rect } from '../../geometry';
+import type { Foot } from './foot';
 import { AWAY_MS, DRAWER, LAY_MS } from './pace';
 import { drawn, groundOf, HOME, isHome, isSame, left, seenAt, wayFrom, type Way } from './way';
 
@@ -34,7 +35,7 @@ export interface Mover {
   readonly end: () => void;
 }
 
-interface Going {
+export interface Going {
   readonly animation: Animation;
   readonly way: Way;
   readonly ms: number;
@@ -47,15 +48,15 @@ interface Going {
  * at work half of the way can be over by then. Until it says so the time counts since the movement was begun: what is begun
  * now is seen as much later as that was.
  */
-function doneOf({ animation, ms, ease, begun }: Going): number {
+export function doneOf({ animation, ms, ease, begun }: Going): number {
   if (animation.startTime !== null) return animation.effect?.getComputedTiming().progress ?? 1;
   const same = new Animation(new KeyframeEffect(null, null, { duration: ms, easing: ease }));
   same.currentTime = performance.now() - begun;
   return same.effect!.getComputedTiming().progress ?? 1;
 }
 
-/** `scales` is for a board, and `middle` for what stands in the middle of its place. */
-export function makeMover(node: Node, scales: boolean, middle = false): Mover {
+/** `scales` is for a board, `middle` for what stands in the middle of its place, and `foot` for a sheet whose foot stays where it is. */
+export function makeMover(node: Node, scales: boolean, middle = false, foot: Foot | null = null): Mover {
   let place: Place | null = null;
   /** The width that it was last drawn for, if it is a board. */
   let drawnFor = 0;
@@ -97,7 +98,9 @@ export function makeMover(node: Node, scales: boolean, middle = false): Mover {
   return {
     lay(to, how, size) {
       if (place && isSame(place, to) && place.away === to.away && (size === null || !scales || drawnFor === size)) {
-        if (how === 'now') stop();
+        if (how !== 'now') return;
+        stop();
+        foot?.stop();
         return;
       }
       const was = seen();
@@ -109,12 +112,15 @@ export function makeMover(node: Node, scales: boolean, middle = false): Mover {
       if (!scales && place?.h !== to.h) node.style.height = `${to.h}px`;
       place = to;
       if (size !== null) drawnFor = size;
+      const way = was && how === 'travel' ? wayFrom(was, to, scales, middle) : null;
+      const ms = to.away ? AWAY_MS : LAY_MS;
+      foot?.lay(to, way && way.y, ms, DRAWER);
       // The style sheet hides it, but not before it is over the edge.
       node.toggleAttribute('data-away', to.away === true);
       settle(to);
       if (hand) return;
       if (before) go(to, before.way, before.ms, before.ease, passed);
-      else if (was && how === 'travel') go(to, wayFrom(was, to, scales, middle), to.away ? AWAY_MS : LAY_MS, DRAWER);
+      else if (way) go(to, way, ms, DRAWER);
     },
     seen,
     hold(x, y) {
@@ -134,6 +140,9 @@ export function makeMover(node: Node, scales: boolean, middle = false): Mover {
       stop();
       go(place, wayFrom(from, place, scales, middle), ms, ease);
     },
-    end: stop,
+    end() {
+      stop();
+      foot?.end();
+    },
   };
 }

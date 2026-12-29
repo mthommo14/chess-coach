@@ -16,6 +16,33 @@
   padding-bottom: calc(72px + var(--safe-foot));
 }
 
+/* While the sheet goes up or down its foot stays at that of the window (shell/table/foot.ts), and the words go under it. */
+.app[data-hold='phone'] > .sheet > .foot[data-stands] {
+  position: relative;
+  z-index: 2;
+  background: var(--sheet);
+}
+.app[data-hold='phone'] > .sheet > .foot[data-stands]::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 6px;
+  background: linear-gradient(transparent, var(--sheet));
+  pointer-events: none;
+}
+/* Where a keyboard goes it is still far up, and no words come out from under it. */
+.app[data-hold='phone'] > .sheet > .foot[data-stands]::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 100vh;
+  background: var(--sheet);
+}
+
 /* ---------- its head ---------- */
 
 .pull-head {
