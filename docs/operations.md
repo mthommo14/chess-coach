@@ -12,7 +12,7 @@ The [README](../README.md#put-a-private-copy-online) says how the copy is set up
 4. Run `chess-coach publish` when the README or the notes of the release say so, such as after a change to which part of the puzzle library goes online.
 5. Stop the worker and start it again, so that it runs the same version.
 6. Open the site, sign in, open a game and ask the coach one question.
-   The first line of `/notices.txt` names the commit that is live.
+   The line "The source code of this copy" at the top of `/notices.txt` names the commit that is live.
 
 ## Go back
 
@@ -44,7 +44,7 @@ Nothing in this repository does this by itself yet.
 | What | Where to look |
 |---|---|
 | Is the site up? | `/api/health` answers `"ok": true`. It says that the server runs, and nothing of the database |
-| Which version is live? | The first line of `/notices.txt` |
+| Which version is live? | "The source code of this copy", at the top of `/notices.txt` |
 | What went wrong with a request? | `vercel logs <address>`. Vercel keeps them for a short time on the free plan |
 | Does the worker run? | `chess-coach accounts list` ends with when it was last heard of |
 | What did the worker do? | `engine/data-site/worker.log`, and `players/<id>/work.log` beside it |
