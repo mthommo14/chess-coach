@@ -208,6 +208,8 @@ describe('the moves on one line', () => {
 
   test('before there are any it is a sentence, or nothing while they are on their way', () => {
     expect(sentenceFor(newBoard('b', PLAY))).toBe('Go on, move something. The board is always yours.');
+    // Mate, stalemate, and two kings alone.
+    for (const fen of ['R5k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1', '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', '4k3/8/8/8/8/8/8/4K3 w - - 0 1']) expect(sentenceFor(positionBoard('b', fen))).toBe('The game is over.');
     // Stockfish begins, as in a game that goes on from a puzzle.
     const theirs = positionBoard('b', '4k3/8/8/8/8/8/4P3/4K3 b - - 0 1', { side: 'white', opponent: 'near', subject: { ...PLAY, label: AGAINST } });
     expect(sentenceFor(theirs)).toBe('The first move is on its way.');
