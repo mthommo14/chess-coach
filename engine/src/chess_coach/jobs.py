@@ -48,8 +48,9 @@ class UnknownJobError(JobError):
 def start(kind: str, args: dict) -> dict:
     """Queue a job and start its process, or return the same job when it is already waiting or running."""
     here = _of_the_site()
-    if kind in ("refresh", "first") and not config.username():
-        raise JobError("There is no account to fetch games from. Add one, or paste a game.")
+    # On this computer a game can also be one that was pasted. On the site none can be, and nobody takes the job.
+    if (here or kind in ("refresh", "first")) and not config.username():
+        raise JobError(f"There is no account to fetch games from. Add one{' first' if here else ', or paste a game'}.")
     if here:
         return _on_the_site(here, kind, args)
     if kind == "first":

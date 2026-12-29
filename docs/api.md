@@ -2099,7 +2099,7 @@ Returns `{ "jobs": [Job, ...] }`: the ones queued or running.
 Request: `{ "kind": "refresh", "days": 7 }`, `{ "kind": "game", "game": "https://www.chess.com/game/live/143211223344" }` or `{ "kind": "first" }`.
 `game` is an address on Chess.com or Lichess, or an id.
 `first` carries on with a new player's first games when that job failed or was cut short.
-A player without an account gets `400` for `refresh` and `first`.
+A player without an account gets `400` for `refresh` and `first`, and on the hosted copy, where no game can be pasted, for `game` too.
 Returns the `Job` at once.
 Asking for work that is already queued or running returns the same job.
 On the hosted copy the work is queued for the owner's computer.

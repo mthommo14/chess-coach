@@ -171,6 +171,15 @@ def test_the_answer_to_older_games_has_the_job_that_brings_them_in(alex):
     assert alex.patch("/api/player", json={"name": "Alex"}).json()["job"]["id"] == first["id"]
 
 
+def test_without_an_account_there_no_work_is_put_in_the_line(alex):
+    """The computer fetches games by the name there, so it would never take it."""
+    add(alex, level="new")
+    for body in ({"kind": "game", "game": "143211223344"}, {"kind": "refresh"}, {"kind": "first"}):
+        error = told(alex.post("/api/jobs", json=body), 400, "bad_request")
+        assert error["message"] == "There is no account to fetch games from. Add one first."
+    assert jobs_of(theirs(alex)) == []
+
+
 def test_a_day_that_has_not_come_is_no_day_to_bring_games_in_from(alex, sites):
     tomorrow = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
     told(alex.post("/api/players", json=LINK | {"since": tomorrow}), 400, "bad_request")
