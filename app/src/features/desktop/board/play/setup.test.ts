@@ -74,6 +74,7 @@ describe('what is wrong with it', () => {
     ['nine pawns', pawns(9), 'White has more than eight pawns.'],
     ['the wrong side to move', put(KINGS, 'e5', 'wR'), CHECKED],
     ['kings side by side', put(KINGS, 'e2', 'bK'), CHECKED],
+    ['two kings of one side', readSetup('4k3/8/8/8/8/8/8/K6K')!, 'White has more than one king.'],
   ])('%s', (_, setup, says) => expect(problemOf(setup)).toBe(says));
   test('the right side to move', () => expect(problemOf({ ...put(KINGS, 'e5', 'wR'), turn: 'black' })).toBeNull());
   test('eight pawns are fine', () => expect(problemOf(pawns(8))).toBeNull());

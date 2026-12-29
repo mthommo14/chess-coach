@@ -122,8 +122,10 @@ export function problemOf(setup: Setup): string | null {
   if (!all.some(([, code]) => code[1] === 'K')) return 'Each side needs a king.';
   for (const side of ['white', 'black'] as const) {
     const mine = all.filter(([, code]) => code[0] === side[0]);
-    if (!mine.some(([, code]) => code[1] === 'K')) return `${colorName(side)} needs a king.`;
-    if (mine.filter(([, code]) => code[1] === 'P').length > MOST_PAWNS) return `${colorName(side)} has more than eight pawns.`;
+    const count = (kind: string) => mine.filter(([, code]) => code[1] === kind).length;
+    if (count('K') === 0) return `${colorName(side)} needs a king.`;
+    if (count('K') > 1) return `${colorName(side)} has more than one king.`;
+    if (count('P') > MOST_PAWNS) return `${colorName(side)} has more than eight pawns.`;
     if (mine.length > MOST_PIECES) return `${colorName(side)} has more than sixteen pieces.`;
   }
   if (all.some(([square, code]) => code[1] === 'P' && (square[1] === '1' || square[1] === '8'))) return 'A pawn cannot stand on the first or the last row.';
