@@ -5,10 +5,11 @@ import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/cha
 import { localId } from '@/lib/ids';
 
 import { newGame, newGameForTwo, setUp } from '../board/play/open';
-import { choose, drillLine, endAiGame, goOn, goTo, keepPlaying, leaveIt, noWarnings, playOnBoard, playStockfish, retry, showBest, showBoard, showLine, showMiss, showSolution, showTried, showTry, takeBack, visit } from '../drive/actions';
+import { choose, drillLine, endAiGame, goOn, goTo, keepPlaying, leaveIt, noWarnings, openSet, playOnBoard, playStockfish, retry, showBest, showBoard, showLine, showMiss, showSolution, showTried, showTry, takeBack, visit } from '../drive/actions';
 import { keepPasted } from '../drive/keep';
 import { begin } from '../drive/path';
 import { isComing } from '../drive/results';
+import { openWhenMade } from '../drive/sets';
 import { messageOf, tell } from '../drive/walks';
 import { engine } from '../engine/engine';
 import { startJob } from '../jobs';
@@ -46,6 +47,9 @@ const puzzlesOf = (thread: string, request: TrainingSetRequest) =>
     invalidate('sets');
     workspace.update((space) => touch(putBoard(space, thread, setBoard(newId(), id, title)), thread, Date.now()));
   });
+
+/** Puzzles that come back begin in a thread of their own: in this one the coach can have said how they go. */
+const puzzlesAgain = (thread: string, request: TrainingSetRequest) => alone(thread, () => openWhenMade(() => api.makeTrainingSet(request), openSet));
 
 function lineEvent({ line, comment }: BrilliantLine, fen: string, orientation: Color): BoardEvent {
   return {
@@ -124,7 +128,7 @@ function act(one: Act, words: string, at: Element) {
     case 'drill': return drillLine(one.line);
     case 'line': return showLine(one.lesson, one.line);
     case 'lesson': return visit('lessons', one.id);
-    case 'path': return begin(one.what, (request) => void puzzlesOf(thread.id, request));
+    case 'path': return begin(one.what, (request) => void ('again' in request && request.again ? puzzlesAgain : puzzlesOf)(thread.id, request));
   }
 }
 
