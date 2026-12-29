@@ -102,6 +102,7 @@ _ENDED = re.compile(r"(?<!\d)(?<!\d\.\.)[.!?][\"')*]*$")  # "3." and "3..." may 
 CHECK = harness.step("check")
 MOST_WORDS = CHECK.count("most words")
 EMPTY = CHECK.words("empty")
+BROKE_OFF = CHECK.words("broke off")
 SENT_BACK = CHECK.words("sent back", "faults")
 TOO_LONG = CHECK.words("too long", "words", "fewer")
 # What is wrong with an answer, a sentence for each fault. `said` is what the answer says.

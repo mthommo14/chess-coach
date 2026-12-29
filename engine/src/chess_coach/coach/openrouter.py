@@ -73,12 +73,6 @@ MOST_PROOFS = harness.step("check").count("times sent back")
 WHOLE_TURNS = ANSWER.count("whole turns")
 SHORT_TURNS = ANSWER.count("short turns")
 NO_ANSWER = "I have no good answer to that. Ask it another way."
-# What the model is told when its reply was cut off, at MAX_TOKENS or because the line broke. The second time the player
-# gets the answer up to its last whole sentence.
-BROKE_OFF = (
-    "It broke off before its end, because a reply and the thinking before it can only be so long. Think less and make "
-    "it shorter. A tool that you were calling has not run."
-)
 STOPPED = {"error": "The player pressed Stop.", "summary": "Stopped"}  # what a tool returned that nobody waited for
 # The player asks for more than the short answer: it may then be longer.
 MORE = re.compile(
@@ -226,7 +220,7 @@ class OpenRouterClient:
                     break
                 said, last = reply["content"] or "", proofs == MOST_PROOFS
                 if cut_off and not last:
-                    text, problem = "", proof.note([(said, BROKE_OFF)], 0, proof.MOST_WORDS)
+                    text, problem = "", proof.note([(said, proof.BROKE_OFF)], 0, proof.MOST_WORDS)
                 else:
                     text, problem = self._proof(proof.whole(said) if cut_off else said, last=last)
                 if problem:
