@@ -1,9 +1,12 @@
 from datetime import UTC, datetime, timedelta
 
+import duckdb
 import pytest
+import zstandard
 
-from chess_coach import comeback, config, level, queries, state, training
+from chess_coach import comeback, config, level, library, queries, state, training
 from chess_coach.coach import tools
+from tests import world
 
 MISSED = "mine:1:7:missed_chance"
 
@@ -45,6 +48,44 @@ def test_a_set_says_where_its_puzzles_are_from(mine, others, rated, words):
 def test_nothing_that_fits_is_said_and_not_faked(ready):
     with pytest.raises(training.TrainingError):
         training.build(themes=["zugzwang"], source="library")
+
+
+@pytest.fixture
+def sixty(ready):
+    """A library of 60 puzzles with the same opening, whose answers all count as brilliant."""
+    one = world.LIBRARY_ROWS[1]
+    csv = "\n".join([world.LIBRARY_HEADER, *(",".join((f"p{n:04}", *one[1:])) for n in range(60))])
+    library.csv_path().write_bytes(zstandard.ZstdCompressor().compress(csv.encode()))
+    library.import_csv(force=True)
+    with duckdb.connect(str(library.brilliant_db())) as con:
+        con.execute("CREATE TABLE brilliant (puzzle_id VARCHAR, rating INTEGER, kind VARCHAR, score INTEGER)")
+        con.executemany("INSERT INTO brilliant VALUES (?, 900, 'quiet', 5)", [(f"p{n:04}",) for n in range(60)])
+
+
+@pytest.mark.parametrize("many", [0, 1, 45, 3000])
+def test_what_was_tried_is_left_out_and_the_rest_comes_in_the_same_order(sixty, monkeypatch, many):
+    def found(tried: set[str]) -> list[list[str]]:
+        monkeypatch.setattr(state, "attempted_ids", lambda: tried)
+        some, total = queries.search_library(["mateIn1"], limit=100, salt="salt")
+        assert total == len(some)
+        tagged = queries.library_by_tags(["Kings_Pawn_Game"], "white", 400, 3000, 0, 100, "salt")
+        without = [i.removeprefix("lichess:") for i in tried]
+        shown = library.some_brilliant("any", 400, 3400, 100, without, "salt")
+        return [[p["id"] for p in some], [p["id"] for p in tagged], [f"lichess:{i}" for i in shown]]
+
+    tried = {f"lichess:p{n:04}" for n in range(many)} | {"mine:1:7:missed_chance"}
+    everything = found(set())
+    assert [len(one) for one in everything] == [60] * 3
+    assert found(tried) == [[i for i in one if i not in tried] for one in everything]
+
+
+@pytest.mark.parametrize("many", [0, 1, 3000])
+def test_own_puzzles_that_are_solved_are_left_out(ready, monkeypatch, many):
+    everything = [found["puzzle"]["id"] for found in queries.search_my_puzzles()]
+    solved = {*everything[:many], *(f"lichess:p{n:04}" for n in range(many))}
+    monkeypatch.setattr(state, "solved_ids", lambda: solved)
+    assert len(everything) == 3
+    assert [found["puzzle"]["id"] for found in queries.search_my_puzzles()] == everything[many:]
 
 
 def _set(*ids: str) -> str:

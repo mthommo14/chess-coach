@@ -251,7 +251,7 @@ def some_brilliant(kind: str, low: int, high: int, count: int, without: list[str
         rows = con.execute(
             "SELECT puzzle_id FROM (SELECT *, hash(puzzle_id || $salt) AS h FROM brilliant "
             "WHERE rating BETWEEN $low AND $high AND $kind IN ('any', kind) "
-            "AND NOT list_contains($without, puzzle_id)) "
+            "AND puzzle_id NOT IN (SELECT unnest($without::VARCHAR[]))) "
             "ORDER BY row_number() OVER (PARTITION BY kind ORDER BY h), h LIMIT $count",
             {"salt": salt, "low": low, "high": high, "kind": kind, "without": without, "count": count},
         ).fetchall()
