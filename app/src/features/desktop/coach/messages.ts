@@ -2,8 +2,10 @@
 // and what it is doing while it writes. Pure.
 import { Chess } from 'chess.js';
 
-import type { BoardEvent, Color, LessonSummary, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, Color, LessonSummary, Puzzle, PuzzleSetSummary } from '@/api/types';
 import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/features/chat/chatReducer';
+import { playUci } from '@/features/puzzle/puzzleMachine';
+import { samePlace } from '@/features/puzzle/session';
 
 import { READING } from '../shell/first/told';
 import { START_FEN } from '../store/model';
@@ -200,6 +202,29 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
   const since = said.findIndex((entry) => entry.kind === 'item' && isAfter(entry.item, stands));
   const now = since === -1 ? said.length : since;
   return [...said.slice(0, now), { kind: 'told', row: stands }, ...said.slice(now)];
+}
+
+const HIDDEN = 'The answer is hidden until you solve this puzzle.';
+
+/**
+ * While a puzzle is still to be solved, an answer from before about the same position waits: it says what was better. So it is
+ * where the player asks about a mistake in their game, and then takes the puzzles from it.
+ */
+export function untilSolved(items: readonly TranscriptItem[], { id, fen, played }: Puzzle): readonly TranscriptItem[] {
+  const after = played && playUci(fen, played.uci)?.fen;
+  let same = false;
+  let asked = false;
+  return items.map((item) => {
+    if (item.kind === 'user') {
+      asked = true;
+      const { board } = item;
+      if (board) same = board.puzzle?.puzzle_id !== id && [fen, after].some((one) => one && samePlace(one, board.fen));
+      return item;
+    }
+    const waits = item.kind === 'assistant' && asked && same;
+    if (item.kind === 'assistant') asked = false;
+    return waits ? { kind: 'notice', id: item.id, text: HIDDEN, createdAt: item.createdAt } : item;
+  });
 }
 
 /** Whether the set was made or opened in this answer. */

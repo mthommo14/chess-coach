@@ -1,10 +1,10 @@
-import type { BoardEvent } from '@/api/types';
+import type { BoardEvent, Puzzle } from '@/api/types';
 import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/features/chat/chatReducer';
 
 import shared from '../../../../../docs/shared.json';
 
 import { READING } from '../shell/first/told';
-import { answerOf, DOES, endOf, entriesOf, saysOfSet, soFar, whereOf, wholeWords, type Told } from './messages';
+import { answerOf, DOES, endOf, entriesOf, saysOfSet, soFar, untilSolved, whereOf, wholeWords, type Told } from './messages';
 import { readMoves } from './moves';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -144,6 +144,21 @@ test('what was said of the puzzles of another set stands before a set, and never
   // Back in the old set each word of its own is at its puzzle again.
   const talk = [said('user', 'why', 'old', 1), said('assistant', 'because', null), said('assistant', 'the first of the new set', 'new')];
   expect(order('old', [0, 1, 2], ...talk)).toEqual(['the first of the new set', 'why', 'p0', 'p1', 'why', 'because', 'p2']);
+});
+
+test('an answer about the position of a puzzle waits until that is solved, and one about the puzzle itself does not', () => {
+  // The player has castled, and Black took on e4 where it was better to take back on c6.
+  const fen = 'r1bqkb1r/1ppp1ppp/p1B2n2/4p3/4P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 0 5';
+  const after = 'r1bqkb1r/1ppp1ppp/p1B5/4p3/4n3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 0 6';
+  const puzzle = { id: 'p', fen, played: { uci: 'f6e4', san: 'Nxe4', loss: 0.3 } } as unknown as Puzzle;
+  const asks = (id: string, board: object | null) => ({ kind: 'user', id, text: id, createdAt: '', board }) as unknown as UserItem;
+  const reply = (id: string): AssistantItem => ({ ...item([text('Taking on c6 was better.')]), id });
+  const seen = (...items: readonly TranscriptItem[]) => untilSolved(items, puzzle).map(({ kind, id }) => (kind === 'notice' ? 'hidden' : id));
+  const why = [asks('why', { fen: after, puzzle: null }), reply('because')];
+  expect(seen(...why, asks('and then', null), reply('more'), reply('a remark'))).toEqual(['why', 'hidden', 'and then', 'hidden', 'a remark']);
+  expect(seen(asks('what now', { fen, puzzle: null }), reply('because'), asks('the start', { fen: START, puzzle: null }), reply('a pawn'))).toEqual(['what now', 'hidden', 'the start', 'a pawn']);
+  expect(seen(asks('a clue', { fen, puzzle: { puzzle_id: 'p' } }), reply('look at c6'))).toEqual(['a clue', 'look at c6']);
+  expect(untilSolved(why, puzzle)[1]).toMatchObject({ kind: 'notice', text: 'The answer is hidden until you solve this puzzle.' });
 });
 
 test('what is said of a board that was pasted stands under what was said before it came', () => {
