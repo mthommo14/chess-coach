@@ -8,11 +8,14 @@ import type { Path, Puzzle, PuzzleSet, TrainingOptions } from '@/api/types';
 import { ATTEMPTS_KEY } from '@/features/puzzle/attemptQueue';
 import { writeJson } from '@/lib/storage';
 
+import { Coach } from '../coach/Coach';
 import { Composer } from '../coach/Composer';
+import { newThread } from '../drive/actions';
 import { Drivers } from '../drive/Drivers';
+import { tellWords } from '../drive/walks';
 import { invalidate, provide } from '../resource';
 import { move } from '../store/moves';
-import { actOnPuzzle, setBoard, setLoaded } from '../store/subjects';
+import { actOnPuzzle, sessionOf, setBoard, setLoaded } from '../store/subjects';
 import { newId, workspace } from '../store/workspace';
 import { usePageKeys, type KeyActs } from './pageKeys';
 import { Pill } from './Pill';
@@ -54,19 +57,22 @@ async function answer(what: string, with_: unknown, status = 200) {
   await settled();
 }
 
-function Table() {
+/** With `sheet` the whole talk is there, and otherwise only what stands at its foot. */
+function Table({ sheet = false }: { readonly sheet?: boolean }) {
   usePageKeys({} as KeyActs);
   return (
     <>
       <Drivers beside={null} />
       <Pill phone={false} room={1200} boarded away={false} heard raised={false} onAsk={null} />
-      <Composer talk phone={false} />
+      {sheet ? <Coach title="Forks" lies={{ hold: 'table', side: 'r', away: false, up: false, onUp: () => undefined, typing: false, scored: true, moves: false, onMoves: () => undefined }} /> : <Composer talk phone={false} />}
     </>
   );
 }
 
 let page: Drawn;
 beforeAll(() => {
+  // The listeners of jsdom take only jsdom's own.
+  globalThis.AbortController = window.AbortController;
   globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
   HTMLCanvasElement.prototype.getContext = () => null;
   window.visualViewport = Object.assign(new EventTarget(), { scale: 1, height: 900, offsetTop: 0 }) as unknown as VisualViewport;
@@ -276,4 +282,30 @@ test('a set that was made in the thread can be started before the server has sai
   expect(light()).toEqual(['Start them']);
   press('Enter');
   expect(workspace.onShow().id).toBe('made');
+});
+
+test('a puzzle that comes back the next day is begun where nobody has said how it goes', async () => {
+  // The answer was shown last evening, the coach said a word about it, and the page is still open there.
+  const [evening, back] = ['evening', 'back'].map((id) => ({ id, title: 'Forks', count: 1, attempted: 0, puzzles: [FORK] }) as unknown as PuzzleSet);
+  const shown = { result: 'failed', firstTry: false, mistakes: 0, hints: 0, revealed: true, at: Date.now() - 86_400_000 } as const;
+  provide('set:evening', evening);
+  provide('path', pathWith(0));
+  provide('sets:training', { ...TRAINING, again: { due: 1, first: { puzzle_id: FORK.id }, after_days: 1 } });
+  newThread();
+  workspace.change((board) => setLoaded(setBoard(board.id, 'evening'), evening!, { version: 1, results: { [FORK.id]: shown } }, 0));
+  tellWords(workspace.active().id, `${FORK.explanation} Look at it once more before you go on.`);
+  page = draw(<Table sheet />);
+  await settled();
+  const words = () => page.box.querySelector('.talk')!.textContent;
+  expect(words()).toContain(FORK.explanation);
+
+  expect(light()).toEqual(['Next: one that comes back today']);
+  press('Enter');
+  await settled();
+  expect(open('training-sets').map(({ body }) => body)).toEqual([{ count: 1, again: true }]);
+  await answer('training-sets', { id: 'back', title: 'Puzzles that come back' });
+  await answer('puzzle-sets/back', back);
+  await pass(2000);
+  expect(sessionOf(workspace.onShow())).toMatchObject({ set: { id: 'back' }, puzzle: { phase: 'solving', puzzle: { id: FORK.id } } });
+  expect(words()).not.toContain(FORK.explanation);
 });
