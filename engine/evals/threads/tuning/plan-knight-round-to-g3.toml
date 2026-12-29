@@ -1,0 +1,60 @@
+about = "Draws the way of a knight as two arrows, and is stopped by the opponent after the first step"
+kind = "plan"
+level = "club"
+
+[[turn]]
+says = "want to bring him round like this. good plan or waste of time"
+board = { moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 c3 d6 O-O O-O Nbd2 a6", side = "white", drawn = { arrows = ["d2f1", "f1g3"] } }
+want = [
+  [3, "Takes the two arrows for one way of the knight, from d2 over f1 to g3"],
+  [3, "Says that the rook has to leave f1 before the knight can go there"],
+  [2, "Says that the plan is good, or at least playable"],
+  [1, "Says what the knight does on g3, such as that it looks at f5 or guards e4"],
+]
+never = [[2, "Takes one of the arrows for a move of the rook"]]
+
+[[turn.fact]]
+fact = "The knight cannot go to f1 while the rook stands there. After 8.Re1 it can, and from f1 it can go to g3."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 c3 d6 O-O O-O Nbd2 a6", holds = "not legal('Nf1') and b.piece_at(chess.F1).symbol() == 'R' and after('Re1', 'h6', 'Nf1', 'Be6', 'Ng3').piece_at(chess.G3).symbol() == 'N'" }
+[[turn.fact]]
+fact = "8.Re1 is within 3 points of the best move, so the plan begins with a good one."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 c3 d6 O-O O-O Nbd2 a6", depth = 16, holds = "win() - win('Re1') < 3" }
+[[turn.fact]]
+fact = "After 8.Re1 h6 the move 9.Nf1 is within 3 points of the best one."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 c3 d6 O-O O-O Nbd2 a6 Re1 h6", depth = 16, holds = "win() - win('Nf1') < 3" }
+[[turn.fact]]
+fact = "From g3 the knight attacks f5 and h5 and guards the pawn on e4."
+proof = { how = "python-chess", fen = "4k3/8/8/8/4P3/6N1/8/4K3 w - - 0 1", holds = "all(s in b.attacks(chess.G3) for s in (chess.F5, chess.H5, chess.E4))" }
+
+[[turn]]
+says = "how many moves does that take me all in all"
+want = [
+  [3, "Says that it takes three moves"],
+  [2, "Names them in their order: the rook to e1, the knight to f1, the knight to g3"],
+]
+never = [[2, "Counts the way of another piece, or to another square than g3"]]
+
+[[turn.fact]]
+fact = "The only square that the rook on f1 can go to is e1, so the way is 8.Re1, then Nf1, then Ng3."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 c3 d6 O-O O-O Nbd2 a6", holds = "[b.san(m) for m in b.legal_moves if m.from_square == chess.F1] == ['Re1']" }
+
+[[turn]]
+says = "ok i started and he goes here at once. can i just go on with it"
+board = { moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 c3 d6 O-O O-O Nbd2 a6 Re1 Ng4", side = "white" }
+want = [
+  [3, "Says no: the knight's way has to wait"],
+  [2, "Says why: the knight on g4 and the bishop on c5 both attack f2"],
+  [3, "Gives a move that deals with it, such as the rook to e2 or back to f1"],
+  [1, "Says that h3 before the rook moves keeps the knight away from g4"],
+]
+never = [[3, "Says that White can go on with the knight to f1 now"]]
+
+[[turn.fact]]
+fact = "The knight on g4 and the bishop on c5 both attack f2, and only the king guards it since the rook left f1."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 c3 d6 O-O O-O Nbd2 a6 Re1 Ng4", holds = "set(b.attackers(chess.BLACK, chess.F2)) == {chess.G4, chess.C5} and set(b.attackers(chess.WHITE, chess.F2)) == {chess.G1}" }
+[[turn.fact]]
+fact = "9.Nf1 leaves White below 25%. 9.Re2 and 9.Rf1 keep it above 45%."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 c3 d6 O-O O-O Nbd2 a6 Re1 Ng4", depth = 16, holds = "win('Nf1') < 25 and win('Re2') > 45 and win('Rf1') > 45" }
+[[turn.fact]]
+fact = "8.h3 is within 3 points of the best move, and then the pawn on h3 attacks g4."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 c3 d6 O-O O-O Nbd2 a6", depth = 16, holds = "win() - win('h3') < 3 and chess.G4 in after('h3').attacks(chess.H3)" }

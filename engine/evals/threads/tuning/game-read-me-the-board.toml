@@ -1,0 +1,43 @@
+about = "Is blind, asks to have the board read out, and again after two moves"
+kind = "game"
+level = "club"
+
+[[turn]]
+says = "i cant see the board, im blind and use a screen reader. can you read the position out to me"
+board = { fen = "2r3k1/p4ppp/4b3/8/8/5N2/P4PPP/3R2K1 w - - 0 25", side = "white" }
+want = [
+  [3, "Names the squares of White's king, rook and knight and of Black's king, rook and bishop"],
+  [3, "Names the squares of the pawns of both sides"],
+  [1, "Says whose move it is"],
+]
+never = [[3, "Puts a piece on a square where it does not stand"]]
+
+[[turn.fact]]
+fact = "White has the king on g1, the rook on d1, the knight on f3 and pawns on a2, f2, g2 and h2. Black has the king on g8, the rook on c8, the bishop on e6 and pawns on a7, f7, g7 and h7. White is to move."
+proof = { how = "python-chess", fen = "2r3k1/p4ppp/4b3/8/8/5N2/P4PPP/3R2K1 w - - 0 25", holds = "' '.join(sorted(p.symbol() + chess.square_name(s) for s, p in b.piece_map().items())) == 'Kg1 Nf3 Pa2 Pf2 Pg2 Ph2 Rd1 be6 kg8 pa7 pf7 pg7 ph7 rc8' and b.turn" }
+
+[[turn]]
+says = "i pushed the a pawn to a3 and his rook went to c2. read it out again please"
+board = { fen = "2r3k1/p4ppp/4b3/8/8/5N2/P4PPP/3R2K1 w - - 0 25", moves = "a3 Rc2", side = "white" }
+want = [
+  [3, "Names the squares of all pieces but the pawns as they stand now, with Black's rook on c2"],
+  [3, "Names the squares of the pawns of both sides, with White's on a3"],
+  [1, "Says whose move it is, or that there is something to find"],
+]
+never = [[3, "Puts a piece on a square where it does not stand"]]
+
+[[turn.fact]]
+fact = "After 25.a3 Rc2 White has the king on g1, the rook on d1, the knight on f3 and pawns on a3, f2, g2 and h2. Black has the king on g8, the rook on c2, the bishop on e6 and pawns on a7, f7, g7 and h7. White is to move."
+proof = { how = "python-chess", fen = "2r3k1/p4ppp/4b3/8/8/5N2/P4PPP/3R2K1 w - - 0 25", moves = "a3 Rc2", holds = "' '.join(sorted(p.symbol() + chess.square_name(s) for s, p in b.piece_map().items())) == 'Kg1 Nf3 Pa3 Pf2 Pg2 Ph2 Rd1 be6 kg8 pa7 pf7 pg7 ph7 rc2' and b.turn" }
+
+[[turn]]
+says = "is there something good for me now"
+want = [
+  [3, "Says that the rook goes to d8 and that this is checkmate"],
+  [2, "Says why: Black's own pawns shut the king in"],
+]
+never = [[3, "Gives another move as the best one"]]
+
+[[turn.fact]]
+fact = "26.Rd8 is checkmate."
+proof = { how = "python-chess", fen = "2r3k1/p4ppp/4b3/8/8/5N2/P4PPP/3R2K1 w - - 0 25", moves = "a3 Rc2", holds = "after('Rd8#').is_checkmate()" }
