@@ -142,9 +142,15 @@ def _of_another_kind(con, refresh) -> bool:
 
 
 def older_games(player_id: str, since: str, con=None) -> dict:
-    """The games from an earlier day on, YYYY-MM-DD, which the player has as their `since` by now."""
+    """The games from an earlier day on, YYYY-MM-DD, which the player has as their `since` by now. It takes the place of
+    one that still waits for another day, or somebody who changes the day again and again would hold up everybody."""
+    args = {"since": since}
     with _changing(con) as con:
-        return _add(con, player_id, "refresh", {"since": since}, REFRESH)
+        con.execute(
+            "DELETE FROM work WHERE player_id = ? AND kind = 'refresh' AND status = 'queued' "
+            "AND args_json NOT IN (?, ?)", (player_id, _json({}), _json(args)),
+        )  # fmt: skip
+        return _add(con, player_id, "refresh", args, REFRESH)
 
 
 def game(player_id: str, game_id: str, con=None) -> dict:

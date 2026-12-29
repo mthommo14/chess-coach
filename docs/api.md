@@ -1219,6 +1219,7 @@ Send only what changes:
   On the hosted copy it has the same `429` as adding a player.
 - `{ "since": "2025-12-27" }` alone, an earlier day than before, brings in older games with a `refresh` job.
   That one is `job` in this answer, whatever else is `queued` or `running` for them.
+  On the hosted copy it takes the place of one that is still `queued` for another day, which then gets `404`.
   The same day or a later one gets `400`, and so do a day before `2007-01-01` and any day for a player whose `since` is `null`: all their games are here.
 - On the hosted copy a player from the settings can only change their `level`; anything else gets `503` with `unavailable` for them.
 - The usual player can be changed like any other.
