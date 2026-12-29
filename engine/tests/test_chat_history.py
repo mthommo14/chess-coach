@@ -229,6 +229,20 @@ def test_the_coach_is_done_well_before_vercel_ends_the_request():
     assert most > chat.HOSTED_SECONDS + 2 * chat.TAKE_OVER_SECONDS  # a question may wait for the one before it, twice
 
 
+def test_an_answer_whose_last_words_cannot_be_told_ends_all_the_same(client, monkeypatch):
+    """It went on for good: the app got its pings, and the conversation was never free again."""
+
+    def broken(self) -> str:
+        raise KeyError("uci")
+
+    monkeypatch.setattr(chat.lines.Reader, "end", broken)
+    FakeClient.script = [*text_block_events("You ask well. Let me ", "look.")[:3], result()]
+    manager = chat.ChatManager()
+    sid, events = asyncio.run(told(manager, "What do I get wrong?"))
+    assert [name for name, _ in events][-2:] == ["error", "done"] and not manager.is_running(sid)
+    assert [t["status"] for t in state.chat_turns(sid)] == ["failed"]
+
+
 def test_a_conversation_goes_on_when_claude_code_has_deleted_its_own_record(client):
     """It does so after 30 days, and never had it on another computer. The coach is then told what was said."""
     FakeClient.script = SAID

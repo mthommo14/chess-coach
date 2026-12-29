@@ -64,6 +64,7 @@ PING_SECONDS = 10.0  # the contract requires a ping at least every 15 seconds
 MAX_TURNS = 30
 TAKE_OVER_SECONDS = 15.0  # how long a new turn waits for one whose app went away to stop
 UNREAD_SECONDS = 600.0  # how long an answer may go on after its request is gone
+UNAVAILABLE = {"code": "unavailable", "message": "The coach is not available right now."}
 SHORT = ANSWER.words("be short")
 LOOKED_UP = ANSWER.words("looked up already", "tool", "asked", "returned")
 EARLIER = 10  # turns: the lines told in these may be gone on with
@@ -550,6 +551,14 @@ class ChatManager:
                 turn.keep(name, data)
                 await queue.put(sse(name, data))
 
+        async def end(failed: dict | None = None) -> None:
+            try:
+                events = tr.finish(failed)
+            except Exception:
+                log.exception("the last words of an answer could not be told")
+                events = [] if turn.stopped.is_set() else [("error", failed or UNAVAILABLE)]
+            await emit(events)
+
         try:
             async with asyncio.timeout(HOSTED_SECONDS if hosted() else None):
                 if await self._by_itself(turn, message, parsed, emit):
@@ -561,16 +570,20 @@ class ChatManager:
             pass
         except openrouter.OverBudgetError as err:
             back = state.iso(err.until)
-            await emit(tr.finish({"code": "unavailable", "message": str(err), "retry_at": back}))
+            await end({"code": "unavailable", "message": str(err), "retry_at": back})
         except Exception as err:
             log.exception("chat turn failed", exc_info=err)
             self.status = "unavailable"
             if not turn.stopped.is_set():
-                await emit(tr.finish({"code": "unavailable", "message": "The coach is not available right now."}))
+                await end(UNAVAILABLE)
         finally:
-            await emit(tr.finish())
-            await self._keep(turn)
-            await queue.put(None)
+            try:
+                await end()
+            finally:  # whatever went wrong, the answer is kept and the stream ends, which frees the conversation
+                try:
+                    await self._keep(turn)
+                finally:
+                    await queue.put(None)
 
     async def _answer(
         self, turn: Turn, message: str, parsed: board.BoardState | None, claudes: str | None,
