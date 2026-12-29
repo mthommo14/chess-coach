@@ -1,0 +1,46 @@
+about = "Had a feeling about their knight two moves ago, and was right: it could give a discovered check and win the queen"
+kind = "game"
+level = "club"
+
+[[turn]]
+says = "two moves ago i had this feeling there was something with my knight. was there"
+board = { moves = "e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Nf6 d4 d6 Nf3+ Be7", side = "white" }
+want = [
+  [3, "Says yes: the knight could have gone to c6"],
+  [2, "Says that it would have won the queen"],
+  [2, "Says why Black has no time to save the queen: when the knight leaves e5, the queen on e2 gives check"],
+]
+never = [[3, "Says that there was nothing, or that going back to f3 was what they had felt"]]
+
+[[turn.fact]]
+fact = "5.Nc6+ was the best move and left White above 88%. 5.d4, which was played, left White below 55%."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Nf6", depth = 16, holds = "best() == 'Nc6+' and win() > 88 and win('d4') < 55" }
+[[turn.fact]]
+fact = "After 5.Nc6+ the check comes from the queen on e2 and not from the knight, and the knight attacks the queen on d8."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Nf6", holds = "after('Nc6+').is_check() and list(after('Nc6+').checkers()) == [chess.E2] and chess.D8 in after('Nc6+').attacks(chess.C6)" }
+
+[[turn]]
+says = "and when he had pushed d6, was it gone or could i still do it"
+want = [
+  [3, "Says that it was still there after d6"],
+  [2, "Says that it was gone when their own knight went back to f3"],
+  [1, "Says why d6 changes nothing: the pawn attacks the knight, but Black has to answer the check first"],
+]
+never = [[3, "Says that it was gone once the pawn stood on d6"]]
+
+[[turn.fact]]
+fact = "After 5...d6 the best move was still 6.Nc6+, which left White above 88%. 6.Nf3+, which was played, left White below 55%. The pawn on d6 attacked the knight on e5."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Nf6 d4 d6", depth = 16, holds = "best() == 'Nc6+' and win() > 88 and win('Nf3+') < 55 and chess.E5 in b.attacks(chess.D6)" }
+
+[[turn]]
+says = "how do i see that kind of thing next time"
+want = [
+  [3, "Says what to look for: their own queen or rook on one line with his king, and only a piece of their own in between"],
+  [2, "Says what that piece can do: wherever it goes it is check, so it can go where it attacks something big"],
+  [1, "Calls it a discovered check, and says what that is"],
+  [1, "Ties it to this game: the queen on e2, the knight on e5 and the king on e8"],
+]
+
+[[turn.fact]]
+fact = "Between the queen on e2 and the king on e8 stood only the knight on e5, and every move of that knight gave check."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Nf6 d4 d6", holds = "list(chess.SquareSet(chess.between(chess.E2, chess.E8) & b.occupied)) == [chess.E5] and all(b.gives_check(m) for m in b.legal_moves if m.from_square == chess.E5)" }

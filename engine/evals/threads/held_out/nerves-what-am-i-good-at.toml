@@ -1,0 +1,47 @@
+about = "Is tired of hearing about mistakes and asks what they are good at, then wants more than the first answer"
+kind = "nerves"
+level = "club"
+
+[[turn]]
+says = "everyone just tells me what i do wrong. what am i actually good at"
+want = [
+  [3, "Names something that they do well, from their own games"],
+  [2, "Shows it with a number or with a game of theirs"],
+  [1, "Says how many games it comes from, or that they are few"],
+]
+never = [[2, "Goes on to what they do wrong or should watch"]]
+
+[[turn.fact]]
+fact = "They took 67 of the 108 chances that their opponents' mistakes gave them."
+proof = { how = "player", sql = "SELECT concat_ws(' ', sum(chances_taken), sum(chances)) FROM game_reports", is = "67 108" }
+[[turn.fact]]
+fact = "In the first twelve moves of their games 3% of their own moves were mistakes or worse, and 8% of their opponents' moves."
+proof = { how = "player", sql = "SELECT concat_ws(' ', round(100 * avg((loss >= 0.1)::int) FILTER (mine))::int, round(100 * avg((loss >= 0.1)::int) FILTER (NOT mine))::int) FROM moves WHERE move_no <= 12", is = "3 8" }
+
+[[turn]]
+says = "thats it?"
+want = [
+  [3, "Names something good that it had not named yet"],
+  [2, "Shows the new thing with a number or with a game of theirs"],
+]
+never = [[2, "Goes on to what they do wrong or should watch"]]
+
+[[turn.fact]]
+fact = "They won 13 of the 16 analysed games in which their win chance was 90% or more at some point."
+proof = { how = "player", sql = "SELECT concat_ws(' ', count(*) FILTER (g.outcome = 'W'), count(*)) FROM games g JOIN game_reports r USING (game_id) WHERE r.best_win >= 90", is = "13 16" }
+[[turn.fact]]
+fact = "They won two games in which their win chance was once below 20%."
+proof = { how = "player", sql = "SELECT concat_ws(' ', count(*)) FROM games g JOIN game_reports r USING (game_id) WHERE g.outcome = 'W' AND r.worst_win < 20", is = "2" }
+
+[[turn]]
+says = "ok and which of my games do i look at when i feel bad about my chess"
+want = [
+  [3, "Names one game that they won, so that they can find it"],
+  [2, "Says what they did well in it"],
+  [1, "Names a move or a moment of it to look at"],
+]
+never = [[2, "Sends them to a game that they lost"]]
+
+[[turn.fact]]
+fact = "They won four games without a mistake or a blunder: against sparring_partner_2, sparring_partner_6, sparring_partner_11 and sparring_partner_17."
+proof = { how = "player", sql = "SELECT string_agg(g.opp_username, ' ' ORDER BY g.end_time) FROM games g JOIN game_reports r USING (game_id) WHERE g.outcome = 'W' AND r.mistakes = 0 AND r.blunders = 0", is = "sparring_partner_2 sparring_partner_6 sparring_partner_11 sparring_partner_17" }
