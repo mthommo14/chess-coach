@@ -115,6 +115,12 @@ def test_the_letters_of_another_language_are_read_when_they_make_one_whole_game(
     assert found["moves"] == read(client, PLAYED)["moves"] and found["event"] == "Kd4 Sf3"
 
 
+def test_the_letters_count_in_the_main_line_of_the_first_game(client):
+    text = f"1. e4 e5 {{not Nd3}} 2. Sf3 (2. Lc4 {{or Qh5}} Sf6) 2... Sc6 1-0\n\n{PLAYED}"
+    found = read(client, text)
+    assert [m["san"] for m in found["moves"]] == ["e4", "e5", "Nf3", "Nc6"] and found["more"] == 1
+
+
 def test_a_pawn_becomes_the_piece_that_another_language_names(client):
     ending = '[FEN "8/P1P1k3/8/8/8/8/8/4K3 w - - 0 1"]\n\n1. a8=D Kd7 2. c8S Kd8'
     assert [m["san"] for m in read(client, ending)["moves"]] == ["a8=Q", "Kd7", "c8=N", "Kd8"]
@@ -132,7 +138,9 @@ def test_symbols_in_a_header_stay_and_a_pawn_becomes_the_piece_that_is_named(cli
     ("1. e4 e5 2. \u041af3 \u041ac6", "Move 2 for White, \u041af3, cannot be read. Use K, Q, R, B and N"),  # in Russian
     ("1. e4 e5 2. \xa4f3 \xa4c6", "Move 2 for White, \xa4f3, cannot be read"),  # as a PDF with a chess font is copied
     ("1. e4 e5 2. N f3 N c6", "Move 2 for White, N f3, cannot be read"),
+    ("Alex against Sam 1. e4 e5 2. N:f3 N:c6", "Move 2 for White, N:f3, cannot be read"),
     ("1. e4 e5 2. knight f3 knight c6", "Move 2 for White, knight f3, cannot be read"),
+    ("1. e4 e5 2. Springer f3", "Move 2 for White, Springer f3, cannot be read"),
     ("1. e4 e5 2. Nf3 Nf9 3. d5", "Move 2 for Black, Nf9, cannot be read"),
     ("1. e4 e5 2. Nf3 Nf9", "Move 2 for Black, Nf9, cannot be read"),
     ("1. e4 d5 2. exd Nf6 3. d4", "Move 2 for White, exd, cannot be read"),
@@ -151,6 +159,9 @@ def test_a_move_that_is_left_out_is_never_passed_over(client, text, says):
     "1.e4 e5 2.Nf3! +0.3 Nc6?! \xb1 1-0 C65 Black resigned in round 2",
     "1 e4 0.1s e5 2.3s 2 Nf3 0:05 Nc6 0.00",
     "1... e4 1... e5 2. Nf3 This is the main line. 2... Nc6 and Black is fine",
+    "Italian Game 1.e4 e5 2.Nf3 Nc6",
+    "Ruy Lopez:1.e4 best by test e5 2.Nf3 the main line. 2...Nc6",
+    "1. e4 and I e5 2. Be careful, a Nf3 and Nc6",
 ])  # fmt: skip
 def test_what_is_said_between_the_moves_is_still_passed_over(client, text):
     assert [m["san"] for m in read(client, text)["moves"]] == ["e4", "e5", "Nf3", "Nc6"]
