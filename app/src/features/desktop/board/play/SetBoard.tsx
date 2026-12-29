@@ -11,7 +11,7 @@ import { SquareGrid } from '../BoardParts';
 import { Edge } from '../Edge';
 import { PieceImage } from '../pieces';
 import { drawnOn, ghostIs, letGo, squareAt, take } from './carrying';
-import { pressed, putOn, setSetting, undone, useSetting } from './setting';
+import { pressed, putOn, setSetting, typed, undone, useSetting } from './setting';
 import { fenOf } from './setup';
 
 const KINDS = ['K', 'Q', 'R', 'B', 'N', 'P'] as const;
@@ -69,8 +69,7 @@ export function SetBoard({ size, orientation }: { readonly size: number; readonl
         if (next) goTo(next);
       } else if (key === 'Enter' || key === ' ') setSetting((now) => pressed(now, square));
       else if (key === 'Delete' || key === 'Backspace') setSetting((now) => putOn(now, square, null));
-      // The same letter again is the same piece of the other colour.
-      else if (kind) setSetting((now) => putOn(now, square, now.setup.pieces[square] === `w${kind}` ? `b${kind}` : `w${kind}`));
+      else if (kind) setSetting((now) => typed(now, square, kind));
       else return;
     }
     event.preventDefault();

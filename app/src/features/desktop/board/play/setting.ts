@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { pieceName } from '../pieces';
-import { EMPTY, put, setupFrom, shift, type Setup } from './setup';
+import { EMPTY, fenOf, put, setupFrom, shift, type Setup } from './setup';
 
 /** What a press on a square does: puts this piece there, or takes away what is there. Null picks it up. */
 export type Tool = PieceCode | 'none' | null;
@@ -41,6 +41,17 @@ export function undone(now: Setting): Setting {
 
 export const putOn = (now: Setting, square: string, code: PieceCode | null): Setting =>
   code || now.setup.pieces[square] ? changed(now, put(now.setup, square, code), code ? `${pieceName(code)} on ${square}` : `${square} is empty`) : now;
+
+/**
+ * A piece by its letter: a white one, and with the same letter again a black one in its place, as if the white one had never
+ * come. So a king that it took from another square is there again.
+ */
+export function typed(now: Setting, square: string, kind: 'K' | 'Q' | 'R' | 'B' | 'N' | 'P'): Setting {
+  const there = now.setup.pieces[square];
+  const before = undone(now);
+  const again = there?.[1] === kind && fenOf(put(before.setup, square, there)) === fenOf(now.setup);
+  return putOn(again ? before : now, square, there === `w${kind}` ? `b${kind}` : `w${kind}`);
+}
 
 export function moved(now: Setting, from: string, to: string | null): Setting {
   const code = now.setup.pieces[from];
