@@ -266,6 +266,30 @@ def test_a_wrong_answer_that_misses_a_mate_hears_of_the_mate_first():
     assert words.ideas(["hangingPiece", "mate", "backRankMate"]) == "a back-rank mate"
 
 
+TAKES_AND_MAKES_A_QUEEN = "rn4k1/1P3ppp/8/8/8/3q4/3r1PPP/4R1K1 w - - 0 2"
+
+
+def test_a_pawn_that_becomes_a_queen_has_not_taken_one():
+    """Taking a rook with it was "takes a queen and a rook for a pawn", with Black's queen still on the board."""
+    r = row(TAKES_AND_MAKES_A_QUEEN, "b7a8q", 9999, -500, "Re8#")
+    said = commentary.runs_into([r, after(r, "h6 h3 Rd1")], 0).comment
+    assert said.startswith("That takes a rook. There was checkmate.")
+    best = row(TAKES_AND_MAKES_A_QUEEN, "b7a8q", 500, 500, "bxa8=Q h6 h3")
+    assert say(best, None, after(best, "h6 h3 Kh7"))["comment"] == "Wins a rook and a new queen."
+
+
+def test_a_pawn_of_theirs_that_gets_through_is_a_new_queen_and_not_one_they_won():
+    """The player had no queen, and heard that a move lets them win a queen."""
+    r = row("8/8/8/8/1p6/1k6/8/7K w - - 0 1", "h1g1", 0, -900, "Kg2 Kc2")
+    line = [r, after(r, "Kc2 Kf1 b3 Ke1 b2 Ke2 b1=Q Ke3")]
+    told = "Lets them win a new queen, starting with 1...Kc2."
+    assert commentary.runs_into(line, 0).comment.startswith(told)
+    assert commentary.comment(line, 0)["comment"].startswith(told)
+    taking = row("8/8/8/8/1p6/8/1kP5/7K w - - 0 1", "h1g1", 0, -900, "Kg2")
+    said = commentary.comment([taking, after(taking, "Kxc2 Kf1 b3 Ke1 b2 Ke2 b1=Q Ke3")], 0)["comment"]
+    assert said.startswith("Lets them win a pawn and a new queen, starting with 1...Kxc2.")
+
+
 def test_the_best_move_says_what_it_would_have_done():
     r = row(HANGS, "c3e4", 300, -300, "Nxd5 Kd7 Kd2")
     assert commentary.best_comment([r, after(r, "dxe4 Kd2 Ke7")], 0) == "Wins a pawn."

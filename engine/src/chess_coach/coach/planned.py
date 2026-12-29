@@ -284,9 +284,9 @@ def _note(b: chess.Board, played: chess.Move, voice: facts.Voice) -> str:
     return f"{said}."[: practice.MAX_NOTE]
 
 
-def _settled(plan: Plan) -> chess.Board:
-    """Where the material may be counted: the plan can end in the middle of a trade."""
-    start = plan.steps[0].before
-    points = exchange.settled(start, [played.uci() for played in line(plan)])
-    first = [b for ply, b in points if ply >= len(plan.steps)]
-    return first[0] if first else plan.end
+def _settled(plan: Plan) -> list[str]:
+    """The moves up to where the material may be counted: the plan can end in the middle of a trade."""
+    moves = [played.uci() for played in line(plan)]
+    points = exchange.settled(plan.steps[0].before, moves)
+    first = [ply for ply, _ in points if ply >= len(plan.steps)]
+    return moves[: first[0]] if first else [step.move.uci() for step in plan.steps]

@@ -509,10 +509,8 @@ def _puzzle_text(puzzle: dict, solving: BoardState | None) -> list[str]:
     if not solving:
         out.append(f"The answer: {answer}. The app says of it: {puzzle.get('explanation')}")
     if puzzle["solution"] and not solving:
-        end = start.copy(stack=False)
-        for m in puzzle["solution"]:
-            end.push_uci(m["uci"])
-        out.append(f"What the answer costs each side: {facts.change(start, end, voice)}")
+        solution = [m["uci"] for m in puzzle["solution"]]
+        out.append(f"What the answer costs each side: {facts.change(start, solution, voice)}")
     if puzzle.get("played"):
         out.append(f"It is from the player's own game, where they played {puzzle['played']['san']}.")
     return out

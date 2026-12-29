@@ -137,8 +137,7 @@ def given_away(start: chess.Board, moves: list[str], color: chess.Color) -> list
         end = max(range(i + 2, min(i + 4, len(boards))), key=lambda n: balance(boards[n], color))
         points = balance(before, color) - balance(boards[end], color)
         if points > 0:
-            made = new_pieces(before, moves[i:end], not color)
-            out.append(Given(i, points, haul(before, boards[end], not color, made)))
+            out.append(Given(i, points, won(before, moves[i:end], not color)))
     return sorted(out, key=lambda g: -g.points)
 
 
@@ -181,6 +180,19 @@ def haul(start: chess.Board, end: chess.Board, color: chess.Color, made: Iterabl
     if not won or len(won) > 2 or len(paid) > 1:
         return "material"
     return " and ".join(won) + (f" for {paid[0]}" if paid else "")
+
+
+def won(start: chess.Board, line: list[str], color: chess.Color) -> str:
+    """What `color` has won by the end of a line, in the words of `haul`: a pawn that became a queen in it is "a new
+    queen". One each is an even trade."""
+    end = start.copy(stack=False)
+    for uci in line:
+        end.push_uci(uci)
+    made = new_pieces(start, line, color)
+    for piece in new_pieces(start, line, not color):
+        if piece in made:
+            made.remove(piece)
+    return haul(start, end, color, made)
 
 
 def material(board: chess.Board) -> dict:

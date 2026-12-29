@@ -345,7 +345,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         "verdict": _verdict(san, label, stood, cp_after, voice, mover),
         "why": because,
         "what_follows": facts.line(start, played, voice),
-        "count": facts.change(start, line_boards[-1], voice),
+        "count": facts.change(start, played, voice),
         "at_the_end": facts.count(line_boards[-1], voice),
         "how_it_ends": _end(line_boards[-1], sign * cp_after, voice),
         "who_is_better": "",
@@ -356,7 +356,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     first = chess.WHITE if voice.player is None else voice.player
     lost = exchange.balance(start, mover) - exchange.balance(line_boards[-1], mover)
     counts = (lost > 0 or _a_piece_for_pawns(start, line_boards[-1])) and not _in_a_trade(line_boards[-1])
-    won = exchange.haul(start, line_boards[-1], not mover) if counts else None
+    won = exchange.won(start, played, not mover) if counts else None
     out["why"] = because = facts.by_the_count(because, won)
     if label in commentary.BAD and len(played) > 1 and (line_boards[-1].is_checkmate() or facts.lets_win(because, won)):
         gave_up = (
@@ -440,7 +440,7 @@ def _better(about: facts.Told, start: chess.Board, line: list[str], cp: int, voi
         "in_short": facts.better(about),
         "why": facts.capital(about.refutes) + "." if about.refutes else about.better_why,
         "what_follows": facts.line(start, line, voice),
-        "count": facts.change(start, boards[-1], voice),
+        "count": facts.change(start, line, voice),
         "how_it_ends": _end(boards[-1], cp, voice),
     } | ({"why_it_is_mate": about.better_mated} if about.better_mated else {})
 
@@ -492,7 +492,7 @@ def _refutes(start: chess.Board, after: chess.Board, best: chess.Move, reply: li
         return None
     then = words.numbered(b.fen(), line[2:3])
     if gained[0] > 0 and gained[-1] > 0:
-        won = exchange.haul(start, points[0][1], start.turn)
+        won = exchange.won(start, line[: points[0][0]], start.turn)
         return f"if {said}, {then} wins {won}" if points[0][0] == 3 else f"{said} then loses {won}"
     return f"{said} then wins nothing because of {then}"
 
@@ -507,7 +507,7 @@ def _soon_wins(start: chess.Board, line: list[str]) -> str | None:
             return None
         if exchange.balance(boards[i + 1], start.turn) > had and not _in_a_trade(boards[i + 1]):
             reply, then = (words.numbered(boards[n].fen(), [line[n]]) for n in (i - 1, i))
-            won = exchange.haul(start, boards[i + 1], start.turn)
+            won = exchange.won(start, line[: i + 1], start.turn)
             return f"if {reply}, {then} wins {won}" if i == 2 else f"it gets to {then}, which wins {won}"
     return None
 
