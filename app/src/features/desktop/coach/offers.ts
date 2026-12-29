@@ -17,6 +17,7 @@ import { canPlayOn, missOf } from '../store/subjects';
 import { walkOf, walkQuestion } from '../store/walk';
 import { aiOffers, type AiOffer } from './aiTalk';
 import { withLesson } from './pieces';
+import { isSameDay } from './setEnd';
 import type { Known } from './told';
 import { MOST_PUZZLES } from './ways';
 
@@ -212,9 +213,11 @@ export function isThrough(board: Pick<Board, 'subject'>): boolean {
   return isDone(board) || (session?.set.puzzles.length === 1 && !session.set.endless && session.puzzle !== null && isFinished(session.puzzle));
 }
 
-/** One sitting of the puzzles that are due. Those of this set were skipped a moment ago, and are not asked again at once. */
+/** One sitting of the puzzles that are due. What was done in this set today, or skipped, is not asked again at once. */
 function comingBack({ session }: PuzzlesSubject, again: TrainingOptions['again'] | null): readonly Offer[] {
-  if (!again?.first || session?.set.puzzles.some(({ id }) => id === again.first!.puzzle_id)) return [];
+  if (!again?.first) return [];
+  const done = session?.progress.results[again.first.puzzle_id]?.at;
+  if (done !== undefined && isSameDay(done, Date.now())) return [];
   const count = Math.min(again.due, MOST_PUZZLES);
   const label = `Next: ${countWord(count)} that ${count === 1 ? 'comes' : 'come'} back today`;
   return [does(label, { kind: 'path', what: { kind: 'puzzles', label, done: false, start: { count, again: true } } })];
