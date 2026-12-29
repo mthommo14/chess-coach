@@ -1,12 +1,28 @@
 """Publishing the data to the private bucket, and the hosted copy fetching it."""
 
+import contextlib
 import json
 import os
 import time
 
+import duckdb
 import pytest
+import zstandard
 
-from chess_coach import config, db, library, openings, players, published, queries, review, so_far
+from chess_coach import (
+    config,
+    db,
+    library,
+    openings,
+    path,
+    players,
+    published,
+    queries,
+    review,
+    so_far,
+    state,
+    training,
+)
 from chess_coach import supabase as storage
 from tests import world
 
@@ -165,6 +181,72 @@ def test_the_part_of_the_library_is_fair(built, monkeypatch):
     started = time.monotonic()
     library.write_part(target, part)  # and again over the old one
     assert time.monotonic() - started < 30
+
+
+@pytest.fixture
+def of_all_ratings(built, monkeypatch):
+    """A library with six puzzles at every rating from 400 to 3399, and none of its brilliant moves looked for."""
+    monkeypatch.setattr(library, "PER_THEME", 40)
+    one = world.LIBRARY_ROWS[1]
+    themes = ("mateIn1 short opening", "fork short middlegame", "hangingPiece endgame")
+    rows = (
+        (f"p{rating}{n}", *one[1:3], str(rating), *one[4:7], themes[n % 3], one[8], one[9] if n % 2 else "", one[10])
+        for rating in range(400, 3400) for n in range(6)
+    )  # fmt: skip
+    csv = "\n".join([world.LIBRARY_HEADER, *(",".join(row) for row in rows)])
+    library.csv_path().write_bytes(zstandard.ZstdCompressor().compress(csv.encode()))
+    library.import_csv(force=True)
+
+
+def _in_levels(file) -> dict[str, int]:
+    with contextlib.closing(duckdb.connect(str(file), read_only=True)) as con:
+        count = "SELECT count(*) FROM puzzles WHERE rating BETWEEN ? AND ?"
+        return {name: con.execute(count, band).fetchone()[0] for name, band in training.LEVELS.items()}
+
+
+def test_a_site_that_anyone_can_join_has_puzzles_for_every_level(of_all_ratings, monkeypatch):
+    """And no more of them than the owner alone would have, whose own there are fewer of."""
+    target = config.lichess_dir() / "part.duckdb"
+    alone = library.write_part(target, library.part_for(1130))["puzzles"]
+    before = _in_levels(target)
+    assert before["master"] == 0 and before["strong"] < before["club"] / 2
+    part = library.part_for(1130, everyone=True)
+    assert (part["low"], part["high"]) == (400, 3400) and json.loads(json.dumps(part)) == part
+    about = library.write_part(target, part)
+    there = _in_levels(target)
+    assert 0.99 * alone < about["puzzles"] <= alone and set(there.values()) == {about["puzzles"] // len(there)}
+    with contextlib.closing(duckdb.connect(str(target), read_only=True)) as con:
+        fewest = con.execute(
+            "SELECT min(n) FROM (SELECT count(*) AS n FROM (SELECT rating // 100 AS r, unnest(themes) AS theme "
+            "FROM puzzles) GROUP BY ALL)"
+        ).fetchone()[0]
+    assert fewest > 5, "every idea is there at every rating"
+
+
+def test_what_is_published_goes_by_who_may_have_an_account(of_all_ratings, supabase, tmp_path_factory, monkeypatch):
+    openings.openings_dir().mkdir()
+    for part in openings.PARTS:
+        (openings.openings_dir() / f"{part}.tsv").write_text("eco\tname\tpgn\nC25\tVienna Game\t1. e4 e5 2. Nc3\n")
+    openings.import_book()
+    alone = published.publish()["shared"]["library"]
+    assert (alone["part"]["low"], alone["part"]["high"]) == (600, 1900) and "levels" not in alone["part"]
+    supabase.uploads.clear()
+    monkeypatch.setenv("CHESS_COACH_SIGN_UP", "open")
+    opened = published.publish()["shared"]["library"]
+    assert opened["puzzles"] <= alone["puzzles"] and opened["file"]["object"] in supabase.uploads
+    supabase.uploads.clear()
+    published.publish()
+    assert opened["file"]["object"] not in supabase.uploads, "it is made anew only when it changes"
+
+    monkeypatch.setenv("CHESS_COACH_DATA_DIR", str(tmp_path_factory.mktemp("hosted")))
+    monkeypatch.setenv("CHESS_COACH_HOSTED", "1")
+    with config.playing_as(None):
+        published.ensure()
+        state.init()
+        for name in training.LEVELS:
+            assert training.build(count=10, level=name, source="library")["count"] == 10
+        one = {"theme": "mateIn1", "level": "new", "count": 8}
+        assert path._there({"puzzles": [one]}, "beginner") == [one]
 
 
 def test_each_player_has_a_shelf_and_the_rest_is_stored_once(friend, supabase, tmp_path_factory, monkeypatch):

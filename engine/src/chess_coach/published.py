@@ -223,14 +223,15 @@ def _coaching_settings() -> dict[str, dict]:
 
 
 def _publish_library(part: dict | None, there: set[str]) -> dict:
-    """The part of the library that suits every player's rating, made anew only when that changes."""
+    """The part of the library that suits every player's rating, or every level on a site that anyone can join. It is
+    made anew only when that changes."""
     from chess_coach import library, queries
 
     ratings = []
     for who in _those_published():
         with config.playing_as(who):
             ratings.append(queries.rapid_rating())
-    wanted = library.part_for(*ratings)
+    wanted = library.part_for(*ratings, everyone=accounts_store.sign_up() == "open")
     if part and part["part"] == wanted and part["file"]["object"] in there:
         return part
     target = library_db().with_name(f"library.part-{os.getpid()}.duckdb")

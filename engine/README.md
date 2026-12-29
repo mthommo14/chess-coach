@@ -869,6 +869,9 @@ It is the same API with these switched on, and the local copy uses none of it.
   Brilliant moves are there for every rating, because the player picks the level: at most 60 of each kind per 100 points.
   `publish` prints what it kept and what it left out.
   With more than one player the ratings reach from the lowest one's range to the highest one's.
+  While `CHESS_COACH_SIGN_UP` is `open`, the part has ratings 400 to 3400, which are all the levels of `training.LEVELS`, because anybody can come.
+  It then has no more puzzles than the owner's players alone would get, a fifth of them for each level at most, and within a level every theme, opening and rating gives up the same share.
+  `publish` has to see that setting, as it does with the `.env` of the site, and to run once more after the site is opened or closed.
 - **Sign-in** (`codes.py`, `signin.py`): anyone who proves an email address with a code has an account, while `CHESS_COACH_SIGN_UP` is `open`.
   A code has 8 digits and works once, for 15 minutes and 5 tries, only in the browser that asked for it.
   The limits on codes and guesses, and the chance they leave a stranger, are at the top of `codes.py`.

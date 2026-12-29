@@ -299,14 +299,22 @@ LIKED, LIKED_ENOUGH = 80, 50  # Lichess popularity: what training asks for first
 DEFAULT_RATING = 1100
 
 
-def part_for(*ratings: int | None) -> dict:
+def part_for(*ratings: int | None, everyone: bool = False) -> dict:
     """Which puzzles to publish for players of these ratings. A rating is rounded, so a few games do not mean a new
-    upload."""
+    upload. When `everyone` can have an account it is every level, with the same share for each, and as many puzzles in
+    all as these players alone would get."""
+    from chess_coach.training import LEVELS  # only now: it reads the library through here
+
     around = [round((rating or DEFAULT_RATING) / 100) * 100 for rating in ratings]
     source = (imported_meta() or {}).get("imported_at")
-    return {"low": min(around) - BELOW, "high": max(around) + ABOVE, "per_theme": PER_THEME, "per_opening": PER_OPENING,
+    part = {"low": min(around) - BELOW, "high": max(around) + ABOVE, "per_theme": PER_THEME, "per_opening": PER_OPENING,
             "per_kind": PER_KIND if brilliant_db().exists() else 0, "rule": listed_by(),
             "source": source}  # fmt: skip
+    if everyone:
+        levels = [list(band) for band in LEVELS.values()]
+        part |= {"levels": levels, "as_many_as": [part["low"], part["high"]]}
+        part |= {"low": levels[0][0], "high": levels[-1][1]}
+    return part
 
 
 def listed_by() -> int | None:
@@ -319,7 +327,7 @@ def listed_by() -> int | None:
 
 
 def write_part(target, part: dict) -> dict:
-    """Write a smaller library to `target`: the ratings the player trains at, with a fair share of every theme, every
+    """Write a smaller library to `target`: the ratings that `part_for` says, with a fair share of every theme, every
     opening and every kind of brilliant move. Returns how many puzzles it has and what was left out."""
     target.unlink(missing_ok=True)
     con = duckdb.connect(str(target))
@@ -340,36 +348,43 @@ def write_part(target, part: dict) -> dict:
             "split_part(fen, ' ', 2) AS side, hash(puzzle_id) AS h FROM whole.puzzles "
             "WHERE rating BETWEEN ? AND ? AND popularity >= ?", [part["low"], part["high"], LIKED_ENOUGH],
         )  # fmt: skip
+        # How far back a puzzle comes among those of its theme or its opening: up to 1 it can stay.
         con.execute(
             """
-            CREATE TEMP TABLE keep AS
-            SELECT puzzle_id FROM (
-                SELECT puzzle_id, row_number() OVER (PARTITION BY theme, rating // 100 ORDER BY h) AS n
+            CREATE TEMP TABLE places AS
+            SELECT puzzle_id, any_value(rating) AS rating, min(place) AS place FROM (
+                SELECT puzzle_id, rating,
+                       row_number() OVER (PARTITION BY theme, rating // 100 ORDER BY h) / $per_theme AS place
                 FROM (SELECT puzzle_id, rating, h, unnest(themes) AS theme FROM pool WHERE popularity >= $liked)
-            ) WHERE n <= $per_theme
-            UNION
-            SELECT puzzle_id FROM (
-                SELECT puzzle_id,
-                       row_number() OVER (PARTITION BY tag, side, rating // 200 ORDER BY popularity < $liked, h) AS n
+                UNION ALL
+                SELECT puzzle_id, rating,
+                       row_number() OVER (PARTITION BY tag, side, rating // 200 ORDER BY popularity < $liked, h)
+                       / $per_opening AS place
                 FROM (SELECT puzzle_id, rating, popularity, side, h, unnest(opening_tags) AS tag FROM pool)
-            ) WHERE n <= $per_opening
-            UNION
-            SELECT puzzle_id FROM brilliant
+            ) WHERE place <= 1 AND puzzle_id NOT IN (SELECT puzzle_id FROM brilliant) GROUP BY puzzle_id
             """,
             {"liked": LIKED, "per_theme": part["per_theme"], "per_opening": part["per_opening"]},
         )
+        con.execute("CREATE TEMP TABLE keep AS SELECT puzzle_id FROM brilliant")
+        levels = part.get("levels", [[part["low"], part["high"]]])
+        within = "FROM places WHERE rating BETWEEN ? AND ?"
+        in_all = con.execute(f"SELECT count(*) {within}", part.get("as_many_as", levels[0])).fetchone()[0]
+        each = in_all // len(levels)
+        for band in levels:
+            con.execute(f"INSERT INTO keep SELECT puzzle_id {within} ORDER BY place, puzzle_id LIMIT ?", [*band, each])
         con.execute(
             "CREATE TABLE puzzles AS SELECT * FROM whole.puzzles WHERE puzzle_id IN (SELECT puzzle_id FROM keep) "
             "ORDER BY rating, puzzle_id"
         )
         total = con.execute("SELECT count(*) FROM whole.puzzles").fetchone()[0]
         about = dict(con.execute("SELECT key, value FROM whole.meta").fetchall())
-        con.execute("DROP TABLE pool; DROP TABLE keep; DETACH whole")
+        con.execute("DROP TABLE pool; DROP TABLE places; DROP TABLE keep; DETACH whole")
+        shared_out = f" Each of the {len(levels)} levels has {each:,} of them at most." if "levels" in part else ""
         left_out = (
             f"Left out: ratings under {part['low']} and over {part['high']}, puzzles less popular than {LIKED_ENOUGH}, "
             f"and all but {part['per_theme']} for each theme in each 100 points of rating and {part['per_opening']} "
-            f"for each opening and side in each 200 points. Brilliant moves are there for every rating, up to "
-            f"{part['per_kind']} of each kind in each 100 points."
+            f"for each opening and side in each 200 points.{shared_out} Brilliant moves are there for every rating, up "
+            f"to {part['per_kind']} of each kind in each 100 points."
         )
         meta = _count_up(con, about | {"left_out": left_out})
     finally:

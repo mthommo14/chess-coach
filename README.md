@@ -185,6 +185,7 @@ What is different there:
 
 - It cannot fetch or analyse games, so those buttons are gone. New games appear after you publish.
 - It has the part of the puzzle library around your rating, not all 6.2 million puzzles.
+  When it is open to others, the part is about as large and has puzzles for every level.
 - It keeps its own puzzle sets, attempts, chats and lessons. They start empty and are not shared with the copy on your computer.
 - The coach runs on a model from OpenRouter, which costs money for every message, up to a limit a day. See [engine/README.md](engine/README.md#the-coach-on-openrouter).
 - The first request after a quiet time is slower, because the site has to start and fetch your data.
@@ -260,6 +261,7 @@ Until you say otherwise, only you can sign in, and anyone else is told that the 
 
    The last one is where an answer to the email goes, and everyone who asks for a code can see it.
    The script does not open the site while one of the two is missing.
+3. Run `publish` again, so that the site has puzzles for every level and not only for yours.
 
 Anyone with an email address can then make an account, with a player of their own.
 Set `CHESS_COACH_SIGN_UP=owner` again to close it: everyone but you is out from the moment that version is live, and everything of theirs is kept.
