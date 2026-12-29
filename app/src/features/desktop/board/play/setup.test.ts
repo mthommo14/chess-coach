@@ -67,15 +67,18 @@ test('castling is there only with the king and the rook at home', () => {
 describe('what is wrong with it', () => {
   const pawns = (count: number) => Array.from({ length: count }, (_, index) => `${'abcdefgh'[index % 8]}${index < 8 ? 2 : 3}`).reduce((setup, square) => put(setup, square, 'wP'), KINGS);
   const CHECKED = 'Black is in check, so Black has to be the one to move.';
+  const TOUCHING = 'The two kings cannot stand beside each other.';
   test.each([
     ['nothing on it', EMPTY, 'Each side needs a king.'],
     ['one king', put(EMPTY, 'e1', 'wK'), 'Black needs a king.'],
     ['a pawn at the edge', put(KINGS, 'a8', 'wP'), 'A pawn cannot stand on the first or the last row.'],
     ['nine pawns', pawns(9), 'White has more than eight pawns.'],
     ['the wrong side to move', put(KINGS, 'e5', 'wR'), CHECKED],
-    ['kings side by side', put(KINGS, 'e2', 'bK'), CHECKED],
+    ['kings side by side', put(KINGS, 'd2', 'bK'), TOUCHING],
+    ['kings side by side, whoever is to move', { ...put(KINGS, 'd2', 'bK'), turn: 'black' }, TOUCHING],
+    ['both kings in check', put(put(KINGS, 'a8', 'wR'), 'a1', 'bR'), 'Both kings are in check, and only one can be.'],
     ['two kings of one side', readSetup('4k3/8/8/8/8/8/8/K6K')!, 'White has more than one king.'],
-  ])('%s', (_, setup, says) => expect(problemOf(setup)).toBe(says));
+  ] satisfies [string, Setup, string][])('%s', (_, setup, says) => expect(problemOf(setup)).toBe(says));
   test('the right side to move', () => expect(problemOf({ ...put(KINGS, 'e5', 'wR'), turn: 'black' })).toBeNull());
   test('eight pawns are fine', () => expect(problemOf(pawns(8))).toBeNull());
 });

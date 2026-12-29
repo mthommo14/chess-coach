@@ -3,6 +3,7 @@
 import { Chess } from 'chess.js';
 
 import type { Color } from '@/api/types';
+import { squareToCell } from '@/features/board/geometry';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { colorName, other, START_FEN } from '../../store/model';
@@ -129,9 +130,12 @@ export function problemOf(setup: Setup): string | null {
     if (mine.length > MOST_PIECES) return `${colorName(side)} has more than sixteen pieces.`;
   }
   if (all.some(([square, code]) => code[1] === 'P' && (square[1] === '1' || square[1] === '8'))) return 'A pawn cannot stand on the first or the last row.';
+  const [one, two] = all.flatMap(([square, code]) => (code[1] === 'K' ? [squareToCell(square, 'white')] : []));
+  if (Math.abs(one!.col - two!.col) <= 1 && Math.abs(one!.row - two!.row) <= 1) return 'The two kings cannot stand beside each other.';
   const waits = other(setup.turn);
-  if (new Chess(fenOf({ ...setup, turn: waits })).inCheck()) return `${colorName(waits)} is in check, so ${colorName(waits)} has to be the one to move.`;
-  return null;
+  const checked = (side: Color) => new Chess(fenOf({ ...setup, turn: side })).inCheck();
+  if (!checked(waits)) return null;
+  return checked(setup.turn) ? 'Both kings are in check, and only one can be.' : `${colorName(waits)} is in check, so ${colorName(waits)} has to be the one to move.`;
 }
 
 /** How a position that can be so has ended already, or null when there is something to play. */
