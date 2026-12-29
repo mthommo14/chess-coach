@@ -4,6 +4,7 @@ import type { GameOutcome, GameSummary } from '@/api/types';
 
 import { canLookThrough, lookedAt } from '../../board/play/kept';
 import { outcomeText, plural } from '../../format';
+import type { Asked } from '../../games';
 import type { Board, Thread } from '../../store/model';
 import { isAgainst } from '../../store/play';
 
@@ -28,6 +29,13 @@ export const gamesHere = (threads: readonly Thread[]): readonly GameHere[] =>
         .reverse()
         .map((board) => ({ board, thread: id, ...lookedAt(board) })),
     );
+
+/** Those that fit what the list is narrowed to. They have no speed, nobody has looked at them, and what opening it was is not known. */
+export function narrowed(games: readonly GameHere[], { outcome, kind, seen, words }: Asked): readonly GameHere[] {
+  if (seen || (kind !== 'all' && kind !== 'others')) return [];
+  const asked = words.toLowerCase().split(/\s+/);
+  return games.filter((game) => (outcome === null || game.outcome === outcome) && asked.every((word) => outcomeText(game.outcome, game.opponent).toLowerCase().includes(word)));
+}
 
 const SAID: Readonly<Record<GameOutcome, string>> = { won: 'You beat', lost: 'You lost to', drew: 'You drew with' };
 
