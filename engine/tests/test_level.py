@@ -119,6 +119,15 @@ def test_a_rating_they_say_counts_until_their_own_games_are_enough(data_dir):
     assert config.level() == level.Level("strong", "said", 1600, "club")
 
 
+def test_the_step_and_the_rating_they_said_are_asked_for_together(data_dir, monkeypatch):
+    level.say("strong")
+    state.set_setting(level.SAID_RATING, "2100")
+    asked, ask = [], state.get_settings
+    monkeypatch.setattr(state, "get_settings", lambda *keys: asked.append(keys) or ask(*keys))
+    assert config.level() == level.Level("strong", "said", 2100, None)
+    assert asked == [(level.SETTING, level.SAID_RATING)]
+
+
 def test_a_level_that_is_chosen_takes_a_rating_back_that_does_not_fit(data_dir):
     level.say_rating(2100, None)
     level.say("strong")

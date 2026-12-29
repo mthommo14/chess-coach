@@ -68,9 +68,10 @@ def _use_everything() -> dict:
         "lessons": state.list_lessons(), "lesson": state.get_lesson("les_1"), "drills": state.lesson_drills(),
         "memory": state.list_memory(include_closed=True), "open": state.list_memory(),
         "job": state.get_job(job["id"]), "jobs": state.list_jobs(active_only=True), "one_job": (new, again),
-        "settings": [state.get_setting("level"), state.get_setting("gone")],
+        "settings": [state.get_setting("level"), state.get_setting("gone"), state.get_settings("level", "gone")],
         "sim": state.get_simulation(sim["id"]), "moved": moved,
         "walk": state.get_walk(lesson_on_the_board), "walks": state.list_walks(5), "counts": state.counts(),
+        "some_counts": state.counts(["lessons", "attempts"]),
     }  # fmt: skip
     assert same["id"] == job["id"]
     assert (len(found["attempts"]), len(found["drills"])) == (5, 3)
