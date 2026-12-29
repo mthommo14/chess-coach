@@ -547,6 +547,19 @@ def test_nothing_is_asked_once_the_day_is_spent(server, monkeypatch):
     assert "budget" in dict(events)["error"]["message"] and not sent
 
 
+def test_what_code_can_answer_is_answered_also_when_the_day_is_spent(server):
+    """The model is asked which known question it is before code looks whether it has the answer by itself."""
+    client, _, sent = server
+    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    board = {"mode": "free", "start_fen": fen, "moves": [], "fen": fen}
+    body = {"session_id": None, "message": "why is 3.Qxe5+ bad?", "board": board}
+    session = parse_stream(client.post("/api/chat", json=body).text)[0][1]["session_id"]
+    state.add_spend(paid.DAILY_USD)
+    body |= {"session_id": session, "message": "who has more?"}
+    events = parse_stream(client.post("/api/chat", json=body).text)
+    assert "you are 8 points behind" in _said(events) and "error" not in dict(events) and sent == []
+
+
 def test_a_call_without_a_price_is_not_counted_as_free(server):
     client, replies, _ = server
     replies.append(stream({"content": "Hi."}, cost=None))

@@ -278,7 +278,8 @@ class OpenRouterClient:
         return answer if fits else ""
 
     async def _sorted(self) -> tuple[list[known.Known], bool]:
-        """Which known question it is by the model, and whether they wrote in English."""
+        """Which known question it is by the model, and whether they wrote in English. When nobody can tell, such as
+        when the day's money is spent, code may still have the answer (`ready.py`)."""
         asked = known.asked(self._question, self._before(), on_the_board=self._on_the_board)
         body = self._body(
             [{"role": "system", "content": known.instructions()}, {"role": "user", "content": asked}],
@@ -287,7 +288,7 @@ class OpenRouterClient:
         try:
             async with asyncio.timeout(known.PATIENCE):
                 reply, _ = await self._send(body, "which known question it is")
-        except (TimeoutError, httpx.HTTPError) as err:
+        except (TimeoutError, httpx.HTTPError, OverBudgetError) as err:
             log.warning("Nobody said which question it is: %r", err)
             return [], True
         return known.chosen(reply["content"] or "")
