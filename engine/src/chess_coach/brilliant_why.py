@@ -114,12 +114,7 @@ def _outcome(board: chess.Board, move: chess.Move, line: list[str], score: chess
     counted = exchange.swing(board, [move.uci(), *line], me)
     plies = max(2, counted.ply - 1) if counted.ply else SHOWN
     if counted.ply and counted.last > 0:
-        whole = [move.uci(), *line[: counted.ply - 1]]
-        end = board.copy(stack=False)
-        for uci in whole:
-            end.push_uci(uci)
-        won = exchange.haul(board, end, me, exchange.new_pieces(board, whole, me))
-        return f"you win {won}", plies
+        return f"you win {exchange.won(board, [move.uci(), *line[: counted.ply - 1]], me)}", plies
     if counted.ply and counted.last == 0:
         return f"you get it all back, with a win chance of {win}%", plies
     behind = f"you stay {_points(-counted.last)} behind" if counted.ply else "nothing is won back at once"

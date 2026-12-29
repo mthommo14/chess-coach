@@ -2066,6 +2066,7 @@ Send them whenever they are known, because a piece that was just taken and not t
 ```
 
 - When there was a mate in five moves or less, `comment` says that first: "That takes a bishop. There was checkmate."
+- What a pawn became is new and was not taken, here and wherever a sentence says what is won: "Lets them win a new queen."
 - `why` is the reason for the fall alone, for an app that says the two chances itself, and `null` when there is none to give.
   Then `comment` only says how bad the move is ("Turns a good game into a bad one.").
 - The reason is what weighs more: what the wrong move loses or allows, or what it leaves undone.

@@ -55,14 +55,15 @@ def test_a_count_says_who_is_ahead():
 
 def test_what_came_off_and_what_it_did_to_the_count():
     before = chess.Board("3qk3/8/8/8/8/8/P7/R3K3 w - - 0 1")
-    after = chess.Board("4k3/8/8/8/8/8/P7/4K3 w - - 0 1")
-    said = facts.change(before, after, YOU_WHITE)
+    said = facts.change(before, ["a1d1", "d8d1", "e1d1"], YOU_WHITE)
     assert (
         said
         == "In all, you win a queen for a rook. Before it, you are 3 points behind; at the end, you are 1 point ahead."
     )
-    level = facts.change(before, before, YOU_WHITE)
+    level = facts.change(before, [], YOU_WHITE)
     assert level == "Nothing is taken. The count does not change: you are 3 points behind."
+    promotes = chess.Board("1n5k/P7/8/8/8/8/8/K7 w - - 0 1")
+    assert facts.change(promotes, ["a7b8q"], YOU_WHITE).startswith("In all, you win a knight and a new queen. Before")
 
 
 @pytest.mark.parametrize(

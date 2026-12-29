@@ -310,10 +310,7 @@ def _gain(fen: str, line: list[str], color: chess.Color, lead: Lead) -> str | No
         return None
     at_once = A_PIECE <= found.first < found.last and not (taken and board.turn == color)  # not what `lead` took
     upto = exchange.settled(board, line)[0][0] if at_once else found.ply
-    end = board.copy(stack=False)
-    for uci in line[:upto]:
-        end.push_uci(uci)
-    return exchange.haul(board, end, color, exchange.new_pieces(board, line[:upto], color))
+    return exchange.won(board, line[:upto], color)
 
 
 def _opened(fen: str, line: list[str]) -> str | None:

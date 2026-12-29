@@ -208,6 +208,8 @@ def test_what_a_quiet_move_wins_soon():
     line = ["a1c2", "g8f7", "c2d4", "f7f6", "d4b5"]
     assert explain._soon_wins(start, line) == "it gets to 3.Nxb5, which wins a pawn"
     assert explain._soon_wins(start, line[:4]) is None
+    start = chess.Board("7k/P7/8/8/8/8/6pp/K7 w - - 0 1")  # a pawn that becomes a queen has taken none
+    assert explain._soon_wins(start, ["a1b1", "h8g7", "a7a8q"]) == "if 1...Kg7, 2.a8=Q wins a new queen"
 
 
 def test_a_strong_player_reads_the_chance_before_the_word_for_it(built):
