@@ -30,6 +30,11 @@ test('a pasted game with a move that cannot be played says where it stops', () =
   expect(whereItStops('[FEN "8/8/4k3/8/8/4K3/4P3/8 w - - 0 1"]\n\n1. Kd4 Kd6 2. e5')).toBe('I can read it up to 1...Kd6. 2.e5 is not a move there.');
 });
 
+test('a position that cannot be so says why, also where a game begins from it', () => {
+  const fen = '4k3/8/8/8/8/8/4R3/4K3 w - - 0 1';
+  for (const text of [fen, `${ONE}\n\n[White "Alex"]\n[FEN "${fen}"]\n\n1. Rxe8 *`]) expect(whereItStops(text)).toBe('Black is in check, so Black has to be the one to move.');
+});
+
 test('a whole game, and a text that is none, have no such place', () => {
   for (const text of ['1. e4 e5 2. Nf3 1-0', 'What about my last game?', '8/8/4k3/8 w', '']) expect(whereItStops(text)).toBeNull();
 });

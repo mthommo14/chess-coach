@@ -1,5 +1,6 @@
-import { draw, press, type Drawn } from '../../../../dev/fake-page';
+import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 
+import { hideToast, toastNow } from '../toast';
 import { focusComposer, TextBox } from './TextBox';
 
 let page: Drawn;
@@ -34,6 +35,21 @@ test('what was written before the page was closed goes on at its end, and a curs
   box.setSelectionRange(4, 4);
   focusComposer();
   expect(box.selectionStart).toBe(4);
+});
+
+test('a position that is pasted and cannot be so stays in the text, and it is said why', () => {
+  const paste = (text: string) => {
+    hideToast();
+    const event = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData: { getData: () => text } });
+    doing(() => page.box.querySelector('textarea')!.dispatchEvent(event));
+    return [event.defaultPrevented, toastNow()?.text];
+  };
+  written('');
+  expect(paste('4k3/8/8/8/8/8/4R3/4K3 w - - 0 1')).toEqual([false, 'Black is in check, so Black has to be the one to move.']);
+  expect(paste('Is e4 good?')).toEqual([false, undefined]);
+  page.end();
+  written('What about ');
+  expect(paste('4k3/8/8/8/8/8/4R3/4K3 w - - 0 1')).toEqual([false, undefined]);
 });
 
 test('a move that is typed is said on the button before it is played, with the board it leads to', () => {

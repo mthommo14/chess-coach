@@ -1,11 +1,13 @@
 // The one text box, with what it needs from outside given to it. coach/Composer.tsx joins it to the thread on show.
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
+import { problemIn } from '../board/play/setup';
 import { sayMove } from '../format';
 import { Icon } from '../Icon';
 import { Notation } from '../San';
 import { isComposing } from '../shell/keymap';
 import type { Stroke } from '../store/model';
+import { showToast } from '../toast';
 import { MenuBtn, type MenuItem } from '../ui';
 import { SmallWithDrawing } from './SmallWithDrawing';
 
@@ -92,7 +94,12 @@ export function TextBox({ value, placeholder, position = null, move = null, stat
             onChange={(event) => onWrite(event.target.value)}
             onPaste={(event) => {
               // Something pasted into words that are being written is part of them.
-              if (empty && onPaste(event.clipboardData.getData('text/plain'))) event.preventDefault();
+              if (!empty) return;
+              const text = event.clipboardData.getData('text/plain');
+              if (onPaste(text)) return event.preventDefault();
+              // It stays in the text, to be put right there.
+              const problem = problemIn(text);
+              if (problem) showToast(problem);
             }}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' || event.shiftKey || isComposing(event.nativeEvent)) return;

@@ -23,6 +23,8 @@ export interface Setup {
 const FILES = 'abcdefgh';
 const MOST_PIECES = 16;
 const MOST_PAWNS = 8;
+/** How many of each a side begins with. Any more of them were pawns. */
+const AT_HOME = { Q: 1, R: 2, B: 2, N: 2 } as const;
 
 /** Where the king and the rook of each castling have to stand. */
 const HOMES: Readonly<Record<Right, readonly [string, PieceCode, string, PieceCode]>> = {
@@ -128,6 +130,8 @@ export function problemOf(setup: Setup): string | null {
     if (count('K') > 1) return `${colorName(side)} has more than one king.`;
     if (count('P') > MOST_PAWNS) return `${colorName(side)} has more than eight pawns.`;
     if (mine.length > MOST_PIECES) return `${colorName(side)} has more than sixteen pieces.`;
+    const extra = Object.entries(AT_HOME).reduce((sum, [kind, most]) => sum + Math.max(0, count(kind) - most), 0);
+    if (count('P') + extra > MOST_PAWNS) return `${colorName(side)} has too many pieces. Each extra one costs a pawn.`;
   }
   if (all.some(([square, code]) => code[1] === 'P' && (square[1] === '1' || square[1] === '8'))) return 'A pawn cannot stand on the first or the last row.';
   const [one, two] = all.flatMap(([square, code]) => (code[1] === 'K' ? [squareToCell(square, 'white')] : []));
@@ -136,6 +140,27 @@ export function problemOf(setup: Setup): string | null {
   const checked = (side: Color) => new Chess(fenOf({ ...setup, turn: side })).inCheck();
   if (!checked(waits)) return null;
   return checked(setup.turn) ? 'Both kings are in check, and only one can be.' : `${colorName(waits)} is in check, so ${colorName(waits)} has to be the one to move.`;
+}
+
+/** What cannot be so in a position that was typed or pasted, and null for one that can be and for any other text. */
+export function problemIn(text: string): string | null {
+  const setup = readSetup(text);
+  return setup && problemOf(setup);
+}
+
+/**
+ * The position that a text is, as a board takes it: only with the castling that its pieces allow. Null when it is none, or
+ * cannot be so in a game: neither chess.js nor Stockfish goes on from there.
+ */
+export function positionIn(text: string): string | null {
+  const setup = readSetup(text);
+  if (!setup || problemOf(setup) !== null) return null;
+  try {
+    const counts = new Chess(text.trim()).fen().split(' ').slice(4);
+    return [...fenOf(setup).split(' ').slice(0, 4), ...counts].join(' ');
+  } catch {
+    return null;
+  }
 }
 
 /** How a position that can be so has ended already, or null when there is something to play. */

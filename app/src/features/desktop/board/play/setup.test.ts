@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js';
 
 import { START_FEN } from '../../store/model';
-import { allows, EMPTY, endOf, fenOf, FULL, possible, problemOf, put, readSetup, setupFrom, shift, toggle, type Setup } from './setup';
+import { allows, EMPTY, endOf, fenOf, FULL, positionIn, possible, problemIn, problemOf, put, readSetup, setupFrom, shift, toggle, type Setup } from './setup';
 
 const KINGS: Setup = put(put(EMPTY, 'e1', 'wK'), 'e8', 'bK');
 
@@ -78,9 +78,30 @@ describe('what is wrong with it', () => {
     ['kings side by side, whoever is to move', { ...put(KINGS, 'd2', 'bK'), turn: 'black' }, TOUCHING],
     ['both kings in check', put(put(KINGS, 'a8', 'wR'), 'a1', 'bR'), 'Both kings are in check, and only one can be.'],
     ['two kings of one side', readSetup('4k3/8/8/8/8/8/8/K6K')!, 'White has more than one king.'],
+    ['a third queen beside eight pawns', ['a4', 'b4', 'c4'].reduce((setup, square) => put(setup, square, 'wQ'), pawns(8)), 'White has too many pieces. Each extra one costs a pawn.'],
   ] satisfies [string, Setup, string][])('%s', (_, setup, says) => expect(problemOf(setup)).toBe(says));
   test('the right side to move', () => expect(problemOf({ ...put(KINGS, 'e5', 'wR'), turn: 'black' })).toBeNull());
   test('eight pawns are fine', () => expect(problemOf(pawns(8))).toBeNull());
+  test('a new queen for a pawn is fine', () => expect(problemOf(put(put(pawns(7), 'a5', 'wQ'), 'h3', 'wQ'))).toBeNull());
+});
+
+describe('a position from somewhere else', () => {
+  const TAKES_THE_KING = '4k3/8/8/8/8/8/4R3/4K3 w - - 0 1';
+  test('comes as it is, with the number of its moves', () => {
+    for (const fen of [START_FEN, 'r3k2r/8/8/8/8/8/8/R3K2R b Kq - 3 40', 'rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3']) expect(positionIn(` ${fen}\n`)).toBe(fen);
+    expect(positionIn('4k3/8/8/8/8/8/4P3/4K3 b')).toBe('4k3/8/8/8/8/8/4P3/4K3 b - - 0 1');
+  });
+  test('without the castling that it says and does not have', () => {
+    expect(positionIn('4k3/8/8/8/8/8/4P3/4K3 w KQkq - 5 9')).toBe('4k3/8/8/8/8/8/4P3/4K3 w - - 5 9');
+    expect(positionIn('4k2r/8/8/8/8/8/8/R4K2 w KQkq - 0 1')).toBe('4k2r/8/8/8/8/8/8/R4K2 w k - 0 1');
+  });
+  test('not when it cannot be so, and then it is said why', () => {
+    expect([TAKES_THE_KING, '4k3/8/8/8/8/P7/PPPPPPPP/4K3 w - - 0 1'].map(positionIn)).toEqual([null, null]);
+    expect(problemIn(TAKES_THE_KING)).toBe('Black is in check, so Black has to be the one to move.');
+  });
+  test('and any other text is none', () => {
+    for (const text of ['', '1. e4 e5', 'Is e4 good?', `${START_FEN} is that good?`]) expect([positionIn(text), problemIn(text)]).toEqual([null, null]);
+  });
 });
 
 test('a position can be over', () => {

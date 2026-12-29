@@ -15,7 +15,11 @@ test('one that is cut short is filled in', () => {
   expect(fenIn('Is 4k3/8/8/8/8/8/4P3/4K3 won?')).toBe('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1');
 });
 
+test('it never has a castling without a king and a rook at home', () => expect(fenIn('Is 4k3/8/8/8/8/8/4P3/4K3 w KQkq - 0 1 won?')).toBe('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1'));
+
 test('what cannot be a position is words', () => {
+  // White could take the king, and has nine pawns.
+  for (const fen of ['4k3/8/8/8/8/8/4R3/4K3 w - - 0 1', '4k3/8/8/8/8/P7/PPPPPPPP/4K3 w - - 0 1']) expect(fenIn(`What about ${fen}?`)).toBeNull();
   for (const text of ['How do I win?', '8/8/8/8/8/8/8/8 w - - 0 1', '1/2/3/4/5/6/7/8', 'see https://example.org/a/b/c/d/e/f/g/h']) expect(fenIn(text)).toBeNull();
   expect(withoutFen('4 against 3, and/or 2')).toBe('4 against 3, and/or 2');
 });

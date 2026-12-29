@@ -9,7 +9,7 @@ import { titleOf } from '../store/names';
 import { stripOf } from '../store/status';
 import { workspace } from '../store/workspace';
 import { hideToast, toastNow } from '../toast';
-import { gameFrom, resign } from '../store/play';
+import { gameFrom, playMove, resign } from '../store/play';
 import { goTo, newThread, pasteBoard, playAgain } from './actions';
 import { tellWords } from './walks';
 import { keepPasted, keepRead } from './keep';
@@ -57,6 +57,20 @@ test('several at once get a board each, the first is on show, and it is said', (
   expect(workspace.active().boards.map(({ subject }) => subject.kind === 'play' && subject.label)).toEqual(expect.arrayContaining(['Alex against Sam', 'Robin against Sam']));
   expect(workspace.onShow().subject).toMatchObject({ label: 'Alex against Sam' });
   expect(toastNow()).toMatchObject({ text: '2 games, each on a board of its own.' });
+});
+
+test('a position that cannot be so gets no board, and neither does a game that begins from one', () => {
+  const [fen, count] = ['4k3/8/8/8/8/8/4R3/4K3 w - - 0 1', boards()];
+  for (const text of [fen, `[White "Alex"]\n[SetUp "1"]\n[FEN "${fen}"]\n\n1. Kd1 Kd8`]) expect(pasteBoard(text)).toBe(false);
+  expect(boards()).toBe(count);
+  expect(pasteBoard(fen.replace(' w ', ' b '))).toBe(true);
+  expect(workspace.onShow().line.start).toBe(fen.replace(' w ', ' b '));
+});
+
+test('nobody castles without a rook on a position that is pasted, whatever its FEN says', () => {
+  expect(pasteBoard('4k3/8/8/8/8/8/4P3/4K3 w KQkq - 0 1')).toBe(true);
+  const at = workspace.onShow();
+  expect(playMove(at, 'e1g1', 0)).toBe(at);
 });
 
 test('one that the player is not known in is kept as a game of others, on the board it is on', async () => {

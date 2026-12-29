@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { drawnNow } from '../board/hand';
 import { lossOffers } from '../board/play/loss';
 import { newGame, setUp } from '../board/play/open';
+import { problemIn } from '../board/play/setup';
 import { warningOffers } from '../board/play/warning';
 import { setPen } from '../board/pen';
 import { ask, askNext, flip, pasteBoard, playOnBoard, stop, write } from '../drive/actions';
@@ -70,8 +71,9 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   const send = () => {
     const uci = library === null ? playTyped(board, draft) : null;
     const offer = offerTyped(offers?.options ?? [], draft);
-    // A move for the game on the board stays there: what was typed can be put right, and the coach is not asked.
-    const refused = uci === null && !offer && library === null ? whyNotTyped(board, draft) : null;
+    // A move for the game on the board stays there, and so does a position that cannot be: what was typed can be put right,
+    // and the coach is not asked.
+    const refused = uci === null && !offer ? ((library === null ? whyNotTyped(board, draft) : null) ?? problemIn(draft)) : null;
     if (refused) return showToast(refused);
     if (uci === null && !offer) {
       if (!ask(draft)) {
