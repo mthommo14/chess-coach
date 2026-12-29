@@ -338,6 +338,29 @@ def test_games_that_are_taken_out_of_the_bucket_are_gone_at_the_next_look(alex, 
     assert alex.get("/api/games").json()["games"] == [] and alex.get("/api/games/1").status_code == 404
 
 
+def test_an_unlinking_while_storage_is_away_is_done_and_its_files_go_later(alex, full, supabase):
+    player = theirs(alex)
+    supabase.away = True
+    said = alex.delete("/api/player/account")
+    assert (said.status_code, said.json()["username"], said.json()["games"]) == (200, "", 0), said.text
+    told(alex.delete("/api/player/account"), 409, "conflict")
+    assert alex.get("/api/games").json()["games"] == []
+    supabase.away = False
+    assert [name for name in supabase.objects if name.startswith(player.id)], "it is not all gone yet"
+    the_worker_clears()
+    assert [name for name in supabase.objects if name.startswith(player.id)] == []
+
+
+def test_an_unlinking_that_did_not_begin_is_an_error(alex, full, monkeypatch):
+    def fails(*_):
+        raise OSError("the server stopped")
+
+    alex._transport.raise_server_exceptions = False
+    monkeypatch.setattr(work_queue, "remove", fails)
+    told(alex.delete("/api/player/account"), 500, "internal")
+    assert theirs(alex).username == "example_alex" and alex.get("/api/games").json()["games"]
+
+
 def _bytes(file: Path) -> bytes:
     return file.read_bytes() if file.is_file() else b""
 

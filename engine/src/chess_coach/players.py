@@ -393,7 +393,14 @@ def unlink() -> Player:
     may_change()
     chosen = config.player()
     assert chosen is not None  # or `may_change` had refused
-    accounts_store.unlink(chosen.id)
+    try:
+        accounts_store.unlink(chosen.id)
+    except accounts_store.AccountConflictError:
+        raise
+    except Exception:
+        if _as_now(chosen).username:  # not even the first step was done
+            raise
+        log.exception("the games of an account that was unlinked are not all gone yet")  # `finish` sees to them
     return _as_now(chosen)
 
 
