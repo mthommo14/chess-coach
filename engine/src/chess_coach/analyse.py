@@ -168,8 +168,12 @@ def classify(loss: float, is_best: bool) -> str:
 
 def accuracy(mover_win_before: float, mover_win_after: float) -> float:
     """Lichess's published per-move accuracy from the mover's win chance before and after."""
-    raw = 103.1668 * math.exp(-0.04354 * (mover_win_before - mover_win_after)) - 3.1669
-    return round(max(0.0, min(100.0, raw)), 2)
+    return round(kept(mover_win_before - mover_win_after), 2)
+
+
+def kept(lost: float) -> float:
+    """What is left of 100 after a move that gave away so much win chance, by Lichess's published formula."""
+    return max(0.0, min(100.0, 103.1668 * math.exp(-0.04354 * lost) - 3.1669))
 
 
 # Which rule `game_accuracy` is. A stored accuracy says by which one it was made (`classify.rescore`), so this goes up
