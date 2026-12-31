@@ -43,6 +43,12 @@ describe('how high it is', () => {
     expect(underOf(many(38, 36, 35, 33, 31))).toBeNull();
   });
 
+  test('it is one game in twenty, and not two of the first forty', () => {
+    const some = (count: number, ...worst: readonly number[]) => [...Array.from({ length: count - worst.length }, (_, index) => at(60 + (index % 30))), ...worst.map(at)];
+    expect(values(some(39, 33, 12))).toEqual([100, 80, 60, 40, 20]);
+    expect(values(some(40, 33, 12))).toEqual([100, 80, 60, 40]);
+  });
+
   test('of a handful no game is left out', () => {
     expect(values([at(80), at(70), at(75), at(12)])).toEqual([100, 80, 60, 40, 20, 0]);
     expect(values([at(80), at(70), at(75), at(66), at(12)])).toEqual([100, 80, 60, 40]);

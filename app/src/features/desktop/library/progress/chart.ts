@@ -22,7 +22,7 @@ const MOST_LEVELS = 6;
 
 /** Every game down to here has its true height. */
 const ALL_FROM = 40;
-/** Of so many games one may be left under the picture. */
+/** One game in so many may be left under the picture, and one of fewer. */
 const ONE_IN = 20;
 /** Too few to leave one out. */
 const FEW = 5;
@@ -32,7 +32,7 @@ function worstOf(games: readonly Pick<ProgressGame, 'accuracy'>[]): number {
   const rising = games.map(({ accuracy }) => accuracy).sort((a, b) => a - b);
   const [worst = HIGHEST] = rising;
   if (worst >= ALL_FROM || rising.length < FEW) return worst;
-  return Math.min(ALL_FROM, rising[Math.ceil(rising.length / ONE_IN)]!);
+  return Math.min(ALL_FROM, rising[Math.max(1, Math.floor(rising.length / ONE_IN))]!);
 }
 
 /** The lowest accuracy that the picture shows, and the lines across it from there up to 100. */
