@@ -97,8 +97,11 @@ interface Tick {
   readonly label: string;
 }
 
-/** Two of them need so much of the width, on a phone as well. */
-const APART = 17;
+/** Two of them need so much of the width on the narrowest phone, and more with a year. */
+const APART = 22;
+const APART_YEARS = 28;
+/** The last one stands so far from the end, or it would run into the number there. */
+const FROM_END = 6;
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** The months where they begin, or a few days when there are not three of them. */
@@ -107,12 +110,13 @@ export function ticksOf(games: readonly Pick<ProgressGame, 'ended_at'>[]): reado
   const parts = games.map(({ ended_at }) => formatDate(ended_at).split(' '));
   const years = new Set(parts.map(([, , year]) => year)).size > 1;
   const long = Date.parse(games.at(-1)!.ended_at) - Date.parse(games[0]!.ended_at) > 3 * MONTH_MS;
+  const apart = long && years ? APART_YEARS : APART;
   const ticks: Tick[] = [];
   parts.forEach(([day, month, year], index) => {
     const before = parts[index - 1];
     const begins = long ? before !== undefined && before[1] !== month : before?.[0] !== day || before?.[1] !== month;
     const left = across(index, games.length);
-    if (!begins || (ticks.length > 0 && left - ticks.at(-1)!.left < APART) || left > 100 - APART / 3) return;
+    if (!begins || (ticks.length > 0 && left - ticks.at(-1)!.left < apart) || left > 100 - FROM_END) return;
     ticks.push({ left, label: long ? (years ? `${month} ${year}` : month!) : `${day} ${month}` });
   });
   return ticks;

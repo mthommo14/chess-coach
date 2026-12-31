@@ -93,6 +93,14 @@ describe('the days under it', () => {
     expect(ticksOf([...months(9, 12, 2025), ...months(1, 3, 2026)])[0]!.label).toBe('Oct 2025');
   });
 
+  test('stand clear of each other on the narrowest phone', () => {
+    // The picture is 226 pixels wide there: "25 Nov" takes 44 of them and "Oct 2025" 58.
+    const gaps = (ticks: ReturnType<typeof ticksOf>) => ticks.slice(1).map(({ left }, index) => ((left - ticks[index]!.left) / 100) * 226);
+    const every = (days: number) => Array.from({ length: 60 }, (_, index) => day(new Date(Date.UTC(2025, 9, 1, 4) + index * days * 86_400_000).toISOString()));
+    expect(Math.min(...gaps(ticksOf(every(1))))).toBeGreaterThan(48);
+    expect(Math.min(...gaps(ticksOf(every(4))))).toBeGreaterThan(62);
+  });
+
   test('one game has one day, and none has none', () => {
     expect(ticksOf([day('2026-12-01T04:00:00Z')])).toEqual([{ left: 50, label: '1 Dec' }]);
     expect(ticksOf([])).toEqual([]);
