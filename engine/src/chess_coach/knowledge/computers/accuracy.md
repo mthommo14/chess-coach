@@ -6,12 +6,13 @@ related: computers/evaluation, computers/brilliant-moves, tournaments/fair-play
 ---
 
 Accuracy says how close your moves came to the engine's choice, on a scale up to 100.
-It is worked out from how much winning chance each move gave away, and 100 means that no move gave anything away.
+It is worked out from how much winning chance each move gave away, and 100 means that every move was the engine's first choice.
 It depends on the game as much as on you: a quick win against weak play may give 90, and a wild fight between strong players 60.
 So do not compare two games by it.
 Two sites can also give different numbers for the same game, because their formulas differ.
-This app counts strictly: most moves in any game are easy, so it takes the average of your moves and doubles what is missing to 100.
-In bullet games, and for players rated under 700, its number is still on the high side.
+In this app the engine's first choice costs nothing, and any other move costs what it gave away, and at least a little.
+Its number comes close to the one on Chess.com, and will not be the same.
+It is little tested in bullet games and for players rated over 1200, so trust it less there.
 To see whether you improve, count serious mistakes over many games.
 
 ## Asked
