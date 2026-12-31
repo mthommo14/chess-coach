@@ -4,6 +4,9 @@ import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 import type { ProgressGame } from '@/api/types';
 
 import { AccuracyChart, Legend } from './progress/AccuracyChart';
+import { Stricter } from './progress/Stricter';
+import { isTold } from './progress/told';
+import { STRICTER } from './progress/words';
 
 const outcomes = ['won', 'lost', 'drew'] as const;
 const some = (count: number): readonly ProgressGame[] => Array.from({ length: count }, (_, at) => ({ id: `g${at}`, ended_at: `2026-11-${String((at % 28) + 1).padStart(2, '0')}T04:00:00Z`, accuracy: 80 + (at % 10), outcome: outcomes[at % 3]! }));
@@ -81,6 +84,17 @@ test('a game that lies under the picture is an arrow at its edge, and still says
   expect(drawn.box.querySelector('.plot path.lost')!.parentElement!.getAttribute('y')).toBe('100%');
   expect(drawn.box.querySelector('.plot')!.getAttribute('aria-valuetext')).toBe('Lost, 20 November, accuracy 12');
   expect(drawn.box.querySelector('.legend')!.textContent).toContain('Under 40');
+});
+
+test('that accuracy is counted more strictly is said until it is put away', () => {
+  drawn = draw(<Stricter />);
+  expect(drawn.box.textContent).toContain(STRICTER);
+  expect(isTold()).toBe(false);
+  doing(() => drawn.box.querySelector('button')!.click());
+  expect(drawn.box.textContent).toBe('');
+  drawn.end();
+  drawn = draw(<Stricter />);
+  expect(drawn.box.textContent).toBe('');
 });
 
 test('one game is a dot in the middle', () => {

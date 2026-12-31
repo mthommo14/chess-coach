@@ -43,6 +43,10 @@
   height: 236px;
   margin: 0 30px 42px 32px;
 }
+/* The number of the top line needs its room under what is said there once. */
+.notice + .chart {
+  margin-top: 24px;
+}
 .chart > .across {
   position: absolute;
   inset: 0;

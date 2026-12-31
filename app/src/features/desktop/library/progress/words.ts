@@ -80,6 +80,9 @@ export function accuracyWords({ blocks, says, games_each: each }: ProgressReport
   return says ?? `Your last ${each} games were ${one.accuracy.toFixed(0)} accurate on average, give or take ${one.margin.toFixed(0)}. There are no ${each} before them yet to compare with.`;
 }
 
+/** Said until it is put away, to who knew the numbers from before (`told.ts`). */
+export const STRICTER = 'Accuracy is now counted more strictly, for all your games. You did not get worse.';
+
 // ---------- mistakes ----------
 
 /** "In 31 of 230 games" */
