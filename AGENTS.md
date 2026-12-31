@@ -36,7 +36,7 @@ Then read the README of the part you are changing: [engine/README.md](engine/REA
 Where the code and the contract disagree, the code is wrong.
 A change to the API changes `docs/api.md` in the same commit, and the report says so, because the other side depends on it.
 Where the contract is silent and you have to choose, choose, make both sides match, and write the choice into `docs/api.md`.
-[docs/shared.json](docs/shared.json) lists what both sides must name alike: the pages, the coach's tools and the steps of Stockfish.
+[docs/shared.json](docs/shared.json) lists what both sides must name alike: the pages, the labels of a move, the coach's tools and the steps of Stockfish.
 A test on each side holds its own values against it, so a change to one of them changes the list and the other side in the same commit.
 
 ## Chess conventions

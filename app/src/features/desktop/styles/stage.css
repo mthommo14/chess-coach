@@ -15,11 +15,13 @@
   box-shadow: var(--shadow-board);
   /* A badge and a warning are the same deep colours in both themes, because the board hardly changes. */
   --deep-brilliant: #02717a;
+  --deep-great: #27713d;
   --deep-good: #27713d;
   --deep-good-move: #47617a;
   --deep-book: #5a5a5a;
   --deep-inaccuracy: #88640d;
   --deep-mistake: #a7520e;
+  --deep-miss: #94397c;
   --deep-blunder: #b63039;
   /* How long until the piece that has just been played stands on its square: what follows from the move waits for it. */
   --glide: 0ms;
@@ -378,6 +380,9 @@
 .badge.brilliant {
   background: var(--deep-brilliant);
 }
+.badge.great {
+  background: var(--deep-great);
+}
 .badge.good {
   background: var(--deep-good);
 }
@@ -392,6 +397,9 @@
 }
 .badge.mistake {
   background: var(--deep-mistake);
+}
+.badge.miss {
+  background: var(--deep-miss);
 }
 .badge:is(.blunder, .not-it) {
   background: var(--deep-blunder);

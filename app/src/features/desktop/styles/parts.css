@@ -147,7 +147,7 @@ button.move[aria-current] {
 .brilliant {
   --g: var(--brilliant);
 }
-:is(.best, .excellent, .good) {
+:is(.great, .best, .excellent, .good) {
   --g: var(--ok);
 }
 .inaccuracy {
@@ -156,11 +156,26 @@ button.move[aria-current] {
 :is(.mistake, .missed_mate) {
   --g: var(--mistake);
 }
+.miss {
+  --g: var(--miss);
+}
 :is(.blunder, .allowed_mate) {
   --g: var(--red);
 }
 .book {
   --g: var(--ink-3);
+}
+/* The sign of a grade that is drawn and not written, as high as the letters beside it. */
+.drawn-sign {
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  margin-left: 2px;
+  vertical-align: -0.1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* ---------- buttons ---------- */

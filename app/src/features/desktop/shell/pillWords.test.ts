@@ -37,6 +37,8 @@ test('a move that gave something away has its sign, and a mistake is wholly in t
   const of = board({ subject: GAME, line: { ...moves('e2e4', 'f7f6'), cursor: 2 } });
   expect(words(of, review)).toEqual({ kind: 'move', number: '1...', san: 'f6', grade: 'blunder', bad: true });
   expect(words(of, graded('Inaccuracy'))).toMatchObject({ grade: 'inaccuracy', bad: false });
+  expect(words(of, graded('Miss'))).toMatchObject({ grade: 'miss', bad: true });
+  expect(words(of, graded('Great'))).toMatchObject({ grade: 'great', bad: false });
   expect(words({ ...of, line: { ...of.line, cursor: 1 } }, review)).toMatchObject({ san: 'e4', grade: null, bad: false });
 });
 

@@ -677,8 +677,8 @@ export interface PlayedGame {
 
 export type GameOutcome = 'won' | 'lost' | 'drew';
 export type TimeClass = 'rapid' | 'blitz' | 'bullet' | 'daily';
-/** Chess.com's bands of expected points lost. */
-export type MoveLabel = 'Best' | 'Excellent' | 'Good' | 'Inaccuracy' | 'Mistake' | 'Blunder';
+/** How good a move was, in the words of `labels` in docs/shared.json. No answer has `Great` and `Miss` yet. */
+export type MoveLabel = 'Great' | 'Best' | 'Excellent' | 'Good' | 'Inaccuracy' | 'Mistake' | 'Miss' | 'Blunder';
 
 export interface GameSummary {
   readonly id: string;

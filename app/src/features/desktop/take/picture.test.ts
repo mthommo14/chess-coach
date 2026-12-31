@@ -15,7 +15,7 @@ import { positionBoard } from '../store/play';
 import { aiBoard, gameBoard, setBoard } from '../store/subjects';
 import { pictureOf } from './picture';
 
-const PAINTS = ['--better', '--threat', '--look', '--deep-blunder', '--deep-good', '--deep-good-move'];
+const PAINTS = ['--better', '--threat', '--look', '--deep-blunder', '--deep-good', '--deep-good-move', '--deep-great', '--deep-miss'];
 
 /** What was painted on the last canvas: the paths with their colour, the words, and the discs with where they begin. */
 let painted: { readonly paths: [string, string][]; readonly words: string[]; readonly discs: string[]; readonly places: [number, number][] };
@@ -93,6 +93,19 @@ test('a game between AIs has the badge of the move on the board', async () => {
   expect(painted.words).toContain('??');
   await pictureOf(go(board, 2));
   expect(painted.discs).toEqual([]);
+});
+
+test('a great move and a miss have their badges in the picture', async () => {
+  const labelled = (label: string) => ({ ...REVIEW, moves: REVIEW.moves.map((move, index) => (index === 3 ? { ...move, label } : move)) }) as unknown as GameReview;
+  provide('game:g1', labelled('Great'));
+  await pictureOf(game(4));
+  expect([painted.discs.includes('deep-great'), painted.words.includes('!'), arrowed('h5', 'e5')]).toEqual([true, true, []]);
+  provide('game:g1', labelled('Miss'));
+  await pictureOf(game(4));
+  expect(painted.discs).toContain('deep-miss');
+  const miss = ON_BADGE.miss;
+  expect(painted.paths).toContainEqual(['#fff', 'lines' in miss ? miss.lines : null]);
+  expect([arrowed('h5', 'e5'), arrowed('b8', 'c6')]).toEqual([['threat'], ['better']]);
 });
 
 test('a good move of a puzzle has the thumb that it has on the board', async () => {

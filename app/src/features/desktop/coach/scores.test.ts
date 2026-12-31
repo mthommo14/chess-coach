@@ -63,6 +63,6 @@ test('other numbers stay words', () => {
 });
 
 test('a cell that only says how good a move was has the colour of that', () => {
-  expect(['Mistake', 'Best move', 'blunder', 'A mistake.'].map(gradeIn)).toEqual(['mistake', 'best', 'blunder', 'mistake']);
+  expect(['Mistake', 'Best move', 'blunder', 'A mistake.', 'Miss', 'A great move'].map(gradeIn)).toEqual(['mistake', 'best', 'blunder', 'mistake', 'miss', 'great']);
   expect(['About level', 'Good for White', 'move', ''].map(gradeIn)).toEqual([null, null, null, null]);
 });

@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
 
 import { isMeant, type Act, type Control } from '../board/controlTable';
+import { GradeSign } from '../board/GradeMark';
 import { drawnNow } from '../board/hand';
 import { isFinger, setPen, usePen } from '../board/pen';
 import { useLoss } from '../board/play/loss';
@@ -11,7 +12,6 @@ import { act } from '../drive/acts';
 import { flip, leaveLibrary, rubOut } from '../drive/actions';
 import { useAiGame } from '../drive/data';
 import { Icon } from '../Icon';
-import { GRADE_SYMBOL } from '../reviewModel';
 import { usePick } from '../store/pick';
 import { useBoard } from '../store/workspace';
 import { holdToast, letToastGo, pressToast, toastAt, useToast } from '../toast';
@@ -228,7 +228,7 @@ function Told({ saying, short }: { readonly saying: Saying; /** It has room for 
     <span className={`told move${grade ? ` ${grade}` : ''}${bad ? ' bad' : ''}`}>
       <span>{number}</span>
       <Notation san={san} />
-      {grade ? <em>{GRADE_SYMBOL[grade]}</em> : null}
+      {grade ? <em><GradeSign grade={grade} /></em> : null}
     </span>
   );
 }

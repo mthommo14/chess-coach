@@ -263,6 +263,9 @@
 .words td[data-grade='mistake'] {
   color: var(--mistake);
 }
+.words td[data-grade='miss'] {
+  color: var(--miss);
+}
 .words td[data-grade='blunder'] {
   color: var(--red);
 }
