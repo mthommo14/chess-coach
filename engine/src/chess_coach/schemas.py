@@ -131,6 +131,7 @@ GAME_REPORTS = {
     "under_a_minute_from": pl.Int32,  # the move number where his clock first showed under a minute
     "top_pattern": pl.String,
     "patterns": pl.List(pl.String),
+    "accuracy_rule": pl.Int32,  # the analyse.ACCURACY_RULE that the five accuracies go by; null is the first
 }
 
 CLUSTERS = {

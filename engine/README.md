@@ -52,6 +52,11 @@ A rebuild writes a complete new database next to the old one and renames it into
 On Windows an open file cannot be replaced: the rebuild retries for 15 seconds and then stops with a clear message, leaving the old database intact, and the command can be run again.
 The API only holds the file for the length of one request, so in practice the swap succeeds while the API is running.
 
+Every accuracy in `coach.duckdb` goes by today's rule, also in tables that an older version of the program made.
+Whoever reads them or adds a game to them first has all of them worked out again from `moves` (`classify.rescore`), which takes a second or two and asks Stockfish nothing.
+The hosted copy does the same with a file it has fetched, and a file of a game between AIs is left as it is and worked out whenever it is read (`aigame.read`).
+A change to the rule needs a higher `analyse.ACCURACY_RULE` and nothing else.
+
 The coach's SQL tool (`query_data`) runs in a sandbox: `coach.duckdb` and the library opened read-only, a copy of the state without the conversations, the spending and the web app's threads, then all file system access disabled (`enable_external_access = false`) and the configuration locked, so a query cannot read or write any other file, attach anything or install anything.
 One answer is at most 200 rows and about 40,000 characters, and a value over 2,000 characters is cut short and says so.
 On top of that, only a single `SELECT` statement is accepted, results are capped by a row limit and a watchdog interrupts queries that run too long.
@@ -62,6 +67,8 @@ On top of that, only a single `SELECT` statement is accepted, results are capped
   Key columns: `game_id`, `url`, `end_time` (UTC), `time_class`, `rules`, `my_color` (`w`/`b`), `my_rating`, `opp_username`, `opp_rating`, `outcome` (`W`/`D`/`L`), `eco`, `opening`, `pgn`.
 - `moves`: one row per engine-analysed move (both players).
   Key columns: `game_id`, `ply`, `move_no`, `mine`, `san`, `uci`, `fen_before`, `best_uci`, `best_san`, `best_line` (SAN, up to 8 plies), `eval_before_cp` and `eval_after_cp` (White's view), `mover_win_before`, `mover_win_after` (0-100), `loss` (expected points, 0-1), `cls` (move label), `accuracy`, `clock_s`, `spent_s`, `non_pawn`.
+- `game_reports`: one row per analysed game, with its story and its accuracies.
+  `accuracy_rule` says by which rule the accuracies were made (`analyse.ACCURACY_RULE`), and is empty in a row from before there was a second rule.
 - `events`, `clusters`, `cluster_features`, `puzzles`, `brilliants`: described with the steps that build them below.
 - `meta`: `built_at`.
 

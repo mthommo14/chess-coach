@@ -172,6 +172,11 @@ def accuracy(mover_win_before: float, mover_win_after: float) -> float:
     return round(max(0.0, min(100.0, raw)), 2)
 
 
+# Which rule `game_accuracy` is. A stored accuracy says by which one it was made (`classify.rescore`), so this goes up
+# whenever the same moves would get another number. The first rule was the plain average, and left no number.
+ACCURACY_RULE = 2
+
+
 def game_accuracy(accuracies: Iterable[float | None]) -> float | None:
     """The accuracy of one side in a game, or in a part of it, from those of its moves: their average, with its distance
     from 100 doubled. The average alone is near 90 for almost every game, because most moves give little away. None

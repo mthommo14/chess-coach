@@ -12,12 +12,13 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from itertools import pairwise
+from itertools import groupby, pairwise
 
 import chess
+import duckdb
 
 from chess_coach import db, exchange, words
-from chess_coach.analyse import game_accuracy, write_parquet
+from chess_coach.analyse import ACCURACY_RULE, game_accuracy, write_parquet
 from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir
 from chess_coach.events import is_set_up, line_ucis, phase
 from chess_coach.kpis import MIN_GAMES
@@ -389,6 +390,7 @@ def game_report(game: dict, moves: list[dict], mistakes: list[dict]) -> dict:
         "verdict": verdict(name, game["outcome"], moves, neutral=others(game) is not None),
         "turning_ply": turn["ply"] if turn else None,
         **accuracies(moves),
+        "accuracy_rule": ACCURACY_RULE,
         "worst_phase": max(lost, key=lambda p: lost[p]) if sum(lost.values()) > 0 else None,
         "mistakes": sum(m["cls"] == "Mistake" for m in mine),
         "blunders": sum(m["cls"] == "Blunder" for m in mine),
@@ -412,6 +414,45 @@ def key_moments(moves: list[dict], limit: int = KEY_MOMENTS) -> list[int]:
     live = [m for m in moves if m["loss"] >= 0.10 and m["mover_win_before"] >= 15 and m["mover_win_after"] <= 85]
     top = sorted(live, key=lambda m: (-m["loss"], m["ply"]))[:limit]
     return sorted(m["ply"] for m in top)
+
+
+# ---------- one rule for all games ----------
+
+
+def by_one_rule(con: duckdb.DuckDBPyConnection) -> bool:
+    """Whether every report in this database has its accuracies by today's rule. One whose moves are not there cannot be
+    made again, and is not counted."""
+    old = "SELECT count(*) FROM game_reports WHERE {} game_id IN (SELECT game_id FROM moves)"
+    try:
+        found = con.execute(old.format("accuracy_rule IS DISTINCT FROM ? AND"), [ACCURACY_RULE])
+    except duckdb.BinderException:  # the table is from before the rule was kept
+        found = con.execute(old.format(""))
+    except duckdb.CatalogException:  # and this database from before there were reports
+        return True
+    return found.fetchone()[0] == 0
+
+
+def rescore(con: duckdb.DuckDBPyConnection) -> bool:
+    """Work the accuracies of every report out again from the moves when some go by an older rule, and change nothing
+    else. Two rules side by side would look like a player who got worse. Returns whether there was anything to do.
+
+    It needs none of the pipeline's packages, because the hosted copy does this to what was published before."""
+    if by_one_rule(con):
+        return False
+    moves = db.fetch_dicts(con.execute(
+        "SELECT game_id, mine, move_no, non_pawn, fen_before, accuracy FROM moves "
+        "WHERE game_id IN (SELECT game_id FROM game_reports) ORDER BY game_id, ply"
+    ))  # fmt: skip
+    found = {game_id: accuracies(list(rows)) for game_id, rows in groupby(moves, key=lambda m: m["game_id"])}
+    names = list(next(iter(found.values())))
+    con.execute("ALTER TABLE game_reports ADD COLUMN IF NOT EXISTS accuracy_rule INTEGER")
+    con.execute(
+        f"UPDATE game_reports r SET accuracy_rule = ?, {', '.join(f'{name} = new.{name}' for name in names)} "
+        f"FROM (SELECT unnest(?::VARCHAR[]) AS game_id, "
+        f"{', '.join(f'unnest(?::DOUBLE[]) AS {name}' for name in names)}) new WHERE r.game_id = new.game_id",
+        [ACCURACY_RULE, list(found), *([one[name] for one in found.values()] for name in names)],
+    )
+    return True
 
 
 # ---------- across games ----------

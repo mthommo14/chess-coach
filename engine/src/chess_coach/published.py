@@ -111,8 +111,11 @@ def publish(with_library: bool = True) -> dict[str, dict]:
     everyone = _those_published()
     for who in everyone:
         with config.playing_as(who):
-            if not coach_db().exists():
-                raise SystemExit(f"There is nothing to publish yet for {_own_shelf()}: analyse their games first.")
+            try:
+                db.ready()
+            except db.DatabaseMissingError as err:
+                message = f"There is nothing to publish yet for {_own_shelf()}: analyse their games first."
+                raise SystemExit(message) from err
     supabase.make_private_bucket()
     out = {SHARED: _publish(SHARED, with_library)}
     for who in everyone:
@@ -396,6 +399,8 @@ class _Shelf:
         path.parent.mkdir(parents=True, exist_ok=True)
         fresh = path.with_name(f"{path.name}.new")
         fresh.write_bytes(body)
+        if file.name == "coach.duckdb":  # it may be from an older version of the program than this one
+            db.rescore(fresh)
         os.utime(fresh, times)
         os.replace(fresh, path)
         self.placed[file.name] = entry["sha256"]

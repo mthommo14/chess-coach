@@ -13,10 +13,11 @@ def _locked(step):
 
     @functools.wraps(step)
     def run(args: argparse.Namespace) -> None:
-        from chess_coach import lock
+        from chess_coach import db, lock
 
         try:
             with lock.pipeline():
+                db.bring_up()
                 step(args)
         except lock.PipelineBusyError as err:
             raise SystemExit(f"{err} Wait for it to finish, then run this again.") from err

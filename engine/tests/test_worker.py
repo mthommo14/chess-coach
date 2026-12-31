@@ -15,6 +15,7 @@ import pytest
 from chess_coach import (  # fmt: skip
     accounts_store,
     analyse,
+    classify,
     collect,
     config,
     db,
@@ -35,6 +36,7 @@ from chess_coach import work_queue as q
 from tests import queue_world as world
 from tests import worker_child
 from tests.sites_fake import chess_com_game, lichess_game
+from tests.test_one_rule import make_older, reports, stored
 
 pytestmark = pytest.mark.usefixtures("shared")
 
@@ -290,6 +292,25 @@ def test_a_refresh_goes_on_in_turns_until_there_are_enough_to_see_a_pattern(one,
     ]
     assert looked_at(three_of_many) == [str(n) for n in range(100, 120)]
     assert len(sites.asked) == asked, "they were fetched in the first turn"
+
+
+def test_a_refresh_with_nothing_new_brings_older_tables_along(one, fetched, monkeypatch):
+    """They were made and put out before a game's accuracy was counted as it is now, and nothing is classified again."""
+    monkeypatch.setattr(newcomer, "PARTS", (1, 2, 9))  # all twelve
+    q.first(world.add("acct_00000000p1"))
+    work(one)
+    with as_the_site("acct_00000000p1"):
+        right = reports()
+        make_older()
+        published.keep_version(version := published.publish_player())
+        world.change("UPDATE shelves SET version = ?", version)
+        assert stored() != right
+    monkeypatch.setattr(classify, "run", lambda: pytest.fail("there is nothing to classify"))
+    q.refresh("acct_00000000p1")
+    assert turns(one, "acct_00000000p1") == ["There are no new games."]
+    with as_the_site("acct_00000000p1"):
+        assert reports() == right and stored() == right
+        assert published.version_here() == q.version("acct_00000000p1")
 
 
 def test_a_refresh_says_how_many_are_ready_once_the_site_has_them(one, three_of_many, sites, on_the_site):
