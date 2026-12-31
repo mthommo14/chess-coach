@@ -190,7 +190,8 @@ Nothing shows these labels to a player yet: the app still goes by the bands of `
 
 `uv run chess-coach move-labels` puts the labels of the analysed games into the table `move_labels` (`src/chess_coach/labelled_games.py`).
 
-- It takes about a second and a half for each position and process, and most of that is the full-size Stockfish.
+- A worker needs about two seconds for each position, less or more by the game, and most of that is the full-size Stockfish.
+  It holds one Stockfish of each size, which take up to 850 MB of memory together, so on a computer with little memory give `--workers` a small number.
   `--games 10` labels only the newest ten that have no labels.
 - Each game is kept in `parquet/move_labels.parquet` as soon as it is done, and all of them go into `coach.duckdb` when the command ends.
   A rebuild of that database takes the file with it.

@@ -1,9 +1,9 @@
 """`chess-coach move-labels`: labels close to Chess.com's for the moves of the player's analysed games.
 
-A game needs two searches of each of its positions, which takes about a minute, and then `move_labels` judges it as a
-whole. The newest game comes first, and each is kept in parquet/move_labels.parquet as soon as it is done, so the
-command can be stopped at any time and goes on where it was. Nothing is done twice: the searches stay in `depths`, and a
-game gets other labels only when the rules have changed, or the move that the app shows as the best.
+A game needs two searches of each of its positions, which takes one worker two or three minutes, and then `move_labels`
+judges it as a whole. The newest game comes first, and each is kept in parquet/move_labels.parquet as soon as it is
+done, so the command can be stopped at any time and goes on where it was. Nothing is done twice: the searches stay in
+`depths`, and a game gets other labels only when the rules have changed, or the move that the app shows as the best.
 
 Nobody waits for this, so it makes room. It holds the pipeline's lock only for the moment in which the table goes into
 the database, and while a player's job is under way it searches nothing. It knows of the jobs on this computer, and not
