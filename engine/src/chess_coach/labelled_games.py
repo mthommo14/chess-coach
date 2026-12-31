@@ -1,0 +1,280 @@
+"""`chess-coach move-labels`: labels close to Chess.com's for the moves of the player's analysed games.
+
+A game needs two searches of each of its positions, which takes about a minute, and then `move_labels` judges it as a
+whole. The newest game comes first, and each is kept in parquet/move_labels.parquet as soon as it is done, so the
+command can be stopped at any time and goes on where it was. Nothing is done twice: the searches stay in `depths`, and a
+game gets other labels only when the rules have changed, or the move that the app shows as the best.
+
+Nobody waits for this, so it makes room. It holds the pipeline's lock only for the moment in which the table goes into
+the database, and while a player's job is under way it searches nothing. It knows of the jobs on this computer, and not
+of those that `worker` does for the site.
+
+The app shows none of it yet, and no other table changes.
+"""
+
+from __future__ import annotations
+
+import concurrent.futures
+import logging
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import astuple
+
+import chess
+import duckdb
+
+from chess_coach import config, db, depths, fullspeed, jobs, lock, move_labels, players, stockfish
+from chess_coach.config import coach_db, games_parquet, moves_parquet, parquet_dir
+from chess_coach.files import replace
+from chess_coach.lazy import pl, schemas
+from chess_coach.move_labels import DEPTH, FINE, RULES, Labelled, Position, RefusedError
+
+log = logging.getLogger("chess_coach.labelled_games")
+
+LOOK = 3.0  # seconds between two looks whether a job is under way
+WAIT_FOR_LOCK = 20.0  # seconds that the table waits for a step that changes the others
+GIVE_UP = 3  # games in a row on which Stockfish failed
+
+
+def run(games: int | None = None, workers: int | None = None) -> None:
+    """Label the newest `games` that have no labels, or all of them."""
+    stockfish.command(full=True)  # which says at once when it is missing
+    if not moves_parquet().exists():
+        print("No game is analysed yet, so there is nothing to label.")
+        return
+    fullspeed.step_back()
+    with lock.labels():
+        try:
+            _label(games, workers or jobs.workers())
+        except KeyboardInterrupt:
+            print("Stopped. The games that were done keep their labels.")
+        finally:
+            _into_the_database()
+        left = len(unlabelled())
+    if left:
+        print(f"{_games(left)} without labels. Run this again to go on.")
+    else:
+        print("Every analysed game has its labels.")
+
+
+def _games(n: int) -> str:
+    return "1 game is" if n == 1 else f"{n} games are"
+
+
+# ---------- which games, and what is kept ----------
+
+
+def file():
+    return parquet_dir() / db.files()["move_labels"]
+
+
+def kept() -> pl.DataFrame:
+    return pl.read_parquet(file()) if file().exists() else pl.DataFrame(schema=schemas.MOVE_LABELS)
+
+
+def unlabelled() -> list[dict]:
+    """The analysed games of which a move has no label by today's rules, the newest first: `game_id`, `end_time` and
+    the number of `moves`."""
+    moves = pl.read_parquet(moves_parquet(), columns=["game_id", "ply", "san", "uci", "best_uci"])
+    labels = kept().filter(pl.col("rules") == RULES).select("game_id", "ply", "label")
+    # The rules gave Best to the move that was the best then. Another one can be, since the ending was looked at again.
+    as_shown = (pl.col("label") == "Best") == (pl.col("uci") == pl.col("best_uci"))
+    free = pl.col("best_uci").is_null() | pl.col("san").str.ends_with("#") | ~pl.col("label").is_in(FINE)
+    right = pl.col("label").is_not_null() & (free | as_shown)
+    left = (
+        moves.join(labels, on=["game_id", "ply"], how="left")
+        .group_by("game_id")
+        .agg(right.all().alias("right"), pl.len().alias("moves"))
+        .filter(~pl.col("right"))
+    )
+    ended = pl.read_parquet(games_parquet(), columns=["game_id", "end_time"])
+    return (
+        left.join(ended, on="game_id", how="left")
+        .sort("end_time", "game_id", descending=True, nulls_last=True)
+        .select("game_id", "end_time", "moves")
+        .to_dicts()
+    )
+
+
+def _keep(game_id: str, found: list[Labelled]) -> None:
+    """The labels of one game into the file, in place of those it had. Those of games that are gone go."""
+    here = pl.read_parquet(moves_parquet(), columns=["game_id"]).unique()
+    others = kept().filter(pl.col("game_id") != game_id).join(here, on="game_id", how="semi")
+    rows = [(game_id, *astuple(one), RULES) for one in found]
+    new = pl.DataFrame(rows, schema=schemas.MOVE_LABELS, orient="row").with_columns(pl.col("sure").round(3))
+    part = file().with_suffix(".tmp")
+    pl.concat([others, new]).sort("game_id", "ply").write_parquet(part)
+    replace(part, file())
+
+
+def _into_the_database() -> None:
+    """Have the table in coach.duckdb as it is in the file. Every other table stays as it is."""
+    if not coach_db().exists() or _in_the_database():  # it takes the file with it when it is built
+        return
+    try:
+        with lock.pipeline(wait_seconds=WAIT_FOR_LOCK):
+            if not _in_the_database():  # by now
+                db.put("move_labels")
+    except (lock.PipelineBusyError, db.DatabaseBusyError):
+        print("The labels are kept. They are not in coach.duckdb yet, because something else has it open: the next "
+              "refresh puts them there, and so does running this again.")  # fmt: skip
+
+
+def _in_the_database() -> bool:
+    try:
+        with duckdb.connect(str(coach_db()), read_only=True) as con:
+            con.execute("SET python_enable_replacements = false")  # or it takes the module of that name for the table
+            there = con.execute(f"SELECT {', '.join(schemas.MOVE_LABELS)} FROM move_labels").fetchall()
+    except duckdb.CatalogException:  # a database from before there was such a table
+        return False
+    return sorted(there) == sorted(kept().rows())
+
+
+# ---------- the work ----------
+
+
+class _Pair:
+    """The two Stockfish that a position needs. They take turns."""
+
+    def __init__(self):
+        self.small, self.full = stockfish.Engine(), stockfish.Engine(full=True)
+
+    def quit(self) -> None:
+        self.small.quit()
+        self.full.quit()
+
+
+Ask = Callable[[Callable[[_Pair], object]], concurrent.futures.Future]
+
+
+def _label(games: int | None, workers: int) -> None:
+    tried: set[str] = set()
+    todo = unlabelled()[:games]
+    if not todo:
+        return
+    print(f"{_games(len(todo))} to label, the newest first. Ctrl+C stops it, and what is done stays.", flush=True)
+    room, failed, began, moves = _Room(), 0, time.monotonic(), 0
+    with stockfish.side_by_side(workers, _Pair) as ask:
+        try:
+            while todo:
+                game = todo[0]
+                tried.add(game["game_id"])
+                try:
+                    found = _judge(game["game_id"], ask, room)
+                    failed = 0
+                except stockfish.EngineFailedError as err:
+                    failed += 1
+                    if failed == GIVE_UP:
+                        raise
+                    log.warning("Game %s is left for the next run: %s", game["game_id"], err)
+                    found = []
+                if found:
+                    _keep(game["game_id"], found)
+                moves += game["moves"]
+                # What is left is asked again each time, because a job can have brought a newer game.
+                left = [one for one in unlabelled() if one["game_id"] not in tried]
+                todo = left if games is None else left[: games - len(tried)]
+                spent = time.monotonic() - began - room.waited
+                print(_so_far(game, bool(found), len(tried), todo, spent / moves), flush=True)
+        finally:
+            room.close()
+
+
+def _so_far(game: dict, labelled: bool, done: int, todo: list[dict], each: float) -> str:
+    day = f" of {game['end_time'].astimezone(config.time_zone()):%Y-%m-%d}" if game["end_time"] else ""
+    what = f"{game['moves']} moves labelled" if labelled else "left without labels, see above"
+    minutes = round(sum(one["moves"] for one in todo) * each / 60)
+    time_left = f", about {minutes} minute{'s' * (minutes != 1)} left" if minutes else ""
+    return f"[{done}/{done + len(todo)}] game {game['game_id']}{day}: {what}{time_left}"
+
+
+def _judge(game_id: str, ask: Ask, room: _Room) -> list[Labelled]:
+    """The labels of a game, or none when the rules refuse it. What they lack is searched once more before that."""
+    game = _positions(game_id)
+    _search(game, range(len(game)), ask, room)
+    if lacking := [i for i in range(len(game)) if _lacks(game, i)]:
+        _search(game, lacking, ask, room, again=True)
+    try:
+        return move_labels.judge(game)
+    except RefusedError as err:
+        log.warning("Game %s gets no labels: %s", game_id, err)
+        return []
+
+
+def _positions(game_id: str) -> list[Position]:
+    """Every position of the game, not searched yet."""
+    rows = pl.read_parquet(moves_parquet()).filter(pl.col("game_id") == game_id).sort("ply").to_dicts()
+    end = chess.Board(rows[-1]["fen_before"])
+    end.push_uci(rows[-1]["uci"])
+    return [*(Position(r["fen_before"], r["uci"], r["best_uci"]) for r in rows), Position(end.fen())]
+
+
+def _lacks(game: list[Position], i: int) -> bool:
+    here, last = game[i], i + 1 == len(game)
+    return not move_labels.is_over(chess.Board(here.fen)) and any(
+        move_labels.lacks(search, last) for search in (here.one, here.two)
+    )
+
+
+def _search(game: list[Position], which, ask: Ask, room: _Room, again: bool = False) -> None:
+    """Put what Stockfish finds about these positions into the game."""
+
+    def both(board: chess.Board) -> Callable[[_Pair], tuple]:
+        def search(pair: _Pair) -> tuple:
+            room.make()
+            return (
+                depths.search(pair.small, board, DEPTH, again=again),
+                depths.search(pair.full, board, DEPTH, lines=2, again=again),
+            )
+
+        return search
+
+    boards = {i: chess.Board(game[i].fen) for i in which}
+    asked = {i: ask(both(board)) for i, board in boards.items() if not move_labels.is_over(board)}
+    try:
+        for i, search in asked.items():
+            while not search.done():  # Windows hears Ctrl+C only between two waits
+                concurrent.futures.wait([search], timeout=1)
+            one, two = search.result()
+            game[i] = Position(game[i].fen, game[i].move, game[i].best, one, two)
+    finally:
+        for search in asked.values():
+            search.cancel()
+
+
+class _Room:
+    """Makes room for whoever waits: `make` comes back when no job is under way."""
+
+    def __init__(self):
+        self.waited = 0.0
+        self._one = threading.Lock()  # who looks and speaks for all
+        self._closed = threading.Event()
+        self._looked = -LOOK
+
+    def make(self) -> None:
+        with self._one:
+            began = time.monotonic()
+            if began - self._looked < LOOK or self._closed.is_set():
+                return
+            if _a_job_is_under_way():
+                print("The app is fetching or analysing games. This waits until that is done.", flush=True)
+                while not self._closed.wait(LOOK) and _a_job_is_under_way():
+                    pass
+                if not self._closed.is_set():
+                    print("Going on.", flush=True)
+                self.waited += time.monotonic() - began
+            self._looked = time.monotonic()
+
+    def close(self) -> None:
+        """Let everybody go, because the run is over."""
+        self._closed.set()
+
+
+def _a_job_is_under_way() -> bool:
+    """Whether any player on this computer has one."""
+    for player in players.everyone():
+        with config.playing_as(player):
+            if jobs.active():
+                return True
+    return False

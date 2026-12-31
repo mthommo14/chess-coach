@@ -1,5 +1,5 @@
-"""Locks that hold between processes: one pipeline at a time for each player, one request at a time to each site, and
-one worker in each folder.
+"""Locks that hold between processes: one pipeline at a time for each player and one that labels their moves, one
+request at a time to each site, and one worker in each folder.
 
 A lock is an exclusive transaction on a small SQLite file, because SQLite's file locks work the same on Windows,
 Linux and macOS and the operating system drops them when a process dies, so a crash never leaves a stale lock.
@@ -27,6 +27,13 @@ def pipeline(wait_seconds: float = 0.0) -> Iterator[None]:
     PipelineBusyError when it is still taken after `wait_seconds`."""
     with _held(data_dir() / "pipeline.lock", wait_seconds, PipelineBusyError("The data is already being refreshed by "
                                                                              "another process.")):  # fmt: skip
+        yield
+
+
+@contextlib.contextmanager
+def labels() -> Iterator[None]:
+    """Held while the player's moves get their labels. That takes long, so it is not the pipeline's lock."""
+    with _held(data_dir() / "labels.lock", 0.0, BusyError("The labels are being made already, in another window.")):
         yield
 
 

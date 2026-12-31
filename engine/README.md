@@ -75,6 +75,14 @@ On top of that, only a single `SELECT` statement is accepted, results are capped
 - `game_reports`: one row per analysed game, with its story and its accuracies.
   `accuracy_rule` says by which rule the accuracies were made (`game_accuracy.ACCURACY_RULE`), and is empty in a row from before there was a second rule.
 - `events`, `clusters`, `cluster_features`, `puzzles`, `brilliants`: described with the steps that build them below.
+- `move_labels`: one row per move that `chess-coach move-labels` has labelled (see "Labels close to Chess.com's").
+  - `game_id`, `ply`: the move, as in `moves`.
+  - `label`: Great, Best, Excellent, Good, Inaccuracy, Mistake, Miss or Blunder.
+    `cls` in `moves` is the label that the app shows.
+  - `reason`: why, as half a sentence.
+    Its win chances are those of the rules and not those of the app, so it is not to be shown to a player.
+  - `sure`: the chance from 0 to 1 that Chess.com gives the same label, with Best, Excellent and Good counted as one.
+  - `rules`: the version of the rules (`move_labels.RULES`).
 - `meta`: `built_at`.
 
 ### state.sqlite tables
@@ -114,6 +122,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `classify` | Names the kind of each mistake and the story of each game by fixed rules (see "Naming mistakes and games"). |
 | `cluster` | Groups the error events into clusters (model and number of clusters chosen by measurement), writes `cluster_id` onto every event, the `clusters`, `cluster_features` and `cluster_selection` tables, and rebuilds `coach.duckdb`. Prints the selection table and the clusters. |
 | `puzzles [--workers N]` | Turns error events into engine-verified puzzles (`puzzles` table). Engine results are cached in `parquet/puzzle_checks.parquet`, so re-runs only verify new candidates. Also finds the brilliant moves in the analysed games (`brilliants` table, see "Brilliant moves"). Prints counts by flavour, cluster and theme, rejections by reason, and the validator result. |
+| `move-labels [--games N] [--workers N]` | Gives the moves of the analysed games labels close to Chess.com's, in the table `move_labels` (see "Labels close to Chess.com's"). The newest game comes first, each is kept when it is done, and Ctrl+C stops it. The next run goes on from there. Nothing in the app shows these labels yet. |
 | `library [--force]` | Downloads the Lichess puzzle library into `<data>/lichess/` (skipped when the file is present) and imports it into `lichess/library.duckdb` (skipped when that file's rows are already imported). Then lists the brilliant moves in it in `lichess/brilliant.duckdb`, which takes about ten minutes with three processes (skipped when that is done for this import and this version of the rule). |
 | `label` | Asks Claude once per cluster for a `title` (six words or fewer), a two-sentence `summary` in the second person and one sentence of `advice`, from the cluster's statistics and five example events; keeps the deterministic fallback title when Claude is unavailable or the answer breaks those rules. |
 | `refresh [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--workers N]` | Runs `collect`, `analyse`, `openings`, `events`, `classify`, `cluster`, `puzzles` and `label` in order. With no game to analyse it still finishes, and says which games there were. |
@@ -178,6 +187,20 @@ Nothing shows these labels to a player yet: the app still goes by the bands of `
   So nothing outside that file may show its numbers, and the reasons, which have them too, are for the table and the log.
 - A game is judged only when both searches of each of its positions are there with every depth, and is refused otherwise.
 - Raise `move_labels.RULES` when a rule or a number changes.
+
+`uv run chess-coach move-labels` puts the labels of the analysed games into the table `move_labels` (`src/chess_coach/labelled_games.py`).
+
+- It takes about a second and a half for each position and process, and most of that is the full-size Stockfish.
+  `--games 10` labels only the newest ten that have no labels.
+- Each game is kept in `parquet/move_labels.parquet` as soon as it is done, and all of them go into `coach.duckdb` when the command ends.
+  A rebuild of that database takes the file with it.
+- A game is labelled again only when the rules have a new version, or when the app shows another best move than before, which `analyse --endings` can cause.
+  Its searches are still in `depths.sqlite` then.
+- It waits while a player on this computer has a job under way, and its processes get only the time that nobody else wants.
+  It does not know of the jobs that `worker` does for the site.
+- A game that the rules refuse has the searches that lack something made once more.
+  If that does not help it is left out, and the log says why.
+- No other table changes, so accuracies, mistakes, patterns, puzzles and reports are the same before and after.
 
 The tests read searches that were made once (`tests/searched.py`), so they need no Stockfish.
 

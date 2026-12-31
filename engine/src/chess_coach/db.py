@@ -81,6 +81,12 @@ def _tables() -> list[Table]:
             "Brilliant moves in the analysed games, played or missed by either side.",
         ),
         Table(
+            "move_labels",
+            "move_labels.parquet",
+            lambda: schemas.MOVE_LABELS,
+            "A label close to Chess.com's for each move, with Miss and Great. The app does not use it yet.",
+        ),
+        Table(
             "opening_moves",
             "opening_moves.parquet",
             lambda: schemas.OPENING_MOVES,
@@ -98,35 +104,62 @@ def build(retry_seconds: float = 15.0) -> dict[str, int]:
     """Rebuild coach.duckdb from the parquet files and swap it into place. Returns the row count per table."""
     from chess_coach import classify  # which reads this module
 
+    counts: dict[str, int] = {}
+    with _replacing(retry_seconds) as tmp, contextlib.closing(duckdb.connect(str(tmp))) as con:
+        for table in _tables():
+            _fill(con, table)
+            counts[table.name] = con.execute(f"SELECT count(*) FROM {table.name}").fetchone()[0]
+        if classify.rescore(con):
+            _write_back(con, "game_reports")
+        con.execute("CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR)")
+        con.execute("INSERT INTO meta VALUES ('built_at', ?)", [datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")])
+        con.execute("CHECKPOINT")
+    return counts
+
+
+def put(name: str, retry_seconds: float = 15.0) -> None:
+    """Make one table again from its parquet file, and leave every other as it is. For whoever holds the pipeline's
+    lock, once there is a database."""
+    [table] = [table for table in _tables() if table.name == name]
+    made = coach_db().stat().st_mtime_ns
+    with _replacing(retry_seconds) as tmp:
+        shutil.copyfile(coach_db(), tmp)
+        with contextlib.closing(duckdb.connect(str(tmp))) as con:
+            _fill(con, table)
+            con.execute("CHECKPOINT")
+    _keep_time(made)
+
+
+@contextlib.contextmanager
+def _replacing(retry_seconds: float) -> Iterator[Path]:
+    """The name of a file to make, which takes the place of coach.duckdb unless something goes wrong with it."""
     target = coach_db()
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(f"{target.name}.build-{os.getpid()}-{threading.get_ident()}")
     for leftover in (tmp, tmp.with_name(tmp.name + ".wal")):
         leftover.unlink(missing_ok=True)
-    counts: dict[str, int] = {}
     try:
-        con = duckdb.connect(str(tmp))
-        try:
-            for table in _tables():
-                path = parquet_dir() / table.parquet
-                if path.exists():
-                    con.execute(f"CREATE TABLE {table.name} AS SELECT * FROM read_parquet(?)", [str(path)])
-                else:
-                    empty = pl.DataFrame(schema=table.schema()).to_arrow()  # noqa: F841 - referenced by name below
-                    con.execute(f"CREATE TABLE {table.name} AS SELECT * FROM empty")
-                con.execute(f"COMMENT ON TABLE {table.name} IS '{_sql_quote(table.description)}'")
-                counts[table.name] = con.execute(f"SELECT count(*) FROM {table.name}").fetchone()[0]
-            if classify.rescore(con):
-                _write_back(con, "game_reports")
-            con.execute("CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR)")
-            con.execute("INSERT INTO meta VALUES ('built_at', ?)", [datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")])
-            con.execute("CHECKPOINT")
-        finally:
-            con.close()
+        yield tmp
         _swap(tmp, target, retry_seconds)
     finally:
         tmp.unlink(missing_ok=True)
-    return counts
+
+
+def _fill(con: duckdb.DuckDBPyConnection, table: Table) -> None:
+    """The table from its parquet file, or empty when there is none. It takes the place of one that is there."""
+    path = parquet_dir() / table.parquet
+    if path.exists():
+        con.execute(f"CREATE OR REPLACE TABLE {table.name} AS SELECT * FROM read_parquet(?)", [str(path)])
+    else:
+        empty = pl.DataFrame(schema=table.schema()).to_arrow()  # noqa: F841 - referenced by name below
+        con.execute(f"CREATE OR REPLACE TABLE {table.name} AS SELECT * FROM empty")
+    con.execute(f"COMMENT ON TABLE {table.name} IS '{_sql_quote(table.description)}'")
+
+
+def _keep_time(made: int) -> None:
+    """Give a database that has nothing new in it the time of the one before, and a millisecond. A file with another
+    time is read anew, and one that is older than the moves was cut short (`newcomer.cut_short`)."""
+    os.utime(coach_db(), ns=(made + 1_000_000, made + 1_000_000))
 
 
 def _write_back(con: duckdb.DuckDBPyConnection, name: str) -> None:
@@ -201,8 +234,7 @@ def bring_up() -> None:
             raise
         log.warning("%s cannot be read and is made again: %s", path, err)
     build()
-    # A file with another time is read anew, and one that is older than the moves was cut short (`newcomer.cut_short`).
-    os.utime(path, ns=(made + 1_000_000, made + 1_000_000))
+    _keep_time(made)
 
 
 # DuckDB raises these for a file that is damaged or that a newer version made. A checksum that is wrong has no class of

@@ -218,3 +218,12 @@ BRILLIANTS = {
     "win_after": pl.Float64,  # the mover's win chance 0-100 after it, and after the best other move
     "win_otherwise": pl.Float64,
 }
+
+MOVE_LABELS = {
+    "game_id": pl.String,
+    "ply": pl.Int32,
+    "label": pl.String,  # one of move_labels.LABELS
+    "reason": pl.String,  # why, with numbers that are not the app's: for the log and not for the player
+    "sure": pl.Float64,  # 0-1, the chance that Chess.com says the same; Best, Excellent and Good count as one
+    "rules": pl.Int32,  # the version of the rules, move_labels.RULES
+}

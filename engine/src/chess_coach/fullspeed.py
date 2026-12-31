@@ -1,4 +1,4 @@
-"""Asking Windows to run a process at full speed.
+"""Asking Windows to run a process at full speed, and leaving that to others.
 
 Windows takes a process without a window for background work and keeps it on the processor's slow cores, even when the
 fast ones have nothing to do. The server, its jobs and Stockfish have no window, and somebody waits for them. On the
@@ -9,6 +9,7 @@ again. Linux and macOS have no such rule.
 """
 
 import os
+import subprocess
 import sys
 
 _POWER_THROTTLING = 4  # ProcessPowerThrottling, in PROCESS_INFORMATION_CLASS
@@ -39,3 +40,17 @@ def ask(pid: int | None = None) -> bool:
         )
     finally:
         kernel.CloseHandle(handle)
+
+
+def step_back() -> None:
+    """Have this process, and all it starts from now on, get only the time that nobody else wants. That is another
+    matter than the slow cores: when nobody wants any, it is as fast as before."""
+    if sys.platform != "win32":
+        os.nice(10)
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.SetPriorityClass(wintypes.HANDLE(kernel.GetCurrentProcess()), subprocess.BELOW_NORMAL_PRIORITY_CLASS)

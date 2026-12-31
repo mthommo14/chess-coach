@@ -172,9 +172,14 @@ def read(game: Sequence[Position]) -> list[Seen]:
     return out
 
 
+def lacks(search: Depths, last: bool) -> list[int]:
+    """The depths that the rules need of a search and that it has not. `last` is whether the position is the one after
+    the last move, of which less is needed."""
+    return [depth for depth in (DEEP if last else (*GLANCE, *WIDE)) if not search.get(depth)]
+
+
 def _needed(search: Depths, last: bool, which: str, at: str) -> Depths:
-    lacking = [depth for depth in (DEEP if last else (*GLANCE, *WIDE)) if not search.get(depth)]
-    if lacking:
+    if lacking := lacks(search, last):
         raise RefusedError(f"The search of {at} by the {which} Stockfish lacks depth {', '.join(map(str, lacking))}.")
     return search
 

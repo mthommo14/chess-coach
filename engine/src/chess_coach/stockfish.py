@@ -17,7 +17,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Iterable, Iterator
-from typing import TypedDict
+from typing import Protocol, TypedDict
 
 import chess
 import chess.engine
@@ -134,12 +134,18 @@ def finished[T](searches: Iterable[concurrent.futures.Future[T]]) -> Iterator[T]
         raise last
 
 
+class Quits(Protocol):
+    def quit(self) -> None: ...
+
+
 @contextlib.contextmanager
-def side_by_side(count: int) -> Iterator[Callable[[Callable[["Engine"], object]], concurrent.futures.Future]]:
+def side_by_side[E: Quits](
+    count: int, make: Callable[[], E] | None = None
+) -> Iterator[Callable[[Callable[[E], object]], concurrent.futures.Future]]:
     """So many Stockfish processes, and a way to ask them: a question goes to the first that is free, in the order the
-    questions came."""
-    engines: queue.Queue[Engine] = queue.Queue()
-    started = [Engine() for _ in range(count)]
+    questions came. `make` makes something else to ask, such as two processes in one."""
+    engines: queue.Queue[E] = queue.Queue()
+    started = [(make or Engine)() for _ in range(count)]
     for engine in started:
         engines.put(engine)
 
