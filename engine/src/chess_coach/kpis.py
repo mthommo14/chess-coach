@@ -11,6 +11,7 @@ from itertools import groupby
 from statistics import fmean, median
 
 from chess_coach import config, db
+from chess_coach.analyse import game_accuracy
 from chess_coach.config import coaching, time_zone
 
 MIN_GAMES = 20  # below this, a shift in the KPIs is indistinguishable from game-to-game noise
@@ -34,13 +35,12 @@ def per_game(moves: list[dict]) -> dict[str, dict]:
             for m, reply in zip(played, after, strict=True)
             if not m["mine"] and m["loss"] >= 0.10 and reply is not None and reply["loss"] is not None
         ]
-        accuracy = _known(m["accuracy"] for m, _ in mine)
         errors = sum(m["cls"] in ("Mistake", "Blunder") for m, _ in mine)
         out[game_id] = {
             "moves": len(mine),
             "errors": errors,
             "blunders": sum(m["cls"] == "Blunder" for m, _ in mine),
-            "accuracy": fmean(accuracy) if accuracy else None,
+            "accuracy": game_accuracy(m["accuracy"] for m, _ in mine),
             "chances": len(chances),
             "punished": sum(reply["loss"] < 0.05 for reply in chances),
             # my blunder where the opponent's best reply captures on the square I just moved to
@@ -77,7 +77,7 @@ def summary(games: list[dict]) -> dict:
         "Results W-D-L": f"{outcomes('W')}-{outcomes('D')}-{outcomes('L')}",
         "Mistake rate per move (median game)": f"{100 * (_median(g['err_rate'] for g in games) or 0):.1f}%",
         "Blunders per game": f"{fmean(g['blunders'] for g in games):.2f}",
-        "Accuracy, Lichess formula (median)": f"{_median(g['accuracy'] for g in games) or 0:.1f}",
+        "Accuracy (median game)": f"{_median(g['accuracy'] for g in games) or 0:.1f}",
         "Accuracy, Chess.com (median, reviewed)": f"{median(acc_cc):.1f} (n={len(acc_cc)})" if acc_cc else "-",
         "Opponent errors punished": f"{100 * punished / chances:.0f}% ({punished}/{chances})" if chances else "-",
         "Hung the piece just moved, per game": f"{fmean(g['hung'] for g in games):.2f}",

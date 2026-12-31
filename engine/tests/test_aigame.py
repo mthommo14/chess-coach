@@ -1,6 +1,7 @@
 """A game between two sides, with scripted answers in place of the models."""
 
 import asyncio
+import json
 import re
 
 import chess
@@ -217,6 +218,18 @@ def test_the_games_in_the_repository_are_whole_and_legal(data_dir):
             assert board.is_checkmate() and board.result() == game["result"]
 
 
+def test_an_older_file_has_todays_accuracy_and_is_left_alone(data_dir):
+    path = aigame.FOLDER / f"{SAVED}.json"
+    before = path.read_bytes()
+    kept = json.loads(before)["white"]["accuracy"]
+    assert kept == 95.6  # the plain average, as every file from before today's rule has it
+    game = aigame.find(SAVED)
+    assert game["white"]["accuracy"] == 91.3 and path.read_bytes() == before
+    again = aigame.live_folder() / "again.json"
+    aigame.write(again, game)  # and a file that has today's number does not get it doubled
+    assert aigame.read(again) == game
+
+
 def test_the_turning_point_is_the_losers_costliest_move(data_dir):
     game = aigame.find("2026-12-22-opus-5-5-vs-opus-5-6")
     turn = game["moves"][aigame.turning_ply(game) - 1]
@@ -233,7 +246,7 @@ def test_the_coach_reads_a_game_and_the_moves_around_the_question():
     assert "`open` ai" in listed["to_start_one"]  # "Set up a game between Opus and Sonnet" got only "I can't"
     assert SAVED in [g["id"] for g in games] and all("line" not in g for g in games)
     whole = tools.read_ai_game({"id": SAVED})
-    assert whole["result"] == "0-1" and whole["accuracy"]["white"] == 95.6
+    assert whole["result"] == "0-1" and whole["accuracy"] == {"white": 91.3, "black": 94.6}
     assert {m["label"] for m in whole["mistakes"]} == {"Mistake", "Blunder"}
     near = tools.read_ai_game({"id": SAVED, "ply": 67})["moves"]
     assert [m["ply"] for m in near] == list(range(64, 71)) and near[3]["move"] == whole["turning_point"]

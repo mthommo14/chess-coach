@@ -685,7 +685,11 @@ A new push puts everything in place of the old, and who searches meanwhile finds
 - Win chance uses Lichess's published logistic: `50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, with mates stored as +/-10000 centipawns.
   `stockfish.chance` makes of it what people are told: whole percent, between 1 and 99 unless there is a mate, with White's rounded and Black's the rest of 100.
 - Per-move accuracy uses Lichess's published formula: `103.1668 * exp(-0.04354 * (win_before - win_after)) - 3.1669`, clamped to 0-100, from the mover's point of view.
-  Accuracy will therefore not match Chess.com's exactly.
+- A game's accuracy (`analyse.game_accuracy`) is the average of its moves' with its distance from 100 doubled, and never under 0, so an average of 87 is an accuracy of 74.
+  Most moves of any game give little away, so the average alone is near 90 for almost every game.
+  Each side has one, and the player one for each phase; without a move there is none, which is not a 0.
+  A number about several games is an average of the games' own accuracies.
+  It comes close to Chess.com's and will not match it exactly: it reads high in games that went very badly, for players rated under 700 and in bullet games.
 - Move labels use Chess.com's published expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
 - Benchmark: the games that ended in the 30 days before the player's coaching began, of the kind their numbers are about, which is rapid unless set.
   Both are settings ([below](#what-coaching-goes-by)).

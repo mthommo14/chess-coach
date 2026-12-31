@@ -18,7 +18,7 @@ import os
 import queue
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -170,6 +170,16 @@ def accuracy(mover_win_before: float, mover_win_after: float) -> float:
     """Lichess's published per-move accuracy from the mover's win chance before and after."""
     raw = 103.1668 * math.exp(-0.04354 * (mover_win_before - mover_win_after)) - 3.1669
     return round(max(0.0, min(100.0, raw)), 2)
+
+
+def game_accuracy(accuracies: Iterable[float | None]) -> float | None:
+    """The accuracy of one side in a game, or in a part of it, from those of its moves: their average, with its distance
+    from 100 doubled. The average alone is near 90 for almost every game, because most moves give little away. None
+    without a move."""
+    known = [a for a in accuracies if a is not None]
+    if not known:
+        return None
+    return round(max(0.0, 100 - 2 * (100 - sum(known) / len(known))), 1)
 
 
 def evaluate(engine, board: chess.Board, depth: int):

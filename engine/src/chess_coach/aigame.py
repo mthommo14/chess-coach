@@ -16,7 +16,7 @@ import os
 import threading
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -311,12 +311,29 @@ def review(game: dict, engine: stockfish.Engine, on_move: Callable[[int, int], N
         m |= {"label": r["cls"], "eval_cp": r["eval_after_cp"], "best": r["best_san"], "comment": said["comment"]}
     for side, key in (("w", "white"), ("b", "black")):
         mine = [r for r in rows if r["color"] == side]
-        game[key] |= {
-            "accuracy": round(sum(r["accuracy"] for r in mine) / len(mine), 1) if mine else None,
-            "labels": {c: n for c in LABELS if (n := sum(r["cls"] == c for r in mine))},
-        }
+        game[key]["labels"] = {c: n for c in LABELS if (n := sum(r["cls"] == c for r in mine))}
     start_cp = rows[0]["eval_before_cp"] if rows else 0
     game["analysis"] = {"engine": stockfish.ENGINE_NAME, "depth": DEPTH, "start_cp": start_cp}
+    _put_accuracy(game)
+
+
+def _judged(game: dict) -> Iterator[tuple[dict, chess.Color, float, float]]:
+    """Every move of a reviewed game, whose it was, and that side's chance of winning before and after it."""
+    turn = chess.Board(game["start_fen"]).turn
+    # Those that were reviewed before the start had a score all began at the usual position.
+    before = win_pct(game["analysis"].get("start_cp", 0))
+    for m in game["moves"]:
+        after = win_pct(m["eval_cp"])
+        yield (m, turn, before, after) if turn else (m, turn, 100 - before, 100 - after)
+        turn, before = not turn, after
+
+
+def _put_accuracy(game: dict) -> None:
+    """How accurate each side was, from Stockfish's scores and never from an accuracy that a file has: a game that was
+    reviewed under an older rule then has the number that it would get today."""
+    judged = [(turn, analyse.accuracy(before, after)) for _, turn, before, after in _judged(game)]
+    for color, key in ((chess.WHITE, "white"), (chess.BLACK, "black")):
+        game[key]["accuracy"] = analyse.game_accuracy(a for turn, a in judged if turn == color)
 
 
 # ---------- the files ----------
@@ -348,6 +365,8 @@ def read(path: Path) -> dict:
         game = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(game, dict) or not game.keys() >= NEEDED:
         raise ValueError(f"{path.name} is no AI game")
+    if game["analysis"]:
+        _put_accuracy(game)
     return game
 
 
@@ -432,16 +451,8 @@ def turning_ply(game: dict) -> int | None:
     if game["result"] not in ("1-0", "0-1") or not game["analysis"]:
         return None
     lost = chess.WHITE if game["result"] == "0-1" else chess.BLACK
-    sign = 1 if lost else -1
-    # Those that were reviewed before the start had a score all began at the usual position.
-    board, before, worst = chess.Board(game["start_fen"]), game["analysis"].get("start_cp", 0), (0.0, None)
-    for m in game["moves"]:
-        if board.turn == lost:
-            cost = win_pct(sign * before) - win_pct(sign * m["eval_cp"])
-            worst = max(worst, (cost, m["ply"]), key=lambda x: x[0])
-        board.push_uci(m["uci"])
-        before = m["eval_cp"]
-    return worst[1]
+    costs = [(before - after, m["ply"]) for m, turn, before, after in _judged(game) if turn == lost]
+    return max([(0.0, None), *costs], key=lambda x: x[0])[1]
 
 
 # ---------- the command line ----------

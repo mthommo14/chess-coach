@@ -17,7 +17,7 @@ from itertools import pairwise
 import chess
 
 from chess_coach import db, exchange, words
-from chess_coach.analyse import write_parquet
+from chess_coach.analyse import game_accuracy, write_parquet
 from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir
 from chess_coach.events import is_set_up, line_ucis, phase
 from chess_coach.kpis import MIN_GAMES
@@ -353,9 +353,19 @@ def verdict(name: str, outcome: str, moves: list[dict], *, neutral: bool = False
     return f"{text}. The turn came when {who} played {numbered(turn)}: {change}."
 
 
-def _mean(values) -> float | None:
-    values = [v for v in values if v is not None]
-    return round(sum(values) / len(values), 1) if values else None
+def _by_phase(mine: list[dict], set_up: bool) -> dict[str, list[dict]]:
+    return {p: [m for m in mine if phase(m["move_no"], m["non_pawn"], set_up) == p]
+            for p in ("opening", "middlegame", "endgame")}  # fmt: skip
+
+
+def accuracies(moves: list[dict]) -> dict:
+    """What a report says about how accurate the game was: the player, their opponent, and the player in each phase."""
+    mine = [m for m in moves if m["mine"]]
+    phases = _by_phase(mine, is_set_up(moves))
+    return {
+        "accuracy": game_accuracy(m["accuracy"] for m in mine),
+        "opp_accuracy": game_accuracy(m["accuracy"] for m in moves if not m["mine"]),
+    } | {f"accuracy_{name}": game_accuracy(m["accuracy"] for m in part) for name, part in phases.items()}
 
 
 def game_report(game: dict, moves: list[dict], mistakes: list[dict]) -> dict:
@@ -363,10 +373,7 @@ def game_report(game: dict, moves: list[dict], mistakes: list[dict]) -> dict:
     name = story(game["outcome"], game["my_result"], game["opp_result"], moves, set_up)
     turn = turning_point(game["outcome"], moves)
     mine = [m for m in moves if m["mine"]]
-    theirs = [m for m in moves if not m["mine"]]
-    by_phase = {p: [m for m in mine if phase(m["move_no"], m["non_pawn"], set_up) == p]
-                for p in ("opening", "middlegame", "endgame")}  # fmt: skip
-    lost = {p: round(sum(m["loss"] for m in ms), 3) for p, ms in by_phase.items()}
+    lost = {p: round(sum(m["loss"] for m in ms), 3) for p, ms in _by_phase(mine, set_up).items()}
     chances = punished = 0
     for before, reply in pairwise(moves):
         if not before["mine"] and reply["mine"] and before["loss"] >= 0.10:
@@ -381,11 +388,7 @@ def game_report(game: dict, moves: list[dict], mistakes: list[dict]) -> dict:
         "story": name,
         "verdict": verdict(name, game["outcome"], moves, neutral=others(game) is not None),
         "turning_ply": turn["ply"] if turn else None,
-        "accuracy": _mean(m["accuracy"] for m in mine),
-        "opp_accuracy": _mean(m["accuracy"] for m in theirs),
-        "accuracy_opening": _mean(m["accuracy"] for m in by_phase["opening"]),
-        "accuracy_middlegame": _mean(m["accuracy"] for m in by_phase["middlegame"]),
-        "accuracy_endgame": _mean(m["accuracy"] for m in by_phase["endgame"]),
+        **accuracies(moves),
         "worst_phase": max(lost, key=lambda p: lost[p]) if sum(lost.values()) > 0 else None,
         "mistakes": sum(m["cls"] == "Mistake" for m in mine),
         "blunders": sum(m["cls"] == "Blunder" for m in mine),

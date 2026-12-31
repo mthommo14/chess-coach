@@ -115,7 +115,7 @@ GAME_REPORTS = {
     "story": pl.String,  # one of classify.STORIES
     "verdict": pl.String,
     "turning_ply": pl.Int32,
-    "accuracy": pl.Float64,  # mean of the per-move accuracies
+    "accuracy": pl.Float64,  # analyse.game_accuracy of the player, and below of the player in each phase
     "opp_accuracy": pl.Float64,
     "accuracy_opening": pl.Float64,
     "accuracy_middlegame": pl.Float64,
