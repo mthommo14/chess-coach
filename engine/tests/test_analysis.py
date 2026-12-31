@@ -1,13 +1,13 @@
 import contextlib
-import random
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import chess
 import pytest
 
-from chess_coach import analyse, config, kpis, queries
+from chess_coach import analyse, classify, config, kpis, queries
 from chess_coach.stockfish import MATE_CP, chance, told_from, whole, win_pct
+from tests import games
 
 
 def test_data_dir_override(data_dir):
@@ -63,29 +63,6 @@ def test_accuracy():
     assert analyse.accuracy(100, 0) == 0.0
 
 
-def test_a_games_accuracy_doubles_what_the_average_is_short_of_100():
-    assert analyse.game_accuracy([100.0] * 40) == 100.0
-    assert analyse.game_accuracy([100.0, 80.0]) == 80.0
-    assert analyse.game_accuracy(iter([None, 90.0, None])) == 80.0  # a move that was never looked at is left out
-    assert analyse.game_accuracy([]) is None and analyse.game_accuracy([None]) is None  # which is not a 0
-    assert analyse.game_accuracy([10.0, 20.0]) == 0.0
-
-
-def test_a_games_accuracy_is_rounded_once_and_at_the_end():
-    moves = [87.02, 87.03, 87.03]  # 87.0267 on average: rounded before it is doubled, that would give 74.0
-    assert analyse.game_accuracy(moves) == 74.1
-
-
-def test_a_worse_move_never_raises_a_games_accuracy():
-    chosen = random.Random(41)
-    for _ in range(300):
-        moves = [round(chosen.uniform(0, 100), 2) for _ in range(chosen.randint(1, 60))]
-        found = analyse.game_accuracy(moves)
-        i = chosen.randrange(len(moves))
-        moves[i] = round(moves[i] * chosen.random(), 2)
-        assert 0 <= analyse.game_accuracy(moves) <= found <= 100
-
-
 def test_parse_time_control():
     assert analyse.parse_time_control("600") == (600, 0)
     assert analyse.parse_time_control("600+5") == (600, 5)
@@ -118,8 +95,9 @@ def test_game_row():
 
 def _move(ply, mine, loss, cls, san="e4", uci="e2e4", best_san="e4", best_uci="e2e4", clock=500.0):
     return {
-        "game_id": "g1", "ply": ply, "mine": mine, "loss": loss, "cls": cls, "accuracy": 90.0,
+        "game_id": "g1", "ply": ply, "color": "w" if ply % 2 else "b", "mine": mine, "loss": loss, "cls": cls,
         "san": san, "uci": uci, "best_san": best_san, "best_uci": best_uci, "clock_s": clock, "spent_s": 5.0,
+        "eval_before_cp": 0, "eval_after_cp": 0,
     }  # fmt: skip
 
 
@@ -138,7 +116,13 @@ def test_kpis_per_game():
     assert row["chances"] == 1 and row["punished"] == 1
     assert row["hung"] == 1
     assert row["err_rate"] == pytest.approx(1 / 3)
-    assert row["accuracy"] == 80.0  # of moves that all have 90
+
+
+@pytest.mark.parametrize("color", ["w", "b"])
+def test_the_numbers_of_coaching_give_a_game_the_accuracy_of_its_report(color):
+    rows = games.rows(games.game(color=color))
+    ours = kpis.per_game(rows)["900001"]["accuracy"]
+    assert 0 < ours < 100 and round(ours, 1) == classify.accuracies(rows)["accuracy"]
 
 
 def test_kpis_without_a_benchmark_still_prints(built, monkeypatch, capsys):

@@ -7,7 +7,7 @@ import re
 import chess
 import pytest
 
-from chess_coach import aigame, analyse, steps
+from chess_coach import aigame, analyse, classify, steps
 from chess_coach.coach import board, tools
 
 SAVED = "2026-12-22-opus-5-5-vs-opus-5-6"  # of 120 moves, both sides together
@@ -224,10 +224,24 @@ def test_an_older_file_has_todays_accuracy_and_is_left_alone(data_dir):
     kept = json.loads(before)["white"]["accuracy"]
     assert kept == 95.6  # the plain average, as every file from before today's rule has it
     game = aigame.find(SAVED)
-    assert game["white"]["accuracy"] == 91.3 and path.read_bytes() == before
+    assert game["white"]["accuracy"] == 88.7 and path.read_bytes() == before
     again = aigame.live_folder() / "again.json"
-    aigame.write(again, game)  # and a file that has today's number does not get it doubled
+    aigame.write(again, game)  # and a file that has today's number keeps it
     assert aigame.read(again) == game
+
+
+def test_a_side_is_as_accurate_as_the_same_moves_are_in_a_report(monkeypatch):
+    """The file of a game keeps less of a move than the table does. Black begins here, and Stockfish's first choice is
+    the first legal move."""
+    game = aigame.new("g", "claude-a", "claude-b", max_moves=2, start=chess.Board("4k3/8/8/8/8/8/4P3/4K2R b K - 0 1"))
+    play_on(game, {"Black": ["Kf8", "Ke8"], "White": ["Rh7", "Rh8+"]})
+    seen, look = [], analyse.analyse_game
+    monkeypatch.setattr(analyse, "analyse_game", lambda *args: seen.extend(look(*args)) or seen)
+    reviewed(monkeypatch, game, [300, 330, 420, 200, 180])
+    report = classify.accuracies([r | {"mine": r["color"] == "w"} for r in seen])
+    white, black = game["white"]["accuracy"], game["black"]["accuracy"]
+    assert (white, black) == (report["accuracy"], report["opp_accuracy"]) and white != black
+    assert {m["best"] == m["san"] for m in game["moves"]} == {True, False}
 
 
 def test_the_turning_point_is_the_losers_costliest_move(data_dir):
@@ -246,7 +260,7 @@ def test_the_coach_reads_a_game_and_the_moves_around_the_question():
     assert "`open` ai" in listed["to_start_one"]  # "Set up a game between Opus and Sonnet" got only "I can't"
     assert SAVED in [g["id"] for g in games] and all("line" not in g for g in games)
     whole = tools.read_ai_game({"id": SAVED})
-    assert whole["result"] == "0-1" and whole["accuracy"] == {"white": 91.3, "black": 94.6}
+    assert whole["result"] == "0-1" and whole["accuracy"] == {"white": 88.7, "black": 94.1}
     assert {m["label"] for m in whole["mistakes"]} == {"Mistake", "Blunder"}
     near = tools.read_ai_game({"id": SAVED, "ply": 67})["moves"]
     assert [m["ply"] for m in near] == list(range(64, 71)) and near[3]["move"] == whole["turning_point"]

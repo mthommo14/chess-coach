@@ -55,7 +55,8 @@ The API only holds the file for the length of one request, so in practice the sw
 Every accuracy in `coach.duckdb` goes by today's rule, also in tables that an older version of the program made.
 Whoever reads them or adds a game to them first has all of them worked out again from `moves` (`classify.rescore`), which takes a second or two and asks Stockfish nothing.
 The hosted copy does the same with a file it has fetched, and a file of a game between AIs is left as it is and worked out whenever it is read (`aigame.read`).
-A change to the rule needs a higher `analyse.ACCURACY_RULE` and nothing else.
+Reports whose moves are not there, or do not have every column that the rule reads, stay as they are.
+A change to the rule needs a higher `game_accuracy.ACCURACY_RULE` and nothing else.
 
 The coach's SQL tool (`query_data`) runs in a sandbox: `coach.duckdb` and the library opened read-only, a copy of the state without the conversations, the spending and the web app's threads, then all file system access disabled (`enable_external_access = false`) and the configuration locked, so a query cannot read or write any other file, attach anything or install anything.
 One answer is at most 200 rows and about 40,000 characters, and a value over 2,000 characters is cut short and says so.
@@ -68,7 +69,7 @@ On top of that, only a single `SELECT` statement is accepted, results are capped
 - `moves`: one row per engine-analysed move (both players).
   Key columns: `game_id`, `ply`, `move_no`, `mine`, `san`, `uci`, `fen_before`, `best_uci`, `best_san`, `best_line` (SAN, up to 8 plies), `eval_before_cp` and `eval_after_cp` (White's view), `mover_win_before`, `mover_win_after` (0-100), `loss` (expected points, 0-1), `cls` (move label), `accuracy`, `clock_s`, `spent_s`, `non_pawn`.
 - `game_reports`: one row per analysed game, with its story and its accuracies.
-  `accuracy_rule` says by which rule the accuracies were made (`analyse.ACCURACY_RULE`), and is empty in a row from before there was a second rule.
+  `accuracy_rule` says by which rule the accuracies were made (`game_accuracy.ACCURACY_RULE`), and is empty in a row from before there was a second rule.
 - `events`, `clusters`, `cluster_features`, `puzzles`, `brilliants`: described with the steps that build them below.
 - `meta`: `built_at`.
 
@@ -692,11 +693,19 @@ A new push puts everything in place of the old, and who searches meanwhile finds
 - Win chance uses Lichess's published logistic: `50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, with mates stored as +/-10000 centipawns.
   `stockfish.chance` makes of it what people are told: whole percent, between 1 and 99 unless there is a mate, with White's rounded and Black's the rest of 100.
 - Per-move accuracy uses Lichess's published formula: `103.1668 * exp(-0.04354 * (win_before - win_after)) - 3.1669`, clamped to 0-100, from the mover's point of view.
-- A game's accuracy (`analyse.game_accuracy`) is the average of its moves' with its distance from 100 doubled, and never under 0, so an average of 87 is an accuracy of 74.
-  Most moves of any game give little away, so the average alone is near 90 for almost every game.
-  Each side has one, and the player one for each phase; without a move there is none, which is not a 0.
-  A number about several games is an average of the games' own accuracies.
-  It comes close to Chess.com's and will not match it exactly: it reads high in games that went very badly, for players rated under 700 and in bullet games.
+  That is the `accuracy` of a row in `moves`.
+- A game's accuracy (`game_accuracy.py`) is worked out from Stockfish's scores of the whole game, and is not an average of its moves' accuracy, which is near 90 for almost every game.
+  - Each score becomes a win chance by a curve of its own: a small lead counts for little, and the chance stays between 10 and 90 until a mate is forced, when it is 100 or 0.
+  - The game is read from its end.
+    A position is worth at least what it was worth after the move that was played, and exactly that when the move was Stockfish's first choice.
+    So a first choice costs nothing, also when the next search disagrees with it, and any other move is taken to give away at least half a point.
+  - What a move gave away becomes a cost from 0 to 100 by Lichess's formula, and the accuracy is 100 less 2.34 times the average cost, never under 0.
+  - The costs are worked out over the whole game first, and then divided into sides and phases.
+    A side without a move has no accuracy, which is not a 0.
+  - A number about several games is an average of the games' own accuracies.
+  - It comes close to Chess.com's and will not match it.
+    In 25 rapid and blitz games that its numbers were not chosen from, it was 1.8 points off on average and 6.5 at the most.
+    It is little tested in bullet games and for players rated over 1200, and may be further off there.
 - Move labels use Chess.com's published expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
 - Benchmark: the games that ended in the 30 days before the player's coaching began, of the kind their numbers are about, which is rapid unless set.
   Both are settings ([below](#what-coaching-goes-by)).

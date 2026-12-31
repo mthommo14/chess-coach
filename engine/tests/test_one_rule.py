@@ -18,6 +18,7 @@ from chess_coach import (  # fmt: skip
     config,
     db,
     events,
+    game_accuracy,
     jobs,
     lock,
     newcomer,
@@ -49,13 +50,17 @@ def scores(report: dict) -> list:
     return [report[name] for name in SCORES]
 
 
-def make_older() -> None:
-    """The chosen player's tables as the version before made them: the plain average, and no word of a rule."""
+def make_older(rule: int | None = None) -> None:
+    """The chosen player's tables as an older version made them, with other numbers in them: the first had the plain
+    average and said nothing of a rule."""
     path = config.coach_db()
     made = path.stat().st_mtime_ns - 60_000_000_000
     with contextlib.closing(duckdb.connect(str(path))) as con:
         con.execute(f"UPDATE game_reports SET {', '.join(f'{name} = round(50 + {name} / 2, 1)' for name in SCORES)}")
-        con.execute("ALTER TABLE game_reports DROP accuracy_rule")
+        if rule is None:
+            con.execute("ALTER TABLE game_reports DROP accuracy_rule")
+        else:
+            con.execute("UPDATE game_reports SET accuracy_rule = ?", [rule])
         target = config.parquet_dir() / "game_reports.parquet"
         con.execute(f"COPY game_reports TO '{target.as_posix()}' (FORMAT parquet)")
     for file in (*config.parquet_dir().iterdir(), path):  # the database is made last
@@ -78,10 +83,15 @@ def right(data_dir) -> dict[str, dict]:
     return found
 
 
-def test_older_tables_are_made_again_before_anybody_reads_them(right):
-    assert all(scores(r) != scores(right[i]) for i, r in stored().items())
+@pytest.mark.parametrize("rule", [None, 2])
+def test_older_tables_are_made_again_before_anybody_reads_them(right, rule):
+    if rule:
+        with contextlib.closing(duckdb.connect(str(config.coach_db()))) as con:
+            con.execute("ALTER TABLE game_reports ADD accuracy_rule INTEGER")
+        make_older(rule)
+    assert all(scores(r) != scores(right[i]) and r.get("accuracy_rule") == rule for i, r in stored().items())
     assert reports() == right and stored() == right
-    assert {r["accuracy_rule"] for r in right.values()} == {analyse.ACCURACY_RULE}
+    assert {r["accuracy_rule"] for r in right.values()} == {game_accuracy.ACCURACY_RULE}
 
 
 def test_the_coachs_queries_read_the_same(right):
@@ -148,6 +158,23 @@ def test_a_report_whose_moves_are_not_here_stays_as_it_is(built):
     assert reports()["elsewhere"]["accuracy"] == 71.0 and path.read_bytes() == before
 
 
+def without_a_column() -> dict[str, dict]:
+    """The older reports, whose moves are from before one of the columns that the rule reads."""
+    with contextlib.closing(duckdb.connect(str(config.coach_db()))) as con:
+        con.execute("ALTER TABLE moves DROP best_uci")
+    pl.read_parquet(config.moves_parquet()).drop("best_uci").write_parquet(config.moves_parquet())
+    return stored()
+
+
+def test_moves_from_before_a_column_was_kept_leave_the_reports_as_they_are(right):
+    before = without_a_column()
+    made = config.coach_db().stat().st_mtime_ns
+    assert reports() == before == stored() and scores(before["900003"]) != scores(right["900003"])
+    assert config.coach_db().stat().st_mtime_ns == made  # and nobody tries again at every page
+    db.build()
+    assert reports() == before
+
+
 @pytest.fixture
 def site(right, supabase, tmp_path_factory, monkeypatch):
     """Do the block as the hosted copy that has just started and has fetched what is published."""
@@ -183,6 +210,14 @@ def test_the_hosted_copy_puts_right_what_the_version_before_published(right, sit
         assert reports() == right
         assert config.coach_db().stat().st_mtime == pytest.approx(made)  # which says when the games were fetched
         assert not [p.name for p in config.data_dir().iterdir() if p.name.startswith("coach.duckdb.")]
+
+
+def test_the_hosted_copy_shows_what_it_cannot_put_right(right, site):
+    before = without_a_column()
+    for shelf in (published.SHARED, "main"):
+        published._publish(shelf)
+    with site():
+        assert reports() == before
 
 
 def test_it_needs_no_package_that_the_hosted_copy_leaves_out(right):

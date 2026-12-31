@@ -828,7 +828,7 @@ One of the player's games in a list.
   "analysed": true,
   "story": "lost_from_winning",
   "verdict": "Winning, then lost it. The turn came when you played 7.Bxg8: your win chance went from 97% to 38%.",
-  "accuracy": 62.4,
+  "accuracy": 58.1,
   "opponent_accuracy": 71.0,
   "mistakes": 1,
   "blunders": 2,
@@ -850,7 +850,9 @@ One of the player's games in a list.
 - `how` is Chess.com's word for how the game ended, for example `resigned`, `checkmated`, `timeout` or `repetition`, and `lose` when nobody said more.
 - `story`, `verdict`, `accuracy`, `opponent_accuracy`, `mistakes` and `blunders` are `null` and `patterns` is empty until the game is analysed.
 - `accuracy` is how accurate the player was in the whole game and `opponent_accuracy` how accurate their opponent was, from 0 to 100.
-  It is the average of the accuracy of that side's moves, with its distance from 100 doubled and never under 0: an average of 87 is an accuracy of 74.
+  It is worked out from Stockfish's scores of the whole game: Stockfish's first choice costs nothing, and any other move costs what it gave away, and at least a little (`engine/README.md`, "Conventions").
+  So 100 means that every move was a first choice.
+  It comes close to the accuracy that Chess.com shows and will not match it, and it is little tested in bullet games and for players rated over 1200.
   What the API says about several games is an average of these numbers.
 - `story` and `patterns` are fixed labels worked out by rule from Stockfish's evaluations, never by a language model; `engine/README.md` lists them.
 - `verdict` is one or two sentences built only from stored numbers.
@@ -862,7 +864,7 @@ A `GameSummary` plus everything the review screen shows.
 ```json
 {
   "report": {
-    "accuracy_opening": 83.0,
+    "accuracy_opening": 74.4,
     "accuracy_middlegame": 44.6,
     "accuracy_endgame": null,
     "worst_phase": "middlegame",
@@ -1808,8 +1810,8 @@ An `AiGame`:
 {
   "id": "2026-12-22-opus-5-5-vs-opus-5-6",
   "status": "done",
-  "white": { "id": "claude-opus-5-5", "name": "Opus 5.5", "accuracy": 91.3, "labels": { "Best": 29, "Blunder": 1 }, "refused": 0 },
-  "black": { "id": "claude-opus-5-6", "name": "Opus 5.6", "accuracy": 94.6, "labels": { "Best": 37, "Mistake": 1 }, "refused": 0 },
+  "white": { "id": "claude-opus-5-5", "name": "Opus 5.5", "accuracy": 88.7, "labels": { "Best": 29, "Blunder": 1 }, "refused": 0 },
+  "black": { "id": "claude-opus-5-6", "name": "Opus 5.6", "accuracy": 94.1, "labels": { "Best": 37, "Mistake": 1 }, "refused": 0 },
   "effort": "medium",
   "max_moves": 120,
   "max_minutes": 60,

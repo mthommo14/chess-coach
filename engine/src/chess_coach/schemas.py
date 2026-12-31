@@ -115,7 +115,7 @@ GAME_REPORTS = {
     "story": pl.String,  # one of classify.STORIES
     "verdict": pl.String,
     "turning_ply": pl.Int32,
-    "accuracy": pl.Float64,  # analyse.game_accuracy of the player, and below of the player in each phase
+    "accuracy": pl.Float64,  # game_accuracy of the player, and below of the player in each phase
     "opp_accuracy": pl.Float64,
     "accuracy_opening": pl.Float64,
     "accuracy_middlegame": pl.Float64,
@@ -131,7 +131,7 @@ GAME_REPORTS = {
     "under_a_minute_from": pl.Int32,  # the move number where his clock first showed under a minute
     "top_pattern": pl.String,
     "patterns": pl.List(pl.String),
-    "accuracy_rule": pl.Int32,  # the analyse.ACCURACY_RULE that the five accuracies go by; null is the first
+    "accuracy_rule": pl.Int32,  # the game_accuracy.ACCURACY_RULE that the five accuracies go by; null is the first
 }
 
 CLUSTERS = {

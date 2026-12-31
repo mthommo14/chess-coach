@@ -10,8 +10,7 @@ from datetime import UTC, datetime, timedelta
 from itertools import groupby
 from statistics import fmean, median
 
-from chess_coach import config, db
-from chess_coach.analyse import game_accuracy
+from chess_coach import config, db, game_accuracy
 from chess_coach.config import coaching, time_zone
 
 MIN_GAMES = 20  # below this, a shift in the KPIs is indistinguishable from game-to-game noise
@@ -23,7 +22,7 @@ def _known(values) -> list:
 
 
 def per_game(moves: list[dict]) -> dict[str, dict]:
-    """Each game's KPIs, from my moves (and my replies to opponent errors), by game id."""
+    """Each game's KPIs, from my moves (and my replies to opponent errors), by game id. It needs those of both sides."""
     out = {}
     ordered = sorted(moves, key=lambda m: (m["game_id"], m["ply"]))
     for game_id, rows in groupby(ordered, key=lambda m: m["game_id"]):
@@ -40,7 +39,9 @@ def per_game(moves: list[dict]) -> dict[str, dict]:
             "moves": len(mine),
             "errors": errors,
             "blunders": sum(m["cls"] == "Blunder" for m, _ in mine),
-            "accuracy": game_accuracy(m["accuracy"] for m, _ in mine),
+            "accuracy": game_accuracy.accuracy(
+                cost for m, cost in zip(played, game_accuracy.costs_of(played), strict=True) if m["mine"]
+            ),
             "chances": len(chances),
             "punished": sum(reply["loss"] < 0.05 for reply in chances),
             # my blunder where the opponent's best reply captures on the square I just moved to
@@ -116,7 +117,8 @@ def compute(since: str | None = None, time_class: str | None = None) -> Report:
         )
         moves = db.fetch_dicts(
             con.execute(
-                "SELECT game_id, ply, mine, loss, cls, accuracy, uci, best_san, best_uci, clock_s, spent_s "
+                "SELECT game_id, ply, color, mine, loss, cls, uci, best_san, best_uci, eval_before_cp, eval_after_cp, "
+                "clock_s, spent_s "
                 "FROM moves WHERE game_id IN (SELECT game_id FROM games WHERE time_class = ?)",
                 [time_class],
             )

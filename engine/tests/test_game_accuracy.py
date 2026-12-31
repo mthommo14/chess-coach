@@ -5,7 +5,9 @@ from itertools import pairwise
 
 import pytest
 
-from chess_coach.game_accuracy import Played, accuracy, costs
+from chess_coach import classify
+from chess_coach.game_accuracy import Played, accuracy, costs, costs_of
+from tests import games
 
 MATE = 10_000
 
@@ -126,3 +128,44 @@ def test_a_side_without_a_move_has_no_accuracy_which_is_not_a_0():
     assert both(played([20, 20], "+")) == (100, None)
     assert both(played([20, 20], "+", begins="b")) == (None, 100)
     assert both([]) == (None, None)
+
+
+# ---------- in a report ----------
+
+
+def rows_of(scores: list[int], first: set[int], **changes) -> list[dict]:
+    """The moves of the game in tests/games.py with these scores. `first` are the plies that were Stockfish's first
+    choice."""
+    rows = games.rows(games.game(**changes), scores)
+    return [r | {"best_uci": r["uci"] if r["ply"] in first else "a1a1"} for r in rows]
+
+
+def set_phase(row: dict, name: str) -> None:
+    row["move_no"], row["non_pawn"] = {"opening": (5, 60), "middlegame": (20, 40), "endgame": (40, 12)}[name]
+
+
+def test_what_came_later_counts_before_the_phases_are_told_apart():
+    """White's fourth move is the last of the opening here. Only the endgame after it shows what it gave away, because
+    all that followed were first choices."""
+    rows = rows_of([0] * 8 + [-600] * 7, first=set(range(1, 15)) - {7})
+    for r in rows:
+        set_phase(r, "opening" if r["ply"] <= 7 else "endgame")
+    found = classify.accuracies(rows)
+    assert found["accuracy_opening"] < 70 and found["accuracy_endgame"] == 100 and found["opp_accuracy"] == 100
+    alone = costs_of([r for r in rows if r["ply"] <= 7])
+    assert accuracy(c for r, c in zip(rows, alone, strict=False) if r["mine"]) > 95
+
+
+def test_the_whole_game_is_the_average_of_its_phases_by_their_moves():
+    rows = rows_of(games.EVALS, first={1, 2, 3, 5, 9, 11})
+    for r in rows:
+        set_phase(r, "opening" if r["ply"] <= 6 else "middlegame")
+    found = classify.accuracies(rows)
+    parts = [(found["accuracy_opening"], 3), (found["accuracy_middlegame"], 4)]
+    assert found["accuracy_endgame"] is None and min(parts)[0] > 0
+    assert found["accuracy"] == pytest.approx(sum(a * n for a, n in parts) / 7, abs=0.1)
+
+
+def test_a_report_is_about_the_player_with_either_colour():
+    white, black = (classify.accuracies(rows_of(games.EVALS, first={2, 4}, color=color)) for color in "wb")
+    assert white["accuracy"] == black["opp_accuracy"] != black["accuracy"] == white["opp_accuracy"]
