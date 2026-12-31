@@ -2333,6 +2333,9 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
       "board": Picture
     }
   ],
+  "lately": [
+    { "games": 10, "mistakes": [{ "pattern": "missed_mate", "count": 2, "games": 1, "points_lost": 0.9, "share_of_loss": 0.18 }] }
+  ],
   "trend": {
     "pattern": "missed_mate",
     "title": "Missed a forced mate",
@@ -2409,6 +2412,9 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
   It is there to look back on: the app shows it from 2 up, and never warns that it could end.
 - `mistakes` is sorted by `points_lost`, and `games` counts distinct games, so it can be put over `analysed_games`.
   `newest` is the move with this mistake in the newest game that has one, the costliest of them there, and `board` is the position after it, with that move as `last_move`.
+- `lately` is the same count over the last 10, 20 and 30 analysed games alone, and leaves out each number that is not below `analysed_games`.
+  Its `mistakes` are sorted by the `points_lost` in those games, and `share_of_loss` is of what was lost in them.
+  Each `pattern` is also in the `mistakes` of the whole report, which has its title, its newest move and its board.
 - `trend.recent` and `trend.previous` are `{ "games": 20, "affected": 7 }` for the last 20 games and the 20 before them, and `null` until that many are analysed.
   The app must not claim a change from one group.
 - Below `games_needed` analysed games everything here is a first hint and not a settled pattern, and the app says so.

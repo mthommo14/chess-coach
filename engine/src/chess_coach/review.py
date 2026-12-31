@@ -353,24 +353,29 @@ def quick_review(game: dict, moves: list[dict]) -> dict:
     return build(game, moves, labels, classify.game_report(game, moves, list(labels.values())))
 
 
-def mistakes(days: int | None = None, time_class: str | None = None) -> dict:
-    """The recurring mistake patterns over the analysed games, newest `days` only when given."""
+def mistakes(days: int | None = None, time_class: str | None = None, last: int | None = None) -> dict:
+    """The recurring mistake patterns over the analysed games: of the newest `days`, or of the `last` so many."""
     time_class = time_class or config.time_class()
     recent = f" AND g.end_time >= now() - INTERVAL {int(days)} DAY" if days else ""
+    if last:
+        recent += (
+            " AND g.game_id IN (SELECT game_id FROM game_reports JOIN games g USING (game_id) "
+            f"WHERE g.time_class = $1{recent} ORDER BY g.end_time DESC, game_id DESC LIMIT {int(last)})"
+        )
     with db.connect() as con:
         rows = queries.fetch_dicts(
             con.execute(
-                f"SELECT m.* FROM mistakes m JOIN games g USING (game_id) WHERE g.time_class = ?{recent}", [time_class]
+                f"SELECT m.* FROM mistakes m JOIN games g USING (game_id) WHERE g.time_class = $1{recent}", [time_class]
             )
         )
-        reports = f"FROM game_reports r JOIN games g USING (game_id) WHERE g.time_class = ?{recent}"
+        reports = f"FROM game_reports r JOIN games g USING (game_id) WHERE g.time_class = $1{recent}"
         n = con.execute(f"SELECT count(*) {reports}", [time_class]).fetchone()[0]
         stories = con.execute(
             f"SELECT r.story, count(*) {reports} GROUP BY r.story ORDER BY count(*) DESC, r.story", [time_class]
         ).fetchall()
     return classify.recurring(rows, n) | {
         "stories": [{"story": s, "title": classify.STORIES[s], "games": c} for s, c in stories],
-        "time_class": time_class, "days": days,
+        "time_class": time_class, "days": days, "last_games": last,
     }  # fmt: skip
 
 

@@ -39,6 +39,7 @@ from chess_coach import (
 from chess_coach.config import player_name
 
 GROUP = classify.MIN_GAMES  # games on each side of a comparison
+LATELY = (10, 20, 30)  # the last so many games that the page of progress can count alone
 BrilliantKind = Literal["any", *brilliant.KINDS]
 
 
@@ -155,6 +156,15 @@ def _trend(pattern: str, title: str) -> dict:
             "previous": before}  # fmt: skip
 
 
+def _lately(analysed: int) -> list[dict]:
+    """The same count of mistakes over the last few games alone, for each number of games that leaves some out."""
+    kept = ("pattern", "count", "games", "points_lost", "share_of_loss")
+    return [
+        {"games": last, "mistakes": [{k: r[k] for k in kept} for r in review.mistakes(last=last)["patterns"]]}
+        for last in LATELY if last < analysed
+    ]  # fmt: skip
+
+
 def _progress() -> dict:
     found = review.mistakes()
     top, newest = found["patterns"][0] if found["patterns"] else None, pictures.of_mistakes()
@@ -163,6 +173,7 @@ def _progress() -> dict:
         "games_needed": GROUP,
         "mistakes": [{k: r[k] for k in ("pattern", "title", "meaning", "count", "games", "points_lost", "share_of_loss",
                                         "often")} | newest[r["pattern"]] for r in found["patterns"]],
+        "lately": _lately(found["analysed_games"]),
         "trend": _trend(top["pattern"], top["title"]) if top else None,
     } | progress.report(top["pattern"] if top else None)  # fmt: skip
 

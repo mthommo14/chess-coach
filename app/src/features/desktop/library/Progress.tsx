@@ -19,13 +19,13 @@ import { useArrival } from './arrive';
 import { AddGame } from './games/AddGame';
 import { endWords, jobWords, turnWords } from './games/words';
 import { OpeningName } from './OpeningName';
-import { Page, Rows, Section } from './Page';
+import { Filter, Page, Rows, Section } from './Page';
 import { AccuracyChart, Legend } from './progress/AccuracyChart';
 import { resultWords } from './progress/chart';
 import { OneMistake } from './progress/OneMistake';
 import { newestSight, openById, turnSight } from './progress/sights';
 import { ideaSight, usePractice, type Practice } from './progress/usePractice';
-import { accuracyWords, costWords, countedOnly, daysWords, ideasOf, leadOf, lookWords, lostWords, PHASES, ratesWords, scoreWords, wonShare } from './progress/words';
+import { accuracyWords, costWords, countedOnly, daysWords, ideasOf, latelyWords, leadOf, lookWords, lostWords, mistakesOf, PHASES, ratesWords, scoreWords, wonShare } from './progress/words';
 import { pictureSight } from './sight';
 import { useThings, type Thing } from './things';
 
@@ -56,8 +56,9 @@ const FIRST = 4;
 const ALL = new Set(['won', 'drew', 'lost'] as const);
 
 function Report({ report, player, newest, practice }: { readonly report: ProgressReport; readonly player: PlayerDetails | null; readonly newest: GamesPage | null; readonly practice: Practice }) {
-  const { analysed_games: seen, over_time: over, games, lost_in: lost, puzzles } = report;
+  const { over_time: over, games, lost_in: lost, puzzles } = report;
   const [all, setAll] = useState(false);
+  const [last, setLast] = useState<number | null>(null);
   const starts = useStarts(player?.level.name ?? null).data;
   const fetches = useCanFetch();
   const lead = leadOf(report, newest?.total ?? 0, player?.games ?? 0, player?.analysed_games ?? 0, player?.site ?? null, fetches);
@@ -68,18 +69,27 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
     under: { title: <Ended id={game.id}>{resultWords(game)}</Ended>, about: <Turned id={game.id} /> },
     act: { label: 'Go through it', run: () => openById(game.id) },
   }));
-  const mistakes = report.mistakes.map((one) => ({
+  const rowsOf = (some: ReturnType<typeof mistakesOf>) => some.mistakes.map((one) => ({
     id: one.pattern,
     sight: newestSight(one),
     fen: one.board?.fen,
     flip: one.board?.orientation === 'black',
     title: one.title,
-    detail: costWords(one, seen),
+    detail: costWords(one, some.games),
     end: practice.making === one.pattern ? <Dots /> : 'Work on it',
-    label: `${one.title}, ${costWords(one, seen)}. Work on it`,
+    label: `${one.title}, ${costWords(one, some.games)}. Work on it`,
     under: { title: one.title, about: one.meaning },
     act: { label: 'Work on it', run: () => practice.onMistake(one), busy: practice.making === one.pattern },
     also: <Btn onClick={() => visit('progress', one.pattern)}>How do you know?</Btn>,
+  }));
+  const mistakes = rowsOf(mistakesOf(report, null));
+  const counts = mistakesOf(report, last);
+  const costly = rowsOf(counts);
+  const spans = [null, ...(report.lately ?? []).map(({ games: some }) => some)].map((some) => ({
+    id: String(some),
+    label: some === null ? 'All games' : `Last ${some} games`,
+    on: some === last,
+    run: () => setLast(some),
   }));
   const begun = report.beginnings.map((one) => {
     const { color, moves, board } = one;
@@ -146,9 +156,13 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
         </Section>
       ) : null}
       {mistakes.length > 0 ? (
-        <Section title="What costs you most">
-          <Rows label="What costs you most" rows={choices(all ? mistakes : mistakes.slice(0, FIRST))} onPoint={see} />
-          {mistakes.length > FIRST && !all ? <Btn look="quiet" className="more" onClick={() => setAll(true)}>{`All ${mistakes.length}`}</Btn> : null}
+        <Section
+          title="What costs you most"
+          filter={spans.length > 1 ? <Filter title="Which games" items={spans}>{spans.find(({ on }) => on)?.label}</Filter> : undefined}
+          about={last === null ? undefined : latelyWords(costly.length, counts.games, report.games_needed)}
+        >
+          {costly.length > 0 ? <Rows label="What costs you most" rows={choices(all ? costly : costly.slice(0, FIRST))} onPoint={see} /> : null}
+          {costly.length > FIRST && !all ? <Btn look="quiet" className="more" onClick={() => setAll(true)}>{`All ${costly.length}`}</Btn> : null}
         </Section>
       ) : null}
       {begun.length > 0 ? (

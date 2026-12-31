@@ -1082,6 +1082,11 @@ export interface ProgressReport {
   readonly games_needed: number;
   readonly time_class: TimeClass;
   readonly mistakes: readonly ProgressMistake[];
+  /** The same over the last 10, 20 and 30 games alone, as far as there are more games than that. An older backend leaves it out. */
+  readonly lately?: readonly {
+    readonly games: number;
+    readonly mistakes: readonly Pick<ProgressMistake, 'pattern' | 'count' | 'games' | 'points_lost' | 'share_of_loss'>[];
+  }[];
   readonly trend: {
     readonly pattern: string;
     readonly title: string;
