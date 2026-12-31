@@ -179,8 +179,9 @@
 .how-it-went > .went {
   width: 104px;
 }
+/* As wide as a day of another year, "23 Dec 2026". */
 .how-it-went > span {
-  width: 64px;
+  width: 84px;
   text-align: right;
 }
 .more-games {
