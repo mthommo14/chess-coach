@@ -23,7 +23,7 @@ LIMITS = [chess.engine.Limit(depth=5), chess.engine.Limit(depth=5, time=0.1)]
 @pytest.fixture
 def program(tmp_path, monkeypatch):
     """Say how each start of the program behaves, and get back the process numbers it has had."""
-    monkeypatch.setattr(stockfish, "command", lambda: [sys.executable, FAKE, str(tmp_path)])
+    monkeypatch.setattr(stockfish, "command", lambda full: [sys.executable, FAKE, str(tmp_path)])
     monkeypatch.setattr(stockfish, "GRACE", 5.0)
     monkeypatch.setattr(engine, "SILENCE", 2.0)
     monkeypatch.setattr(engine, "PROCESSES", 1)

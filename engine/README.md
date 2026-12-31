@@ -31,6 +31,7 @@ No code assumes any other location.
   lichess/             the Lichess puzzle download, library.duckdb, and brilliant.duckdb with the brilliant moves in it
   openings/            the Lichess opening book, as downloaded
   stockfish.sqlite     what Stockfish has found, so the same question is not searched twice; safe to delete
+  depths.sqlite        every depth of the searches behind the labels of moves; nothing deletes it, and it takes hours to make again
   job_logs/            one log per background job
 ```
 
@@ -149,6 +150,16 @@ A position that was searched when a game was analysed is then known at once when
   It stops after 30 minutes, or `--minutes`, and the next run carries on from there.
 - The server and the command line turn it on.
   Tests and experiments do not, so there a search is a search.
+
+`src/chess_coach/depths.py` keeps other searches, in `depths.sqlite`: those that the labels of moves are to be made from.
+The rules for those labels look at how the answer changes from depth 1 to 18, so `stockfish.Engine.every_depth` tells every depth, with the first eight moves of each line, where `analyse` tells the last one only.
+
+- There are two searches of a position to depth 18: one line by the small Stockfish that everything else uses, and two lines by the full-size one, `stockfish-19-single` in the same npm package.
+  Only the computer that analyses games needs the full-size one.
+- Both begin with an empty memory and see the position alone, without the moves that led to it.
+- Each search has a row, found by the name of the Stockfish with its settings, the position, the depth and the number of lines, so the answer of one Stockfish is never read for another's.
+- A position takes about 620 bytes for both searches.
+- Nothing is ever deleted from it, a damaged file is put aside, and it is never published.
 
 ## The same marks every time
 

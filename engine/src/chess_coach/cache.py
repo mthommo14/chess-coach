@@ -64,10 +64,14 @@ def question(engine: str, board: chess.Board, limit: chess.engine.Limit, multipv
     only = allowed & {m.uci() for m in root_moves} if root_moves else allowed
     if not only:
         return None
-    # The move number is left out, because it changes nothing. The count towards the 50-move rule does.
-    position = f"{board.epd(en_passant='legal')} {board.halfmove_clock}"
-    return Question(engine, position, limit.depth, min(multipv or 1, len(only)),
+    return Question(engine, position(board), limit.depth, min(multipv or 1, len(only)),
                     "" if only == allowed else " ".join(sorted(only)))  # fmt: skip
+
+
+def position(board: chess.Board) -> str:
+    """The name a position is kept under. The move number is left out, because it changes nothing. The count towards the
+    50-move rule does."""
+    return f"{board.epd(en_passant='legal')} {board.halfmove_clock}"
 
 
 def _came_back(board: chess.Board) -> bool:
@@ -124,10 +128,15 @@ _TABLE = """CREATE TABLE IF NOT EXISTS searches (
     PRIMARY KEY (engine, position, depth, lines, moves)) WITHOUT ROWID"""
 
 
+def _open() -> contextlib.AbstractContextManager[sqlite3.Connection | None]:
+    return opened(file(), _TABLE)
+
+
 @contextlib.contextmanager
-def _open() -> Iterator[sqlite3.Connection | None]:
-    """The file, or None when it cannot be used now. What goes wrong inside ends the block and is only logged."""
-    path = file()
+def opened(path: Path, table: str, put_aside: bool = False) -> Iterator[sqlite3.Connection | None]:
+    """A file of kept searches with its table, or None when it cannot be used now. What goes wrong inside ends the
+    block and is only logged. A damaged file is deleted, or `put_aside` under another name, and the next use starts a
+    new one."""
     con = None
     try:
         new = not path.exists()
@@ -139,28 +148,30 @@ def _open() -> Iterator[sqlite3.Connection | None]:
             with contextlib.suppress(sqlite3.OperationalError):
                 con.execute("PRAGMA journal_mode = WAL")
         con.execute("PRAGMA synchronous = NORMAL")  # losing the last few searches to a power cut costs nothing
-        con.execute(_TABLE)
+        con.execute(table)
     except (sqlite3.Error, OSError) as err:
-        _trouble(con, path, err)
+        _trouble(con, path, err, put_aside)
         yield None
         return
     try:
         yield con
     except sqlite3.Error as err:
-        _trouble(con, path, err)
+        _trouble(con, path, err, put_aside)
     finally:
         con.close()
 
 
-def _trouble(con: sqlite3.Connection | None, path: Path, err: Exception) -> None:
+def _trouble(con: sqlite3.Connection | None, path: Path, err: Exception, put_aside: bool) -> None:
     if con is not None:
         con.close()
     log.warning("The kept searches could not be used: %s: %s", type(err).__name__, err)
     # A busy file or a full disk is an OperationalError. Its parent alone means the file is damaged: start a new one.
     if type(err) is sqlite3.DatabaseError:
+        aside = f"damaged-{int(time.time())}-{path.name}"
         for part in ("", "-wal", "-shm"):
             with contextlib.suppress(OSError):  # another process has it open, and will come here too
-                path.with_name(path.name + part).unlink()
+                old = path.with_name(path.name + part)
+                old.rename(path.with_name(aside + part)) if put_aside else old.unlink()
 
 
 def _make_room(con: sqlite3.Connection) -> None:
