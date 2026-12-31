@@ -12,7 +12,8 @@ const outcomes = ['won', 'lost', 'drew'] as const;
 const some = (count: number): readonly ProgressGame[] => Array.from({ length: count }, (_, at) => ({ id: `g${at}`, ended_at: `2026-11-${String((at % 28) + 1).padStart(2, '0')}T04:00:00Z`, accuracy: 80 + (at % 10), outcome: outcomes[at % 3]! }));
 
 let drawn: Drawn;
-beforeEach(() => jest.useFakeTimers());
+/** A day of another year is said with its year, so the games need a day that they are looked at. */
+beforeEach(() => jest.useFakeTimers({ now: new Date('2026-12-20T04:00:00Z') }));
 afterEach(() => {
   drawn.end();
   jest.useRealTimers();
