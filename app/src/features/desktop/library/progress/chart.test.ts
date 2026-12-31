@@ -1,4 +1,4 @@
-import { averageOf, gameAfter, levelsOf, nearest, resultWords, spotsOf, ticksOf } from './chart';
+import { averageOf, gameAfter, levelsOf, nearest, resultWords, spotsOf, ticksOf, underOf } from './chart';
 
 const at = (accuracy: number) => ({ accuracy });
 const day = (ended_at: string) => ({ ended_at });
@@ -17,6 +17,35 @@ describe('how high it is', () => {
     const levels = levelsOf(games);
     expect(levels.map(({ value }) => value)).toEqual([100, 80, 60, 40, 20]);
     expect(Math.max(...spotsOf(games, levels).map(({ top }) => top))).toBeLessThan(100);
+    expect(underOf(games)).toBeNull();
+  });
+
+  const many = (...worst: readonly number[]) => [...Array.from({ length: 40 }, (_, index) => at(60 + (index % 30))), ...worst.map(at)];
+  const values = (games: ReturnType<typeof many>) => levelsOf(games).map(({ value }) => value);
+
+  test('games in the forties are in it like all others', () => {
+    expect(values(many(47, 44, 41))).toEqual([100, 80, 60, 40]);
+    expect(underOf(many(47, 44, 41))).toBeNull();
+  });
+
+  test('one game that went very badly leaves the others their room, and stands at the edge', () => {
+    for (const worst of [38, 31, 4]) {
+      const games = many(worst);
+      expect(values(games)).toEqual([100, 80, 60, 40]);
+      expect(spotsOf(games, levelsOf(games)).at(-1)!.top).toBe(100);
+      expect(underOf(games)).toBe(40);
+    }
+  });
+
+  test('for a player who often has such games it goes down to them', () => {
+    expect(values(many(38, 36, 35, 33, 31))).toEqual([100, 80, 60, 40, 20]);
+    expect(values(many(12, 9, 8, 6, 4))).toEqual([100, 80, 60, 40, 20, 0]);
+    expect(underOf(many(38, 36, 35, 33, 31))).toBeNull();
+  });
+
+  test('of a handful no game is left out', () => {
+    expect(values([at(80), at(70), at(75), at(12)])).toEqual([100, 80, 60, 40, 20, 0]);
+    expect(values([at(80), at(70), at(75), at(66), at(12)])).toEqual([100, 80, 60, 40]);
   });
 });
 

@@ -20,9 +20,24 @@ const HIGHEST = 100;
 const LEAST_SPAN = 20;
 const MOST_LEVELS = 6;
 
+/** Every game down to here has its true height. */
+const ALL_FROM = 40;
+/** Of so many games one may be left under the picture. */
+const ONE_IN = 20;
+/** Too few to leave one out. */
+const FEW = 5;
+
+/** The worst game that the picture makes room for. For a very bad one now and then it does not, or all the others would be pressed together at the top. */
+function worstOf(games: readonly Pick<ProgressGame, 'accuracy'>[]): number {
+  const rising = games.map(({ accuracy }) => accuracy).sort((a, b) => a - b);
+  const [worst = HIGHEST] = rising;
+  if (worst >= ALL_FROM || rising.length < FEW) return worst;
+  return Math.min(ALL_FROM, rising[Math.ceil(rising.length / ONE_IN)]!);
+}
+
 /** The lowest accuracy that the picture shows, and the lines across it from there up to 100. */
 export function levelsOf(games: readonly Pick<ProgressGame, 'accuracy'>[]): readonly Level[] {
-  const worst = Math.min(HIGHEST, ...games.map(({ accuracy }) => accuracy));
+  const worst = worstOf(games);
   const lowest = Math.max(0, Math.min(HIGHEST - LEAST_SPAN, Math.floor(worst / 10) * 10));
   const step = (HIGHEST - lowest) / 10 < MOST_LEVELS ? 10 : 20;
   const levels = [];
@@ -35,7 +50,7 @@ export function levelsOf(games: readonly Pick<ProgressGame, 'accuracy'>[]): read
 
 const heightIn = (levels: readonly Level[]) => {
   const bottom = levels.at(-1)!.value;
-  return (accuracy: number) => ((HIGHEST - Math.min(HIGHEST, accuracy)) / (HIGHEST - bottom)) * 100;
+  return (accuracy: number) => ((HIGHEST - Math.max(bottom, Math.min(HIGHEST, accuracy))) / (HIGHEST - bottom)) * 100;
 };
 /** Games stand as far apart as each other: a week without one is no gap. */
 const across = (index: number, count: number) => ((index + 0.5) / count) * 100;
@@ -43,6 +58,12 @@ const across = (index: number, count: number) => ((index + 0.5) / count) * 100;
 export function spotsOf(games: readonly Pick<ProgressGame, 'accuracy'>[], levels: readonly Level[]): readonly Spot[] {
   const down = heightIn(levels);
   return games.map(({ accuracy }, index) => ({ left: across(index, games.length), top: down(accuracy) }));
+}
+
+/** The lowest line when a game lies under it, for what its arrow means. */
+export function underOf(games: readonly Pick<ProgressGame, 'accuracy'>[]): number | null {
+  const bottom = levelsOf(games).at(-1)!.value;
+  return games.some(({ accuracy }) => accuracy < bottom) ? bottom : null;
 }
 
 // ---------- the average ----------
@@ -65,7 +86,7 @@ export function averageOf(games: readonly Pick<ProgressGame, 'accuracy'>[], each
     const value = some.reduce((sum, one) => sum + one, 0) / each;
     const spread = some.reduce((sum, one) => sum + (one - value) ** 2, 0) / (each - 1);
     const margin = T_OF_TWENTY * Math.sqrt(spread / each);
-    return { value, left: across(index + each - 1, games.length), top: down(value), over: Math.max(0, down(value + margin)), under: Math.min(100, down(value - margin)) };
+    return { value, left: across(index + each - 1, games.length), top: down(value), over: down(value + margin), under: down(value - margin) };
   });
 }
 

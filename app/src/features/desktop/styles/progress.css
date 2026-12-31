@@ -20,13 +20,13 @@
 .legend svg {
   overflow: visible;
 }
-.progress :is(circle, rect).won {
+.progress :is(circle, rect, path).won {
   fill: var(--pen);
 }
-.progress :is(circle, rect).drew {
+.progress :is(circle, rect, path).drew {
   fill: var(--ink-3);
 }
-.progress circle.lost {
+.progress :is(circle, path).lost {
   fill: var(--sheet);
   stroke: var(--red);
   stroke-width: 1.75;
@@ -99,7 +99,7 @@
   stroke: var(--sheet);
   stroke-width: 1;
 }
-.plot > .many circle.lost {
+.plot > .many :is(circle, path).lost {
   stroke-width: 1.4;
 }
 .plot > .many :is(.won, .drew) {

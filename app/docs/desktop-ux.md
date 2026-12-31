@@ -557,6 +557,9 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
   The board stands where it last happened, before the move, and "Work on it" makes puzzles against it.
 - Accuracy is a chart with a dot for each game, one after another, so a week without a game is no gap (`library/progress/chart.ts`, `AccuracyChart.tsx`).
   Won is a full dot, lost a ring and drawn a square, in blue, red and grey, which colour-blind people can tell apart.
+- The chart goes from 100 down to the ten under the worst game, but one very bad game does not press the others together at the top.
+  A game under 40 may be left below the lowest line: one game in twenty, and none where there are fewer than five.
+  Such a game is an arrow at the lowest line, in the colour of its result, and it says its number like any other.
 - The line is the average of the last twenty games, and the band around it the range the true average lies in, nineteen times in twenty.
   It begins at the twentieth game, and before that the page says how many are here.
 - The chart is one stop of the Tab key, and the arrow keys go from game to game in it.

@@ -8,15 +8,23 @@ import { Btn } from '../../ui';
 import { averageOf, gameAfter, levelsOf, nearest, resultWords, spotsOf, ticksOf, type Average } from './chart';
 
 /** Won is a full dot, lost a ring and drawn a square, so that nobody has to tell them by their colours. */
-function Dot({ outcome, left, top, size }: { readonly outcome: GameOutcome; readonly left: number; readonly top: number; readonly size: number }) {
+function Dot({ outcome, left, top, size, under = false }: {
+  readonly outcome: GameOutcome;
+  readonly left: number;
+  readonly top: number;
+  readonly size: number;
+  /** It lies further down than the picture goes, and an arrow says so. */
+  readonly under?: boolean;
+}) {
   const place = { x: `${left}%`, y: `${top}%` };
+  if (under) return <svg {...place} overflow="visible"><path className={outcome} d={`M${-size * 1.2} ${-size}h${size * 2.4}L0 ${size * 1.1}z`} /></svg>;
   if (outcome === 'drew') return <rect className="drew" {...place} width={size * 1.7} height={size * 1.7} rx="1.5" transform={`translate(${-size * 0.85} ${-size * 0.85})`} />;
   return <circle className={outcome} cx={place.x} cy={place.y} r={outcome === 'lost' ? size - 0.75 : size} />;
 }
 
 const NAMES: readonly (readonly [GameOutcome, string])[] = [['won', 'Won'], ['drew', 'Drawn'], ['lost', 'Lost']];
-/** What the dots mean, or the parts of the bars. `line` is for the average. */
-export function Legend({ outcomes, bars = false, line }: { readonly outcomes: ReadonlySet<GameOutcome>; readonly bars?: boolean; readonly line?: string }) {
+/** What the dots mean, or the parts of the bars. `line` is for the average, and `under` for the arrows: the lowest line, when there are any. */
+export function Legend({ outcomes, bars = false, line, under = null }: { readonly outcomes: ReadonlySet<GameOutcome>; readonly bars?: boolean; readonly line?: string; readonly under?: number | null }) {
   return (
     <ul className="legend">
       {NAMES.filter(([outcome]) => outcomes.has(outcome)).map(([outcome, name]) => (
@@ -25,6 +33,7 @@ export function Legend({ outcomes, bars = false, line }: { readonly outcomes: Re
           {name}
         </li>
       ))}
+      {under === null ? null : <li><svg width="11" height="11" aria-hidden><Dot outcome="drew" left={50} top={50} size={4.5} under /></svg>{`Under ${under}`}</li>}
       {line ? <li><svg width="18" height="11" aria-hidden><rect className="range" y="1" width="18" height="9" rx="2" /><path className="average" d="M0 5.5h18" /></svg>{line}</li> : null}
     </ul>
   );
@@ -58,6 +67,7 @@ export function AccuracyChart({ games, each, shown, onPoint, onOpen }: {
   const [said, setSaid] = useState(false);
   const levels = levelsOf(games);
   const spots = spotsOf(games, levels);
+  const bottom = levels.at(-1)!.value;
   const average = averageOf(games, each, levels);
   const last = average.at(-1);
   const on = at ?? games.findIndex(({ id }) => id === shown);
@@ -124,7 +134,7 @@ export function AccuracyChart({ games, each, shown, onPoint, onOpen }: {
           <svg className={games.length > MANY ? 'many' : undefined} width="100%" height="100%" aria-hidden>
             {spot ? <line className="at" x1={`${spot.left}%`} x2={`${spot.left}%`} y1="0" y2="100%" /> : null}
             {last ? <Stretched of="range" d={`M${pathOf(average, ({ over }) => over)}L${pathOf([...average].reverse(), ({ under }) => under)}z`} /> : null}
-            {games.map(({ id, outcome }, index) => <Dot key={id} outcome={outcome} left={spots[index]!.left} top={spots[index]!.top} size={games.length > MANY ? 3.5 : 4.5} />)}
+            {games.map(({ id, outcome, accuracy }, index) => <Dot key={id} outcome={outcome} left={spots[index]!.left} top={spots[index]!.top} size={games.length > MANY ? 3.5 : 4.5} under={accuracy < bottom} />)}
             {last ? <Stretched of="average" d={`M${pathOf(average, ({ top }) => top)}`} /> : null}
             {spot ? <circle className="picked" cx={`${spot.left}%`} cy={`${spot.top}%`} r="9" /> : null}
           </svg>

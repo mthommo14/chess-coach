@@ -123,7 +123,8 @@ export function factsOf({ count, games, share_of_loss: share, often }: Pick<Prog
 
 /** How a mistake is counted, and what accuracy is (engine/README.md, "Error events" and the formulas). */
 export const COUNTED = 'Stockfish looks at every move you played. A move counts when it takes 10 points or more off your win chance, or 5 right after a mistake of theirs. In a game that is already won or lost nothing counts.';
-export const ACCURACY = 'In a game with an accuracy of 100 no move gave anything away. The band around the line of the average is the range that the true one lies in, nineteen times in twenty.';
+/** The two numbers were counted over the rapid games of club players: about five in six lie between them. */
+export const ACCURACY = 'An accuracy of 100 means no move gave anything away, and most games between club players land between 60 and 85. The band around the line of the average is the range that the true one lies in, nineteen times in twenty.';
 
 // ---------- openings and phases ----------
 
