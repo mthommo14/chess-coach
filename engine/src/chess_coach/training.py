@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 
 import chess
 
-from chess_coach import brilliant, brilliant_games, comeback, config, db, library, queries, state, validate
+from chess_coach import brilliant, brilliant_games, comeback, config, db, library, openings, queries, state, validate
 from chess_coach.classify import DRILLS, PATTERNS
 from chess_coach.words import MOTIFS, numbered
 
@@ -182,7 +182,7 @@ def _fits(p: dict, wish: Wish) -> bool:
         and (not wish.brilliant or (bool(p["brilliant"]) and wish.brilliant in ("any", p["brilliant"]["kind"])))
         and (not wish.themes or (_has(p, wish.themes) and not _asks_the_opposite(p, wish)))
         and (not wish.pattern or any(theme in p["themes"] for theme in PATTERNS[wish.pattern][2]))
-        and (not wish.opening or queries._norm(wish.opening) in queries._norm(p["opening"] or ""))
+        and (not wish.opening or (openings.norm(wish.opening) or wish.opening) in openings.norm(p["opening"] or ""))
     )
 
 

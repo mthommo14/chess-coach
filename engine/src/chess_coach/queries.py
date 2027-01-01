@@ -15,7 +15,7 @@ from pathlib import Path
 
 import duckdb
 
-from chess_coach import catalog, db, published, state
+from chess_coach import catalog, db, openings, published, state
 from chess_coach.config import (
     STUDY,
     TIME_CLASSES,
@@ -37,8 +37,14 @@ fetch_dicts = db.fetch_dicts
 TOP_FEATURES_SHOWN = 5
 
 
-def _norm(text: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", text.lower())
+# The name of an opening in the databases as `openings.norm` writes it. Theirs are all spelled as in American English.
+NORMED = "regexp_replace(lower(strip_accents({})), '[^a-z0-9]', '', 'g')"
+
+
+def _has_in_it(name: str) -> str:
+    """For LIKE: every name that has this one in it. None has one in letters that are not ours, of which nothing is
+    left."""
+    return f"%{openings.norm(name) or name}%"
 
 
 def iso(ts: datetime | None) -> str | None:
@@ -460,11 +466,9 @@ def search_my_puzzles(
         where.append("list_has_all(themes, ?)")
         params.append(themes)
     if opening:
-        where.append(
-            "(regexp_replace(lower(coalesce(opening, '')), '[^a-z0-9]', '', 'g') LIKE ? "
-            "OR regexp_replace(lower(coalesce(opening_family, '')), '[^a-z0-9]', '', 'g') LIKE ?)"
-        )
-        params += [f"%{_norm(opening)}%"] * 2
+        names = (NORMED.format(f"coalesce({column}, '')") for column in ("opening", "opening_family"))
+        where.append(f"({' OR '.join(f'{name} LIKE ?' for name in names)})")
+        params += [_has_in_it(opening)] * 2
     if phase:
         where.append("phase = ?")
         params.append(phase)
@@ -510,10 +514,8 @@ def search_library(
         where.append("list_has_all(themes, ?)")
         params.append(themes)
     if opening:
-        where.append(
-            "len(list_filter(opening_tags, lambda t: regexp_replace(lower(t), '[^a-z0-9]', '', 'g') LIKE ?)) > 0"
-        )
-        params.append(f"%{_norm(opening)}%")
+        where.append(f"len(list_filter(opening_tags, lambda t: {NORMED.format('t')} LIKE ?)) > 0")
+        params.append(_has_in_it(opening))
     if rating_min is not None:
         where.append("rating >= ?")
         params.append(rating_min)
@@ -583,15 +585,15 @@ def my_puzzles_in_games(game_ids: list[str], limit: int) -> list[dict]:
 
 def list_openings(query: str, limit: int = 15) -> dict:
     """Opening names matching `query` in his games and in the library, with counts."""
-    pattern = f"%{_norm(query)}%"
+    pattern = _has_in_it(query)
     with db.connect() as con:
         mine = fetch_dicts(
             con.execute(
-                """
+                f"""
                 SELECT opening, count(*) AS games,
                        count(*) FILTER (WHERE game_id IN (SELECT game_id FROM moves)) AS analysed_games
                 FROM games
-                WHERE time_class = ? AND regexp_replace(lower(coalesce(opening, '')), '[^a-z0-9]', '', 'g') LIKE ?
+                WHERE time_class = ? AND {NORMED.format("coalesce(opening, '')")} LIKE ?
                 GROUP BY opening ORDER BY games DESC, opening LIMIT ?
                 """,
                 [time_class(), pattern, limit],
@@ -599,9 +601,9 @@ def list_openings(query: str, limit: int = 15) -> dict:
         )
         puzzles = fetch_dicts(
             con.execute(
-                """
+                f"""
                 SELECT opening_family, count(*) AS puzzles FROM puzzles
-                WHERE regexp_replace(lower(coalesce(opening, '')), '[^a-z0-9]', '', 'g') LIKE ?
+                WHERE {NORMED.format("coalesce(opening, '')")} LIKE ?
                 GROUP BY opening_family ORDER BY puzzles DESC LIMIT ?
                 """,
                 [pattern, limit],
@@ -612,7 +614,7 @@ def list_openings(query: str, limit: int = 15) -> dict:
         if lib is not None:
             lib_rows = fetch_dicts(
                 lib.execute(
-                    "SELECT tag, puzzles FROM openings WHERE regexp_replace(lower(tag), '[^a-z0-9]', '', 'g') LIKE ? "
+                    f"SELECT tag, puzzles FROM openings WHERE {NORMED.format('tag')} LIKE ? "
                     "ORDER BY puzzles DESC LIMIT ?",
                     [pattern, limit],
                 )

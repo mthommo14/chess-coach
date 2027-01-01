@@ -159,7 +159,7 @@ def _telling(name: str) -> tuple[str, ...]:
 
 def _words(name: str) -> list[str]:
     words = [openings.norm(w) for w in re.split(r"[\s:,-]+", name)]
-    return ["defense" if w == "defence" else w for w in words if w and w != "the"]
+    return [w for w in words if w and w != "the"]
 
 
 def _note_of(opening: openings.Opening) -> knowledge.Note | None:
