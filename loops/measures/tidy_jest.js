@@ -8,15 +8,21 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-/** The settings of the app's own Jest, with this file in the place of Babel when a fault is planted. */
+/** The settings of the app's own Jest, with this file in the place of Babel when a fault is planted. A checkout from before
+ * there were two kinds of tests has them in package.json. */
 function settings(app, told) {
-  const own = JSON.parse(fs.readFileSync(path.join(app, 'package.json'), 'utf8')).jest;
+  const file = path.join(app, 'jest.config.js');
+  const { projects, ...own } = fs.existsSync(file) ? require(file) : { projects: [JSON.parse(fs.readFileSync(path.join(app, 'package.json'), 'utf8')).jest] };
   const preset = require(require.resolve('jest-expo/jest-preset', { paths: [app] }));
-  const [key, [babel, options]] = Object.entries(preset.transform).find(([, use]) => Array.isArray(use) && /babel-jest/.test(use[0]));
-  const transform = { [key]: [__filename, { babel, options, fault: told.fault ?? null }] };
-  const each = told.record ? { setupFilesAfterEnv: [path.join(__dirname, 'tidy_each.js')], globals: { ...own.globals, __tidy: told.out } } : {};
+  const babelOf = (transform) => Object.entries(transform).find(([, use]) => Array.isArray(use) && /babel-jest/.test(use[0]));
+  const kinds = projects.map((kind) => {
+    const [key, [babel, options]] = babelOf(kind.transform ?? preset.transform);
+    const transform = { [key]: [__filename, { babel, options, fault: told.fault ?? null }] };
+    const each = told.record ? { setupFilesAfterEnv: [path.join(__dirname, 'tidy_each.js')], globals: { ...kind.globals, __tidy: told.out } } : {};
+    return { ...kind, rootDir: app, transform, ...each };
+  });
   const order = told.fault ? { testSequencer: path.join(__dirname, 'tidy_order.js') } : {};
-  return { ...own, rootDir: app, transform, reporters: [[__filename, told]], ...each, ...order };
+  return { ...own, rootDir: app, projects: kinds, reporters: [[__filename, told]], ...order };
 }
 
 function test(told) {
