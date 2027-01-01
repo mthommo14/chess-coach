@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 _nowhere = tempfile.TemporaryDirectory(prefix="chess-coach-tests-", ignore_cleanup_errors=True)
 os.environ["CHESS_COACH_DATA_DIR"] = _nowhere.name
 
-from chess_coach import cache, config, openings  # noqa: E402
+from chess_coach import alive, cache, config, openings  # noqa: E402
 from chess_coach.coach import engine, explain, tools  # noqa: E402
 from tests import world  # noqa: E402
 from tests.chat_fakes import FakeClient  # noqa: E402
@@ -35,6 +35,13 @@ def nobody_pays(monkeypatch):
     """No key for Claude and no limit for the day, so no test depends on what this machine has set for them."""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("CHESS_COACH_DAILY_USD", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def nobody_is_told(monkeypatch):
+    """No test gives the sign of life of this machine's own worker or backup."""
+    monkeypatch.delenv(alive.WORKER, raising=False)
+    monkeypatch.delenv(alive.BACKUP, raising=False)
 
 
 @pytest.fixture(autouse=True)

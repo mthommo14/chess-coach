@@ -19,6 +19,7 @@ from chess_coach import (
     __version__,
     accounts,
     accounts_store,
+    alive,
     build,
     codes,
     config,
@@ -207,8 +208,10 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
         app.include_router(signin.router(), prefix="/api")
 
     @app.get("/api/health")
-    def health(request: Request, counts: bool = False) -> dict:
+    def health(request: Request, counts: bool = False, database: bool = False) -> dict:
         """A browser waits for this on a first visit, so nothing is counted or fetched here that was not asked for."""
+        if database and not alive.database_answers():
+            raise ApiError(503, "unavailable", "The database does not answer.")
         who = accounts_store.session(request.cookies.get(signin.COOKIE)) if hosted else None
         inside = not hosted or who is not None
         counted, here = None, []
@@ -232,7 +235,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
             "account": signin.about(who) if who else None,
             "players": here,
             "counts": counted,
-        }
+        } | ({"database": "ready"} if database else {})
 
     api = APIRouter(prefix="/api", dependencies=[Depends(_token_check(token))])
 

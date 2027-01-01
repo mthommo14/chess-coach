@@ -6,7 +6,9 @@ The owner's own games are not its business: those still go to the site with `che
 
 ## Start it, stop it, look at it
 
-It needs what the engine needs (`uv sync` and `npm ci` in `engine/`), and these settings, from the environment or from the same settings file as `publish`: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD`, and `CHESS_COACH_BUCKET` if the site has it.
+It needs what the engine needs (`uv sync` and `npm ci` in `engine/`), and these settings, from the same settings file as `publish` or from the environment: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD`, and `CHESS_COACH_BUCKET` if the site has it.
+On Windows the file goes before the environment, as it does when the site is released.
+With `CHESS_COACH_WORKER_ALIVE_URL` it also calls that address once a minute, and [operations.md](operations.md#get-a-message-when-something-stops) says how that gets you a message when it stops.
 
 On Windows, in PowerShell:
 
