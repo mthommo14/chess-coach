@@ -306,6 +306,32 @@ describe('a thread that the server cannot delete or bring back', () => {
     expect(toast()).toMatchObject({ tone: 'error', text: 'Not brought back. Nobody there.' });
   });
 
+  test.each([
+    ['ChessBrain does not answer', () => page.run(({ ApiError }) => new ApiError('unavailable', 'Nobody there. Look for somebody, then try again.', null, null, 'Nobody there. Look, then try again.'))],
+    ['something else went wrong', () => new TypeError('No.')],
+  ])('says in few words what went wrong and what to do, for a small phone, when %s', async (_, error) => {
+    mockApi.deleteChat.mockRejectedValueOnce(error());
+    deletes(id);
+    await wait();
+    expect(toast()).toMatchObject({ tone: 'error', short: 'Not deleted. Try again.' });
+    deletes(id);
+    await wait();
+    mockApi.restoreChat.mockRejectedValue(error());
+    page.run(() => toast().action!.run());
+    await wait();
+    expect(toast()).toMatchObject({ tone: 'error', short: 'Not brought back. Try again.' });
+    page.run(({ restoreWords }) => restoreWords(id, 's1'));
+    await wait();
+    expect(toast()).toMatchObject({ tone: 'error', short: 'Its conversation was not brought back. Try again.' });
+  });
+
+  test('says all that the server said of it, where trying again is no help', async () => {
+    mockApi.restoreChat.mockRejectedValue(lost());
+    page.run(({ restoreWords }) => restoreWords(id, 's1'));
+    await wait();
+    expect(toast()).toMatchObject({ tone: 'error', text: 'Its conversation was not brought back. There is no such conversation.', short: null });
+  });
+
   test('is brought back only after the server has deleted it', async () => {
     let deleted!: () => void;
     mockApi.deleteChat.mockReturnValue(new Promise((resolve) => (deleted = () => resolve({}))));

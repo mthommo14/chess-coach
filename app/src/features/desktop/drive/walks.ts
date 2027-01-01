@@ -21,9 +21,15 @@ const busy = new Set<string>();
 
 export const messageOf = (error: unknown) => (error instanceof ApiError ? error.message : 'That did not work. Try it again.');
 
-/** Says what went wrong. The bar of a phone has two small lines for it, and what to do comes last in it. */
-export function showFailure(error: unknown) {
-  showToast(messageOf(error), { tone: 'error', short: error instanceof ApiError ? error.short : null });
+/**
+ * Says what went wrong. The bar of a phone has two small lines for it, and what to do comes last in it. `before` is a
+ * sentence that comes first: what was not done. Those lines have no room for the reason as well then, only for what to do.
+ */
+export function showFailure(error: unknown, before?: string) {
+  const short = error instanceof ApiError ? error.short : null;
+  if (before === undefined) return showToast(messageOf(error), { tone: 'error', short });
+  const again = short !== null || !(error instanceof ApiError);
+  showToast(`${before} ${messageOf(error)}`, { tone: 'error', short: again ? `${before} Try again.` : null });
 }
 
 /** Whether something put on this board plays by itself: it is what the player looks at, and movement is welcome. */

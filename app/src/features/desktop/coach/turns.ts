@@ -10,7 +10,7 @@ import { localId } from '@/lib/ids';
 
 import { setAppearance } from '../appearance';
 import { clockOf } from '../board/play/clock';
-import { messageOf, plays, showFailure } from '../drive/walks';
+import { plays, showFailure } from '../drive/walks';
 import { resumeJobs } from '../jobs';
 import { invalidate } from '../resource';
 import { isThreadColor } from '../threads';
@@ -657,7 +657,7 @@ function deleteOn(key: string, session: Promise<string | null>, show: (there: bo
     // What was deleted once more since then is that delete's to show and to tell of.
     if (undos.get(key) !== open) return false;
     show(there);
-    showToast(`${what} ${messageOf(error)}`, { tone: 'error' });
+    showFailure(error, what);
     return false;
   };
   show(false);
@@ -714,7 +714,7 @@ export function deleteWords(thread: Thread, show: (there: boolean) => void): () 
 export function restoreWords(id: string, session: string) {
   const restored = api.restoreChat(session).then(
     () => undefined,
-    (error: unknown) => showToast(`Its conversation was not brought back. ${messageOf(error)}`, { tone: 'error' }),
+    (error: unknown) => showFailure(error, 'Its conversation was not brought back.'),
   );
   restoring.set(id, restored.finally(() => restoring.delete(id)));
 }
