@@ -36,7 +36,7 @@ import { colorAway, rowsOf, titleAway } from '../store/names';
 import { clockOff, gameFrom, hasMoved, isAgainst, hinted, isGame, isPlaying, isTwo, leadOf, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
 import { isBeforeQuestion } from '../store/soFar';
 import { leftAfter } from '../store/standing';
-import { actOnPuzzle, aiBoard, aiTitle, answerWhole, backToGame, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playOn, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
+import { actOnPuzzle, aiBoard, aiTitle, answerWhole, backToGame, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playOn, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore, yourTurn } from '../store/subjects';
 import * as threads from '../store/threads';
 import { phaseOf, walkBoard, walkToCome } from '../store/walk';
 import { newId, workspace } from '../store/workspace';
@@ -443,9 +443,15 @@ function hintInGame(id: string, fen: string) {
 const mark = (id: string, fen: string, uci: string) =>
   change((board) => (shownFen(board) === fen ? { ...board, clue: { fen, arrows: [], squares: [uci.slice(0, 2)] } } : board), id);
 
+/** Help is for the move that is looked for, and that is on the board as soon as somebody asks for it. */
+function helped(): Board {
+  changeDrill((board) => yourTurn(board, now()), workspace.onShow().id);
+  return workspace.onShow();
+}
+
 /** The piece to move, after the server's clue in a puzzle, or that clue alone in a lesson. Against Stockfish it is what Stockfish would play, the piece first. */
 export function hint() {
-  const board = workspace.onShow();
+  const board = helped();
   const { subject, id } = board;
   if (subject.kind === 'walk') return void helpInWalk(lessonGoesOn(), false);
   if (subject.kind === 'puzzles') {
@@ -463,7 +469,7 @@ export function hint() {
 
 /** The answer itself. */
 export function showMe() {
-  const board = workspace.onShow();
+  const board = helped();
   const { subject, id, retry: ply } = board;
   if (subject.kind === 'walk') return void helpInWalk(lessonGoesOn(), true);
   if (subject.kind === 'puzzles') return puzzleAct('reveal');
