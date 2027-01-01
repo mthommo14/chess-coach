@@ -81,6 +81,20 @@ def test_a_piece_that_is_said_to_guard_another_one_does(line, wrong):
     assert (found == []) if wrong is None else (len(found) == 1 and wrong in found[0]), found
 
 
+def test_a_board_knows_the_other_moves_that_are_as_good_as_its_own():
+    """Who found the other mate of the note about the double check was told that it was not the move."""
+    double = "3qkb2/3p1p2/8/8/4N3/8/8/4R1K1 w - - 0 1"
+    fork = "4k3/8/8/8/8/1q6/8/R3K3 w - - 0 1"
+    boards = _note(
+        body=f"One idea.\n\n## Boards\n\n- `{double}` | best Nf6# | Mate.\n- `{fork}` | best Ra8+ or Ra7 | Two.\n"
+        f"- `{fork}` | best Ra8+ | One.\n- `{fork}` | equal | None.\n"
+    ).boards
+    assert [b.answer and b.answer["san"] for b in boards] == ["Nf6#", "Ra8+", "Ra8+", None]
+    assert [[m["san"] for m in b.as_good] for b in boards] == [["Nd6#"], ["Ra7"], [], []]
+    wrong = knowledge.problems(_note(body=f"One idea.\n\n## Boards\n\n- `{fork}` | best Ra8+ or Rb8 | Two.\n"))
+    assert len(wrong) == 1 and "Rb8" in wrong[0]
+
+
 def test_what_a_board_shows_is_said_in_words():
     fork = "4k3/8/8/8/8/1q6/8/R3K3 w - - 0 1"
     boards = _note(

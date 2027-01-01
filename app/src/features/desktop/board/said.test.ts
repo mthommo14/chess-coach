@@ -68,7 +68,7 @@ test('a hint on a board without a game names the piece as well', () => {
 });
 
 test('that a move mates is said once', () => {
-  const [asks] = noteBoards(() => 'b1', { id: 'n', title: 'Back-rank mates', boards: [{ start_fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', moves: [], orientation: 'white', verdict: null, answer: { uci: 'a1a8', san: 'Ra8#' }, name: null, question: null, text: '' }] });
+  const [asks] = noteBoards(() => 'b1', { id: 'n', title: 'Back-rank mates', boards: [{ start_fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', moves: [], orientation: 'white', verdict: null, answer: { uci: 'a1a8', san: 'Ra8#' }, as_good: [], name: null, question: null, text: '' }] });
   expect(said(move(asks!, 'a1a8', 0))).toBe('White, rook a8, checkmate.');
 });
 

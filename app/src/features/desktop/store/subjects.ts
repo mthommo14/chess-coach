@@ -509,16 +509,24 @@ export const noteBoards = (newId: () => string, note: Pick<Note, 'id' | 'title' 
     const line = lineFrom(one.start_fen, one.answer ? [] : one.moves, 'lesson');
     return newBoard(
       newId(),
-      { kind: 'note', id: note.id, title: note.title, at, answer: one.answer, question: one.question, tries: 0, verdict: one.verdict, text: one.text, after: one.answer && one.moves[0]?.uci === one.answer.uci ? one.moves.slice(1) : [] },
+      { kind: 'note', id: note.id, title: note.title, at, answer: one.answer, asGood: one.as_good.map(({ uci }) => uci), question: one.question, tries: 0, verdict: one.verdict, text: one.text, after: one.answer && one.moves[0]?.uci === one.answer.uci ? one.moves.slice(1) : [] },
       { name: noteBoardName(one, note), line: note.id.startsWith('openings/') ? { ...line, cursor: line.moves.length } : line, side: one.orientation, orientation: one.orientation },
     );
   });
 
-/** The answer to a note's question, and with it the moves that follow, to step through. Any other move goes back. */
+/**
+ * The answer to a note's question, and with it the moves that follow, to step through. Another move that is as good stays
+ * too, but the note's words and moves are about its own. Any other move goes back.
+ */
 export function noteTry(board: Board, uci: string): Board {
   const { subject } = board;
   if (subject.kind !== 'note' || !subject.answer) return board;
   const right = subject.answer.uci === uci;
+  const other = subject.asGood.includes(uci) ? extend(board.line, uci, 'me') : null;
+  if (other) {
+    const text = `${other.moves.at(-1)!.san} is just as good. This note has ${subject.answer.san}.`;
+    return { ...board, subject: { ...subject, answer: null, asGood: [], text, after: [] }, line: other };
+  }
   const found = right ? extend(board.line, uci, 'me') : null;
   const line = found && { ...found, moves: [...found.moves, ...lineFrom(found.moves.at(-1)!.fen, subject.after, 'lesson').moves] };
   const next: NoteSubject = line ? { ...subject, answer: null } : { ...subject, tries: subject.tries + 1 };

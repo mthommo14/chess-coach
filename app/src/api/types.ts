@@ -1378,6 +1378,8 @@ export interface NoteBoard {
   readonly answer: Move | null;
   /** What to call it, and what to ask, when the note says so. */
   readonly name: string | null;
+  /** The other moves that are right too. */
+  readonly as_good: readonly Move[];
   readonly question: string | null;
   readonly text: string;
 }

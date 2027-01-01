@@ -26,4 +26,4 @@ What to learn: when you are lost, look whether your king has no moves, and when 
 
 ## Boards
 
-- `2Q5/5Rpk/8/1p2p2p/1P2Pn1P/5Pq1/4r3/7K w - - 0 49` | best Qg8+ | 49.Qg8+ Kxg8 50.Rxg7+ | White gives everything away, because a king with no moves and no check is a draw.
+- `2Q5/5Rpk/8/1p2p2p/1P2Pn1P/5Pq1/4r3/7K w - - 0 49` | best Qg8+ or Qh8+ | 49.Qg8+ Kxg8 50.Rxg7+ | White gives everything away, because a king with no moves and no check is a draw.

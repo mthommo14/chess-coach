@@ -143,9 +143,11 @@ function OnTheBoard({ note, at, asks, children }: { readonly note: Note; readonl
   const { head, says } = captionOf(note.boards[at]!, note, asks);
   const { subject } = useBoard();
   const tried = subject.kind === 'note' && subject.tries > 0;
+  // The words for another move that is as good as the note's own. The figure keeps those about its own.
+  const other = !asks && subject.kind === 'note' && subject.text !== note.boards[at]!.text ? subject.text : null;
   return (
     <UnderBoard title={head ?? note.title} acts={children}>
-      {asks && tried ? 'Not that one. Try another move.' : (says ?? (asks ? 'Play it on the board.' : null))}
+      {asks && tried ? 'Not that one. Try another move.' : (other ?? says ?? (asks ? 'Play it on the board.' : null))}
     </UnderBoard>
   );
 }

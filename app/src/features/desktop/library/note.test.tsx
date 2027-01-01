@@ -19,7 +19,7 @@ const NOTE = {
   related: [], lessons: [], puzzles: [], games: [],
   boards: [{
     start_fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', orientation: 'white', text: 'The pawns take every escape square.', name: null, question: null, verdict: null,
-    moves: [{ uci: 'd1d8', san: 'Rd8#' }], answer: { uci: 'd1d8', san: 'Rd8#' },
+    moves: [{ uci: 'd1d8', san: 'Rd8#' }], answer: { uci: 'd1d8', san: 'Rd8#' }, as_good: [],
   }],
 } as unknown as Note;
 
@@ -48,6 +48,17 @@ test('a move to find is played on the board, and the reader stays on the page, w
   expect(under.textContent).toContain('The pawns take every escape square.');
   expect(drawn.box.textContent).toContain('The pawns take every escape square.');
   expect(workspace.get()).toMatchObject({ library: 'encyclopedia', at: ID });
+});
+
+test('another mate is as good, and under the board the words are about the move that was played', async () => {
+  const two = 'tactics/two-mates';
+  const [board] = NOTE.boards;
+  provide(`note:${two}`, { ...NOTE, id: two, boards: [{ ...board!, start_fen: '6k1/5ppp/8/8/8/8/5PPP/3RR1K1 w - - 0 1', as_good: [{ uci: 'e1e8', san: 'Re8#' }] }] });
+  doing(() => visit('encyclopedia', two));
+  await act(async () => drawn.again(<UnderPlace value={under}><OneNote key={two} id={two} /></UnderPlace>));
+  doing(() => playOnBoard('e1e8'));
+  expect(under.textContent).toContain('Re8# is just as good. This note has Rd8#.');
+  expect(under.textContent).not.toContain('escape square');
 });
 
 test('a lesson about it asks on the page how it should go, and only then begins a thread, with its position on the board', () => {

@@ -23,7 +23,7 @@ const VERSION = 2;
  * Raised with every new thing that a thread can hold. A page from before that can still be open on another device for
  * days: it leaves such a thread on the server as it is, instead of sending it again without what it does not know.
  */
-export const FORMAT = 3;
+export const FORMAT = 4;
 
 /** What there is besides the threads. */
 export interface Index {
@@ -154,7 +154,7 @@ function readSubject(value: unknown): Subject | null {
     case 'ai':
       return { kind: 'ai', id, title: title ?? 'AI game', status: AI_STATUS.find((status) => status === stored.status) ?? null, mine: COLORS.find((color) => color === stored.mine) ?? null };
     case 'note':
-      return { kind: 'note', id, title: title ?? 'Note', at: count(stored.at), answer: readMove(stored.answer), question: text(stored.question), tries: count(stored.tries), verdict: text(stored.verdict), text: text(stored.text) ?? '', after: list(stored.after).flatMap((one) => readMove(one) ?? []) };
+      return { kind: 'note', id, title: title ?? 'Note', at: count(stored.at), answer: readMove(stored.answer), asGood: list(stored.asGood).flatMap((one) => text(one) ?? []), question: text(stored.question), tries: count(stored.tries), verdict: text(stored.verdict), text: text(stored.text) ?? '', after: list(stored.after).flatMap((one) => readMove(one) ?? []) };
     default:
       return null;
   }

@@ -172,6 +172,8 @@ export interface NoteSubject {
   /** The move to find first, until it is found. */
   readonly answer: Move | null;
   /** What is asked, when it is not simply the best move. */
+  /** The other moves that are right too, in UCI. */
+  readonly asGood: readonly string[];
   readonly question: string | null;
   /** How often another move was tried. */
   readonly tries: number;

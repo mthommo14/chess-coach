@@ -2676,6 +2676,7 @@ A `NoteBoard` is a position, or a line of moves to play through:
   "name": null,
   "question": null,
   "text": "White plays the rook to the fourth rank and hides the king behind it."
+  "as_good": [],
 }
 ```
 
@@ -2686,6 +2687,7 @@ A `NoteBoard` is a position, or a line of moves to play through:
   Ask before showing it or the `text`.
 - `name` and `question` are set in the first lessons (below) and `null` elsewhere: what the board is about ("How it takes"), and the words that ask for the move.
 
+- `as_good` has the other moves that are right too: every other mate when the answer is one, and the moves that the note names.
 ## Running the backend
 
 From `engine/`:
