@@ -8,6 +8,7 @@ import { localId } from '@/lib/ids';
 
 import { followJob } from '../jobs';
 import { peek, provide } from '../resource';
+import { COUNTS } from '../shell/first/count';
 import { dayAt } from '../shell/first/from';
 import { doingWords, fetchedOf, olderWords, readingItem } from '../shell/first/told';
 import type { Begins, Board, Choice, Choices, Thread, Workspace } from '../store/model';
@@ -76,7 +77,7 @@ async function begin(thread: string, what: Begins) {
       return tellWords(thread, olderWords(what.since, dayAt(Date.now(), peek<PlayerDetails>('player')?.time_zone)));
     }
     case 'account': {
-      const player = await changePlayer({ site: what.site, username: what.username });
+      const player = await changePlayer({ site: what.site, username: what.username, games_asked: COUNTS[0] });
       if (player.job) followJob(player.job);
       return tell(thread, [readingItem(fetchedOf(player, player.job, dayAt(Date.now(), player.time_zone)), doingWords(player.job), false)]);
     }

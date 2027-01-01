@@ -5,7 +5,7 @@ import { calledOf } from '@/features/players/usePlayers';
 import { sinceText, whenText } from '@/features/signin/clockWords';
 
 import { lowerFirst, onDay, plural, upperFirst } from '../../format';
-import { dateOf } from '../../shell/first/from';
+import { dateOf, EARLIEST } from '../../shell/first/from';
 import { LEVEL_NAME, LEVELS } from '../../shell/first/levels';
 import { SITE_NAME, speedName } from '../../shell/first/link';
 import { doingWords } from '../../shell/first/told';
@@ -84,7 +84,7 @@ export function fetchingAt(job: Job | null, at: string | null, zone: string, now
 }
 
 /** From which day on their games are here. */
-export const sinceWords = (since: string | null): string => (since ? `From ${dateOf(since)} on` : 'All that were fetched');
+export const sinceWords = (since: string | null): string => (since === null ? 'All that were fetched' : since > EARLIEST ? `From ${dateOf(since)} on` : 'All there are');
 
 /** `sessions` counts this browser too. */
 export const devicesWords = (sessions: number): string => `You are signed in on ${sessions === 2 ? 'one' : sessions - 1}`;

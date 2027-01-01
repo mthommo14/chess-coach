@@ -106,7 +106,7 @@ function Linked({ player, account: { link_from: from } }: { readonly player: Pla
     return player.site ? <Section title={`Your ${SITE_NAME[player.site]} account`}><Setting title={player.username} about={fetchingAt(null, player.fetched_at, zone)} /></Section> : null;
   }
   if (!player.site) {
-    if (!again) return <AskAccount player={player} />;
+    if (!again) return <AskAccount />;
     return <Section title="Your games"><p>You have linked two accounts in the last 30 days. You can link another one {again}.</p></Section>;
   }
   const unlink = async () => {

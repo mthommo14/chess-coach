@@ -1,4 +1,4 @@
-// From which day somebody's games are brought in: one of a few, or one of their own.
+// From which earlier day somebody's games are brought in as well: one of a few, or one of their own.
 import { useState } from 'react';
 
 import { Icon } from '../../Icon';
@@ -11,19 +11,19 @@ interface DayChoice {
   readonly own: string;
 }
 
-/** What is chosen, and the day it stands for. With `before` only days that bring in more than there is already. */
-export function useDays(zone?: string, before: string | null = null) {
+/** What is chosen, and the day it stands for. Only days before `before` bring in more than there is already. */
+export function useDays(zone: string, before: string) {
   // The page can stay open over midnight, and what was offered stays what it was.
   const [today] = useState(() => dayAt(Date.now(), zone));
   const reaches = reachesFor(today, before);
   const [choice, choose] = useState<DayChoice>(() => {
-    const first = reaches.find(({ reach }) => reach === (before === null ? '3m' : '12m')) ?? reaches[0];
+    const first = reaches.find(({ reach }) => reach === '12m') ?? reaches[0];
     if (first) return { reach: first.reach, own: '' };
-    const yearBefore = dayOfReach('12m', before ?? today, '')!;
+    const yearBefore = dayOfReach('12m', before, '')!;
     return { reach: 'day', own: yearBefore < EARLIEST ? EARLIEST : yearBefore };
   });
   const day = dayOfReach(choice.reach, today, choice.own);
-  return { today, reaches, choice, choose, day: day !== null && (before === null || day < before) ? day : null, before };
+  return { today, reaches, choice, choose, day: day !== null && day < before ? day : null, before };
 }
 
 /** `missing` is whether they went on without a good day, which is said under it. */
@@ -53,7 +53,7 @@ export function Days({ days: { today, reaches, choice, choose, before }, missing
             aria-invalid={missing || undefined}
             value={choice.own}
             min={EARLIEST}
-            max={before ?? today}
+            max={before}
             onChange={({ target }) => choose({ reach: 'day', own: target.value })}
             // The arrow keys move through the date and not to another choice.
             onKeyDown={(event) => event.stopPropagation()}

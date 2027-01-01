@@ -30,7 +30,7 @@ import { BEGIN_PAWN, doingWords, FIRST_LESSON, fetchedOf, laterWords, PLAY_FIRST
 export type Arrival =
   | { readonly kind: 'learn'; readonly name: string }
   | { readonly kind: 'rules'; readonly name: string; readonly level: LevelName; readonly sought: Sought | null }
-  | { readonly kind: 'account'; readonly account: Account; readonly since: string | null }
+  | { readonly kind: 'account'; readonly account: Account; readonly count: number | null }
   | { readonly kind: 'play' }
   | { readonly kind: 'ask'; readonly words: string }
   /** A game or a position was pasted, and is on the board already. */
@@ -46,8 +46,7 @@ export function playerOf(arrival: Arrival, timeZone: string | null): NewPlayer {
       return { ...nobody, name: arrival.name.trim() || null, level: arrival.level };
     case 'account': {
       const { site, username } = arrival.account;
-      // Without a day the server takes the one three months ago.
-      return { ...nobody, site, username, ...(arrival.since ? { since: arrival.since } : {}) };
+      return { ...nobody, site, username, ...(arrival.count ? { games_asked: arrival.count } : {}) };
     }
     default:
       return nobody;

@@ -15,7 +15,7 @@
 //                              away      the site does not answer
 //                              busy      too many people are waiting, once it is linked
 //                              empty     nobody has played on it
-//                              few       it has six games
+//                              few       it has twelve games
 //                              stops     the site stops answering after 140 games
 //                              queue     three players are before this one
 //                              asleep    the computer is not on for a while
@@ -59,9 +59,9 @@ const SITE_NAME = { 'chess.com': 'Chess.com', lichess: 'Lichess' };
 const BY_RATING = { name: 'club', source: 'rating', rating: 1134, by_rating: 'club' };
 const said = (level, rated) => (level ? { name: level, source: 'said', rating: 1300, by_rating: rated ? 'club' : null } : rated ? BY_RATING : { name: 'beginner', source: 'unknown', rating: 800, by_rating: null });
 
-function newPlayer({ site = null, username = null, name = null, level = null, time_zone = 'Australia/Perth', since = null, added_here = true }) {
+function newPlayer({ site = null, username = null, name = null, level = null, time_zone = 'Australia/Perth', since = null, games_asked = null, added_here = true }) {
   return {
-    id: newId('p'), site, username: username ?? '', name, time_zone, time_class: 'rapid', since, added_here,
+    id: newId('p'), site, username: username ?? '', name, time_zone, time_class: 'rapid', since, games_asked, added_here,
     level: said(level, false), rating: null, games: 0, analysed_games: 0, fetched_at: null,
     saved: { puzzle_sets: 0, attempts: 0, chats: 0, lessons: 0, notes: 0 }, job: null, waiting: [],
   };
@@ -111,7 +111,7 @@ export function createAccounts({ hosted, pace = 1 }) {
     sessions: account.sessions.size,
     link_from: account.link_from !== undefined ? account.link_from : linkFrom(account),
   });
-  const plain = ({ id, site, username, name, time_zone, time_class, since, added_here }) => ({ id, site, username, name, time_zone, time_class, since, added_here });
+  const plain = ({ id, site, username, name, time_zone, time_class, since, games_asked, added_here }) => ({ id, site, username, name, time_zone, time_class, since, games_asked, added_here });
 
   // ---------- the code ----------
 
@@ -200,16 +200,17 @@ export function createAccounts({ hosted, pace = 1 }) {
     return since;
   }
 
-  function link(account, player, { site, username, since }) {
+  function link(account, player, { site, username, since, games_asked = null }) {
     const found = lookUp({ site, username });
-    const from = wantedSince(since);
+    // With a number of games the day is known once they are fetched.
+    const from = games_asked && !since ? null : wantedSince(since);
     if (hosted) {
       const free = myLinkFrom(account);
       if (free) throw new Refused(429, 'too_many', 'You have linked two accounts in the last 30 days.', Date.parse(free));
       if (found.username.toLowerCase().includes('busy')) throw new Refused(429, 'too_many', 'Many people are waiting for their first game just now. Come back tomorrow.', Date.now() + DAY);
       account.links.push(Date.now());
     }
-    Object.assign(player, { site: found.site, username: found.username, since: from, rating: found.level ? { site, time_class: 'rapid', value: 1134 } : null });
+    Object.assign(player, { site: found.site, username: found.username, since: from, games_asked, rating: found.level ? { site, time_class: 'rapid', value: 1134 } : null });
     if (found.level && player.level.source !== 'said') player.level = BY_RATING;
     begin(player, 'first');
   }
@@ -249,10 +250,11 @@ export function createAccounts({ hosted, pace = 1 }) {
     return job;
   }
 
-  /** How many games there are since the day that was chosen. */
+  /** How many games there are since the day that was chosen, or for the number that was. */
   function gamesSince({ username, since }) {
     const name = username.toLowerCase();
     if (name.includes('empty')) return 0;
+    if (since === null || since === '2007-01-01') return name.includes('few') ? 12 : 208;
     const months = Math.max(1, Math.round((Date.now() - Date.parse(since)) / (30 * DAY)));
     return name.includes('few') ? (months > 6 ? 64 : 6) : months * 104;
   }
@@ -276,12 +278,12 @@ export function createAccounts({ hosted, pace = 1 }) {
         yield [{ status: 'failed', error: `${site} stopped answering.` }, 0];
         return;
       }
-      Object.assign(player, { games: all, fetched_at: iso(Date.now()) });
+      Object.assign(player, { games: all, fetched_at: iso(Date.now()), since: player.since ?? (name.includes('few') || all === 0 ? '2007-01-01' : dayText(Date.now() - 60 * DAY)) });
       if (all === 0) return;
       const first = job.kind === 'first';
-      const goal = Math.min(all, first ? 40 : 20);
-      let ready = first ? 0 : player.analysed_games;
-      for (const part of first ? [1, 3, 10, 10, 16] : [Math.max(0, 3 - ready), 10, 10]) {
+      const goal = Math.min(all, first ? (player.games_asked ?? 40) : 20);
+      let ready = player.analysed_games;
+      for (const part of first ? [...(ready ? [] : [1, 3]), 10, 10, 16, 16, 16, 16, 16] : [Math.max(0, 3 - ready), 10, 10]) {
         const more = Math.max(0, Math.min(part, goal - ready));
         for (let done = 0; done < more; done += 1) yield [{ status: 'running', step: 'Looking at your newest rapid games', done, total: more }, 8000];
         ready += more;
@@ -383,6 +385,11 @@ export function createAccounts({ hosted, pace = 1 }) {
           if (!player.since || wantedSince(body.since) >= player.since) throw new Refused(400, 'bad_request', 'Those games are here already.');
           player.since = body.since;
           started = beginOlder(player);
+        } else if (body.games_asked !== undefined) {
+          if (![20, 40, 100].includes(body.games_asked) || body.games_asked <= (player.games_asked ?? 0)) throw new Refused(400, 'bad_request', `You have asked for ${player.games_asked} games already. Choose more than that.`);
+          if (isGoing(player.job) && player.job.kind === 'first') throw new Refused(409, 'conflict', 'I am still reading your games. Ask for more when they are ready.');
+          player.games_asked = body.games_asked;
+          started = start(player, newJob('first'));
         }
         for (const key of ['name', 'time_zone', 'time_class']) if (key in body) player[key] = body[key];
         if ('level' in body) player.level = said(body.level, player.rating !== null);
@@ -392,7 +399,7 @@ export function createAccounts({ hosted, pace = 1 }) {
         const player = playerOf(req);
         if (!player.added_here) throw new Refused(503, 'unavailable', 'That is changed on the computer at home.');
         if (!player.site) throw new Refused(409, 'conflict', 'There is no account to unlink.');
-        Object.assign(player, { site: null, username: '', since: null, rating: null, games: 0, analysed_games: 0, fetched_at: null, job: null, waiting: [], stopped: false });
+        Object.assign(player, { site: null, username: '', since: null, games_asked: null, rating: null, games: 0, analysed_games: 0, fetched_at: null, job: null, waiting: [], stopped: false });
         if (player.level.source === 'rating') player.level = said(null, false);
         return { body: detailsOf(player) };
       }
@@ -450,7 +457,7 @@ export function createAccounts({ hosted, pace = 1 }) {
     throw new Refused(503, 'unavailable', 'Stockfish on this site has thought as long as it can today for you. It is back tomorrow at 12:00 am. Reviews, puzzles and games still work.', until);
   }
   const shown = ({ held: _held, ...job }) => job;
-  const detailsOf = ({ waiting: _waiting, stopped: _stopped, refreshed: _refreshed, ...player }, job = player.job) => ({ ...player, job: isGoing(job) ? shown(job) : null });
+  const detailsOf = ({ waiting: _waiting, stopped: _stopped, refreshed: _refreshed, ...player }, job = player.job) => ({ ...player, games_of_kind: player.games, analysed_of_kind: player.analysed_games, job: isGoing(job) ? shown(job) : null });
 
   return {
     /** Whether anybody may ask for this. */

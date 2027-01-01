@@ -12,7 +12,7 @@ import { SignInGate } from './SignInGate';
 import { OPEN_MS } from './zone';
 
 const NINE_IN_LONDON = '2026-12-01T09:00:00Z';
-const london: Player = { id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Europe/London', time_class: 'rapid', since: null, added_here: false };
+const london: Player = { id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Europe/London', time_class: 'rapid', since: null, games_asked: null, added_here: false };
 const health = { ok: true, hosted: false, signed_in: true, claude: 'ready', players: [london] } as unknown as Health;
 
 let begun = 0;

@@ -17,7 +17,7 @@ jest.mock('../resource', () => {
 const player = {
   id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_class: 'rapid', added_here: true,
   level: { name: 'club', source: 'rating', rating: 1134, by_rating: 'club' }, rating: { site: 'chess.com', time_class: 'rapid', value: 1134 },
-  games: 412, analysed_games: 230, fetched_at: null, saved: { puzzle_sets: 2, attempts: 0, chats: 0, lessons: 0, notes: 0 }, job: null,
+  games: 412, analysed_games: 230, games_of_kind: 400, analysed_of_kind: 20, games_asked: 20, fetched_at: null, saved: { puzzle_sets: 2, attempts: 0, chats: 0, lessons: 0, notes: 0 }, job: null,
 } as unknown as PlayerDetails;
 const NOTHING: Kept = { plan: null, notes: [] };
 
@@ -75,7 +75,7 @@ describe('on the hosted copy', () => {
 
   it('offers no older games where there can be none', () => {
     provide('player', { ...linked, since: '2007-01-01' });
-    expect(page('account')).toContain('From 1 January 2007 on');
+    expect(page('account')).toContain('All there are');
     expect(page('account')).not.toContain('Bring in older ones');
   });
 

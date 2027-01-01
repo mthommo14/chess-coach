@@ -1,6 +1,6 @@
 import type { Job, ReviewMoment, ReviewMove } from '@/api/types';
 
-import { AGAIN, doingWords, foundIn, isYours, laterWords, noGamesItem, PLAY_FIRST, PUZZLES_MEANWHILE, READING, readingItem, readItem, stoppedItem, suits, turningPoint, type Fetched } from './told';
+import { AGAIN, doingWords, foundIn, isYours, laterWords, noGamesItem, noneItem, PLAY_FIRST, PUZZLES_MEANWHILE, READING, readingItem, readItem, saysMore, stoppedItem, suits, turningPoint, type Fetched } from './told';
 
 /** A game of which only the player's chances after each move matter here. */
 const move = (ply: number, win: number, from = 0) => ({ ply, win, stop: true, fen_before: `8/8/8/8/8/8/8/8 ${ply % 2 === 1 ? 'w' : 'b'} - - 0 ${from + Math.ceil(ply / 2)}` }) as unknown as ReviewMove;
@@ -54,13 +54,25 @@ describe('the reading of somebody’s games', () => {
     expect(reading).toMatchObject({ id: READING, status: 'streaming' });
     expect(textOf(reading)).toContain('Try this while you wait. [Fetching your games]');
     expect(textOf(readingItem(fetched(), 'Fetching your games', false))).not.toContain('Try this');
-    expect(readItem()).toMatchObject({ id: READING, status: 'done' });
-    // Where there were none, it does not claim to have read them.
-    expect(readItem(true)).toMatchObject({ id: READING, status: 'done' });
-    expect(textOf(readItem(true))).toBe('I have looked for your games.');
+    expect(noneItem()).toMatchObject({ id: READING, status: 'done' });
+    expect(textOf(noneItem())).toBe('I have looked for your games.');
     expect(textOf(stoppedItem('Chess.com did not answer.'))).toBe('I could not go on reading your games. Chess.com did not answer.');
     expect(textOf(stoppedItem('Chess.com stopped answering.', 140, true))).toBe('Chess.com stopped answering. The 140 games that came are here already, and I fetch the others later by myself.');
     expect(textOf(stoppedItem('Chess.com stopped answering.', 1))).toBe('Chess.com stopped answering. The one that came is here already.');
+  });
+
+  it('says what follows the first game, and how many there were once all are read', () => {
+    const known = { games_asked: 20, analysed_of_kind: 1, games_of_kind: 30, time_class: 'rapid', since: null } as const;
+    const first = readItem(known, false);
+    expect(textOf(first)).toBe('I have read your last game, and go on with the others until your newest 20 are ready. You can close the page.');
+    const end = (now: object) => textOf(readItem({ ...known, ...now }, true));
+    expect(end({ analysed_of_kind: 20 })).toBe('I have read your newest 20 rapid games.');
+    expect(end({ analysed_of_kind: 12, games_of_kind: 12, since: '2007-01-01' })).toBe('You asked for 20 rapid games, and there are only 12. I have read all of them.');
+    expect(end({ analysed_of_kind: 1, games_of_kind: 1, since: '2007-01-01' })).toBe('You asked for 20 rapid games, and there is only 1. I have read it.');
+    // It stopped half way, and there are more.
+    expect(end({ analysed_of_kind: 4 })).toBe('I have read 4 of the 20 rapid games you asked for.');
+    expect(end({ games_asked: null, analysed_of_kind: 40 })).toBe('I have read your newest 40 rapid games.');
+    expect([saysMore(first), saysMore(readItem(known, true)), saysMore(undefined)]).toEqual([true, false, false]);
   });
 
   it('leaves nobody without something to do', () => {

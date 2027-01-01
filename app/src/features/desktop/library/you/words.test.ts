@@ -9,7 +9,7 @@ const player: PlayerDetails = {
   name: 'Alex',
   time_zone: 'Australia/Perth',
   time_class: 'rapid',
-  since: null,
+  since: null, games_asked: null, games_of_kind: 400, analysed_of_kind: 226,
   added_here: true,
   level: { name: 'club', source: 'rating', rating: 1134, by_rating: 'club' },
   rating: { site: 'chess.com', time_class: 'rapid', value: 1134 },
@@ -121,6 +121,7 @@ describe('the account on the hosted copy', () => {
 
   test('says from which day on the games are here', () => {
     expect([sinceWords('2026-09-27'), sinceWords(null)]).toEqual(['From 27 September 2026 on', 'All that were fetched']);
+    expect(sinceWords('2007-01-01')).toBe('All there are');
   });
 
   test('unlinking says what goes and what stays', () => {

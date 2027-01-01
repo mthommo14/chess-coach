@@ -1,6 +1,5 @@
 // The account of somebody who has none here yet, asked for as on the first visit: the name here, and "is this you?" with
-// the day in the same window.
-import type { PlayerDetails } from '@/api/types';
+// how many of their games in the same window.
 import { changePlayer } from '@/features/players/change';
 
 import { visit } from '../../drive/actions';
@@ -10,7 +9,7 @@ import { NameForm } from '../../shell/first/NameForm';
 import { useLink } from '../../shell/first/useLink';
 import { Section } from '../Page';
 
-export function AskAccount({ player }: { readonly player: PlayerDetails }) {
+export function AskAccount() {
   const linking = useLink(undefined, true);
   const { link, turn } = linking;
   return (
@@ -19,9 +18,8 @@ export function AskAccount({ player }: { readonly player: PlayerDetails }) {
       {link.account ? (
         <LinkUp
           start={link}
-          zone={player.time_zone}
-          onTake={async ({ site, username }, since) => {
-            const { job } = await changePlayer({ site, username, ...(since ? { since } : {}) });
+          onTake={async ({ site, username }, count) => {
+            const { job } = await changePlayer({ site, username, ...(count ? { games_asked: count } : {}) });
             if (job) followJob(job);
             // Where they come in, and where it says how far that is.
             visit('games');

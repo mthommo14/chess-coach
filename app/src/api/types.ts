@@ -167,6 +167,8 @@ export interface Player {
   readonly time_class: TimeClass;
   /** The day from which their games are here, such as "2026-09-27". Null without an account, and for a player from the settings. */
   readonly since: string | null;
+  /** How many of their newest games of that kind they asked to have looked at. Null when they were never asked: then it is 40. */
+  readonly games_asked: number | null;
   /** Added in the app, so they can be removed there. On the hosted copy it also says that their games are fetched and looked at for them. */
   readonly added_here: boolean;
 }
@@ -195,6 +197,8 @@ export interface NewPlayer {
   readonly username: string | null;
   /** The day from which games are brought in. It goes with an account only. */
   readonly since?: string;
+  /** How many of their newest games are looked at: one of `COUNTS`. Without a day too, the games go back as far as that takes. */
+  readonly games_asked?: number;
   readonly name: string | null;
   readonly level: LevelName | null;
   readonly time_zone: string | null;
@@ -211,9 +215,11 @@ export interface RemovedPlayer {
 /** Only what changes. */
 export type PlayerChange =
   | { readonly name?: string | null; readonly level?: LevelName | null; readonly time_zone?: string; readonly time_class?: TimeClass }
-  | { readonly site: PlayerSite; readonly username: string; readonly since?: string }
+  | { readonly site: PlayerSite; readonly username: string; readonly since?: string; readonly games_asked?: number }
   /** An earlier day than before, for older games. */
-  | { readonly since: string };
+  | { readonly since: string }
+  /** More than before, for a look at those that are missing. */
+  | { readonly games_asked: number };
 
 /** Who is signed in on the hosted copy. */
 export interface SignedIn {
@@ -441,6 +447,9 @@ export interface PlayerDetails extends Player {
   /** Every standard game that is here. */
   readonly games: number;
   readonly analysed_games: number;
+  /** Of their `time_class`: those that can be looked at, and those that were. */
+  readonly games_of_kind: number;
+  readonly analysed_of_kind: number;
   readonly fetched_at: IsoTimestamp | null;
   /** What would go with them when they are removed. */
   readonly saved: { readonly puzzle_sets: number; readonly attempts: number; readonly chats: number; readonly lessons: number; readonly notes: number };

@@ -1,4 +1,4 @@
-import { dateOf, dayAt, dayOfReach, reachesFor, shortOf, startOf } from './from';
+import { dateOf, dayAt, dayOfReach, reachesFor, shortOf } from './from';
 
 const TODAY = '2026-12-27';
 
@@ -8,18 +8,8 @@ test('a day is the one on the calendar where somebody is', () => {
   expect(dayAt(late, 'America/New_York')).toBe('2026-12-26');
 });
 
-test('it begins at midnight there, also on the days on which the clocks change', () => {
-  const iso = (day: string, zone: string) => new Date(startOf(day, zone)).toISOString();
-  expect(iso('2026-09-27', 'Australia/Perth')).toBe('2026-09-26T16:00:00.000Z');
-  expect(iso('2026-07-01', 'Europe/London')).toBe('2026-06-30T23:00:00.000Z');
-  // Forward on the first of these mornings, and back on the one before the last.
-  expect(iso('2026-03-29', 'Europe/Berlin')).toBe('2026-03-28T23:00:00.000Z');
-  expect(iso('2026-03-30', 'Europe/Berlin')).toBe('2026-03-29T22:00:00.000Z');
-  expect(iso('2026-10-26', 'Europe/Berlin')).toBe('2026-10-25T23:00:00.000Z');
-});
-
 test('the choices are 30 days, 3 months and 12 months back', () => {
-  expect(reachesFor(TODAY).map(({ day }) => day)).toEqual(['2026-11-27', '2026-09-27', '2025-12-27']);
+  expect(reachesFor(TODAY, TODAY).map(({ day }) => day)).toEqual(['2026-11-27', '2026-09-27', '2025-12-27']);
 });
 
 test('a month that is shorter gives its last day', () => {

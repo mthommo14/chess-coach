@@ -1,12 +1,13 @@
 // What the coach says and offers in somebody's very first threads: what could suit them, how the reading of their games
 // goes, and what the newest of them turned on. Pure.
 import type { GameReview, Job, LevelName, PlayerDetails, PlayerSite, ReviewMove, WalkRequest } from '@/api/types';
-import type { AssistantItem, AssistantPart } from '@/features/chat/chatReducer';
+import type { AssistantItem, AssistantPart, TranscriptItem } from '@/features/chat/chatReducer';
 
 import { plural } from '../../format';
 import { momentsOf } from '../../reviewModel';
 import type { Begins, Choice, Choices } from '../../store/model';
-import { dayOfReach, shortOf } from './from';
+import { allOf } from './count';
+import { dayOfReach, EARLIEST, shortOf } from './from';
 import { SITE_NAME } from './link';
 
 const begins = (label: string, detail: string | null, what: Begins): Choice => ({ label, message: `${label}.`, detail, start: null, begins: what });
@@ -73,8 +74,8 @@ export interface Fetched {
 }
 export const fetchedOf = (player: Pick<PlayerDetails, 'since' | 'games'>, job: Pick<Job, 'asleep'> | null, today: string): Fetched => ({ since: player.since, games: player.games, asleep: job?.asleep ?? false, today });
 
-/** " since 27 September", where that day is known. */
-const sinceOf = ({ since, today }: Pick<Fetched, 'since' | 'today'>): string => (since ? ` since ${shortOf(since, today)}` : '');
+/** " since 27 September", where that day is known and there are older ones. */
+const sinceOf = ({ since, today }: Pick<Fetched, 'since' | 'today'>): string => (since && since > EARLIEST ? ` since ${shortOf(since, today)}` : '');
 
 /** `meanwhile` is whether there is something on the board to do until then. */
 export function readingItem(fetched: Fetched, doing: string, meanwhile: boolean): AssistantItem {
@@ -89,8 +90,22 @@ export function readingItem(fetched: Fetched, doing: string, meanwhile: boolean)
 
 export const PUZZLES_MEANWHILE: Choices = only(begins('A few puzzles while I wait', null, { kind: 'puzzles', request: { count: 5, source: 'library' } }));
 
-/** The same message once there is nothing more to wait for. */
-export const readItem = (none = false): AssistantItem => said(READING, none ? 'I have looked for your games.' : 'I have read your newest games. I will get to the older ones by myself.');
+/** The same message where there was nothing to read. */
+export const noneItem = (): AssistantItem => said(READING, 'I have looked for your games.');
+
+const GOES_ON = 'I have read your last game, and go on with';
+/** Whether it still says that others follow. */
+export const saysMore = (item: TranscriptItem | undefined): boolean => item?.kind === 'assistant' && item.parts.some((part) => part.kind === 'text' && part.text.startsWith(GOES_ON));
+
+/** And once somebody can look at the first of them. `over` is whether no others follow. */
+export function readItem({ games_asked: asked, analysed_of_kind: seen, games_of_kind: here, time_class: kind, since }: Pick<PlayerDetails, 'games_asked' | 'analysed_of_kind' | 'games_of_kind' | 'time_class' | 'since'>, over: boolean): AssistantItem {
+  if (!over) return said(READING, `${GOES_ON} the others${asked ? ` until your newest ${asked} are ready` : ''}. You can close the page.`);
+  if (seen === 0) return said(READING, `I have read your last game. It was not a ${kind} game, and those are the ones that count.`);
+  if (!asked || seen >= asked) return said(READING, seen === 1 ? `I have read your newest ${kind} game.` : `I have read your newest ${seen} ${kind} games.`);
+  // From the earliest day on they are all here.
+  if (since === EARLIEST && seen >= here) return said(READING, `You asked for ${asked} ${kind} games, and there ${seen === 1 ? 'is' : 'are'} only ${seen}. I have read ${allOf(seen)}.`);
+  return said(READING, `I have read ${seen} of the ${asked} ${kind} games you asked for.`);
+}
 /** `later` is whether the others are fetched without anybody asking for them. */
 export function stoppedItem(why: string, games = 0, later = false): AssistantItem {
   if (games === 0) return said(READING, `I could not go on reading your games. ${why}`);

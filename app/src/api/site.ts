@@ -20,7 +20,7 @@ const FOR_HOSTING = typeof document !== 'undefined' && document.documentElement?
 let site: Site = { hosted: FOR_HOSTING, access: FOR_HOSTING ? 'checking' : 'in', players: null, account: null };
 const listeners = new Set<() => void>();
 
-const cardOf = ({ id, site: at, username, name, time_zone, time_class, since, added_here }: Player): Player => ({ id, site: at, username, name, time_zone, time_class, since, added_here });
+const cardOf = ({ id, site: at, username, name, time_zone, time_class, since, games_asked, added_here }: Player): Player => ({ id, site: at, username, name, time_zone, time_class, since, games_asked, added_here });
 
 export function setSite({ account = null, ...rest }: Omit<Site, 'account'> & Partial<Pick<Site, 'account'>>) {
   const next: Site = { ...rest, account };

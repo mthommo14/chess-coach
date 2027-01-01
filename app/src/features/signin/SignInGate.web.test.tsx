@@ -17,7 +17,7 @@ jest.mock('@/features/desktop/shell/First', () => ({ First: () => 'The first vis
 
 const SESSION = 'chess-coach.session.v1';
 const PATH = 'chess-coach.answer:path';
-const alex: Player = { id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Australia/Perth', time_class: 'rapid', since: null, added_here: false };
+const alex: Player = { id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Australia/Perth', time_class: 'rapid', since: null, games_asked: null, added_here: false };
 const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 const before = new Date(Date.now() - 1000).toISOString();
 const inside = { ok: true, hosted: true, signed_in: true, session_ends: soon, account: { email: 'alex@example.com', owner: true, link_asked: true }, claude: 'ready', players: [alex] } as unknown as Health;
@@ -118,7 +118,7 @@ describe('signing out', () => {
 describe('an account', () => {
   const kept = () => Object.keys(window.localStorage).filter((key) => key.includes('chess-coach.thread')).map((key) => key.replace(/:.*/, ''));
   const has = (key: string) => window.localStorage.getItem(key) !== null;
-  const own: Player = { ...alex, id: 'p7', since: '2026-09-27', added_here: true };
+  const own: Player = { ...alex, id: 'p7', since: '2026-09-27', games_asked: null, added_here: true };
 
   /** Somebody has played here and left without signing out, and their session is over. */
   async function leftBy(id: string) {
