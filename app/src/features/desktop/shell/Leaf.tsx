@@ -33,8 +33,8 @@ function LastBoard({ size }: { readonly size: number }) {
 }
 
 /**
- * The buttons under the board are about the row that was pointed at last, and Tab points at the next list on its way there.
- * Shift Enter goes to them at once, and back to the row.
+ * The buttons under the board are about the row that is on it, and Tab points at the next list on its way there. Shift Enter
+ * goes to them at once, and back to the row. Any other row, and one on a page without room for them, keeps the key.
  */
 function useUnder() {
   const row = useRef<HTMLElement | null>(null);
@@ -42,9 +42,10 @@ function useUnder() {
     if (event.key !== 'Enter' || !event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
     const at = event.target as HTMLElement;
     const back = at.closest('.under-board') !== null;
-    if (!back && !at.closest('[data-stop]')) return;
-    const to = back ? row.current : event.currentTarget.querySelector<HTMLElement>('.under-board button:not(:disabled)');
-    if (!to) return;
+    if (!back && !at.closest('[data-stop][aria-current=true]')) return;
+    const under = event.currentTarget.querySelector('.under-board')!;
+    const to = back ? row.current : under.querySelector<HTMLElement>('button:not(:disabled)');
+    if (!to || getComputedStyle(under).display === 'none') return;
     event.preventDefault();
     if (!back) row.current = at;
     to.focus();

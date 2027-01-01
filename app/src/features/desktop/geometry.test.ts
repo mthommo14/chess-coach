@@ -531,6 +531,8 @@ test('the keyboard of a phone leaves the words and the text box, and the board a
   expect(typing.size).toBe(176);
   expect(typing.things.talk!.y + typing.things.talk!.h).toBe(508);
   expect(typing.things.pill!.away).toBe(true);
+  // The field for a name can be one of those boards, so they keep their room.
+  expect(at(390, 844, { names: true, typing: 508, naming: true }).things.board!.y).toBe(at(390, 844, { names: true, up: true }).things.board!.y);
   const low = at(320, 568, { typing: 232 }).things;
   expect(low.board!.away).toBe(true);
   expect(low.talk).toMatchObject({ y: 8, h: 224 });

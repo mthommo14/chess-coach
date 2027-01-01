@@ -40,6 +40,7 @@ import { follow } from './history';
 import { EveryThread, ThreadList, ThreadRail, usePlaces } from './joined';
 import { Keys } from './Keys';
 import { Leaf } from './Leaf';
+import { useNaming } from './naming';
 import { usePageKeys, type KeyActs } from './pageKeys';
 import { Paste } from './Paste';
 import { Pill } from './Pill';
@@ -75,6 +76,7 @@ export function Workspace() {
   const looksFor = menuNow !== null || stepped !== null;
   const typing = phone && !looksFor ? above : null;
   const finding = phone && looksFor ? above : null;
+  const naming = useNaming() && typing !== null;
 
   const library = usePick((space) => space.library);
   const looking = usePick(isLooking);
@@ -109,7 +111,7 @@ export function Workspace() {
 
   const moved = useKept();
   // The board of an open page has its place on a table. A phone has room for it only where one thing of the page is open.
-  const lying: Lying = { page: library === null ? null : settingUp ? 'large' : !phone || (looking && opened) ? 'board' : 'none', names, two: right === null ? null : board === right ? 'r' : 'l', back: stepped, up, list: listOver, typing: typing?.height ?? null, finding: finding?.height ?? null };
+  const lying: Lying = { page: library === null ? null : settingUp ? 'large' : !phone || (looking && opened) ? 'board' : 'none', names, two: right === null ? null : board === right ? 'r' : 'l', back: stepped, up, list: listOver, typing: typing?.height ?? null, naming, finding: finding?.height ?? null };
   const plan = planOf(frame, lying, moved);
   const { things } = plan;
   useForward(library !== null && things.board?.away ? null : left, right, stepped !== null);
@@ -202,7 +204,7 @@ export function Workspace() {
 
   return (
     // No size of the plan stands here for the styles: everything on the table would be styled again with each change of it.
-    <div className="cc app" data-hold={hold} data-typing={typing ? '' : undefined} data-page={library ?? undefined} data-back={stepped ? '' : undefined} style={{ top: (typing ?? finding)?.top }}>
+    <div className="cc app" data-hold={hold} data-typing={typing ? '' : undefined} data-naming={naming ? '' : undefined} data-page={library ?? undefined} data-back={stepped ? '' : undefined} style={{ top: (typing ?? finding)?.top }}>
       <Drivers beside={beside} />
       {/* Among all boards there is nothing to go past, and what these lead to is not there. */}
       {stepped ? null : <Skips onText={type} board={!listOver && !up && !pressed && things.board?.away !== true} />}

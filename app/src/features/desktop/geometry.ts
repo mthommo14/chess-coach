@@ -74,6 +74,8 @@ export interface Lying {
   readonly list?: boolean;
   /** The height that the keyboard of a phone leaves; null while there is none. */
   readonly typing?: number | null;
+  /** The keyboard is up for a name, and not for the coach. */
+  readonly naming?: boolean;
   /** The same while it is up for the menu of the pill, which then stands on it with everything else left where it lies. */
   readonly finding?: number | null;
 }
@@ -539,13 +541,14 @@ function steppedBack(plan: Plan, back: NonNullable<Lying['back']>, finding: numb
 
 // ---------- in a hand ----------
 
-function onPhone(frame: Frame, { page = null, names = false, up = false, list = false, typing = null }: Lying, moved: Moved): Plan {
+function onPhone(frame: Frame, { page = null, names = false, up = false, list = false, typing = null, naming = false }: Lying, moved: Moved): Plan {
   const { width: W, height: full } = frame;
   const H = typing ?? full;
   const tablet = W >= PHONE_WIDTH;
   const { name, nameUnder, margin } = PHONE;
-  // The boards that hang over the thread are not there while somebody types (`rail.css`), so that its own can still be seen.
-  const top = typing === null || page ? PHONE.top : margin - 2;
+  // The boards that hang over the thread are not there while somebody types to the coach (`rail.css`), so that its own can
+  // still be seen.
+  const top = typing === null || naming || page ? PHONE.top : margin - 2;
   const raised = up || typing !== null;
   const wide = Math.min(W - 2 * margin, 640);
   const pill: Place = { x: Math.round((W - wide) / 2), y: H - margin - PILL, w: wide, h: PILL };

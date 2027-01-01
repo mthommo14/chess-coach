@@ -884,6 +884,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 - A comma or a full stop after a move is never the first sign of a line (`tied` in `coach/moves.ts`).
 - While a phone's keyboard is up, only the board, the last words and the text box are there.
   The boards that hang over the thread and, on its side, the tabs give their room to those.
+  They stay while a name is changed, because the field for it is in one of them (`shell/naming.ts`).
   Where a board of 96 and four lines do not both fit, the board goes.
   A phone on its side that has less than about 190 over its keyboard has room for three lines.
 - What the glass keeps for itself, a notch or the bar at the foot, counts for the margins: nothing to press lies there, and the sheets go on under it (`Frame.safe` in `geometry.ts`).
@@ -933,7 +934,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | M | The scoresheet, and away with it |
 | Ctrl or Cmd Z | Undoes what was just done, as long as the bar offers it, and otherwise the last thing drawn |
 | Ctrl or Cmd J | The board alone, and everything as it was |
-| Shift Enter | On a page, from a row to the buttons under the board that are about it, and back (`shell/Leaf.tsx`) |
+| Shift Enter | On a page, from the row that is on the board to the buttons under it, and back (`shell/Leaf.tsx`); any other row opens |
 | F2, Delete | On a thread or a hanging board: a new name, and delete or close, once for each press |
 | Shift Left, Shift Right | On a hanging board: hangs it one place on |
 | Escape | One step out of what was entered last: a menu, the search, what is laid over the board, a place inside a page to where it was entered from, and the page (`library/out.ts`) |

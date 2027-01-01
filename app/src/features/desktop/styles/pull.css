@@ -375,12 +375,12 @@
     display: none;
   }
 }
-/* A keyboard leaves a phone on its side no room for the tabs, and nobody presses them while they type. */
 .app[data-hold='side'][data-typing] > .sheet {
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
-  & > .pull-head {
-    display: none;
-  }
+}
+/* A keyboard leaves a phone on its side no room for the tabs, and nobody presses them while they type to the coach. */
+.app[data-hold='side'][data-typing]:not([data-naming]) > .sheet > .pull-head {
+  display: none;
 }
 /* With a question of the app and its answers under it a low phone has less than two lines left. The coach's one fits there, and
    half of what the player has said themselves is only in the way. */
