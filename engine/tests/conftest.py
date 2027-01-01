@@ -11,6 +11,9 @@ from fastapi.testclient import TestClient
 # Without it that is the player's real data. It is set here, before a fixture can be forgotten.
 _nowhere = tempfile.TemporaryDirectory(prefix="chess-coach-tests-", ignore_cleanup_errors=True)
 os.environ["CHESS_COACH_DATA_DIR"] = _nowhere.name
+# scikit-learn starts a thread for each core, and they wait for each other by spinning. On a busy computer that took the
+# clustering of 166 mistakes from 1 second to 70. It is read when the package is loaded.
+os.environ["OMP_NUM_THREADS"] = "1"
 
 from chess_coach import cache, config, openings  # noqa: E402
 from chess_coach.coach import engine, explain, tools  # noqa: E402
