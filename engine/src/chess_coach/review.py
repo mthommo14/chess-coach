@@ -4,12 +4,24 @@ import contextlib
 import io
 import re
 import unicodedata
+from collections import Counter
 from datetime import datetime
 from functools import lru_cache
 
 import chess.pgn
 
-from chess_coach import brilliant_games, classify, commentary, config, db, jobs, openings, queries, quick
+from chess_coach import (
+    brilliant_games,
+    classify,
+    commentary,
+    config,
+    db,
+    jobs,
+    labelled_games,
+    openings,
+    queries,
+    quick,
+)
 from chess_coach.config import STUDY, coach_db
 from chess_coach.lazy import pl
 from chess_coach.stockfish import whole
@@ -57,7 +69,9 @@ def games_against(opponent: str) -> list[str]:
 
 
 # What is not known of a game before it is analysed.
-_OPEN = dict.fromkeys(("story", "verdict", "accuracy", "opponent_accuracy", "mistakes", "blunders", "report", "depth"))
+_OPEN = dict.fromkeys(
+    ("story", "verdict", "accuracy", "opponent_accuracy", "mistakes", "misses", "blunders", "report", "depth")
+)
 
 
 def _summary(r: dict) -> dict:
@@ -225,6 +239,7 @@ def not_looked_at(game: dict) -> dict:
     line = [{"uci": node.move.uci(), "san": node.san()} for node in read.mainline()]
     return _summary(game) | {
         "moments": [], "moves": [], "report": None, "depth": None, "line": line, "start_fen": read.board().fen(),
+        "labelled_by": None, "misses": None,
     }  # fmt: skip
 
 
@@ -265,21 +280,35 @@ def _ending(summary: dict) -> str | None:
     return f"{loser} {ended} here." if ended else None
 
 
-def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict) -> dict:
-    """The review of one game from its rows, whether they are stored or fresh from a quick scan."""
+def _label(m: dict) -> str:
+    return "Best" if m["san"].endswith("#") and m["cls"] != "Great" else m["cls"]
+
+
+def labels_shown(game_id: str) -> dict[int, tuple[str, str | None]]:
+    """By ply, the label that the board shows for each move of a stored game, and the sentence that says when it was a
+    close call. For what needs no more of a review than that."""
+    rows, _ = _rows(game_id)
+    return {row["ply"]: (_label(row), close) for row, close in zip(rows, commentary.close_calls(rows), strict=True)}
+
+
+def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict, by: str = "bands") -> dict:
+    """The review of one game from its rows, whether they are stored or fresh from a quick scan. `by` says what gave
+    each move its `cls`: the "bands" of the win chance it lost, or the "rules" of `move_labels`."""
     by_ply = {m["ply"]: m for m in moves}
     curve = classify.win_curve(moves)
     summary = _summary(game | report)
     told = commentary.comments(moves, _ending(summary), others=summary["players"] is not None)
     moments = sorted({*classify.key_moments(moves), *commentary.good_moments(moves, told)})
+    shown = Counter(m["cls"] for m in moves if m["mine"])
     return summary | {
+        "labelled_by": by, "mistakes": shown["Mistake"], "misses": shown["Miss"], "blunders": shown["Blunder"],
         "report": {k: report[k] for k in ("accuracy_opening", "accuracy_middlegame", "accuracy_endgame", "worst_phase",
                                           "chances", "chances_taken", "best_win", "worst_win", "clock_move_20",
                                           "under_a_minute_from", "turning_ply")},
         "moments": [moment(by_ply[p], by_ply.get(p - 1), labels.get(p)) for p in moments],
         "moves": [
             {"ply": m["ply"], "san": m["san"], "uci": m["uci"], "fen_before": m["fen_before"],
-             "label": "Best" if m["san"].endswith("#") else m["cls"],
+             "label": _label(m),
              "by": "you" if m["mine"] else "opponent", "eval_cp": m["eval_after_cp"], "win": round(w, 1),
              "best": m["best_san"], "clock_s": m["clock_s"], "spent_s": m["spent_s"]} | c
             for m, w, c in zip(moves, curve, told, strict=True)
@@ -307,12 +336,28 @@ def _review(game_id: str, _file: str, _built: int) -> dict:
     if game["story"] is None:
         return not_looked_at(game)
     with db.connect() as con:
-        moves = queries.fetch_dicts(con.execute("SELECT * FROM moves WHERE game_id = ? ORDER BY ply", [game_id]))
         labels = {
             r["ply"]: r for r in queries.fetch_dicts(con.execute("SELECT * FROM mistakes WHERE game_id = ?", [game_id]))
         }
-    brilliants = brilliant_games.in_game(game_id)
-    return build(game, [m | brilliants.get(m["ply"], {}) for m in moves], labels, game)
+    rows, by = _rows(game_id)
+    return build(game, rows, labels, game, by=by)
+
+
+def _rows(game_id: str) -> tuple[list[dict], str]:
+    """The stored moves of a game as its review shows them, and what gave them their `cls`: the "bands" or the
+    "rules"."""
+    with db.connect() as con:
+        moves = queries.fetch_dicts(con.execute("SELECT * FROM moves WHERE game_id = ? ORDER BY ply", [game_id]))
+    brilliants, shown = brilliant_games.in_game(game_id), labelled_games.in_game(game_id, moves)
+    rows = [_merged(m, brilliants.get(m["ply"], {}), shown.get(m["ply"], {})) for m in moves]
+    return rows, "rules" if shown else "bands"
+
+
+def _merged(move: dict, brilliant: dict, label: dict) -> dict:
+    """A stored move with what is known of it as a brilliant one and with the label of its own. The two go by different
+    searches and can disagree about a sacrifice. Then the bad label stands, and the move is not brilliant."""
+    row = move | brilliant | label
+    return row | {"brilliant": None} if row["cls"] in commentary.BAD else row
 
 
 def _so_far(found: dict, settled: int | None) -> dict:
@@ -329,14 +374,17 @@ def _so_far(found: dict, settled: int | None) -> dict:
 
 
 def rows_around(game_id: str, ply: int) -> list[dict]:
-    """The analysis of a move with that of the ones before and after it. Empty when there is none."""
+    """The analysis of a move with that of the ones before and after it, with the labels that the board shows. Empty
+    when there is none."""
     if (found := jobs.found_so_far(game_id)) and ply <= found.get("settled", ply):
         return [r for r in found["rows"] if ply - 1 <= r["ply"] <= ply + 1]
     find_game(game_id)
     with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
-        return queries.fetch_dicts(con.execute(
+        rows = queries.fetch_dicts(con.execute(
             "SELECT * FROM moves WHERE game_id = ? AND ply BETWEEN ? AND ? ORDER BY ply", [game_id, ply - 1, ply + 1]
         ))  # fmt: skip
+        shown = labels_shown(game_id) if rows else {}
+        return [row | {"cls": shown[row["ply"]][0]} for row in rows]
     return []
 
 

@@ -9,7 +9,7 @@ import { furthestIndex } from '@/features/puzzle/setProgress';
 
 import { barPercent, plyName } from '../format';
 import { moveName, nameAt } from '../store/line';
-import { gradeName, gradeOf, type Grade } from '../reviewModel';
+import { gradeName, gradeOf, isColoured, type Grade } from '../reviewModel';
 import { turnOf, type Board, type Line } from '../store/model';
 
 type SlotKind = 'chapters' | 'graph' | 'tally' | null;
@@ -112,7 +112,7 @@ export function courseOfAiGame(game: Pick<AiGame, 'start_fen' | 'moves' | 'statu
     total: over ? moves.length : Math.max(ROOM, Math.ceil((moves.length + 1) / 20) * 20 + 10),
     moments: moves.flatMap((move) => {
       const grade = move.label ? gradeOf({ label: move.label, mark: null }) : null;
-      return grade && (grade === 'mistake' || grade === 'blunder') ? [{ ply: move.ply, grade, name: `${plyName(start, move.ply, move.san)}, ${gradeName(grade).toLowerCase()}` }] : [];
+      return grade && isColoured(grade) ? [{ ply: move.ply, grade, name: `${plyName(start, move.ply, move.san)}, ${gradeName(grade).toLowerCase()}` }] : [];
     }),
     names: moves.map((move) => plyName(start, move.ply, move.san)),
   };

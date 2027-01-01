@@ -677,8 +677,8 @@ export interface PlayedGame {
 
 export type GameOutcome = 'won' | 'lost' | 'drew';
 export type TimeClass = 'rapid' | 'blitz' | 'bullet' | 'daily';
-/** Chess.com's bands of expected points lost. */
-export type MoveLabel = 'Best' | 'Excellent' | 'Good' | 'Inaccuracy' | 'Mistake' | 'Blunder';
+/** How good a move was, in the words of `labels` in docs/shared.json. Only the review of a game has `Great` and `Miss`, and only once it is `labelled_by` the rules. */
+export type MoveLabel = 'Great' | 'Best' | 'Excellent' | 'Good' | 'Inaccuracy' | 'Mistake' | 'Miss' | 'Blunder';
 
 export interface GameSummary {
   readonly id: string;
@@ -812,6 +812,8 @@ export interface ReviewMove extends Move {
   readonly mark: MoveMark | null;
   /** One sentence about the move, by fixed rules. */
   readonly comment: string;
+  /** "A close call between Mistake and Miss." Null for a label that is clear. */
+  readonly close_call: string | null;
   /** One sentence on what Stockfish's move does, when there is something to say. */
   readonly best_comment: string | null;
   /** Stockfish's line from the position before the move; empty when the move was its choice. */
@@ -835,6 +837,10 @@ export interface TriedMove extends Move {
 }
 
 export interface GameReview extends GameSummary {
+  /** The `rules` that know Great and Miss, or for a game they have not judged yet the `bands` of the win chance that a move lost. Null for one that is not analysed. */
+  readonly labelled_by: 'bands' | 'rules' | null;
+  /** Like `mistakes` and `blunders` here, which count the labels that this review shows. */
+  readonly misses: number | null;
   readonly report: GameReport | null;
   readonly moments: readonly ReviewMoment[];
   readonly moves: readonly ReviewMove[];
@@ -884,8 +890,8 @@ type JobStatus = 'queued' | 'running' | 'done' | 'failed';
 
 export interface Job {
   readonly id: string;
-  /** `first` is a new player's games. */
-  readonly kind: 'refresh' | 'game' | 'first';
+  /** `first` is a new player's games, and `labels` gives the moves of analysed games their labels after any of the others. */
+  readonly kind: 'refresh' | 'game' | 'first' | 'labels';
   readonly game_id: string | null;
   readonly status: JobStatus;
   readonly step: string | null;
@@ -894,7 +900,7 @@ export interface Job {
   readonly error: string | null;
   /**
    * How many analysed games are on the screens already, for `first`, and for a `refresh` of the hosted copy once its first
-   * turn is over. For `game` it is 1 once its whole review is there.
+   * turn is over. For `game` it is 1 once its whole review is there, and for `labels` how many games have them.
    */
   readonly ready: number | null;
   /** How many players come before this one on the hosted copy. Null when it is their turn, or where that does not apply. */

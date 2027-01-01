@@ -1,5 +1,6 @@
 {
   "beginner": {"FEELING": 100, "MATE": 5000, "NOTICEABLE": 100, "SOONER": 200},
+  "labels": ["Great", "Best", "Excellent", "Good", "Inaccuracy", "Mistake", "Miss", "Blunder"],
   "places": {
     "pages": {
       "ai": "AI games",

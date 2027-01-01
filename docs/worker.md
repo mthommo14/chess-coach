@@ -44,10 +44,12 @@ It takes one job at a time, so at most one set of Stockfish processes runs, howe
 | `first` | Somebody links an account | Their games from the day they chose, and the newest 40 analysed, in parts of 1, 3, 10, 10 and 16 |
 | `game` | Somebody asks for a game | That game |
 | `refresh` | Somebody opens the site after an hour or more, or asks for older games; and between 2 and 6 at night, where they live, for everyone who was there in the last 14 days | The new games, and an analysis of the newest 3 of the kind that counts for them. While fewer than 20 of that kind are analysed, the newest of the others follow, 10 in a turn, until 20 are |
+| `labels` | After each of the three above, and after everybody's other work | The labels of the moves, such as Miss and Great: of the game that was asked for, or of every analysed game that has none, 5 in a turn |
 | `remove` | Somebody unlinks their account or deletes it | Deletes their folder here and what they have in the bucket, and, when the account is gone, the tables they had |
 
 - Everybody's first game comes before anybody's second part, and before the further turns of a `refresh`.
   A later part, or the work of the night, is stopped when somebody waits for a first game or for a game they asked for, and goes on afterwards.
+  `labels` is stopped for any other job.
 - After each part it uploads that player's files, to a folder in the bucket that only they have, and the site shows them at the next request.
 - It holds a job for a minute at a time.
   When the computer is switched off in the middle, the next worker takes the same part again.
@@ -58,6 +60,7 @@ It takes one job at a time, so at most one set of Stockfish processes runs, howe
 - It never asks Claude or OpenRouter.
   The patterns in a player's mistakes get their fixed titles.
 - While it works it takes all but one of the processor's cores, as a refresh of your own games does.
+  For `labels` it takes two, and up to 850 MB of memory for each of them.
 
 ## Its folder
 
@@ -68,7 +71,8 @@ The opening book is there too, and is fetched when it is first needed.
 
 The folder may be deleted while the worker is stopped.
 It fetches a player's tables and rating back from the bucket when it next has a job of theirs, and the games from the site they play on.
-What is lost is what Stockfish had found in a part that was not finished.
+What is lost is what Stockfish had found in a part that was not finished, and `depths.sqlite`, the searches behind the labels of moves.
+The labels themselves come back with the tables, and those searches are made again only for a game that is labelled anew.
 Of a player with more than 5,000 games since their day only the newest 5,000 are fetched again, so older ones that had gathered since leave the site.
 
 The empty file `whole` beside the games as the site sent them, in `raw/<name>/games/`, says that the last fetch came to its end and that the table of games was made from it.

@@ -222,6 +222,7 @@
   --brilliant: #026670;
   --inaccuracy: #775500;
   --mistake: #96470b;
+  --miss: #8b2f73;
   /* The one main button of a sheet. */
   --key: var(--ebony);
   --on-key: #f6f4e8;
@@ -361,6 +362,7 @@
   --brilliant: #6fd8de;
   --inaccuracy: #ecc56a;
   --mistake: #f5ab6c;
+  --miss: #f0a3d8;
   --key: #f0ecd8;
   --on-key: #17211c;
   --raised: var(--line);
@@ -522,6 +524,7 @@
   --brilliant: #6fd8de;
   --inaccuracy: #ecc56a;
   --mistake: #f5ab6c;
+  --miss: #f0a3d8;
   --key: var(--on-ebony);
   --on-key: #16201b;
   --raised: var(--ebony-3);

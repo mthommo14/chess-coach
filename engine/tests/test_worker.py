@@ -10,6 +10,7 @@ import tempfile
 import time
 from types import SimpleNamespace
 
+import polars as pl
 import pytest
 
 from chess_coach import (  # fmt: skip
@@ -21,6 +22,7 @@ from chess_coach import (  # fmt: skip
     db,
     endpoints,
     jobs,
+    labelled_games,
     lock,
     newcomer,
     openings,
@@ -28,11 +30,13 @@ from chess_coach import (  # fmt: skip
     published,
     puzzles,
     queries,
+    review,
     state,
     stockfish,
     worker,
 )
 from chess_coach import work_queue as q
+from chess_coach.move_labels import Labelled
 from tests import queue_world as world
 from tests import worker_child
 from tests.sites_fake import chess_com_game, lichess_game
@@ -50,6 +54,8 @@ def folder(tmp_path, monkeypatch, shared, supabase):
     monkeypatch.setattr(newcomer, "PARTS", (1, 2, 3))
     monkeypatch.setattr(openings, "download", lambda force=False: (_ for _ in ()).throw(OSError("no network")))
     monkeypatch.setattr(worker, "_patiently", lambda send: send())
+    monkeypatch.setattr(q, "NIGHT", range(0))  # whenever the tests run: at night everybody gets a refresh as well
+    monkeypatch.setattr(labelled_games, "unlabelled", lambda: [])  # but for the tests that are about labels
     yield worker.settle_in()
     config.play_all_along(None)
 
@@ -426,6 +432,117 @@ def test_one_game_that_somebody_asks_for(one, fetched):
         assert con.execute("SELECT count(*) FROM moves WHERE game_id = '110'").fetchone()[0] == 12
 
 
+# ---------- the labels of the moves ----------
+
+
+@pytest.fixture
+def labelling(folder, monkeypatch):
+    """Every move is good by the rules, which takes no time here. Says for how many games in each turn."""
+    turns = []
+
+    def unlabelled() -> list[dict]:
+        done = set(labelled_games.kept()["game_id"])
+        return [{"game_id": game_id} for game_id in newcomer.analysed() if game_id not in done]
+
+    def behind(games, first, told, make_room):
+        assert not make_room and isinstance(games, int)
+        todo = sorted(unlabelled(), key=lambda game: game["game_id"] != first)[:games]
+        moves = pl.read_parquet(config.moves_parquet())
+        for game in todo:
+            rows = moves.filter(pl.col("game_id") == game["game_id"]).sort("ply").to_dicts()
+            fine = [Labelled(r["ply"], "Best" if r["uci"] == r["best_uci"] else "Good", "", 0.9) for r in rows]
+            labelled_games._keep(game["game_id"], [(one, None) for one in fine])
+            told()
+        turns.append(len(todo))
+
+    monkeypatch.setattr(labelled_games, "unlabelled", unlabelled)
+    monkeypatch.setattr(labelled_games, "behind", behind)
+    return turns
+
+
+def shown_by(player_id: str, on_the_site) -> dict[str, str]:
+    """What the labels of each review on the site go by."""
+
+    def ask() -> dict[str, str]:
+        with db.connect() as con:
+            games = con.execute("SELECT DISTINCT game_id FROM moves").fetchall()
+        return {game_id: review.review(game_id)["labelled_by"] for (game_id,) in games}
+
+    return on_the_site(player_id, ask)
+
+
+def test_every_review_is_there_before_any_labels(one, fetched, labelling, monkeypatch, on_the_site):
+    monkeypatch.setattr(worker, "LABELLED_IN_ONE_TURN", 4)
+    fetched("other_friend")
+    first, other = world.add("acct_00000000p1"), world.add("acct_00000000p2", "other_friend")
+    q.first(first)
+    order = []
+    monkeypatch.setattr(worker, "_start", lambda job: order.append((job["player_id"], job["kind"])) or Here(job))
+    while not any(kind == "labels" for _, kind in order[-1:]):
+        one.look()
+        if len(order) == 1 and not q.active(other):
+            q.first(other)
+    assert [kind for _, kind in order].count("first") == 6  # everybody's three parts, and only then the first labels
+    work(one)
+    assert labelling == [4, 2, 4, 2]
+    assert set(shown_by(first, on_the_site).values()) == {"rules"}
+    assert [job["kind"] for job in q.latest(first, 5)] == ["first"] and q.active(first) == []
+
+
+def test_a_game_that_somebody_asks_for_gets_its_labels_next(one, fetched, labelling, on_the_site):
+    player_id = world.add("acct_00000000p1")
+    q.game(player_id, "110")
+    one.look()
+    # The review is on the site with the bands, and whoever hears that it is done finds the job for its labels.
+    assert shown_by(player_id, on_the_site) == {"110": "bands"} and labelling == []
+    [job] = q.active(player_id)
+    assert (job["kind"], job["args"], job["status"]) == ("labels", {"game_id": "110"}, "queued")
+    work(one)
+    assert shown_by(player_id, on_the_site) == {"110": "rules"} and labelling == [1]
+    assert q.get(player_id, job["id"])["result"] == {"ready": 1}
+
+
+def test_labels_that_were_cut_short_are_on_the_site_in_the_end(one, fetched, labelling, monkeypatch, on_the_site):
+    """What is kept on the disk may not be taken for what the site has."""
+    player_id = world.add("acct_00000000p1")
+    q.game(player_id, "110")
+    one.look()
+    with as_the_site(player_id):
+        labelled_games.behind(1, "110", lambda: None, make_room=False)
+    assert shown_by(player_id, on_the_site) == {"110": "bands"}
+    work(one)
+    assert shown_by(player_id, on_the_site) == {"110": "rules"}
+
+
+def test_labels_that_could_not_be_sent_are_on_the_site_after_the_next_try(
+    one, fetched, labelling, supabase, on_the_site
+):
+    player_id = world.add("acct_00000000p1")
+    q.game(player_id, "110")
+    one.look()
+    [job] = q.active(player_id)
+    supabase.away = True
+    one.look()
+    supabase.away = False
+    assert labelling == [1] and q.get(player_id, job["id"])["status"] == "queued"
+    assert shown_by(player_id, on_the_site) == {"110": "bands"}
+    world.change("UPDATE work SET not_before = 0")
+    work(one)
+    assert labelling == [1, 0] and shown_by(player_id, on_the_site) == {"110": "rules"}
+    done = q.get(player_id, job["id"])
+    assert (done["status"], done["result"]) == ("done", {"ready": 1})
+
+
+def test_a_game_is_done_also_when_its_labels_cannot_be_put_in(one, fetched, labelling, monkeypatch, on_the_site):
+    monkeypatch.setattr(labelled_games, "unlabelled", lambda: (_ for _ in ()).throw(OSError("no such table")))
+    player_id = world.add("acct_00000000p1")
+    q.game(player_id, "110")
+    work(one)
+    [done] = q.latest(player_id, 1)
+    assert (done["status"], done["step"], done["error"]) == ("done", "Finished", None)
+    assert shown_by(player_id, on_the_site) == {"110": "bands"} and q.active(player_id) == []
+
+
 # ---------- the site ----------
 
 
@@ -594,13 +711,15 @@ def on_the_site(supabase, tmp_path):
     rating and when they were fetched."""
     supabase.objects["shared/manifest.json"] = json.dumps({"files": {}, "library": None}).encode()
 
-    def look(player_id: str) -> SimpleNamespace:
+    def look(player_id: str, ask=None):
         published.forget()
         with pytest.MonkeyPatch.context() as site, tempfile.TemporaryDirectory(dir=tmp_path) as fresh:
             site.setenv("CHESS_COACH_DATA_DIR", fresh)
             site.setenv("CHESS_COACH_HOSTED", "1")
             with as_the_site(player_id):
                 published.ensure()
+                if ask:
+                    return ask()
                 with db.connect() as con:
                     games = {r[0] for r in con.execute("SELECT game_id FROM games").fetchall()}
                     looked = {r[0] for r in con.execute("SELECT DISTINCT game_id FROM moves").fetchall()}
@@ -873,7 +992,8 @@ def processes(folder, tmp_path, monkeypatch, supabase):
     return noted
 
 
-def until(what, seconds: float = 90.0):
+def until(what, seconds: float = 300.0):
+    """Each process takes half a minute on a busy computer, so the limit is only there for what never happens."""
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         if found := what():

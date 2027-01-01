@@ -36,7 +36,7 @@ Then read the README of the part you are changing: [engine/README.md](engine/REA
 Where the code and the contract disagree, the code is wrong.
 A change to the API changes `docs/api.md` in the same commit, and the report says so, because the other side depends on it.
 Where the contract is silent and you have to choose, choose, make both sides match, and write the choice into `docs/api.md`.
-[docs/shared.json](docs/shared.json) lists what both sides must name alike: the pages, the coach's tools and the steps of Stockfish.
+[docs/shared.json](docs/shared.json) lists what both sides must name alike: the pages, the labels of a move, the coach's tools and the steps of Stockfish.
 A test on each side holds its own values against it, so a change to one of them changes the list and the other side in the same commit.
 
 ## Chess conventions
@@ -52,7 +52,15 @@ These come from the original analysis the project grew out of and must stay the 
   It comes close to Chess.com's accuracy and will not match it.
   It can be further off in games with many mistakes, and it is little tested in bullet games and for players rated over 1200.
   [engine/README.md](engine/README.md#conventions) has the rule and how it was tested.
-- Move labels use Chess.com's expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
+- A move has two labels, both by fixed rules.
+  The bands (`moves.cls`) are Chess.com's expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
+  Puzzles, patterns, mistakes per game, Progress and the benchmark go by them or by the win chance that a move lost.
+  The labels of `move_labels.py` know Great and Miss as well, and aim to feel like the ones players know from Chess.com.
+  A review shows them, and the coach says the label that the board shows.
+  A game that has none yet, a move that the player tries and a game between AIs show the bands.
+- The labels of `move_labels.py` need the full-size Stockfish 19 (`stockfish-19-single` in the same npm package) beside the lite one, and every depth from 1 to 18 of both.
+  Only the computer that analyses games has it.
+  Their numbers (`rules_two.json`) were chosen once and are fixed, and a language model only explains a label.
 - When coaching began, the coaching focus and the time zone are settings of each player (`config.coaching()`), never constants.
   The benchmark is the games of the 30 days before coaching began, of the kind the player's numbers are about (`config.time_class()`, rapid unless set); a player without that setting has none.
 - A single game is noise; about 20 games are needed before calling a change.

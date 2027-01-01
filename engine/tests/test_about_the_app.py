@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from chess_coach import knowledge, notesearch, steps
+from chess_coach import analyse, knowledge, move_labels, notesearch, steps
 from chess_coach.coach import prompts, tools
 
 SHARED = json.loads((Path(__file__).parents[2] / "docs" / "shared.json").read_text("utf-8"))
@@ -46,6 +46,12 @@ def test_every_page_of_the_app_can_be_opened_and_has_its_name_on_the_page_about_
 
 def test_a_tool_has_the_name_and_the_label_that_the_app_is_sent():
     assert SHARED["tools"] == tools.LABELS
+
+
+def test_a_move_has_the_labels_that_the_app_can_show():
+    assert SHARED["labels"] == list(move_labels.LABELS)
+    bands = {analyse.classify(loss / 100, best) for loss in range(30) for best in (True, False)}
+    assert bands == set(SHARED["labels"]) - {"Great", "Miss"}  # which no answer has yet
 
 
 def test_stockfish_has_the_steps_and_the_numbers_that_the_app_plays_by():

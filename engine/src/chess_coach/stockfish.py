@@ -1,6 +1,9 @@
 """The Stockfish engine every chess fact comes from: npm stockfish@19.0.1, the lite single-threaded build, run by Node.
 
 This is the build Chess.com runs in the browser. Install it with `npm ci` in engine/.
+
+The same package has a full-size build, 99 MB where this one is 2. It sees more and takes longer. Only the labels of
+moves ask it (`move_labels`), and only on the computer that analyses games.
 """
 
 import asyncio
@@ -14,6 +17,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Iterable, Iterator
+from typing import Protocol, TypedDict
 
 import chess
 import chess.engine
@@ -25,12 +29,16 @@ log = logging.getLogger("chess_coach.stockfish")
 
 ENGINE_JS = ENGINE_ROOT / "node_modules" / "stockfish" / "bin" / "stockfish-19-lite-single.js"
 ENGINE_NAME = "stockfish@19.0.1 lite-single"
+FULL_JS = ENGINE_JS.with_name("stockfish-19-single.js")
+FULL_NAME = "stockfish@19.0.1 single"
 MATE_CP = 10_000  # mate scores are stored as +/-10000 centipawns, less the moves until it
 MATE_FROM = MATE_CP - 1000  # no other score comes near this
 HASH_MB = 128
 # What decides an answer: the program, the size of its memory, and that a search starts with nothing in it. An answer is
 # kept under this name, so one that was found in another way is never given for it.
 SEARCHED_BY = f"{ENGINE_NAME}, {HASH_MB} MB, cleared"
+FULL_SEARCHED_BY = f"{FULL_NAME}, {HASH_MB} MB, cleared"
+LINE_MOVES = 8  # moves of a line that are told for each depth
 # Seconds without a word from Stockfish after which it is taken to hang. It says something each time it is done with a
 # line of a depth. On a laptop at a twentieth of its speed, a sound search of ten minutes was silent for two of them.
 SILENCE = 300.0
@@ -62,15 +70,21 @@ def told_from(board: chess.Board, cp: int) -> int:
     return 0 if board.fen() == chess.STARTING_FEN else cp
 
 
-def command() -> list[str]:
-    if BROUGHT_ALONG.exists():
+def command(full: bool = False) -> list[str]:
+    """What starts Stockfish. A hosted copy brings only the small build along."""
+    if BROUGHT_ALONG.exists() and not full:
         return [_unpacked_node(), str(BROUGHT_ALONG / ENGINE_JS.name)]
     node = shutil.which("node")
     if not node or not ENGINE_JS.exists():
         raise EngineFailedError(
             "Stockfish was not found on this computer.", "Run `npm ci` in engine/. It needs Node.js."
         )
-    return [node, str(ENGINE_JS)]
+    if full and not (FULL_JS.exists() and FULL_JS.with_suffix(".wasm").exists()):
+        raise EngineFailedError(
+            f"The full-size Stockfish ({FULL_JS.stem}) was not found on this computer, only the small one.",
+            "Both are in the same package: run `npm ci` in engine/ again.",
+        )
+    return [node, str(FULL_JS if full else ENGINE_JS)]
 
 
 def _unpacked_node() -> str:
@@ -120,12 +134,18 @@ def finished[T](searches: Iterable[concurrent.futures.Future[T]]) -> Iterator[T]
         raise last
 
 
+class Quits(Protocol):
+    def quit(self) -> None: ...
+
+
 @contextlib.contextmanager
-def side_by_side(count: int) -> Iterator[Callable[[Callable[["Engine"], object]], concurrent.futures.Future]]:
+def side_by_side[E: Quits](
+    count: int, make: Callable[[], E] | None = None
+) -> Iterator[Callable[[Callable[[E], object]], concurrent.futures.Future]]:
     """So many Stockfish processes, and a way to ask them: a question goes to the first that is free, in the order the
-    questions came."""
-    engines: queue.Queue[Engine] = queue.Queue()
-    started = [Engine() for _ in range(count)]
+    questions came. `make` makes something else to ask, such as two processes in one."""
+    engines: queue.Queue[E] = queue.Queue()
+    started = [(make or Engine)() for _ in range(count)]
     for engine in started:
         engines.put(engine)
 
@@ -152,10 +172,23 @@ TOO_SLOW = "Stockfish was too slow to answer, twice. This computer may be busy w
 _BROKEN = (chess.engine.EngineError, concurrent.futures.CancelledError, TimeoutError)
 
 
-class Engine:
-    """One Stockfish process with one search thread, started on first use, for one search at a time.
+class Line(TypedDict):
+    """A line of one depth, for the side to move: its score in centipawns, or a mate in so many moves (below 0: against
+    that side). The other of the two is None."""
 
-    What it has found before comes from `cache`, when the application has turned that on.
+    cp: int | None
+    mate: int | None
+    pv: list[str]
+
+
+Depths = dict[int, list[Line]]  # depth: its lines, the best one first
+
+
+class Engine:
+    """One Stockfish process with one search thread, started on first use, for one search at a time. It is the small
+    build unless it is asked to be `full`.
+
+    What `analyse` has found before comes from `cache`, when the application has turned that on.
 
     The memory of the process is cleared before every search (`ucinewgame`). So a search to a depth finds the same
     whatever was asked before, on any computer and with any number of processes. One that its time limit cuts short
@@ -167,14 +200,15 @@ class Engine:
     depth that was asked for. A search with a time in its limit has that long, and `GRACE` more to answer.
     """
 
-    def __init__(self, silence: float = SILENCE):
-        self._silence = silence
+    def __init__(self, silence: float = SILENCE, full: bool = False):
+        self._silence, self._full = silence, full
+        self.searched_by = FULL_SEARCHED_BY if full else SEARCHED_BY
         self._process: chess.engine.SimpleEngine | None = None
         self._over = False
 
     def analyse(self, board: chess.Board, limit: chess.engine.Limit, multipv: int | None = None, **kwargs):
         """As `SimpleEngine.analyse`: a list with an entry for each line when `multipv` is given, else one entry."""
-        asked = cache.question(SEARCHED_BY, board, limit, multipv, **kwargs)
+        asked = cache.question(self.searched_by, board, limit, multipv, **kwargs)
         infos = cache.find(asked) if asked else None
         if infos is None:
 
@@ -189,6 +223,32 @@ class Engine:
                 cache.keep(asked, limit, infos)
         return infos if multipv is not None else infos[0]
 
+    def every_depth(self, board: chess.Board, depth: int, lines: int = 1) -> Depths:
+        """What the search says at each depth from 1 to `depth`, where `analyse` tells only the last one. A line has its
+        first `LINE_MOVES` moves.
+
+        The position is searched by itself, without the moves that led to it, so it is found the same in every game.
+        `depths` keeps what this finds."""
+        alone, limit = chess.Board(board.fen()), chess.engine.Limit(depth=depth)
+
+        def work(process: chess.engine.SimpleEngine, heard: Callable[[], None]) -> Depths:
+            found: dict[tuple[int, int], Line] = {}
+            with process.analysis(alone, limit, multipv=lines, game=object()) as search:
+                for info in search:
+                    heard()
+                    if info.get("pv") and "score" in info and not (info.get("lowerbound") or info.get("upperbound")):
+                        score = info["score"].relative
+                        moves = [move.uci() for move in info["pv"][:LINE_MOVES]]
+                        found[info["depth"], info.get("multipv", 1)] = Line(
+                            cp=score.score(), mate=score.mate(), pv=moves
+                        )
+            out: Depths = {}
+            for at, line in sorted(found):
+                out.setdefault(at, []).append(found[at, line])
+            return out
+
+        return self._search(work, limit)
+
     def play(self, board: chess.Board, limit: chess.engine.Limit, **kwargs) -> chess.engine.PlayResult:
         return self._search(lambda process, _: process.play(board, limit, **kwargs), limit)
 
@@ -200,7 +260,7 @@ class Engine:
                 break
             watch = None
             try:
-                process = self._process = self._process or _start()
+                process = self._process = self._process or _start(self._full)
                 if self._over:  # by now
                     break
                 with _Watch(process, silence) as watch:
@@ -269,8 +329,8 @@ class _FromTheStart(chess.engine.UciProtocol):
         super().connection_made(transport)
 
 
-def _start() -> chess.engine.SimpleEngine:
-    process = chess.engine.SimpleEngine.popen(_FromTheStart, command(), timeout=GRACE)
+def _start(full: bool) -> chess.engine.SimpleEngine:
+    process = chess.engine.SimpleEngine.popen(_FromTheStart, command(full), timeout=GRACE)
     try:
         process.configure({"Hash": HASH_MB})
     except BaseException:

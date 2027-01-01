@@ -23,13 +23,14 @@ LIMITS = [chess.engine.Limit(depth=5), chess.engine.Limit(depth=5, time=0.1)]
 @pytest.fixture
 def program(tmp_path, monkeypatch):
     """Say how each start of the program behaves, and get back the process numbers it has had."""
-    monkeypatch.setattr(stockfish, "command", lambda: [sys.executable, FAKE, str(tmp_path)])
-    monkeypatch.setattr(stockfish, "GRACE", 5.0)
-    monkeypatch.setattr(engine, "SILENCE", 2.0)
+    monkeypatch.setattr(stockfish, "command", lambda full: [sys.executable, FAKE, str(tmp_path)])
     monkeypatch.setattr(engine, "PROCESSES", 1)
-    monkeypatch.setattr(engine, "_shared", engine._Shared())
 
     def starts(*ways: str):
+        # Only one that never answers is waited for to the end. The others have what a busy computer needs.
+        monkeypatch.setattr(stockfish, "GRACE", 10.0 if "deaf" in ways else 60.0)
+        monkeypatch.setattr(engine, "SILENCE", 5.0 if "hang" in ways or "slow" in ways else 60.0)
+        monkeypatch.setattr(engine, "_shared", engine._Shared())
         (tmp_path / "ways").write_text("\n".join(ways))
         (tmp_path / "starts").mkdir(exist_ok=True)
         return lambda: [
@@ -50,7 +51,7 @@ def listed(pid: int) -> bool:
 
 def running(pid: int) -> bool:
     """Whether it still runs after it has had a moment to end."""
-    until = time.monotonic() + 5
+    until = time.monotonic() + 60
     while listed(pid):
         if time.monotonic() > until:
             return True
@@ -163,29 +164,28 @@ def test_a_mistake_of_ours_is_not_tried_again(program):
 
 
 def test_a_slow_search_that_keeps_talking_is_left_to_finish(program):
-    """It takes twice as long as Stockfish may be silent here. A busy computer is not a broken engine."""
+    """It takes longer than Stockfish may be silent here. A busy computer is not a broken engine."""
     pids = program("slow")
     assert engine.analyse(chess.Board(), LIMITS[0])["depth"] == 8
     assert len(pids()) == 1
 
 
-def test_the_log_and_the_player_are_told_whether_it_was_slow_or_died(program, caplog):
-    program("hang", "hang", "die", "die")
+def test_the_log_and_the_player_are_told_that_it_was_slow(program, caplog):
+    program("hang", "hang")
     with pytest.raises(stockfish.EngineFailedError, match="too slow"):
         engine.analyse(chess.Board(), LIMITS[0])
-    assert [
-        r.message for r in caplog.records if "said nothing for 2 seconds" in r.message
-    ] and "ended" not in caplog.text
-    caplog.clear()
+    assert "said nothing for 5 seconds" in caplog.text and "ended by itself" not in caplog.text
+
+
+def test_the_log_and_the_player_are_told_that_it_died(program, caplog):
+    program("die", "die")
     with pytest.raises(stockfish.EngineFailedError, match="did not answer"):
         engine.analyse(chess.Board(), LIMITS[0])
     assert "ended by itself" in caplog.text and "said nothing" not in caplog.text
 
 
 def test_people_share_a_few_processes_and_wait_for_one_that_is_free(program, monkeypatch):
-    monkeypatch.setattr(engine, "SILENCE", 10.0)
     monkeypatch.setattr(engine, "PROCESSES", 2)
-    monkeypatch.setattr(engine, "_shared", engine._Shared())
     pids, found = program("slow", "slow"), []
     threads = [
         threading.Thread(target=lambda: found.append(engine.analyse(chess.Board(), LIMITS[0]))) for _ in range(4)
@@ -228,7 +228,7 @@ def test_letting_go_ends_a_search_and_starts_nothing_new(program, tmp_path, capl
     while not (tmp_path / "searching").exists():
         time.sleep(0.05)
     one.quit()
-    worker.join(30)
+    worker.join(60)
     assert len(found) == 1 and len(pids()) == 1
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]  # nothing went wrong
 

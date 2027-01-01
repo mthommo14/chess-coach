@@ -92,6 +92,15 @@ def _puzzles(args: argparse.Namespace) -> None:
     puzzles.run(workers=args.workers)
 
 
+def _move_labels(args: argparse.Namespace) -> None:
+    from chess_coach import labelled_games, lock
+
+    try:
+        labelled_games.run(args.games, args.workers)
+    except lock.BusyError as err:
+        raise SystemExit(str(err)) from err
+
+
 def _library(args: argparse.Namespace) -> None:
     from chess_coach import library
 
@@ -246,6 +255,12 @@ def _reset_state(args: argparse.Namespace) -> None:
 TIME_CLASS = "rapid, blitz, bullet, daily, or all (default rapid)"  # what to analyse
 
 
+def _some(text: str) -> int:
+    if (n := int(text)) < 1:
+        raise argparse.ArgumentTypeError("it has to be at least 1")
+    return n
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="chess-coach", description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True, metavar="COMMAND")
@@ -283,6 +298,13 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("puzzles", help="turn error events into engine-verified puzzles")
     p.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     p.set_defaults(func=_puzzles)
+
+    p = sub.add_parser(
+        "move-labels", help="label the moves of the analysed games close to the way Chess.com does, for their reviews"
+    )
+    p.add_argument("--games", type=_some, metavar="N", help="only the newest N that have no labels (default: all)")
+    p.add_argument("--workers", type=_some, metavar="N", help="positions at a time (default: all cores but one)")
+    p.set_defaults(func=_move_labels)
 
     p = sub.add_parser("library", help="download and import the Lichess puzzle library (skips what is already done)")
     p.add_argument("--force", action="store_true", help="re-import even if the database already holds the file")

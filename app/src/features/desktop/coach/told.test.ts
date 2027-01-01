@@ -70,6 +70,14 @@ describe('a game', () => {
     expect(last({ told: [3] }, review.moves.map((one) => ({ ...one, best_comment: null })))).toBe('2.d4 lets them win a pawn.\n\n2.Nf3 was better.');
   });
 
+  test('says what is great about a move, and quietly under it that its label was a close call', () => {
+    const last = (set: Partial<ReviewMove>) => toldOf(board({ ...subject, toSee: [] }), { ...NOTHING, review: { ...review, moves: review.moves.map((one) => (one.ply === 3 ? { ...one, best: one.san, close_call: null, ...set } : one)) } }).at(-1)!;
+    const miss = last({ label: 'Miss', comment: 'Lets their mistake go unpunished.', close_call: 'A close call between Miss and Mistake.' });
+    expect([words([miss])[0], miss.note]).toEqual(['2.d4 lets their mistake go unpunished.', 'A close call between Miss and Mistake.']);
+    expect(last({ label: 'Great', comment: 'The only good move: it attacks the pawn on e5.' })).toMatchObject({ parts: ['2.d4 is the only good move: it attacks the pawn on e5.'], note: null });
+    expect(words([last({ label: 'Great', comment: 'Clearly the best move.' })])).toEqual(['2.d4 is clearly the best move.']);
+  });
+
   test('says nothing before it is there, and says so when nobody has looked at it', () => {
     expect(toldOf(board(subject), NOTHING)).toEqual([]);
     expect(words(toldOf(board(subject), { ...NOTHING, review: { ...review, analysed: false } }))[0]).toMatch(/^I have not looked at this game yet/);

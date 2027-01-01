@@ -91,7 +91,8 @@ export function scoresIn(text: string, side: Color, under = ''): readonly Score[
 }
 
 const GRADES: Readonly<Record<string, Grade>> = {
-  brilliant: 'brilliant', best: 'best', excellent: 'excellent', good: 'good', inaccuracy: 'inaccuracy', mistake: 'mistake', blunder: 'blunder',
+  brilliant: 'brilliant', great: 'great', best: 'best', excellent: 'excellent', good: 'good',
+  inaccuracy: 'inaccuracy', mistake: 'mistake', miss: 'miss', blunder: 'blunder',
 };
 
 /** What a cell of a table says of a move when it says nothing else: "Mistake", "Best move". */

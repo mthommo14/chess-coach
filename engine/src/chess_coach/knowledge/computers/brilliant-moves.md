@@ -20,6 +20,6 @@ In books the signs are !! for brilliant, ! for good, ?! for doubtful, ? for a mi
   It has to be the best move or very close to it, give something up, and be needed: when other moves win just as easily, it does not count.
   A sacrifice can be good and win quickly without the label.
 - What is the difference between a great move and a brilliant one?
-  On Chess.com a great move is one that decides the course of the game, such as the only good move in the position.
+  A great move is the best move where it mattered to find it, such as the only good move in the position.
   A brilliant one is a good move that also gives up a piece.
   Either way, look at what the other moves would have lost.

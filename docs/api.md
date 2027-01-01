@@ -4,9 +4,10 @@ This is the interface between the backend (`engine/`) and the app (`app/`), on t
 Both sides are built against this file.
 If either side needs a change, change this file in the same commit and say so in the report: the other side depends on it.
 
-[`shared.json`](shared.json), beside this file, lists what both sides must name alike: the pages of the library with their names and what else a button of the coach can open (`windows`), every tool of the coach with its label, the ten steps of Stockfish, and the four numbers that a beginner's step plays by.
+[`shared.json`](shared.json), beside this file, lists what both sides must name alike: the pages of the library with their names and what else a button of the coach can open (`windows`), the labels of a move from the best to the worst, every tool of the coach with its label, the ten steps of Stockfish, and the four numbers that a beginner's step plays by.
+Two of the labels, `Great` and `Miss`, are only in the review of a game that is `labelled_by` the `rules` ([GameReview](#gamereview)).
 Neither side reads it when it runs.
-A test on each side holds its own values against it (`engine/tests/test_about_the_app.py`, and `coach/messages.test.ts`, `served.test.ts` and `shell/places.test.ts` under `app/src/features/desktop/`), so a change to one of them changes the list and the other side in the same commit.
+A test on each side holds its own values against it (`engine/tests/test_about_the_app.py`, and `reviewModel.test.ts`, `coach/messages.test.ts`, `served.test.ts` and `shell/places.test.ts` under `app/src/features/desktop/`), so a change to one of them changes the list and the other side in the same commit.
 
 ## Transport
 
@@ -849,6 +850,8 @@ One of the player's games in a list.
 - `rating` and `opponent_rating` are `null` when a pasted game does not say them.
 - `how` is Chess.com's word for how the game ended, for example `resigned`, `checkmated`, `timeout` or `repetition`, and `lose` when nobody said more.
 - `story`, `verdict`, `accuracy`, `opponent_accuracy`, `mistakes` and `blunders` are `null` and `patterns` is empty until the game is analysed.
+- `mistakes` and `blunders` count the player's moves that lost 10 to 20 points of win chance, and 20 or more, so that older and newer games can be compared.
+  In a `GameReview` they count the labels that the review shows, which can be a few more or fewer.
 - `accuracy` is how accurate the player was in the whole game and `opponent_accuracy` how accurate their opponent was, from 0 to 100.
   It is worked out from Stockfish's scores of the whole game: Stockfish's first choice costs nothing, and any other move costs what it gave away, and at least a little (`engine/README.md`, "Conventions").
   So 100 means that every move was a first choice.
@@ -864,6 +867,8 @@ A `GameSummary` plus everything the review screen shows.
 
 ```json
 {
+  "labelled_by": "rules",
+  "misses": 1,
   "report": {
     "accuracy_opening": 74.4,
     "accuracy_middlegame": 44.6,
@@ -912,6 +917,7 @@ A `GameSummary` plus everything the review screen shows.
       "mark": "book",
       "brilliant": null,
       "comment": "A book move: King's Pawn Game.",
+      "close_call": null,
       "best_comment": null,
       "best_line": [],
       "reply_line": [{ "uci": "c7c5", "san": "c5", "says": "They play the pawn to c5.", "attacks": [] }],
@@ -927,21 +933,33 @@ A `GameSummary` plus everything the review screen shows.
 }
 ```
 
+- `labelled_by` says where every `label` of this review comes from, and `label` is one of `labels` in [`shared.json`](shared.json).
+  `rules` is for a game whose moves have the labels of `move_labels.py`, which go by the whole game and know `Great` and `Miss`.
+  They aim to feel like the ones players know from Chess.com.
+  `bands` is for a game that has none of those yet: its labels go by the win chance that each move lost, and there is no `Great` and no `Miss` among them.
+  A game never has some of each.
+  A game begins with `bands`, and the [job](#job) `labels` gives it the others some minutes later.
+  It is `null` for a game that is not analysed.
+- `misses` counts the player's moves with the label `Miss`, as `mistakes` and `blunders` count those two here.
+  It is 0 with `bands`, and `null` for a game that is not analysed.
 - `moments` are what a review talks about, in game order, and every count of them is a count of these.
   Up to 5 are the moves by either side that lost the most expected points while the game was still open.
-  Up to 2 more are good moves: brilliant ones first, then a piece given for less by the best move, then the player's best answer to a mistake or blunder.
+  Up to 2 more are good moves: brilliant ones first, then the player's great moves and a piece given for less by the best move, then the player's best answer to a mistake, miss or blunder.
   `fen` is the position before the move, and `win_before` and `win_after` are the mover's win chance.
   `pattern` is the title of the kind of mistake and is `null` for the opponent's moves.
 - `moves` has every move.
-  `label` is the Chess.com-style band, `eval_cp` is White's evaluation after the move in centipawns, `win` is the player's win chance after the move, and `best` is Stockfish's move in that position.
+  `label` says how good the move was, `eval_cp` is White's evaluation after the move in centipawns, `win` is the player's win chance after the move, and `best` is Stockfish's move in that position.
   With few pieces left (a rook and a bishop each, or less) the marked moves were searched again at depth 22, and at 26 with pawns only, with the move before them by the same side, so that the mark stands at the move that threw the game away.
   A mate is stored as 10000 centipawns less the distance: `9998` is mate in 2 for White.
   `clock_s` is what the mover had left and `spent_s` what the move took; both are `null` when the game has no clock data.
   `puzzles` lists the ids of the player's own puzzles made from that move.
   `mark` is `book` while the game follows a named opening line, `brilliant` for a brilliant move of either side, and `null` otherwise.
+  A move whose `label` is `Inaccuracy`, `Mistake`, `Miss` or `Blunder` is never marked `book` or `brilliant`: the bad label stands.
+  `GET /api/brilliant` goes by the rule for brilliant moves alone, so its list can still have such a move.
   It is `missed_mate` or `allowed_mate` when the move missed or allowed a mate but the label is a good one, because the game was already won or lost: the app shows that in place of the label, and counts the move under its label.
   `brilliant` is the `Brilliant` of a move marked so, and `null` for every other move.
   `comment` is one or two sentences about the move, by fixed rules from the stored lines.
+  `close_call` is a sentence for a label that only just won against another one, such as "A close call between Mistake and Miss.", and `null` for one that is clear, for `bands`, and where `mark` is shown in its place.
   `best_comment` is one sentence on what Stockfish's move would have done, and `null` when it was played or there is nothing particular to say.
   It says so when that move was a brilliant one that the player missed.
   `best_line` is up to 5 plies from the position before the move and is empty when the move was Stockfish's choice; `reply_line` is up to 5 plies from the position after it.
@@ -949,7 +967,7 @@ A `GameSummary` plus everything the review screen shows.
   `says` is one short sentence about what a move of a line does on the board, said to the player: `you` is their side and `they` the opponent.
   Every move has one, by fixed rules from the position, never written by a model.
   `attacks` are the squares of the pieces the moved piece now attacks, when that is the point of the move, for arrows: two or more for a fork, and usually none.
-  `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, a piece given for less by the best move, the best answer to a mistake or blunder unless it only takes the piece that has just moved, and the last move.
+  `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes, misses and blunders, brilliant moves, the player's great moves, a mate the player missed or allowed, a piece given for less by the best move, the best answer to a mistake, miss or blunder unless it only takes the piece that has just moved, and the last move.
 - For a game that is not analysed, `report` and `depth` are `null` and `moments` and `moves` are empty.
   `line` then has its moves as `{ "uci", "san" }`, so that it can be played through; it is empty for an analysed game.
 - While the job `game` looks at it, the review grows: `moves` has the first moves of the game as far as what is said about them will stay, and `moments` the moments among those.
@@ -983,7 +1001,7 @@ Long work in the background.
 }
 ```
 
-- `kind` is `refresh` (fetch the newest games and analyse the new rapid ones), `game` (analyse one game) or `first` (a new player's games).
+- `kind` is `refresh` (fetch the newest games and analyse the new rapid ones), `game` (analyse one game), `first` (a new player's games) or `labels` (see below).
   `first` starts by itself when a player with an account is added.
   It fetches their games from their day `since` on, the newest 5,000 at the most, and analyses the newest one in full, so that there is something to look at within half a minute or so on a computer that is not busy.
   The review comes first, and the puzzles from the game some time after it.
@@ -997,6 +1015,14 @@ Long work in the background.
   `ready` turns from `null` to a number in the first, and is how many games of the player's `time_class` are analysed and on the screens.
   The games that were fetched are there from then on too, also when none of them was analysed.
   It is `null` again while such a job looks for new games once more, and always for a `refresh` on the player's own computer.
+- `labels` gives the moves of analysed games the labels of the `rules` ([GameReview](#gamereview)).
+  Nobody starts it: it is there by the time that a `game`, a `refresh` or a `first` is `done`, if any game lacks those labels.
+  When it cannot be put in, the job before it is `done` all the same, and the next one puts it in.
+  After a `game` it is about that one, which is its `game_id`, and games that were waiting for labels already come after it.
+  After a `first` it is about every game, and after a `refresh` about the newest 10 that have none, or as many as came in when that is more.
+  On the hosted copy it goes on after both of these until every analysed game has them.
+  `ready` is how many games have labels on the screens, so a review is to be read again when it grows.
+  Nobody waits for it: it stands still while another job goes on, the app says nothing of it, and it is not counted in `ahead`.
 - `status` is `queued`, `running`, `done` or `failed`.
 - On the hosted copy the owner's computer does the work, for one player at a time, and everybody's first game comes before anybody's second part.
   A later part steps aside when somebody waits for a first game or for a game they have asked for, and goes on afterwards with what it had found.
@@ -2102,7 +2128,7 @@ Send them whenever they are known, because a piece that was just taken and not t
 
 ### GET /api/jobs
 
-Returns `{ "jobs": [Job, ...] }`: the ones queued or running.
+Returns `{ "jobs": [Job, ...] }`: the ones queued or running, `labels` among them.
 
 ### POST /api/jobs
 

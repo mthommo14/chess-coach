@@ -3,9 +3,10 @@
 // are a row. A step draws only the rows that change.
 import { memo, useEffect, useLayoutEffect, useRef } from 'react';
 
+import { GradeSign } from '../board/GradeMark';
 import { sayMove } from '../format';
 import { Icon } from '../Icon';
-import { gradeName, GRADE_SYMBOL, isColoured, type Grade } from '../reviewModel';
+import { gradeName, isColoured, worthMarking, type Grade } from '../reviewModel';
 import { showInArea } from '../showInArea';
 import type { Line } from '../store/model';
 import { Notation } from '../ui';
@@ -169,7 +170,7 @@ function Move({ cell, number = '', said = number && `${number} `, grade, on, sto
 }) {
   const graded = grade === 'good-move' ? null : grade;
   // The good move of a puzzle has the thumb that it has on the board and in the list of the set.
-  const symbol = grade === 'good-move' ? <Icon name="thumbs-up" size={14} /> : grade ? GRADE_SYMBOL[grade] : undefined;
+  const symbol = grade === 'good-move' ? <Icon name="thumbs-up" size={14} /> : grade && worthMarking(grade) ? <GradeSign grade={grade} /> : undefined;
   return (
     <>
       {number ? <span className="num" aria-hidden>{number}</span> : null}

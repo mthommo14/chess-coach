@@ -1,51 +1,44 @@
 // Reading a game review: how good a move was, and what it is called. Pure.
-import type { GameReview, MoveMark, ReviewMove } from '@/api/types';
+import type { GameReview, MoveLabel, MoveMark, ReviewMove } from '@/api/types';
 
-export type Grade = MoveMark | 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder';
+export type Grade = MoveMark | Lowercase<MoveLabel>;
 
 const NAMES: Record<Grade, string> = {
   brilliant: 'Brilliant',
+  great: 'Great',
   best: 'Best',
   excellent: 'Excellent',
   good: 'Good',
   book: 'Book',
   inaccuracy: 'Inaccuracy',
   mistake: 'Mistake',
+  miss: 'Miss',
   blunder: 'Blunder',
   missed_mate: 'Missed mate',
   allowed_mate: 'Allowed mate',
 };
 const MATES: ReadonlySet<Grade> = new Set(['missed_mate', 'allowed_mate']);
-const WORTH_MARKING: ReadonlySet<Grade> = new Set(['brilliant', 'inaccuracy', 'mistake', 'blunder', ...MATES]);
-
-/** The mark a move gets in notation, for the ones worth one. */
-export const GRADE_SYMBOL: Partial<Record<Grade, string>> = {
-  brilliant: '!!',
-  inaccuracy: '?!',
-  mistake: '?',
-  blunder: '??',
-  missed_mate: '?',
-  allowed_mate: '??',
-};
+const BAD: ReadonlySet<Grade> = new Set(['inaccuracy', 'mistake', 'miss', 'blunder', ...MATES]);
+const WORTH_MARKING: ReadonlySet<Grade> = new Set(['brilliant', 'great', ...BAD]);
 
 export function gradeOf(move: Pick<ReviewMove, 'label' | 'mark'>): Grade {
-  return move.mark ?? (move.label.toLowerCase() as Grade);
+  return move.mark ?? (move.label.toLowerCase() as Lowercase<MoveLabel>);
 }
 
 export function gradeName(grade: Grade): string {
   return NAMES[grade];
 }
 
-const BAD: ReadonlySet<Grade> = new Set(['inaccuracy', 'mistake', 'blunder', ...MATES]);
 /** Whether a move gave something away, so that there is something to show. */
 export const isBad = (grade: Grade) => BAD.has(grade);
 /** Whether the move is written in the colour of its grade. Of any other only the sign is. */
 export const isColoured = (grade: Grade) => isBad(grade) && grade !== 'inaccuracy';
 
+/** Whether it has a sign in the list of moves and on the board. */
 export const worthMarking = (grade: Grade) => WORTH_MARKING.has(grade);
 
 /** Whether there was nothing better. */
-export const isBest = (grade: Grade) => grade === 'best' || grade === 'brilliant';
+export const isBest = (grade: Grade) => grade === 'best' || grade === 'great' || grade === 'brilliant';
 
 /** Whether there was a better move that can be named. */
 export const hasBetter = (move: Pick<ReviewMove, 'best' | 'san' | 'label' | 'mark'>): boolean => Boolean(move.best) && move.best !== move.san && isBad(gradeOf(move));
@@ -53,7 +46,7 @@ export const hasBetter = (move: Pick<ReviewMove, 'best' | 'san' | 'label' | 'mar
 /** Whether it is named: from a player who can still look for it, it is kept back. `told` has the moves whose better one was told. */
 export const tellsBetter = (move: Pick<ReviewMove, 'best' | 'san' | 'label' | 'mark' | 'by' | 'ply'>, told: readonly number[]): boolean => hasBetter(move) && (move.by !== 'you' || told.includes(move.ply));
 
-/** Whether a move is worth marking in the list: a stop of the review, a slip or something brilliant. */
+/** Whether a move is worth marking in the list: a stop of the review, a slip, or something brilliant or great. */
 export function isMarked(move: Pick<ReviewMove, 'label' | 'mark' | 'stop'>): boolean {
   return move.stop || worthMarking(gradeOf(move));
 }

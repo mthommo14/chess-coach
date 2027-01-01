@@ -326,7 +326,7 @@ _SAYS_HOW = re.compile(
     re.I,
 )
 _SAYS_NOTHING = re.compile(
-    r"There was|Gives .*, and nothing is better|Castling was better|Fine, though"
+    r"There was|Gives .*, and nothing is better|Castling was better|Fine, though|Lets a chance go"
     r"|(?:You|They|White|Black) keeps? the|Keeps the|Holds on|The best there is|Completely winning"
     r"|The game is already lost"
 )
@@ -522,11 +522,13 @@ def reason(t: Told, voice: Voice) -> str:
         why = None  # even at first, and not by the end of the line that is told
     if t.fine:
         if t.won and not why:  # it gives something up, and there was nothing much better to do
-            still = (f"and it is still {'their' if theirs else 'the'} best move" if t.label == "Best"
+            still = (f"and it is still {'their' if theirs else 'the'} best move" if t.label in commentary.TOP
                      else f"but nothing else was much better{' for them' if theirs else ''}")  # fmt: skip
             out = f"{t.move} lets {_object(voice, not t.mover)} win {t.won}, {still}."
             return _with_the_capture(out, t) if len(t.follows) > 1 else out
-        if t.label == "Best":
+        if t.label == "Great":
+            out = f"{t.move} is a great move{' for them' if theirs else ''}."
+        elif t.label == "Best":
             out = f"{t.move} is {'their' if theirs else 'the'} best move."
         else:
             out = f"{t.move} is a good move for them." if theirs else f"{t.move} is fine."
@@ -571,7 +573,7 @@ def answer(t: Told, voice: Voice) -> str:
             f"{t.move} is checkmate." if len(t.follows) == 1 else _to_the_mate(said, t.follows),
             t.gave_up or t.mated,
         ]
-    elif not t.numbers[0] and t.label in ("Mistake", "Blunder") and (t.better_mated or _WINS_THAT.search(said)):
+    elif not t.numbers[0] and t.label in commentary.WRONG and (t.better_mated or _WINS_THAT.search(said)):
         out.pop()  # what it loses, or the mate it missed, says how the game stands
     if t.better and not t.fine:
         out += [better(t), t.better_mated]

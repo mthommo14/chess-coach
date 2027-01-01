@@ -106,6 +106,50 @@ def test_a_brilliant_move_that_mates_and_one_that_was_missed_say_so():
     assert text == "A brilliant move: you leave the queen to be taken, and it still works."
 
 
+def test_a_great_move_says_why_it_is_one_and_what_it_does():
+    fen = "r3k3/8/8/8/8/2N5/8/4K3 w - - 0 1"  # Nd5 and the fork on c7
+    only = {"cls": "Great", "reason": "the only good move: the next best one is 38 points of win chance behind"}
+    r = row(fen, "c3d5", -20, -20, "Nd5 Kd7 Nb6+ Kc7 Nxa8+") | only
+    out = say(r, None, after(r, "Kd7 Nb6+ Kc7 Nxa8+"))
+    assert out["comment"].startswith("The only good move") and "38" not in out["comment"]
+    assert out["stop"] and not say(r | {"mine": False}, None, after(r, "Kd7"))["stop"]
+    # The stored search likes another move better, so it is not called the only one.
+    assert say(r | {"best_uci": "c3b5"})["comment"].startswith("A great move")
+    answer = {"cls": "Great", "reason": "the right answer after the other side had given away 30 points of win chance"}
+    before = row("r3k3/8/8/8/8/2N5/8/4K3 b - - 0 1", "e8d8", 0, -300, "Kd7", ply=20, mine=False)
+    takes = row("r2k4/8/8/8/8/2N5/8/4K3 w - - 1 2", "c3d5", 300, 300, "Nd5", ply=21) | answer
+    text = say(takes, before | {"cls": "Miss"})["comment"]
+    assert text.startswith("The right answer to their miss") and "30" not in text
+
+
+def test_a_miss_says_what_was_let_go():
+    fen = "4k3/8/8/3p4/8/2N5/8/4K3 w - - 0 2"
+    before = row("4k3/3p4/8/8/8/2N5/8/4K3 b - - 0 1", "d7d5", 0, -200, "Kd8", ply=20, mine=False)
+    miss = row(fen, "e1d2", 100, 0, "Kf2 Kd7", cls="Miss")
+    text = say(miss, before | {"cls": "Mistake"}, after(miss, "Kd7 Kd3"))["comment"]
+    assert text == "Lets their mistake go unpunished. Your win chance went from 59% to 50%."
+    assert say(miss, before | {"cls": "Good"}, after(miss, "Kd7 Kd3"))["comment"].startswith("Lets a chance go. ")
+    assert say(miss, before, after(miss, "Kd7 Kd3"))["stop"]
+    # What it lets go is said where the lines show it.
+    wins = row(HANGS, "e1d2", 300, 0, "Nxd5 Kd7 Kd2", cls="Miss")
+    assert say(wins, None, after(wins, "Kd7 Kd3"))["comment"].startswith("Misses a way to win a pawn.")
+
+
+def test_a_bad_label_on_the_best_move_names_no_better_one():
+    r = row(HANGS, "c3d5", 300, 200, "Nxd5 Kd7 Kd2", cls="Inaccuracy")
+    assert say(r, None, after(r, "Kd7 Kd2"))["comment"] == "Your win chance went from 75% to 68%."
+
+
+def test_a_close_call_is_said_only_of_the_label_that_is_shown():
+    close = {"reason": "lost 10 points of win chance", "sure": 0.5, "other": "Miss"}
+    r = row(HANGS, "e1d2", 100, -50, "Kf2 Kd7") | close
+    assert say(r)["close_call"] == "A close call between Mistake and Miss."
+    assert say(r | {"sure": 0.6})["close_call"] is None and say(r | {"other": None})["close_call"] is None
+    assert say(row(HANGS, "e1d2", 100, -50, "Kf2 Kd7"))["close_call"] is None
+    near = row("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", "e1e2", MATE_CP - 1, 900, "Ra8#", cls="Good") | close
+    assert say(near)["mark"] == "missed_mate" and say(near)["close_call"] is None
+
+
 def test_checkmate_ends_it():
     r = row("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", "a1a8", MATE_CP - 1, MATE_CP, "Ra8#")
     assert say(r) | {"comment": "Checkmate.", "stop": True, "reply_line": []} == say(r)
@@ -118,6 +162,15 @@ def test_book_moves_are_named_until_the_game_leaves_it(monkeypatch):
     book = openings.Book([openings.Opening("C25", "Vienna Game", tuple(ucis), tuple(sans))])
     monkeypatch.setattr(openings, "book", lambda: book)
     assert commentary.book_names(["e2e4", "e7e5", "b1c3", "a7a6"]) == [None, None, "Vienna Game", None]
+    rows = [row(chess.STARTING_FEN, "e2e4", 20, 20, "e4 e5", ply=1)]
+    for best in ("e5 Nc3", "Nc3 a6", "a6 Nf3"):
+        rows.append(after(rows[-1], best))
+    close = [r | {"sure": 0.5, "other": "Excellent"} for r in rows]
+    told = commentary.comments(close)
+    assert [t["mark"] for t in told] == [None, None, "book", None]
+    sentence = "A close call between Best and Excellent."
+    assert commentary.close_calls(close) == [t["close_call"] for t in told] == [sentence, sentence, None, sentence]
+    assert commentary.close_calls(rows) == [None] * 4 and commentary.close_calls([]) == []
 
 
 TRADE = "4k3/8/8/3p4/4n3/2N5/1P6/4K3 b - - 0 1"  # Black takes the knight on c3, and White can take back

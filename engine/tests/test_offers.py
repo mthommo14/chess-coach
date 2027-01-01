@@ -42,7 +42,15 @@ def test_a_mistake_that_was_explained_offers_what_was_better_and_the_position_be
     assert option["do"] == {"tool": "start_practice_game", "args": {"fen": FEN, "color": "white"}}
     turned = {"why_it_was_so_bad": BAD}
     assert labels(offers.after("why did i lose", None, [("review_game", turned)])) == [better["label"], option["label"]]
-    for other in ({"label": "Best"}, {"by": "White, the opponent"}, {"better": "Kept back."}, {"position": None}):
+    missed = offers.after("why was that bad", None, [("explain_move", BAD | {"label": "Miss"})])
+    assert missed["options"] == [better, option]
+    for other in (
+        {"label": "Best"},
+        {"label": "Great"},
+        {"by": "White, the opponent"},
+        {"better": "Kept back."},
+        {"position": None},
+    ):
         assert offers.after("why was that bad", None, [("explain_move", BAD | other)]) is None
 
 

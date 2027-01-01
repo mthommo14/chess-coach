@@ -7,8 +7,8 @@ from concurrent.futures import ThreadPoolExecutor
 import chess
 import pytest
 
-from chess_coach import db, level, state
-from chess_coach.coach import board, engine, explain, facts, proof, tools, typed
+from chess_coach import db, level, review, state
+from chess_coach.coach import board, engine, explain, facts, proof, ready, tools, typed
 from chess_coach.coach.sse import Translator
 from tests import world
 from tests.chat_fakes import tool_call
@@ -187,6 +187,68 @@ def test_the_coach_quotes_the_numbers_of_the_review(built):
     assert out["label"] == row["cls"]
 
 
+def test_the_coach_says_the_label_that_the_board_shows(built):
+    world.a_miss_and_a_great_move()
+    for game in ("1", "2"):  # the same moves: one game has labels of its own, and the other only the bands
+        moves = review.review(game)["moves"]
+        assert [move["label"] for move in moves] == (["Miss", "Great"] if game == "1" else ["Inaccuracy", "Best"])
+        for shown in moves:
+            out = explain.explain_move({"game_id": game, "ply": shown["ply"], "move": shown["san"]}, "s1")
+            assert out["label"] == shown["label"]
+            assert out.get("close_call") == shown["close_call"]
+    miss = explain.explain_move({"game_id": "1", "ply": 1, "move": "f3"}, "s1", show=True)
+    assert miss["label"] == "Miss" and miss["close_call"] == "A close call between Miss and Mistake."
+    assert "e4 was better" in miss["answer"]
+    great = explain.explain_move({"game_id": "1", "ply": 2, "move": "e5"}, "s1", show=True)
+    assert great["label"] == "Great" and "great move" in great["answer"]
+    assert [told["board"]["arrows"][0]["tone"] for told in (miss, great)] == ["bad", "good"]
+    texts = [tools._game_text(review.review(game)["moves"]) for game in ("1", "2")]
+    assert texts == ["1.f3 (miss) e5!", "1.f3?! e5"]
+    # A move that was not played has no label in the review, so it has the one that its loss gives it.
+    assert explain.explain_move({"game_id": "1", "ply": 1, "move": "e4"}, "s1")["label"] == "Best"
+
+
+def test_a_bad_label_on_the_best_move_comes_with_what_the_review_says_it_cost(built):
+    world.a_best_move_that_is_a_mistake()
+    shown = review.review("1")["moves"][0]
+    assert (shown["label"], shown["comment"]) == ("Mistake", "Your win chance went from 63% to 53%.")
+    out = explain.explain_move({"game_id": "1", "ply": 1, "move": "Bb5", "ahead": 1}, "s1")
+    assert out["label"] == "Mistake" and "better" not in out
+    assert out["verdict"].startswith("Mistake. 3.Bb5 takes your win chance from 63% to 53%: ")
+    assert (out["win_chance_before"], out["win_chance_after"]) == (63, 53)
+    assert "before it; now " in out["answer"] and "still" not in out["answer"]
+    assert out["what_follows"][1].startswith("3...Nf6")  # the line that the review plays out
+
+
+@pytest.mark.parametrize("by", ["game", "position"])
+def test_the_best_move_of_a_position_is_not_told_as_the_mistake_that_the_game_made_of_it(built, by):
+    world.a_best_move_that_is_a_mistake()
+    fen = review.review("1")["moves"][0]["fen_before"]
+    where = {"game_id": "1", "ply": 1} if by == "game" else {"fen": known(fen)}
+    out = explain.explain_move(where | {"move": explain.BEST, "ahead": 1}, "s1")
+    assert out["label"] == "Best" and "better" not in out and "next_time" not in out
+    assert (out["win_chance_before"], out["win_chance_after"]) == (63, 63)
+    assert ready.answer("what is the best move here?", [out]).startswith("3.Bb5 is the best move.")
+    assert ready.answer("who is better here?", [out]) == out["who_is_better"]
+
+
+def test_nor_as_the_great_move_that_the_game_made_of_it(built):
+    world.a_miss_and_a_great_move()
+    where = {"game_id": "1", "ply": 2, "ahead": 1}
+    assert explain.explain_move(where | {"move": "e5"}, "s1")["label"] == "Great"
+    out = explain.explain_move(where | {"move": explain.BEST}, "s1")
+    assert out["label"] == "Best" and out["verdict"].startswith("Best. ")
+    assert ready.answer("what is the best move here?", [out]).startswith("1...e5 is their best move")
+
+
+def test_a_move_with_nothing_to_say_about_it_has_its_label(built):
+    world.a_miss_and_a_great_move()
+    you = facts.Voice(chess.WHITE)
+    told = facts.Told(move="1.f3", label="Miss", mover=chess.WHITE, fine=False, why=None,
+                      before="about level", after="a little worse", lead=(0, 0), follows=[])  # fmt: skip
+    assert facts.reason(told, you).startswith("1.f3 is a miss")
+
+
 def test_a_note_is_written_to_the_player(built):
     with pytest.raises(tools.ToolError, match='as "you"'):
         tools.remember({"kind": "goal", "text": "Wants to reach 1300. Feels he loses good games."})
@@ -267,13 +329,13 @@ def test_a_question_about_the_position_gets_the_best_move_there(built):
         explain.explain_move({"fen": HANGS, "move": explain.BEST}, "s1")
 
 
-def test_a_search_that_is_going_on_is_waited_for_and_not_begun_again(monkeypatch):
+def test_a_search_that_is_going_on_is_waited_for_and_not_begun_again(monkeypatch, somebody_waits):
     began, go, asked = threading.Event(), threading.Event(), []
 
     def slow(b, limit):
         asked.append(b.fen())
         began.set()
-        assert go.wait(10)
+        assert go.wait(60)
         if len(asked) == 1:
             raise RuntimeError("no luck")
         return {"depth": limit.depth}
@@ -283,8 +345,9 @@ def test_a_search_that_is_going_on_is_waited_for_and_not_begun_again(monkeypatch
     b = chess.Board(HANGS)
     with ThreadPoolExecutor(2) as pool:
         first = pool.submit(explain._search, b, 18)
-        assert began.wait(10)
+        assert began.wait(60)
         second = pool.submit(explain._search, b, 18)
+        assert somebody_waits.wait(60)
         go.set()
         assert isinstance(first.exception(), RuntimeError) and isinstance(second.exception(), RuntimeError)
     assert explain._search(b, 18) == explain._search(b, 18) == {"depth": 18}  # what went wrong is not kept

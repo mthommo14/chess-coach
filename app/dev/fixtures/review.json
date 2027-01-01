@@ -16,7 +16,9 @@
  "verdict": "Never in trouble.",
  "accuracy": 96.2,
  "opponent_accuracy": 69.5,
+ "labelled_by": "bands",
  "mistakes": 0,
+ "misses": 0,
  "blunders": 0,
  "patterns": [],
  "yours": true,
@@ -100,6 +102,7 @@
    "mark": "book",
    "brilliant": null,
    "comment": "A book move: King's Pawn Game.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -156,6 +159,7 @@
    "mark": "book",
    "brilliant": null,
    "comment": "A book move: King's Pawn Game.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -212,6 +216,7 @@
    "mark": "book",
    "brilliant": null,
    "comment": "A book move: King's Knight Opening.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -268,6 +273,7 @@
    "mark": "book",
    "brilliant": null,
    "comment": "A book move: Philidor Defense.",
+   "close_call": null,
    "best_line": [
     {
      "uci": "b8c6",
@@ -359,6 +365,7 @@
    "mark": "book",
    "brilliant": null,
    "comment": "A book move: Philidor Defense.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -411,6 +418,7 @@
    "mark": "book",
    "brilliant": null,
    "comment": "A book move: Philidor Defense.",
+   "close_call": null,
    "best_line": [
     {
      "uci": "b8d7",
@@ -496,6 +504,7 @@
    "mark": "book",
    "brilliant": null,
    "comment": "A book move: Philidor Defense.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -552,6 +561,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Completes an even trade.",
+   "close_call": null,
    "best_line": [
     {
      "uci": "b8c6",
@@ -641,6 +651,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Takes back.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -695,6 +706,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Completes an even trade.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -749,6 +761,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Develops the bishop.",
+   "close_call": null,
    "best_line": [
     {
      "uci": "f3b3",
@@ -836,6 +849,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Lets you win a pawn, starting with 7.Qb3. Their win chance went from 37% to 28%.",
+   "close_call": null,
    "best_line": [
     {
      "uci": "d8d7",
@@ -943,6 +957,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Attacks the pawn on b7.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -995,6 +1010,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Holds on in a difficult position.",
+   "close_call": null,
    "best_line": [
     {
      "uci": "f8c5",
@@ -1081,6 +1097,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Develops the knight.",
+   "close_call": null,
    "best_line": [
     {
      "uci": "b3b7",
@@ -1169,6 +1186,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "The best there is in a difficult position.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -1223,6 +1241,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Develops the bishop.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -1277,6 +1296,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "There was a piece still to develop. Their win chance went from 28% to 15%.",
+   "close_call": null,
    "best_line": [
     {
      "uci": "b8a6",
@@ -1362,6 +1382,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "The right answer to their mistake.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -1414,6 +1435,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Lets you win material: the bishop on c4 guarded b5. Their win chance went from 19% to 8%.",
+   "close_call": null,
    "best_line": [
     {
      "uci": "e7b4",
@@ -1497,6 +1519,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Takes back.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -1561,6 +1584,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "The game is already lost here.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -1615,6 +1639,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Castles, and gets the king to safety.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -1669,6 +1694,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "The game is already lost here.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -1727,6 +1753,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Wins material.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -1797,6 +1824,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Takes back.",
+   "close_call": null,
    "best_line": [
     {
      "uci": "f6d7",
@@ -1904,6 +1932,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "You keep the advantage.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -1956,6 +1985,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "The game is already lost here.",
+   "close_call": null,
    "best_line": [
     {
      "uci": "e7b4",
@@ -2039,6 +2069,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Completely winning.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -2091,6 +2122,7 @@
    "mark": "allowed_mate",
    "brilliant": null,
    "comment": "Allows mate in 2, starting with 16.Qb8+.",
+   "close_call": null,
    "best_line": [
     {
      "uci": "e6d7",
@@ -2173,6 +2205,7 @@
     ]
    },
    "comment": "You leave the queen to be taken, and it is mate in 1.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -2207,6 +2240,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "The only legal move.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [
     {
@@ -2235,6 +2269,7 @@
    "mark": null,
    "brilliant": null,
    "comment": "Checkmate.",
+   "close_call": null,
    "best_line": [],
    "reply_line": [],
    "stop": true,

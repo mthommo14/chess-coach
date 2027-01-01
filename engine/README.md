@@ -31,6 +31,7 @@ No code assumes any other location.
   lichess/             the Lichess puzzle download, library.duckdb, and brilliant.duckdb with the brilliant moves in it
   openings/            the Lichess opening book, as downloaded
   stockfish.sqlite     what Stockfish has found, so the same question is not searched twice; safe to delete
+  depths.sqlite        every depth of the searches behind the labels of moves; nothing deletes it, and it takes hours to make again
   job_logs/            one log per background job
 ```
 
@@ -40,7 +41,7 @@ There are four databases, split by who writes them and how often.
 
 | File | Written by | Read by |
 |---|---|---|
-| `coach.duckdb` | every pipeline step, as a whole new file swapped in atomically | the API, read-only, one short connection per request |
+| `coach.duckdb` | every pipeline step, and the labelling of moves, as a whole new file swapped in atomically | the API, read-only, one short connection per request |
 | `state.sqlite` | the API, its background jobs and the MCP server | the same three; the coach's SQL tool gets a copy without the conversations |
 | `lichess/library.duckdb` | `chess-coach library`, once | the API, read-only |
 | `shelf/shelf.sqlite` | `chess-coach shelf build`, all of it anew | the coach's search (see "The shelf") |
@@ -70,10 +71,19 @@ On top of that, only a single `SELECT` statement is accepted, results are capped
 - `games`: one row per Chess.com game (all time classes).
   Key columns: `game_id`, `url`, `end_time` (UTC), `time_class`, `rules`, `my_color` (`w`/`b`), `my_rating`, `opp_username`, `opp_rating`, `outcome` (`W`/`D`/`L`), `eco`, `opening`, `pgn`.
 - `moves`: one row per engine-analysed move (both players).
-  Key columns: `game_id`, `ply`, `move_no`, `mine`, `san`, `uci`, `fen_before`, `best_uci`, `best_san`, `best_line` (SAN, up to 8 plies), `eval_before_cp` and `eval_after_cp` (White's view), `mover_win_before`, `mover_win_after` (0-100), `loss` (expected points, 0-1), `cls` (move label), `accuracy`, `clock_s`, `spent_s`, `non_pawn`.
+  Key columns: `game_id`, `ply`, `move_no`, `mine`, `san`, `uci`, `fen_before`, `best_uci`, `best_san`, `best_line` (SAN, up to 8 plies), `eval_before_cp` and `eval_after_cp` (White's view), `mover_win_before`, `mover_win_after` (0-100), `loss` (expected points, 0-1), `cls` (the band of that loss, see "Conventions"), `accuracy`, `clock_s`, `spent_s`, `non_pawn`.
 - `game_reports`: one row per analysed game, with its story and its accuracies.
   `accuracy_rule` says by which rule the accuracies were made (`game_accuracy.ACCURACY_RULE`), and is empty in a row from before there was a second rule.
 - `events`, `clusters`, `cluster_features`, `puzzles`, `brilliants`: described with the steps that build them below.
+- `move_labels`: one row per move of the games that have been labelled (see "Labels close to Chess.com's").
+  - `game_id`, `ply`: the move, as in `moves`.
+  - `label`: Great, Best, Excellent, Good, Inaccuracy, Mistake, Miss or Blunder.
+    The review shows it in place of `cls` in `moves`.
+  - `reason`: why, as half a sentence.
+    Its win chances are those of the rules and not those of the app, so it is not to be shown to a player.
+  - `sure`: how likely the label is beside every other one, from 0 to 1, with Best, Excellent and Good counted as one.
+  - `other`: the label that came next, and empty for a checkmate and for the only legal move.
+  - `rules`: the version of the rules (`move_labels.RULES`).
 - `meta`: `built_at`.
 
 ### state.sqlite tables
@@ -113,6 +123,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `classify` | Names the kind of each mistake and the story of each game by fixed rules (see "Naming mistakes and games"). |
 | `cluster` | Groups the error events into clusters (model and number of clusters chosen by measurement), writes `cluster_id` onto every event, the `clusters`, `cluster_features` and `cluster_selection` tables, and rebuilds `coach.duckdb`. Prints the selection table and the clusters. |
 | `puzzles [--workers N]` | Turns error events into engine-verified puzzles (`puzzles` table). Engine results are cached in `parquet/puzzle_checks.parquet`, so re-runs only verify new candidates. Also finds the brilliant moves in the analysed games (`brilliants` table, see "Brilliant moves"). Prints counts by flavour, cluster and theme, rejections by reason, and the validator result. |
+| `move-labels [--games N] [--workers N]` | Gives the moves of the analysed games labels close to Chess.com's, in the table `move_labels` (see "Labels close to Chess.com's"). The newest game comes first, each is kept when it is done, and Ctrl+C stops it. The next run goes on from there. |
 | `library [--force]` | Downloads the Lichess puzzle library into `<data>/lichess/` (skipped when the file is present) and imports it into `lichess/library.duckdb` (skipped when that file's rows are already imported). Then lists the brilliant moves in it in `lichess/brilliant.duckdb`, which takes about ten minutes with three processes (skipped when that is done for this import and this version of the rule). |
 | `label` | Asks Claude once per cluster for a `title` (six words or fewer), a two-sentence `summary` in the second person and one sentence of `advice`, from the cluster's statistics and five example events; keeps the deterministic fallback title when Claude is unavailable or the answer breaks those rules. |
 | `refresh [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--workers N]` | Runs `collect`, `analyse`, `openings`, `events`, `classify`, `cluster`, `puzzles` and `label` in order. With no game to analyse it still finishes, and says which games there were. |
@@ -149,6 +160,61 @@ A position that was searched when a game was analysed is then known at once when
   It stops after 30 minutes, or `--minutes`, and the next run carries on from there.
 - The server and the command line turn it on.
   Tests and experiments do not, so there a search is a search.
+
+`src/chess_coach/depths.py` keeps other searches, in `depths.sqlite`: those that the labels of moves are made from (next section).
+The rules for those labels look at how the answer changes from depth 1 to 18, so `stockfish.Engine.every_depth` tells every depth, with the first eight moves of each line, where `analyse` tells the last one only.
+
+- There are two searches of a position to depth 18: one line by the small Stockfish that everything else uses, and two lines by the full-size one, `stockfish-19-single` in the same npm package.
+  Only the computer that analyses games needs the full-size one.
+- Both begin with an empty memory and see the position alone, without the moves that led to it.
+- Each search has a row, found by the name of the Stockfish with its settings, the position, the depth and the number of lines, so the answer of one Stockfish is never read for another's.
+- A position takes about 620 bytes for both searches.
+- Nothing is ever deleted from it, a damaged file is put aside, and it is never published.
+
+## Labels close to Chess.com's
+
+`src/chess_coach/move_labels.py` gives every move of a game a label close to the one that Chess.com gives it, with the reason in words and how sure it is.
+It knows the six labels of the bands, and Miss and Great.
+A review shows these labels, with their sentences from `commentary.py`, and the coach says them too.
+A game that has none yet shows the bands of `analyse.classify`, and `labelled_by` in the review says which it is.
+A game shows one or the other and never some of each (`labelled_games.in_game`).
+
+- Fixed rules decide, and no model.
+  The top of the file says what they are.
+- Their 36 numbers are in `rules_two.json`, each with what it means.
+  They were chosen once and are fixed.
+- The labels aim to feel like the ones players know from Chess.com.
+  Chess.com does not publish its rules, so never say that a move would be called Great or a Miss there.
+- Best is always the move that the app shows as the best, so Best never stands beside a better move.
+- The rules have a win chance of their own, which is steeper than the one in the app and often more than 5 points away from it.
+  So nothing outside that file may show its numbers, and the reasons, which have them too, are for the table and the log.
+- A label that the rules are less than 60% sure of is a close call, and the review says between which two it was (`commentary.CLOSE`).
+- The bands stay in `moves.cls`, and everything that is counted over several games goes by them or by the lost win chance: puzzles, patterns, mistakes per game, Progress and the benchmark.
+  So a review can show a Mistake that Progress does not count.
+  A move that the player tries, a line that the coach shows and a game between AIs have the bands too, because they have no second search and no game around them.
+- A game is judged only when both searches of each of its positions are there with every depth, and is refused otherwise.
+- Raise `move_labels.RULES` when a rule or a number changes.
+
+`uv run chess-coach move-labels` puts the labels of the analysed games into the table `move_labels` (`src/chess_coach/labelled_games.py`).
+
+- A worker needs about two seconds for each position, less or more by the game, and most of that is the full-size Stockfish.
+  It holds one Stockfish of each size, which take up to 850 MB of memory together, so on a computer with little memory give `--workers` a small number.
+  `--games 10` labels only the newest ten that have no labels.
+- The app does the same by itself (`labelled_games.behind`): every job that analyses games leaves a job `labels` behind, which labels some games with two workers (see "Background jobs").
+  The command is for all the games at once.
+- Each game is kept in `parquet/move_labels.parquet` as soon as it is done, and all of them go into `coach.duckdb` when the command ends.
+  The job puts each game there as soon as it has its labels.
+  A rebuild of that database takes the file with it.
+- A game is labelled again only when the rules have a new version, or when the app shows another best move than before, which `analyse --endings` can cause.
+  Its searches are still in `depths.sqlite` then.
+- It waits while a player on this computer has a job under way, and its processes get only the time that nobody else wants.
+  It does not know of the jobs that `worker` does for the site.
+  When the computer is busy with other programs for hours, there may be no labels for as long.
+- A game that the rules refuse has the searches that lack something made once more.
+  If that does not help it is left out, and the log says why.
+- No other table changes, so accuracies, mistakes, patterns, puzzles and reports are the same before and after.
+
+The tests read searches that were made once (`tests/searched.py`), so they need no Stockfish.
 
 ## The same marks every time
 
@@ -362,6 +428,7 @@ What the analysis has stored and the count on the board settle most moves, and S
 The answers are kept in `parquet/brilliant_checks.parquet`.
 The table `brilliants` has a row for each: `game_id`, `ply`, `mine`, `found` (false when it was missed), `fen`, `uci`, `san`, `kind`, `score`, `win_after` and `win_otherwise`.
 A review marks a brilliant move that was played, and says of a mistake when the better move was a brilliant one.
+When the move has the label of an inaccuracy or worse, that label stands and the mark goes (`review._merged`).
 
 **Why it works** (`brilliant_why.py`, `POST /api/brilliant/why`) asks Stockfish what happens when the piece is taken and when it is left alone.
 It looks to depth 18 like the lists, and to depth 26 before it says that a move is not brilliant, or that a reply leaves the player much less than the move is worth.
@@ -538,7 +605,7 @@ From the coach to the board, three tools, each checked before the app sees anyth
 | Tool | What it does | Checks |
 |---|---|---|
 | `show_position` | A position, with up to 6 arrows (`good`, `bad` or `neutral`), up to 8 highlighted squares and a caption of at most 120 characters. | Legal position; arrows and squares real. Returns White's chance and Stockfish's line at depth 16 to the coach. |
-| `show_line` | A line of 1 to 16 moves from a position, with an optional note of at most 80 characters per move. | Every move legal. Returns each move's Chess.com label from Stockfish at depth 12, so a bad move in the line is never described as good. |
+| `show_line` | A line of 1 to 16 moves from a position, with an optional note of at most 80 characters per move. | Every move legal. Returns each move's band (see "Conventions") from Stockfish at depth 12, so a bad move in the line is never described as good. |
 | `set_find_move` | A move for him to find, with a prompt of at most 100 characters. | The answers come from Stockfish by the puzzle rules: every mate in one if there is one; otherwise, at depth 18, one clearly best move (+2.00 or a mate and 35 points of win chance above the second best); otherwise every move within 5 points of the best (depth-12 scan, then depth 18 on the 16 nearest), refused when more than a quarter of the legal moves count. A position from a puzzle keeps the puzzle's answers. |
 
 | `explain_move` | One move the player asks about, from any position the board accepts, with the 5 moves by each side that Stockfish expects after it (1 to 7). | The move is legal there. Depth 18 before and after the move, or 22 with few pieces left and 26 with pawns only, at most 2.5 seconds each and both at once. Returns the verdict, the review's own sentence on why, what each move of the line does, what it costs each side, and the same for the better move, which is held back while the player is still solving. The line is told only as far as it makes its point, and stops where a count of the pieces means something. The notes on the board are the same words. |
@@ -587,6 +654,10 @@ Only one job at a time changes one player's data.
 A single game holds the lock only while it is put among the others, so it can be looked at while a hundred older ones are.
 Somebody waits for it, so it runs at the usual priority, and so do the first games of a new player.
 A refresh runs below it.
+A job that has analysed games leaves another one behind, `labels`, for the labels of their moves (`jobs.label_after`).
+It takes some minutes, nobody waits for it, and no page or answer of the coach tells of it: `jobs.active()` leaves it out unless it is asked for.
+It runs below the usual priority and searches nothing while any player on this computer has another job.
+A later one takes its place and its games, so that a game somebody has just asked for is labelled first.
 Jobs of different players run side by side, so a review of one game does not wait for the first look at all the games of a new player.
 `job_status` with `wait` holds for up to 45 seconds until there is news, so the coach can answer about a new game in the same turn.
 
@@ -712,7 +783,8 @@ A new push puts everything in place of the old, and who searches meanwhile finds
     In 38 public games of other players, rated from under 300 to over 1200, it was 3.7 points off on average (95% range 2.7 to 4.9) and 21.0 at the most.
     It can be further off in games with many mistakes: for the nine scores in the second test that Chess.com put under 40, it was 7.6 points off on average, and too low for six of them.
     It is little tested in bullet games and for players rated over 1200, and may be further off there.
-- Move labels use Chess.com's published expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
+- The bands of `moves.cls` are Chess.com's published expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
+  A review shows the labels of `move_labels` instead once its game has them (see "Labels close to Chess.com's").
 - Benchmark: the games that ended in the 30 days before the player's coaching began, of the kind their numbers are about, which is rapid unless set.
   Both are settings ([below](#what-coaching-goes-by)).
   For a player who has none, their last 20 games are compared with the ones before.
@@ -744,6 +816,7 @@ uv run pytest
 The tests keep the state in SQLite.
 With `CHESS_COACH_TEST_PG` set to a Postgres connection string, such as `host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres`, they also check that Postgres gives the same answers.
 Use a throwaway database, because the tests delete every schema in it whose name starts with `chess_coach`.
+All the tests together run in four processes, and each makes a database of its own beside it, such as `postgres_gw0`.
 
 ## The coach on OpenRouter
 

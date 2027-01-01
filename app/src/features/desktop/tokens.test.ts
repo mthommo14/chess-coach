@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { TABLES } from './appearance';
+import { BADGE } from './board/GradeMark';
 import { THREAD_COLORS } from './threads';
 
 const css = readFileSync(join(__dirname, 'styles/tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -54,14 +55,14 @@ const TEXT: readonly (readonly [string, readonly string[]])[] = [
   ['on-chosen', ['chosen']],
 ];
 /** Those that are neither red nor green. */
-const GRADES = ['brilliant', 'inaccuracy', 'mistake'];
+const GRADES = ['brilliant', 'inaccuracy', 'mistake', 'miss'];
 /** And besides that on paper and on the copy. */
 const WRITTEN: readonly (readonly [string, readonly string[]])[] = [
   ['ink-3', ['sunk', 'pen-2']],
   ['red', ['sheet', 'sunk']],
   ['ok', ['sheet', 'sunk']],
   // The move on the board stands on the colour of its grade.
-  ['sheet', ['red', 'mistake']],
+  ['sheet', ['red', 'mistake', 'miss']],
   ...GRADES.map((grade) => [grade, ['sheet', 'sunk']] as const),
 ];
 
@@ -95,6 +96,13 @@ describe.each(['light', 'dark'])('%s', (theme) => {
     // An arrow is told from its white edge, whatever is under it.
     expect(['better', 'threat', 'look'].filter((tone) => contrast(valueOf(wood, tone), '#ffffff') < 4.5)).toEqual([]);
   });
+});
+
+test('a white sign is read on the badge of every grade', () => {
+  const stage = readFileSync(join(__dirname, 'styles/stage.css'), 'utf8');
+  const deep = [...stage.matchAll(/--deep-([\w-]+):\s*(#[0-9a-f]{6});/g)].map(([, badge, colour]) => [badge!, colour!] as const);
+  expect(deep.map(([badge]) => badge)).toEqual(expect.arrayContaining(Object.values(BADGE).filter((badge) => badge !== 'not-it')));
+  expect(deep.filter(([, colour]) => contrast('#ffffff', colour) < 4.5)).toEqual([]);
 });
 
 // ---------- the eight woods, for every eye ----------

@@ -524,7 +524,7 @@ def query_summary(sql: str) -> str:
 
 # ---------- games, mistakes and jobs ----------
 
-SYMBOLS = {"Inaccuracy": "?!", "Mistake": "?", "Blunder": "??"}
+SYMBOLS = {"Great": "!", "Inaccuracy": "?!", "Mistake": "?", "Miss": " (miss)", "Blunder": "??"}
 
 
 def list_games(args: dict) -> dict:
@@ -545,7 +545,7 @@ def _numbered(m: dict) -> tuple[str, bool]:
 
 
 def _game_text(moves: list[dict]) -> str:
-    """The whole game on one line with ?!, ? and ?? where Chess.com would put them."""
+    """The whole game on one line, with the signs of `SYMBOLS` at the moves that the board marks."""
     out = []
     for m in moves:
         number, whites = _numbered(m)
@@ -1734,8 +1734,8 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "review_game",
-        "One game in full: verdict, the moves with ?!, ? and ??, the key moments with Stockfish's better move and "
-        "line, and clock use. Leave game out for the newest one.",
+        "One game in full: verdict, the moves with !, ?!, ?, (miss) and ??, the key moments with Stockfish's better "
+        "move and line, and clock use. Leave game out for the newest one.",
         {
             "type": "object",
             "properties": {

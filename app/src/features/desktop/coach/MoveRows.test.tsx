@@ -1,5 +1,6 @@
 import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 
+import { ON_BADGE } from '../board/GradeMark';
 import * as format from '../format';
 import { ICONS } from '../icons';
 import type { Grade } from '../reviewModel';
@@ -168,6 +169,15 @@ test('a grade is said and marked', () => {
   expect(bad.querySelector('em')!.textContent).toBe('??');
   // The name of its grade brings its colour, which is the same on the board and on the graph.
   expect(bad.classList.contains('blunder')).toBe(true);
+});
+
+test('a great move has its sign and keeps its colour, and a miss has a sign that is drawn', () => {
+  const moves = GAME.moves.slice(0, 4);
+  page = draw(<MoveRows line={{ start: START_FEN, moves, cursor: 3 }} branch={null} gradeAt={(index) => (['good', null, 'great', 'miss'] as const)[index] ?? null} tried={none} sentence={null} onGo={went} onTried={tried} />);
+  const [great, miss] = [...page.box.querySelectorAll('.ply em')].map((sign) => sign.closest('.ply')!);
+  expect([great!.getAttribute('aria-label'), great!.querySelector('em')!.textContent, great!.classList.contains('bad')]).toEqual(['2. knight f3, great', '!', false]);
+  expect([miss!.getAttribute('aria-label'), miss!.classList.contains('bad'), miss!.classList.contains('miss')]).toEqual(['2... knight c6, miss', true, true]);
+  expect('lines' in ON_BADGE.miss && ON_BADGE.miss.lines).toBe(miss!.querySelector('em svg path')!.getAttribute('d'));
 });
 
 test('a good move of a puzzle has a sign that is read without its colour, and is said', () => {

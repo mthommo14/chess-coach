@@ -18,7 +18,10 @@ from chess_coach import events, exchange, passed, tagger, words
 from chess_coach.classify import LOSING, WINNING
 from chess_coach.stockfish import MATE_CP, MATE_FROM, chance, told_from
 
-BAD = ("Inaccuracy", "Mistake", "Blunder")
+BAD = ("Inaccuracy", "Mistake", "Miss", "Blunder")
+WRONG = ("Mistake", "Miss", "Blunder")  # worth an answer
+TOP = ("Great", "Best")  # nothing was better
+CLOSE = 0.6  # a label that is less sure than this was a close call
 SHOWN_PLIES = 5  # how much of a line the review plays out, or more when the sentence is about something later
 SOON = 6  # plies: a quiet move only gets the credit for what is won about at once
 CLEAR = 7  # plies: a wrong answer runs into what is lost by then, or into more than a pawn later on
@@ -111,7 +114,8 @@ def comment(
     another position than the usual one.
 
     Whether a move is brilliant takes a search (`brilliant.judge`), so the row says so: its `brilliant` is what
-    `brilliant.describe` gives, and `missed_brilliant` the same for Stockfish's choice."""
+    `brilliant.describe` gives, and `missed_brilliant` the same for Stockfish's choice. `cls` is the label to speak of.
+    When it is one of `move_labels`, the row has its `reason`, `sure` and `other` as well."""
     row, nxt = rows[i], rows[i + 1] if i + 1 < len(rows) else None
     mine = row["mine"]
     move = _Move(rows, i, others, set_up)
@@ -122,10 +126,12 @@ def comment(
     slip = row["cls"] in BAD and (mine or row["cls"] != "Inaccuracy")
     shown = max(SHOWN_PLIES, move.played.ply - 1)
     shown_best = max(SHOWN_PLIES, move.missed.ply if move.kept else 0)
+    mark = "book" if book else mate or ("brilliant" if brilliant else None)
     return {
-        "mark": "book" if book else mate or ("brilliant" if brilliant else None),
+        "mark": mark,
         "brilliant": brilliant,
         "comment": text,
+        "close_call": None if mark else close_call(row),
         "best_line": _moves(row["fen_before"], move.best[:shown_best]) if row["uci"] != row["best_uci"] else [],
         "reply_line": _moves(move.after.fen(), move.reply[:shown]),
         # Where a review stops when the player presses Next: what decided the game, and what there is to learn from.
@@ -133,11 +139,19 @@ def comment(
             brilliant
             or slip
             or (mate and mine)
+            or (row["cls"] == "Great" and mine)
             or text.endswith(NOTHING_BETTER)
             or move.after.is_game_over()
             or nxt is None
         ),
     }
+
+
+def close_call(row: dict) -> str | None:
+    """For a label that only just won against another one, which the rules of `move_labels` say of their own."""
+    if not row.get("other") or row["sure"] >= CLOSE:
+        return None
+    return f"A close call between {row['cls']} and {row['other']}."
 
 
 class _Move:
@@ -237,6 +251,8 @@ def _text(m: _Move, book: str | None, brilliant: dict | None) -> tuple[str, str 
         return _bad(m), None
     if brilliant:
         return _brilliant(m, brilliant), None
+    if row["cls"] == "Great":
+        return _great(m), None
 
     had, has_mate = m.cp_before >= MATE_FROM, m.cp_after >= MATE_FROM
     if had and MATE_CP - m.cp_before == 1:
@@ -261,7 +277,7 @@ def _text(m: _Move, book: str | None, brilliant: dict | None) -> tuple[str, str 
     if row["cls"] == "Best" and (given := _given_up(m)):
         return f"Gives {given}{NOTHING_BETTER}", None
     does = what_it_does(board, m.move) if row["cls"] in ("Best", "Excellent") else None
-    if prev is not None and prev["loss"] >= 0.10 and row["cls"] == "Best":
+    if prev is not None and prev["cls"] in WRONG and row["cls"] == "Best":
         answer = f"The right answer to {sides.their} {prev['cls'].lower()}"
         return (f"{answer}: it {does}." if does else f"{answer}."), None
     if board.is_castling(m.move):
@@ -305,6 +321,26 @@ def _piece_on(board: chess.Board, square: chess.Square) -> str:
     return f"the {PIECES[board.piece_type_at(square)]} on {chess.square_name(square)}"
 
 
+def _great(m: _Move) -> str:
+    """Why it is a great move, and what it does. `move_labels` has found out the first: of its reason only the words
+    before the colon are for the player."""
+    why, colon, _ = m.row["reason"].partition(":")
+    if colon and m.row["uci"] == m.row["best_uci"]:
+        why = f"{why[0].upper()}{why[1:]}"
+    elif m.prev is not None and m.prev["cls"] in BAD:
+        why = f"The right answer to {m.sides.their} {m.prev['cls'].lower()}"
+    else:
+        why = "A great move"
+    if (n := MATE_CP - m.cp_after) <= NEAR_MATE:
+        return f"{why}. {m.sides.who} {m.sides.do('have')} mate in {n}."
+    if won := _won(m):
+        return f"{why}. {won}"
+    if given := _given_up(m):
+        return f"{why}. Gives {given}{NOTHING_BETTER}"
+    does = what_it_does(m.board, m.move)
+    return f"{why}: it {does}." if does else f"{why}."
+
+
 def _brilliant(m: _Move, found: dict) -> str:
     who = m.sides.who
     n = MATE_CP - m.cp_after
@@ -342,7 +378,7 @@ def _won(m: _Move) -> str | None:
         if net == 0:
             return "Completes an even trade." if m.run else "An even trade."
         return "Gets some of the material back." if m.soon.sure > 0 else None
-    forked = exchange.forks(m.board, m.move) if m.row["cls"] in ("Best", "Excellent") else []
+    forked = exchange.forks(m.board, m.move) if m.row["cls"] in (*TOP, "Excellent") else []
     wins = f", which wins {haul}" if net >= 1 else ""
     if forked:
         return f"Forks {_join([f'the {PIECES[p]}' for p in forked])}{wins}."
@@ -392,22 +428,27 @@ def _bad(m: _Move) -> str:
         return f"Misses mate in {MATE_CP - m.cp_before}{lost}. {change}"
     if m.cp_after <= -MATE_FROM:
         return f"Allows mate in {MATE_CP + m.cp_after}. {change}"
-    best = chess.Move.from_uci(row["best_uci"]) if row["best_uci"] else None
+    # A label can find fault with the very move that the stored search likes best. Then there is no better one to name.
+    best = chess.Move.from_uci(row["best_uci"]) if row["best_uci"] not in (None, row["uci"]) else None
     square = m.took_on()
     if best and square is not None and best.to_square == square != m.move.to_square and m.missed.last > m.played.last:
         name = chess.square_name(square)
         return f"{sides.other} took on {name}, and {sides.they} did not take back. {change}"
-    if then >= 1 and then > now and then > -now:
+    if best and then >= 1 and then > now and then > -now:
         idea = _idea(m.prev, m.best, m.cp_before)
         return f"Misses a way to win {m.haul(m.best, m.missed.ply, m.me, m.run < 0)}{_with(idea)}. {change}"
     if runs := _lets_a_pawn_run(m):
         return f"{runs}. {change}"
     if now <= -1 and now < then:
         return f"{_lets(m, sides.them, 'Lets')}. {change}"
+    if best and row["cls"] == "Miss" and m.prev is not None and m.prev["cls"] in BAD:
+        return f"Lets {sides.their} {m.prev['cls'].lower()} go unpunished. {change}"
     if turned := _how_bad(row, sides.own):
         return f"{turned} {change}"
     if best is None:
         return change
+    if row["cls"] == "Miss":
+        return f"Lets a chance go. {change}"
     # What kind of move to look for, without giving it away.
     if board.is_castling(best):
         return f"Castling was better. {change}"
@@ -786,15 +827,31 @@ def book_names(ucis: list[str]) -> list[str | None]:
     return out + [None] * (len(ucis) - len(out))
 
 
+def _opening(rows: list[dict]) -> tuple[list[str | None], bool]:
+    """What the book calls each move of a game, None for one that is not in it or has a bad label, and whether the game
+    began from another position than the usual one."""
+    whole = bool(rows) and rows[0]["ply"] == 1
+    set_up = whole and events.is_set_up(rows)
+    names = book_names([r["uci"] for r in rows]) if whole and not set_up else [None] * len(rows)
+    return [None if r["cls"] in BAD else name for r, name in zip(rows, names, strict=True)], set_up
+
+
+def close_calls(rows: list[dict]) -> list[str | None]:
+    """The `close_call` that `comments` gives each move, without writing them all: only the few that may have one are
+    looked at, for a mark in its place."""
+    names, set_up = _opening(rows)
+    return [
+        comment(rows, i, names[i], set_up=set_up)["close_call"] if close_call(row) else None
+        for i, row in enumerate(rows)
+    ]
+
+
 def comments(rows: list[dict], ending: str | None = None, *, others: bool = False) -> list[dict]:
     """For a whole game, in order. `ending` says how it ended when the last move does not show it.
 
     A game that did not start from the usual position has no book and no opening."""
-    whole = bool(rows) and rows[0]["ply"] == 1
-    set_up = whole and events.is_set_up(rows)
-    names = book_names([r["uci"] for r in rows]) if whole and not set_up else [None] * len(rows)
-    out = [comment(rows, i, names[i] if r["cls"] not in BAD else None, ending, others=others, set_up=set_up)
-           for i, r in enumerate(rows)]  # fmt: skip
+    names, set_up = _opening(rows)
+    out = [comment(rows, i, names[i], ending, others=others, set_up=set_up) for i in range(len(rows))]
     for i, o in enumerate(out):
         o["best_comment"] = best_comment(rows, i, others=others, set_up=set_up)
     # The answer to a mistake is where the mistake shows, so a review that stops at one stops at the other. Not when all
@@ -802,23 +859,23 @@ def comments(rows: list[dict], ending: str | None = None, *, others: bool = Fals
     for i in range(1, len(rows)):
         row, before = rows[i], rows[i - 1]
         takes_it = "x" in row["san"] and row["uci"][2:4] == before["uci"][2:4]
-        if row["cls"] == "Best" and before["cls"] in ("Mistake", "Blunder") and not takes_it:
+        if row["cls"] in TOP and before["cls"] in WRONG and not takes_it:
             out[i]["stop"] = True
     return out
 
 
 def good_moments(rows: list[dict], told: list[dict]) -> list[int]:
-    """The good moves a review talks about, by their ply, GOOD_ONES at the most: brilliant ones first, then those that
-    gave a piece and were right, then the player's answers that did not let a mistake go: how their own mistake was
-    answered is said with the mistake. `told` is what `comments` says. The last move of a game is none for being the
-    last."""
+    """The good moves a review talks about, by their ply, GOOD_ONES at the most: brilliant ones first, then great ones
+    of the player and those that gave a piece and were right, then the player's answers that did not let a mistake go:
+    how their own mistake was answered is said with the mistake. `told` is what `comments` says. The last move
+    of a game is none for being the last."""
     brilliant = [row["ply"] for row, t in zip(rows, told, strict=True) if t["mark"] == "brilliant"]
     stops = [
         (before["cls"] in BAD, row["ply"])
         for (before, _), (row, t) in pairwise(zip(rows, told, strict=True))
         if t["stop"]
         and t["mark"] is None
-        and row["cls"] == "Best"
+        and row["cls"] in TOP
         and row is not rows[-1]
         and (row["mine"] or t["comment"].endswith(NOTHING_BETTER))
     ]
