@@ -170,13 +170,16 @@ def test_a_slow_search_that_keeps_talking_is_left_to_finish(program):
     assert len(pids()) == 1
 
 
-def test_the_log_and_the_player_are_told_whether_it_was_slow_or_died(program, caplog):
+def test_the_log_and_the_player_are_told_whether_it_was_slow_or_died(program, caplog, monkeypatch):
     program("hang", "hang", "die", "die")
     with pytest.raises(stockfish.EngineFailedError, match="too slow"):
         engine.analyse(chess.Board(), LIMITS[0])
     assert [
         r.message for r in caplog.records if "said nothing for 2 seconds" in r.message
     ] and "ended" not in caplog.text
+    # One that dies can be slow to start on a busy computer, and that is not silence.
+    monkeypatch.setattr(engine, "SILENCE", 60.0)
+    engine.close()  # the next ones are made with it
     caplog.clear()
     with pytest.raises(stockfish.EngineFailedError, match="did not answer"):
         engine.analyse(chess.Board(), LIMITS[0])

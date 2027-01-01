@@ -196,7 +196,9 @@ def analysed(told: dict) -> list[tuple[str, list[str]]]:
     if not fen or not isinstance(lines, list):
         return []
     return [
-        (fen, re.sub(r"\d+\.+\s?", "", one["line"]).split()) for one in lines if isinstance(one, dict) and "line" in one
+        (fen, re.sub(r"\d+\.+\s?", "", one["line"]).split())
+        for one in lines
+        if isinstance(one, dict) and isinstance(one.get("line"), str)
     ]
 
 

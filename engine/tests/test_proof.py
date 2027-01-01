@@ -267,6 +267,15 @@ def test_the_end_of_a_line_of_stockfish_may_be_told():
     assert [words for words, _ in proof.wrong("You are a rook up.", seen)] == ["a rook up"]
 
 
+def test_a_misspelt_call_for_a_pgn_does_not_break_the_check():
+    """What the model asks a tool for is read as well, and it can put a list of moves where text belongs."""
+    seen = proof.Seen(side=chess.WHITE)
+    lines = [{"line": ["e4", "e5"]}, {"line": None}, {"line": "1. e4 d5 2. exd5"}]
+    seen.add(json.dumps({"fen": chess.STARTING_FEN, "lines": lines}))
+    assert proof.wrong("After 2.exd5 you are a pawn up.", seen) == []
+    assert [words for words, _ in proof.wrong("You are a rook up.", seen)] == ["a rook up"]
+
+
 def test_a_piece_may_be_told_where_a_move_that_was_told_brings_it():
     seen = proof.Seen(side=chess.WHITE)
     seen.add(f"On screen: {HANGS}. The best move that goes there is 3.Qf3.")
