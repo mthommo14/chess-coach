@@ -76,10 +76,21 @@ def _offered(fen: str, but: chess.Square | None) -> int:
 ENOUGH = 8  # pawns ahead: beyond that a score does not grow with what is won
 
 
+def _new_queen(board: chess.Board) -> int:
+    """The most the side to move can win with a pawn that steps onto the last rank, less what is taken there."""
+    most = 0
+    for move in board.generate_legal_moves(board.pawns, chess.BB_BACKRANKS):
+        if move.promotion == chess.QUEEN and not board.is_capture(move):
+            made = board.copy(stack=False)
+            made.push(move)
+            most = max(most, VALUES[chess.QUEEN] - VALUES[chess.PAWN] - gain(made, move.to_square))
+    return most
+
+
 def plain_capture(board: chess.Board, cp: int, least: int) -> chess.Move | None:
     """The capture that wins the side to move the most, where nobody has searched and `cp` is all there is: its score
-    for that side. None when it wins less than `least`, or when there is a catch: a much lower score says so, or the
-    answer mates or takes as much somewhere else."""
+    for that side. None when it wins less than `least`, or when there is a catch: a much lower score says so, or an
+    answer to it or to a later capture on its square mates, takes as much somewhere else or makes a new queen."""
     takes = [(gain(board.copy(stack=False), m.to_square), m) for m in board.generate_legal_captures()]
     most = max((won for won, _ in takes), default=0)
     if most < least or min(balance(board, board.turn) + most, ENOUGH) - cp / 100 >= 2:
@@ -87,8 +98,13 @@ def plain_capture(board: chess.Board, cp: int, least: int) -> chess.Move | None:
     on = {m.to_square for won, m in takes if won == most}
     move = _capture(board, max(on, key=lambda s: (VALUES[board.piece_type_at(s) or chess.PAWN], s)))
     after = board.copy(stack=False)
-    after.push(move)
-    return None if _mates(after) or most - offered(after, move.to_square) < least else move
+    for uci in in_turn(board, move.to_square):
+        after.push_uci(uci)
+        if after.turn == board.turn:
+            continue
+        if _mates(after) or most - max(offered(after, move.to_square), _new_queen(after)) < least:
+            return None
+    return move
 
 
 def led_up(

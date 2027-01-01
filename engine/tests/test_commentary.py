@@ -236,6 +236,12 @@ def test_a_knight_that_cannot_be_taken_without_being_mated_is_not_given_away():
     assert "knight" not in out["comment"] and out["reply_line"] == []
 
 
+def test_a_bishop_that_cannot_be_taken_without_letting_a_pawn_become_a_queen_is_not_given_away():
+    fen = "6k1/1P3pp1/7p/p7/8/8/1r2BPPP/6K1 w - - 0 1"  # after h3 Rxe2 comes b8=Q+
+    out = commentary.comment([row(fen, "h2h3", 0, -320, "Bf3 a4 h3", ply=61)], 0)
+    assert "Lets them" not in out["comment"] and "Rxe2" not in out["comment"] and out["reply_line"] == []
+
+
 def test_a_quiet_mistake_is_explained_by_the_reply_it_allows():
     slip = row(FORKS, "b7b6", 580, 340, "Qg5 d4", mine=True)
     nxt = after(slip, "Nc6 Qg5 d4 Rg8")

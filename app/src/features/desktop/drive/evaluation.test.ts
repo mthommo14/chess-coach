@@ -41,6 +41,19 @@ test('an analysed game shows the numbers kept with it, and asks the engine for n
   expect(asks(board, REVIEW, 1)).toEqual([]);
 });
 
+test('the answer to the last move of a game is not Stockfish\'s line: the score stays, and the engine looks for the line', () => {
+  const board = game(4);
+  expect(REVIEW.moves[3]!.reply_line).toHaveLength(1);
+  expect(evaluationOf(board, NOTHING, REVIEW, 1)).toMatchObject({ cp: 250, lines: [], status: 'ready' });
+  expect(asks(board, REVIEW, 1)).toMatchObject([{ fen: fenAfter(4), depth: FULL_DEPTH }]);
+  const other = found(fenAfter(4), 240, 'h5f3');
+  expect(evaluationOf(board, other, REVIEW, 1)).toMatchObject({ cp: 250, lines: [{ moves: [{ uci: 'h5f3', san: 'Qf3' }] }] });
+  // Nor is it where a try comes to that position.
+  const tried = tryMove(game(3), 'g8f6');
+  expect(evaluationOf(tried, NOTHING, REVIEW, 1)).toMatchObject({ cp: 250, lines: [] });
+  expect(asks(tried, REVIEW, 1)).toMatchObject([{ fen: fenAfter(4) }]);
+});
+
 test('a try from an analysed game keeps the numbers of the game for every position that the game had', () => {
   const tried = tryMove(game(2), 'g1f3');
   const back = step(tried, -1);

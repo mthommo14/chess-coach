@@ -253,6 +253,16 @@ def test_a_queen_left_to_be_taken_with_the_last_move_is_no_quiet_mistake(fen, uc
     assert classify.pattern(found, *classify.gains(found)) == kind
 
 
+def test_a_bishop_that_cannot_be_taken_without_letting_a_pawn_become_a_queen_was_not_left_hanging():
+    fen = "6k1/1P3pp1/7p/p7/8/8/1r2BPPP/6K1 w - - 0 1"  # after h3 Rxe2 comes b8=Q+
+    last = _row(ply=61, move_no=31, color="w", mine=True, fen_before=fen, uci="h2h3", san="h3", best_line="Bf3 a4 h3",
+                best_uci="e2f3", best_san="Bf3", loss=0.26, cls="Blunder", mover_win_before=50.0, mover_win_after=24.0,
+                eval_before_cp=0, eval_after_cp=-320)  # fmt: skip
+    found = ev.build_event(GAME, None, last, None)
+    assert not found["left_piece_hanging"] and classify.gains(found) == (0, 0)
+    assert classify.pattern(found, *classify.gains(found)) == "quiet_mistake"
+
+
 def test_compute_skips_non_events_and_needs_his_moves():
     import polars as pl
 
