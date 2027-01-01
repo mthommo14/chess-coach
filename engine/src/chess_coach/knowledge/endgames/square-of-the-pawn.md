@@ -8,7 +8,7 @@ related: endgames/reti-manoeuvre, endgames/outside-passed-pawn
 ---
 
 To see whether a king can catch a passed pawn, draw a square from the pawn to the promotion rank.
-If the king can step into that square on its move, it catches the pawn.
+If the king can step into that square on its move, it catches the pawn, as long as the pawn's own king is not there to help.
 A pawn on its starting square can go two squares, so count from one square further up.
 Pieces and pawns in the king's way can break the rule, so check the path.
 
@@ -16,7 +16,7 @@ Pieces and pawns in the king's way can break the rule, so check the path.
 
 - How do I know if my king catches a pawn?
   Draw a square from the pawn to the last row, as wide as it is long.
-  If your king can step into it on his move, he catches the pawn.
+  If your king can step into it on his move, he catches the pawn, unless the other king is there to help it.
   For a pawn that has not moved yet, start one square further up, because it can go two.
 
 ## Boards

@@ -9,7 +9,7 @@ related: games/opera-game, openings/principles, strategy/king-safety
 
 If the enemy king is still in the middle, open the centre.
 A pawn is a fair price for an open e-file or d-file with your rooks ready.
-Stop it from castling if you can, for example with a bishop that looks at f8 or f1.
+Make castling hard if you can, for example with a bishop that looks at f8 or f1.
 Do it soon, because the advantage is one of time and is gone once the king reaches safety.
 Bring all your pieces before the final blow.
 

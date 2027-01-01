@@ -11,7 +11,7 @@ related: openings/scotch, openings/italian, openings/danish-gambit
 Moves: 1.e4 e5 2.Nf3 Nc6 3.d4 exd4 4.Bc4
 White leaves the pawn on d4 where it is and brings the bishop to c4 with threats against f7.
 The safe answer is 4...Nf6, which often leads back to the Italian Game.
-If Black goes on taking pawns, the king loses the right to castle, as the second board shows.
+If Black plays 4...Bc5 and then takes on c3 as well, the king loses the right to castle, as the second board shows.
 It is sound, easy to learn, and gives active play without real risk, so it is one of the best gambits for club players.
 
 ## Asked

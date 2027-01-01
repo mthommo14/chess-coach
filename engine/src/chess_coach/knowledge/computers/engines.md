@@ -16,7 +16,7 @@ They are nearly always right about tactics, and can be too hopeful or too gloomy
 
 - Two engines or two sites give different numbers. Which is right?
   Neither is wrong: they looked for different lengths of time, or are different versions.
-  Take the one with more depth.
+  If it is the same engine, take the one with more depth.
   A difference of less than 5 percent means nothing for your games.
 - The engine changed its best move after a while. Which do I trust?
   The later one, because it has looked deeper.
@@ -40,14 +40,14 @@ They are nearly always right about tactics, and can be too hopeful or too gloomy
 - What Elo does Stockfish have?
   About 3650 on the list of one well-known group that tests engines, at the end of 2026.
   That scale comes from engines playing each other, so it does not compare exactly with ratings of people.
-  The best human beings have never passed 2900.
+  In slow games no human being has ever reached 2900.
 - How is Leela different from Stockfish?
   Leela learned chess by playing against herself, and leans on a large neural network that looks at fewer positions.
   Stockfish looks at far more positions with a small, fast network.
   Stockfish has won most of their big matches since 2020, but for your own games either is more than enough.
 - What is NNUE?
   A small neural network that judges a position and runs fast on an ordinary computer.
-  Stockfish has used one since version 12 in 2020, and it replaced the rules that people had written by hand.
+  Stockfish has used one since version 12 in 2020, and since 2023 it has done without the rules that people had written by hand.
   For you it means better judgement of quiet positions.
 - Why look at more than one engine line?
   One line shows only the best move, and two or three show how much the choice matters.

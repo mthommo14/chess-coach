@@ -8,7 +8,7 @@ related: strategy/king-safety, mates/morphy
 
 A pawn on f6 supports the queen as she lands on g7.
 The danger begins as soon as an enemy pawn or bishop settles on f6 in front of your castled king, with your pawn already on g6.
-The queen goes to h6 and mate on g7 cannot be stopped by ordinary moves.
+The queen goes to h6 and mates on g7, unless one of their pieces can guard that square.
 So trade or attack that pawn before the queen arrives.
 
 ## Boards

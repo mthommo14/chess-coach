@@ -7,10 +7,21 @@ themes: rookEndgame, advancedPawn
 related: endgames/rook-activity, endgames/square-of-the-pawn, strategy/passed-pawns
 ---
 
-A rook alone stops one pawn, but two connected pawns on their sixth row beat it.
+A rook alone stops one pawn, but two connected pawns on their sixth row beat it, unless it can take one at once or its own king is near.
 If the king helps its pawn, the rook needs its own king close by.
 So against one pawn use the rook to keep the enemy king away from it, or bring your own king round to the pawn's other side.
 Count it out: the pawn's moves against your king's steps.
+
+## Asked
+
+- Can a rook stop passed pawns?
+  A rook alone stops one pawn.
+  If the king helps its pawn, the rook needs its own king close by.
+  Two connected pawns on their sixth row beat it, unless it can take one at once or its own king is near.
+- When do two pawns beat a rook?
+  When they stand side by side on their sixth row and no king is near enough to help the rook.
+  Further back the rook usually stops them, best with its own king in front of them.
+  So do not wait: attack them while they are still on the fourth or fifth row.
 
 ## Boards
 

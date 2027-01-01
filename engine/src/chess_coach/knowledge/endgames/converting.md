@@ -21,7 +21,7 @@ Before every move, look at what the opponent threatens, even when you are a rook
   Slow down when it looks easy.
 - What do I do when I am ahead in material?
   Trade pieces, not pawns: each piece that leaves makes your extra one count for more.
-  Look at the ending before you go into it, because a few with one extra pawn are drawn.
+  Look at the ending before you go into it, because many with one extra pawn are drawn, above all with rooks or with bishops of opposite colours.
 - Should I trade pieces when I am ahead?
   Trade pieces, and keep pawns.
   With fewer pieces the extra one counts for more and there is less to attack you with.

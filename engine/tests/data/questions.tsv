@@ -283,7 +283,7 @@ move in between a trade	tactics/in-between-move
 sacrifice a bishop on h7	tactics/greek-gift
 who wins the exchange on a square, count attackers	tactics/counting
 promote to a knight instead of a queen	tactics/underpromotion
-queen and bishop mate on h7	mates/damiano,mates/lolli,tactics/mating-attack,tactics/greek-gift,mates/blackburne
+queen and bishop mate on h7	tactics/threat-on-h7,mates/damiano,mates/lolli,tactics/mating-attack,tactics/greek-gift,mates/blackburne
 bishop and knight mate	endgames/bishop-and-knight-mate
 king and pawn against king	endgames/opposition,endgames/key-squares,endgames/square-of-the-pawn
 rook and pawn on the a file cannot win	endgames/vancura,endgames/rook-pawn
@@ -450,3 +450,55 @@ why is the answer a move that isnt even a check	tactics/quiet-move
 what does crushing mean on a puzzle	training/puzzle-labels
 how many moves do I have to find in a long puzzle	training/puzzle-labels
 what does underpromotion mean	tactics/underpromotion
+my old book says N-KB3 what is that in todays notation	rules/old-notation
+i learned P-K4 not e4, is there a quick way to get used to the new notation	rules/old-notation
+how do you defend when he has queen and bishop pointed at h7	tactics/threat-on-h7
+when he pins my knight with Bg5 should i play h6 and g5 or is that suicide after castling	tactics/bishop-pins-my-knight
+i moved my f pawn and got destroyed, whats so bad about that pawn	strategy/f-pawn
+is it ok to move my f pawn early or does that always wreck my king	strategy/f-pawn
+opponent played b6 and put his bishop on b7 pointing at my king, how do i block that thing	strategy/against-a-fianchetto
+why push the h pawn up the board at the start, i thought you wasnt meant to do that	strategy/early-h-pawn
+why do people push the h pawn so early now, we were told not to	strategy/early-h-pawn
+should i give back material to stop an attack and how much is ok	strategy/giving-back
+why did i lose a pawn ending when we had the same number of pawns each	endgames/equal-pawns
+what are the little games with just pawns that teachers use for beginers	training/small-games
+ive watched hundreds of hours of chess and im still 600 why isnt it working	training/watching-chess
+how do i guess the move when im watching so i actually learn something	training/watching-chess
+how do they remember games from years ago move by move	training/chess-memory
+are my 1970s opening books still usable or is it all refuted	training/old-books
+was told never move the same piece twice in the opening, but the computer does it all the time, so is the rule wrong	training/rules-of-thumb
+"a knight on the rim is dim" when is it actually ok to put it there	training/rules-of-thumb,pieces/knight
+what should i say in the car after he lost all his games	tournaments/childrens-tournaments
+should he play in the under 8s and win or the under 10s and get beaten	tournaments/childrens-tournaments
+i saw the other boy make an illegal move and my son didnt notice, can i say something	tournaments/childrens-tournaments,tournaments/watching
+how did they pause a game overnight in the old days, couldnt they just get help	tournaments/adjournments
+do games still get adjourned with a sealed move or is that gone	tournaments/adjournments
+why do grandmasters shake hands and draw when theres still loads of pieces left	tournaments/early-draws
+why do they get up and walk around in the middle of the game isnt that wasting there time	tournaments/masters-at-the-board
+why do they resign when they are only 1 pawn down?? i would play on	tournaments/masters-at-the-board
+what is the commentator on about when he says white has "a pleasant edge"	terms/commentators
+what does it mean when a move is "only move"	terms/commentators
+what does "the position is dynamically balanced" mean, is that just a fancy equal	terms/commentators
+what does prep mean, like "hes still in his prep" on move 18	terms/preparation
+whats a second, like "his second helped him with the opening"	terms/preparation
+which rook goes to the open file, i always move the wrong one	strategy/open-files
+i got the open file with my rooks but theres nowhere to go in, now what	strategy/open-files
+he pushed all his pawns at my king and i panicked, what are you supposed to do	strategy/pawn-storm
+how do you play against the isolated d pawn, i block it and then nothing happens	strategy/isolated-queen-pawn
+why do they move the same piece back to where it was, looks like a wasted move	strategy/piece-activity
+im up the exchange and still lose, how should a rook beat a knight or bishop	pieces/the-exchange
+they attacked my piece and i attacked theirs back, who wins that	tactics/answering-an-attack
+he left a piece for free, is it a trap or should i always take it	tactics/hanging-pieces,tactics/poisoned-pawn
+rook against two connected passed pawns, when are they too far to stop	endgames/rook-against-pawns
+rook ending a pawn down, is it better to go active or guard my pawns with the rook	endgames/rook-activity
+how do i know when to stop calculating and just play a move, like when is a line finished	training/calculation
+when i calculate i see my moves fine but miss his reply, how do i fix that	training/calculation
+how do i go over a loss where there was no blunder and it just slowly got worse	training/reviewing-games
+how do i know if a chess teacher is any good if i dont play	training/coach
+kids of 10 keep beating me at the club, how do you play against juniors	training/difficult-opponents
+is it ok to let him win when we play or does he know	training/children
+my son plays every move in 2 seconds, how to slow him down without nagging	training/children
+he was mad on chess for a year and now wont touch it, do i push or leave it alone	training/children
+what is white meant to do in the london after everything is developed, i just shuffle	openings/london
+my old grading was 142 in the british system, what is that roughly as a rating now	tournaments/elo
+what was the toilet thing in the world championship, toiletgate or whatever	people/kramnik

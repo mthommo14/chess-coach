@@ -22,7 +22,7 @@ One row further back it can still hold, by a round trip of checks.
 ## Boards
 
 - `8/n7/PK6/8/8/8/8/7k b - - 0 1` | best Nc8+ | 1...Nc8+ 2.Kb7 Nd6+ 3.Kc7 Nb5+ 4.Kb6 Nd6 | The round trip: each check wins the time to come back, and the pawn cannot move on safely.
-- `n7/P7/8/1K6/8/8/8/7k w - - 0 1` | win | {Their knight sits in the corner in front of your pawn, and it has nowhere to go.} 1.Kc6! Kg2 2.Kb7! Kf3 3.Kxa8 | One step from the end, and on the edge: the knight is simply caught.
+- `n7/P7/8/1K6/8/8/8/7k w - - 0 1` | win | {Their knight sits in the corner in front of your pawn. One king move takes both its squares.} 1.Kc6! Kg2 2.Kb7! Kf3 3.Kxa8 | One step from the end, and on the edge: the knight is simply caught.
 
 ## Practise
 

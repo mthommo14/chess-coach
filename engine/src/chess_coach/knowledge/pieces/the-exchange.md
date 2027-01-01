@@ -20,3 +20,7 @@ The side with the rook wants open lines and fewer pieces; the side with the mino
 - When may I give up a rook for a knight or a bishop?
   When you get something lasting for the two points: their king loses his pawns, your knight gets a square nobody can chase it from, or you win a strong pawn as well.
   If you cannot name what you get, keep the rook.
+- I am the exchange up and cannot win. How does a rook beat a bishop or a knight?
+  Open a file, because without one the rook is no better than the small piece.
+  Trade the other rooks if you can, and then attack pawns that the bishop or knight cannot guard.
+  You can also give the rook back for the small piece and a pawn, when the ending after it is won.

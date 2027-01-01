@@ -35,7 +35,7 @@ You do not have to say "check", and in tournaments players usually do not.
   You also win when the opponent resigns or runs out of time.
   Taking pieces only makes the mate easier.
 - Can a pinned piece still give check?
-  A pinned piece still gives check and still attacks its squares, even though it may not legally move.
+  A pinned piece still gives check and still attacks its squares, even those it may not legally move to.
   So your king may not step onto a square it attacks.
 - Can I make a move that leaves my own king in check?
   That is not allowed.

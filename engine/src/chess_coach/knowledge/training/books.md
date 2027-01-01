@@ -18,7 +18,7 @@ Cover the next move, choose one yourself, and only then read on.
 ## Asked
 
 - What is a good chess book for a beginner?
-  "Bobby Fischer Teaches Chess" if you want small puzzles from the first page.
+  "Bobby Fischer Teaches Chess" if you want to learn from small puzzles.
   "Logical Chess: Move by Move" by Irving Chernev if you want whole games with every move explained.
   "Chess Fundamentals" by Capablanca is free on Project Gutenberg.
 - Which books are best for a player of about 1500?

@@ -1,7 +1,7 @@
 ---
 title: Reviewing your own games
 level: everyone
-keywords: analysis, post-mortem, learning from losses, look at my games, learn from my games, analyse my game, what do I do after a game, find my mistakes, find my weaknesses, what are my weaknesses, chess journal, notebook, take notes on my games, chess diary
+keywords: analysis, post-mortem, learning from losses, look at my games, learn from my games, analyse my game, what do I do after a game, find my mistakes, find my weaknesses, what are my weaknesses, chess journal, notebook, take notes on my games, chess diary, lost without a blunder, slowly got worse
 patterns: quiet_mistake
 related: training/using-an-engine, computers/evaluation
 ---
@@ -33,6 +33,10 @@ The reason is what you can train, and the move itself rarely comes back.
   Yes, if it is short.
   After each game write one line: the move that changed it, what you thought, and what you will check next time.
   Read the last ten lines before you play, because the same mistake comes back more often than you expect.
+- I lost without one big mistake. How do I go over such a game?
+  Find the last moment when you were happy with your position, and go forward from there.
+  Look at each trade and each pawn move, because a piece can go back later and a pawn cannot.
+  Write down the first one that made a piece of yours worse or left a weak pawn.
 
 ## Practise
 

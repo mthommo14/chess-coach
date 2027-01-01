@@ -9,7 +9,7 @@ related: mates/fools-mate, tactics/attacking-f7, pieces/queen
 
 Queen and bishop attack f7 together, and the queen takes it with mate on move four.
 It is easy to stop once you see it: the queen on h5 also attacks e5, so first protect that pawn with a knight on c6.
-When the bishop comes to c4, block the queen with ...g6, and then bring the other knight to f6 with tempo.
+When the bishop comes to c4, block the queen with ...g6, and then bring the other knight to f6.
 After that White's queen has wasted time and Black stands well.
 As an attack it only works on people who do not know it, so learn to stop it and then play something better.
 
@@ -39,5 +39,5 @@ Set up the second line and carry on as Black against Stockfish.
 
 ## Remember
 
-When you see a queen and a bishop aim at f7, protect e5 first and then block the queen.
+When the queen comes out alone, protect e5; when the bishop aims at f7 too, stop the mate at once.
 It fails against anybody who knows it, and then the early queen has only lost time.

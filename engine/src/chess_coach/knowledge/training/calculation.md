@@ -28,6 +28,14 @@ Train it with hard puzzles that you solve completely in your head.
   Strong players mostly look at the right few moves and not very far.
   Two or three moves deep with their best answers is enough for most games.
   So list your checks and captures first, and look at each once.
+- I see my own moves but never the reply. How do I change that?
+  Turn the board round in your head after each of your moves and ask what you would play for them.
+  Look at their checks and captures first, and at the piece your move left alone.
+  In puzzles say the reply aloud before you look at your next move.
+- When do I stop calculating and just play?
+  Stop a line when there is no check, capture or big threat left in it, and say who is better.
+  Stop the search when one move is clearly better than the others, or when two are equally good.
+  Then look once for a blunder and play.
 
 ## Practise
 

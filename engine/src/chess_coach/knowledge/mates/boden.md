@@ -10,7 +10,7 @@ related: strategy/opposite-castling, mates/double-bishop
 Two bishops mate along crossing diagonals, against a king that its own pieces shut in.
 It nearly always happens after castling on the queenside, with a rook on d8 and a knight or pawn on d7.
 Often the queen gives herself on c6 or c3 first, to open the last diagonal.
-If you castle long, watch the two diagonals that meet at c8.
+If you castle long, watch the two diagonals that cross next to your king.
 
 ## Boards
 

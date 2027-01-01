@@ -20,4 +20,5 @@ Give a FEN when you ask about one position, and a PGN when you ask about a game.
 - How do I get the PGN of my game?
   On Chess.com open the game, press Share and choose PGN.
   On Lichess open it on the analysis board and look under "Share & export".
-  Copy the text and paste it here with the plus beside the text box, or paste the address of the game.
+  Copy the text and paste it here with the plus beside the text box.
+  For one of your own games its address in a message is enough.

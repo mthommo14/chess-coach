@@ -23,7 +23,7 @@ White needs to act quickly, because the pawn is really gone.
   Act quickly afterwards, because the pawn is really gone.
 - What do I do against the Evans Gambit?
   Take the pawn, and after c3 put the bishop back on e7.
-  When White plays d4, the knight goes to a5 and hits the bishop on c4: White gets the pawn back and you have an equal game.
+  When White plays d4, the knight goes to a5 and hits the bishop on c4, and you have an equal game.
   If you want no trouble, step back to b6 at once.
 
 ## Boards

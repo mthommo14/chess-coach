@@ -7,14 +7,15 @@ themes: rookEndgame
 related: endgames/philidor, endgames/cut-off-king
 ---
 
-With your pawn on the seventh rank, your king in front of it and the enemy king cut off, you win by building a bridge.
+With your pawn on the seventh rank, your king in front of it and the enemy king cut off, you win by building a bridge if it is your move.
+A pawn on the edge is the exception: there it is often a draw.
 Put the rook on your fourth rank, step the king out, and block the checks with the rook.
 This position is the goal of most rook endgames with an extra pawn, so knowing it tells you what to aim for.
 
 ## Asked
 
 - What is the Lucena position? How do I win with a rook and a pawn on the seventh?
-  Your king stands in front of his pawn on the seventh row and their king is cut off: it is won.
+  Your king stands in front of his pawn on the seventh row and their king is cut off: on your move it is won, except with an edge pawn.
   Drive their king one column further off with a check, put your rook on the fourth row, walk your king out, and block the last check with the rook.
 - What is building a bridge?
   It is how you win with a rook and a pawn on the seventh when your king stands in front of the pawn.

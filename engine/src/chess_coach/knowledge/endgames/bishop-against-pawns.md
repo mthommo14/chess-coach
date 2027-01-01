@@ -11,7 +11,7 @@ Two pawns are harder, and what counts is how far they have come.
 Two pawns side by side that have crossed the middle, with their king beside them, usually beat a bishop whose king is far away.
 Further back the bishop can often hold them, if it attacks them at once.
 So stop pawns early, and bring your king in front of them.
-With no pawns of its own the side with the bishop cannot win: a bishop alone gives no mate.
+With no pawns of its own the side with the bishop can hardly ever win: mate needs their own pawns to block their king.
 
 ## Asked
 

@@ -26,7 +26,7 @@ One game studied for half an hour is worth more than ten clicked through.
   Their opponents made mistakes you can understand, so you see why the moves work.
   Leave modern top games for later.
 - Which game should I look at to learn how to attack?
-  Morphy's Opera Game first: every piece comes out with a threat, and the king stays in the middle.
+  Morphy's Opera Game first: White brings out a piece or makes a threat on nearly every move, and Black's king never leaves the middle.
   After that Lasker against Bauer, for two bishops given in front of a castled king.
   Guess each move before you look.
 - Which famous game shows how to defend or play an ending?
@@ -38,5 +38,5 @@ One game studied for half an hour is worth more than ten clicked through.
   Byrne against Fischer in 1956, called the Game of the Century.
   And Anderssen's Immortal Game of 1851.
 - Show me a short famous game.
-  Morphy's Opera Game of 1858: seventeen moves, every piece comes out with a threat, and it ends with a queen given for mate.
+  Morphy's Opera Game of 1858: seventeen moves, nearly every one of White's brings out a piece or makes a threat, and it ends with a queen given for mate.
   It is the best first game to play through.

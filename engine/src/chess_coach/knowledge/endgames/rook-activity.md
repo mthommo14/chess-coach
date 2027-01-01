@@ -21,6 +21,10 @@ When you are a pawn down, look for a way to swap a passive defence for activity.
   They are not, though many with one extra pawn are hard to win.
   What counts most is whose rook is active.
   Put yours behind a passed pawn and bring your king, before you count pawns.
+- I am a pawn down in a rook ending. Do I guard my pawns or attack theirs?
+  Attack, in most cases.
+  A rook that gives checks, gets behind their pawns or takes one is worth more than a pawn it would have guarded.
+  Count first: what do you lose, what do you take, and who gets a passed pawn?
 
 ## Practise
 

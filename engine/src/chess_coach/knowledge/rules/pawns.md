@@ -30,7 +30,7 @@ A pawn that reaches the far side becomes another piece.
 - Can a pawn give check or checkmate?
   A pawn can do both.
   It attacks the two squares diagonally in front of it, so a king on one of them is in check.
-  It is mate when he cannot take the pawn and has no safe square.
+  It is mate when nothing can take the pawn and he has no safe square.
 
 ## Boards
 

@@ -6,7 +6,7 @@ related: computers/evaluation, computers/brilliant-moves, tournaments/fair-play
 ---
 
 Accuracy says how close your moves came to the engine's choice, on a scale up to 100.
-It is worked out from how much winning chance each move gave away, and 100 means that every move was the engine's first choice.
+It is worked out from how much winning chance each move gave away, and 100 means that every move, or nearly every one, was the engine's first choice.
 It depends on the game as much as on you: a quick win against weak play may give 90, and a wild fight between strong players 60.
 So do not compare two games by it.
 Two sites can also give different numbers for the same game, because their formulas differ.

@@ -16,4 +16,4 @@ What to learn: patterns come back, so old games are worth knowing.
 
 ## Boards
 
-- `2rq1rk1/pb1n1ppN/4p3/1pb5/3P1Pn1/P1N5/1PQ1B1PP/R1B2RK1 b - - 2 16` | best Nde5 | The second knight offers itself, to clear the way for the bishops.
+- `2rq1rk1/pb1n1ppN/4p3/1pb5/3P1Pn1/P1N5/1PQ1B1PP/R1B2RK1 b - - 2 16` | best Nde5 | The second knight offers itself, to clear the way for the queen to d4.

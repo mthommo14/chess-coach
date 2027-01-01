@@ -1,7 +1,7 @@
 ---
 title: Piece activity
 level: improver
-keywords: worst piece, outpost, bad bishop, my pieces do nothing, bad pieces, improve my worst piece
+keywords: worst piece, outpost, bad bishop, my pieces do nothing, bad pieces, improve my worst piece, move a piece back to where it was, retreat, go backwards
 patterns: quiet_mistake
 themes: quietMove
 related: strategy/making-a-plan, strategy/outposts, strategy/good-and-bad-bishops
@@ -21,6 +21,10 @@ Improving one piece at a time is a complete plan in many positions.
 - Which of my pieces should I improve?
   Find the one that does the least, and move it to a square where it attacks something or guards something that matters.
   A rook behind its own pawns and a bishop behind a wall of them are the usual ones.
+- Why do strong players move a piece back to where it came from?
+  Because the next square is a better one, and the way there goes backwards.
+  A knight often goes back to come out again on the other side.
+  Sometimes it is only a waiting move: nothing needs to be done, and the other side has to show a plan.
 
 ## Practise
 

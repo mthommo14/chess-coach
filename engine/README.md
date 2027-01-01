@@ -660,7 +660,7 @@ The moves of a famous game come from the public page that its note names.
 
 The search needs no model and no service.
 It is SQLite's full-text search, with everyday words and misspellings put right (`src/chess_coach/notesearch.py`).
-`tests/data/questions.tsv` holds over four hundred questions as people ask them, and a test says how many must find the right note.
+`tests/data/questions.tsv` holds about five hundred questions as people ask them, and a test says how many must find the right note.
 Do not copy a book or a paid course into them.
 
 ## The shelf
@@ -744,6 +744,7 @@ uv run pytest
 The tests keep the state in SQLite.
 With `CHESS_COACH_TEST_PG` set to a Postgres connection string, such as `host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres`, they also check that Postgres gives the same answers.
 Use a throwaway database, because the tests delete every schema in it whose name starts with `chess_coach`.
+All the tests together run in four processes, and each makes a database of its own beside it, such as `postgres_gw0`.
 
 ## The coach on OpenRouter
 

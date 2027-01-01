@@ -2,7 +2,7 @@
 title: The London System
 level: beginner
 opening: Queen's Pawn Game: Accelerated London System
-keywords: london, london system, d4 Bf4 system, london sistem, pyramid of pawns
+keywords: london, london system, d4 Bf4 system, london sistem, pyramid of pawns, plan in the london after development
 patterns: opening_slip
 themes: opening
 related: openings/against-the-london, openings/jobava-london, openings/colle
@@ -21,6 +21,11 @@ Against an early ...c5 and ...Qb6, look at the pawn on b2 before the next natura
   It is sound and played up to the very top.
   White brings the bishop to f4 before e3 shuts it in, then builds the same shape with pawns on c3, d4 and e3.
   Watch b2 when Black plays ...c5 and ...Qb6.
+- What is White's plan in the London once all the pieces are out?
+  Put a knight on e5 and bring the queen and the other knight towards their king.
+  Once your bishop has left f4, the f-pawn can hold that knight.
+  If they do not let you go there, prepare the push from e3 to e4.
+  Choose one of the two and put your pieces behind it.
 
 ## Boards
 

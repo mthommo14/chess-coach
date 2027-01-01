@@ -21,7 +21,7 @@ If you are the one who is ahead, bring your king to shelter before you go huntin
   Walk your king towards your own pieces or pawns, and look for a square where a check can be blocked.
   Blocking with a check of your own is best.
   You can also give something back to trade queens.
-  If none of that works, the position comes back three times and it is a draw.
+  If none of that works, the position comes back three times, and then the player to move can claim a draw.
 
 ## Boards
 

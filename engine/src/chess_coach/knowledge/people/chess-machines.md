@@ -19,8 +19,9 @@ In 2017 AlphaZero learnt chess by playing only against itself.
   A chess master sat hidden inside and played.
   It beat Napoleon and Benjamin Franklin.
 - When did a computer first beat a world champion?
-  Deep Blue won a single slow game against Garry Kasparov in February 1996, though he won that match.
-  In May 1997 it won the return match by 3.5 to 2.5.
+  In a rapid game it was in 1994, when the program ChessGenius beat Garry Kasparov in London.
+  In a slow game it was in February 1996, when Deep Blue beat him once, though he won that match.
+  In May 1997 Deep Blue won the return match by 3.5 to 2.5.
 - What is AlphaZero?
   A program by DeepMind that learnt chess in 2017 by playing against itself, knowing only the rules.
   Of a hundred games against Stockfish 8 it won 28 and lost none.

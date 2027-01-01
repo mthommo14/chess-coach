@@ -6,7 +6,7 @@ related: pieces/piece-values, rules/check-and-mate
 ---
 
 Turn the board so that each player has a light square in the right-hand corner.
-On the row nearest you go rook, knight, bishop, queen, king, bishop, knight, rook, with the pawns on the row in front.
+On the row nearest you the rooks go in the corners, the knights beside them, then the bishops, and the queen and king in the middle, with the pawns on the row in front.
 The queen starts on her own colour: the white queen on a light square, the black queen on a dark one.
 So the two queens face each other, and so do the two kings.
 White always moves first, and then the players take turns.
