@@ -59,7 +59,7 @@ const NAME = /^(?:Stockfish|White|Black|I)\b/;
 const lower = (text: string) => (NAME.test(text) ? text : lowerFirst(text));
 /** The server's sentences about a move begin with what it does ("Lets them win a knight"), with what it is, or with something else. */
 const DOES = /^(?!This |Its |Always )[A-Z][a-z]*s\b/;
-const IS = /^(?:An? |The (?:only|right|best) |Checkmate|Stalemate)/;
+const IS = /^(?:An? |The (?:only|right|best) |Clearly the best |Checkmate|Stalemate)/;
 /** What was there instead of the move. */
 const THERE = /^There was ([^.]+\.)(?: (.+))?$/;
 
@@ -90,6 +90,7 @@ function aboutGame(board: Board, subject: GameSubject, { review, job }: Known): 
     id: `move ${ply}`,
     spot: { kind: 'ply', ply, fen: board.line.moves[ply - 1]!.fen, flip: board.side === 'black' },
     parts: [momentWords(review!.moves[ply - 1]!, told)],
+    note: review!.moves[ply - 1]!.close_call,
   }));
   if (!review?.analysed) {
     const words = !job ? review && [endedOf(review, review.line.length), NOT_YET].filter(Boolean).join(' ') : job.status === 'failed' ? (job.error ?? 'Stockfish could not look at this game.') : `${jobWords(job)}. You can go through it already.`;

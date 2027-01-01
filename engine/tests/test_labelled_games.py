@@ -1,5 +1,6 @@
 """`chess-coach move-labels`: the newest game first, nothing twice, room for whoever waits, no other table touched."""
 
+import json
 import os
 import sys
 import threading
@@ -24,6 +25,7 @@ from chess_coach import (
     move_labels,
     one_game,
     openings,
+    review,
     state,
     stockfish,
 )
@@ -32,8 +34,8 @@ from chess_coach.lazy import pl, schemas
 from tests import games, searched
 
 NAMES = ("castling", "en passant", "three moves")  # the newest first
-DAYS = {"castling": 20, "en passant": 10, "three moves": 1, "a bishop given away": 25}  # of December
-PAGES = ("games", "games/castling", "profile", "progress", "training-options", "brilliant", "path")
+DAYS = {"played": 28, "castling": 20, "en passant": 10, "three moves": 1, "a bishop given away": 25}  # of December
+PAGES = ("games", "profile", "progress", "training-options", "brilliant", "path")
 
 
 @pytest.fixture(scope="module")
@@ -112,7 +114,7 @@ def tables() -> dict[str, list]:
 
 def labels(name: str) -> list[tuple[str, str, float]]:
     return [
-        (label, reason, sure) for game, _, label, reason, sure, _ in sorted(tables()["move_labels"]) if game == name
+        (label, reason, sure) for game, _, label, reason, sure, *_ in sorted(tables()["move_labels"]) if game == name
     ]
 
 
@@ -211,6 +213,65 @@ def test_new_rules_and_another_best_move_make_new_labels(asked, monkeypatch):
     labelled_games.run(workers=1)
     assert labels("three moves")[0][0] == "Excellent" and labelled_games.unlabelled() == []
     assert asked == []  # all of it from the searches that were kept
+
+
+# ---------- what a review shows ----------
+
+
+def test_a_review_shows_the_bands_until_its_game_has_labels(asked, known):
+    add("played", known)
+    before = review.review("played")
+    assert before["labelled_by"] == "bands" and before["misses"] == 0
+    assert {move["label"] for move in before["moves"]}.isdisjoint({"Great", "Miss"})
+    assert all(move["close_call"] is None for move in before["moves"])
+    labelled_games.run(games=1, workers=1)
+    after = review.review("played")
+    assert after["labelled_by"] == "rules"
+    assert [move["label"] for move in after["moves"]] == [label for label, _, _ in labels("played")]
+    by = {move["ply"]: move for move in after["moves"]}
+    assert by[13]["label"] == "Great" and by[13]["comment"].startswith("The only good move")
+    assert by[50]["label"] == "Miss" and by[50]["close_call"] == "A close call between Miss and Mistake."
+    assert by[70]["label"] == "Miss" and by[70]["close_call"] is None
+    # What the review counts is what its board shows. Lists and averages stay with the bands.
+    for count, label in (("mistakes", "Mistake"), ("misses", "Miss"), ("blunders", "Blunder")):
+        assert after[count] == sum(move["label"] == label and move["by"] == "you" for move in after["moves"])
+    [listed] = [game for game in review.list_games()[0] if game["id"] == "played"]
+    assert (listed["mistakes"], listed["blunders"]) == (before["mistakes"], before["blunders"])
+    # And everything else of it is the same: the scores, the lines and what is said of the whole game.
+    same = ("report", "accuracy", "verdict", "story", "patterns")
+    assert {key: after[key] for key in same} == {key: before[key] for key in same}
+    assert [move["eval_cp"] for move in after["moves"]] == [move["eval_cp"] for move in before["moves"]]
+
+
+def test_no_reason_with_the_numbers_of_the_rules_gets_out(asked, known):
+    add("played", known)
+    labelled_games.run(games=1, workers=1)
+    told = json.dumps(review.review("played"))
+    assert "points of win chance" not in told and '"reason"' not in told and '"sure"' not in told
+
+
+def test_labels_that_no_longer_go_with_the_best_move_are_not_shown(asked):
+    labelled_games.run(workers=1)
+    assert review.review("three moves")["labelled_by"] == "rules"
+    moves = pl.read_parquet(moves_parquet())
+    first = (pl.col("game_id") == "three moves") & (pl.col("ply") == 1)
+    another = {"best_uci": "d2d4", "best_san": "d4", "best_line": "d4"}
+    moves.with_columns(
+        pl.when(first).then(pl.lit(value)).otherwise(column).alias(column) for column, value in another.items()
+    ).write_parquet(moves_parquet())
+    db.build()
+    assert review.review("three moves")["labelled_by"] == "bands"
+    assert review.review("castling")["labelled_by"] == "rules"
+    labelled_games.run(workers=1)
+    assert review.review("three moves")["labelled_by"] == "rules"
+
+
+def test_a_published_database_from_before_the_table_still_shows_its_games(asked):
+    labelled_games.run(workers=1)
+    with duckdb.connect(str(coach_db())) as con:
+        con.execute("DROP TABLE move_labels")
+    found = review.review("castling")
+    assert found["labelled_by"] == "bands" and [move["label"] for move in found["moves"]]
 
 
 # ---------- whoever waits comes first ----------
@@ -345,7 +406,7 @@ def test_with_no_analysed_game_there_is_nothing_to_do(data_dir, capsys):
 
 
 def test_the_table_has_the_columns_that_were_promised():
-    assert list(schemas.MOVE_LABELS) == ["game_id", "ply", "label", "reason", "sure", "rules"]
+    assert list(schemas.MOVE_LABELS) == ["game_id", "ply", "label", "reason", "sure", "other", "rules"]
     assert depths.file().name == "depths.sqlite"
 
 

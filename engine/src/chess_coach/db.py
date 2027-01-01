@@ -84,7 +84,7 @@ def _tables() -> list[Table]:
             "move_labels",
             "move_labels.parquet",
             lambda: schemas.MOVE_LABELS,
-            "A label close to Chess.com's for each move, with Miss and Great. The app does not use it yet.",
+            "The label that the review shows for each move, close to Chess.com's, with Miss and Great.",
         ),
         Table(
             "opening_moves",

@@ -9,7 +9,7 @@ Nobody waits for this, so it makes room. It holds the pipeline's lock only for t
 the database, and while a player's job is under way it searches nothing. It knows of the jobs on this computer, and not
 of those that `worker` does for the site.
 
-The app shows none of it yet, and no other table changes.
+A review shows a game's labels in place of the bands as soon as every move has one (`in_game`). No other table changes.
 """
 
 from __future__ import annotations
@@ -24,11 +24,12 @@ from dataclasses import astuple
 import chess
 import duckdb
 
-from chess_coach import config, db, depths, fullspeed, jobs, lock, move_labels, players, stockfish
+from chess_coach import config, db, depths, fullspeed, jobs, lock, players, stockfish
+from chess_coach import move_labels as rules  # DuckDB would take the plain name for the table of that name
 from chess_coach.config import coach_db, games_parquet, moves_parquet, parquet_dir
 from chess_coach.files import replace
 from chess_coach.lazy import pl, schemas
-from chess_coach.move_labels import DEPTH, FINE, RULES, Labelled, Position, RefusedError
+from chess_coach.move_labels import DEPTH, FINE, MARKS, RULES, Labelled, Position, RefusedError
 
 log = logging.getLogger("chess_coach.labelled_games")
 
@@ -97,11 +98,14 @@ def unlabelled() -> list[dict]:
     )
 
 
-def _keep(game_id: str, found: list[Labelled]) -> None:
+Found = list[tuple[Labelled, str | None]]  # each move's label, and the one that came next
+
+
+def _keep(game_id: str, found: Found) -> None:
     """The labels of one game into the file, in place of those it had. Those of games that are gone go."""
     here = pl.read_parquet(moves_parquet(), columns=["game_id"]).unique()
     others = kept().filter(pl.col("game_id") != game_id).join(here, on="game_id", how="semi")
-    rows = [(game_id, *astuple(one), RULES) for one in found]
+    rows = [(game_id, *astuple(one), other, RULES) for one, other in found]
     new = pl.DataFrame(rows, schema=schemas.MOVE_LABELS, orient="row").with_columns(pl.col("sure").round(3))
     part = file().with_suffix(".tmp")
     pl.concat([others, new]).sort("game_id", "ply").write_parquet(part)
@@ -124,11 +128,32 @@ def _into_the_database() -> None:
 def _in_the_database() -> bool:
     try:
         with duckdb.connect(str(coach_db()), read_only=True) as con:
-            con.execute("SET python_enable_replacements = false")  # or it takes the module of that name for the table
             there = con.execute(f"SELECT {', '.join(schemas.MOVE_LABELS)} FROM move_labels").fetchall()
     except duckdb.CatalogException:  # a database from before there was such a table
         return False
     return sorted(there) == sorted(kept().rows())
+
+
+def in_game(game_id: str, moves: list[dict]) -> dict[int, dict]:
+    """What a review needs in place of the bands, by ply: `cls`, and `reason`, `sure` and `other` of `move_labels`.
+    Nothing unless every one of these `moves` has a label that still goes with the best move the app shows."""
+    try:
+        with db.connect() as con:
+            found = db.fetch_dicts(con.execute(
+                "SELECT ply, label AS cls, reason, sure, other FROM move_labels WHERE game_id = ?", [game_id]
+            ))  # fmt: skip
+    except (db.DatabaseMissingError, duckdb.CatalogException):  # or it is from before there was such a table
+        return {}
+    labels = {row.pop("ply"): row for row in found}
+    if labels.keys() != {move["ply"] for move in moves}:
+        return {}
+    return labels if all(_goes_with(labels[move["ply"]]["cls"], move) for move in moves) else {}
+
+
+def _goes_with(label: str, move: dict) -> bool:
+    """What `unlabelled` asks of every game at once."""
+    free = move["best_uci"] is None or move["san"].endswith("#") or label not in FINE
+    return free or (label == "Best") == (move["uci"] == move["best_uci"])
 
 
 # ---------- the work ----------
@@ -189,17 +214,34 @@ def _so_far(game: dict, labelled: bool, done: int, todo: list[dict], each: float
     return f"[{done}/{done + len(todo)}] game {game['game_id']}{day}: {what}{time_left}"
 
 
-def _judge(game_id: str, ask: Ask, room: _Room) -> list[Labelled]:
+def _judge(game_id: str, ask: Ask, room: _Room) -> Found:
     """The labels of a game, or none when the rules refuse it. What they lack is searched once more before that."""
     game = _positions(game_id)
     _search(game, range(len(game)), ask, room)
     if lacking := [i for i in range(len(game)) if _lacks(game, i)]:
         _search(game, lacking, ask, room, again=True)
     try:
-        return move_labels.judge(game)
+        found = rules.judge(game)
     except RefusedError as err:
         log.warning("Game %s gets no labels: %s", game_id, err)
         return []
+    return list(zip(found, _others(game, found), strict=True))
+
+
+def _others(game: list[Position], found: list[Labelled]) -> list[str | None]:
+    """For each move the label that was the likeliest after its own, or None where the rules had no choice: a checkmate
+    and the only legal move."""
+    out, last = [], None
+    for facts, one in zip(rules.facts(rules.read(game)), found, strict=True):
+        view = rules.view(facts, last)
+        likely, _ = rules.chances(facts, view)
+        own = "Fine" if one.label in FINE else one.label
+        other = max((mark for mark in MARKS if mark != own), key=likely.get)
+        if other == "Fine":  # as `judge` names it
+            other = "Best" if facts.best else "Excellent" if view.loss <= rules.numbers()["good"] else "Good"
+        out.append(None if facts.mates or facts.legal == 1 else other)
+        last = view
+    return out
 
 
 def _positions(game_id: str) -> list[Position]:
@@ -212,8 +254,8 @@ def _positions(game_id: str) -> list[Position]:
 
 def _lacks(game: list[Position], i: int) -> bool:
     here, last = game[i], i + 1 == len(game)
-    return not move_labels.is_over(chess.Board(here.fen)) and any(
-        move_labels.lacks(search, last) for search in (here.one, here.two)
+    return not rules.is_over(chess.Board(here.fen)) and any(
+        rules.lacks(search, last) for search in (here.one, here.two)
     )
 
 
@@ -231,7 +273,7 @@ def _search(game: list[Position], which, ask: Ask, room: _Room, again: bool = Fa
         return search
 
     boards = {i: chess.Board(game[i].fen) for i in which}
-    asked = {i: ask(both(board)) for i, board in boards.items() if not move_labels.is_over(board)}
+    asked = {i: ask(both(board)) for i, board in boards.items() if not rules.is_over(board)}
     try:
         for i, search in asked.items():
             while not search.done():  # Windows hears Ctrl+C only between two waits

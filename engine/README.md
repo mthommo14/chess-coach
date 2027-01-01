@@ -78,10 +78,11 @@ On top of that, only a single `SELECT` statement is accepted, results are capped
 - `move_labels`: one row per move that `chess-coach move-labels` has labelled (see "Labels close to Chess.com's").
   - `game_id`, `ply`: the move, as in `moves`.
   - `label`: Great, Best, Excellent, Good, Inaccuracy, Mistake, Miss or Blunder.
-    `cls` in `moves` is the label that the app shows.
+    The review shows it in place of `cls` in `moves`.
   - `reason`: why, as half a sentence.
     Its win chances are those of the rules and not those of the app, so it is not to be shown to a player.
-  - `sure`: the chance from 0 to 1 that Chess.com gives the same label, with Best, Excellent and Good counted as one.
+  - `sure`: how likely the label is beside every other one, from 0 to 1, with Best, Excellent and Good counted as one.
+  - `other`: the label that came next, and empty for a checkmate and for the only legal move.
   - `rules`: the version of the rules (`move_labels.RULES`).
 - `meta`: `built_at`.
 
@@ -122,7 +123,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `classify` | Names the kind of each mistake and the story of each game by fixed rules (see "Naming mistakes and games"). |
 | `cluster` | Groups the error events into clusters (model and number of clusters chosen by measurement), writes `cluster_id` onto every event, the `clusters`, `cluster_features` and `cluster_selection` tables, and rebuilds `coach.duckdb`. Prints the selection table and the clusters. |
 | `puzzles [--workers N]` | Turns error events into engine-verified puzzles (`puzzles` table). Engine results are cached in `parquet/puzzle_checks.parquet`, so re-runs only verify new candidates. Also finds the brilliant moves in the analysed games (`brilliants` table, see "Brilliant moves"). Prints counts by flavour, cluster and theme, rejections by reason, and the validator result. |
-| `move-labels [--games N] [--workers N]` | Gives the moves of the analysed games labels close to Chess.com's, in the table `move_labels` (see "Labels close to Chess.com's"). The newest game comes first, each is kept when it is done, and Ctrl+C stops it. The next run goes on from there. Nothing in the app shows these labels yet. |
+| `move-labels [--games N] [--workers N]` | Gives the moves of the analysed games labels close to Chess.com's, in the table `move_labels` (see "Labels close to Chess.com's"). The newest game comes first, each is kept when it is done, and Ctrl+C stops it. The next run goes on from there. |
 | `library [--force]` | Downloads the Lichess puzzle library into `<data>/lichess/` (skipped when the file is present) and imports it into `lichess/library.duckdb` (skipped when that file's rows are already imported). Then lists the brilliant moves in it in `lichess/brilliant.duckdb`, which takes about ten minutes with three processes (skipped when that is done for this import and this version of the rule). |
 | `label` | Asks Claude once per cluster for a `title` (six words or fewer), a two-sentence `summary` in the second person and one sentence of `advice`, from the cluster's statistics and five example events; keeps the deterministic fallback title when Claude is unavailable or the answer breaks those rules. |
 | `refresh [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--workers N]` | Runs `collect`, `analyse`, `openings`, `events`, `classify`, `cluster`, `puzzles` and `label` in order. With no game to analyse it still finishes, and says which games there were. |
@@ -174,7 +175,9 @@ The rules for those labels look at how the answer changes from depth 1 to 18, so
 
 `src/chess_coach/move_labels.py` gives every move of a game a label close to the one that Chess.com gives it, with the reason in words and how sure it is.
 It knows the six labels that the app has, and Miss and Great.
-Nothing shows these labels to a player yet: the app still goes by the bands of `analyse.classify`.
+A review shows these labels, with their sentences from `commentary.py`, and the coach says them too.
+A game that has none yet shows the bands of `analyse.classify`, and `labelled_by` in the review says which it is.
+A game shows one or the other and never some of each (`labelled_games.in_game`).
 
 - Fixed rules decide, and no model.
   The top of the file says what they are.
@@ -185,6 +188,10 @@ Nothing shows these labels to a player yet: the app still goes by the bands of `
 - Best is always the move that the app shows as the best, so Best never stands beside a better move.
 - The rules have a win chance of their own, which is steeper than the one in the app and often more than 5 points away from it.
   So nothing outside that file may show its numbers, and the reasons, which have them too, are for the table and the log.
+- A label that the rules are less than 60% sure of is a close call, and the review says between which two it was (`commentary.CLOSE`).
+- The bands stay in `moves.cls`, and everything that is counted over several games goes by them or by the lost win chance: puzzles, patterns, mistakes per game, Progress and the benchmark.
+  So a review can show a Mistake that Progress does not count.
+  A move that the player tries, a line that the coach shows and a game between AIs have the bands too, because they have no second search and no game around them.
 - A game is judged only when both searches of each of its positions are there with every depth, and is refused otherwise.
 - Raise `move_labels.RULES` when a rule or a number changes.
 
@@ -767,7 +774,8 @@ A new push puts everything in place of the old, and who searches meanwhile finds
     In 38 public games of other players, rated from under 300 to over 1200, it was 3.7 points off on average (95% range 2.7 to 4.9) and 21.0 at the most.
     It can be further off in games with many mistakes: for the nine scores in the second test that Chess.com put under 40, it was 7.6 points off on average, and too low for six of them.
     It is little tested in bullet games and for players rated over 1200, and may be further off there.
-- Move labels use Chess.com's published expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
+- The bands of `moves.cls` are Chess.com's published expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
+  A review shows the labels of `move_labels` instead once its game has them (see "Labels close to Chess.com's").
 - Benchmark: the games that ended in the 30 days before the player's coaching began, of the kind their numbers are about, which is rapid unless set.
   Both are settings ([below](#what-coaching-goes-by)).
   For a player who has none, their last 20 games are compared with the ones before.

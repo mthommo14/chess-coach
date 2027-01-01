@@ -224,6 +224,7 @@ MOVE_LABELS = {
     "ply": pl.Int32,
     "label": pl.String,  # one of move_labels.LABELS
     "reason": pl.String,  # why, with numbers that are not the app's: for the log and not for the player
-    "sure": pl.Float64,  # 0-1, the chance that Chess.com says the same; Best, Excellent and Good count as one
+    "sure": pl.Float64,  # 0-1, how likely it is beside every other label; Best, Excellent and Good count as one
+    "other": pl.String,  # the label that came next, or null where there was no choice
     "rules": pl.Int32,  # the version of the rules, move_labels.RULES
 }

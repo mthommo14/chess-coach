@@ -300,7 +300,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_puzzles)
 
     p = sub.add_parser(
-        "move-labels", help="label the moves of analysed games close to the way Chess.com does; nothing shows them yet"
+        "move-labels", help="label the moves of the analysed games close to the way Chess.com does, for their reviews"
     )
     p.add_argument("--games", type=_some, metavar="N", help="only the newest N that have no labels (default: all)")
     p.add_argument("--workers", type=_some, metavar="N", help="positions at a time (default: all cores but one)")
