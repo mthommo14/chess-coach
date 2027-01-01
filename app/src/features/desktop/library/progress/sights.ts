@@ -8,6 +8,7 @@ import { readOnce } from '../../resource';
 import { retryMove } from '../../store/layers';
 import { shownFen } from '../../store/line';
 import { colorName, type Board } from '../../store/model';
+import { positionBoard } from '../../store/play';
 import { gameBoard, gameLoaded } from '../../store/subjects';
 import { newId } from '../../store/workspace';
 import { showToast } from '../../toast';
@@ -32,9 +33,14 @@ export function mistakeBoard(id: string, review: GameReview, ply: number): Board
 
 const read = (id: string) => readOnce(`game:${id}`, () => api.game(id));
 
-/** Where it last happened. */
-export const newestSight = ({ pattern, newest }: ProgressMistake): Sight | null =>
-  newest && { id: pattern, of: `${newest.game_id} ${newest.ply}`, boards: async () => [mistakeBoard(newId(), await read(newest.game_id), newest.ply)] };
+/** Where it last happened. Until the game is here it is the picture of it, with the mistake played. */
+export const newestSight = ({ pattern, newest, board }: ProgressMistake): Sight | null =>
+  newest && {
+    id: pattern,
+    of: `${newest.game_id} ${newest.ply}`,
+    boards: async () => [mistakeBoard(newId(), await read(newest.game_id), newest.ply)],
+    ...(board && { meanwhile: () => positionBoard(newId(), board.fen, { orientation: board.orientation, side: board.orientation, name: 'Where it happened', from: 'progress' }) }),
+  };
 
 /** Where it happened in one game, or where that game turned when it is none of its moments. */
 export const gameSight = ({ id }: Pick<GameSummary, 'id'>, kind: Kind): Sight => ({

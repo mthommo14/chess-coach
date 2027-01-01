@@ -1,7 +1,11 @@
-import { visit } from '../drive/actions';
+import { api } from '@/api/client';
+import type { ProgressMistake } from '@/api/types';
+
+import { lookAt, visit } from '../drive/actions';
 import { freeBoard, type Board } from '../store/model';
 import { workspace } from '../store/workspace';
 import { hideToast } from '../toast';
+import { newestSight } from './progress/sights';
 import { showSight, type Sight } from './sight';
 
 /** Something to show whose boards come when the test says so. */
@@ -65,6 +69,33 @@ test('nor does it come when something else was pointed at, or the page was left'
   two.come();
   expect(await left).toBe(false);
   expect(onShow()).toEqual(before);
+});
+
+describe('a page that is opened at its own address', () => {
+  const opens = () => {
+    visit('puzzles');
+    lookAt([]);
+    visit('progress', 'missed_mate');
+  };
+  const mistake = { pattern: 'missed_mate', title: 'Missed a forced mate', newest: { game_id: 'g1', ply: 3 }, board: { fen: '7k/8/6K1/8/8/8/8/3Q4 b - - 1 1', orientation: 'white', last_move: null } } as unknown as ProgressMistake;
+  const position = () => workspace.get().look?.boards[0]?.line.start;
+
+  test('shows the picture of the mistake until the game is here', async () => {
+    opens();
+    const game = late('the game');
+    const shown = showSight('progress', { ...newestSight(mistake)!, boards: game.sight.boards }, always);
+    expect(position()).toBe(mistake.board!.fen);
+    game.come();
+    await shown;
+    expect(onShow()).toEqual(['board of the game']);
+  });
+
+  test('and keeps it when the game cannot be had', async () => {
+    opens();
+    jest.spyOn(api, 'game').mockRejectedValue(new Error('busy'));
+    expect(await showSight('progress', newestSight(mistake)!, always)).toBe(false);
+    expect(position()).toBe(mistake.board!.fen);
+  });
 });
 
 test('the board of the page before stays until the new one is here, and goes when there is none', async () => {
