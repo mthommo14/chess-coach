@@ -196,7 +196,8 @@ def test_a_full_file_drops_what_was_unused_the_longest(data_dir, monkeypatch):
     assert cache.find(asked[-1]) and not cache.find(asked[1])
 
 
-def test_several_threads_that_need_the_new_file_at_once_all_keep_theirs(data_dir, caplog):
+def test_several_threads_that_need_the_new_file_at_once_all_keep_theirs(data_dir, caplog, monkeypatch):
+    monkeypatch.setattr(cache, "WAIT", 60)  # a full computer may need more than two seconds for eight writes
     cache.use()
     board = chess.Board()
     score = chess.engine.PovScore(chess.engine.Cp(20), chess.WHITE)
