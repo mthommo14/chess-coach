@@ -515,6 +515,32 @@ def test_a_sacrifice_that_takes_long_to_see_through_is_not_called_as_good_as_ano
     assert out["if_refused"]["comment"] == "If they leave the knight alone, you mate in 12."
 
 
+def if_taken(client, monkeypatch, fen: str, move: str, cp: int, line: str) -> dict:
+    """The answer about taking, when Stockfish gives `line` for it and scores it `cp` for the side that gives."""
+
+    def analyse(board, limit, multipv=None, root_moves=None):
+        if root_moves is None:
+            uci = board.parse_san(move).uci()
+            other = next(m.uci() for m in board.legal_moves if m.uci() != uci)
+            return searched(**{uci: cp, other: cp - 800})(board, multipv)
+        b = board.copy()
+        first = b.parse_san(line.split()[0])
+        pv = [b.push_san(san) for san in line.split()] if first in root_moves else [root_moves[0]]
+        return [{"pv": pv, "score": chess.engine.PovScore(chess.engine.Cp(-cp), board.turn)}]
+
+    monkeypatch.setattr(brilliant_why.engine, "analyse", analyse)
+    [taken, *_] = client.post("/api/brilliant/why", json={"fen": fen, "move": move}).json()["if_taken"]
+    return taken
+
+
+def test_what_is_given_up_is_not_called_being_behind(client, monkeypatch):
+    """White is ahead before the sacrifice and after it, and the line ends in a perpetual check."""
+    fen = "3n2k1/5pp1/8/4r3/N4N2/6QR/q4PPP/6K1 w - - 0 1"
+    taken = if_taken(client, monkeypatch, fen, "Rh8+", 0, "Kxh8 Qh4+ Kg8 Qxd8+ Kh7 Qh4+ Kg8")
+    told = "If their king takes the rook, you give up 2 points in all, but your win chance is 50%."
+    assert taken["comment"] == told
+
+
 def test_an_underpromotion_says_what_a_queen_would_do(client, monkeypatch):
     fen = "8/2P5/8/8/3r4/8/2K5/k7 w - - 0 6"  # Saavedra again
 

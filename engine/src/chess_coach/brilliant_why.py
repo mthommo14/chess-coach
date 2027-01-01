@@ -117,7 +117,7 @@ def _outcome(board: chess.Board, move: chess.Move, line: list[str], score: chess
         return f"you win {exchange.won(board, [move.uci(), *line[: counted.ply - 1]], me)}", plies
     if counted.ply and counted.last == 0:
         return f"you get it all back, with a win chance of {win}%", plies
-    behind = f"you stay {_points(-counted.last)} behind" if counted.ply else "nothing is won back at once"
+    behind = f"you give up {_points(-counted.last)} in all" if counted.ply else "nothing is won back at once"
     return f"{behind}, but your win chance is {win}%", SHOWN
 
 
