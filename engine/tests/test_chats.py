@@ -265,6 +265,20 @@ def test_its_words_go_at_home_although_nobody_looks_at_the_list(built, friend, m
         until(lambda: left() == [1, 1])
 
 
+def test_one_player_whose_talks_cannot_be_opened_does_not_keep_those_of_the_next(built, friend, monkeypatch, caplog):
+    with config.playing_as(friend):
+        said("Gone")
+        with monkeypatch.context() as then:
+            long_ago(then, 11)
+            state.delete_chat("chat Gone")
+    monkeypatch.setattr(chats, "FIRST_TIDY", 0.0)
+    app = server.create_app(probe=False)
+    config.state_db().write_bytes(b"this is no database " * 100)
+    with TestClient(app, base_url="http://localhost"), config.playing_as(friend):
+        until(lambda: state.counts(["chat_history"]) == {"chat_history": 0})
+    assert "the deleted conversations of main are not erased yet" in caplog.text
+
+
 def test_claudes_own_file_of_it_goes_when_its_words_do(client, monkeypatch, caplog):
     """Claude Code keeps a conversation in a file of its own on this computer, for up to 30 days."""
     asked, fails = [], []

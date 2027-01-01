@@ -123,7 +123,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `mcp` | Serves the coach's tools to an MCP client over stdio (see "The MCP server"). |
 | `knowledge [note-id]` | Checks the chess notes, or those whose id starts with `note-id`: their format, and what they claim about every position. With `--endings` it writes `endings.json` again. |
 | `shelf fetch [source]`, `shelf cut [source]`, `shelf build` | Downloads the free chess books that `shelf/sources.json` names, one request at a time; cuts out the passages that `shelf/chosen.json` names, with their moves played through and looked at by Stockfish; and makes the search from them and the notes. The texts stay in `<data>/shelf/` and are never committed. |
-| `heard [--days N]` | Writes `<data>/heard.html`, a private page of what players ask, by subject and level, and where the coach fails them: answers marked down, questions asked again, nothing found, long waits, and where they stopped. Each row opens the whole turn. It goes when a conversation is deleted for good. For what is asked on the hosted copy: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach heard`. |
+| `heard [--days N]` | Writes `<data>/heard.html`, a private page of what players ask, by subject and level, and where the coach fails them: answers marked down, questions asked again, nothing found, long waits, and where they stopped. Each row opens the whole turn. It goes when a conversation on this computer is deleted for good. For what is asked on the hosted copy: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach heard`. Delete that page by hand when you have read it: nothing that is deleted on the hosted copy takes it away. |
 | `shelf push` | Puts the built shelf into the hosted copy's Postgres (see "The shelf"). |
 | `traces [n] [--last N]` | Lists the coach's last 20 turns, or `--last N` of them, and with the number of one tells step by step how its answer came to be (`coach/trace.py`). |
 | `ai-game [--white MODEL] [--black MODEL] [--effort medium] [--day YYYY-MM-DD]` | Lets two Claude models play each other and keeps the game in `ai-games/` in the repository (see "Games between AIs"). |
@@ -824,7 +824,8 @@ A game takes one worker about 80 seconds of processor time, so the first part ta
 
 ### Asking Chess.com and Lichess
 
-`endpoints.py` makes every request, one at a time to each site from this whole computer, with a `User-Agent` that names only the program.
+`endpoints.py` makes every request, one at a time to each site from this whole computer, with a `User-Agent` that names the program and, where they are known, the site and a contact (`config.user_agent`).
+It says nothing about whose games they are.
 After a `429` it leaves that site alone for a minute.
 Work in the background waits, and somebody who is looking at the screen is told at once.
 Chess.com's public interface cannot look a game up by its address, so `pasted.py` looks through the archive of a player who was in it.

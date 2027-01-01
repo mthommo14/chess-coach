@@ -518,7 +518,8 @@ def forget_everybodys_chats(before: str) -> int:
 
 
 def report_file() -> Path:
-    """What `chess-coach heard` writes. It repeats what players said, so it goes when a conversation in it does."""
+    """What `chess-coach heard` writes. It repeats what players said, so it goes when a conversation on this computer
+    does. `heard.py` says what that leaves to do by hand."""
     return shared_dir() / "heard.html"
 
 

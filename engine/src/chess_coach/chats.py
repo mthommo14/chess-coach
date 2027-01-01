@@ -128,8 +128,11 @@ def _forget() -> None:
 def _forget_everybodys() -> None:
     for who in players.everyone():
         with config.playing_as(who):
-            if config.state_db().exists():
-                _forget()
+            try:
+                if config.state_db().exists():
+                    _forget()
+            except Exception:
+                log.exception("the deleted conversations of %s are not erased yet", who.id if who else players.USUAL)
 
 
 async def keep_forgetting() -> None:

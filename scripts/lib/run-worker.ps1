@@ -21,7 +21,8 @@ function Write-Log([string]$Text) {
 # file is run, and no value is written anywhere.
 $lines = @()
 if (Test-Path $Settings) { $lines = @(Get-Content -Encoding UTF8 $Settings) }
-foreach ($name in 'SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'SUPABASE_DB_HOST', 'SUPABASE_DB_PASSWORD', 'CHESS_COACH_BUCKET') {
+foreach ($name in 'SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'SUPABASE_DB_HOST', 'SUPABASE_DB_PASSWORD', 'CHESS_COACH_BUCKET',
+    'CHESS_COACH_CONTACT') {
     if ([Environment]::GetEnvironmentVariable($name)) { continue }
     $line = $lines | Where-Object { $_.StartsWith("$name=") } | Select-Object -Last 1
     if ($null -eq $line) { continue }

@@ -211,7 +211,8 @@ WORKER = """
 import json, os, sys
 from pathlib import Path
 told = Path("told.jsonl")
-names = ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_DB_HOST", "OPENROUTER_API_KEY", "CHESS_COACH_DATA_DIR")
+names = ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_DB_HOST", "CHESS_COACH_CONTACT", "OPENROUTER_API_KEY",
+         "CHESS_COACH_DATA_DIR")
 with told.open("a") as out:
     out.write(json.dumps([sys.argv[1:], *map(os.environ.get, names)]) + "\\n")
 print("said by the worker")
@@ -229,7 +230,8 @@ def test_the_worker_starts_again_after_an_error_and_gets_only_its_own_settings(i
     settings = installed.parent / "settings"
     settings.write_text(
         "SUPABASE_URL='https://project.supabase.example'\nSUPABASE_SECRET_KEY=\"a=secret\"\n"
-        "SUPABASE_DB_HOST=from-the-file\nOPENROUTER_API_KEY=not-for-the-worker\n"
+        "SUPABASE_DB_HOST=from-the-file\nCHESS_COACH_CONTACT=hello@chess.example\n"
+        "OPENROUTER_API_KEY=not-for-the-worker\n"
     )
     script, log = installed / "scripts" / "lib" / "run-worker.ps1", folder / "worker.log"
     command = f"function Start-Sleep {{}}\n& '{script}' -DataDir '{folder}' -Settings '{settings}' -Log '{log}'"
@@ -239,7 +241,8 @@ def test_the_worker_starts_again_after_an_error_and_gets_only_its_own_settings(i
         env=shell.environment(SUPABASE_DB_HOST="from-the-environment"),
     )  # fmt: skip
     assert done.returncode == 0, done.stdout + done.stderr
-    once = [["worker"], "https://project.supabase.example", "a=secret", "from-the-environment", None, str(folder)]
+    once = [["worker"], "https://project.supabase.example", "a=secret", "from-the-environment", "hello@chess.example",
+            None, str(folder)]  # fmt: skip
     assert [json.loads(line) for line in (engine / "told.jsonl").read_text().splitlines()] == [once, once]
     said = log.read_text(encoding="utf-8")
     assert said.count("said by the worker") == 2 and "starts again in a minute" in said and "secret" not in said
