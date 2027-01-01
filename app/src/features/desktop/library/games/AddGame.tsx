@@ -1,6 +1,7 @@
 // Brings a game that was pasted: it is read first, then one or two things are asked, and then it is on the board with its
 // moves while Stockfish looks at it.
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 
 import { api } from '@/api/client';
 import type { GameResult, ReadGame } from '@/api/types';
@@ -25,27 +26,31 @@ export function AddGame({ known, onClose }: {
   const [problem, setProblem] = useState<string | null>(null);
 
   /** One thing at a time, and what goes wrong is said here. The window closes when `what` says that all is done. */
-  const work = (what: () => Promise<boolean>) => async (event: FormEvent) => {
+  const work = (what: (dialog: HTMLElement | null) => Promise<boolean>) => async (event: FormEvent) => {
     event.preventDefault();
     // The event forgets it as soon as there is something to wait for.
     const { currentTarget } = event;
     setBusy(true);
     setProblem(null);
     try {
-      if (await what()) closeOver({ currentTarget });
+      if (await what(currentTarget.closest('dialog'))) closeOver({ currentTarget });
     } catch (error) {
       setProblem(messageOf(error));
     } finally {
       setBusy(false);
     }
   };
-  const look = work(async () => {
+  const look = work(async (dialog) => {
     const found = await api.readGame(text.trim());
     if (found.id !== null && (await openOwn(found, found.id, null))) {
       return true;
     }
-    setRead(found);
-    setAnswers(firstAnswers(found));
+    flushSync(() => {
+      setRead(found);
+      setAnswers(firstAnswers(found));
+    });
+    // The button that was pressed went with its form, and the first question is the next thing.
+    dialog?.querySelector<HTMLElement>('[role=radio][tabindex="0"]')?.focus();
     return false;
   });
   const keep = work(async () => {
