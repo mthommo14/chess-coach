@@ -340,7 +340,6 @@
   .app[data-hold='phone']:not(.first) > .sheet[data-up] {
     & > .foot .opts {
       flex-wrap: nowrap;
-      margin-right: -8px;
       overflow: auto hidden;
       overscroll-behavior-x: contain;
       scrollbar-width: none;
@@ -357,6 +356,14 @@
       text-align: center;
       text-wrap: balance;
     }
+  }
+}
+/* Beside the board of a small phone three of them have only just room, so they share the row. */
+@media (max-width: 700px) {
+  .app[data-hold='side'] > .sheet > .foot > .box .opts > .opt:not(:only-child, :has(small)) {
+    flex-grow: 1;
+    min-width: calc(var(--half) * 1ch + 12px);
+    padding-inline: 6px;
   }
 }
 /* The board right beside the words has the position of the small diagram, and a narrow sheet needs all of its width for them. */
