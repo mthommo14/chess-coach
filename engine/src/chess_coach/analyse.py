@@ -27,7 +27,7 @@ import chess
 import chess.engine
 import chess.pgn
 
-from chess_coach import collect, exchange, stockfish, triage
+from chess_coach import collect, exchange, files, stockfish, triage
 from chess_coach.collect import played_in
 from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir, raw_dir, time_zone, username
 from chess_coach.lazy import pl, schemas
@@ -43,7 +43,7 @@ Progress = Callable[[int, int], None]  # (games finished, games to do)
 def write_parquet(df: pl.DataFrame, path: Path) -> None:
     tmp = path.with_suffix(".tmp")
     df.write_parquet(tmp)
-    os.replace(tmp, path)
+    files.replace(tmp, path)
 
 
 # ---------- stage 1: games ----------

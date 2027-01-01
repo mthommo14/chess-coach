@@ -13,12 +13,11 @@ start from it says `from` which moment on it is whole, in seconds since 1970.
 """
 
 import json
-import os
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from chess_coach import endpoints, lichess
+from chess_coach import endpoints, files, lichess
 from chess_coach.config import LICHESS, offline, player, raw_dir, site, time_zone, username
 
 ENOUGH = 200  # of the newest games to start a new player with
@@ -32,7 +31,7 @@ LATE_MS = 30 * 86_400_000  # a correspondence game can end this long after a new
 def save(path: Path, data: dict) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data), encoding="utf-8")
-    os.replace(tmp, path)
+    files.replace(tmp, path)  # the app can be reading the ratings just then
 
 
 def played_in(game: dict) -> bool:
