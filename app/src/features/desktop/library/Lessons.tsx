@@ -199,6 +199,7 @@ function Pieces({ lessons, walks, shown, onPoint }: { readonly lessons: readonly
           type="button"
           className={[one.done && 'done', one.next && 'next', isOn(one) && 'on'].filter(Boolean).join(' ')}
           aria-label={[one.note.title, one.done && 'done', one.next && 'next'].filter(Boolean).join(', ')}
+          aria-current={isOn(one) || undefined}
           onClick={() => openFirst(one, walks)}
           onPointerMove={(event) => event.pointerType !== 'touch' && one.note.id !== shown && onPoint(one.note.id)}
           onFocus={() => onPoint(one.note.id)}

@@ -33,7 +33,7 @@ describe('the game that goes on', () => {
     thinking: { color: 'white', since: '2026-12-24T10:00:00Z' },
   } as unknown as AiGame;
   const live = (judged: Judged | null) => {
-    drawn = draw(<Live game={game} judged={judged} onOpen={() => undefined} onPoint={() => undefined} />);
+    drawn = draw(<Live game={game} judged={judged} current onOpen={() => undefined} onPoint={() => undefined} />);
   };
 
   test('counts the seconds of the side that thinks, and says what each played and why', () => {
@@ -127,5 +127,33 @@ test('a game that was on the board comes back to it when it is pointed at again,
   expect(onBoard()).toMatchObject({ id: 'a3' });
   await point(1);
   expect(onBoard()).toMatchObject({ id: 'a2' });
+  workspace.keepNow();
+});
+
+test('Enter pressed twice on "Pause it" does not end the game, and no second press of the mouse does', async () => {
+  const sent: string[] = [];
+  globalThis.fetch = (url) => {
+    sent.push(String(url));
+    return new Promise(() => undefined);
+  };
+  const game = (status: AiGameRow['status']) => ({ id: 'b1', white: OPUS, black: FISH, status, result: null, started_at: '2026-12-24T09:50:00Z', plies: 0, board: null, graph: null, turning_move: null, reviewed: 0, start_fen: START, thinking: null, moves: [] }) as unknown as AiGameRow;
+  const list = (one: AiGameRow) => {
+    provide('ai-game:b1', one);
+    provide('ai-games', { games: [one], running: one.status === 'playing' ? one.id : null });
+  };
+  provide('ai-players', { can_start: false, why_not: 'Claude is not here.', efforts: [], players: [], defaults: { white: OPUS.id, black: FISH.id, effort: 'medium' } });
+  list(game('playing'));
+  doing(() => visit('ai'));
+  await act(async () => void (drawn = draw(<AiGames />)));
+  const button = (name: string) => [...drawn.box.querySelectorAll('button')].find((one) => one.textContent === name);
+  doing(() => button('Pause it')!.focus());
+  await act(async () => button('Pause it')!.click());
+  expect(sent.filter((url) => url.endsWith('/pause'))).toHaveLength(1);
+  await act(async () => list(game('paused')));
+  expect(document.activeElement?.textContent).toBe('Go on');
+  await act(async () => void button('End it')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })));
+  expect(sent.filter((url) => url.endsWith('/stop'))).toEqual([]);
+  await act(async () => button('End it')!.click());
+  expect(sent.filter((url) => url.endsWith('/stop'))).toHaveLength(1);
   workspace.keepNow();
 });

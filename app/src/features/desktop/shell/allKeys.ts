@@ -27,6 +27,7 @@ export const ALL_KEYS: readonly KeyGroup[] = [
       row(PLACE_KEYS.you, 'You', 'you'),
       row('S', 'Start', 'home'),
       row('B', 'All boards', 'boards'),
+      row('Shift Enter', 'From a row, what to do with it'),
     ],
   },
   {
@@ -50,6 +51,14 @@ export const ALL_KEYS: readonly KeyGroup[] = [
       row('V', 'The engine on, off', 'engine'),
       row('Ctrl Z', 'Undo what was just done, or drawn', 'undo'),
       row('Esc', 'One step out', 'leave', 'blur'),
+    ],
+  },
+  {
+    title: 'With the board in focus',
+    rows: [
+      row(['←', '→', '↑', '↓'], 'From square to square'),
+      row('Enter', 'Pick a piece up, put it down'),
+      row('P', 'Hear where the pieces are'),
     ],
   },
   {

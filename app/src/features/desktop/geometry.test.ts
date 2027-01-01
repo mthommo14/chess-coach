@@ -27,11 +27,12 @@ test.each([
   [768, 1024, 'phone', 536, 612, 320, 390],
   [430, 932, 'phone', 424, 544, 200, 270],
   [390, 844, 'phone', 384, 504, 200, 270],
-  [390, 664, 'phone', 320, 440, 200, 270],
-  [360, 640, 'phone', 296, 416, 192, 262],
-  [320, 568, 'phone', 240, 360, 152, 222],
+  [390, 664, 'phone', 264, 340, 200, 270],
+  [360, 640, 'phone', 232, 308, 192, 262],
+  [320, 568, 'phone', 192, 268, 120, 190],
   [844, 390, 'side', 352, 8, 352, 8],
   [667, 375, 'side', 336, 8, 336, 8],
+  [568, 320, 'side', 224, 8, 224, 8],
 ] as const)('%i by %i lies in a hand as the design has it', (width, height, hold, board, talk, small, high) => {
   const low = at(width, height, { names: true });
   expect(low).toMatchObject({ hold, size: board });
@@ -48,13 +49,39 @@ test('a window that nothing has room in beside its board is laid out as a phone 
   for (const [width, height] of [[720, 450], [640, 360], [844, 390], [667, 331], [568, 320], [568, 232], [390, 844], [390, 400], [1440, 900]] as const) expect(tallOf({ width, height })).toBe(height);
 });
 
-test('under the board of a phone there is room for the head of the sheet, two lines of the coach and a row of answers', () => {
-  for (const [width, height] of [[390, 844], [390, 664], [360, 740], [360, 640], [412, 700]] as const) {
-    for (const names of [true, false]) {
-      const { talk, pill } = at(width, height, { names }).things;
-      expect(pill!.y - 10 - talk!.y).toBeGreaterThanOrEqual(46 + 10 + 2 * 25 + 46);
+test('a phone has room for four lines of the coach, over a row of answers and over the text box, however it is held', () => {
+  const lines = 10 + 4 * 25;
+  const wrong: string[] = [];
+  for (let height = 540; height <= 940; height += 7) {
+    for (const width of [320, 360, 390, 430]) {
+      for (const names of [true, false]) {
+        const low = at(width, height, { names }).things;
+        if (low.pill!.y - 10 - low.talk!.y < 46 + lines + 70) wrong.push(`${width} by ${height}`);
+        // The answers are on the text box there.
+        const up = at(width, height, { names, up: true }).things;
+        if (up.pill!.y - 8 - up.talk!.y < 46 + lines + 134) wrong.push(`${width} by ${height}, pulled up`);
+        const typing = at(width, height, { names, typing: height - 260 }).things;
+        if (typing.talk!.h < 46 + lines + 68) wrong.push(`${width} by ${height}, typing`);
+      }
     }
   }
+  for (const [width, height] of [[568, 320], [640, 320], [640, 360], [667, 331], [667, 375], [740, 360], [844, 340], [844, 390], [932, 430]] as const) {
+    const { board, talk, pill } = at(width, height).things;
+    if (talk!.h < 44 + lines + 142) wrong.push(`${width} by ${height}`);
+    if (meets(board!, talk!) || meets(board!, pill!) || meets(talk!, pill!) || talk!.x + talk!.w > width) wrong.push(`${width} by ${height}, one over the other`);
+    // No tabs there.
+    const typing = at(width, height, { typing: 190 }).things;
+    if (typing.talk!.h < lines + 68 || typing.board!.y + typing.board!.h > 190) wrong.push(`${width} by ${height}, typing`);
+  }
+  expect(wrong).toEqual([]);
+});
+
+test('the names stand beside the board of a low phone, where over and under it they would make it smaller', () => {
+  expect(at(390, 844, { names: true }).names).toBe('over');
+  const low = at(320, 568, { names: true });
+  expect(low).toMatchObject({ names: 'r', size: at(320, 568).size });
+  const { board } = low.things;
+  expect(board!.x + board!.w + 10 + 96).toBeLessThanOrEqual(320 - 8);
 });
 
 test('at every size the board has whole squares, and nothing lies on another thing or over the edge', () => {
@@ -499,9 +526,13 @@ test('one step back the sheets go to their own sides, and the board only looks s
 
 test('the keyboard of a phone leaves the words and the text box, and the board as far as it fits', () => {
   const typing = at(390, 844, { names: true, typing: 508 });
+  // In the room of the boards that hang over it.
+  expect(typing.things.board!.y).toBe(10);
   expect(typing.size).toBe(176);
   expect(typing.things.talk!.y + typing.things.talk!.h).toBe(508);
   expect(typing.things.pill!.away).toBe(true);
+  // The field for a name can be one of those boards, so they keep their room.
+  expect(at(390, 844, { names: true, typing: 508, naming: true }).things.board!.y).toBe(at(390, 844, { names: true, up: true }).things.board!.y);
   const low = at(320, 568, { typing: 232 }).things;
   expect(low.board!.away).toBe(true);
   expect(low.talk).toMatchObject({ y: 8, h: 224 });
@@ -580,7 +611,7 @@ test.each([
   // All four answers are seen.
   [360, 740, 'phone', 296],
   [390, 664, 'phone', 224],
-  [320, 568, 'phone', 224],
+  [320, 568, 'phone', 160],
   [844, 390, 'side', 352],
 ] as const)('before there is an app, %i by %i has a board and one sheet', (width, height, hold, size) => {
   const plan = planAlone({ width, height });

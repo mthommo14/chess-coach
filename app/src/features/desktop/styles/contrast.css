@@ -65,7 +65,7 @@
   .cc .box:focus-within {
     outline: 3px solid Highlight;
   }
-  .cc :is(.btn, .send):disabled {
+  .cc :is(.btn, .send):is(:disabled, [aria-disabled='true']) {
     outline-color: GrayText;
   }
   /* What is chosen, or where the keyboard is in a list. */
@@ -87,7 +87,7 @@
       .seg [aria-checked='true'],
       .whom [aria-checked='true'],
       .menu button:focus,
-      .btn.ink:not(:disabled),
+      .btn.ink:not(:disabled, [aria-disabled='true']),
       .ib.main:not([aria-disabled='true'])
     ) {
     forced-color-adjust: none;

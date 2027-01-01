@@ -7,6 +7,7 @@ import type { Color } from '@/api/types';
 import { useAppearance } from '../appearance';
 import { useAiGame, useReview } from '../drive/data';
 import { shownFen } from '../store/line';
+import { colorName } from '../store/model';
 import { isGame, playFen } from '../store/play';
 import { useBoard } from '../store/workspace';
 import { SideSquare } from '../ui';
@@ -24,7 +25,7 @@ export function SideLine({ side }: { readonly side: Color }) {
   const clock = subject.kind === 'play' && isGame(board) ? subject.clock : null;
   return (
     <div className="side-line">
-      <SideSquare color={side} />
+      <SideSquare color={side} named={name !== colorName(side)} />
       <b className="clip">{name}{step ? <span className="at-step">{step}</span> : null}</b>
       {clock ? <Time clock={clock} side={side} fen={playFen(board)} /> : null}
       <Taken side={side} start={takenSince(board)} now={shownFen(board)} />

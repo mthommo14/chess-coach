@@ -16,13 +16,13 @@ import { wentBack } from '../shell/history';
 import type { Board } from '../store/model';
 import { gameBoard, gameLoaded } from '../store/subjects';
 import { newId, useWorkspace, workspace } from '../store/workspace';
-import { Blank, Btn, Failed, Field, IconBtn, MenuBtn, Notice, Segment, Skeleton, type MenuItem } from '../ui';
+import { Blank, Btn, Failed, Field, IconBtn, MenuBtn, Notice, Segment, showing, Skeleton, type MenuItem } from '../ui';
 import { AddGame } from './games/AddGame';
 import { askedLast, keepAsked } from './games/asked';
 import { aboutHere, endHere, gamesHere, narrowed, rowHere, saidHere, type GameHere } from './games/here';
 import { countWords, filterWords, KINDS, ORDERS, OTHERS, sortedBy, whichOthers, type Whose } from './games/table';
 import { GameTable, type Place, type TableHandle } from './games/GameTable';
-import { didTurn, endWords, jobWords, rowOf, timeLeft, turnWords, type Mark } from './games/words';
+import { didTurn, endWords, jobWords, rowOf, stepWords, timeLeft, turnWords, type Mark } from './games/words';
 import { Filter, Opened, Page, Rows, Section, UnderBoard } from './Page';
 
 // ---------- the board of the page ----------
@@ -137,7 +137,7 @@ export function Games() {
     const games = narrowed(here, asked);
     return (
       <>
-        {fetching ? <Fetching key={`${fetching.id} ${fetching.step}`} job={fetching} /> : null}
+        {fetching ? <Fetching key={fetching.id} job={fetching} /> : null}
         {games.length > 0 ? <Here games={games} few={newest ? 1 : 3} shown={board.id} onPoint={(id) => board.point({ here: id })} /> : null}
         <Under shown={board.shown} jobs={jobs} fetches={fetches} />
       </>
@@ -209,7 +209,7 @@ function Here({ games, few, shown, onPoint }: { readonly games: readonly GameHer
     <Section
       title="Against Stockfish"
       detail="These do not count in your progress."
-      filter={games.length > few && !all ? <button type="button" className="filter" onClick={() => setAll(true)}>{`All ${games.length}`}</button> : undefined}
+      filter={games.length > few && !all ? <button type="button" className="filter" onClick={showing(() => setAll(true))}>{`All ${games.length}`}</button> : undefined}
     >
       <Rows
         label="Against Stockfish"
@@ -232,11 +232,13 @@ function Here({ games, few, shown, onPoint }: { readonly games: readonly GameHer
 /** What is being fetched or analysed. How long it takes is only said once this computer has shown it. */
 function Fetching({ job }: { readonly job: Job }) {
   const mark: Mark = { at: Date.parse(job.updated_at), done: job.done };
-  const [first] = useState(mark);
+  // Each step counts anew, and how long the one before took says nothing about it.
+  const [{ step, first }, setFirst] = useState({ step: job.step, first: mark });
+  if (step !== job.step) setFirst({ step: job.step, first: mark });
   if (job.status === 'failed') return <Failed onRetry={() => void startJob(job.kind === 'first' ? { kind: 'first' } : { kind: 'refresh', days: 7 })}>{job.error ?? 'New games could not be fetched.'}</Failed>;
   // A look for new games has words of its own, unless somebody or something is waited for.
   const waits = job.kind === 'first' || job.asleep || Boolean(job.ahead);
-  return <Notice>{[waits ? doingWords(job) : jobWords(job), timeLeft(first, mark, job.total)].filter(Boolean).join(', ')}</Notice>;
+  return <Notice aloud={waits ? doingWords({ ...job, total: 0 }) : stepWords(job)}>{[waits ? doingWords(job) : jobWords(job), timeLeft(first, mark, job.total)].filter(Boolean).join(', ')}</Notice>;
 }
 
 // ---------- all of them ----------

@@ -71,10 +71,11 @@ All commands run from `app/`.
 | `npm run build:web` | Build the web app into `dist/`, which `chess-coach serve` serves, or into a folder of your own: `npm run build:web -- <folder>`. It is Expo's export and what `dev/build-web.js` does to the page and looks at after it, so do not call the export by itself. |
 | `npm run web` | Start the dev server and open the web target. |
 | `npm run mock` | Start only the mock backend on `127.0.0.1:8010` (`--port` or `MOCK_API_PORT` to change it). |
-| `npm run typecheck` | Type check with `tsc --noEmit`. |
+| `npm run typecheck` | Type check with TypeScript. |
 | `npm run lint` | Look at the style sheets (`dev/check-styles.js`) and lint with ESLint (`expo lint`). |
-| `npm test` | Run the unit tests with Jest (`jest-expo` preset). |
+| `npm test` | Run the unit tests with Jest: those of the workspace and of `dev/` as a browser loads them, and the others with the `jest-expo` preset (`jest.config.js`). `npm test -- <part of a path>` runs some files. |
 | `npm run check` | Type check, lint and tests in one go. |
+| `node dev/packages.js` | Run `npm ci`, but only when the packages are not there yet, or when `package.json` or the lock file has changed since. |
 | `npm run doctor` | Run `expo-doctor`. |
 | `npm run fixtures` | Rebuild `dev/fixtures/puzzles.json` from the specs in `dev/build-fixtures.mjs` (chess.js computes every FEN and SAN). |
 | `npm run pieces` | Rebuild `src/features/board/pieceSvgs.ts` and `src/features/desktop/board/pieceArt.ts` from the piece SVGs in `assets/pieces/`. |
@@ -173,7 +174,7 @@ node dev/mock-api.mjs --port 8056 --hosted --pace 0.4 --web <folder> --behind ht
 | `src/features/board/` | The chess board: geometry, piece tracking for animation, tap and drag, promotion picker, the coach's arrows and highlighted squares, pieces. |
 | `src/features/puzzle/` | The puzzle state machine (with the moves on the board and his wrong tries), the puzzle's parts in the pane, set progress and the attempt queue. |
 | `src/theme/`, `src/ui/` | Colour tokens, type scale and the small UI kit ported from T3 Code's mobile app. |
-| `dev/` | The mock backend, the `/api` proxy, the fixture, piece, icon, typeface (`build-font.py`) and About and privacy page generators, the build with the first screen it draws into the page and what looks at it (`build-web.js`, `first-screen.js`, `check-script.js`, `check-styles.js`), and what the tests of the web workspace stand on: a browser with several windows (`fake-browser.ts`), a real document to draw a part of the page in (`fake-page.ts`), a pointer that pulls (`fake-hand.ts`) and a server that keeps the threads (`fake-threads.ts`). |
+| `dev/` | The mock backend, the `/api` proxy, the fixture, piece, icon, typeface (`build-font.py`) and About and privacy page generators, the build with the first screen it draws into the page and what looks at it (`build-web.js`, `first-screen.js`, `check-script.js`, `check-styles.js`), and what the tests of the web workspace stand on: a browser with several windows (`fake-browser.ts`), a real document to draw a part of the page in (`fake-page.ts`), the style sheets on that (`fake-styles.ts`), a pointer that pulls (`fake-hand.ts`) and a server that keeps the threads (`fake-threads.ts`). |
 | `docs/t3-port-notes.md` | Which T3 Code files informed which of ours, and what was swapped to stay inside Expo Go. |
 | `docs/desktop-ux.md` | The design of the web workspace. |
 | `public/` | What the site serves as it is: Stockfish, piece sets, the typeface, the icons, the About page and "What I keep about you". |

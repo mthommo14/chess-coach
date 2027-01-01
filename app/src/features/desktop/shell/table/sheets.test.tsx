@@ -5,7 +5,7 @@ import { planOf, TALK, UNMOVED, type Frame, type Lying, type Moved } from '../..
 import { Grip } from './Grip';
 import { kept, useKept } from './kept';
 import { SheetHead } from './SheetHead';
-import { toggleBoth, toggleSheet } from './sheets';
+import { layList, toggleBoth, toggleSheet } from './sheets';
 import { thing, useTable } from './things';
 import { Tongue } from './Tongue';
 
@@ -312,4 +312,26 @@ test('the arrow keys pull it as well, and Enter gives the best size', () => {
   expect(press('ArrowUp', {}, grip)).toBe(true);
   press('Enter', {}, grip);
   expect(kept.get().talk.w).toBeNull();
+});
+
+test('whoever was in a sheet is at the board while that is alone, and in the sheet again after it', () => {
+  const button = sheet('talk').querySelector<HTMLElement>('.put-away')!;
+  doing(() => button.focus());
+  press('j', { ctrlKey: true });
+  doing(toggleBoth);
+  expect(document.activeElement?.closest('#board')).not.toBeNull();
+  doing(toggleBoth);
+  expect(document.activeElement).toBe(button);
+});
+
+test('the list of a phone takes the focus when it comes, and gives it back', () => {
+  const shows = jest.fn();
+  const button = sheet('talk').querySelector<HTMLElement>('.put-away')!;
+  doing(() => button.focus());
+  find('nav button').setAttribute('aria-current', 'true');
+  doing(() => layList(true, shows));
+  expect(document.activeElement).toBe(find('nav button'));
+  doing(() => layList(false, shows));
+  expect(document.activeElement).toBe(button);
+  expect(shows.mock.calls).toEqual([[true], [false]]);
 });

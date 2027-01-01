@@ -23,6 +23,8 @@ function undo(): boolean {
   return true;
 }
 
+export const FIELDS = 'input:not([type=checkbox], [type=range]), textarea, select';
+
 export function usePageKeys(acts: KeyActs) {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || isComposing(event)) return;
@@ -32,7 +34,7 @@ export function usePageKeys(acts: KeyActs) {
     const act = actOf(event, {
       // One step back a letter looks for a board (boards/AllBoards.tsx), and only a new thread or the next one is still meant.
       over: menu.now() !== null || (back.now() !== null && !event.altKey) || document.querySelector(':popover-open, dialog[open]') !== null,
-      typing: at.matches('input:not([type=checkbox], [type=range]), textarea, select'),
+      typing: at.matches(FIELDS),
       empty: at.matches('textarea') && (at as HTMLTextAreaElement).value === '',
       onButton: !there && at.closest('button, a, input, summary, [role=slider]') !== null,
       onNothing: there || at === document.body || at === document.documentElement || at.matches('main, section, [role=gridcell], [role=img]'),

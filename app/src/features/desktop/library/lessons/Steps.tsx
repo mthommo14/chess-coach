@@ -84,23 +84,25 @@ function Step({ path, step }: { readonly path: Path; readonly step: PathStep }) 
   const word = { known: 'You know this.', going: null, shaky: 'You knew this once. Go over it again.', open: null }[step.state];
   const first = nextOf(step) ?? step.do[0];
   const thing = stepThing(step, path.now, notes, start, making !== null);
+  // It is about the whole step, so it is there whatever part of it is on the board.
+  const skips = path.kind === 'desk' ? null : (
+    <Btn busy={changing} onClick={() => void skip()}>
+      {step.skipped ? 'Take it up again' : 'Skip this'}
+    </Btn>
+  );
   const whole = {
     ...thing,
     // The page has the name of the step over it already, so under the board stands what its button begins.
     under: first ? { title: lessonName(first.label), about: `${todoKind(first)}.` } : thing.under,
     open: undefined,
-    also: path.kind === 'desk' ? null : (
-      <Btn busy={changing} onClick={() => void skip()}>
-        {step.skipped ? 'Take it up again' : 'Skip this'}
-      </Btn>
-    ),
+    also: skips,
   };
   const parts = step.do.map((todo, index) => {
     const id = `part:${index}`;
     const title = lessonName(todo.label);
     const about = todo.kind === 'walk' ? notes.find((note) => note.id === todo.start.note)?.board : todo.kind === 'play' ? { fen: todo.start.fen, orientation: todo.start.color, last_move: null } : null;
     const act = { label: beginWords(todo), run: () => start(todo), busy: making === todo.label };
-    return { id, sight: about ? pictureSight(id, title, about) : null, fen: about?.fen, flip: about?.orientation === 'black', icon: SIGNS[todo.kind], title, detail: todoKind(todo), end: todo.done ? 'Done' : index === step.next && step.do.length > 1 && stepNow(path) === step ? 'Next' : undefined, under: { title, about: `${todoKind(todo)}.` }, act };
+    return { id, sight: about ? pictureSight(id, title, about) : null, fen: about?.fen, flip: about?.orientation === 'black', icon: SIGNS[todo.kind], title, detail: todoKind(todo), end: todo.done ? 'Done' : index === step.next && step.do.length > 1 && stepNow(path) === step ? 'Next' : undefined, under: { title, about: `${todoKind(todo)}.` }, act, also: skips };
   });
   const reads = step.notes.map(({ id, title }) => {
     const note = notes.find((one) => one.id === id);

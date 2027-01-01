@@ -130,8 +130,9 @@ export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
   });
   return (
     <footer ref={thing('pill')} className="pill-place" inert={away}>
-      {/* Why a piece went back is said at the board, and how the board stands in the talk. */}
-      <span className="sr-only" role={toast?.tone === 'error' ? 'alert' : 'status'}>{aloud}</span>
+      {/* Why a piece went back is said at the board, and how the board stands in the talk. Each message is of its own, so that
+          "Deleted." is read for the second one as well. */}
+      <span className="sr-only" role={toast?.tone === 'error' ? 'alert' : 'status'}><span key={id}>{aloud}</span></span>
       <div ref={root} className="pill" data-ground="ebony" data-open={open ? '' : undefined} data-gives={[...gives].join(' ')} role="group" aria-label="The board" style={{ width }} {...pulled} onMouseDown={leaveFocus} onFocus={(event) => (focused.current = event.target)} onBlur={() => (focused.current = null)}>
         <i className="ground" aria-hidden />
         <div className="bar">

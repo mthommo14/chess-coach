@@ -267,13 +267,13 @@ def test_a_question_about_the_position_gets_the_best_move_there(built):
         explain.explain_move({"fen": HANGS, "move": explain.BEST}, "s1")
 
 
-def test_a_search_that_is_going_on_is_waited_for_and_not_begun_again(monkeypatch):
+def test_a_search_that_is_going_on_is_waited_for_and_not_begun_again(monkeypatch, somebody_waits):
     began, go, asked = threading.Event(), threading.Event(), []
 
     def slow(b, limit):
         asked.append(b.fen())
         began.set()
-        assert go.wait(10)
+        assert go.wait(60)
         if len(asked) == 1:
             raise RuntimeError("no luck")
         return {"depth": limit.depth}
@@ -283,8 +283,9 @@ def test_a_search_that_is_going_on_is_waited_for_and_not_begun_again(monkeypatch
     b = chess.Board(HANGS)
     with ThreadPoolExecutor(2) as pool:
         first = pool.submit(explain._search, b, 18)
-        assert began.wait(10)
+        assert began.wait(60)
         second = pool.submit(explain._search, b, 18)
+        assert somebody_waits.wait(60)
         go.set()
         assert isinstance(first.exception(), RuntimeError) and isinstance(second.exception(), RuntimeError)
     assert explain._search(b, 18) == explain._search(b, 18) == {"depth": 18}  # what went wrong is not kept

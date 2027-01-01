@@ -14,10 +14,10 @@ import { refreshGames, useNewestGames } from '../games';
 import { isGoing, useJobs } from '../jobs';
 import { reload } from '../resource';
 import { useWorkspace } from '../store/workspace';
-import { Btn, Dots, Failed, Notice, Skeleton } from '../ui';
+import { Btn, Dots, Failed, Notice, showing, Skeleton } from '../ui';
 import { useArrival } from './arrive';
 import { AddGame } from './games/AddGame';
-import { endWords, jobWords, turnWords } from './games/words';
+import { endWords, jobWords, stepWords, turnWords } from './games/words';
 import { OpeningName } from './OpeningName';
 import { Page, Rows, Section } from './Page';
 import { AccuracyChart, Legend } from './progress/AccuracyChart';
@@ -150,7 +150,7 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
       {mistakes.length > 0 ? (
         <Section title="What costs you most">
           <Rows label="What costs you most" rows={choices(all ? mistakes : mistakes.slice(0, FIRST))} onPoint={see} />
-          {mistakes.length > FIRST && !all ? <Btn look="quiet" className="more" onClick={() => setAll(true)}>{`All ${mistakes.length}`}</Btn> : null}
+          {mistakes.length > FIRST && !all ? <Btn look="quiet" className="more" onClick={showing(() => setAll(true))}>{`All ${mistakes.length}`}</Btn> : null}
         </Section>
       ) : null}
       {begun.length > 0 ? (
@@ -236,5 +236,5 @@ function Going() {
   const job = useJobs().find(({ kind }) => kind !== 'game');
   if (!job) return null;
   if (job.status === 'failed') return <Failed onRetry={() => void refreshGames()}>{job.error ?? 'New games could not be fetched.'}</Failed>;
-  return <Notice>{jobWords(job)}</Notice>;
+  return <Notice aloud={stepWords(job)}>{jobWords(job)}</Notice>;
 }

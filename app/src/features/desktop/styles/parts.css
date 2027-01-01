@@ -215,7 +215,7 @@ button.move[aria-current] {
   height: var(--low);
   padding-inline: var(--s-3);
 }
-.btn:disabled {
+.btn:is(:disabled, [aria-disabled='true']) {
   opacity: 0.45;
 }
 .btn[aria-busy='true'] {
@@ -945,13 +945,13 @@ kbd {
   :is(.btn.ink, .ib.main):not(:disabled, [aria-disabled='true']):hover {
     background: color-mix(in oklab, var(--key) 86%, var(--on-key));
   }
-  .btn.quiet:not(:disabled):hover {
+  .btn.quiet:not(:disabled, [aria-disabled='true']):hover {
     background: color-mix(in oklab, var(--ink) 9%, var(--press));
   }
-  :is(.box, .notice) .btn.quiet:not(:disabled):hover {
+  :is(.box, .notice) .btn.quiet:not(:disabled, [aria-disabled='true']):hover {
     background: color-mix(in oklab, var(--ink) 7%, var(--raised));
   }
-  .btn.pen:not(:disabled):hover {
+  .btn.pen:not(:disabled, [aria-disabled='true']):hover {
     background: var(--pen-2);
   }
   .btn.bare:not(:disabled, [aria-disabled='true']):hover,

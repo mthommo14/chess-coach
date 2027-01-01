@@ -3,7 +3,8 @@ import { useSyncExternalStore } from 'react';
 
 import type { Color } from '@/api/types';
 
-import { colorName, turnOf, type Clock } from '../../store/model';
+import { colorName, turnOf, type Board, type Clock } from '../../store/model';
+import { isGame, isTwo, playFen } from '../../store/play';
 import { clockText, leftOf } from './clock';
 
 const SHORT_MS = 20_000;
@@ -24,4 +25,17 @@ export function Time({ clock, side, fen }: { readonly clock: Clock; readonly sid
       {clockText(left)}
     </span>
   );
+}
+
+/** Says once that the time gets short, which the clock shows by its colour. Of Stockfish's time only the clock speaks. */
+export function ShortOfTime({ board }: { readonly board: Board }) {
+  const clock = board.subject.kind === 'play' && isGame(board) ? board.subject.clock : null;
+  const two = isTwo(board);
+  const words = () => {
+    if (!clock) return '';
+    const turn = turnOf(playFen(board));
+    const short = (['white', 'black'] as const).filter((side) => (two || side === board.side) && leftOf(clock, side, turn, Date.now()) <= SHORT_MS);
+    return short.map((side) => `${two ? `${colorName(side)} has` : 'You have'} less than ${SHORT_MS / 1000} seconds left.`).join(' ');
+  };
+  return <span className="sr-only" role="status">{useSyncExternalStore(often, words, words)}</span>;
 }

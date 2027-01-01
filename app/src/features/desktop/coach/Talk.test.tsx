@@ -1,4 +1,4 @@
-import { doing, draw, type Drawn } from '../../../../dev/fake-page';
+import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 
 import { chatReducer, INITIAL_CHAT_STATE, type ChatAction, type ChatState } from '@/features/chat/chatReducer';
 
@@ -117,4 +117,25 @@ test('an answer is read out once it is whole, and after one that did not come th
   page.again(talk(failed));
   await pass(300);
   expect(heard).toEqual([]);
+});
+
+test('whoever goes along the talk with the keyboard keeps their place when what they pressed is gone', () => {
+  const long = asks('a '.repeat(300));
+  const failed = { ...on(INITIAL_CHAT_STATE, long), error: { code: 'x', message: 'It did not work.', retryOf: 'q' } } as unknown as ChatState;
+  page.again(talk(failed));
+  const list = page.box.querySelector<HTMLElement>('.talk')!;
+  const named = (name: string) => [...list.querySelectorAll('button')].find((one) => one.textContent === name);
+  const at = () => document.activeElement as HTMLElement;
+  doing(() => list.focus());
+  press('Home');
+  press('ArrowRight');
+  expect(at()).toBe(named('Show all of it'));
+  doing(() => at().click());
+  expect(at()).toBe(list.firstElementChild);
+  doing(() => named('Try again')!.focus());
+  page.again(talk({ ...failed, error: null }));
+  expect(at().closest('.talk > li')).not.toBeNull();
+  // And out of it the Tab key finds its way in again.
+  doing(() => at().blur());
+  expect(list.tabIndex).toBe(0);
 });

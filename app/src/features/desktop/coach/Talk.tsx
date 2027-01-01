@@ -12,6 +12,7 @@ import { Icon } from '../Icon';
 import type { Choices } from '../store/model';
 import { activeThread, boardOf } from '../store/threads';
 import { workspace } from '../store/workspace';
+import { lastWasKey } from '../shell/Skips';
 import { Btn, Dots, IconBtn, Notation, Row as MadeRow, San, SideSquare } from '../ui';
 import { drewWith } from './aboutDrawing';
 import { aboutByRow, type About } from './context';
@@ -96,6 +97,11 @@ export function Talk({ chat, read, entries, choices, answers, step, phone, ...ar
     const on = entries.findLast((entry) => (entry.kind === 'told' ? isNow(entry.row, now) : entry.item.kind === 'assistant' && answerOf(entry.item).rows.some((row) => isNow(row, now))));
     return [...rowsLeft(workspace.get().active), ...(on ? [on.kind === 'told' ? on.row.id : on.item.id] : [])];
   });
+  // The button goes as soon as the end is in sight, and whoever pressed it with a key is there as well.
+  const toNewest = () => {
+    toEnd();
+    if (lastWasKey()) go(list.current!.lastElementChild, { preventScroll: true });
+  };
   return (
     <>
       <div ref={scroller} className="scroll" tabIndex={-1}>
@@ -115,7 +121,7 @@ export function Talk({ chat, read, entries, choices, answers, step, phone, ...ar
           {chat.error ? <Trouble error={chat.error} onAgain={around.hands.again} /> : null}
         </ol>
       </div>
-      {away ? <IconBtn icon="arrow-down" label="To the newest words" className="newest" onClick={toEnd} /> : null}
+      {away ? <IconBtn icon="arrow-down" label="To the newest words" className="newest" onClick={toNewest} /> : null}
       <p className="sr-only" aria-live="polite">
         {newest}
         {/* Of its own, so that the words are not read once more when the answers go. */}
@@ -221,10 +227,10 @@ function useFollowing(asked: string | null, mine: string | null, answers: string
   return { scroller, list, away, toEnd: () => following.current!.toEnd() };
 }
 
-const go = (row: Element | null | undefined) => {
+const go = (row: Element | null | undefined, how?: FocusOptions) => {
   if (!(row instanceof HTMLElement)) return;
   row.tabIndex = -1;
-  row.focus();
+  row.focus(how);
 };
 
 /**
@@ -236,14 +242,18 @@ function useTalkKeys(list: RefObject<HTMLOListElement | null>) {
   // A button in the talk is reached with the arrows, wherever it is drawn.
   useLayoutEffect(() => {
     for (const one of list.current!.querySelectorAll<HTMLElement>(':is(a, button):not([tabindex="-1"]), [tabindex="0"]')) one.tabIndex = -1;
+    // "Try again" goes with its press, and nobody is told that it had the focus. Without this the list would be no stop of
+    // the Tab key any more.
+    if (walking && document.activeElement === document.body) go(list.current!.lastElementChild);
   });
   return {
     tabIndex: walking ? -1 : 0,
     onFocus: (event: FocusEvent<HTMLOListElement>) => {
       // A press on the words is no walk: it would jump to the last message, and no words could be marked.
-      if (event.target !== event.currentTarget || !event.currentTarget.matches(':focus-visible')) return;
+      if (!event.target.matches(':focus-visible')) return;
+      // Somebody who comes back from another window or from the menu is at the message where they were.
       setWalking(true);
-      go(event.currentTarget.lastElementChild);
+      if (event.target === event.currentTarget) go(event.currentTarget.lastElementChild);
     },
     onBlur: (event: FocusEvent<HTMLOListElement>) => {
       if (!event.currentTarget.contains(event.relatedTarget)) setWalking(false);
@@ -287,7 +297,18 @@ function Mine({ item, day, drew }: { readonly item: UserItem; readonly day: stri
         <span className="sr-only">You: </span>
         {drew ? <SmallWithDrawing className="drew" size={64} fen={drew.fen} flip={drew.orientation === 'black'} strokes={strokesFrom(drew.drawn!)} /> : null}
         {san ? <San number={number} san={san} /> : cut ? <span className="long">{text}</span> : (answer?.move ?? text)}
-        {cut ? <button type="button" onClick={() => setAll(true)}>Show all of it</button> : null}
+        {cut ? (
+          <button
+            type="button"
+            onClick={({ currentTarget, detail }) => {
+              // It goes with its press, and a key goes on at the message.
+              if (detail === 0) go(currentTarget.closest('li'));
+              setAll(true);
+            }}
+          >
+            Show all of it
+          </button>
+        ) : null}
       </div>
     </li>
   );

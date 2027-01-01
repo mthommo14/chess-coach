@@ -301,7 +301,7 @@ function Card({ spot, thread, board, single, on, lies, meant, tabIndex, onOpen, 
         onMore(event.button === 2 ? { x: event.clientX, y: event.clientY } : event.currentTarget);
       }}
     >
-      <button type="button" className="face" data-spot={spot.id} data-meant={meant || undefined} tabIndex={tabIndex} aria-label={label} aria-current={on || undefined} aria-haspopup="menu" onClick={onOpen} onFocus={onFocus} onKeyDown={onKeyDown}>
+      <button type="button" className="face" data-spot={spot.id} data-meant={meant || undefined} tabIndex={tabIndex} aria-label={label} aria-current={on || undefined} aria-keyshortcuts="F2 Delete" onClick={onOpen} onFocus={onFocus} onKeyDown={onKeyDown}>
         <SmallBoard fen={board.fen} flip={board.flip} last={board.last} size={spot.w} stamped />
         {children ? null : (
           <span className="lip">
@@ -311,7 +311,7 @@ function Card({ spot, thread, board, single, on, lies, meant, tabIndex, onOpen, 
         )}
       </button>
       {children ? <div className="lip">{children}</div> : (
-        <button type="button" className="more-of-spot" tabIndex={-1} aria-label={`More for ${label}`} onClick={(event) => onMore(event.currentTarget)}>
+        <button type="button" className="more-of-spot" tabIndex={-1} aria-label={`More for ${label}`} aria-haspopup="menu" onClick={(event) => onMore(event.currentTarget)}>
           <Icon name="ellipsis" size={16} />
         </button>
       )}

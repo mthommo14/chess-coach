@@ -31,6 +31,7 @@ KEEP_FROM = 12  # a shallower search takes no longer than looking it up
 MAX_BYTES = 100_000_000
 DROP = 0.2  # the part that goes when it is full, the longest unused first
 DAY = 86_400
+WAIT = 2  # seconds, while somebody else writes: then the search is not kept this time
 
 _on = False
 
@@ -132,7 +133,7 @@ def _open() -> Iterator[sqlite3.Connection | None]:
     try:
         new = not path.exists()
         path.parent.mkdir(parents=True, exist_ok=True)
-        con = sqlite3.connect(path, timeout=2, isolation_level=None)
+        con = sqlite3.connect(path, timeout=WAIT, isolation_level=None)
         if new:
             # Then readers do not wait for a writer. SQLite refuses at once, without waiting, when someone else is
             # making the file just now, and they set it.

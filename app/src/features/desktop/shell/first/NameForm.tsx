@@ -51,7 +51,7 @@ export function NameForm({ linking, look, bare = false, onWithout, after }: {
 export function Ways({ linking: { link, busy, remedy }, onWithout }: { readonly linking: Linking; readonly onWithout?: () => void }) {
   const press = (what: Remedy) => (what === 'without' ? onWithout?.() : remedy(what));
   return link.trouble?.remedies.map((what) => (
-    <Btn key={what} look="quiet" disabled={busy !== null} busy={what === 'again' && busy !== null} onClick={() => press(what)}>{remedyLabel(what, link.site)}</Btn>
+    <Btn key={what} look="quiet" disabled={busy !== null && what !== 'again'} busy={what === 'again' && busy !== null} onClick={() => press(what)}>{remedyLabel(what, link.site)}</Btn>
   ));
 }
 

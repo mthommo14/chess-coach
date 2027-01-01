@@ -28,7 +28,7 @@ export function Alone({ board, under, foot, children }: {
   useTable(plan, NOTHING_LIES, UNMOVED);
   return (
     <div className="cc app first" data-hold={hold} data-typing={typing ? '' : undefined} style={typing ? { top: typing.top } : undefined}>
-      {foot ? <Skips onText={focusComposer} /> : null}
+      {foot ? <Skips board onText={focusComposer} /> : null}
       {hold === 'phone' ? (
         <header className="brand" data-ground="table">
           <Name />

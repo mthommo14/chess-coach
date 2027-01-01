@@ -10,7 +10,7 @@ const ROUND = PILL / 2;
 const LEAF: Readonly<Record<Hold, readonly [top: number, foot: number]>> = { table: [18, 18], phone: [14, 0], side: [0, 0] };
 
 /** How high the menu is. A finger needs higher rows than a pointer, and on a phone on its side they stand in two columns. */
-const HIGH = { places: { table: 424, phone: 478, side: 334 }, keys: { table: 536, phone: 536, side: 536 } } as const;
+const HIGH = { places: { table: 424, phone: 478, side: 334 }, keys: { table: 614, phone: 614, side: 614 } } as const;
 /** It leaves so much free at the far edge of the window. */
 const FREE = 12;
 

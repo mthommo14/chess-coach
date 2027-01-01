@@ -218,6 +218,10 @@
     height: 6px;
     background: linear-gradient(transparent, var(--sheet));
   }
+  /* The row of answers goes to the edge of the glass. Beside a board it ends with the box that it lies in. */
+  & > .foot .opts {
+    margin-right: -8px;
+  }
   & > .middle .talk {
     padding-bottom: 10px;
     /* A word that the board brings into sight has nothing over it, where the last strip of what comes before it was left. */
@@ -237,19 +241,31 @@
       min-height: 0;
     }
   }
-  /* On a low phone the small diagram would take their place. The board right over them has that position with a press. */
+  /* On a low phone the small diagram would take their place, and where there are four lines it is cut off. The board right
+     over them has that position with a press. */
   @media (max-height: 700px) {
     & .beside > .print-press {
       display: none;
     }
   }
-  /* The answers are one row that is pushed sideways, so that the coach's words have the most of the room. */
+  @container hand (max-height: 125px) {
+    & .beside > .print-press {
+      display: none;
+    }
+  }
+}
+
+/* ---------- the answers in one row ---------- */
+
+/* So that the coach's words have the most of the room: while the sheet is low, beside the board of a phone on its side, and
+   pulled up on a low one (`SHEET` in geometry.ts has the height of it). It is pushed sideways where they do not fit. */
+.app[data-hold='phone']:not(.first) > .sheet:not([data-up]),
+.app[data-hold='side'] > .sheet {
   & > .foot .opts {
     display: flex;
     flex-wrap: nowrap;
     gap: 6px;
     min-width: 0;
-    margin-right: -8px;
     /* The first begins where the words over it do. */
     padding: 0 8px;
     overflow: auto hidden;
@@ -264,6 +280,7 @@
   }
   & > .foot .ask {
     padding: 2px 0 0;
+    overflow: visible;
     border: 0;
   }
   & > .foot .ask > h3 {
@@ -289,7 +306,7 @@
     flex: none;
     width: auto;
     max-width: 280px;
-    padding: 4px 14px;
+    padding: 2px 14px;
     /* The same whether the app offers it or the coach: one puzzle has it from the one, and the next from the other. */
     border-radius: 22px;
     background: var(--press);
@@ -297,6 +314,14 @@
   }
   & > .foot .opt.pressed {
     background: var(--pen-2);
+  }
+  /* Before the row is pushed, the words of each go in two lines, as far as `--half` of them (Choices.tsx) lets it. */
+  & > .foot .opt:not(:has(small)) {
+    flex: 0 1 auto;
+    min-width: calc(var(--half) * 1ch + 28px);
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
   }
   & > .foot .opt:only-child {
     max-width: 100%;
@@ -309,6 +334,55 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+/* Pulled up in a low window. In any other there is room for them one under the other, and for all of their words. */
+@media (max-height: 700px) {
+  .app[data-hold='phone']:not(.first) > .sheet[data-up] {
+    & > .foot .opts {
+      flex-wrap: nowrap;
+      overflow: auto hidden;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      mask-image: linear-gradient(to left, transparent, #000 var(--more, 0px));
+    }
+    & > .foot .opt {
+      flex: none;
+      max-width: 280px;
+      padding-block: 2px;
+    }
+    & > .foot .opt:not(:has(small)) {
+      flex: 0 1 auto;
+      min-width: calc(var(--half) * 1ch + 28px);
+      text-align: center;
+      text-wrap: balance;
+    }
+  }
+}
+/* Beside the board of a small phone three of them have only just room, so they share the row. At 568 by 320 the three under
+   a review fill it to the pixel, and most of them have more at their sides than this, because few letters are as wide as 1ch. */
+@media (max-width: 700px) {
+  .app[data-hold='side'] > .sheet > .foot > .box .opts > .opt:not(:only-child, :has(small)) {
+    flex-grow: 1;
+    justify-content: center;
+    min-width: calc(var(--half) * 1ch + 4px);
+    padding-inline: 2px;
+  }
+}
+/* The board right beside the words has the position of the small diagram, and a narrow sheet needs all of its width for them. */
+.app[data-hold='side'] > .sheet .beside > .print-press {
+  @container talk (max-width: 340px) {
+    display: none;
+  }
+  .app[data-typing] & {
+    display: none;
+  }
+}
+.app[data-hold='side'][data-typing]:not(.first) > .sheet {
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+}
+/* A keyboard leaves a phone on its side no room for the tabs, and nobody presses them while they type to the coach. */
+.app[data-hold='side'][data-typing]:not([data-naming]) > .sheet > .pull-head {
+  display: none;
 }
 /* With a question of the app and its answers under it a low phone has less than two lines left. The coach's one fits there, and
    half of what the player has said themselves is only in the way. */
@@ -327,7 +401,7 @@
 
 /* While the sheet is low there are too few lines for them to fade out behind it (talk.css). Half on what is under it, at
    the side, it covers next to nothing of them. */
-.app[data-hold='phone'] > .sheet:not([data-up]) > .middle > .newest {
+.app:is([data-hold='phone'], [data-hold='side']) > .sheet:not([data-up]) > .middle > .newest {
   right: 10px;
   bottom: -20px;
   left: auto;
@@ -335,7 +409,7 @@
   background: none;
   box-shadow: none;
 }
-.app[data-hold='phone'] > .sheet:not([data-up]) > .middle > .newest::before {
+.app:is([data-hold='phone'], [data-hold='side']) > .sheet:not([data-up]) > .middle > .newest::before {
   content: '';
   position: absolute;
   z-index: -1;

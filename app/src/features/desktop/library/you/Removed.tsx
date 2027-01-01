@@ -8,7 +8,7 @@ import { choiceOf } from '@/features/players/usePlayers';
 import { messageOf } from '../../drive/walks';
 import { useResource } from '../../resource';
 import { showToast } from '../../toast';
-import { Btn, Dots } from '../../ui';
+import { Btn, Dots, showing } from '../../ui';
 import { Rows, Section } from '../Page';
 import { detailOf } from './words';
 
@@ -40,7 +40,7 @@ export function Removed() {
           return { id: one.id, title, detail: detailOf(one), end: busy === one.id ? <Dots /> : 'Bring back', label: `Bring back ${title}`, onClick: () => back(one.id) };
         })}
       />
-      {data.players.length > FEW && !all ? <Btn look="quiet" className="more" onClick={() => setAll(true)}>{`All ${data.players.length}`}</Btn> : null}
+      {data.players.length > FEW && !all ? <Btn look="quiet" className="more" onClick={showing(() => setAll(true))}>{`All ${data.players.length}`}</Btn> : null}
     </Section>
   );
 }

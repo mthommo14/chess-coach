@@ -1003,6 +1003,36 @@
   padding: 0 8px;
   transition: opacity var(--quick);
 }
+/* Beside a board that is small because the window is low: as wide and as far from it as `PHONE.nameBeside` in geometry.ts. */
+.app[data-hold='phone'] .on-stage[data-names='r'] > .side-line {
+  left: calc(100% + 10px);
+  gap: 4px 8px;
+  width: 96px;
+  height: auto;
+  padding: 0;
+  & > b {
+    flex-basis: calc(100% - 19px);
+  }
+  & > .taken {
+    flex: 1;
+    min-width: 0;
+    padding-left: 0;
+  }
+  & > .taken > img {
+    width: 15px;
+    height: 15px;
+  }
+  & > .taken > img:not(:first-child, .next-kind) {
+    margin-left: calc(min(9px, (100% - var(--kinds) * 15px) / var(--more)) - 15px);
+  }
+  & > .ahead {
+    order: 2;
+  }
+  & > .clock {
+    order: 3;
+    margin-left: 0;
+  }
+}
 /* They are not there when the board is small, and go as soon as it is on its way. */
 [data-pulls='sheet'] .stage .side-line {
   opacity: 0;

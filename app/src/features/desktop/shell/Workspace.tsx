@@ -40,17 +40,18 @@ import { follow } from './history';
 import { EveryThread, ThreadList, ThreadRail, usePlaces } from './joined';
 import { Keys } from './Keys';
 import { Leaf } from './Leaf';
+import { useNaming } from './naming';
 import { usePageKeys, type KeyActs } from './pageKeys';
 import { Paste } from './Paste';
 import { Pill } from './Pill';
 import { showsOne } from './places';
 import { Search } from './Search';
-import { Skips, useFocusKept } from './Skips';
+import { Skips, toBoard, useFocusKept } from './Skips';
 import { Grip } from './table/Grip';
 import { useKept } from './table/kept';
 import { isInSight, sideOf } from './table/moving';
 import { SheetHead } from './table/SheetHead';
-import { bringBack, byKey, putAway, toggleBoth, toggleSheet } from './table/sheets';
+import { bringBack, byKey, layList, putAway, toggleBoth, toggleSheet } from './table/sheets';
 import { Tongue } from './table/Tongue';
 import { thing, useTable } from './table/things';
 import { useRaised } from './useRaised';
@@ -75,6 +76,7 @@ export function Workspace() {
   const looksFor = menuNow !== null || stepped !== null;
   const typing = phone && !looksFor ? above : null;
   const finding = phone && looksFor ? above : null;
+  const naming = useNaming() && typing !== null;
 
   const library = usePick((space) => space.library);
   const looking = usePick(isLooking);
@@ -103,13 +105,13 @@ export function Workspace() {
   const up = raised && hold === 'phone' && library === null;
   const listOver = listed && phone;
   useOver(up ? 1 : 0, () => setRaised(false));
-  useOver(listOver ? 1 : 0, () => setListed(false));
+  useOver(listOver ? 1 : 0, () => layList(false, setListed));
   useOver(stepped ? 1 : 0, back.leave);
   useOver(menuNow ? 1 : 0, menu.close);
 
   const moved = useKept();
   // The board of an open page has its place on a table. A phone has room for it only where one thing of the page is open.
-  const lying: Lying = { page: library === null ? null : settingUp ? 'large' : !phone || (looking && opened) ? 'board' : 'none', names, two: right === null ? null : board === right ? 'r' : 'l', back: stepped, up, list: listOver, typing: typing?.height ?? null, finding: finding?.height ?? null };
+  const lying: Lying = { page: library === null ? null : settingUp ? 'large' : !phone || (looking && opened) ? 'board' : 'none', names, two: right === null ? null : board === right ? 'r' : 'l', back: stepped, up, list: listOver, typing: typing?.height ?? null, naming, finding: finding?.height ?? null };
   const plan = planOf(frame, lying, moved);
   const { things } = plan;
   useForward(library !== null && things.board?.away ? null : left, right, stepped !== null);
@@ -146,7 +148,7 @@ export function Workspace() {
     back.close();
     if (!phone) requestAnimationFrame(focusComposer);
   };
-  const toggleList = () => (phone ? setListed(!listed) : toggleSheet('list'));
+  const toggleList = () => (phone ? layList(!listed, setListed) : toggleSheet('list'));
   /** All the boards are looked at, and nothing else lies over them. */
   const stepBack = () => {
     setRaised(false);
@@ -154,6 +156,11 @@ export function Workspace() {
     back.open();
   };
   usePinch(stepBack);
+  /** The button for it goes with its press, and whoever pressed it with a key is at the board. */
+  const lower = () => {
+    flushSync(() => setRaised(false));
+    toBoard()?.focus({ preventScroll: true });
+  };
   const goTo = (view: LibraryView) => byKey(() => visit(view));
   const acts: KeyActs = {
     search: byKey(() => menu.open('places')),
@@ -181,7 +188,7 @@ export function Workspace() {
     // Out of what was entered last: the list or the sheet over the board, what lies on the board, then the page, from a
     // place inside it to where it begins.
     leave: () => {
-      if (listOver) setListed(false);
+      if (listOver) layList(false, setListed);
       else if (up) setRaised(false);
       else if (!library || wayBack(workspace.onShow()) !== null) goBack();
       else if (!stepOut()) leaveLibrary();
@@ -197,18 +204,18 @@ export function Workspace() {
 
   return (
     // No size of the plan stands here for the styles: everything on the table would be styled again with each change of it.
-    <div className="cc app" data-hold={hold} data-typing={typing ? '' : undefined} data-page={library ?? undefined} data-back={stepped ? '' : undefined} style={{ top: (typing ?? finding)?.top }}>
+    <div className="cc app" data-hold={hold} data-typing={typing ? '' : undefined} data-naming={naming ? '' : undefined} data-page={library ?? undefined} data-back={stepped ? '' : undefined} style={{ top: (typing ?? finding)?.top }}>
       <Drivers beside={beside} />
       {/* Among all boards there is nothing to go past, and what these lead to is not there. */}
-      {stepped ? null : <Skips onText={type} />}
+      {stepped ? null : <Skips onText={type} board={!listOver && !up && !pressed && things.board?.away !== true} />}
       {/* Where one is now, for who does not see that another thread or page has come. */}
       <span className="sr-only" role="status">{here.moved ? title : ''}</span>
       {/* The title of a thread stands on the coach's sheet, and here while that is put away. */}
       {library === null && !stepped && (!inSight.talk || listOver) ? <h1 className="sr-only">{title}</h1> : null}
-      {hold === 'side' || stepped ? null : <ThreadRail width={frame.width} phone={phone} beside={beside} worn={worn} onPaste={() => setPasting(true)} onNew={begin} onAll={stepBack} />}
+      {hold === 'side' || stepped ? null : <ThreadRail width={frame.width} phone={phone} under={listOver} beside={beside} worn={worn} onPaste={() => setPasting(true)} onNew={begin} onAll={stepBack} />}
       <EveryThread frame={frame} hold={hold} beside={beside} />
       <OnTable at="board" id={left} meant={left === board} away={listOver || stepped !== null || things.board?.away === true} under={up || pressed} {...lies}>
-        {up ? <button type="button" className="lower" aria-label="Back to the board" onClick={() => setRaised(false)} /> : null}
+        {up ? <button type="button" className="lower" aria-label="Back to the board" onClick={lower} /> : null}
         {pressed ? <button type="button" className="lower" aria-label="Put this on the table" onClick={bringToTable} /> : null}
       </OnTable>
       {right === null ? null : <OnTable at="beside" id={right} meant={right === board} away={stepped !== null} {...lies} />}
@@ -232,7 +239,7 @@ export function Workspace() {
       <Unfold plan={plan}>
         {(now) => (now.what === 'keys' ? <Keys /> : <Search places={places} typing={now.typing} touch={phone} onPaste={() => setPasting(true)} onHome={begin} onBoards={stepBack} />)}
       </Unfold>
-      <ThreadList away={!inSight.list} onSearch={() => menu.open('places')} onNew={begin} onAway={() => (phone ? setListed(false) : putAway('list'))} onGone={() => setListed(false)} />
+      <ThreadList away={!inSight.list} onSearch={() => menu.open('places')} onNew={begin} onAway={() => (phone ? layList(false, setListed) : putAway('list'))} onGone={() => setListed(false)} />
       {things.gripList ? <Grip of="list" size={things.list!.w} flat={false} /> : null}
       {pasting ? <Paste onPaste={pasteBoard} onClose={() => setPasting(false)} /> : null}
       <Table />

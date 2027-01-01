@@ -10,7 +10,7 @@ import { move } from '../store/moves';
 import { hinted } from '../store/play';
 import { stripOf } from '../store/status';
 import { actOnPuzzle, noteBoards, setBoard, setLoaded } from '../store/subjects';
-import { walkBoard, walkMove, walkStep, walkTried } from '../store/walk';
+import { walkBoard, walkHelped, walkMove, walkStep, walkTried } from '../store/walk';
 import { piecesOf, saidOn } from './said';
 
 const FORK = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!; // Ne7+ Kh8 Nxc8
@@ -63,6 +63,14 @@ test('a lesson that begins to play says each move, and that it stands at the sta
   expect(said(step(played, -1))).toBe('Before the first move.');
 });
 
+test('a clue of a lesson names the piece that it marks, and with the second square where that goes', () => {
+  const board = { id: 'e', kind: 'find_move', fen: START_FEN, orientation: 'white', moves: [], arrows: [], highlights: [], answers: [{ uci: 'e2e4', san: 'e4' }], prompt: 'Move your pawn.' };
+  const lesson = { id: 'w', title: 'The pawn', how: 'together', part: '1', parts: [], step: 1, steps: 1, status: 'going', says: '', choices: null, board } as unknown as Walk;
+  const asked = walkStep(walkBoard('b', lesson), lesson, { plays: true });
+  const clue = (...highlights: readonly string[]) => walkHelped(asked, { result: 'clue', says: '', line: [], arrows: [], highlights, tries: 0, choices: null });
+  expect([said(clue('e2')), said(clue('e2', 'e4'))]).toEqual(['Hint: the pawn on e2.', 'Hint: the pawn on e2 to e4.']);
+});
+
 test('a hint on a board without a game names the piece as well', () => {
   expect(said(hinted(freeBoard('b'), START_FEN, 'e2e4'))).toBe('Hint: the pawn on e2.');
 });
@@ -84,4 +92,13 @@ test('what the coach shows is not taken for a move of the game', () => {
 test('where the pieces are, side by side', () => {
   expect(piecesOf('k7/8/8/3p4/4P3/8/8/6RK w - - 0 1')).toBe('White: king h1, rook g1, pawn e4. Black: king a8, pawn d5.');
   expect(piecesOf(START_FEN)).toMatch(/rooks a1 and h1, bishops c1 and f1, knights b1 and g1, pawns a2, b2, c2, .+ and h2\. Black: king e8/);
+});
+
+test('a move of a game is said with its mark, and a hint on a move that is tried again names the piece', () => {
+  const game = { ...freeBoard('b'), subject: { kind: 'game', id: 'g1' } } as unknown as Board;
+  const played = { ...game, line: move(freeBoard('b'), 'e2e4', 0).line };
+  expect(saidOn(played, stripOf(played), 'mistake').news).toMatch(/pawn e4, mistake\.$/);
+  expect(saidOn(played, stripOf(played)).news).toMatch(/pawn e4\.$/);
+  const again = { ...game, retry: 1, clue: { fen: START_FEN, squares: ['g1'], arrows: [] } } as unknown as Board;
+  expect(saidOn(again, { left: 'Find a better move.' } as never).asks).toBe('Find a better move. Hint: the knight on g1.');
 });

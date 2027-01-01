@@ -148,10 +148,13 @@ export function rowOf({ opening, verdict, ...game }: Pick<GameSummary, 'outcome'
 
 // ---------- work that goes on ----------
 
-/** What a job is doing, with how far it has got where that is known. */
-export function jobWords({ kind, step, done, total }: Pick<Job, 'kind' | 'step' | 'done' | 'total'>): string {
-  const what = step ?? (kind === 'game' ? 'Waiting for Stockfish' : 'Looking for new games');
-  return total > 0 ? `${what}, ${done} of ${total}` : what;
+/** What a job is doing. */
+export const stepWords = ({ kind, step }: Pick<Job, 'kind' | 'step'>): string => step ?? (kind === 'game' ? 'Waiting for Stockfish' : 'Looking for new games');
+
+/** The same with how far it has got, where that is known. */
+export function jobWords(job: Pick<Job, 'kind' | 'step' | 'done' | 'total'>): string {
+  const { done, total } = job;
+  return total > 0 ? `${stepWords(job)}, ${done} of ${total}` : stepWords(job);
 }
 
 /** Where a job was at a moment. */

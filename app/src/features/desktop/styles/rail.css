@@ -22,6 +22,10 @@
   --end: inherit;
 }
 
+/* Whoever types to the coach on a phone asks about the board that is on show, and that has their room. */
+.app[data-hold='phone'][data-typing]:not([data-page], [data-naming]) > .rail {
+  display: none;
+}
 /* It covers the window, so that a board can go from here to anywhere, and nothing of it but the boards and the menus is there
    to press. */
 .rail,

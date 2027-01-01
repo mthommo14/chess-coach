@@ -275,3 +275,17 @@
     }
   }
 }
+/* On the lowest, and beside the board of a phone on its side, what is said is set smaller too, so that the answers have the room.
+   geometry.ts has this height as well. */
+@media (max-height: 640px) {
+  .app.first:not([data-hold='table']) > .sheet .hello {
+    padding-top: 10px;
+    & > .lead {
+      font-size: 20px;
+      line-height: 26px;
+    }
+    & > .about {
+      font: var(--t-small);
+    }
+  }
+}
