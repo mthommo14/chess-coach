@@ -5,17 +5,10 @@ import chess.engine
 import pytest
 
 from chess_coach import commentary, exchange, level, play, state, triage, verdict
-from chess_coach.coach import engine
 from tests import games
+from tests.world import HANGS
 
 # White's queen can take a pawn that a knight guards.
-HANGS = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
-
-
-@pytest.fixture(scope="module", autouse=True)
-def stop_engine():
-    yield
-    engine.close()
 
 
 @pytest.fixture

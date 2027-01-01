@@ -10,9 +10,9 @@ from fastapi.testclient import TestClient
 
 from chess_coach import analyse, api, config, db, endpoints, jobs, level, newcomer, players, state, stockfish
 from chess_coach.coach import prompts
-from tests.sites_fake import chess_com_game, lichess_game
+from tests.sites_fake import NOW, chess_com_game, lichess_game
+from tests.world import refused
 
-NOW = 1_797_000_000
 HOUR = 3600
 MOVES = "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Nxd5 6. Nxf7 Kxf7"
 # Everything a player's screens ask for. None of it may fail for somebody who has nothing yet.
@@ -36,13 +36,6 @@ def client(sites, no_process):
         yield c
 
 
-@pytest.fixture
-def nobody(monkeypatch, tmp_path):
-    """A new installation: no settings file and nothing in the environment."""
-    monkeypatch.delenv("CHESS_COACH_USERNAME")
-    monkeypatch.setattr(config, "player_file", lambda: tmp_path / "no-player.json")
-
-
 def as_(player: dict) -> dict:
     return {players.HEADER: player["id"]}
 
@@ -51,11 +44,6 @@ def add(client, **body) -> dict:
     reply = client.post("/api/players", json=body)
     assert reply.status_code == 200, reply.text
     return reply.json()
-
-
-def refused(reply, status: int, code: str) -> str:
-    assert (reply.status_code, reply.json()["error"]["code"]) == (status, code), reply.text
-    return reply.json()["error"]["message"]
 
 
 # ---------- a first visit ----------

@@ -28,11 +28,9 @@ ROOT = config.ENGINE_ROOT.parent
 
 
 @pytest.fixture
-def backend(data_dir, monkeypatch):
+def backend(data_dir, nobody, monkeypatch):
     """The real server on a port of its own, on a new installation: nobody set up and no games. With a token it is
     the one that is started for the phone."""
-    monkeypatch.delenv("CHESS_COACH_USERNAME")
-    monkeypatch.setattr(config, "player_file", lambda: data_dir / "no-player.json")
     monkeypatch.setenv("CHESS_COACH_WEB_DIR", str(data_dir / "no-page"))
     running = []
 

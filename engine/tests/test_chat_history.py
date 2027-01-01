@@ -28,16 +28,11 @@ KEPT = [
 ]
 
 
-@pytest.fixture(params=["sqlite", "postgres"])
-def client(request, chat_client):
-    if request.param == "postgres":
-        request.getfixturevalue("shared")
-    return chat_client
-
-
 def ask(client, message: str, session_id: str | None = None, **more) -> str:
     sent = {"session_id": session_id, "message": message} | more
-    return parse_stream(client.post("/api/chat", json=sent).text)[0][1]["session_id"]
+    answer = client.post("/api/chat", json=sent)
+    assert answer.status_code == 200, answer.text
+    return parse_stream(answer.text)[0][1]["session_id"]
 
 
 def read(client, session_id: str) -> list[dict]:

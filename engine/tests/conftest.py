@@ -23,7 +23,7 @@ os.environ["CHESS_COACH_DATA_DIR"] = _nowhere.name
 os.environ["OMP_NUM_THREADS"] = "1"
 
 from chess_coach import cache, config, openings
-from chess_coach.coach import engine, explain, known, reread, tools
+from chess_coach.coach import board, engine, explain, known, reread, tools
 from tests import world
 from tests.chat_fakes import FakeClient
 
@@ -83,6 +83,21 @@ def no_stockfish_is_left_behind():
     engine.close()
 
 
+@pytest.fixture(autouse=True, scope="module")
+def stop_engine():
+    """The shared processes end with each file of tests, so that no file starts with what another one left in them."""
+    yield
+    engine.close()
+
+
+@pytest.fixture(autouse=True)
+def fresh_memory():
+    """The positions the coach was told of are forgotten with the test that told them."""
+    board.forget_all()
+    yield
+    board.forget_all()
+
+
 @pytest.fixture(autouse=True)
 def every_search_is_a_search(monkeypatch):
     """Nothing Stockfish found in one test answers the next. Turning the cache on in a test ends with it."""
@@ -116,6 +131,13 @@ def data_dir(tmp_path, monkeypatch):
     the_book.cache_clear()
     yield tmp_path
     the_book.cache_clear()
+
+
+@pytest.fixture
+def nobody(data_dir, monkeypatch):
+    """A new installation: no settings file and no username in the environment."""
+    monkeypatch.delenv("CHESS_COACH_USERNAME")
+    monkeypatch.setattr(config, "player_file", lambda: data_dir / "no-player.json")
 
 
 @pytest.fixture
@@ -233,6 +255,14 @@ def chat_client(built, monkeypatch):
         yield c
 
 
+@pytest.fixture(params=["sqlite", "postgres"])
+def client(request, chat_client):
+    """The app with either database behind it. A file that needs another `client` has its own."""
+    if request.param == "postgres":
+        request.getfixturevalue("shared")
+    return chat_client
+
+
 @pytest.fixture
 def stockfish(built, monkeypatch):
     """A tiny opening book, and a scripted Stockfish to change in the test."""
@@ -310,10 +340,7 @@ def site(shared, built, supabase, resend, monkeypatch):
     from chess_coach import published, server
     from tests import hosted
 
-    openings.openings_dir().mkdir()
-    for part in openings.PARTS:
-        (openings.openings_dir() / f"{part}.tsv").write_text("eco\tname\tpgn\nC25\tVienna Game\t1. e4 e5 2. Nc3\n")
-    openings.import_book()
+    world.opening_book()
     published.publish()
     for name, value in {
         "CHESS_COACH_HOSTED": "1", "ALLOWED_EMAIL": f" {hosted.OWNER.title()} ", "CHESS_COACH_SIGN_UP": "open",

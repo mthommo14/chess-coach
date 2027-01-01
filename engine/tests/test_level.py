@@ -44,9 +44,7 @@ def test_without_a_rating_or_a_word_it_is_a_beginner(data_dir):
     assert config.level() == level.Level("strong", "said", 1850, None)
 
 
-def test_somebody_can_be_taught_before_anybody_is_set_up(data_dir, monkeypatch):
-    monkeypatch.delenv("CHESS_COACH_USERNAME")
-    monkeypatch.setattr(config, "player_file", lambda: data_dir / "no-player.json")
+def test_somebody_can_be_taught_before_anybody_is_set_up(nobody):
     assert config.level() == level.Level("beginner", "unknown", 800, None)
 
 

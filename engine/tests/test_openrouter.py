@@ -12,6 +12,7 @@ from chess_coach import knowledge, state
 from chess_coach.coach import chat, first, known, openrouter, paid, proof, reread, tools
 from tests import world
 from tests.chat_fakes import parse_stream
+from tests.world import HANGS, board_json
 
 
 def stream(*deltas: dict, cost: float | None = 0.0004, ends: str | None = None, done: bool = True) -> str:
@@ -412,9 +413,8 @@ def test_someone_who_does_not_want_to_live_is_sent_to_help_and_not_to_puzzles(se
 
 def test_a_plain_question_about_a_move_never_reaches_the_model(server, built):
     client, _, sent = server
-    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
-    board = {"mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
-             "start_fen": fen, "moves": [], "fen": fen, "answer": None}  # fmt: skip
+    fen = HANGS
+    board = board_json(start_fen=fen, fen=fen)
     body = {"session_id": None, "message": "why is 3.Qxe5+ bad?", "board": board}
     events = parse_stream(client.post("/api/chat", json=body).text)
     said = "".join(d["text"] for n, d in events if n == "text_delta")
@@ -431,15 +431,14 @@ def test_a_plain_question_about_a_move_never_reaches_the_model(server, built):
 
 
 def _asked_with_a_drawing(client, message: str, drawn: dict, fen: str) -> list[tuple[str, dict]]:
-    board = {"mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
-             "start_fen": fen, "moves": [], "fen": fen, "answer": None, "drawn": drawn}  # fmt: skip
+    board = board_json(start_fen=fen, fen=fen, drawn=drawn)
     body = {"session_id": None, "message": message, "board": board}
     return parse_stream(client.post("/api/chat", json=body).text)
 
 
 def test_a_plain_question_about_a_drawing_never_reaches_the_model(server, built):
     client, _, sent = server
-    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    fen = HANGS
     events = _asked_with_a_drawing(client, "What about this square?", {"arrows": [], "squares": ["e5"]}, fen)
     said = "".join(d["text"] for n, d in events if n == "text_delta")
     assert said.startswith("Your queen on h5 attacks their pawn on e5, and their knight on c6 guards it. ")
@@ -448,7 +447,7 @@ def test_a_plain_question_about_a_drawing_never_reaches_the_model(server, built)
 
 def test_a_move_that_is_only_drawn_is_told_as_one_they_may_still_play(server, built):
     client, _, sent = server
-    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    fen = HANGS
     events = _asked_with_a_drawing(client, "What about this move?", {"arrows": [{"from": "h5", "to": "e5"}]}, fen)
     said = "".join(d["text"] for n, d in events if n == "text_delta")
     assert "lets them win a queen for a" in said and " is better: " in said and " was better" not in said and not sent
@@ -492,9 +491,8 @@ def test_a_long_answer_is_made_short_once(server):
 def test_the_model_never_gets_the_board_meant_for_the_app(server, built):
     client, replies, sent = server
     replies.append(stream({"content": "That loses the queen."}))
-    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
-    shown = {"mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
-             "start_fen": fen, "moves": [], "fen": fen, "answer": None}  # fmt: skip
+    fen = HANGS
+    shown = board_json(start_fen=fen, fen=fen)
     body = {"session_id": None, "message": "explain why Qxe5+ is bad", "board": shown}
     events = parse_stream(client.post("/api/chat", json=body).text)
     assert [name for name, _ in events] == [
@@ -552,7 +550,7 @@ def test_nothing_is_asked_once_the_day_is_spent(server, monkeypatch):
 def test_what_code_can_answer_is_answered_also_when_the_day_is_spent(server):
     """The model is asked which known question it is before code looks whether it has the answer by itself."""
     client, _, sent = server
-    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    fen = HANGS
     board = {"mode": "free", "start_fen": fen, "moves": [], "fen": fen}
     body = {"session_id": None, "message": "why is 3.Qxe5+ bad?", "board": board}
     session = parse_stream(client.post("/api/chat", json=body).text)[0][1]["session_id"]

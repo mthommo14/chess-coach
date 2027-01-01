@@ -3,22 +3,8 @@
 Each one is a slip a coach once made: the position is the one it happened in."""
 
 import chess
-import pytest
 
-from chess_coach.coach import board, engine, first, ready, tools
-
-
-@pytest.fixture(autouse=True)
-def fresh_memory():
-    board.forget_all()
-    yield
-    board.forget_all()
-
-
-@pytest.fixture(scope="module", autouse=True)
-def stop_engine():
-    yield
-    engine.close()
+from chess_coach.coach import board, first, ready, tools
 
 
 class Talk:

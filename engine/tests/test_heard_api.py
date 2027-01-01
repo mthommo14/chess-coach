@@ -12,12 +12,10 @@ from tests.hosted import OWNER
 from tests.test_heard import turn as asked
 
 
-@pytest.fixture(params=["sqlite", "postgres"])
-def client(request, chat_client):
-    if request.param == "postgres":
-        request.getfixturevalue("shared")
+@pytest.fixture
+def client(client):
     FakeClient.script = [*text_block_events("A fork hits two things at once."), result()]
-    return chat_client
+    return client
 
 
 def ask(client, message: str, session_id: str | None = None) -> tuple[str, int]:

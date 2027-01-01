@@ -12,22 +12,9 @@ from chess_coach.coach import board, engine, explain, facts, proof, tools, typed
 from chess_coach.coach.sse import Translator
 from tests import world
 from tests.chat_fakes import tool_call
+from tests.world import HANGS
 
 # White's queen can take a pawn that a knight guards.
-HANGS = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
-
-
-@pytest.fixture(autouse=True)
-def fresh_memory():
-    board.forget_all()
-    yield
-    board.forget_all()
-
-
-@pytest.fixture(scope="module", autouse=True)
-def stop_engine():
-    yield
-    engine.close()
 
 
 def known(fen: str) -> str:

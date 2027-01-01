@@ -7,40 +7,14 @@ import chess
 import pytest
 
 from chess_coach import knowledge, level, queries, state
-from chess_coach.coach import board, chat, engine, first, tools
+from chess_coach.coach import board, chat, first, tools
 from chess_coach.coach.sse import Translator
 from tests import games, world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
+from tests.world import board_json
 
 TWO_MATES = "6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1"  # Ra8# and Re8#
 FREE_QUEEN = "4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1"  # Qxd5 wins the queen
-
-
-@pytest.fixture(autouse=True)
-def fresh_memory():
-    board.forget_all()
-    yield
-    board.forget_all()
-
-
-@pytest.fixture(scope="module", autouse=True)
-def stop_engine():
-    yield
-    engine.close()
-
-
-def board_json(**kw) -> dict:
-    base = {
-        "mode": "free",
-        "event_id": None,
-        "puzzle": None,
-        "orientation": "white",
-        "start_fen": world.START,
-        "moves": [],
-        "fen": world.START,
-        "answer": None,
-    }
-    return base | kw
 
 
 def moves(*pairs: tuple[str, str]) -> list[dict]:
@@ -153,7 +127,7 @@ def test_describe_a_game_played_on_from_a_position(built):
     """Every move by its owner, and the one that cost the most, so nobody has to work out who played what."""
     level.say("club")
     played = moves(("h5e5", "me"), ("c6e5", "engine"))
-    hangs = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    hangs = world.HANGS
     end = chess.Board(hangs)
     for uci in ("h5e5", "c6e5"):
         end.push_uci(uci)

@@ -30,11 +30,7 @@ from tests import world
 @pytest.fixture
 def sent(built, supabase):
     """A world that has been published."""
-    openings.openings_dir().mkdir()
-    for part in openings.PARTS:
-        rows = "eco\tname\tpgn\nC25\tVienna Game\t1. e4 e5 2. Nc3\n"
-        (openings.openings_dir() / f"{part}.tsv").write_text(rows)
-    openings.import_book()
+    world.opening_book()
     config.raw_dir().mkdir(parents=True)
     (config.raw_dir() / "stats.json").write_text('{"chess_rapid": {"last": {"rating": 1130}}}')
     os.utime(config.raw_dir() / "stats.json", (1_700_000_000, 1_700_000_000))
@@ -224,10 +220,7 @@ def test_a_site_that_anyone_can_join_has_puzzles_for_every_level(of_all_ratings,
 
 
 def test_what_is_published_goes_by_who_may_have_an_account(of_all_ratings, supabase, tmp_path_factory, monkeypatch):
-    openings.openings_dir().mkdir()
-    for part in openings.PARTS:
-        (openings.openings_dir() / f"{part}.tsv").write_text("eco\tname\tpgn\nC25\tVienna Game\t1. e4 e5 2. Nc3\n")
-    openings.import_book()
+    world.opening_book()
     alone = published.publish()["shared"]["library"]
     assert (alone["part"]["low"], alone["part"]["high"]) == (600, 1900) and "levels" not in alone["part"]
     supabase.uploads.clear()
@@ -250,10 +243,7 @@ def test_what_is_published_goes_by_who_may_have_an_account(of_all_ratings, supab
 
 
 def test_each_player_has_a_shelf_and_the_rest_is_stored_once(friend, supabase, tmp_path_factory, monkeypatch):
-    openings.openings_dir().mkdir()
-    for part in openings.PARTS:
-        (openings.openings_dir() / f"{part}.tsv").write_text("eco\tname\tpgn\nC25\tVienna Game\t1. e4 e5 2. Nc3\n")
-    openings.import_book()
+    world.opening_book()
     manifests = published.publish()
     assert list(manifests) == ["shared", "main", "friend"]
     assert sum("library" in n for n in supabase.objects) == sum("openings" in n for n in supabase.objects) == 1
@@ -272,10 +262,7 @@ def test_each_player_has_a_shelf_and_the_rest_is_stored_once(friend, supabase, t
 
 
 def test_each_players_coaching_settings_are_published(friend, supabase, tmp_path_factory, monkeypatch):
-    openings.openings_dir().mkdir()
-    for part in openings.PARTS:
-        (openings.openings_dir() / f"{part}.tsv").write_text("eco\tname\tpgn\nC25\tVienna Game\t1. e4 e5 2. Nc3\n")
-    openings.import_book()
+    world.opening_book()
     monkeypatch.setenv("CHESS_COACH_COACHING_START", "2026-11-01T11:45")
     monkeypatch.setenv("CHESS_COACH_COACHING_FOCUS", "Look twice.")
     mine = config.coaching()

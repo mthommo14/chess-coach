@@ -7,28 +7,15 @@ import chess
 import pytest
 
 from chess_coach import level
-from chess_coach.coach import board, drawn, engine, first, ready, stands
-from tests.test_board import board_json
+from chess_coach.coach import board, drawn, first, ready, stands
 from tests.test_openrouter import server, stream  # noqa: F401 - `server` is a fixture
 from tests.test_ready import TAKEN, TOLD
 from tests.test_shown import after, chat, on_show, solving, the
+from tests.world import board_json
 
 KNIGHTS = "e4 e5 Nf3 Nc6 Bc4 Nf6"  # 4.Nxe5 loses a knight
 STALEMATE = "7k/5Q2/5K2/8/8/8/8/8 b - - 0 1"
 MODEL = "(the model)"
-
-
-@pytest.fixture(autouse=True)
-def fresh_memory():
-    board.forget_all()
-    yield
-    board.forget_all()
-
-
-@pytest.fixture(scope="module", autouse=True)
-def stop_engine():
-    yield
-    engine.close()
 
 
 @pytest.fixture

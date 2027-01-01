@@ -86,9 +86,7 @@ def test_the_coach_knows_who_it_speaks_to(data_dir, monkeypatch):
     assert "a player without an account on a chess site, so none of their games are here." in told()
 
 
-def test_the_coach_can_speak_before_anybody_is_set_up(data_dir, monkeypatch):
-    monkeypatch.delenv("CHESS_COACH_USERNAME")
-    monkeypatch.setattr(config, "player_file", lambda: data_dir / "no-player.json")
+def test_the_coach_can_speak_before_anybody_is_set_up(nobody):
     assert "a player without an account" in prompts.app_prompt()
 
 

@@ -14,17 +14,10 @@ from claude_agent_sdk import (
 )
 
 from chess_coach import classify, state, stockfish, validate
-from chess_coach.coach import board, chat, direct, doing, engine, messages, offers, tools
+from chess_coach.coach import board, chat, direct, doing, messages, offers, tools
 from chess_coach.coach.sse import PING, Translator, sse
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
 from tests.test_chat_history import until
-
-
-@pytest.fixture(scope="module", autouse=True)
-def stop_engine():
-    yield
-    engine.close()
-
 
 SET = {"id": "set_1", "title": "Forks", "rationale": "r", "created_at": "2026-12-20T03:15:00Z", "count": 2,
        "attempted": 0, "solved_first_try": 0}  # fmt: skip

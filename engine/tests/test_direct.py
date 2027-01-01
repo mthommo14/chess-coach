@@ -10,9 +10,10 @@ from chess_coach.coach import board, direct, plan, tools, walks
 from chess_coach.coach import chat as coach
 from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
-from tests.test_board import board_json, state_puzzles
+from tests.test_board import state_puzzles
 from tests.test_openrouter import asks, server, stream  # noqa: F401  (server is a fixture)
 from tests.test_walks import start
+from tests.world import board_json
 
 PUZZLE = "mine:1:7:missed_chance"
 

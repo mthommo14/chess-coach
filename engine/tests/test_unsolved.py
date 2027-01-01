@@ -6,20 +6,15 @@ import chess
 import pytest
 
 from chess_coach import state
-from chess_coach.coach import board, direct, engine, tools, unsolved
+from chess_coach.coach import board, direct, tools, unsolved
 from chess_coach.coach.sse import Translator
 from tests import world
 from tests.chat_fakes import parse_stream
-from tests.test_board import board_json, state_puzzles
+from tests.test_board import state_puzzles
 from tests.test_openrouter import server, stream  # noqa: F401
+from tests.world import board_json
 
 CLUE = "Look at every check you have."
-
-
-@pytest.fixture(scope="module", autouse=True)
-def stop_engine():
-    yield
-    engine.close()
 
 
 def of(fen: str, *moves: str) -> unsolved.Unsolved:

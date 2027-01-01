@@ -3,10 +3,10 @@
 import chess
 import pytest
 
-from chess_coach.coach import board, engine, first, typed
+from chess_coach.coach import board, first, typed
+from tests.world import HANGS
 
 # White's queen can take a pawn that a knight guards.
-HANGS = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
 MOVES = "1. e4 e5 2. Qh5 Nc6 3. Qxe5+ Nxe5 4. d4 Ng6 5. Nf3 Nf6 6. Bd3 d5 7. e5 Ne4 8. O-O Be7"
 GAME = f"""[Event "Casual"]
 [Date "2021-01-05"]
@@ -15,19 +15,6 @@ GAME = f"""[Event "Casual"]
 [Result "0-1"]
 
 {MOVES} 0-1"""
-
-
-@pytest.fixture(autouse=True)
-def fresh_memory():
-    board.forget_all()
-    yield
-    board.forget_all()
-
-
-@pytest.fixture(scope="module", autouse=True)
-def stop_engine():
-    yield
-    engine.close()
 
 
 def test_a_position_comes_with_what_is_on_it_and_who_is_better(built):

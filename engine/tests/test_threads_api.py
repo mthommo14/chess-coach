@@ -10,13 +10,6 @@ from chess_coach import config, state, threads_api
 GAME = {"id": "t_1", "name": "My evening game", "boards": [{"line": ["e2e4", "e7e5"]}], "note": "é \0 100%?"}
 
 
-@pytest.fixture(params=["sqlite", "postgres"])
-def client(request, chat_client):
-    if request.param == "postgres":
-        request.getfixturevalue("shared")
-    return chat_client
-
-
 def keep(client, name: str, rev: int = 0, thread: dict | None = None, age: int = 0, status: int = 200) -> dict:
     sent = {"rev": rev, "age": age, "thread": GAME if thread is None else thread}
     answer = client.put(f"/api/threads/{name}", json=sent)

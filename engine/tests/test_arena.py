@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from chess_coach import aigame, api, arena, commentary, players, steps
+from tests.world import refused
 
 
 class Side:
@@ -69,11 +70,6 @@ def until(client, game_id: str, *status: str) -> dict:
             return game
         time.sleep(0.01)
     raise AssertionError(f"It never was {status}, but {game['status']}.")
-
-
-def refused(resp, status: int, code: str) -> str:
-    assert resp.status_code == status and resp.json()["error"]["code"] == code, resp.text
-    return resp.json()["error"]["message"]
 
 
 def test_a_game_is_watched_from_its_start_to_its_review(client):

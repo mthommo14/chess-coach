@@ -5,30 +5,18 @@ import chess
 import pytest
 
 from chess_coach import state
-from chess_coach.coach import board, direct, engine, explain, first
+from chess_coach.coach import board, direct, explain, first
 from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
-from tests.test_board import board_json, state_puzzles
+from tests.test_board import state_puzzles
 from tests.test_openrouter import server, stream  # noqa: F401 - `server` is a fixture
+from tests.world import board_json
 
 START = chess.STARTING_FEN
 TRAP = "e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5"  # 5.Nxf7 loses the rook on h1
 LEGAL = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6"  # 5.Nxe5 wins, and a quiet move only misses it
 CARO = "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5"
 PUZZLE = "mine:1:7:missed_chance"  # the queen mates on f7
-
-
-@pytest.fixture(autouse=True)
-def fresh_memory():
-    board.forget_all()
-    yield
-    board.forget_all()
-
-
-@pytest.fixture(scope="module", autouse=True)
-def stop_engine():
-    yield
-    engine.close()
 
 
 def after(line: str, side: str = "white") -> dict:

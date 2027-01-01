@@ -4,10 +4,8 @@ import pytest
 
 from chess_coach import config, openings, players
 from chess_coach.coach import tools
-from tests.sites_fake import chess_com_game, lichess_game, pgn
+from tests.sites_fake import DAY, NOW, chess_com_game, lichess_game, pgn
 
-NOW = 1_797_000_000
-DAY = 86_400
 CARO = "1. e4 c6 2. d4 d5 3. e5 Bf5"
 
 

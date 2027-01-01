@@ -6,13 +6,13 @@ import chess
 import pytest
 
 from chess_coach import level, state
-from chess_coach.coach import board, chat, drawn, engine, explain, facts, first, marked, plan, planned, ready, walks
+from chess_coach.coach import board, chat, drawn, explain, facts, first, marked, plan, planned, ready, walks
 from chess_coach.coach.unsolved import TRY_IT
 from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
+from tests.world import HANGS, board_json
 
 # White's queen can take a pawn that a knight guards.
-HANGS = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
 PINNED = "4k3/8/8/8/4r3/8/4N3/4K3 w - - 0 1"
 ITALIAN = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
 # Every reply is forced: two checks, a queen given up, and mate by the knight.
@@ -23,26 +23,10 @@ HOLES = "r1bq1rk1/pp3ppp/2np1n2/2p1p3/2P1P3/2NP1N2/PP3PPP/R1BQ1RK1 w - - 0 9"
 ALONE = "r2q1rk1/pp2bppp/2n1bn2/3p4/3N4/2N1B3/PPP1BPPP/R2Q1RK1 w - - 0 11"
 
 
-@pytest.fixture(autouse=True)
-def fresh_memory():
-    board.forget_all()
-    yield
-    board.forget_all()
-
-
-@pytest.fixture(scope="module", autouse=True)
-def stop_engine():
-    yield
-    engine.close()
-
-
 def sent(*arrows: str, squares=(), crosses=(), fen: str = HANGS, **changes) -> dict:
-    return {
-        "mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
-        "start_fen": fen, "moves": [], "fen": fen, "answer": None,
-        "drawn": {"arrows": [{"from": a[:2], "to": a[2:]} for a in arrows], "squares": list(squares),
-                  "crosses": list(crosses)},
-    } | changes  # fmt: skip
+    drawn = {"arrows": [{"from": a[:2], "to": a[2:]} for a in arrows], "squares": list(squares),
+             "crosses": list(crosses)}  # fmt: skip
+    return board_json(start_fen=fen, fen=fen, drawn=drawn) | changes
 
 
 def told(*arrows: str, **rest) -> str:

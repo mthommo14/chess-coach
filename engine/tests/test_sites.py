@@ -9,10 +9,7 @@ import pytest
 
 from chess_coach import accounts, analyse, collect, config, endpoints, lichess, lock
 from chess_coach.config import Player
-from tests.sites_fake import chess_com_game, lichess_game, pgn
-
-NOW = 1_797_000_000
-DAY = 86_400
+from tests.sites_fake import DAY, NOW, chess_com_game, lichess_game, pgn
 
 
 @pytest.fixture
