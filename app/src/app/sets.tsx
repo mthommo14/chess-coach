@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,14 +25,12 @@ export default function SetsScreen() {
   const [sets, setSets] = useState<PuzzleSetSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const loaded = useRef(false);
 
   const load = useCallback((manual: boolean) => {
     if (manual) setRefreshing(true);
     api
       .puzzleSets()
       .then((next) => {
-        loaded.current = true;
         setSets(next);
         rememberSetSummaries(next);
         setError(null);

@@ -11,8 +11,6 @@ export interface ThemeColors {
   readonly foregroundSecondary: string;
   readonly foregroundMuted: string;
   readonly border: string;
-  readonly borderSubtle: string;
-  readonly separator: string;
   readonly subtle: string;
   readonly subtleStrong: string;
   readonly focus: string;
@@ -21,26 +19,16 @@ export interface ThemeColors {
   readonly primaryText: string;
   readonly secondary: string;
   readonly secondaryForeground: string;
-  readonly prominentAction: string;
-  readonly prominentActionForeground: string;
-  readonly warning: string;
-  readonly warningBorder: string;
-  readonly warningForeground: string;
   readonly danger: string;
   readonly dangerBorder: string;
   readonly dangerForeground: string;
   readonly success: string;
   readonly successForeground: string;
-  readonly input: string;
   readonly inputBorder: string;
   readonly placeholder: string;
   readonly icon: string;
   readonly iconMuted: string;
   readonly iconSubtle: string;
-  readonly header: string;
-  readonly headerForeground: string;
-  readonly headerBorder: string;
-  readonly glassSurface: string;
   readonly glassFallback: string;
   readonly composerSurface: string;
   readonly composerBorder: string;
@@ -48,7 +36,6 @@ export interface ThemeColors {
   readonly mdStrong: string;
   readonly mdLink: string;
   readonly mdBlockquoteBorder: string;
-  readonly mdBlockquoteBg: string;
   readonly mdCodeBg: string;
   readonly mdCodeText: string;
   readonly mdInlineCodeText: string;
@@ -88,8 +75,6 @@ export const lightColors: ThemeColors = {
   foregroundSecondary: '#6f6f79',
   foregroundMuted: '#6f6f79',
   border: '#e4e4e7',
-  borderSubtle: 'rgba(228, 228, 231, 0.7)',
-  separator: 'rgba(228, 228, 231, 0.55)',
   subtle: '#fafafa',
   subtleStrong: '#fafafa',
   focus: '#1b4ed8',
@@ -98,27 +83,17 @@ export const lightColors: ThemeColors = {
   primaryText: '#1b4ed8',
   secondary: '#fafafa',
   secondaryForeground: '#27272a',
-  prominentAction: '#27272a',
-  prominentActionForeground: '#fcfcfc',
-  warning: '#fcf4e8',
-  warningBorder: 'rgba(254, 154, 0, 0.32)',
-  warningForeground: '#bb4d00',
   danger: '#fcebec',
   dangerBorder: 'rgba(251, 44, 54, 0.32)',
   dangerForeground: '#c10007',
   // T3 `adaptive-emerald-*` tones, as hex.
   success: 'rgba(0, 188, 125, 0.12)',
   successForeground: '#007a55',
-  input: '#ffffff',
   inputBorder: '#d4d4d8',
   placeholder: '#6f6f79',
   icon: '#27272a',
   iconMuted: '#71717b',
   iconSubtle: '#71717b',
-  header: 'rgba(252, 252, 252, 0.97)',
-  headerForeground: '#27272a',
-  headerBorder: '#e4e4e7',
-  glassSurface: 'rgba(255, 255, 255, 0.74)',
   // Without liquid glass (older iOS, the web) the floating surfaces are opaque: T3's 94% and 90%
   // let the reply's text show through the composer and the scroll-to-end button.
   glassFallback: 'rgb(244, 244, 245)',
@@ -128,7 +103,6 @@ export const lightColors: ThemeColors = {
   mdStrong: '#27272a',
   mdLink: '#1b4ed8',
   mdBlockquoteBorder: '#e4e4e7',
-  mdBlockquoteBg: '#fafafa',
   mdCodeBg: '#ffffff',
   mdCodeText: '#27272a',
   mdInlineCodeText: '#6f6f79',
@@ -166,8 +140,6 @@ export const darkColors: ThemeColors = {
   foregroundSecondary: '#838383',
   foregroundMuted: '#838383',
   border: '#191919',
-  borderSubtle: 'rgba(25, 25, 25, 0.7)',
-  separator: 'rgba(25, 25, 25, 0.55)',
   subtle: '#111111',
   subtleStrong: '#111111',
   focus: '#346bf1',
@@ -176,26 +148,16 @@ export const darkColors: ThemeColors = {
   primaryText: '#4b7cf3',
   secondary: '#111111',
   secondaryForeground: '#f5f5f5',
-  prominentAction: '#f5f5f5',
-  prominentActionForeground: '#0a0a0a',
-  warning: '#312108',
-  warningBorder: 'rgba(254, 154, 0, 0.32)',
-  warningForeground: '#ffb900',
   danger: '#301214',
   dangerBorder: 'rgba(251, 65, 74, 0.32)',
   dangerForeground: '#ff6467',
   success: 'rgba(0, 188, 125, 0.16)',
   successForeground: '#5ee9b5',
-  input: '#111111',
   inputBorder: '#1e1e1e',
   placeholder: '#838383',
   icon: '#f5f5f5',
   iconMuted: '#818181',
   iconSubtle: '#818181',
-  header: 'rgba(10, 10, 10, 0.97)',
-  headerForeground: '#f5f5f5',
-  headerBorder: '#191919',
-  glassSurface: 'rgba(17, 17, 17, 0.74)',
   glassFallback: 'rgb(26, 27, 27)',
   composerSurface: 'rgb(26, 27, 27)',
   composerBorder: 'rgba(25, 25, 25, 0.8)',
@@ -203,7 +165,6 @@ export const darkColors: ThemeColors = {
   mdStrong: '#f5f5f5',
   mdLink: '#3b70f1',
   mdBlockquoteBorder: '#191919',
-  mdBlockquoteBg: '#111111',
   mdCodeBg: '#111111',
   mdCodeText: '#f5f5f5',
   mdInlineCodeText: '#838383',

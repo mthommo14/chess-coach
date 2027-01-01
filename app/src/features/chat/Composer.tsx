@@ -1,11 +1,10 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
-  type TextInputInstance,
   type TextInputKeyPressEvent,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -35,7 +34,6 @@ export interface ComposerProps {
   readonly running: boolean;
   readonly stopping: boolean;
   readonly bottomInset: number;
-  readonly placeholder?: string;
   /** Rendered above the pill, for the working control and errors. */
   readonly accessory?: ReactNode;
   readonly onHeightChange?: (height: number) => void;
@@ -43,7 +41,6 @@ export interface ComposerProps {
 
 export function Composer(props: ComposerProps) {
   const { colors } = useTheme();
-  const inputRef = useRef<TextInputInstance>(null);
   const [contentHeight, setContentHeight] = useState<number>(LINE_HEIGHT);
   const hasContent = props.value.trim().length > 0;
   const presentation = resolveComposerSendPresentation({
@@ -115,14 +112,13 @@ export function Composer(props: ComposerProps) {
                 {props.value.endsWith('\n') || props.value.length === 0 ? `${props.value} ` : props.value}
               </Text>
             <AppTextInput
-              ref={inputRef}
               testID="composer-input"
               accessibilityLabel="Message the coach"
               multiline
               value={props.value}
               onChangeText={props.onChangeText}
               onKeyPress={onKeyPress}
-              placeholder={props.placeholder ?? 'Ask the coach'}
+              placeholder="Ask the coach"
               scrollEnabled={editorHeight >= MAX_EDITOR_HEIGHT}
               style={[styles.input, { height: editorHeight }]}
               submitBehavior="newline"

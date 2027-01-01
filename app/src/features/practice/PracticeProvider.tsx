@@ -36,7 +36,6 @@ interface SetLoad {
 
 interface PracticeContextValue {
   readonly state: PracticeState;
-  readonly hydrated: boolean;
   /** A puzzle set being fetched, or the reason it could not be. */
   readonly setLoad: SetLoad | null;
   /** The coach is answering, so nothing new can be sent yet. */
@@ -171,7 +170,6 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
   const value = useMemo<PracticeContextValue>(
     () => ({
       state,
-      hydrated,
       setLoad,
       chatBusy: !turnIdle,
       dispatch,
@@ -192,7 +190,7 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
       sendMessage,
       tellCoach,
     }),
-    [state, hydrated, setLoad, turnIdle, openSet, sendMessage, tellCoach],
+    [state, setLoad, turnIdle, openSet, sendMessage, tellCoach],
   );
 
   return <Context value={value}>{children}</Context>;

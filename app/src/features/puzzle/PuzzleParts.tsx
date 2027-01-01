@@ -14,7 +14,7 @@ import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icons';
 
 import { formatLine, gameHeading, gameLink } from './moveText';
-import { isFinished, isFirstTry, type PuzzleState } from './puzzleMachine';
+import { isFirstTry, type PuzzleState } from './puzzleMachine';
 import { joinWords, puzzlePrompt, puzzleSourceLabel, summarise, type SetProgress } from './setProgress';
 
 // The pieces of a puzzle on the Practice board: the prompt above the board, the status and the
@@ -86,7 +86,6 @@ export function PuzzleTools(props: {
   );
 }
 
-export { isFinished };
 
 function StatusLine({ state, feedback }: { readonly state: PuzzleState; readonly feedback: Feedback }) {
   const { colors } = useTheme();

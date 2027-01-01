@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -28,10 +28,6 @@ interface ShimmerTextProps {
   readonly label: string;
   readonly color: string;
   readonly highlightColor: string;
-  readonly textRole?: 'footnote' | 'label';
-  readonly weight?: 'regular' | 'medium';
-  readonly style?: TextStyle;
-  readonly testID?: string;
 }
 
 /** A one-line label with T3's shimmer sweeping across it while work is running. */
@@ -56,19 +52,13 @@ export function ShimmerText(props: ShimmerTextProps) {
   const bandStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   const text = (color: string) => (
-    <AppText
-      textRole={props.textRole ?? 'footnote'}
-      weight={props.weight ?? 'regular'}
-      color={color}
-      numberOfLines={1}
-      style={props.style}
-    >
+    <AppText textRole="footnote" weight="regular" color={color} numberOfLines={1}>
       {props.label}
     </AppText>
   );
 
   return (
-    <View style={styles.root} testID={props.testID}>
+    <View style={styles.root}>
       <View onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>
         {text(props.color)}
       </View>
