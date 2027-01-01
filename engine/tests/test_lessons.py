@@ -5,7 +5,7 @@ import chess.engine
 import pytest
 
 from chess_coach import config, lessons, openings, pictures, state, training
-from chess_coach.coach import tools
+from chess_coach.coach import direct, tools
 from chess_coach.openings import Book, GameIndex, Opening, game_rows, key, parse_pgn_moves
 
 LINES = [
@@ -253,6 +253,66 @@ def test_replies_the_player_meets_get_a_line_and_leaving_is_counted(book, data_d
     assert (record["games"], record["losses"]) == (2, 2)
 
 
+def replies(found: dict) -> list[str]:
+    """What the opponent plays where each line after the first leaves the ones before it."""
+    lines = found["lines"]
+    return [
+        line["moves"][max(lessons.shared(line, one) for one in lines[:i])]["san"] for i, line in enumerate(lines) if i
+    ]
+
+
+def test_the_reply_with_the_most_named_lines_comes_before_an_earlier_one(data_dir):
+    caro = [("B10", "Caro-Kann Defense", "1. e4 c6"), ("B10", "Caro-Kann Defense: A", "1. e4 c6 2. d3"),
+            ("B12", "Caro-Kann Defense: B", "1. e4 c6 2. d4 d5"),
+            ("B12", "Caro-Kann Defense: C", "1. e4 c6 2. d4 d5 3. Nc3"),
+            ("B12", "Caro-Kann Defense: D", "1. e4 c6 2. d4 d5 3. Nc3 dxe4"),
+            ("B12", "Caro-Kann Defense: E", "1. e4 c6 2. d4 d5 3. Nc3 g6"),
+            ("B12", "Caro-Kann Defense: Advance", "1. e4 c6 2. d4 d5 3. e5"),
+            ("B12", "Caro-Kann Defense: Advance, F", "1. e4 c6 2. d4 d5 3. e5 Bf5")]  # fmt: skip
+    book = Book([opening(*line) for line in caro])
+    drafter = lessons.Drafter(book, None, lessons.Evaluator(FakeEngine()), book.by_name("Caro-Kann Defense"), "black")
+    assert replies(drafter.draft())[:2] == ["e5", "d3"]
+
+
+def test_a_reply_that_gives_the_game_away_is_nothing_to_learn_by_heart(data_dir):
+    """A lesson with few lines in the book was filled up with blunders nobody plays."""
+    gambit = opening("C29", "Vienna Game: Vienna Gambit", "1. e4 e5 2. Nc3 Nf6 3. f4")
+    at = lessons.board_after(gambit.uci)
+    first = [m.uci() for m in sorted(at.legal_moves, key=lambda m: m.uci())][:3]
+    lost = {key(lessons.Drafter._then(at, uci)): 900 for uci in first[1:]}
+    drafter = lessons.Drafter(Book([gambit]), None, lessons.Evaluator(FakeEngine(lost)), gambit, "white")
+    found = drafter.draft()
+    assert len(found["lines"]) >= lessons.MIN_LINES
+    assert {line["moves"][5]["uci"] for line in found["lines"]} == {first[0]}
+
+
+def test_a_lesson_that_takes_long_to_make_ends_with_three_lines(book, data_dir):
+    gambit = book.by_name("Vienna Game: Vienna Gambit")
+    drafter = lessons.Drafter(book, None, lessons.Evaluator(FakeEngine()), gambit, "white")
+    assert len(drafter.draft(seconds=1e-9)["lines"]) == lessons.MIN_LINES < len(draft(book)["lines"])
+
+
+def test_no_two_lines_end_in_the_same_position(book, data_dir):
+    ends = [key(lessons.positions(line)[-1][0]) for line in draft(book)["lines"]]
+    assert len(set(ends)) == len(ends)
+
+
+def test_past_the_book_the_moves_of_the_main_line_are_played_again_when_they_are_as_good(data_dir):
+    main = opening("D02", "London", "1. d4 d5 2. Bf4")
+    deep = opening("D02", "London: Main", "1. d4 d5 2. Bf4 Nf6 3. e3 e6 4. Nf3 c5 5. c3 Nc6 6. Nbd2 Bd6")
+    usual = opening("D02", "London: Usual", "1. d4 d5 2. Bf4 Nf6 3. e3")
+    other = opening("D02", "London: Other", "1. d4 d5 2. Bf4 c5")
+
+    def second(scores, depth):  # another depth, because what was worked out at one is kept on disk
+        evaluator = lessons.Evaluator(FakeEngine(scores), depth)
+        drafter = lessons.Drafter(Book([main, usual, deep, other]), None, evaluator, main, "white")
+        return [m["san"] for m in drafter.draft()["lines"][1]["moves"]]
+
+    assert second({}, 18)[2:9:2] == ["Bf4", "e3", "Nf3", "c3"]
+    worse = key(lessons.board_after((*other.uci, "e2e3")))
+    assert second({worse: -30}, 17)[4] != "e3"
+
+
 def test_an_opening_too_deep_or_unknown_is_refused(book, data_dir, monkeypatch):
     monkeypatch.setattr(openings, "book", lambda: book)
     with pytest.raises(lessons.LessonError, match="Closest: Vienna Game"):
@@ -325,3 +385,68 @@ def test_of_two_places_for_another_line_the_one_in_the_earlier_line_is_taken(boo
         return lessons.board_after((*d.root, reply, "g1f3")).fen()
 
     assert asked == [lessons.board_after(d.root).fen(), *map(after, replies)]
+
+
+# ---------- the button "Practise its lines from memory", which asks no model ----------
+
+NAME = "Vienna Game: Vienna Gambit"
+
+
+@pytest.fixture
+def press(data_dir, monkeypatch):
+    """Press it for an opening, with a small book and an engine that is not there."""
+    state.init()
+    deep = "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3"
+    book = Book([
+        opening("C25", "Vienna Game", "1. e4 e5 2. Nc3"),
+        opening("C29", NAME, "1. e4 e5 2. Nc3 Nf6 3. f4"),
+        opening("C29", f"{NAME}, Main Line", "1. e4 e5 2. Nc3 Nf6 3. f4 d5 4. fxe5 Nxe4 5. Nf3"),
+        opening("C29", f"{NAME}, Accepted", "1. e4 e5 2. Nc3 Nf6 3. f4 exf4"),
+        opening("A00", "Barnes Opening: Fool's Mate", "1. f3 e5 2. g4 Qh4#"),
+        opening("C92", "Ruy Lopez: Closed", deep),
+    ])  # fmt: skip
+    engine, evaluator = FakeEngine(), lessons.Evaluator
+    monkeypatch.setattr(openings, "book", lambda: book)
+    monkeypatch.setattr(openings, "fetched_book", lambda: book)
+    monkeypatch.setattr(openings, "game_index", lambda side: None)
+    monkeypatch.setattr(lessons, "Evaluator", lambda: evaluator(engine))
+
+    def pressed(name=NAME, side="white"):
+        do = direct.Do("make_opening_lines", {"opening": name, "side": side})
+        done, ok = direct.run(do, None, "s1")
+        assert ok
+        return done
+
+    pressed.engine = engine
+    return pressed
+
+
+def test_it_makes_a_lesson_with_different_answers_and_a_word_on_every_move(press):
+    made = press()
+    lesson = state.get_lesson(made["lesson"]["id"])
+    assert lessons.MIN_LINES <= len(lesson["lines"]) <= lessons.MAX_LINES
+    assert lessons.problems(lesson, openings.book()) == []
+    assert lesson["title"] == "The Vienna Gambit" and "You have White" in lesson["intro"]
+    assert len({tuple(m["uci"] for m in line["moves"]) for line in lesson["lines"]}) == len(lesson["lines"])
+    assert all(m["note"] for line in lesson["lines"] for m in line["moves"])
+    assert lesson["lines"][0]["moves"][-1]["note"].endswith("It is about level.")
+
+
+def test_pressed_again_it_opens_the_same_lines(press):
+    first = press()["lesson"]["id"]
+    asked = press.engine.calls
+    assert press()["lesson"]["id"] == first and press.engine.calls == asked
+    assert len(state.list_lessons()) == 1
+
+
+@pytest.mark.parametrize(
+    ("name", "side", "says"),
+    [
+        ("Barnes Opening: Fool's Mate", "black", "I found no line of"),
+        ("Ruy Lopez: Closed", "white", "The Closed is a long line by itself"),
+    ],
+)
+def test_an_opening_with_too_few_lines_gets_a_sentence_and_no_lesson(press, name, side, says):
+    made = press(name, side)
+    assert made["says"].startswith(says) and "lesson" not in made
+    assert state.list_lessons() == []

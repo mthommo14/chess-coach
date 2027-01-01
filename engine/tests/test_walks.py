@@ -434,9 +434,7 @@ def test_an_opening_that_is_done_leads_to_its_lines_from_memory(stockfish):
     """The lesson and the lines stood on the page as two rows, and the first never said that the second is there."""
     end = through(start("Italian Game: Shilling Trick"))[-1]
     lines = next(o for o in end["choices"]["options"] if o["label"] == "Practise its lines from memory")
-    assert (
-        lines["do"] is None and lines["message"] == "Make me lines of the Shilling Trick as Black to play from memory."
-    )
+    assert lines["do"]["tool"] == "make_opening_lines"
     lines = [{"id": "l1", "name": "Main line", "moves": []}]
     opening = {"name": "Italian Game: Shilling Trick", "eco": "C50"}
     found = {"title": "The Shilling Trick", "intro": "", "opening": opening, "side": "black", "lines": lines,
@@ -445,6 +443,7 @@ def test_an_opening_that_is_done_leads_to_its_lines_from_memory(stockfish):
     lines = next(
         o for o in walks.view(end["id"])["choices"]["options"] if o["label"] == "Practise its lines from memory"
     )
+    assert lines["do"]["tool"] == "opening_lines"
     done, ok = direct.run(direct.Do(**lines["do"]), None, "s1")
     assert ok and done["lesson"]["id"] == "lesson-1"
 
