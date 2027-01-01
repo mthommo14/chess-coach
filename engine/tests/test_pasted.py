@@ -291,6 +291,19 @@ def test_an_older_game_of_their_own_account_is_kept_until_the_site_hands_it_out(
     assert [row["rated"] for row in rows] == [True]
 
 
+@pytest.mark.parametrize(
+    ("date", "dated"),
+    [("1858.??.??", "1858"), ("1858", "1858"), ("1858.03.??", "1858-03"), ("1858.03.21", None), ("????.??.??", None)],
+)
+def test_a_day_that_is_only_half_known_is_not_made_up(client, date, dated):
+    """The list said of a game from 1858 that it was played on 1 January."""
+    pgn = f'[White "Alex"]\n[Black "Sam"]\n[Date "{date}"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 1-0'
+    made = client.post("/api/games", json={"pgn": pgn, "side": "white", "yours": False, "result": None})
+    found = client.get(f"/api/games/{made.json()['id']}").json()
+    assert found["dated"] == dated
+    assert found["ended_at"].startswith("1858") == date.startswith("1858")
+
+
 def test_a_game_of_others_is_reviewed_and_counts_for_nothing(client, quick_engine):
     """An old game too: Windows itself cannot count back to before 1970."""
     before = {p: client.get(p).text for p in ("/api/games", "/api/progress", "/api/profile", "/api/strength")}

@@ -4,7 +4,7 @@ import { memo, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, 
 
 import type { GameRow, GameSort, Job } from '@/api/types';
 
-import { gameTitle } from '../../format';
+import { gameTitle, playedAt } from '../../format';
 import { AT_ONCE, pageKey, peekGamePage, useGamePage, type Asked } from '../../games';
 import { Icon } from '../../Icon';
 import { isGoing } from '../../jobs';
@@ -293,7 +293,7 @@ const OneGame = memo(function OneGame({ index, top, game, on, stop, doing, onOpe
   readonly doing: string | null;
   readonly onOpen: (game: GameRow) => void;
 }) {
-  const played = game && dayWord(game.ended_at, new Date());
+  const played = game && dayWord(playedAt(game), new Date());
   const accuracy = game?.accuracy == null ? null : Math.round(game.accuracy);
   const label = game ? [gameTitle(game), endWords(game), game.opening, game.analysed ? accuracy !== null && `accuracy ${accuracy}` : 'not looked at yet', played].filter(Boolean).join(', ') : 'This game is still loading';
   const { letter, word } = game ? RESULTS[game.outcome] : { letter: '', word: '' };

@@ -2,7 +2,7 @@
 // comes first. Pure.
 import type { Color, EncyclopediaFound, GameSummary, LessonSummary, NoteSummary, PuzzleSetSummary, WalkSummary } from '@/api/types';
 
-import { dayText, gameTitle } from '../format';
+import { dayText, gameTitle, playedAt } from '../format';
 import type { IconName } from '../Icon';
 import type { Scheme } from '../scheme';
 import { THEMES } from '../themes';
@@ -251,7 +251,7 @@ export function find(typed: string, known: Known, { open = NONE, now = new Date(
     id: `game:${one.id}`,
     group: 'Games',
     title: gameTitle(one),
-    detail: [one.opening && openingName(one.opening).short, dayText(one.ended_at, now)].filter(Boolean).join(', '),
+    detail: [one.opening && openingName(one.opening).short, dayText(playedAt(one), now)].filter(Boolean).join(', '),
     ...shown(one),
     goal: { do: 'game', game: one },
   });

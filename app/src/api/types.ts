@@ -685,6 +685,8 @@ export interface GameSummary {
   /** Null for a game that was pasted without an address. */
   readonly url: string | null;
   readonly ended_at: IsoTimestamp;
+  /** "1858-03" or "1858" for a pasted game that says no more of its day, and null for all others. */
+  readonly dated: string | null;
   /** `other` is a game of others that was pasted. */
   readonly time_class: TimeClass | 'other';
   readonly time_control: string;
@@ -1376,10 +1378,10 @@ export interface NoteBoard {
   readonly verdict: string | null;
   /** The move to find first, on a board that is one to solve. */
   readonly answer: Move | null;
-  /** What to call it, and what to ask, when the note says so. */
-  readonly name: string | null;
   /** The other moves that are right too. */
   readonly as_good: readonly Move[];
+  /** What to call it, and what to ask, when the note says so. */
+  readonly name: string | null;
   readonly question: string | null;
   readonly text: string;
 }

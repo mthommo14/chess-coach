@@ -2,7 +2,7 @@
 // not made up: then there is no sentence, and the board stands at the start. Pure.
 import type { AiGamesPage, BrilliantPage, Encyclopedia, GamesPage, NoteSummary, Path, Picture, ProgressReport, PuzzleSetSummary, TrainingOptions, WalkSummary } from '@/api/types';
 
-import { countWord, lowerFirst, onDay, plural, upperFirst } from '../format';
+import { countWord, lowerFirst, onDay, playedAt, plural, upperFirst } from '../format';
 import { START_FEN } from '../store/model';
 import type { Goes } from './places';
 
@@ -34,8 +34,8 @@ function gamesOf({ games: page }: Known, now: Date): Glance {
   if (!page) return NOTHING;
   const [last] = page.games;
   if (!last) return glance(null, 'Your games come here, and any other that you paste');
-  if (page.total === 1) return glance(last.board, `One game, played ${onDay(last.ended_at, now)}`);
-  return glance(last.board, `${page.total.toLocaleString('en')} games, the last one ${onDay(last.ended_at, now)}`);
+  if (page.total === 1) return glance(last.board, `One game, played ${onDay(playedAt(last), now)}`);
+  return glance(last.board, `${page.total.toLocaleString('en')} games, the last one ${onDay(playedAt(last), now)}`);
 }
 
 /** What is due comes first, then a set that was begun, then the brilliant move of the day. */

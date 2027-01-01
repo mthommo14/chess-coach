@@ -3,7 +3,7 @@
 // game nobody has looked at, puzzles that are due, the next step on the path, today's brilliant move. Pure.
 import type { BrilliantPage, GameOutcome, GameSummary, Path, PathDo, Strength, TrainingSetRequest, WalkSummary } from '@/api/types';
 
-import { countWord, firstSentences, onDay, plural, upperFirst } from '../format';
+import { countWord, firstSentences, onDay, playedAt, plural, upperFirst } from '../format';
 import { START_FEN, type Workspace } from '../store/model';
 import type { ThreadColor } from '../threads';
 import type { Stopped } from './stopped';
@@ -88,8 +88,8 @@ const MY_GAME: Readonly<Record<GameOutcome, string>> = { won: 'You beat', lost: 
 function lastGame(games: readonly GameSummary[], seen: Seen, now: Date): Way | null {
   const game = games.find(({ analysed, yours }) => analysed && yours);
   if (!game || seen.games.has(game.id)) return null;
-  const { outcome, opponent, ended_at, opening, verdict, board, color } = game;
-  const says = `${MY_GAME[outcome]} ${opponent} ${onDay(ended_at, now)}`;
+  const { outcome, opponent, opening, verdict, board, color } = game;
+  const says = `${MY_GAME[outcome]} ${opponent} ${onDay(playedAt(game), now)}`;
   const why = verdict ? firstSentences(verdict, 1) : null;
   return {
     title: says,

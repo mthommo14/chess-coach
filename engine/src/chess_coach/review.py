@@ -60,12 +60,25 @@ def games_against(opponent: str) -> list[str]:
 _OPEN = dict.fromkeys(("story", "verdict", "accuracy", "opponent_accuracy", "mistakes", "blunders", "report", "depth"))
 
 
+_DATED = re.compile(r'^\[(UTC)?Date "(\d{4})(?:[./-](\d\d)(?:[./-](\d\d))?)?', re.M)
+
+
+def _dated(r: dict) -> str | None:
+    """As much as is known of the day of a game that was pasted, when that is not the whole day: "1858" or "1858-03"."""
+    if not r["game_id"].startswith("pgn"):
+        return None
+    found = {utc: (year, month, day) for utc, year, month, day in _DATED.findall(r["pgn"] or "")}
+    year, month, day = found.get("UTC") or found.get("") or ("", "", "")
+    return None if day or not year else f"{year}-{month}" if month else year
+
+
 def _summary(r: dict) -> dict:
     yours = r["rules"] != STUDY
     return {
-        "id": r["game_id"], "url": r["url"], "ended_at": queries.iso(r["end_time"]), "time_class": r["time_class"],
-        "time_control": r["time_control"], "color": "white" if r["my_color"] == "w" else "black",
-        "outcome": OUTCOMES[r["outcome"]], "how": r["my_result"] if r["outcome"] == "L" else r["opp_result"],
+        "id": r["game_id"], "url": r["url"], "ended_at": queries.iso(r["end_time"]), "dated": _dated(r),
+        "time_class": r["time_class"], "time_control": r["time_control"],
+        "color": "white" if r["my_color"] == "w" else "black", "outcome": OUTCOMES[r["outcome"]],
+        "how": r["my_result"] if r["outcome"] == "L" else r["opp_result"],
         "rating": r["my_rating"], "opponent": r["opp_username"], "opponent_rating": r["opp_rating"],
         "opening": queries.readable_opening(r["opening"]), "analysed": r["story"] is not None,
         "story": r["story"], "verdict": r["verdict"],

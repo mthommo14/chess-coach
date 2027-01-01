@@ -33,6 +33,8 @@ test('days are Perth\'s, and named for two of them', () => {
   expect(dayText('2026-12-20T17:00:00Z', now)).toBe('Yesterday');
   expect(dayText('2026-12-16T10:00:00Z', now)).toBe('16 December');
   expect(dayText('2025-05-03T10:00:00Z', now)).toBe('3 May 2025');
+  // An old game that says no more of its day gets none.
+  expect(['1858', '1858-03'].map((at) => [dayText(at, now), onDay(at, now)])).toEqual([['1858', 'in 1858'], ['March 1858', 'in March 1858']]);
 });
 
 test('moves by their number', () => {

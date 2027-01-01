@@ -5,6 +5,7 @@ import { actOnSession, noteElsewhere, samePlace, sessionAt, type PuzzleSession }
 import { furthestIndex, mergeProgress, restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
 
 import { drillMove, drillReply, drillShow, startDrill, type Drill } from '../drill';
+import { playedAt } from '../format';
 import { momentsOf } from '../reviewModel';
 import { extend, fenAt, isOver, lineFrom } from './line';
 import { newBoard, PLAY, START_FEN, turnOf, type AiSubject, type Board, type GameSubject, type LessonSubject, type Line, type NoteSubject, type PuzzlesSubject } from './model';
@@ -12,10 +13,10 @@ import { movesBefore, wholeLine } from './soFar';
 
 // ---------- a finished game ----------
 
-export const gameBoard = (id: string, game: Pick<GameSummary, 'id' | 'outcome' | 'color'> & Partial<Pick<GameSummary, 'opponent' | 'ended_at' | 'players'>>): Board =>
+export const gameBoard = (id: string, game: Pick<GameSummary, 'id' | 'outcome' | 'color'> & Partial<Pick<GameSummary, 'opponent' | 'ended_at' | 'dated' | 'players'>>): Board =>
   newBoard(
     id,
-    { kind: 'game', id: game.id, outcome: game.outcome, opponent: game.opponent ?? null, endedAt: game.ended_at ?? null, players: game.players ?? null, ready: false, moments: null, toSee: null },
+    { kind: 'game', id: game.id, outcome: game.outcome, opponent: game.opponent ?? null, endedAt: game.dated ?? game.ended_at ?? null, players: game.players ?? null, ready: false, moments: null, toSee: null },
     { side: game.color, orientation: game.color },
   );
 
@@ -54,11 +55,11 @@ const sameList = (a: readonly number[] | null, b: readonly number[] | null) => S
 export function gameLoaded(board: Board, review: GameReview, ply?: number): Board {
   if (board.subject.kind !== 'game' || board.subject.id !== review.id) return board;
   const { subject } = board;
-  const { outcome, opponent, ended_at: endedAt, players, moves, color } = review;
+  const { outcome, opponent, players, moves, color } = review;
   // While Stockfish looks at it, there is something about its first moves only.
   const played = review.line.length > 0 ? review.line : moves;
   const moments = moves.length > 0 ? momentsOf(review) : subject.moments;
-  const known = { ...subject, outcome, opponent, endedAt, players, ready: true };
+  const known = { ...subject, outcome, opponent, endedAt: playedAt(review), players, ready: true };
   const placed = subject.ready && board.line.moves.length === played.length;
   if (placed && ply === undefined) {
     const toSee = moments && toSeeOf(subject, moments, board.line.cursor);
@@ -521,12 +522,12 @@ export const noteBoards = (newId: () => string, note: Pick<Note, 'id' | 'title' 
 export function noteTry(board: Board, uci: string): Board {
   const { subject } = board;
   if (subject.kind !== 'note' || !subject.answer) return board;
-  const right = subject.answer.uci === uci;
   const other = subject.asGood.includes(uci) ? extend(board.line, uci, 'me') : null;
   if (other) {
     const text = `${other.moves.at(-1)!.san} is just as good. This note has ${subject.answer.san}.`;
     return { ...board, subject: { ...subject, answer: null, asGood: [], text, after: [] }, line: other };
   }
+  const right = subject.answer.uci === uci;
   const found = right ? extend(board.line, uci, 'me') : null;
   const line = found && { ...found, moves: [...found.moves, ...lineFrom(found.moves.at(-1)!.fen, subject.after, 'lesson').moves] };
   const next: NoteSubject = line ? { ...subject, answer: null } : { ...subject, tries: subject.tries + 1 };

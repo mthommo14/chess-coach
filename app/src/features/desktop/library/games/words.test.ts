@@ -43,6 +43,7 @@ test('a day is said as short as it can be, with the year when that is another', 
   expect(['2026-12-24', '2026-12-23', '2026-12-21', '2026-12-20', '2026-01-02', '2025-12-31'].map(said)).toEqual(['Today', 'Yesterday', 'Mon', '20 Dec', '2 Jan', '31 Dec 2025']);
   // In the first days of a year the last ones of the year before are still near.
   expect(['2026-12-31', '2026-12-28', '2026-12-27'].map((day) => dayWord(`${day}T04:00:00Z`, new Date('2027-01-01T04:00:00Z')))).toEqual(['Yesterday', 'Mon', '27 Dec 2026']);
+  expect(['1858', '1858-03'].map((at) => dayWord(at, new Date('2027-01-01T04:00:00Z')))).toEqual(['1858', 'Mar 1858']);
 });
 
 describe('the sections', () => {

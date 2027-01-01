@@ -2,7 +2,7 @@
 import type { GameReview, GameSummary, Job } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
-import { firstSentences, gameTitle, plural, upperFirst } from '../../format';
+import { firstSentences, gameTitle, partOfDay, plural, upperFirst } from '../../format';
 import { colorName, other } from '../../store/model';
 import { shortOpening } from '../../store/names';
 
@@ -121,6 +121,8 @@ function placeOf(day: Day, today: Day): { readonly title: string; readonly end: 
 
 /** The day of a game as short as it can be said: "Today", "Tue", "20 Dec", and the year with it when that is another. */
 export function dayWord(iso: string, now: Date): string {
+  const part = partOfDay(iso);
+  if (part) return part;
   const [day, today] = [dayOf(iso), dayOf(now.toISOString())];
   const { end } = placeOf(day, today);
   return day.year === today.year || !/\d/.test(end) ? end : `${end} ${day.year}`;
