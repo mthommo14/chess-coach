@@ -199,6 +199,10 @@ Features (all from the stored engine analysis and the position, no new engine wo
 | `allowed_themes` | Lichess tagger themes of the engine's punishing line after his move, with his move as the lead-in |
 | `eco`, `opening`, `opening_family` | from Chess.com; the family is the name up to its first Opening, Defense, Game, Gambit, Countergambit, Attack or System |
 
+The engine's line after a move is stored with the next move, so there is none after the last move of a game.
+There `hung_moved_piece` and `left_piece_hanging` go by a capture that is read from the board (`last_answer` in `events.py`), as do the name of the mistake and its sentence in the review, and `allowed_themes` stays empty.
+[docs/api.md](../docs/api.md) says under `reply_line` which capture that is and when there is none.
+
 Lines given to the tagger are the whole engine line when it mates, otherwise its first three plies (move, reply, follow-up), because the stored lines carry no second-best move to say where the forcing part ends.
 The tagger's length tags (`oneMove`, `short`, `long`, `veryLong`) are dropped for events.
 The flat `features` column lists every true yes/no feature by name (for example `phase_endgame`, `best_is_capture`, `missed_fork`, `allowed_mateIn2`); it feeds the clustering, which leaves out the tagger's `equality`, `advantage` and `crushing` tags because they only restate the size of the swing.

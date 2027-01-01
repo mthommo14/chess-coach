@@ -945,8 +945,8 @@ A `GameSummary` plus everything the review screen shows.
   `best_comment` is one sentence on what Stockfish's move would have done, and `null` when it was played or there is nothing particular to say.
   It says so when that move was a brilliant one that the player missed.
   `best_line` is up to 5 plies from the position before the move and is empty when the move was Stockfish's choice; `reply_line` is up to 5 plies from the position after it.
-  After a bad move that ended the game nothing was searched, so there it is the capture that wins something at once, with what is taken back on the same square, and empty when there is none.
-  It is empty as well where the capture has a catch: it lets the other side mate, take as much somewhere else or make a new queen.
+  After a bad move that ended the game nothing was searched, so there it is the capture that wins more than a pawn in all, with what is taken back on the same square, and empty when there is none.
+  It is empty as well where the move allowed a mate, where the score does not agree with the capture, and where the capture has a catch: it lets the other side mate, take as much somewhere else or make a new queen.
   That capture is read from the board and is not Stockfish's line, so the app never shows it as Stockfish's best line or arrow, and lets the browser's Stockfish look at the last position.
   Either line is longer, up to the 8 plies that are stored, when the sentence about it is about something later in the line.
   `says` is one short sentence about what a move of a line does on the board, said to the player: `you` is their side and `they` the opponent.
@@ -2310,7 +2310,7 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
     "san": "dxe5",
     "comment": "If they leave the queen alone, you win a bishop and a pawn for a knight.",
     "line": [
-      { "uci": "d6e5", "san": "dxe5", "says": "The pawn takes your knight on e5.", "attacks": [] },
+      { "uci": "d6e5", "san": "dxe5", "says": "They get a knight for their pawn.", "attacks": [] },
       { "uci": "d1g4", "san": "Qxg4", "says": "Your queen takes their bishop on g4.", "attacks": [] }
     ]
   }
