@@ -55,3 +55,4 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 testpaths = ["tests"]
 addopts = "-n auto --dist worksteal"  # tests/conftest.py says how many processes that is
 pythonpath = ["."]
+tmp_path_retention_policy = "failed"  # all the tests write about 5 GB, and a run that is stopped leaves it for good
