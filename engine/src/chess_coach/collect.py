@@ -2,18 +2,20 @@
 
 Writes games/YYYY-MM.json (one file per month, in the shape of Chess.com's monthly archives), plus profile.json and
 stats.json. From Chess.com older months are cached; the newest two are always refetched, because it files games by US
-date, so games played early on the 1st (Perth time) land in the previous month's archive.
+date, so games played early on the 1st (Perth time) land in the previous month's archive. So is a month that was last
+asked for before it was over, which after a break is no longer one of the newest two.
 
 A player who said from which day on they want their games (`Player.since`) has all of those, up to `MOST`. Anyone else
 who was added in the app starts with their newest games only (`ENOUGH`), because years of them take minutes to fetch.
 Months before the oldest one that is here are then fetched only when they are asked for (`collect --all`).
 
-A month's file also has the site's `tag` for it, so that a month that has not changed is not sent again. With a day to
-start from it says `from` which moment on it is whole, in seconds since 1970.
+A month's file also has the site's `tag` for it, so that a month that has not changed is not sent again, and when it was
+`asked` for. With a day to start from it says `from` which moment on it is whole. Both are in seconds since 1970.
 """
 
 import json
 import os
+import time
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -26,6 +28,7 @@ MOST_MONTHS = 12  # that are looked through for them
 MOST = 5000  # of the newest games from the day the player chose
 LICHESS_MOST = 1000  # games in one answer, which sends about 20 a second
 US_DATE = timedelta(hours=10)  # Chess.com's day begins at most so long after that of UTC
+SETTLED = timedelta(days=1)  # after the end of a month in UTC no more games are filed in it
 LATE_MS = 30 * 86_400_000  # a correspondence game can end this long after a newer one
 
 
@@ -87,12 +90,21 @@ def _months_of_chess_com(raw: Path) -> list[tuple[Path, str]]:
     return [(raw / "games" / f"{year}-{mon}.json", endpoints.month(int(year), int(mon))) for year, mon in named[::-1]]
 
 
+def _is_over(path: Path, month: dict) -> bool:
+    """Whether it was asked for after its end, so that no game of it can be missing. A file from before that was written
+    down may lack some, and is asked for once more."""
+    first = datetime.strptime(path.stem, "%Y-%m").replace(tzinfo=UTC)
+    end = (first + timedelta(days=31)).replace(day=1)
+    return month.get("asked", 0) >= (end + SETTLED).timestamp()
+
+
 def _fetch_month(path: Path, url: str) -> dict:
     """The month as the site has it now, whole."""
+    asked = {"asked": int(time.time())}
     kept = _read(path) if path.exists() else {}
     whole = "tag" in kept and "from" not in kept and all(map(played_in, kept["games"]))
     found, tag = endpoints.get_if_new(url, kept["tag"] if whole else None)
-    return kept if found is None else {"games": found["games"]} | ({"tag": tag} if tag else {})
+    return (kept if found is None else {"games": found["games"]} | ({"tag": tag} if tag else {})) | asked
 
 
 def _from_chess_com(raw: Path, refetch_all: bool) -> str:
@@ -103,10 +115,12 @@ def _from_chess_com(raw: Path, refetch_all: bool) -> str:
         further_back = oldest is None or path.stem < oldest
         if further_back and not refetch_all and (found >= ENOUGH or i >= MOST_MONTHS):
             break
-        if refetch_all or i < 2 or not path.exists() or not all(map(played_in, _month(path))):
-            save(path, _fetch_month(path, url))
+        kept = _read(path) if path.exists() else None
+        if refetch_all or i < 2 or kept is None or not _is_over(path, kept) or not all(map(played_in, kept["games"])):
+            kept = _fetch_month(path, url)
+            save(path, kept)
             fetched += 1
-        found += len(_month(path))
+        found += len(kept["games"])
     return f"{len(months)} monthly archives ({fetched} fetched now)"
 
 
@@ -121,7 +135,7 @@ def _from_chess_com_since(raw: Path, start: float) -> str:
         kept = _read(path) if path.exists() else None
         # A month that was cut where there were enough has `full`, and would be cut there again.
         lacks = kept is not None and kept.get("from", start) > start and not kept.get("full")
-        if i < 2 or kept is None or lacks or not all(map(played_in, kept["games"])):
+        if i < 2 or kept is None or lacks or not _is_over(path, kept) or not all(map(played_in, kept["games"])):
             kept = _cut(_fetch_month(path, url), start, MOST - found)
             save(path, kept)
             fetched += 1
@@ -134,9 +148,9 @@ def _cut(month: dict, start: float, room: int) -> dict:
     games = [g for g in month["games"] if g["end_time"] >= start]
     if len(games) > room:
         kept = sorted(games, key=lambda g: g["end_time"])[-room:]
-        return {"games": kept, "from": kept[0]["end_time"], "full": True}
+        return {"games": kept, "from": kept[0]["end_time"], "full": True, "asked": month["asked"]}
     # Only a month that lost a game to it has to be fetched again for an earlier day.
-    return month if len(games) == len(month["games"]) else {"games": games, "from": start}
+    return month if len(games) == len(month["games"]) else {"games": games, "from": start, "asked": month["asked"]}
 
 
 def _lichess_account(raw: Path) -> None:

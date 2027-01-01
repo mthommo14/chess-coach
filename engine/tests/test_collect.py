@@ -1,6 +1,7 @@
 """The games on disk are the player's own, also when the username changes."""
 
 import json
+from datetime import UTC, datetime
 
 import pytest
 
@@ -84,3 +85,37 @@ def test_a_month_that_holds_someone_elses_games_is_fetched_again(chess_com, monk
     games = analyse.build_games()
     assert "1" not in set(games["game_id"]) and "2" in set(games["game_id"])
     assert "1 game on disk is not example_player's" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("since", [None, "2026-09-20"])
+def test_after_a_break_the_rest_of_the_month_of_the_last_look_comes_too(data_dir, monkeypatch, since):
+    """They looked on 20 October and then not before 2 December, when October is no longer one of the newest two."""
+    now = [datetime(2026, 10, 20, tzinfo=UTC)]
+    played = [datetime(2026, month, day, tzinfo=UTC) for month, day in ((9, 25), (10, 5), (10, 31), (11, 10), (12, 1))]
+    asked = []
+
+    def get(url: str) -> dict:
+        months = sorted({f"{d:%Y/%m}" for d in played if d <= now[0]})
+        return {"archives": [f"{endpoints.BASE}/player/example_player/games/{m}" for m in months]}
+
+    def get_month(url: str, tag: str | None) -> tuple[dict, None]:
+        asked.append(url[-7:])
+        there = [d for d in played if d <= now[0] and f"{d:%Y/%m}" == url[-7:]]
+        return {"games": [game(1, "Example_Player", "x") | {"end_time": int(d.timestamp())} for d in there]}, None
+
+    def here() -> int:
+        return sum(len(json.loads(p.read_text())["games"]) for p in (config.raw_dir() / "games").glob("*.json"))
+
+    monkeypatch.setenv("CHESS_COACH_USERNAME", "example_player")
+    monkeypatch.setattr(endpoints, "get", get)
+    monkeypatch.setattr(endpoints, "get_if_new", get_month)
+    monkeypatch.setattr(collect.time, "time", lambda: now[0].timestamp())
+    monkeypatch.setattr(collect, "starts", lambda: since and datetime.fromisoformat(since).timestamp())
+    collect.run()
+    assert here() == 2
+    now[0] = datetime(2026, 12, 2, tzinfo=UTC)
+    collect.run()
+    assert here() == 5
+    asked.clear()
+    collect.run()
+    assert asked == ["2026/12", "2026/11"]  # October is whole now, and is not asked for again
