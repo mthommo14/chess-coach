@@ -577,6 +577,14 @@ def test_a_piece_that_is_left_alone_is_not_won_back(client, monkeypatch):
     assert refused["comment"] == told
 
 
+def test_a_stalemate_that_takes_a_few_more_moves_is_where_it_ends(client, monkeypatch):
+    """The rook goes on giving itself until the king takes it."""
+    line = "Kh7 Rg7+ Kh6 Rg6+ Kh5 Rg5+ Kh4 Rg4+ Kxg4"
+    refused = explained(client, monkeypatch, "7k/8/8/8/8/7p/5q2/6RK w - - 0 1", "Rg8+", 0, line)["if_refused"]
+    assert refused["comment"] == "If they leave the rook alone, it ends in stalemate, and the game is drawn."
+    assert refused["line"][-1]["san"] == "Kxg4"
+
+
 def test_an_underpromotion_says_what_a_queen_would_do(client, monkeypatch):
     fen = "8/2P5/8/8/3r4/8/2K5/k7 w - - 0 6"  # Saavedra again
 

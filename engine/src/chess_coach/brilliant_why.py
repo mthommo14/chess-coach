@@ -142,7 +142,7 @@ def _drawn(board: chess.Board, line: list[str]) -> str | None:
     for uci in line:
         end.push_uci(uci)
     if end.is_stalemate():
-        return "it is stalemate"
+        return "it is stalemate" if len(line) == 2 else "it ends in stalemate"
     return "neither side has the pieces to mate" if end.is_insufficient_material() else None
 
 
