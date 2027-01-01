@@ -24,12 +24,13 @@ LIMITS = [chess.engine.Limit(depth=5), chess.engine.Limit(depth=5, time=0.1)]
 def program(tmp_path, monkeypatch):
     """Say how each start of the program behaves, and get back the process numbers it has had."""
     monkeypatch.setattr(stockfish, "command", lambda full: [sys.executable, FAKE, str(tmp_path)])
-    monkeypatch.setattr(stockfish, "GRACE", 5.0)
     monkeypatch.setattr(engine, "SILENCE", 2.0)
     monkeypatch.setattr(engine, "PROCESSES", 1)
     monkeypatch.setattr(engine, "_shared", engine._Shared())
 
     def starts(*ways: str):
+        # Only one that never answers is waited for to the end. The others have what a busy computer needs.
+        monkeypatch.setattr(stockfish, "GRACE", 10.0 if "deaf" in ways else 60.0)
         (tmp_path / "ways").write_text("\n".join(ways))
         (tmp_path / "starts").mkdir(exist_ok=True)
         return lambda: [
@@ -50,7 +51,7 @@ def listed(pid: int) -> bool:
 
 def running(pid: int) -> bool:
     """Whether it still runs after it has had a moment to end."""
-    until = time.monotonic() + 5
+    until = time.monotonic() + 60
     while listed(pid):
         if time.monotonic() > until:
             return True
@@ -228,7 +229,7 @@ def test_letting_go_ends_a_search_and_starts_nothing_new(program, tmp_path, capl
     while not (tmp_path / "searching").exists():
         time.sleep(0.05)
     one.quit()
-    worker.join(30)
+    worker.join(60)
     assert len(found) == 1 and len(pids()) == 1
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]  # nothing went wrong
 

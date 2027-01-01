@@ -815,6 +815,7 @@ uv run pytest
 The tests keep the state in SQLite.
 With `CHESS_COACH_TEST_PG` set to a Postgres connection string, such as `host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres`, they also check that Postgres gives the same answers.
 Use a throwaway database, because the tests delete every schema in it whose name starts with `chess_coach`.
+All the tests together run in four processes, and each makes a database of its own beside it, such as `postgres_gw0`.
 
 ## The coach on OpenRouter
 
