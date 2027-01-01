@@ -98,7 +98,9 @@ function useReading() {
   // Read before, or in the time this page was closed.
   const over = !going && why === null && !kept && player !== null && player.job === null;
   const found = ready > 0 || (over && player.analysed_games > 0);
-  const seen = Math.max(ready, player?.analysed_games ?? 0);
+  // While the work goes on, a game is here a while before its mistakes are named, and what costs most is wrong until then.
+  // `ready` counts those of which everything is known.
+  const seen = over ? player.analysed_games : ready;
   const none = over && player.games === 0;
   useEffect(() => {
     if (id === null || !found || why !== null) return undefined;
@@ -107,8 +109,12 @@ function useReading() {
     const has = (item: string) => said(workspace.thread(id)!, item) !== undefined;
     const isGone = () => left || workspace.thread(id) === null;
     const look = async () => {
-      const [report, known] = await Promise.all([api.progress(), api.player()]);
+      const [progress, known] = await Promise.all([api.progress(), api.player()]);
       if (isGone()) return;
+      // More are here than `ready` says, so the next part is being named. What costs most is told with that part.
+      const unnamed = !over && progress.analysed_games > seen;
+      if (unnamed && seen >= progress.games_needed) return;
+      const report = unnamed ? { ...progress, analysed_games: seen } : progress;
       const costs = whatCosts(report, fetchedOf(known, null, todayOf(known)), known.site, over);
       if (costs?.item.id === COSTS) {
         // It takes the place of all that was offered before.
@@ -131,9 +137,7 @@ function useReading() {
       left = true;
       clearTimeout(timer);
     };
-    // A game counts for the player a while before its mistakes are named. `ready` says when they are, so it is looked at
-    // again then, although the player has as many games as before.
-  }, [id, found, seen, ready, over, why, tries]);
+  }, [id, found, seen, over, why, tries]);
   useEffect(() => {
     if (id !== null && none) tell(id, [readItem(none), noGamesItem()], { choices: PLAY_FIRST });
   }, [id, none]);

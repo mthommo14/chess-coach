@@ -69,19 +69,22 @@ test('the end of the work is noticed where the player could not be read at that 
   expect(player).toHaveBeenCalledTimes(asked);
 });
 
-test('it is told as soon as the mistakes are named, although the games were counted before that', async () => {
+test('it is told as soon as the mistakes of the twentieth game are named, and not from what is known before that', async () => {
   const going = (ready: number) => ({ id: 'j1', kind: 'first', status: 'running', step: 'Working out what went wrong', done: 0, total: 0, ready, ahead: null, asleep: false, game_id: null }) as unknown as Job;
   const games = jest.spyOn(api, 'games').mockResolvedValue({ games: [] } as never);
-  const progress = jest.spyOn(api, 'progress').mockResolvedValue({ ...PROGRESS, analysed_games: 14 });
+  const progress = jest.spyOn(api, 'progress').mockResolvedValue({ ...PROGRESS, mistakes: [] });
   jest.spyOn(api, 'player').mockResolvedValue({ ...PLAYER, job: going(14) });
-  jest.spyOn(api, 'job').mockResolvedValue(going(24));
+  const job = jest.spyOn(api, 'job').mockResolvedValue(going(14));
   provide('player', { ...PLAYER, job: going(14) });
   drawn = draw(<Reading />);
   doing(() => followJob(going(14)));
   await pass(1);
   expect(games).toHaveBeenCalled();
   expect(told()).toBe(false);
+  await pass(30);
+  expect(told()).toBe(false);
   progress.mockResolvedValue(PROGRESS);
-  await pass(10);
+  job.mockResolvedValue(going(24));
+  await pass(11);
   expect(told()).toBe(true);
 });

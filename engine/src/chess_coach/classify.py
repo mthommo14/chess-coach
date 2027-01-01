@@ -72,9 +72,9 @@ PLAIN: dict[str, str] = {
     "allowed_tactic": "letting them play a trick that wins something, such as one piece attacking two at once",
     "lost_material": "making a move that loses a piece or a pawn soon after",
     "missed_check": "not giving check when that is your best move",
-    "opening_slip": "making a move in the first ten that loses nothing at once but makes your position much worse",
+    "opening_slip": "making a move in the first ten that loses nothing at once but leaves you much worse",
     "endgame_slip": "going wrong near the end, when few pieces are left",
-    "quiet_mistake": "making a move in the middle of the game that loses nothing at once but makes your position much worse",
+    "quiet_mistake": "making a move in the middle of the game that loses nothing at once but leaves you much worse",
 }
 
 # What a puzzle set for each pattern is called: the habit to build, not the mistake.
