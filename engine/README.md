@@ -151,7 +151,7 @@ A position that was searched when a game was analysed is then known at once when
 - The server and the command line turn it on.
   Tests and experiments do not, so there a search is a search.
 
-`src/chess_coach/depths.py` keeps other searches, in `depths.sqlite`: those that the labels of moves are to be made from.
+`src/chess_coach/depths.py` keeps other searches, in `depths.sqlite`: those that the labels of moves are made from (next section).
 The rules for those labels look at how the answer changes from depth 1 to 18, so `stockfish.Engine.every_depth` tells every depth, with the first eight moves of each line, where `analyse` tells the last one only.
 
 - There are two searches of a position to depth 18: one line by the small Stockfish that everything else uses, and two lines by the full-size one, `stockfish-19-single` in the same npm package.
@@ -160,6 +160,26 @@ The rules for those labels look at how the answer changes from depth 1 to 18, so
 - Each search has a row, found by the name of the Stockfish with its settings, the position, the depth and the number of lines, so the answer of one Stockfish is never read for another's.
 - A position takes about 620 bytes for both searches.
 - Nothing is ever deleted from it, a damaged file is put aside, and it is never published.
+
+## Labels close to Chess.com's
+
+`src/chess_coach/move_labels.py` gives every move of a game a label close to the one that Chess.com gives it, with the reason in words and how sure it is.
+It knows the six labels that the app has, and Miss and Great.
+Nothing shows these labels to a player yet: the app still goes by the bands of `analyse.classify`.
+
+- Fixed rules decide, and no model.
+  The top of the file says what they are.
+- Their 36 numbers are in `rules_two.json`, each with what it means.
+  They were chosen once and are fixed.
+- The labels aim to feel like the ones players know from Chess.com.
+  Chess.com does not publish its rules, so never say that a move would be called Great or a Miss there.
+- Best is always the move that the app shows as the best, so Best never stands beside a better move.
+- The rules have a win chance of their own, which is steeper than the one in the app and often more than 5 points away from it.
+  So nothing outside that file may show its numbers, and the reasons, which have them too, are for the table and the log.
+- A game is judged only when both searches of each of its positions are there with every depth, and is refused otherwise.
+- Raise `move_labels.RULES` when a rule or a number changes.
+
+The tests read searches that were made once (`tests/searched.py`), so they need no Stockfish.
 
 ## The same marks every time
 

@@ -1,0 +1,146 @@
+{
+  "second": {
+    "value": 0.7700260162593473,
+    "meaning": "weight of the search with two lines in the score"
+  },
+  "stretch": {
+    "value": 1.4004483177041274,
+    "meaning": "Chess.com's score in pawns for one of ours, far from level"
+  },
+  "shrink": {
+    "value": 0.296777118605661,
+    "meaning": "how much smaller it is close to level"
+  },
+  "first_even": {
+    "value": 0.40438579194106744,
+    "meaning": "share of the depths as first choice at which it is Chess.com's half the time"
+  },
+  "first_blur": {
+    "value": 0.28649857931579653,
+    "meaning": "blur of that share"
+  },
+  "bad": {
+    "value": 5.770879928386539,
+    "meaning": "loss from which a move is an Inaccuracy"
+  },
+  "mistake": {
+    "value": 9.387177315120166,
+    "meaning": "loss from which it is a Mistake"
+  },
+  "blunder": {
+    "value": 18.05163629329052,
+    "meaning": "loss from which it is a Blunder when a piece (3 points) is lost"
+  },
+  "unhurt": {
+    "value": 3.957317934992327,
+    "meaning": "how much further away that is for each point of material less"
+  },
+  "blur": {
+    "value": 1.4287873741428534,
+    "meaning": "error of the loss for a quiet move"
+  },
+  "blur_share": {
+    "value": 0.272218104064798,
+    "meaning": "error of the loss as a share of the loss"
+  },
+  "surprise": {
+    "value": 0.018376585205566207,
+    "meaning": "chance that Chess.com thinks a move bad that loses little for us"
+  },
+  "good": {
+    "value": 2.7830871463672793,
+    "meaning": "loss from which a good move is Good and not Excellent"
+  },
+  "lost": {
+    "value": 13.32888951601716,
+    "meaning": "win chance under which a position counts as lost"
+  },
+  "lost_base": {
+    "value": -3.6698804689821625,
+    "meaning": "lost position: where the steps to a bad mark start"
+  },
+  "lost_choice": {
+    "value": 1.3636547009399491,
+    "meaning": "lost position: steps more when Stockfish never had the move first"
+  },
+  "lost_pawns": {
+    "value": 0.49925753818279156,
+    "meaning": "lost position: steps more for each doubling of the pawns lost"
+  },
+  "lost_pieces": {
+    "value": 0.17256602523600378,
+    "meaning": "lost position: steps more for each point of material lost"
+  },
+  "lost_mistake": {
+    "value": 0.8942291232139247,
+    "meaning": "lost position: share of the bad moves that are called Mistake"
+  },
+  "lost_glance": {
+    "value": 0.6674651206315528,
+    "meaning": "lost position: steps more when it is not first at a glance"
+  },
+  "error": {
+    "value": 9.871915716656419,
+    "meaning": "loss of the other side from which its move was an error"
+  },
+  "error_blur": {
+    "value": 2.1870699005553713,
+    "meaning": "blur of that"
+  },
+  "level": {
+    "value": 38.75199138795317,
+    "meaning": "win chance that must be left when a won game is let go"
+  },
+  "back": {
+    "value": 10.4027119535945,
+    "meaning": "points a Miss may lose beyond what had just been given"
+  },
+  "own": {
+    "value": 1.7748166510472378,
+    "meaning": "points of own material that may be lost in a Miss"
+  },
+  "miss_after": {
+    "value": 0.9315065348965286,
+    "meaning": "chance of a Miss when only what had just been given goes back"
+  },
+  "miss_won": {
+    "value": 0.28167655847243217,
+    "meaning": "chance of a Miss when a won game (70 or more) becomes level"
+  },
+  "miss_else": {
+    "value": 0.05056431420894502,
+    "meaning": "chance that a Mistake or Blunder is called Miss without either reason"
+  },
+  "miss_mate": {
+    "value": 0.7553943074952392,
+    "meaning": "chance of a Miss when a mate in one is not played"
+  },
+  "miss_only": {
+    "value": 0.4160007713548246,
+    "meaning": "steps more for a Miss for each 10 points from the best move to the next"
+  },
+  "gap": {
+    "value": 9.270053832328353,
+    "meaning": "points by which the next best move must be behind"
+  },
+  "gap_blur": {
+    "value": 2.595935770326843,
+    "meaning": "blur of that"
+  },
+  "alive": {
+    "value": 37.03342512279969,
+    "meaning": "win chance that a Great move must leave"
+  },
+  "obvious": {
+    "value": 0.08704337965510481,
+    "meaning": "what is left of it when the move takes back or takes something loose"
+  },
+  "great_only": {
+    "value": 0.6532954940967205,
+    "meaning": "chance of a Great for the only good move"
+  },
+  "great_answer": {
+    "value": 0.26729839219035,
+    "meaning": "chance of a Great for the first choice after an error"
+  }
+}
