@@ -620,6 +620,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
   A diagram flies to the board when it is pressed, and a move lies there for as long as one points at it.
   The diagram of an opening or of a whole game shows where its moves lead, and any other where they begin.
 - A diagram with a move to find says neither the move nor what comes of it until it is found on the board.
+  Another move that is as good counts as found too, and the words under the board then name both moves (`noteTry` in `store/subjects.ts`).
   Whoever plays there stays on the page (`asksOnPage` in `drive/actions.ts`), because that is where it says what the move does; any other move on the board of a page goes on in a thread.
 - "Seen in your games" stands there only when there is a number for it: an opening by its name, and all else by the reason the path gives for it (`library/encyclopedia/mine.ts`).
 - At the end come how to practise it, what goes with it, and the notes before and after it in its topic.
@@ -731,7 +732,7 @@ The menu of a thread and the search copy the game as a PGN and the position as a
 That menu is at the head of the coach's sheet, on a phone too.
 
 - All three are about what is on the board now, but the game is always the whole game.
-  Its date is the day in the player's time zone.
+  Its date is the day in the player's time zone, with question marks for the day, or the month as well, where an old game does not say it.
 - The picture is drawn from what the board is, not from the page: its colours and pieces, the last move with its badge, the arrows and what the player drew, with the last move and who is to move under it.
   Stockfish's arrows are on it for who has them on the board, and what the board keeps from the player is not on it either.
 - A computer puts it with the downloads, and a phone opens its share sheet.
@@ -805,6 +806,7 @@ What this asks of somebody who changes a component:
 - A request that takes too long is given up.
   While the server is away one place asks for it every five seconds, one line over the text box says so, and what had failed is read again when it is back.
   In a window lower than 700 the lines of what to do are behind its button "What to do", and on a phone whose sheet is down only the first sentence stands there, or nothing where the window is low (`coach/ServerLine.tsx`).
+  The hosted copy has no such button, because its players can do nothing about it.
 - A board whose game, puzzles or lesson could not be read says the server's words in the pill, with "Try again" beside them, and a phone says them at the head of its sheet.
   It is read again by itself when the tab is looked at again, the browser is online again or the server is back.
 - An answer whose connection brings nothing for 30 seconds is given up and read back from the server.
