@@ -111,14 +111,48 @@ def _outcome(board: chess.Board, move: chess.Move, line: list[str], score: chess
     mate = score.mate()
     if mate is not None and mate > 0:
         return f"you mate in {mate}", 2 * mate
-    counted = exchange.swing(board, [move.uci(), *line], me)
+    whole = [move.uci(), *line]
+    counted = exchange.swing(board, whole, me)
+    settled = counted.ply > 0
+    if not settled:
+        counted = _on_my_turn(board, whole)
     plies = max(2, counted.ply - 1) if counted.ply else SHOWN
     if counted.ply and counted.last > 0:
-        return f"you win {exchange.won(board, [move.uci(), *line[: counted.ply - 1]], me)}", plies
+        return f"you win {exchange.won(board, whole[: counted.ply], me)}", plies
     if counted.ply and counted.last == 0:
         return f"you get it all back, with a win chance of {win}%", plies
-    behind = f"you give up {_points(-counted.last)} in all" if counted.ply else "nothing is won back at once"
-    return f"{behind}, but your win chance is {win}%", SHOWN
+    if settled:
+        cost = f"you give up {_points(-counted.last)} in all"
+    else:
+        cost = f"{'not all of it' if _takes(board, whole[: SHOWN + 1]) else 'nothing'} is won back at once"
+    return f"{cost}, but your win chance is {win}%", SHOWN
+
+
+def _on_my_turn(board: chess.Board, line: list[str]) -> exchange.Swing:
+    """What a line wins that never settles, because one capture follows another to its end. Where the side that gave
+    the piece is to move, the other side has just taken what it could, so the count there promises too little if
+    anything."""
+    me, start, b = board.turn, exchange.balance(board, board.turn), board.copy(stack=False)
+    counts = {}
+    for ply, uci in enumerate(line, 1):
+        b.push_uci(uci)
+        if b.turn == me and ply > 2:  # before that the piece has only been taken
+            counts[ply] = exchange.balance(b, me) - start
+    if not counts:
+        return exchange.Swing()
+    last = list(counts.values())[-1]
+    return exchange.Swing(last=last, ply=next(ply for ply, won in counts.items() if won == last))
+
+
+def _takes(board: chess.Board, line: list[str]) -> bool:
+    """Whether the side to move takes anything in a line after its first move."""
+    b = board.copy(stack=False)
+    for ply, uci in enumerate(line):
+        move = chess.Move.from_uci(uci)
+        if ply and b.turn == board.turn and b.is_capture(move):
+            return True
+        b.push(move)
+    return False
 
 
 def _points(count: int) -> str:

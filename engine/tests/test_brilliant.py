@@ -541,6 +541,21 @@ def test_what_is_given_up_is_not_called_being_behind(client, monkeypatch):
     assert taken["comment"] == told
 
 
+@pytest.mark.parametrize(
+    "line, told",
+    [
+        # The bishop comes back at once and the queen a move later, but there is a capture to come at every point.
+        ("Bxc6 dxc6+ Kh8 Qxd6 Rxc6 Nxe5", "you win material"),
+        ("Bxc6 dxc6+ Kh8 Qxd6", "not all of it is won back at once, but your win chance is 97%"),
+        ("Bxc6", "nothing is won back at once, but your win chance is 97%"),
+    ],
+)
+def test_what_is_won_back_in_a_line_that_never_settles(client, monkeypatch, line, told):
+    fen = "2r3k1/pbr3bp/1p1q2p1/3Pp3/P3Pp2/5N2/BP4PP/2RQ1RK1 w - - 3 25"  # a library puzzle
+    taken = if_taken(client, monkeypatch, fen, "Rc6", 950, line)
+    assert taken["comment"] == f"If their bishop takes the rook, {told}."
+
+
 def test_an_underpromotion_says_what_a_queen_would_do(client, monkeypatch):
     fen = "8/2P5/8/8/3r4/8/2K5/k7 w - - 0 6"  # Saavedra again
 
