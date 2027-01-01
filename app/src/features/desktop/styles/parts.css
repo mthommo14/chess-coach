@@ -936,6 +936,8 @@ kbd {
   padding: 16px;
 }
 .no-app > .broken {
+  /* Not as wide as its words: the code comes later, and can be the longest line. */
+  width: 100%;
   box-shadow: var(--shadow-sheet);
 }
 
