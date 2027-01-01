@@ -225,6 +225,10 @@ def test_who_was_never_asked_can_ask_for_more(alex):
     made = add(alex, **LINK)
     assert made["games_asked"] is None and made["since"]
     finished(theirs(alex).id)
+    for no_more in (20, 40):  # they have the newest 40
+        refused = told(alex.patch("/api/player", json={"games_asked": no_more}), 400, "bad_request")
+        assert refused["message"] == "You have asked for 40 games already. Choose more than that."
+    assert theirs(alex).games_asked is None and jobs_of(theirs(alex)) == []
     more = alex.patch("/api/player", json={"games_asked": 100}).json()
     assert (more["games_asked"], more["since"]) == (100, made["since"])
 

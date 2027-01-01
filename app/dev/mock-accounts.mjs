@@ -386,7 +386,7 @@ export function createAccounts({ hosted, pace = 1 }) {
           player.since = body.since;
           started = beginOlder(player);
         } else if (body.games_asked !== undefined) {
-          if (![20, 40, 100].includes(body.games_asked) || body.games_asked <= (player.games_asked ?? 0)) throw new Refused(400, 'bad_request', `You have asked for ${player.games_asked} games already. Choose more than that.`);
+          if (![20, 40, 100].includes(body.games_asked) || body.games_asked <= (player.games_asked ?? 40)) throw new Refused(400, 'bad_request', `You have asked for ${player.games_asked ?? 40} games already. Choose more than that.`);
           if (isGoing(player.job) && player.job.kind === 'first') throw new Refused(409, 'conflict', 'I am still reading your games. Ask for more when they are ready.');
           player.games_asked = body.games_asked;
           started = start(player, newJob('first'));

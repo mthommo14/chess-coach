@@ -7,6 +7,8 @@ import { EARLIEST } from './from';
 
 /** The numbers to choose from, which the server takes too (docs/shared.json). Fewer than the first say little about what somebody does often. */
 export const COUNTS: readonly number[] = [20, 40, 100];
+/** What somebody has who was never asked. */
+const UNASKED = 40;
 
 /**
  * How long a game takes, in minutes. Measured on the owner's computer, a laptop with 8 cores on which everybody's games
@@ -137,7 +139,7 @@ export const offersFor = (there: number = Infinity): readonly Offer[] => COUNTS.
 export function furtherFor({ games_asked: asked, analysed_of_kind: seen, games_of_kind: here, since }: Pick<PlayerDetails, 'games_asked' | 'analysed_of_kind' | 'games_of_kind' | 'since'>): readonly Offer[] {
   // From the earliest day on they are all here.
   const there = since === EARLIEST ? here : Infinity;
-  const offers = offersFor(there).filter(({ count, looks }) => count > (asked ?? 0) && looks > seen);
+  const offers = offersFor(there).filter(({ count, looks }) => count > (asked ?? UNASKED) && looks > seen);
   // Beyond the first that stands for all of them there is nothing more.
   return offers.slice(0, offers.findIndex(({ all }) => all) + 1 || undefined).map((offer) => ({ ...offer, looks: offer.looks - seen }));
 }

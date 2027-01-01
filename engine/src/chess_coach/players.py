@@ -397,13 +397,13 @@ def _earlier(text: str | None, zone: ZoneInfo) -> str:
 def _may_ask_for(count: int) -> None:
     """Raise when the chosen player cannot have so many games analysed: it can only become more, and not before those
     they asked for first are ready."""
-    from chess_coach import jobs
+    from chess_coach import jobs, newcomer
 
     chosen = config.player()
     if chosen is None or not chosen.added_here or not chosen.username:
         raise PlayerError("There is no account to read more games from.")
-    if count <= (chosen.games_asked or 0):
-        raise PlayerError(f"You have asked for {chosen.games_asked} games already. Choose more than that.")
+    if count <= (already := newcomer.asked()):
+        raise PlayerError(f"You have asked for {already} games already. Choose more than that.")
     if any(job["kind"] == "first" for job in jobs.active()):
         raise PlayerConflictError("I am still reading your games. Ask for more when they are ready.")
 

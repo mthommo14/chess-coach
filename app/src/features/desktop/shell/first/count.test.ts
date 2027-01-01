@@ -100,6 +100,7 @@ describe('what is offered', () => {
     expect(counts({ games_asked: 100, analysed_of_kind: 100 })).toEqual([]);
     // Who was never asked has the newest 40.
     expect(counts({ games_asked: null, analysed_of_kind: 40 })).toEqual([[100, 60]]);
+    expect(counts({ games_asked: null, analysed_of_kind: 12 })).toEqual([[100, 88]]);
   });
 
   it('later is nothing where all of them are here and were looked at', () => {

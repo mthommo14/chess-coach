@@ -970,6 +970,21 @@ def test_more_games_later_are_only_the_missing_ones(one, playing, monkeypatch, s
     assert since_of(who) < "2026-01-01"
 
 
+def test_older_games_are_on_the_screens_also_when_none_is_of_the_kind_that_counts(one, playing, on_the_site):
+    who = playing(*((n * 40, "rapid") for n in range(20)), asked=5)
+    q.first(who)
+    work(one)
+    assert len(on_the_site(who).games) < 20
+    world.change("UPDATE account_players SET time_class = 'bullet'")
+    accounts_store.change_player(who, games_asked=11)
+    work(one)
+    done = q.latest(who, 1)[0]
+    assert (done["status"], done["result"], done["step"]) == (
+        "done", {"ready": 0}, "There are no bullet games on this account yet.")  # fmt: skip
+    assert since_of(who) == config.FIRST_DAY.isoformat()
+    assert len(on_the_site(who).games) == 20
+
+
 def test_whoever_asks_for_more_waits_behind_a_new_player(one, fetched, monkeypatch):
     fetched("friend_two")
     old, new = world.add("acct_00000000p1", games_asked=3), world.add("acct_00000000p2", "friend_two")

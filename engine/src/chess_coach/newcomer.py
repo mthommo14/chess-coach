@@ -74,18 +74,19 @@ def _lacks(here: int) -> bool:
     return who.since is None or (here < who.games_asked and who.since > config.FIRST_DAY.isoformat())
 
 
-def _asked() -> int:
+def asked() -> int:
     """How many games are analysed for the player in all, where there are so many."""
     who = config.player()
     return (who and who.games_asked) or sum(PARTS)
 
 
 def _go_back(doing: jobs.Doing, set_since: Callable[[str], None], kind: str | None = None) -> None:
-    """Fetch older games, until there are as many of this kind as the player asked for. Without a kind any of them
-    counts: while there is none to look at, nobody knows which kind is theirs."""
+    """Fetch older games, until there are as many of this kind as the player asked for, and have them on the screens.
+    Without a kind any of them counts: while there is none to look at, nobody knows which kind is theirs."""
     doing.tell(step=jobs.fetching(), done=0, total=0)
-    if since := analyse.fetch_older(_asked(), kind):
+    if since := analyse.fetch_older(asked(), kind):
         set_since(since)
+    jobs.show_games()
 
 
 def _why_none() -> str:
@@ -130,7 +131,6 @@ def part(n: int, doing: jobs.Doing, set_kind: Callable[[str], None] = _set_kind,
         _fetch(doing, quickly=n == 0 and none_to_lose)
         if games_to_look_at().is_empty() and _lacks(0):
             _go_back(doing, set_since)
-            jobs.show_games()
         if games_to_look_at().is_empty():
             return {"ready": 0, "more": False, "note": _why_none()}
         settle_kind(set_kind)
@@ -142,7 +142,7 @@ def part(n: int, doing: jobs.Doing, set_kind: Callable[[str], None] = _set_kind,
     if lacks and (n > 0 or of_kind.is_empty()):
         _go_back(doing, set_since, kind)
         of_kind, lacks = games_to_look_at().filter(pl.col("time_class") == kind), False
-    chosen = of_kind.head(_asked())
+    chosen = of_kind.head(asked())
     if chosen.is_empty():
         return {"ready": 0, "more": False, "note": f"There are no {kind} games on this account yet."}
     done = set(analysed())

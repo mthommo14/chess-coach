@@ -1247,6 +1247,7 @@ Send only what changes:
 - `{ "games_asked": 100 }` alone, more than before, has the missing ones of their newest games analysed with a `first` job, which is `job` in this answer.
   On the hosted copy it waits behind everybody's first games.
   The same number or a smaller one gets `400`, and so does any number for a player from the settings or without an account.
+  A player whose `games_asked` is `null` has the newest 40, so 20 and 40 get `400` for them too.
   While a `first` is `queued` or `running` it is `409` with `conflict`.
 - On the hosted copy a player from the settings can only change their `level`; anything else gets `503` with `unavailable` for them.
 - The usual player can be changed like any other.
