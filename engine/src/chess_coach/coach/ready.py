@@ -10,7 +10,7 @@ from collections.abc import Sequence
 
 import chess
 
-from chess_coach import events, exchange
+from chess_coach import commentary, events, exchange
 from chess_coach.coach import facts, stands
 from chess_coach.coach.facts import look_for
 from chess_coach.coach.first import CLUE, LINE, in_trouble
@@ -127,7 +127,7 @@ def answer(
 def verdict(question: str, fresh: Sequence[dict], earlier: Sequence[dict] = ()) -> str | None:
     """What is wrong with the one bad move of theirs that was explained for this question, whoever asked for that: a
     model that looked the move up itself has nothing true to add to it."""
-    bad = [t for t in fresh if t["label"] in ("Inaccuracy", "Mistake", "Blunder") and "opponent" not in t["by"]]
+    bad = [t for t in fresh if t["label"] in commentary.BAD and "opponent" not in t["by"]]
     if len({t["move"] for t in bad}) != 1 or not isinstance(bad[-1].get("better"), dict):
         return None
     told, question = bad[-1], LINE.sub(" ", question)
@@ -189,7 +189,7 @@ def _they_can(question: str, told: dict) -> str | None:
     if not _THEY_CAN.search(question) or not told["by"].endswith("the opponent"):
         return None
     back = _takes_back(told)
-    if told["label"] not in ("Inaccuracy", "Mistake", "Blunder"):
+    if told["label"] not in commentary.BAD:
         said, back = f". {told['in_short']}", ""
     elif re.search(r" is an? \w+\.$", told["in_short"]):  # nothing to say about it but its label
         said = ", but it does not help them."
@@ -226,14 +226,14 @@ def _one(question: str, told: dict, said: str = "") -> str | None:
 
 def _why_again(question: str, told: dict) -> str | None:
     """They were told what was wrong and ask again, so this time move by move."""
-    if not _STILL_WHY.search(question) or told["label"] not in ("Inaccuracy", "Mistake", "Blunder"):
+    if not _STILL_WHY.search(question) or told["label"] not in commentary.BAD:
         return None
     return " ".join(x for x in (*_captures(told), told["count"], look_for(told)) if x)
 
 
 def _how_to_see_it(question: str, told: dict) -> str | None:
     """The check that finds it, and what it finds, for a player who has been told already what was wrong."""
-    if not _LOOKED_FOR.search(question) or told["label"] not in ("Inaccuracy", "Mistake", "Blunder"):
+    if not _LOOKED_FOR.search(question) or told["label"] not in commentary.BAD:
         return None
     check = look_for(told)
     if not check or (told["why"] or "").startswith("Misses"):
@@ -245,7 +245,7 @@ def _field(question: str, told: dict) -> str | None:
     """A question about the move just explained, answered by the field that holds it."""
     if stands.asked(question):
         who = told["who_is_better"]
-        if told["label"] == "Best":
+        if told["label"] in commentary.TOP:
             return who  # the best move changes nothing about it, and they may not have asked about one
         return f"After {told['move']}, {who[0].lower()}{who[1:]}"
     if _LEFT.search(question):

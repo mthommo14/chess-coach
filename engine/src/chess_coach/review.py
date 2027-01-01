@@ -280,6 +280,22 @@ def _ending(summary: dict) -> str | None:
     return f"{loser} {ended} here." if ended else None
 
 
+def _label(m: dict) -> str:
+    return "Best" if m["san"].endswith("#") and m["cls"] != "Great" else m["cls"]
+
+
+def labels_shown(game_id: str) -> dict[int, tuple[str, str | None]]:
+    """By ply, the label that the board shows for each move of a stored game, and the sentence that says when it was a
+    close call. For what needs no more of a review than that."""
+    with db.connect() as con:
+        moves = queries.fetch_dicts(
+            con.execute("SELECT ply, san, uci, best_uci, cls FROM moves WHERE game_id = ?", [game_id])
+        )
+    shown = labelled_games.in_game(game_id, moves)
+    rows = [m | shown.get(m["ply"], {}) for m in moves]
+    return {row["ply"]: (_label(row), commentary.close_call(row)) for row in rows}
+
+
 def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict, by: str = "bands") -> dict:
     """The review of one game from its rows, whether they are stored or fresh from a quick scan. `by` says what gave
     each move its `cls`: the "bands" of the win chance it lost, or the "rules" of `move_labels`."""
@@ -297,7 +313,7 @@ def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict, 
         "moments": [moment(by_ply[p], by_ply.get(p - 1), labels.get(p)) for p in moments],
         "moves": [
             {"ply": m["ply"], "san": m["san"], "uci": m["uci"], "fen_before": m["fen_before"],
-             "label": "Best" if m["san"].endswith("#") and m["cls"] != "Great" else m["cls"],
+             "label": _label(m),
              "by": "you" if m["mine"] else "opponent", "eval_cp": m["eval_after_cp"], "win": round(w, 1),
              "best": m["best_san"], "clock_s": m["clock_s"], "spent_s": m["spent_s"]} | c
             for m, w, c in zip(moves, curve, told, strict=True)
@@ -348,14 +364,17 @@ def _so_far(found: dict, settled: int | None) -> dict:
 
 
 def rows_around(game_id: str, ply: int) -> list[dict]:
-    """The analysis of a move with that of the ones before and after it. Empty when there is none."""
+    """The analysis of a move with that of the ones before and after it, with the labels that the board shows. Empty
+    when there is none."""
     if (found := jobs.found_so_far(game_id)) and ply <= found.get("settled", ply):
         return [r for r in found["rows"] if ply - 1 <= r["ply"] <= ply + 1]
     find_game(game_id)
     with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
-        return queries.fetch_dicts(con.execute(
+        rows = queries.fetch_dicts(con.execute(
             "SELECT * FROM moves WHERE game_id = ? AND ply BETWEEN ? AND ? ORDER BY ply", [game_id, ply - 1, ply + 1]
         ))  # fmt: skip
+        shown = labels_shown(game_id) if rows else {}
+        return [row | {"cls": shown[row["ply"]][0]} for row in rows]
     return []
 
 

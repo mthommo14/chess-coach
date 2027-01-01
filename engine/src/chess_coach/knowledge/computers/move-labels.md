@@ -6,7 +6,10 @@ related: computers/accuracy, computers/evaluation, computers/brilliant-moves
 ---
 
 A label says how much of your winning chance a move gave away, compared with the best move.
-In this app 5 to 10 points of win chance is an inaccuracy, 10 to 20 is a mistake, and 20 or more is a blunder.
+In this app 5 to 10 points of win chance is about an inaccuracy, 10 to 20 about a mistake, and 20 or more about a blunder.
+A few minutes after a game is ready, its labels also go by how hard the move was to find and by what was at stake.
+Then a move that lets a chance go is a miss, and a best move that had to be found is a great move.
+Where two labels were nearly as likely, the review says that it was a close call.
 The best move assumes the best defence, so a move can be a blunder although your opponent let you win.
 A mistake can also leave you winning: then you missed something even better, often a quick mate.
 An average loss is counted in hundredths of a pawn a move, so 45 is nearly half a pawn, and lower is better.
@@ -16,7 +19,7 @@ It goes up in wild games and down in quiet ones, so compare it over many games.
 
 - What is the difference between an inaccuracy, a mistake and a blunder?
   It is how much of your winning chance the move gave away.
-  Here 5 to 10 points is an inaccuracy, 10 to 20 a mistake, and 20 or more a blunder.
+  Here 5 to 10 points is about an inaccuracy, 10 to 20 about a mistake, and 20 or more about a blunder.
   Look at the blunders first.
 - It says mistake, but I am still winning. What is the problem?
   The label compares your move with the best one, and there was something much better, often a quick mate.
@@ -33,8 +36,8 @@ It goes up in wild games and down in quiet ones, so compare it over many games.
   Several moves are often about equally good, and the engine has to put one first.
   Only when your chance drops clearly, by 5 percent or more, is there something to look at.
 - What is a miss in the game review?
-  On Chess.com it means that your opponent made a mistake and you did not use it.
-  Your move need not be bad in itself, but a chance was there and went by.
+  It means that a chance was there and you did not use it, often just after your opponent made a mistake.
+  Your move need not be bad in itself, and you can still stand well after it.
   After every move of theirs, ask what it no longer protects.
 - What does "book" mean in the game review?
   The move is a known opening move that many people have played before, so it gets no other label.

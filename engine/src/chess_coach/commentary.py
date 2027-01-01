@@ -131,7 +131,7 @@ def comment(
         "mark": mark,
         "brilliant": brilliant,
         "comment": text,
-        "close_call": None if mark else _close_call(row),
+        "close_call": None if mark else close_call(row),
         "best_line": _moves(row["fen_before"], move.best[:shown_best]) if row["uci"] != row["best_uci"] else [],
         "reply_line": _moves(move.after.fen(), move.reply[:shown]),
         # Where a review stops when the player presses Next: what decided the game, and what there is to learn from.
@@ -147,7 +147,7 @@ def comment(
     }
 
 
-def _close_call(row: dict) -> str | None:
+def close_call(row: dict) -> str | None:
     """For a label that only just won against another one, which the rules of `move_labels` say of their own."""
     if not row.get("other") or row["sure"] >= CLOSE:
         return None

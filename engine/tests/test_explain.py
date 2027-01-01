@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import chess
 import pytest
 
-from chess_coach import db, level, state
+from chess_coach import db, level, review, state
 from chess_coach.coach import board, engine, explain, facts, proof, tools, typed
 from chess_coach.coach.sse import Translator
 from tests import world
@@ -185,6 +185,35 @@ def test_the_coach_quotes_the_numbers_of_the_review(built):
     assert out["win_chance_before"] == round(row["mover_win_before"])
     assert out["win_chance_after"] == round(row["mover_win_after"])
     assert out["label"] == row["cls"]
+
+
+def test_the_coach_says_the_label_that_the_board_shows(built):
+    world.a_miss_and_a_great_move()
+    for game in ("1", "2"):  # the same moves: one game has labels of its own, and the other only the bands
+        moves = review.review(game)["moves"]
+        assert [move["label"] for move in moves] == (["Miss", "Great"] if game == "1" else ["Inaccuracy", "Best"])
+        for shown in moves:
+            out = explain.explain_move({"game_id": game, "ply": shown["ply"], "move": shown["san"]}, "s1")
+            assert out["label"] == shown["label"]
+            assert out.get("close_call") == shown["close_call"]
+    miss = explain.explain_move({"game_id": "1", "ply": 1, "move": "f3"}, "s1", show=True)
+    assert miss["label"] == "Miss" and miss["close_call"] == "A close call between Miss and Mistake."
+    assert "e4 was better" in miss["answer"]
+    great = explain.explain_move({"game_id": "1", "ply": 2, "move": "e5"}, "s1", show=True)
+    assert great["label"] == "Great" and "great move" in great["answer"]
+    assert [told["board"]["arrows"][0]["tone"] for told in (miss, great)] == ["bad", "good"]
+    texts = [tools._game_text(review.review(game)["moves"]) for game in ("1", "2")]
+    assert texts == ["1.f3 (miss) e5!", "1.f3?! e5"]
+    # A move that was not played has no label in the review, so it has the one that its loss gives it.
+    assert explain.explain_move({"game_id": "1", "ply": 1, "move": "e4"}, "s1")["label"] == "Best"
+
+
+def test_a_move_with_nothing_to_say_about_it_has_its_label(built):
+    world.a_miss_and_a_great_move()
+    you = facts.Voice(chess.WHITE)
+    told = facts.Told(move="1.f3", label="Miss", mover=chess.WHITE, fine=False, why=None,
+                      before="about level", after="a little worse", lead=(0, 0), follows=[])  # fmt: skip
+    assert facts.reason(told, you).startswith("1.f3 is a miss")
 
 
 def test_a_note_is_written_to_the_player(built):

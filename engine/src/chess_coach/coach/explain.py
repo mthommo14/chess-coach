@@ -262,7 +262,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     start, default, _ = practice._source(source, session_id)
     if start.is_game_over():
         raise practice.Refused("The game is over in that position.")
-    stored, wanted = reviewed(start), str(args["move"])
+    stored, wanted = reviewed(start, str(args.get("game_id") or "")), str(args["move"])
     try:
         move = _best(start, stored, session_id) if wanted == BEST else practice.parse_move(start, wanted)
     except ValueError as err:
@@ -309,21 +309,23 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     win_before, win_after = win_pct(cp_before), win_pct(cp_after)
     # Two searches of nearly the same position can disagree a little; a move cannot improve on the best one.
     loss = max(0.0, (win_before - win_after) / 100)
-    label = classify(loss, move == best)
-
+    label, close = classify(loss, move == best), None
     voice = _voice(args, default, session_id)
     solving = practice.is_solving(session_id, start) and move != best
+    if stored and move.uci() == stored["uci"] and not solving:  # a try at a puzzle has the label of `verdict`
+        label, close = review.labels_shown(stored["game_id"])[stored["ply"]]
     if solving:  # the better move often still works a move later, and the line must not play it for them
         reply = next((reply[:i] for i in range(1, len(reply), 2) if reply[i] == best.uci()), reply)
     rows = facts.verdict_rows(start, move, (sign * cp_before, pv), (sign * cp_after, _moves(reply)))
-    rows[0]["cls"] = label  # the same rounding of a second search as above
+    # The same rounding of a second search as above. A great move is told like a best one: by what it does.
+    rows[0]["cls"] = "Best" if label == "Great" else label
     free = facts.free_piece(start, best, voice)
     because = facts.missed_free_piece(facts.why(rows, voice, solving=solving), free)
     asked = bool(args.get("ahead"))
     whole = [move.uci(), *reply]
     lost_by = _lost_by(start, whole) if label in commentary.BAD else None  # though perhaps not at once
     if hits := facts.only_attacks(because):
-        if label in ("Mistake", "Blunder") and lost_by is None:
+        if label in commentary.WRONG and lost_by is None:
             whole = [move.uci(), *_line(after, _moves(reply), 2 * ahead + 4)]
             lost_by = _lost_by(start, whole)
             whole = whole if lost_by else whole[: len(reply) + 1]
@@ -411,6 +413,8 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         out["next_time"] = check
     out |= {"position": start.fen(), "label": label, "win_chance_before": chance(stood),
             "win_chance_after": chance(cp_after), "summary": f"Checked {san}"}  # fmt: skip
+    if close:
+        out["close_call"] = close
     if show:
         caption, tone = _caption(san, label, out["why"]), "bad" if label in commentary.BAD else "good"
         point = result.ply if result.last else None  # a line in which nothing is won has no such place
@@ -532,7 +536,7 @@ def _verdict(san: str, label: str, before: int, after: int, voice: facts.Voice, 
 
 
 def _caption(san: str, label: str, why: str | None) -> str:
-    verdict = {"Best": "the best move", "Excellent": "a good move", "Good": "a good move"}.get(
+    verdict = {"Great": "a great move", "Best": "the best move", "Excellent": "a good move", "Good": "a good move"}.get(
         label, f"{'an' if label == 'Inaccuracy' else 'a'} {label.lower()}"
     )
     caption = f"{san} is {verdict}. {facts.sentence(why) if why else 'This is what comes next.'}"

@@ -74,6 +74,14 @@ def test_everything_else_is_for_the_model(asked):
     assert ready.answer(asked, []) is None
 
 
+def test_a_miss_is_told_like_a_mistake():
+    for asked in ("Why is 9.Bg5 not good here?", "ok but whats the actual best move there"):
+        assert ready.answer(asked, [TOLD | {"label": "Miss"}]) == ready.answer(asked, [TOLD]) is not None
+    assert (
+        ready.verdict("i moved my bishop out??", [TOLD | {"label": "Miss"}]) == f"{TOLD['answer']} {TOLD['next_time']}"
+    )
+
+
 def test_what_to_look_at_next_time_is_said_once():
     assert ready.answer("Why is 9.Bg5 not good here?", [TOLD], [TAKEN]) == TOLD["answer"]
 

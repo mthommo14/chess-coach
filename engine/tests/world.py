@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import polars as pl
 import zstandard
 
-from chess_coach import config, db, library, puzzles, schemas
+from chess_coach import classify, config, db, library, puzzles, schemas
 
 BEFORE = "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3"
 FEN = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4"
@@ -71,6 +71,24 @@ def event(**kw) -> dict:
         "cluster_id": 1,
     }  # fmt: skip
     return base | kw
+
+
+def a_miss_and_a_great_move() -> None:
+    """Both games begin 1.f3 e5. In the first the moves have labels of their own, and in the second only the bands."""
+    f3 = {"san": "f3", "uci": "f2f3", "best_san": "e4", "best_uci": "e2e4", "best_line": "e4 e5", "cls": "Inaccuracy",
+          "loss": 0.08, "mover_win_before": 52.0, "mover_win_after": 44.0, "eval_before_cp": 22,
+          "eval_after_cp": -65}  # fmt: skip
+    e5 = {"fen_before": "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1", "best_line": "e5 e4",
+          "mover_win_before": 56.0, "mover_win_after": 56.0, "eval_before_cp": -65, "eval_after_cp": -65}  # fmt: skip
+    first, second = pl.read_parquet(config.moves_parquet()).sort("ply").to_dicts()
+    moves = [row | {"game_id": gid} for gid in ("1", "2") for row in (first | f3, second | e5)]
+    pl.DataFrame(moves, schema=schemas.MOVES).write_parquet(config.moves_parquet())
+    labels = [
+        {"game_id": "1", "ply": 1, "label": "Miss", "reason": "", "sure": 0.4, "other": "Mistake", "rules": 1},
+        {"game_id": "1", "ply": 2, "label": "Great", "reason": "", "sure": 0.9, "other": "Best", "rules": 1},
+    ]
+    pl.DataFrame(labels, schema=schemas.MOVE_LABELS).write_parquet(config.parquet_dir() / "move_labels.parquet")
+    classify.run()  # which makes the database as well
 
 
 def build(data_dir, opponent: str = "opp", outcome: str = "W") -> None:

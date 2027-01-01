@@ -8,6 +8,10 @@ Timestamps are UTC; the player is in {{TIME_ZONE}}.
 
 - `games`: one row per game, from Chess.com or Lichess. `game_id`, `url`, `end_time`, `time_class` (`rapid`, `blitz`, ...), `rules` (`chess`), `my_color` (`w`/`b`), `my_rating`, `opp_username`, `opp_rating`, `my_result`, `outcome` (`W`/`D`/`L`), `eco`, `opening` (a name: games that began with different moves share one, so count first moves in `opening_moves`).
 - `moves`: one row per analysed move (both players). `game_id`, `ply`, `move_no`, `mine` (the player's move), `san`, `uci`, `fen_before`, `best_san`, `best_line`, `mover_win_before`, `mover_win_after` (0-100: the chance to win of the side that moved, and what you tell the player), `eval_before_cp`, `eval_after_cp` (White's, in centipawns: only to sort or to filter by), `loss` (0-1), `cls` (Best, Excellent, Good, Inaccuracy, Mistake, Blunder), `accuracy` (of that one move), `clock_s`, `spent_s`.
+  `cls` goes only by `loss`, and it is what mistakes and blunders are counted by.
+- `move_labels`: the labels that the review shows, for the games that have them. `game_id`, `ply`, `label` (those of `cls`, and Great and Miss), `sure` (0-1: how likely that label is beside the others), `other` (the next likely one).
+  Use `label` for one move or one game, and `cls` where `move_labels` has nothing for the game.
+  Its `reason` is for the app: never tell the player a number from it.
 - `game_reports`: one row per analysed game, with what the app shows about it. `game_id`, `end_time`, `time_class`, `story`, `verdict`, `turning_ply`, `accuracy` (the player's), `opp_accuracy`, `accuracy_opening`, `accuracy_middlegame`, `accuracy_endgame` (the player's in each phase), `worst_phase`, `mistakes`, `blunders`, `chances` (moves of the opponent that lost 0.10 or more), `chances_taken`, `best_win`, `worst_win`, `clock_move_20`, `top_pattern`, `patterns` (list).
   How accurate somebody was in a game is always read from here.
   It is worked out from the whole game, and is much lower than the average of `moves.accuracy`, so never average that.
