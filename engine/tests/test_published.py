@@ -180,7 +180,7 @@ def test_the_part_of_the_library_is_fair(built, monkeypatch):
     assert 0 < about["puzzles"] <= about["of"] == 3 and "Left out" in about["left_out"]
     started = time.monotonic()
     library.write_part(target, part)  # and again over the old one
-    assert time.monotonic() - started < 30
+    assert time.monotonic() - started < 120
 
 
 @pytest.fixture

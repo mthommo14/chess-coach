@@ -71,11 +71,12 @@ def test_health_says_little_to_a_stranger(site, supabase):
 
 
 def test_a_code_makes_an_account_and_signing_out_ends_it(site, resend):
+    began = datetime.now(UTC)
     reply = site.wants_code(ALEX.title())
     assert reply.status_code == 200 and set(reply.json()) == {"ask", "sent", "again_at", "expires_at"}
     assert reply.json()["sent"] is True and resend.sent[0]["to"] == [ALEX]
-    left = datetime.fromisoformat(reply.json()["again_at"]) - datetime.now(UTC)
-    assert timedelta(seconds=50) < left <= timedelta(seconds=61)
+    again = datetime.fromisoformat(reply.json()["again_at"])
+    assert again - began >= timedelta(seconds=59) and again - datetime.now(UTC) <= timedelta(seconds=61)
     assert accounts_store.everybody() == [], "asking makes no account"
     reply = site.enters(code_in(resend.sent[0]))
     assert reply.status_code == 200 and reply.json() == {"ok": True}

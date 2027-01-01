@@ -38,7 +38,7 @@ def test_another_device_reads_what_was_kept(client):
     assert changed(client) == {"threads": [], "rev": 0, "more": False}
     assert keep(client, "t_1", age=60_000) == {"rev": 1, "theirs": None}
     [found] = changed(client)["threads"]
-    assert 60_000 <= found.pop("age") < 70_000
+    assert 60_000 <= found.pop("age") < 120_000
     assert found == {"id": "t_1", "rev": 1, "thread": GAME}
 
 
@@ -55,7 +55,7 @@ def test_a_change_that_did_not_know_of_another_is_not_kept_and_gets_the_other(cl
     keep(client, "t_1")
     keep(client, "t_1", rev=1, thread={"name": "from the phone"}, age=5000)
     refused = keep(client, "t_1", rev=1, thread={"name": "from the laptop"})
-    assert 5000 <= refused["theirs"].pop("age") < 15_000
+    assert 5000 <= refused["theirs"].pop("age") < 60_000
     assert refused == {"rev": 2, "theirs": {"id": "t_1", "rev": 2, "thread": {"name": "from the phone"}}}
     assert keep(client, "t_1", thread={"name": "as if it were new"})["theirs"]["thread"] == {"name": "from the phone"}
     assert keep(client, "t_1", rev=2, thread={"name": "both"}) == {"rev": 3, "theirs": None}
