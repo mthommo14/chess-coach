@@ -633,6 +633,7 @@ def test_the_owners_work_is_untouched_by_the_step_that_brings_accounts(shared, d
 
     with monkeypatch.context() as before:
         before.setattr(migrations, "MIGRATIONS", migrations.MIGRATIONS[:14])
+        before.setattr(state, "say_wrong", lambda *_: None)  # its table came later
         world.build(data_dir)
         saved.fill("main", "quokka")
         with state.common() as con:

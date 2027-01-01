@@ -1,12 +1,16 @@
-"""What players ask, and where the coach fails them, on one private page: `chess-coach heard` writes it to
-`state.report_file()`.
+"""What players ask, and where the coach and the app fail them: `chess-coach heard`.
 
 It is put together from what is kept of the conversations that are not deleted: the questions and answers, what the
-players said about them (`heard_api.py`), and how the coach came to them (`coach/trace.py`). All of it is found by
-rules that can be read here, without a model, so nothing leaves the computer.
+players said about them and about puzzles, labels and patterns (`heard_api.py`), and how the coach came to them
+(`coach/trace.py`). All of it is found by rules that can be read here, without a model, so nothing leaves the computer.
 
-The page repeats what people wrote. Only this command makes it, the server never imports this module, and no address
-gives the file out. When a conversation is deleted for good, `state.forget_chats` deletes the page with it.
+By itself the command writes one private page about the players of this computer, or on the hosted copy's state about
+the owner's, to `state.report_file()`. The page repeats what people wrote. Only this command makes it, the server never
+imports this module, and no address gives the file out. When a conversation is deleted for good, `state.forget_chats`
+deletes the page with it.
+
+What one account asked, and what all testers asked last, is only printed. Those players can delete what they wrote from
+another computer, which reaches no file here.
 """
 
 import itertools
@@ -14,14 +18,14 @@ import json
 import os
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from html import escape
 from pathlib import Path
 from statistics import median
 
-from chess_coach import config, knowledge, level, notesearch, players, state
+from chess_coach import accounts_cli, accounts_store, config, knowledge, level, notesearch, players, state, words
 from chess_coach.coach import trace, typed
 
 ELSE = "Something else"
@@ -52,6 +56,7 @@ _BY_BOARD = {"puzzle": "Puzzles", "lesson": "Lessons on the board", "walk": "Les
              "game": "Their games"}  # fmt: skip
 
 VERDICTS = {"helped": "It helped", "wrong": "Not right", "missed": "Not what they asked"}
+WRONG = {"puzzle": "A puzzle", "label": "The label of a move", "pattern": "A pattern"}
 SLOWEST = 10
 # The topic in the id of a note, or of a passage from one.
 _NOTE = re.compile(r'(?:^|"id": ")(?:note:|answer:)?([a-z-]+)/')
@@ -77,7 +82,19 @@ class Turn:
     seconds: float | None  # None from before traces were kept
     nothing: str | None  # why the coach had nothing to go by
     offered: frozenset[str]  # the answers there were to press
+    board: str  # what was on it when they asked
     whole: str
+
+
+@dataclass(frozen=True)
+class Wrong:
+    """Something that a player said is wrong."""
+
+    who: str
+    at: datetime
+    what: str
+    words: str
+    about: str  # the position, the game and what the app said, a line for each
 
 
 @dataclass
@@ -87,6 +104,7 @@ class Found:
     turns: list[Turn]
     again: list[tuple[Turn, Turn]] = field(default_factory=list)  # asked, and asked again
     last: list[Turn] = field(default_factory=list)  # of each conversation
+    wrong: list[Wrong] = field(default_factory=list)
 
 
 # ---------- reading ----------
@@ -97,13 +115,15 @@ def read(days: int | None = None) -> Found:
     whom = [players.wanted()] if os.environ.get(config.WANTED_VARIABLE) else players.everyone()
     since = state.iso(datetime.now(UTC) - timedelta(days=days)) if days else ""
     turns: list[Turn] = []
-    for player in whom:
+    wrong: list[Wrong] = []
+    for player in filter(_there(), whom):
         with config.playing_as(player):
-            card, plays, zone = players.card(), level.current().name, config.time_zone()
-            who = card["name"] or card["username"] or card["id"]
+            plays, who, zone = level.current().name, _called(), config.time_zone()
             for row in _rows(since):
                 turns.append(_turn(row, len(turns) + 1, who, plays, zone))
+            wrong += _said_wrong(who, zone, since)
     turns.sort(key=lambda t: t.at)
+    wrong.sort(key=lambda w: w.at)
     chats: dict[str, list[Turn]] = {}
     for t in turns:
         chats.setdefault(t.chat, []).append(t)
@@ -111,17 +131,50 @@ def read(days: int | None = None) -> Found:
     # An answer that was pressed is what the coach offered.
     typed_next = [(a, b) for a, b in pairs if a.status == "done" and b.asked not in a.offered]
     again = [(a, b) for a, b in typed_next if asked_again(a.asked, b.asked)]
-    return Found(turns, again, [chat[-1] for chat in chats.values()])
+    return Found(turns, again, [chat[-1] for chat in chats.values()], wrong)
 
 
-def _rows(since: str) -> list[dict]:
+def _there() -> Callable[[config.Player | None], bool]:
+    """Tells of a player whether they have anything saved. In the hosted database, looking would make it: whoever was
+    added on this computer is not there, and neither is an account that has opened nothing."""
+    if not config.shared_state():
+        return lambda player: True
+    ids = accounts_store.schemas()
+    return lambda player: (player.id if player else "") in ids
+
+
+def _called() -> str:
+    card = players.card()
+    return card["name"] or card["username"] or card["id"]
+
+
+ALWAYS = "9999"  # after every time there is
+ALL = 2**62
+
+
+def _rows(since: str, until: str = ALWAYS, most: int = ALL) -> list[dict]:
+    """The newest questions from `since` to `until`, the oldest of them first."""
     with state.connect() as con:
         sql = (
             "SELECT h.*, t.seconds, t.usd, t.steps_json FROM chat_history h "
             "JOIN chat_sessions s ON s.session_id = h.session_id AND s.deleted_at IS NULL "
-            "LEFT JOIN turn_traces t ON t.id = h.id WHERE h.created_at >= ? ORDER BY h.id"
+            "LEFT JOIN turn_traces t ON t.id = h.id WHERE h.created_at >= ? AND h.created_at < ? "
+            "ORDER BY h.id DESC LIMIT ?"
         )
-        return [dict(r) for r in con.execute(sql, (since,))]
+        return [dict(r) for r in con.execute(sql, (since, until, most))][::-1]
+
+
+def _said_wrong(who: str, zone, since: str, until: str = ALWAYS, most: int = ALL) -> list[Wrong]:
+    with state.connect() as con:
+        sql = "SELECT * FROM said_wrong WHERE created_at >= ? AND created_at < ? ORDER BY id DESC LIMIT ?"
+        rows = con.execute(sql, (since, until, most)).fetchall()[::-1]
+    return [
+        Wrong(
+            who, datetime.fromisoformat(r["created_at"]).astimezone(zone), WRONG[r["kind"]], r["words"],
+            "\n".join(f"{name}: {told}" for name, told in json.loads(r["about_json"]).items() if told is not None),
+        )
+        for r in rows
+    ]  # fmt: skip
 
 
 def _turn(row: dict, number: int, who: str, plays: str, zone) -> Turn:
@@ -135,7 +188,7 @@ def _turn(row: dict, number: int, who: str, plays: str, zone) -> Turn:
         level=next((s["level"] for s in steps if s.get("level")), plays),
         at=datetime.fromisoformat(row["created_at"]).astimezone(zone),
         subject=subject(asked, used, board, steps), verdict=row["verdict"], words=row["remark"],
-        nothing=nothing_found(steps), whole=_whole(row, events, steps),
+        nothing=nothing_found(steps), board=_on_board(board), whole=_whole(row, events, steps),
         offered=frozenset(o["message"] for e in events if e["event"] == "choices" for o in e["data"]["options"]),
     )  # fmt: skip
 
@@ -145,6 +198,120 @@ def _whole(row: dict, events: list[dict], steps: list[dict]) -> str:
     if row["steps_json"] is None:
         return f"The player wrote:\n{row['message']}\n\nThe player read:\n{answer or '(nothing)'}"
     return trace.in_words(row | {"question": row["message"], "answer": answer, "steps": steps})
+
+
+def _on_board(board: dict) -> str:
+    """What the board was about, and how it stood."""
+    if not board:
+        return "nothing was sent"
+    about = []
+    if puzzle := board.get("puzzle"):
+        about.append(f"puzzle {puzzle.get('puzzle_id')} of the set {puzzle.get('set_id')}, {puzzle.get('status')}")
+    if game := board.get("game"):
+        about.append(f"game {game['game_id']} after {game['ply']} moves of either side")
+    if lesson := board.get("lesson"):
+        about.append(f"lesson {lesson['lesson_id']}, line {lesson['line_id']}")
+    if walk := board.get("walk"):
+        about.append(f"the lesson on the board {walk['id']}")
+    if fen := board.get("fen"):
+        about.append(fen)
+    if answer := board.get("answer"):
+        about.append(f"they played {answer.get('san')}")
+    return ", ".join(about)
+
+
+# ---------- one account, or all testers ----------
+
+Whom = list[tuple[str, config.Player | None]]  # what each is called here, and who it is
+
+
+def of_account(who: str, day: date | None = None, days: int | None = None) -> str:
+    """Everything that one account asked and said is wrong, or that of one day by the player's own clock, as text."""
+    return _told(*_gathered(_account(who), day, days))
+
+
+def newest(most: int) -> str:
+    """The last questions of all testers together, and the last things they said are wrong, as text."""
+    turns, wrong = _gathered(_testers(), most=most)
+    return _told(turns[-most:], wrong[-most:])
+
+
+def _account(who: str) -> Whom:
+    """On the hosted copy's state the players of the account with this address, and on this computer the player with
+    this id."""
+    if config.shared_state():
+        known = accounts_cli.named(who)
+        return _of_accounts([known], with_owner=True)
+    try:
+        player = players.find(who)
+    except KeyError as err:
+        here = ", ".join(one.id if one else players.USUAL for one in players.everyone())
+        raise SystemExit(f"Nobody here has the id {who}. There are: {here}.") from err
+    with config.playing_as(player):
+        return [(_called(), player)]
+
+
+def _testers() -> Whom:
+    """Everyone with an account but the owner. Without accounts that is everyone on this computer."""
+    if config.shared_state():
+        accounts_cli.needs("ALLOWED_EMAIL")
+        return _of_accounts(accounts_store.everybody(), with_owner=False)
+    found: Whom = []
+    for player in players.everyone():
+        with config.playing_as(player):
+            found.append((_called(), player))
+    return found
+
+
+def _of_accounts(known: list[accounts_store.Known], with_owner: bool) -> Whom:
+    there = _there()
+    found: Whom = []
+    for one in known:
+        owner = accounts_store.is_owner(one.email)
+        if with_owner or not owner:
+            theirs = [*(players.everyone() if owner else []), *accounts_store.players_of(one.id)]
+            found += [(one.email, player) for player in theirs if there(player)]
+    return found
+
+
+def _gathered(
+    whom: Whom, day: date | None = None, days: int | None = None, most: int = ALL
+) -> tuple[list[Turn], list[Wrong]]:
+    turns: list[Turn] = []
+    wrong: list[Wrong] = []
+    for who, player in whom:
+        with config.playing_as(player), state.connect():
+            zone = config.time_zone()
+            since, until = "", ALWAYS
+            if day:
+                since, until = (_utc(one, zone) for one in (day, day + timedelta(days=1)))
+            elif days:
+                since = state.iso(datetime.now(UTC) - timedelta(days=days))
+            turns += [_turn(row, row["id"], who, "", zone) for row in _rows(since, until, most)]
+            wrong += _said_wrong(who, zone, since, until, most)
+    return sorted(turns, key=lambda t: t.at), sorted(wrong, key=lambda w: w.at)
+
+
+def _utc(day: date, zone) -> str:
+    """When this day begins for the player, as the state writes a time."""
+    return state.iso(datetime.combine(day, time(), zone).astimezone(UTC))
+
+
+def _told(turns: list[Turn], wrong: list[Wrong]) -> str:
+    """Both together, in the order they came, so that what was said stands beside what was done."""
+    parts = [(t.at, f"{_headed(t.who, t.at, 'a question')}\nOn the board: {t.board}\n\n{t.whole}\n\n"
+                    f"Did this help? {_helped(t)}") for t in turns]  # fmt: skip
+    parts += [(w.at, f"{_headed(w.who, w.at, 'this is wrong')}\n{w.what}: {w.words}\n{w.about}") for w in wrong]
+    counted = f"{_count(len(turns), 'question')}, and {_count(len(wrong), 'thing')} said to be wrong."
+    return words.printable("\n\n\n".join([*(text for _, text in sorted(parts, key=lambda p: p[0])), counted]))
+
+
+def _headed(who: str, at: datetime, what: str) -> str:
+    return f"===== {who}, {at:%d %B %Y, %H:%M}: {what}"
+
+
+def _helped(t: Turn) -> str:
+    return f"{VERDICTS[t.verdict]}{f': {t.words}' if t.words else ''}" if t.verdict else "They did not say."
 
 
 # ---------- the rules ----------
@@ -230,7 +397,7 @@ def page(found: Found) -> str:
         ("asked", "Questions", len(turns)), ("marks", "It helped", counted["helped"]),
         ("marks", "Marked down", len(down)), ("again", "Asked again", len(found.again)),
         ("nothing", "Nothing found", len(nothing)), ("stops", "Stopped", len(stopped)),
-        ("stops", "No answer came", len(failed)),
+        ("stops", "No answer came", len(failed)), ("wrong", "Said to be wrong", len(found.wrong)),
     ]  # fmt: skip
     if waited:
         numbers.append(("waits", "Half were answered within", _seconds(median(t.seconds or 0 for t in waited))))
@@ -258,6 +425,8 @@ def page(found: Found) -> str:
         "<h3>No answer came</h3>", table([(t, "") for t in reversed(failed)]),
         "<h3>The last question of each conversation</h3>",
         table([(t, _verdict(t)) for t in reversed(found.last)], "What they said"),
+        '<h2 id="wrong">Said to be wrong</h2><p>Puzzles, labels of moves and patterns.</p>',
+        *(_wrong(w, names) for w in reversed(found.wrong)),
         "<h2>Every question</h2>", *_all(turns, names),
     ]  # fmt: skip
     return _HEAD + "\n".join(parts) + "\n</main></html>\n"
@@ -282,7 +451,14 @@ def _seconds(n: float) -> str:
     return f"{n:.1f}&nbsp;s" if n < 10 else f"{n:.0f}&nbsp;s"
 
 
-def _when(t: Turn, names: bool) -> str:
+def _wrong(w: Wrong, names: bool) -> str:
+    return (
+        f'<details><summary><span class="when">{_when(w, names)}</span> {w.what}: {escape(w.words)}</summary>'
+        f"<div><pre>{escape(w.about)}</pre></div></details>"
+    )
+
+
+def _when(t: Turn | Wrong, names: bool) -> str:
     return f"{f'{escape(t.who)}, ' if names else ''}{t.at:%d %b %H:%M}"
 
 

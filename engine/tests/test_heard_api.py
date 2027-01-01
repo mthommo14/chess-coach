@@ -5,10 +5,12 @@ import json
 
 import pytest
 
-from chess_coach import config, heard, state
+from chess_coach import config, heard, queries, state
 from chess_coach.coach import trace
+from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
 from tests.hosted import OWNER
+from tests.test_desktop import add_analysed_game
 from tests.test_heard import turn as asked
 
 
@@ -110,3 +112,86 @@ def test_the_level_the_player_had_is_kept_with_the_turn(chat_client):
     sid, _ = ask(chat_client, "Hi there coach")
     (coach,) = [s for s in trace.of(sid)[0]["steps"] if s["step"] == "coach"]
     assert coach["level"] == "strong"
+
+
+# ---------- what is said to be wrong ----------
+
+
+def wrong(client, status: int = 200, **body) -> dict:
+    answer = client.post("/api/said-wrong", json=body)
+    assert answer.status_code == status, answer.text
+    return answer.json()
+
+
+@pytest.fixture
+def game(client) -> dict:
+    add_analysed_game()
+    return client.get("/api/games/900001").json()
+
+
+def kept_wrong() -> list[tuple]:
+    with state.connect() as con:
+        rows = con.execute("SELECT kind, words, about_json FROM said_wrong ORDER BY id").fetchall()
+    return [(kind, words, json.loads(about)) for kind, words, about in rows]
+
+
+def test_a_puzzle_is_kept_with_its_position_its_game_and_its_answer(client):
+    puzzle = {  # in no database any more, so it is shown as it was when the set was made
+        "id": "mine:9:7:missed_chance", "fen": world.FEN, "orientation": "white", "explanation": "It is mate.",
+        "solution": [{"uci": "h5f7", "san": "Qxf7#"}], "acceptable": [],
+        "game": {"id": "1", "url": "https://chess.example/1", "opponent": "someone"},
+    }  # fmt: skip
+    made = state.create_set("Mine", "", [puzzle])
+    body = {"kind": "puzzle", "set_id": made["id"], "puzzle_id": puzzle["id"]}
+    assert wrong(client, **body, words="  Bxf7+ wins\n too ") == {"ok": True}
+    ((kind, words, about),) = kept_wrong()
+    assert (kind, words) == ("puzzle", "Bxf7+ wins too")
+    assert (about["position"], about["game"], about["answer"]) == (world.FEN, "1", "Qxf7#")
+    assert about["address"] == "https://chess.example/1" and "someone" not in json.dumps(about)
+    wrong(client, 404, **body | {"puzzle_id": "lichess:a"}, words="x")
+    wrong(client, 404, **body | {"set_id": "set_a"}, words="x")
+    assert len(kept_wrong()) == 1
+
+
+@pytest.mark.parametrize("puzzle_id", ["mine:1:7:safe_move", "lichess:tst01"])
+def test_a_puzzle_is_kept_as_it_was_shown_and_not_as_it_was_when_the_set_was_made(client, puzzle_id):
+    old = [{"uci": "a2a3", "san": "a3"}]
+    before = queries.get_puzzles([puzzle_id])[puzzle_id] | {
+        "explanation": "An older reading.", "solution": old, "acceptable": old,
+    }  # fmt: skip
+    made = state.create_set("Mine", "", [before])
+    (shown,) = client.get(f"/api/puzzle-sets/{made['id']}").json()["puzzles"]
+    wrong(client, kind="puzzle", set_id=made["id"], puzzle_id=puzzle_id, words="Another move wins as well")
+    ((_, _, about),) = kept_wrong()
+    assert about["it says"] == shown["explanation"] != "An older reading."
+    assert about["answer"] == (" ".join(m["san"] for m in shown["solution"]) or None) != "a3"
+    assert about["also counts"] == (", ".join(m["san"] for m in shown["acceptable"]) or None) != "a3"
+
+
+def test_the_label_of_a_move_is_kept_as_it_is_now(client, game):
+    move = game["moves"][6]
+    wrong(client, kind="label", game_id=game["id"], ply=move["ply"], words="It was forced")
+    ((_, _, about),) = kept_wrong()
+    assert (about["game"], about["position"], about["label"]) == (game["id"], move["fen_before"], move["label"])
+    assert about["move"].endswith(move["san"]) and about["it says"] == move["comment"]
+    wrong(client, 404, kind="label", game_id=game["id"], ply=999, words="x")
+    wrong(client, 404, kind="label", game_id="987", ply=1, words="x")
+
+
+def test_a_pattern_is_kept_with_the_move_it_was_last_found_in(client, game):
+    (found, *_) = client.get("/api/progress").json()["mistakes"]
+    wrong(client, kind="pattern", pattern=found["pattern"], words="That is not what happened")
+    ((_, _, about),) = kept_wrong()
+    assert about["pattern"] == found["title"] and about["game"] == found["newest"]["game_id"] and about["position"]
+    wrong(client, 404, kind="pattern", pattern="nonsense", words="x")
+
+
+@pytest.mark.parametrize("words", ["", " \n\x00 ", "zugzwang " * 40, None, 7])
+def test_it_needs_one_line_and_an_error_does_not_repeat_it(client, words, caplog):
+    said = wrong(client, 400, kind="label", game_id="1", ply=1, words=words)
+    assert kept_wrong() == [] and "zugzwang" not in json.dumps(said) + caplog.text
+
+
+def test_the_coach_and_its_tools_cannot_read_it(client, game):
+    wrong(client, kind="label", game_id=game["id"], ply=1, words="Zugzwang nonsense")
+    assert "said_wrong" not in state.shown() and "nonsense" not in json.dumps(state.shown())

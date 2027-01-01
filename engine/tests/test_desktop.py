@@ -27,9 +27,8 @@ from chess_coach import (
 from tests import games, world
 
 
-@pytest.fixture
-def client(built, monkeypatch):
-    """The small world plus one whole analysed game, 900001."""
+def add_analysed_game() -> None:
+    """One whole game more in the small world: 900001."""
     g = games.game()
     path = config.games_parquet()
     pl.concat([pl.read_parquet(path), pl.DataFrame([g], schema=schemas.GAMES)]).write_parquet(path)
@@ -39,6 +38,12 @@ def client(built, monkeypatch):
     events = config.parquet_dir() / "events.parquet"
     pl.concat([pl.read_parquet(events), pl.DataFrame([event], schema=schemas.EVENTS)]).write_parquet(events)
     classify.run()
+
+
+@pytest.fixture
+def client(built, monkeypatch):
+    """The small world plus one whole analysed game, 900001."""
+    add_analysed_game()
     monkeypatch.setattr(jobs, "_spawn", lambda job_id: None)
     monkeypatch.setattr(steps, "reply", lambda b, level: min(b.legal_moves, key=lambda m: m.uci()))
     monkeypatch.delenv("CHESS_COACH_TOKEN", raising=False)

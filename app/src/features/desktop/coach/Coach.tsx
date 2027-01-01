@@ -5,6 +5,7 @@ import { Fragment, useState } from 'react';
 import { useAppearance, wornColor } from '../appearance';
 import { isFinger, setPen } from '../board/pen';
 import { askAgain, deleteThread, goBack, goTo, hear, openLesson, openPuzzleAt, openSet, renameThread, showBoard, showEvent, showEventAt, showMoves } from '../drive/actions';
+import { useReview } from '../drive/data';
 import type { Hold, SideOf } from '../geometry';
 import { Icon } from '../Icon';
 import { ErrorBoundary } from '../shell/ErrorBoundary';
@@ -21,7 +22,8 @@ import { activeThread, boardOf, isUntouched } from '../store/threads';
 import { chatHere, choicesNow } from '../store/walk';
 import { useThread, workspace } from '../store/workspace';
 import { alongOf } from '../take/away';
-import { Failed, MenuBtn, Skeleton } from '../ui';
+import { Failed, MenuBtn, Notation, Skeleton } from '../ui';
+import { sayWrong, wrongOn } from '../wrong';
 import { Composer } from './Composer';
 import { boardLines } from './context';
 import { useKnown, useWaits } from './known';
@@ -121,23 +123,28 @@ function Title({ thread, title }: { readonly thread: Thread; readonly title: str
   );
 }
 
-export const More = ({ thread, phone, onRename }: { readonly thread: Thread; readonly phone: boolean; readonly onRename: () => void }) => (
-  <MenuBtn
-    title="Thread"
-    label="More"
-    className="ib"
-    bare
-    items={[
-      // The bar of a phone is often full, as in every puzzle, and has no pencil then.
-      ...(phone && isFinger() ? [{ id: 'draw', label: 'Draw on the board', run: () => setPen(true) }] : []),
-      { id: 'rename', label: 'Rename', run: onRename },
-      ...alongOf(boardOf(thread)),
-      { id: 'delete', label: 'Delete', run: () => deleteThread(thread.id) },
-    ]}
-  >
-    <Icon name="ellipsis" size={18} />
-  </MenuBtn>
-);
+export function More({ thread, phone, onRename }: { readonly thread: Thread; readonly phone: boolean; readonly onRename: () => void }) {
+  const board = boardOf(thread);
+  const wrong = wrongOn(board, useReview(board).data);
+  return (
+    <MenuBtn
+      title="Thread"
+      label="More"
+      className="ib"
+      bare
+      items={[
+        // The bar of a phone is often full, as in every puzzle, and has no pencil then.
+        ...(phone && isFinger() ? [{ id: 'draw', label: 'Draw on the board', run: () => setPen(true) }] : []),
+        { id: 'rename', label: 'Rename', run: onRename },
+        ...alongOf(board),
+        ...(wrong ? [{ id: 'wrong', label: wrong.move ? 'This label is wrong' : 'This puzzle is wrong', more: wrong.move ? <><Notation san={wrong.move} />: {wrong.name}</> : undefined, run: () => sayWrong(wrong) }] : []),
+        { id: 'delete', label: 'Delete', run: () => deleteThread(thread.id) },
+      ]}
+    >
+      <Icon name="ellipsis" size={18} />
+    </MenuBtn>
+  );
+}
 
 /** What a phone has in its one sheet. */
 function Tabs({ moves, onMoves }: { readonly moves: boolean; readonly onMoves: (moves: boolean) => void }) {

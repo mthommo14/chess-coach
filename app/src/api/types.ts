@@ -594,6 +594,12 @@ export interface Heard {
   readonly words: string | null;
 }
 
+/** What the player says is wrong. The server looks up the position and the game itself. */
+export type WrongAbout =
+  | { readonly kind: 'puzzle'; readonly set_id: string; readonly puzzle_id: string }
+  | { readonly kind: 'label'; readonly game_id: string; readonly ply: number }
+  | { readonly kind: 'pattern'; readonly pattern: string };
+
 /** One question and its answer as the server kept them. `events` is empty while the turn is running. */
 export interface ChatTurn {
   readonly id: number;

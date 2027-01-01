@@ -32,7 +32,7 @@ def add(sub: argparse._SubParsersAction) -> None:
     gone.add_argument("--yes", action="store_true", help="do not ask for confirmation")
 
 
-def _needs(*settings: str) -> None:
+def needs(*settings: str) -> None:
     from chess_coach.config import shared_state
 
     if not shared_state():
@@ -41,10 +41,10 @@ def _needs(*settings: str) -> None:
         raise SystemExit(f"This needs the hosted copy's settings, and {', '.join(missing)} is not set.")
 
 
-def _of(email: str):
+def named(email: str):
     from chess_coach import accounts_store
 
-    _needs("ALLOWED_EMAIL")
+    needs("ALLOWED_EMAIL")
     found = accounts_store.named(email)
     if found is None:
         raise SystemExit(f"Nobody has an account with {email}. `chess-coach accounts list` names them.")
@@ -116,7 +116,7 @@ def _ago(seconds: float) -> str:
 def _list(_: argparse.Namespace) -> None:
     from chess_coach import accounts_store, players, postgres, work_queue
 
-    _needs("ALLOWED_EMAIL")
+    needs("ALLOWED_EMAIL")
     spent, searched, sizes, everybody = _spent(), _searched(), _sizes(), accounts_store.everybody()
     theirs: set[str] = set()
     for one in everybody:
@@ -153,7 +153,7 @@ def _say_player(player_id: str, where: str, usd: float, size: int) -> None:
 def _browsers(args: argparse.Namespace) -> None:
     from chess_coach import accounts_store
 
-    found = accounts_store.browsers(_of(args.email).id)
+    found = accounts_store.browsers(named(args.email).id)
     for one in found:
         print(f"{one.id}  signed in {_day(one.signed_in_at)}, until {_day(one.ends)}")
     if not found:
@@ -163,7 +163,7 @@ def _browsers(args: argparse.Namespace) -> None:
 def _sign_out(args: argparse.Namespace) -> None:
     from chess_coach import accounts_store
 
-    ended = accounts_store.sign_out_everywhere(_of(args.email).id, args.browser)
+    ended = accounts_store.sign_out_everywhere(named(args.email).id, args.browser)
     if args.browser and not ended:
         raise SystemExit("That is none of their browsers. `chess-coach accounts browsers` lists them.")
     print(f"{_count(ended, 'browser')} signed out.")
@@ -172,7 +172,7 @@ def _sign_out(args: argparse.Namespace) -> None:
 def _stop(args: argparse.Namespace) -> None:
     from chess_coach import accounts_store
 
-    found = _of(args.email)
+    found = named(args.email)
     _not_the_owner(found.email, "stopped")
     accounts_store.stop(found.id)
     print(f"{found.email} is signed out everywhere and cannot sign in. Everything of theirs is kept.")
@@ -182,7 +182,7 @@ def _stop(args: argparse.Namespace) -> None:
 def _let_in(args: argparse.Namespace) -> None:
     from chess_coach import accounts_store
 
-    found = _of(args.email)
+    found = named(args.email)
     accounts_store.let_back_in(found.id)
     print(f"{found.email} can sign in again.")
 
@@ -190,9 +190,9 @@ def _let_in(args: argparse.Namespace) -> None:
 def _delete(args: argparse.Namespace) -> None:
     from chess_coach import accounts_store
 
-    _needs("ALLOWED_EMAIL", "SUPABASE_URL", "SUPABASE_SECRET_KEY")  # their games are in the bucket
+    needs("ALLOWED_EMAIL", "SUPABASE_URL", "SUPABASE_SECRET_KEY")  # their games are in the bucket
     accounts_store.finish()
-    found = _of(args.email)
+    found = named(args.email)
     _not_the_owner(found.email, "deleted")
     if not args.yes:
         print(f"This deletes the account of {found.email} with their games, puzzles, talks and notes, for good.")

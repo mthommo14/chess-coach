@@ -1236,7 +1236,7 @@ Send only what changes:
 
 Only on the hosted copy: unlinks the account on Chess.com or Lichess from the player the request is about.
 Its games go for good, with their analysis and the puzzles and numbers made from them.
-Puzzle sets, talks, lessons and notes stay, and so does the player, who now has no account.
+Puzzle sets, talks, lessons and notes stay, with what was sent to `POST /api/said-wrong`, and so does the player, who now has no account.
 Their `time_class` is `rapid` again, as for somebody new, until the next account's games say what they play.
 Work that is going on for them is stopped, and nothing of it is shown any more.
 Returns the `PlayerDetails`, also when the storage does not answer: nobody sees the files from then on, and they are deleted later.
@@ -1464,6 +1464,29 @@ Returns what is kept, `{ "heard": { "verdict": "missed", "words": "I meant in th
 It is kept with the question and the answer, and is deleted with the conversation.
 The coach is not told.
 `chess-coach heard` puts it together with the questions in a file on the computer it runs on, and no address gives that file out.
+With `--account` or `--last` it prints them there instead.
+
+### POST /api/said-wrong
+
+Keeps what the player says is wrong with a puzzle, with the label of a move in a review, or with a pattern on the page of progress.
+Body, one of:
+
+```json
+{ "kind": "puzzle", "set_id": "set_1a2b", "puzzle_id": "mine:143211223344:21:missed_chance", "words": "Rd8 wins as well" }
+{ "kind": "label", "game_id": "143211223344", "ply": 21, "words": "That was no blunder" }
+{ "kind": "pattern", "pattern": "missed_free_material", "words": "I saw it and had no time" }
+```
+
+- `words` is one line of the player's own, 1 to 300 characters.
+  Line breaks in it become spaces.
+- The position, the game and what the app said about it are looked up here and kept with the words as they are now, so a later rebuild does not change what was meant.
+  With a pattern that is the newest move it was found in.
+
+Returns `{ "ok": true }`, or `404` with `not_found` when the puzzle, the move or the pattern is not there.
+An error never repeats the words.
+
+It is deleted with the account, and there is no route that reads it back.
+The coach is not told: `chess-coach heard` lists it, on the computer that it runs on.
 
 ### GET /api/chats
 

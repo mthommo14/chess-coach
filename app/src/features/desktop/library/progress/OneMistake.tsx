@@ -7,6 +7,7 @@ import { reload } from '../../resource';
 import { speedName } from '../../shell/first/link';
 import { useBoard, useWorkspace } from '../../store/workspace';
 import { Btn, Failed, Notice, Skeleton } from '../../ui';
+import { sayWrong } from '../../wrong';
 import { Back } from '../Back';
 import { sectionsOf, rowOf } from '../games/words';
 import { Page, Rows, Section, UnderBoard } from '../Page';
@@ -40,6 +41,7 @@ export function OneMistake({ mistake, report, site, practice }: { readonly mista
         <Section title="How it is counted">
           <p>{COUNTED}</p>
           {report.over_time.blocks.length > 0 ? <p>{ACCURACY}</p> : null}
+          <Btn look="pen" low className="not-so" onClick={() => sayWrong({ about: { kind: 'pattern', pattern: mistake.pattern }, name: mistake.title })}>This is wrong</Btn>
         </Section>
         <Section title="Where it happened" about={data && games.length === 0 ? `In none of your newest ${data.games.length} games.` : null}>
           {data ? <Games games={games} shown={shown ?? null} onPoint={(game) => void point(gameSight(game, mistake))} onOpen={(game) => openThere(game, mistake)} /> : error ? <Failed onRetry={() => reload('games:newest')}>{error}</Failed> : <Skeleton label="Loading the games" rows={3} />}

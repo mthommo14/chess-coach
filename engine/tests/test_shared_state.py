@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 import duckdb
 import pytest
 
-from chess_coach import config, db, migrations, postgres, state, turns
+from chess_coach import config, db, heard, migrations, postgres, state, turns
 from chess_coach.coach import chat, openrouter
 from tests.chat_fakes import parse_stream
 
@@ -58,7 +58,9 @@ def _use_everything() -> dict:
     state.save_walk_plan(lesson_on_the_board, {"title": "é", "parts": [1]})
     state.save_walk_place(lesson_on_the_board, {"part": "moves", "at": 3})
     moved = [state.save_simulation(sim["id"], ["e2e4"], None, []), state.save_simulation(sim["id"], ["x"], None, [])]
+    state.say_wrong("puzzle", "50% \0 wrong, é", {"position": "fen", "game": None})
     found = {
+        "said_wrong": heard._said_wrong("Alex", config.time_zone(), "")[0].about,
         "set": state.get_set_summary(made["id"]), "sets": state.list_sets(), "items": state.get_set_items(made["id"]),
         "attempts": state.attempts(), "mistakes": state.puzzle_mistakes(made["id"], "lichess:a"),
         "tried": sorted(state.attempted_ids()), "solved": sorted(state.solved_ids()),

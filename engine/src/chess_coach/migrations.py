@@ -464,4 +464,17 @@ CREATE TABLE engine_use (                 -- how long Stockfish has searched on 
 CREATE INDEX model_spend_day ON model_spend(created_at);
 """,
     ),
+    Migration(
+        18,
+        "what the player says is wrong",
+        """
+CREATE TABLE said_wrong (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind        TEXT NOT NULL,            -- puzzle, label: of a move in a review, or pattern
+    words       TEXT NOT NULL,            -- one line of the player's own
+    about_json  TEXT NOT NULL,            -- the position, the game and what the app said, as they were then
+    created_at  TEXT NOT NULL
+);
+""",
+    ),
 )

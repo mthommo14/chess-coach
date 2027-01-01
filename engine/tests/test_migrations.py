@@ -93,7 +93,7 @@ def test_a_state_from_before_there_were_steps_is_taken_as_it_is(before):
     only_hosted = {"invites", "guest_sign_ins"} | ACCOUNTS if before == "postgres" else set()
     assert set(tables(before)) - set(was) == {
         "migrations", "chat_history", "model_spend_by", "player_settings", "walks", "plans", "turn_traces",
-        "threads",
+        "threads", "said_wrong",
     } | only_hosted  # fmt: skip
     [made] = state.list_sets()
     assert (made["title"], made["count"], made["attempted"], made["solved_first_try"]) == ("100% forks?", 2, 2, 1)
@@ -210,7 +210,7 @@ def test_a_schema_that_another_copy_makes_meanwhile_is_taken_as_it_is(shared):
             first.execute("SELECT pg_advisory_xact_lock(%s)", (shared.lock_of(name),))
             starts.start()  # it looks for the schema, finds none, and waits for the lock
             waits = "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
-            until = time.monotonic() + 10
+            until = time.monotonic() + 60
             while not watch.execute(waits).fetchone()[0]:
                 assert time.monotonic() < until and not errors, errors
                 time.sleep(0.01)

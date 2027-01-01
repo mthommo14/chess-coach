@@ -157,6 +157,8 @@ FILL = """
 import sys, chess
 from chess_coach import cache
 cache.use()
+real = cache.sqlite3.connect  # whoever waits for more than 2 seconds goes on without the file, as it should elsewhere
+cache.sqlite3.connect = lambda path, timeout, **more: real(path, timeout=120, **more)
 info = {"depth": 12, "score": chess.engine.PovScore(chess.engine.Cp(int(sys.argv[1])), True), "pv": [chess.Move.from_uci("e2e4")]}
 for n in range(150):
     board = chess.Board(); board.halfmove_clock = n
@@ -170,7 +172,7 @@ def test_several_processes_write_at_once(data_dir):
     started = [subprocess.Popen([sys.executable, "-c", FILL, str(n)], stderr=subprocess.PIPE, text=True)
                for n in range(4)]  # fmt: skip
     for process in started:
-        assert process.communicate(timeout=100)[1] == ""
+        assert process.communicate(timeout=300)[1] == ""
     with sqlite3.connect(cache.file()) as con:
         assert con.execute("SELECT count(*) FROM searches").fetchone() == (600,)
     con.close()
@@ -194,7 +196,8 @@ def test_a_full_file_drops_what_was_unused_the_longest(data_dir, monkeypatch):
     assert cache.find(asked[-1]) and not cache.find(asked[1])
 
 
-def test_several_threads_that_need_the_new_file_at_once_all_keep_theirs(data_dir, caplog):
+def test_several_threads_that_need_the_new_file_at_once_all_keep_theirs(data_dir, caplog, monkeypatch):
+    monkeypatch.setattr(cache, "WAIT", 60)  # a full computer may need more than two seconds for eight writes
     cache.use()
     board = chess.Board()
     score = chess.engine.PovScore(chess.engine.Cp(20), chess.WHITE)

@@ -46,9 +46,9 @@
     "start": "expo start",
     "web": "expo start --web",
     "build:web": "node dev/build-web.js",
-    "typecheck": "tsc --noEmit",
-    "lint": "node dev/check-styles.js && expo lint",
-    "test": "jest",
+    "typecheck": "node -r ./dev/full-speed.js node_modules/typescript/bin/tsc",
+    "lint": "node dev/check-styles.js && node -r ./dev/full-speed.js node_modules/expo/bin/cli lint",
+    "test": "node -r ./dev/full-speed.js node_modules/jest/bin/jest.js",
     "doctor": "npx expo-doctor",
     "check": "npm run typecheck && npm run lint && npm test",
     "mock": "node dev/mock-api.mjs",
@@ -59,17 +59,5 @@
     "icons": "node dev/build-icons.mjs",
     "about": "node dev/build-about.mjs"
   },
-  "private": true,
-  "jest": {
-    "preset": "jest-expo",
-    "testTimeout": 30000,
-    "setupFiles": [
-      "<rootDir>/jest.setup.js"
-    ],
-    "transformIgnorePatterns": [
-      "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|marked))",
-      "/node_modules/react-native-reanimated/plugin/",
-      "/node_modules/@react-native/babel-preset/"
-    ]
-  }
+  "private": true
 }

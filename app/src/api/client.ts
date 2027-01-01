@@ -76,6 +76,7 @@ import type {
   WalkSummary,
   WatchAnswer,
   WatchRequest,
+  WrongAbout,
   WrongMoveAnswer,
 } from './types';
 
@@ -281,6 +282,8 @@ export const api = {
   /** Keeps what the player says about an answer. Null takes it back. */
   hear: (sessionId: string, turn: number, said: Heard | null) =>
     requestJson<{ heard: Heard | null }>(`${chatPath(sessionId)}/turns/${turn}/heard`, { method: 'PUT', body: said ?? { verdict: null } }),
+  /** Keeps that the player says something is wrong, in a line of their own. */
+  sayWrong: (about: WrongAbout, words: string) => post<OkResponse>('/said-wrong', { ...about, words }),
   /** The player's conversations, the one used last first. `before` is the `next` of the page before. */
   chats: (before: string | null = null) => requestJson<ChatsPage>(`/chats?limit=100${before ? `&before=${encodeURIComponent(before)}` : ''}`),
   changeChat: (sessionId: string, change: { readonly name?: string | null; readonly color?: string | null }) =>
