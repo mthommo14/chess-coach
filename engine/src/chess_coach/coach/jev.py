@@ -1,7 +1,7 @@
 """Jev, a small model that decides and writes nothing (TypeSafe's `jev-1.16`, through OpenRouter's Decisions API).
 
 It gets what is known (`about`) and any number of questions, reads each of them by itself, and answers with how likely a
-yes is. A request takes about half a second, however many questions it has, and costs 0.002 cents for 1,000 tokens.
+yes is. A request takes about half a second, however many questions it has, and costs 0.004 cents for 1,000 tokens.
 So it is asked where a slower model would only say yes or no: which passages an answer needs, and whether a checked
 answer says what was asked (`streams.py`).
 

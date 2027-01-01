@@ -30,6 +30,8 @@ No code assumes any other location.
   state.sqlite         app state owned by the API: puzzle sets, attempts, chat sessions, board events
   lichess/             the Lichess puzzle download, library.duckdb, and brilliant.duckdb with the brilliant moves in it
   openings/            the Lichess opening book, as downloaded
+  shelf/               the free chess books and the search over them and the notes (see "The shelf")
+  players/<id>/        the same again for each further player, without what belongs to everyone
   stockfish.sqlite     what Stockfish has found, so the same question is not searched twice; safe to delete
   job_logs/            one log per background job
 ```
@@ -67,7 +69,7 @@ On top of that, only a single `SELECT` statement is accepted, results are capped
 
 ### coach.duckdb tables
 
-- `games`: one row per Chess.com game (all time classes).
+- `games`: one row per game, from Chess.com, from Lichess or pasted (all time classes).
   Key columns: `game_id`, `url`, `end_time` (UTC), `time_class`, `rules`, `my_color` (`w`/`b`), `my_rating`, `opp_username`, `opp_rating`, `outcome` (`W`/`D`/`L`), `eco`, `opening`, `pgn`.
 - `moves`: one row per engine-analysed move (both players).
   Key columns: `game_id`, `ply`, `move_no`, `mine`, `san`, `uci`, `fen_before`, `best_uci`, `best_san`, `best_line` (SAN, up to 8 plies), `eval_before_cp` and `eval_after_cp` (White's view), `mover_win_before`, `mover_win_after` (0-100), `loss` (expected points, 0-1), `cls` (move label), `accuracy`, `clock_s`, `spent_s`, `non_pawn`.
@@ -513,7 +515,7 @@ So everything that can be worked out is worked out by code, and the model is ask
   An answer that was cut off, at the most a reply may have, by the provider's filter or because the line broke, goes back once as well, and when it is cut off again it ends with its last whole sentence.
   A tool call that was cut off does not run.
 
-The last two apply to OpenRouter models only (`coach/openrouter.py`).
+The last three apply to OpenRouter models only (`coach/openrouter.py`).
 Claude gets the same facts and the same first look-up, and picks any other tool itself.
 
 ### The shared board
@@ -668,7 +670,7 @@ Do not copy a book or a paid course into them.
 The notes and the free books, cut into passages of at most 220 words, and one search over all of them (`shelf.find`).
 It looks by words, by meaning and by the position on the board, and adds up the places that each of them gives.
 `harness/1-find.md` has its numbers, and `python -m evals.finding` says how often the right passage is found.
-With `CHESS_COACH_JEV=1` the coach on a paid model gets its notes from here (`coach/streams.py`), and without it nothing in the app asks the shelf.
+With `CHESS_COACH_JEV=1` the coach gets its notes from here (`coach/streams.py`), and without it nothing in the app asks the shelf.
 The books are only read by the evals so far, which say whether a passage of theirs would have helped.
 
 - By meaning needs numbers for every text, which `qwen/qwen3-embedding-8b` makes over OpenRouter.
@@ -730,7 +732,7 @@ These are optional settings of a player: in `.local/player.json` for the usual o
 | `time_zone` | `CHESS_COACH_TIME_ZONE` | Such as `Europe/London`; `Australia/Perth` unless set. |
 | `time_class` | `CHESS_COACH_TIME_CLASS` | The kind of game their numbers are about: `rapid` unless set, or `blitz`, `bullet` or `daily`. |
 
-The variables win over the file, and the file is left out when `CHESS_COACH_USERNAME` names somebody else than it does.
+The variables are for the usual player and win over the file, and the file is left out when `CHESS_COACH_USERNAME` names somebody else than it does.
 `publish` sends the settings along in `shared/manifest.json`, and the hosted copy takes them from there.
 
 ## Development
@@ -767,7 +769,7 @@ The search over the shelf brings back a wide list of passages, Jev, a small mode
 When none answers, the coach is told that.
 It works for the coach on Claude, for the coach on OpenRouter and for `search_knowledge` in other programs.
 
-- It costs about 0.01 cents a question and takes about 1.4 seconds. The coach on OpenRouter looks for a checked answer meanwhile, and Claude gets ready.
+- It costs about 0.02 cents a question and takes about 1.4 seconds. The coach on OpenRouter looks for a checked answer meanwhile, and Claude gets ready.
 - What the player writes then goes to Jev's maker, TypeSafe, and with `CHESS_COACH_MEANING=1` to the model for the meaning as well, for the coach on Claude too.
   Both are told to keep nothing.
 - Nobody waits long for Jev (`patience` in `harness/2-choose.md`). When it is late, the first two passages of the search go in, with a word that nobody has checked them.
@@ -794,7 +796,7 @@ What anyone changes in the app about themselves is in `player.json` in their dat
 [{ "id": "friend", "username": "example_friend", "name": "Sam", "data": ".local/players/friend/data" }]
 ```
 
-- `id` names their folder and database schema, so it must not change once they have saved work: small letters, digits and `_`.
+- `id` names their folder and database schema, so it must not change once they have saved work: a small letter, then up to 30 small letters, digits and `_`, but not `main` or `shared`.
 - `data` is their data directory, with the layout of `engine/data`; without it, `players/<id>` in the usual one.
 - `players.Choose` reads which player a request names and `config.playing_as` carries it in a context variable, which threads and tasks started by the request inherit.
   `config.username()`, `player_name()` and `data_dir()` read it, and through them everything else does, `state.connect()` included.
@@ -821,7 +823,7 @@ A game takes one worker about 80 seconds of processor time, so the first part ta
 
 ### Asking Chess.com and Lichess
 
-`endpoints.py` makes every request, one at a time for this whole computer, with a `User-Agent` that names only the program.
+`endpoints.py` makes every request, one at a time to each site from this whole computer, with a `User-Agent` that names only the program.
 After a `429` it leaves that site alone for a minute.
 Work in the background waits, and somebody who is looking at the screen is told at once.
 Chess.com's public interface cannot look a game up by its address, so `pasted.py` looks through the archive of a player who was in it.
