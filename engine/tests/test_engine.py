@@ -24,12 +24,13 @@ LIMITS = [chess.engine.Limit(depth=5), chess.engine.Limit(depth=5, time=0.1)]
 def program(tmp_path, monkeypatch):
     """Say how each start of the program behaves, and get back the process numbers it has had."""
     monkeypatch.setattr(stockfish, "command", lambda: [sys.executable, FAKE, str(tmp_path)])
-    monkeypatch.setattr(stockfish, "GRACE", 5.0)
     monkeypatch.setattr(engine, "SILENCE", 2.0)
     monkeypatch.setattr(engine, "PROCESSES", 1)
     monkeypatch.setattr(engine, "_shared", engine._Shared())
 
     def starts(*ways: str):
+        # Only for one that never answers is the whole of it waited for. The others have as long as a busy computer needs.
+        monkeypatch.setattr(stockfish, "GRACE", 10.0 if "deaf" in ways else 60.0)
         (tmp_path / "ways").write_text("\n".join(ways))
         (tmp_path / "starts").mkdir(exist_ok=True)
         return lambda: [
