@@ -29,7 +29,7 @@ def program(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "_shared", engine._Shared())
 
     def starts(*ways: str):
-        # Only for one that never answers is the whole of it waited for. The others have as long as a busy computer needs.
+        # Only one that never answers is waited for to the end. The others have what a busy computer needs.
         monkeypatch.setattr(stockfish, "GRACE", 10.0 if "deaf" in ways else 60.0)
         (tmp_path / "ways").write_text("\n".join(ways))
         (tmp_path / "starts").mkdir(exist_ok=True)
