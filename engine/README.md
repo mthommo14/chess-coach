@@ -61,7 +61,7 @@ While a job has the tables, a reader waits up to 20 seconds for it and then show
 Reports whose moves are not there, or do not have every column that the rule reads, stay as they are.
 A change to the rule needs a higher `game_accuracy.ACCURACY_RULE` and nothing else.
 
-The coach's SQL tool (`query_data`) runs in a sandbox: `coach.duckdb` and the library opened read-only, a copy of the state without the conversations, the spending and the web app's threads, then all file system access disabled (`enable_external_access = false`) and the configuration locked, so a query cannot read or write any other file, attach anything or install anything.
+The coach's SQL tool (`query_data`) runs in a sandbox: `coach.duckdb` and the library opened read-only, a copy of the state without the conversations, the spending, the web app's threads and the errors that were kept, then all file system access disabled (`enable_external_access = false`) and the configuration locked, so a query cannot read or write any other file, attach anything or install anything.
 One answer is at most 200 rows and about 40,000 characters, and a value over 2,000 characters is cut short and says so.
 On top of that, only a single `SELECT` statement is accepted, results are capped by a row limit and a watchdog interrupts queries that run too long.
 
@@ -132,12 +132,12 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
 | `worker [--stop]` | Fetches and analyses the games of everyone with an account on the hosted copy, until it is stopped (see [docs/worker.md](../docs/worker.md)). Its data directory is `engine/data-site/`. |
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
-| `accounts list` | Who has an account on the hosted copy, with their player, the size of what they saved, and what the coach cost and how long Stockfish searched for them in 30 days (see "The hosted copy"). Then when the worker was last heard of. |
+| `accounts list` | Who has an account on the hosted copy, with the number of the account, their player, the size of what they saved, and what the coach cost and how long Stockfish searched for them in 30 days (see "The hosted copy"). Then when the worker was last heard of. |
 | `accounts browsers <address>`, `accounts sign-out <address> [<id>]` | Lists where an account is signed in, or signs it out everywhere or in one browser, such as when a phone is lost. Your own account too. |
 | `accounts stop <address>`, `accounts let-in <address>` | Shuts an account out and keeps everything of theirs, or lets it back in. |
 | `accounts delete <address>` | Deletes an account with everything of theirs, for good, after asking. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
-| `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs, practice games, settings, the web app's threads and what the paid models have cost, so the ceiling of the day starts again), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
+| `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs, practice games, settings, the web app's threads, the errors that were kept and what the paid models have cost, so the ceiling of the day starts again), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
 
 ## What Stockfish has already found
 
@@ -889,7 +889,7 @@ It is the same API with these switched on, and the local copy uses none of it.
   So new players do not hold up those who are here: while 20 came at once, somebody who was here waited 0.1 seconds at the most, and 8 seconds when all schemas had one lock.
   While a new version goes live the old one still runs on the same tables, so a step only adds.
   The daily spending limit is reserved before a model call and settled after it, under a lock, so it holds when several copies of the server run.
-  Spending, accounts and the queue of work are in `chess_coach` for everyone.
+  Spending, accounts, the queue of work and what broke are in `chess_coach` for everyone.
 - **Data** (`published.py`): each player has a folder in the bucket (`main/`, `<id>/`), and `shared/` has the opening book and the library.
   Each published file has a hash in its name, and the folder's `manifest.json` says which belong together.
   The server fetches them at the first signed-in request about a player, and looks for a newer manifest once a minute.

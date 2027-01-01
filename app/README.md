@@ -166,7 +166,7 @@ node dev/mock-api.mjs --port 8056 --hosted --pace 0.4 --web <folder> --behind ht
 |---|---|
 | `index.web.tsx`, `index.ts` | Where the browser begins, and where the phone app does. |
 | `src/app/` | The phone app's routes: Chat and Practice (`index.tsx`) and the set list (`sets.tsx`). |
-| `src/api/` | Types for `docs/api.md`, the client, the server-sent events reader and the dev-server origin. |
+| `src/api/` | Types for `docs/api.md`, the client, the server-sent events reader, the dev-server origin, and what tells the server that something broke in the browser (`broken.ts`). |
 | `src/features/chat/` | The chat: state reducer, provider (persistence, streaming, stop, retry, board events), the chat pane, feed, Markdown, tool rows, composer. |
 | `src/features/practice/` | The Practice board: its model (`practiceModel.ts`: what the board is used for, its moves, what the coach has seen, the board sent to the coach), provider (persistence, sets, answers and attempts), the pane, and the snapshot shown in the chat. |
 | `src/features/desktop/` | The web workspace. ["Where things are"](docs/desktop-ux.md#where-things-are) in its design says what each folder holds. |

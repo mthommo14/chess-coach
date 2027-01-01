@@ -390,7 +390,7 @@ It answers what came through the dev server only when that was asked for at `loc
 `start.ps1` gives it the names of Expo's tunnels, `.exp.direct`.
 The coach runs on your own Claude Code login, for local testing by you only.
 
-The private copy online refuses every request until the browser has signed in, with a code sent by email, except the sign-in itself and `/api/health`, which then says that the site is up, and nothing of a player or the data.
+The private copy online refuses every request until the browser has signed in, with a code sent by email, except three things: the sign-in itself, `/api/health`, which then says that the site is up and nothing of a player or the data, and `POST /api/errors`, which keeps what broke in the browser and gives back only a code for it.
 Who has the code from the email has the account, so an account is as safe as its mailbox.
 The session is a cookie that scripts cannot read.
 The database tables and the published files are closed to Supabase's public addresses, and no key reaches the browser.
