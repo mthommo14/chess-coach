@@ -211,11 +211,15 @@ def to_look_at(b: chess.Board, color: str, game_id: str | None = None) -> dict |
 
 def _told_of(rows: list[dict], i: int, color: str, game_id: str | None) -> dict:
     row = rows[i]
-    said = commentary.comment(rows, i, set_up=events.is_set_up(rows))
     before = chess.Board(row["fen_before"])
     after = before.copy(stack=False)
     after.push_uci(row["uci"])
-    reply = [m.uci() for m in evaluate(after, DEPTH, game_id)[2]]
+    found = evaluate(after, DEPTH, game_id)[2]
+    reply = [m.uci() for m in found]
+    if i + 1 == len(rows):
+        line = after.variation_san(found[:8]) if found else None
+        rows = [*rows, {"fen_before": after.fen(), "best_line": line, "san": ""}]
+    said = commentary.comment(rows, i, set_up=events.is_set_up(rows))
     best = [m.uci() for m in evaluate(before, DEPTH, game_id)[2]]
     earlier = [(r["fen_before"], r["uci"]) for r in reversed(rows[:i])]
     return {
