@@ -10,8 +10,11 @@ To reach them, answer the email that brought you your code.
   I read nothing there that is not public, and I never ask for your password.
 - **What I work out from your games:** the moments that decided them, your puzzles and your numbers.
 - **What you tell me and do here:** your name if you give it, the puzzles you try, the lessons, our talks, and the notes I make to remember how to help you.
+- **When something breaks:** which page it was, where in the program, which version, when, and the number of your account.
+  Nothing that you wrote or played is in it.
+  You see a short code, so that you can tell me which one you mean.
 
-All of it is there to sign you in and to coach you.
+All of it is there to sign you in and to coach you, and to mend what breaks.
 There is no advertising here, and nothing is sold.
 
 Your browser keeps one cookie, which says that you are signed in.
@@ -39,6 +42,7 @@ That person is able to read what is stored here.
 - **The email with the code** stays at Resend for 30 days.
 - **You stay signed in** on a device for 30 days, or until you sign out.
 - **A talk you delete** can be brought back for 10 minutes, and is then gone.
+- **What broke** is kept for 30 days after it last happened.
 - **Everything else** stays until you delete it.
 
 ## How to delete it

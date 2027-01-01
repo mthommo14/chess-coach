@@ -495,6 +495,19 @@ describe('when the app does not come', () => {
     }
   });
 
+  test('what stopped it is told to the server, and its code is there to send', async () => {
+    const page = open({});
+    const asked = jest.fn(async () => ({ json: async () => ({ code: '7KQ2MX' }) }));
+    Object.assign(page.window, { fetch: asked });
+    const error = Object.assign(new page.window.SyntaxError('of something private'), { stack: 'SyntaxError: of something private' });
+    page.window.dispatchEvent(new page.window.ErrorEvent('error', { error, filename: `https://chess.example${VERSION}`, lineno: 1, colno: 345 }));
+    await new Promise((done) => setTimeout(done));
+    expect(rootOf(page).querySelector('.report')!.textContent).toBe('If you report this, send the code 7KQ2MX.');
+    const [[path, { body }]] = asked.mock.calls as unknown as [[string, { readonly body: string }]];
+    expect(path).toBe('/api/errors');
+    expect(JSON.parse(body)).toEqual({ kind: 'SyntaxError', page: '', build: null, at: [`${VERSION.split('/').pop()}:1:345`] });
+  });
+
   test('nothing is said of a script that is not the app, or once that stands', async () => {
     const page = open({ kept: ofPlayer(note()) });
     notFetched('/other.js')(page);

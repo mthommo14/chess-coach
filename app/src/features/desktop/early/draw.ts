@@ -5,6 +5,7 @@
 // It takes the frame that is right for whoever is here, lays it with geometry.ts, and gives way as soon as the app has
 // drawn itself. Where it cannot know what the app will show, it shows the bare table, because a frame that jumps is worse
 // than none.
+import { codeWords, keepError } from '@/api/broken';
 import { chosenPlayer, NOBODY } from '@/api/player';
 import { isLightSquare, squareToCell } from '@/features/board/geometry';
 import { dayOf } from '@/features/signin/day';
@@ -361,7 +362,7 @@ function saysOf(one: HTMLElement): string {
 function withoutApp(): HTMLElement {
   const all = document.createElement('div');
   all.className = 'cc no-app';
-  all.innerHTML = '<div class="broken" role="alert"><h1>ChessBrain could not be loaded.</h1><div class="acts"><button type="button" class="btn ink">Load it again</button></div></div>';
+  all.innerHTML = '<div class="broken" role="alert"><h1>ChessBrain could not be loaded.</h1><div class="acts"><button type="button" class="btn ink">Load it again</button></div><p class="report"></p></div>';
   all.querySelector('button')!.onclick = () => location.reload();
   return all;
 }
@@ -422,11 +423,18 @@ export function begin() {
   watch.observe(root, { childList: true });
   // Its script could not be fetched, or it stopped before it had drawn anything, and what nobody can touch would stand here
   // for ever. This stands in its place like the app itself, and an app that comes after all takes the place of this.
-  addEventListener('error', ({ target }) => {
+  addEventListener('error', (event) => {
+    const { target } = event;
     const isApp = target === window || (target instanceof HTMLScriptElement && target.src.includes('/_expo/'));
     if (!isApp || root.firstElementChild) return;
     seen = null;
-    root.append(withoutApp());
+    const all = withoutApp();
+    root.append(all);
+    if (target !== window) return all.querySelector('.report')!.remove(); // nothing broke
+    const { error, filename, lineno, colno } = event;
+    void keepError(error, `${filename}:${lineno}:${colno}`).then((code) => {
+      if (code) all.querySelector('.report')!.textContent = codeWords(code);
+    });
   }, true);
 
   show(sceneNow);

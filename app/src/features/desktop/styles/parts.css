@@ -923,6 +923,12 @@ kbd {
 .broken .acts {
   margin-top: 10px;
 }
+/* The code of the error, for whoever reports it. */
+.broken .report {
+  min-height: 1lh;
+  margin-top: 6px;
+  user-select: text;
+}
 /* The whole page: there is no app, and this lies on the bare table (shell/ErrorBoundary.tsx, early/draw.ts). */
 .no-app {
   display: grid;

@@ -26,6 +26,9 @@ function set(change: Partial<Server>) {
   for (const listener of listeners) listener();
 }
 
+/** The version this page came from, or null before the first answer. */
+export const buildHere = (): string | null => build;
+
 /** An answer came. `from` is the build that gave it, which something in between does not say. */
 export function heard(from: string | null) {
   build ??= from;
