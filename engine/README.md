@@ -132,6 +132,8 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `accounts browsers <address>`, `accounts sign-out <address> [<id>]` | Lists where an account is signed in, or signs it out everywhere or in one browser, such as when a phone is lost. Your own account too. |
 | `accounts stop <address>`, `accounts let-in <address>` | Shuts an account out and keeps everything of theirs, or lets it back in. |
 | `accounts delete <address>` | Deletes an account with everything of theirs, for good, after asking. |
+| `backup` | Saves the database of the hosted copy, encrypted, to the folder in `CHESS_COACH_BACKUP_DIR`, and deletes the backups there that are older than 30 days (see [docs/operations.md](../docs/operations.md#back-up)). |
+| `restore <file> [--to DATABASE]` | Brings a backup back into a database that has nothing of ChessBrain in it: the one of the settings, or another that `--to` describes, such as `"host=127.0.0.1 user=postgres dbname=try"`. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
 | `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs, practice games, settings, the web app's threads and what the paid models have cost, so the ceiling of the day starts again), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
 
@@ -878,6 +880,15 @@ It is the same API with these switched on, and the local copy uses none of it.
 | `CHESS_COACH_DAILY_USD` | The most that the coach may cost in a day, for everyone together, 1 dollar unless set. |
 
 `hosting/app.py` sets the first two, and `scripts/deploy.sh --settings` sends the others to the site, the last two only when they are set.
+It takes them from `.env`, refuses one that only this computer's environment has, and wants the three about signing up and the email written down.
+
+These stay on the owner's computer, and [docs/operations.md](../docs/operations.md) says how to set them up.
+
+| Variable | What it does |
+|---|---|
+| `CHESS_COACH_BACKUP_DIR`, `CHESS_COACH_BACKUP_KEY` | Where `chess-coach backup` puts a backup, and the key that it is encrypted with. |
+| `CHESS_COACH_WORKER_ALIVE_URL` | An address that the worker calls once a minute while it works and can reach the database. |
+| `CHESS_COACH_BACKUP_ALIVE_URL` | An address that `chess-coach backup` calls when it has made one. |
 
 - **State** (`postgres.py`): the tables are in a schema of their own, `chess_coach`, and `chess_coach_<id>` for each further player, which Supabase's REST API does not serve, with row level security on and no policies.
   `migrate` brings a schema up to date on the first connection, by the same steps as `state.sqlite`, all that are missing in one transaction, under a lock of that schema's own.

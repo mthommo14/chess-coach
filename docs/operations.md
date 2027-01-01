@@ -33,13 +33,91 @@ vercel rollback <address of the deployment before> --scope <your Vercel team>
 The games can be fetched and analysed again.
 Accounts, talks, puzzles tried and notes cannot, and they are only in the database.
 
-- Supabase makes daily backups on its paid plans, and none on the free one.
-- On the free plan, save the schemas whose names begin with `chess_coach` with [`supabase db dump`](https://supabase.com/docs/reference/cli/supabase-db-dump) or `pg_dump`, and keep the files away from Supabase and out of this repository.
-- Try once to bring one back into an empty database.
-- The files in the bucket are in no backup of the database.
-  `publish` and the worker make them anew.
+`chess-coach backup` saves all of that in one encrypted file, and deletes the backups that are older than 30 days.
+It runs on your computer, and it only reads the database.
+Supabase makes daily backups of its own on its paid plans, and none on the free one.
 
-Nothing in this repository does this by itself yet.
+### Set it up
+
+1. Make a key, in `engine/`:
+
+   ```bash
+   uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   ```
+
+   **Keep a copy of it away from this computer, such as in a password manager.**
+   Without the key nobody can open a backup, and you cannot either.
+2. Make a folder for the backups, outside of this repository.
+   Any folder will do that this computer can write to, such as one on another disk, or one that a program copies to storage somewhere else.
+   A backup that is only on this computer is gone when the computer is.
+3. Put both in `.env`:
+
+   ```
+   CHESS_COACH_BACKUP_DIR=<the folder>
+   CHESS_COACH_BACKUP_KEY=<the key>
+   ```
+
+4. Make the first one:
+
+   ```bash
+   cd engine && uv run --env-file ../.env chess-coach backup
+   ```
+
+5. Have it made every night.
+   On Windows, in PowerShell at the top of the repository:
+
+   ```powershell
+   $do = New-ScheduledTaskAction -Execute (Get-Command uv).Source -WorkingDirectory "$PWD\engine" -Argument 'run --no-sync --env-file ../.env chess-coach backup'
+   $when = New-ScheduledTaskTrigger -Daily -At 03:30
+   $how = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+   Register-ScheduledTask -TaskName 'ChessBrain backup' -Action $do -Trigger $when -Settings $how
+   ```
+
+   It runs while you are signed in, and after a night in which the computer was off it runs when you are back.
+   On Linux, a line in `crontab -e`, with the whole path of `uv`:
+
+   ```
+   30 3 * * * cd /path/to/chess-coach/engine && /path/to/uv run --no-sync --env-file ../.env chess-coach backup
+   ```
+
+6. Have a [message](#get-a-message-when-something-stops) sent when a night is missed.
+
+`uv` takes a setting that the computer itself has before the one in `.env`, so have these two in one place only.
+A backup that fails deletes nothing, and says why when you run the command yourself.
+Somebody who deletes their account is still in the backups of the 30 days before.
+
+### Bring one back
+
+`chess-coach restore` only writes to a database that has nothing of ChessBrain in it, so it cannot overwrite the live one.
+It needs the key that the backup was made with.
+When it fails half way, it takes away what it had written.
+
+Try it once before you need it, with a database that you throw away afterwards:
+
+```bash
+docker run --rm -d --name chessbrain-try -p 127.0.0.1:55433:5432 -e POSTGRES_PASSWORD=test postgres:17
+cd engine
+uv run --env-file ../.env chess-coach restore <the backup> --to "host=127.0.0.1 port=55433 user=postgres password=test dbname=postgres"
+docker exec chessbrain-try psql -U postgres -c "SELECT message FROM chess_coach.chat_history LIMIT 5"
+docker stop chessbrain-try
+```
+
+The talks of somebody with an account are in `chess_coach_<the id of their player>`, and the others in `chess_coach`.
+
+When the live database is lost:
+
+1. Stop the worker.
+2. Make a new Supabase project, and put its address, key, database host and password in `.env` in place of the old ones.
+3. `uv run --env-file ../.env chess-coach restore <the backup>`, without `--to`.
+4. Run `chess-coach publish`, start the worker, and [release](#release) with `--settings`.
+
+Accounts that were deleted after the backup was made are there again, so delete those once more.
+A backup of an older version of ChessBrain can be brought back with a newer one, and not the other way round.
+
+- The files in the bucket are in no backup.
+  `publish` and the worker make them anew.
+- The shelf (`chess_shelf`) is not either.
+  `chess-coach shelf push` puts it there again.
 
 ## When something is wrong
 
@@ -50,6 +128,7 @@ Nothing in this repository does this by itself yet.
 | Which version is live? | "The source code of this copy", at the top of `/notices.txt` |
 | What went wrong with a request? | `vercel logs <address>`. Vercel keeps them for a short time on the free plan |
 | Does the worker run? | `chess-coach accounts list` ends with when it was last heard of |
+| Was there a backup last night? | The newest file in the folder of `CHESS_COACH_BACKUP_DIR` has its time in its name, in UTC |
 | What did the worker do? | `engine/data-site/worker.log`, and `players/<id>/work.log` beside it |
 | Who uses how much? | `chess-coach accounts list` |
 | Why did the coach say that? | `chess-coach traces` for the copy on your own computer |

@@ -5,7 +5,7 @@ import functools
 import os
 import sys
 
-from chess_coach import accounts_cli, config, fullspeed, worker_cli
+from chess_coach import accounts_cli, backup_cli, config, fullspeed, worker_cli
 
 
 def _locked(step):
@@ -357,6 +357,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     accounts_cli.add(sub)
     worker_cli.add(sub)
+    backup_cli.add(sub)
 
     p = sub.add_parser(
         "reset-state",
