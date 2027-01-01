@@ -10,7 +10,7 @@ import { moreToAnalyse } from '../coverage';
 import { playStockfish, toAccount, visit } from '../drive/actions';
 import { useCanFetch, useGame, usePlayer, useProgress, useStarts } from '../drive/data';
 import { plural } from '../format';
-import { refreshGames, useNewestGames } from '../games';
+import { lookAgain, refreshGames, useNewestGames } from '../games';
 import { isGoing, useJobs } from '../jobs';
 import { reload } from '../resource';
 import { useWorkspace } from '../store/workspace';
@@ -235,6 +235,6 @@ function Bring({ site }: { readonly site: PlayerSite | null }) {
 function Going() {
   const job = useJobs().find(({ kind }) => kind !== 'game');
   if (!job) return null;
-  if (job.status === 'failed') return <Failed onRetry={() => void refreshGames()}>{job.error ?? 'New games could not be fetched.'}</Failed>;
+  if (job.status === 'failed') return <Failed onRetry={() => void lookAgain(job)}>{job.error ?? 'New games could not be fetched.'}</Failed>;
   return <Notice>{jobWords(job)}</Notice>;
 }

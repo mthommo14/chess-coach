@@ -1,6 +1,6 @@
 // The list of games, shared by the parts that read it, and the look for new ones.
 import { api } from '@/api/client';
-import type { GameOutcome, GameSort, GamesPage, TimeClass } from '@/api/types';
+import type { GameOutcome, GameSort, GamesPage, Job, TimeClass } from '@/api/types';
 
 import { startJob } from './jobs';
 import { peek, prefetch, useResource } from './resource';
@@ -70,3 +70,6 @@ const LOOK_DAYS = 7;
 
 /** Fetches the newest games and analyses those of the last `days`. */
 export const refreshGames = (days: number = LOOK_DAYS) => startJob({ kind: 'refresh', days });
+
+/** The same again after it has failed. Who has only just come here still waits for their first games, and not for those of a week. */
+export const lookAgain = ({ kind }: Pick<Job, 'kind'>) => (kind === 'first' ? startJob({ kind }) : refreshGames());
