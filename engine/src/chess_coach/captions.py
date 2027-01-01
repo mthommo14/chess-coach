@@ -4,9 +4,11 @@ The app shows them one at a time under the board while it plays the line, so eve
 position alone: nothing is searched, and nothing is claimed that cannot be seen on the board.
 """
 
+from collections import Counter
+
 import chess
 
-from chess_coach import commentary, events, exchange
+from chess_coach import commentary, exchange
 
 WORTH_COUNTING = 2  # a line that ends this many pawns apart is summed up on its last quiet move
 
@@ -41,6 +43,11 @@ class _Step:
         return f"{'new ' if self.new else ''}{commentary.PIECES[self.taken or chess.PAWN]}"
 
     @property
+    def cost(self) -> chess.PieceType:
+        """What its capture takes off the board in material: a pawn that has become a queen was only a pawn."""
+        return chess.PAWN if self.new else self.taken or chess.PAWN
+
+    @property
     def mover(self) -> str:
         return f"{'Your' if self.mine else 'The'} {self.piece}"
 
@@ -70,18 +77,25 @@ def _fork(s: _Step) -> tuple[str, list[str]] | None:
     return said, [chess.square_name(square) for square in squares]
 
 
-def _takes(s: _Step, before: _Step | None) -> str:
+def _takes(s: _Step, trade: list[_Step]) -> str:
+    """`trade` are the captures on the same square that led up to this one, one after the other. What the side has got
+    and paid is counted over all of them: the last two alone can make a good trade look like a bad one."""
     taken = commentary.PIECES[s.taken or chess.PAWN]
     check = ", with check" if s.after.is_check() else ""
     if s.move.promotion:
         return f"{s.mover} takes {s.their} {s.prey} and becomes a {commentary.PIECES[s.move.promotion]}{check}."
     if s.new:  # a pawn is all that it has cost, so this is no trade of a rook for a queen
         return f"{s.mover} takes {s.their} {s.prey} on {s.to}{check}."
-    if before and before.taken and before.move.to_square == s.move.to_square:
-        lost = commentary.PIECES[before.taken]
-        if events.EXCHANGE_VALUES[before.taken] == events.EXCHANGE_VALUES[s.taken or chess.PAWN]:
+    if trade:
+        got = Counter(t.cost for t in [s, *trade] if t.board.turn == s.board.turn)
+        paid = Counter(t.cost for t in trade if t.board.turn != s.board.turn)
+        if _worth(got) == _worth(paid):
             return f"{s.do('take')} back on {s.to}{check}."
-        return f"{s.do('get')} a {taken} for {'your' if s.mine else 'their'} {lost}{check}."
+        got, paid = got - paid, paid - got  # a queen for a queen is no news
+        if paid:
+            kinds = sorted(paid.elements(), reverse=True)
+            price = f"{'your' if s.mine else 'their'} {commentary.PIECES[kinds[0]]}" if len(kinds) == 1 else _list(kinds)
+            return f"{s.do('get')} {_list(sorted(got.elements(), reverse=True))} for {price}{check}."
     return f"{s.mover} takes {s.their} {taken} on {s.to}{check}."
 
 
@@ -93,6 +107,10 @@ def _check(s: _Step) -> str:
     checker = commentary.PIECES[s.after.piece_type_at(checkers.pop()) or chess.PAWN]
     moved = s.do("castle") if s.board.is_castling(s.move) else f"{s.mover} moves"
     return f"{moved}, and {s.own} {checker} gives check."
+
+
+def _worth(pieces: Counter) -> int:
+    return sum(exchange.VALUES[kind] * n for kind, n in pieces.items())
 
 
 def _quiet(s: _Step) -> tuple[str, list[str]] | None:
@@ -142,16 +160,20 @@ def _traded(start: chess.Board, end: chess.Board, color: chess.Color) -> tuple[l
 
 
 def _list(kinds: list[chess.PieceType]) -> str:
-    return " and ".join(f"a {commentary.PIECES[k]}" for k in kinds)
+    """'a rook and a pawn', 'two knights'."""
+    return " and ".join(
+        f"a {commentary.PIECES[k]}" if n == 1 else f"{exchange.COUNT.get(n, n)} {commentary.PIECES[k]}s"
+        for k, n in Counter(kinds).items()
+    )
 
 
-def _caption(start: chess.Board, s: _Step, before: _Step | None, last: bool) -> tuple[str, list[str]]:
+def _caption(start: chess.Board, s: _Step, trade: list[_Step], last: bool) -> tuple[str, list[str]]:
     if s.after.is_checkmate():
         return ("Checkmate. You win." if s.mine else "That is checkmate."), []
     if fork := _fork(s):
         return fork
     if s.taken:
-        return _takes(s, before), []
+        return _takes(s, trade), []
     if s.move.promotion:
         check = ", with check" if s.after.is_check() else ""
         return f"{s.mover} becomes a {commentary.PIECES[s.move.promotion]}{check}.", []
@@ -173,15 +195,18 @@ def captions(fen: str, ucis: list[str], you: chess.Color | None, start: str | No
     `you` it is a game of others, told of White and Black.
 
     `start` is where the line is counted from, when it is not `fen`: a mistake's line begins before the mistake."""
-    board, out, before = chess.Board(fen), [], None
+    board, out = chess.Board(fen), []
     counted = chess.Board(start or fen)
     made: set[chess.Square] = set()
+    trade: list[_Step] = []
     for i, uci in enumerate(ucis):
         step = _Step(board.copy(stack=False), chess.Move.from_uci(uci), you, made)
-        says, attacks = _caption(counted, step, before, i == len(ucis) - 1)
+        if trade and trade[-1].move.to_square != step.move.to_square:
+            trade = []
+        says, attacks = _caption(counted, step, trade, i == len(ucis) - 1)
         out.append({"says": says, "attacks": attacks})
         board.push(step.move)
-        before = step
+        trade = [*trade, step] if step.taken else []
         becomes = step.move.promotion or step.move.from_square in made
         made -= {step.move.from_square, step.move.to_square}
         if becomes:

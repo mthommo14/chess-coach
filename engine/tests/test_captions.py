@@ -114,3 +114,24 @@ def test_a_new_queen_that_is_taken_was_a_pawn():
     assert says(fen, chess.WHITE, *sans)[-1] == "The rook takes your new queen on e8."
     assert says(fen, chess.BLACK, *sans)[-1] == "Your rook takes their new queen on e8."
 
+
+
+def test_a_trade_is_counted_from_where_it_began():
+    """The bishop went for a knight, and the pawn that it takes back comes on top: it was not given for the pawn."""
+    fen = "r2qk3/1p6/2n5/1B6/8/8/8/2Q1K3 w - - 0 1"
+    assert says(fen, chess.WHITE, "Bxc6+", "bxc6", "Qxc6+")[-1] == (
+        "You get a knight and a pawn for your bishop, with check."
+    )
+    assert says(fen, chess.BLACK, "Bxc6+", "bxc6", "Qxc6+")[-1] == (
+        "They get a knight and a pawn for their bishop, with check."
+    )
+    assert says(fen, None, "Bxc6+", "bxc6", "Qxc6+")[-1] == (
+        "White gets a knight and a pawn for their bishop, with check."
+    )
+    # The queens come off, and then a rook is won for nothing.
+    fen = "r2qk3/8/8/8/8/8/3Q4/3RK3 w - - 0 1"
+    assert says(fen, chess.WHITE, "Qxd8+", "Rxd8", "Rxd8+", "Kxd8")[1:] == [
+        "They take back on d8.",
+        "Your rook takes their rook on d8, with check.",
+        "They take back on d8.",
+    ]
