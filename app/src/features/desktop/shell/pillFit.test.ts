@@ -139,6 +139,14 @@ test.each([300, 370, 440, 516, 560, 640])('at %i nothing is longer than its plac
   }
 });
 
+test('the eraser comes, and the pencil stays beside it before the steps to both ends do', () => {
+  const plays = { left: [step(true), step(), pause, step(), step(true)], pencil: 'off' as const };
+  const room = lengthOf(partsOf({ ...BAR, ...plays }, 640, eight), new Set());
+  expect(gives(plays, room)).toEqual([]);
+  expect(gives({ ...plays, rubs: true }, room)).toEqual(['far']);
+  expect(gives(plays, room - 10)).toEqual(['pencil']);
+});
+
 test('while something is drawn there is what takes it back, on the smallest phone too', () => {
   const game = { left: [hint, back], right: [resign], ask: true };
   for (const room of [300, 370, 640]) {

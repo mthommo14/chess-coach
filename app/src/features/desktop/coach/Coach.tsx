@@ -62,7 +62,7 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
   const { hold, side, away, up, onUp, typing, scored, moves, onMoves } = lies;
   const phone = hold !== 'table';
   const hands = usePulledWords(up, onUp);
-  const more = <More key={thread.id} thread={thread} phone={phone} onRename={() => setRenaming(thread.id)} />;
+  const more = <More key={thread.id} thread={thread} onRename={() => setRenaming(thread.id)} />;
   const name = renaming === thread.id ? (
     <Rename
       name={title}
@@ -121,15 +121,15 @@ function Title({ thread, title }: { readonly thread: Thread; readonly title: str
   );
 }
 
-export const More = ({ thread, phone, onRename }: { readonly thread: Thread; readonly phone: boolean; readonly onRename: () => void }) => (
+export const More = ({ thread, onRename }: { readonly thread: Thread; readonly onRename: () => void }) => (
   <MenuBtn
     title="Thread"
     label="More"
     className="ib"
     bare
     items={[
-      // The bar of a phone is often full, as in every puzzle, and has no pencil then.
-      ...(phone && isFinger() ? [{ id: 'draw', label: 'Draw on the board', run: () => setPen(true) }] : []),
+      // The bar is often full, as in every puzzle on a phone and under a small board on a tablet, and has no pencil then.
+      ...(isFinger() ? [{ id: 'draw', label: 'Draw on the board', run: () => setPen(true) }] : []),
       { id: 'rename', label: 'Rename', run: onRename },
       ...alongOf(boardOf(thread)),
       { id: 'delete', label: 'Delete', run: () => deleteThread(thread.id) },

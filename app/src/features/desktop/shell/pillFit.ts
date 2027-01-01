@@ -140,6 +140,9 @@ const PASSES: readonly Give[] = ['pencil', 'far', 'middle', 'turn', 'others', 'h
 /** A message about what the board had before: "You left your game" stands over a new puzzle, whose buttons are for now. */
 const LEFT: readonly Give[] = ['pencil', 'far', 'short', 'key', 'turn', 'home', 'words', 'ask', 'others', 'lines', 'middle'];
 
+/** Who has drawn something goes on with it, so the steps to both ends go before the pencil. */
+const drawing = (order: readonly Give[]): readonly Give[] => ['far', ...order.filter((give) => give !== 'far')];
+
 /** What is left out so that the rest has room: no more than it takes. */
 export function givesFor(bar: Bar, room: number, wide: Measure): Given {
   const parts = partsOf(bar, room, wide);
@@ -151,7 +154,8 @@ export function givesFor(bar: Bar, room: number, wide: Measure): Given {
     ...(bar.saying?.words.kind === 'words' ? (['middle', 'others'] as const) : []),
   ]);
   const stands = bar.left.some(({ short }) => short !== undefined) ? CHOOSES : STANDS;
-  const order = left ? LEFT : passes ? PASSES : stands.filter((give) => !stays.has(give));
+  const usual = left ? LEFT : passes ? PASSES : stands.filter((give) => !stays.has(give));
+  const order = bar.rubs ? drawing(usual) : usual;
   const given = new Set<Give>();
   const fits = () => lengthOf(parts, given) <= room;
   for (const give of order) {
