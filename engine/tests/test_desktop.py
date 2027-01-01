@@ -11,6 +11,7 @@ from chess_coach import (
     api,
     classify,
     config,
+    db,
     desktop,
     jobs,
     level,
@@ -259,8 +260,16 @@ def test_practise_this_opens_the_same_set_each_time(client):
 
 
 def test_a_wrong_move_and_the_lines_of_a_review_come_with_words(client, monkeypatch):
+    better = {"best_uci": "c2c3", "best_san": "c3", "best_line": "c3 Nxf3+ Qxf3"}  # in place of 4.Nxe5
+    its_row = (pl.col("game_id") == "900001") & (pl.col("ply") == 7)
+    moves = pl.read_parquet(config.moves_parquet()).with_columns(
+        pl.when(its_row).then(pl.lit(value)).otherwise(pl.col(name)).alias(name) for name, value in better.items()
+    )
+    moves.write_parquet(config.moves_parquet())
+    db.build()
     lines = client.get("/api/games/900001").json()["moves"]
-    assert all(m["says"] for row in lines for m in row["best_line"] + row["reply_line"])
+    told = [m["says"] for row in lines for m in row["best_line"] + row["reply_line"]]
+    assert told and all(told)
     monkeypatch.setattr(verdict, "evaluate", lambda b, depth=18, game_id=None: (0, None, []))
     out = client.post("/api/wrong-move", json={"fen": chess.STARTING_FEN, "move": "e2e4"}).json()
     told = {"uci": "e2e4", "san": "e4", "says": "You play your pawn to e4.", "attacks": []}

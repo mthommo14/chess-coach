@@ -235,6 +235,7 @@ def test_a_move_can_be_tried_again_before_the_game_is_among_the_others(client, n
     monkeypatch.setattr(jobs, "workers", lambda: 1)
     jobs.run(job_of(client, OPERA, yours=False)[1])
     assert all((status == 200) == (settled is None or settled >= 2) for settled, status in tried)
+    assert {status == 200 for _, status in tried} == {True, False}
 
 
 def test_nobody_waits_for_another_job_to_read_a_review(client, no_later_steps, monkeypatch):

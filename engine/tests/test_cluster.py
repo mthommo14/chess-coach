@@ -73,6 +73,7 @@ def test_size_rules_and_ids():
 def test_top_features_share_and_lift():
     out, _clusters, feats, _, _ = cluster.compute(synthetic_events())
     n = out.height
+    assert feats.height
     for row in feats.iter_rows(named=True):
         members = out.filter(pl.col("cluster_id") == row["cluster_id"])
         share = members["features"].list.contains(row["feature"]).mean()

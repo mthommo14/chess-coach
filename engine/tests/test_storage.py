@@ -194,7 +194,8 @@ class TestSandbox:
 
     def test_cannot_read_own_parquet_files_directly(self, built):
         path = str(config.games_parquet()).replace("'", "''")
-        with pytest.raises(duckdb.Error):
+        assert config.games_parquet().exists()
+        with pytest.raises(duckdb.Error, match=r"(?i)permission|disabled|access"):
             db.run_readonly_query(f"SELECT * FROM read_parquet('{path}')")
 
     def test_timeout(self, built):

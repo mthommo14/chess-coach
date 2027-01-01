@@ -226,6 +226,7 @@ def test_a_wiki_page_is_read_without_its_notes_boxes_and_tables():
 
 
 def test_every_chosen_passage_names_a_source_a_title_and_a_level():
+    assert cut.chosen()
     for source, choices in cut.chosen().items():
         assert source in fetch.sources()
         titles = [c.title for c in choices]
@@ -238,6 +239,7 @@ def test_every_chosen_passage_names_a_source_a_title_and_a_level():
 
 
 def test_every_source_says_why_it_is_free_and_what_not_to_believe():
+    assert fetch.sources()
     for source in fetch.sources().values():
         assert source.reader in cut.READERS and source.kind in ("book", "wiki")
         assert source.free and source.beware and source.good_for and source.credit

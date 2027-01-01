@@ -84,7 +84,8 @@ def test_what_is_put_in_by_hand_is_the_answer_first_and_only_for_the_last_questi
 
 
 def test_every_question_with_a_note_names_passages_that_exist():
-    assert all(ladder.wanted(question) for question in ladder._right())
+    questions = ladder._right()
+    assert questions and all(ladder.wanted(question) for question in questions)
 
 
 def test_the_answers_written_for_a_question_can_be_hidden_from_everything_that_looks():
