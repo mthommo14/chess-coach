@@ -56,6 +56,9 @@ const atEnd = (board: Board) => board.line.cursor === board.line.moves.length;
 
 type PlayEnding = Ending | 'resigned' | 'time' | 'queen';
 
+/** Whether the pawn that ended the game became a queen. Somebody who is new may take another piece, and was first all the same. */
+export const madeQueen = ({ line }: Board): boolean => line.moves.at(-1)?.uci[4] === 'q';
+
 /** Whether a side has more than its king, so that it can still win when the other's time is up. */
 const canWin = (fen: string, side: Color): boolean => (side === 'white' ? /[QRBNP]/ : /[qrbnp]/).test(fen.split(' ')[0]!);
 

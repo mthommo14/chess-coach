@@ -151,6 +151,7 @@ describe('the first queen', () => {
     const theirs = playMove(game('queen'), 'a1b1', 0);
     const lost = engineMove(theirs, playFen(theirs), 'h2h1q', 1);
     expect([playEnding(lost), resultOf(lost), howItEnded(lost)]).toEqual(['queen', 'lost', 'The first queen. Stockfish won']);
+    expect(howItEnded(playMove(game('queen'), 'a7a8n', 0))).toBe('The first pawn on the last row. You won');
   });
 
   test('is a move like any other in every other game', () => {
