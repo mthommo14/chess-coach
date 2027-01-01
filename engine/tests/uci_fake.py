@@ -30,7 +30,7 @@ for line in sys.stdin:
         sys.exit(1)
     elif word == "go" and way == "slow":
         for depth in range(1, 9):
-            time.sleep(0.5)
+            time.sleep(0.75)
             print(f"info depth {depth} score cp 31 pv e2e4", flush=True)
         print("bestmove e2e4", flush=True)
     elif word == "go":
