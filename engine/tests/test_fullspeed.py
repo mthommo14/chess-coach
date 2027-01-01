@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+import time
 
 import chess
 import pytest
@@ -26,6 +27,7 @@ def asked(pid: int) -> bool:
 @pytest.mark.skipif(sys.platform != "win32", reason="only Windows does this")
 def test_stockfish_and_the_command_line_are_asked_for(monkeypatch):
     """Stockfish before its first word: on the slow cores the start alone can take longer than anybody waits for it."""
+    monkeypatch.setattr(fullspeed, "family", lambda root: {root})  # or the tests themselves would ask for them
     greet, before = chess.engine.UciProtocol.initialize, []
 
     async def initialize(process):
@@ -44,6 +46,21 @@ def test_stockfish_and_the_command_line_are_asked_for(monkeypatch):
     done, pid = child.stdout.readline().split()
     assert done == "True" and asked(int(pid))
     child.communicate("\n")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows does this")
+def test_everything_that_a_process_starts_is_asked_for_until_it_ends(monkeypatch):
+    monkeypatch.setattr(fullspeed, "family", lambda root: {root})
+    starts = "import subprocess, sys; subprocess.run([sys.executable, '-c', 'import os; print(os.getpid()); input()'])"
+    parent = subprocess.Popen([sys.executable, "-c", starts], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    grandchild = int(parent.stdout.readline())
+    helper = subprocess.Popen([sys.executable, "-m", "chess_coach.fullspeed", str(parent.pid)])
+    until = time.monotonic() + 60
+    while not asked(grandchild):
+        assert time.monotonic() < until
+        time.sleep(0.05)
+    parent.communicate("\n")
+    assert helper.wait(60) == 0
 
 
 def test_a_process_that_is_gone_or_another_system_is_left_alone(monkeypatch):
