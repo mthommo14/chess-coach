@@ -106,3 +106,11 @@ def test_a_pawn_that_becomes_a_knight_attacks_as_a_knight():
 def test_a_pawn_that_becomes_a_queen_with_check_says_so():
     assert says("7k/P7/8/8/8/8/8/K7 w - - 0 1", chess.WHITE, "a8=Q+") == ["Your pawn becomes a queen, with check."]
 
+
+
+def test_a_new_queen_that_is_taken_was_a_pawn():
+    fen = "4r1k1/5ppp/2rPN3/8/5q2/Q7/PP3PPP/4R1K1 w - - 0 1"
+    sans = ("d7", "Rcxe6", "dxe8=Q+", "Rxe8")
+    assert says(fen, chess.WHITE, *sans)[-1] == "The rook takes your new queen on e8."
+    assert says(fen, chess.BLACK, *sans)[-1] == "Your rook takes their new queen on e8."
+

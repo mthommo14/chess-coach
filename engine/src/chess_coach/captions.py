@@ -12,10 +12,13 @@ WORTH_COUNTING = 2  # a line that ends this many pawns apart is summed up on its
 
 
 class _Step:
-    """A move, the position it is played in, and the words for both sides. Without a `you` they are White and Black."""
+    """A move, the position it is played in, and the words for both sides. Without a `you` they are White and Black.
 
-    def __init__(self, board: chess.Board, move: chess.Move, you: chess.Color | None):
+    `made` are the squares of the pieces that a pawn has become earlier in the line."""
+
+    def __init__(self, board: chess.Board, move: chess.Move, you: chess.Color | None, made: set[chess.Square]):
         self.board, self.move = board, move
+        self.new = move.to_square in made  # what it takes was a pawn a few moves ago
         self.after = board.copy(stack=False)
         self.after.push(move)
         self.mine = board.turn == you
@@ -31,6 +34,11 @@ class _Step:
         if board.is_capture(move):
             kind = chess.PAWN if board.is_en_passant(move) else board.piece_type_at(move.to_square)
             self.taken = kind or chess.PAWN
+
+    @property
+    def prey(self) -> str:
+        """What it takes, and that this is not a piece of the board as it was when a pawn has become it."""
+        return f"{'new ' if self.new else ''}{commentary.PIECES[self.taken or chess.PAWN]}"
 
     @property
     def mover(self) -> str:
@@ -51,7 +59,7 @@ def _fork(s: _Step) -> tuple[str, list[str]] | None:
     squares = [first, next(q for q in aimed if q != first and s.after.piece_type_at(q) == kinds[1])]
     one, two = (commentary.PIECES[k] for k in kinds)
     both = f"{one} and {two}" if one != two else f"two {one}s"
-    takes = f"takes {s.their} {commentary.PIECES[s.taken]}" if s.taken else ""
+    takes = f"takes {s.their} {s.prey}" if s.taken else ""
     if s.move.promotion:  # it is the new piece that attacks: a pawn on the last rank is none
         becomes = f"becomes a {commentary.PIECES[s.move.promotion]}"
         said = f"{s.mover} {f'{takes}, ' if takes else ''}{becomes} and attacks {s.their} {both}."
@@ -65,13 +73,15 @@ def _fork(s: _Step) -> tuple[str, list[str]] | None:
 def _takes(s: _Step, before: _Step | None) -> str:
     taken = commentary.PIECES[s.taken or chess.PAWN]
     check = ", with check" if s.after.is_check() else ""
+    if s.move.promotion:
+        return f"{s.mover} takes {s.their} {s.prey} and becomes a {commentary.PIECES[s.move.promotion]}{check}."
+    if s.new:  # a pawn is all that it has cost, so this is no trade of a rook for a queen
+        return f"{s.mover} takes {s.their} {s.prey} on {s.to}{check}."
     if before and before.taken and before.move.to_square == s.move.to_square:
         lost = commentary.PIECES[before.taken]
         if events.EXCHANGE_VALUES[before.taken] == events.EXCHANGE_VALUES[s.taken or chess.PAWN]:
             return f"{s.do('take')} back on {s.to}{check}."
         return f"{s.do('get')} a {taken} for {'your' if s.mine else 'their'} {lost}{check}."
-    if s.move.promotion:
-        return f"{s.mover} takes {s.their} {taken} and becomes a {commentary.PIECES[s.move.promotion]}{check}."
     return f"{s.mover} takes {s.their} {taken} on {s.to}{check}."
 
 
@@ -165,10 +175,15 @@ def captions(fen: str, ucis: list[str], you: chess.Color | None, start: str | No
     `start` is where the line is counted from, when it is not `fen`: a mistake's line begins before the mistake."""
     board, out, before = chess.Board(fen), [], None
     counted = chess.Board(start or fen)
+    made: set[chess.Square] = set()
     for i, uci in enumerate(ucis):
-        step = _Step(board.copy(stack=False), chess.Move.from_uci(uci), you)
+        step = _Step(board.copy(stack=False), chess.Move.from_uci(uci), you, made)
         says, attacks = _caption(counted, step, before, i == len(ucis) - 1)
         out.append({"says": says, "attacks": attacks})
         board.push(step.move)
         before = step
+        becomes = step.move.promotion or step.move.from_square in made
+        made -= {step.move.from_square, step.move.to_square}
+        if becomes:
+            made.add(step.move.to_square)
     return out
