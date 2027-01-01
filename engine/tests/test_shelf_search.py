@@ -77,7 +77,9 @@ def test_the_words_of_a_question_find_the_note_and_its_answers():
 
 
 def test_an_answer_is_found_by_its_own_question_wherever_in_the_note_it_stands():
-    for i, (question, _) in enumerate(knowledge.notes()["rules/castling"].asked):
+    asked = knowledge.notes()["rules/castling"].asked
+    assert asked
+    for i, (question, _) in enumerate(asked):
         assert f"answer:rules/castling#{i}" in {f.passage.id for f in shelf.find(question, limit=5)}, question
 
 

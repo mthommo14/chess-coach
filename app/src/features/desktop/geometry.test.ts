@@ -528,8 +528,10 @@ describe('a phone with a notch and a bar at its foot', () => {
 
   test('what is put away is off the glass, and not only off its free part', () => {
     for (const [frame, lying] of [[upright, { names: true }], [upright, { page: 'none' }], [onSide, {}], [onSide, { typing: 200 }], [upright, { typing: 500 }]] as const) {
-      for (const [name, at] of Object.entries(planOf(frame, lying).things)) {
-        if (at?.away) expect([name, at.x + at.w <= 0 || at.x >= frame.width || at.y >= frame.height]).toEqual([name, true]);
+      const away = Object.entries(planOf(frame, lying).things).flatMap(([name, at]) => (at?.away ? [{ name, at }] : []));
+      expect(away).not.toHaveLength(0);
+      for (const { name, at } of away) {
+        expect([name, at.x + at.w <= 0 || at.x >= frame.width || at.y >= frame.height]).toEqual([name, true]);
       }
     }
   });

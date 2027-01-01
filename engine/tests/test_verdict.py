@@ -112,7 +112,7 @@ def test_only_the_worst_suspects_are_searched_in_full(monkeypatch):
         for san in ("Nf3", "Nf6", "Ng1", "Ng8"):
             b.push_san(san)
     verdict.costliest(b, "white")
-    assert searched.count(verdict.DEPTH) <= 2 * verdict.SUSPECTS + 2
+    assert 0 < searched.count(verdict.DEPTH) <= 2 * verdict.SUSPECTS + 2
 
 
 def test_a_mistake_the_scan_misses_is_still_found(monkeypatch):

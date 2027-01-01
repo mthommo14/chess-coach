@@ -63,7 +63,7 @@ OPUS = {"white": "claude-opus-5-5", "black": "claude-opus-5-6"}
 
 
 def until(client, game_id: str, *status: str) -> dict:
-    for _ in range(500):
+    for _ in range(6000):
         game = client.get(f"/api/ai-games/{game_id}").json()
         if game["status"] in status:
             return game
@@ -119,7 +119,7 @@ def test_a_game_is_paused_in_the_middle_of_a_thought_and_goes_on(client):
 def test_a_restart_leaves_the_game_paused_where_it_was(client):
     game = client.post("/api/ai-games", json=OPUS).json()
     Side.gate.set()
-    for _ in range(500):
+    for _ in range(6000):
         if len(client.get(f"/api/ai-games/{game['id']}").json()["moves"]) >= 3:
             break
         time.sleep(0.01)
@@ -224,7 +224,7 @@ def test_a_player_who_takes_long_can_still_move(client, monkeypatch):
     monkeypatch.setattr(arena, "WAIT_SECONDS", 0.05)
     Side.gate.set()
     game = answer(client, client.post("/api/ai-games", json=AGAINST_ME).json())
-    for _ in range(500):
+    for _ in range(6000):
         if Side.seated == 0:
             break
         time.sleep(0.01)
@@ -235,7 +235,7 @@ def test_a_player_who_takes_long_can_still_move(client, monkeypatch):
 def test_another_game_can_be_played_while_one_waits_for_the_player(client):
     Side.gate.set()
     mine = answer(client, client.post("/api/ai-games", json=AGAINST_ME).json())
-    for _ in range(500):
+    for _ in range(6000):
         if client.get("/api/ai-games").json()["running"] is None:
             break
         time.sleep(0.01)

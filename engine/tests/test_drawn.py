@@ -115,7 +115,8 @@ def test_a_plan_has_the_same_labels_on_the_board_as_in_words(built):
     board.seat(at, "s1")
     [call] = first.calls("What do you think of this plan?", at)
     labels = [one["label"] for one in board.show_line(call.args, "s1")["moves"]]
-    assert [step.label for step in steps if step.label] == [labels[i] for i, step in enumerate(steps) if step.label]
+    said = {i: step.label for i, step in enumerate(steps) if step.label}
+    assert said and said == {i: labels[i] for i in said}
 
 
 def test_a_plan_ends_where_it_goes_wrong(built):

@@ -386,15 +386,12 @@ def test_refine_safe_drops_a_puzzle_whose_played_move_was_fine_at_depth_18():
 
 
 def test_refine_tactic_records_the_line_after_the_solution():
-    deep = {"d6c6": 0}
-
     class Engine:
         def analyse(self, board, limit, multipv=1, root_moves=None):
             assert limit.depth == puzzles.REFINE_DEPTH
             return {"score": chess.engine.PovScore(chess.engine.Cp(-580), board.turn),
                     "pv": [chess.Move.from_uci(u) for u in ("d6c6", "d5e7", "g8h7", "e7c6")]}  # fmt: skip
 
-    assert deep
     res = puzzles.refine_tactic(Engine(), QXC6_FEN, {"line": ["b7c6"]})
     assert res == {"ok": True, "reason": "", "continuation": ["d6c6", "d5e7", "g8h7", "e7c6"]}
     assert puzzles.refine_tactic(Engine(), FEN, {"line": ["h5f7"]})["continuation"] == []  # mate: nothing follows

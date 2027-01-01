@@ -6,13 +6,15 @@ The player's own app is on port 8000 over engine/data. This never touches either
 copy in .scratch_verify/data, made again at each start. A player of .local/players.json whose data has a folder of its
 own is copied there too. --empty starts with no data and nobody set up, as a new player's first visit, whoever this
 computer's settings name.
-The web app is built when its source is newer than the last build. --web serves a build you have instead.
+The web app is built when its source is newer than the last build, and not for a change of its tests.
+--web serves a build you have instead.
 --no-sync leaves the packages alone, which another agent may be using. It serves until it is stopped.
 """
 
 import argparse
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -21,8 +23,11 @@ from pathlib import Path
 
 import uvicorn
 
+from chess_coach import fullspeed
+
 ROOT = Path(__file__).resolve().parents[3]
 ENGINE, APP, OWN = ROOT / "engine", ROOT / "app", ROOT / ".scratch_verify"
+TEST = re.compile(r"\.test\.tsx?$").search
 # Not needed to look at the app: what fetching and analysing games leaves behind.
 LEFT_OUT = shutil.ignore_patterns("coach_workdir", "job_logs", "raw", "*.lock", "lichess")
 
@@ -90,10 +95,8 @@ def build() -> Path:
     """The web app built from this checkout's source, kept until the source changes."""
     built = OWN / "dist"
     page = built / "index.html"
-    sources = [
-        APP / "package.json",
-        *(f for d in ("src", "public", "assets", "dev") for f in (APP / d).rglob("*") if f.is_file()),
-    ]
+    files = [APP / "package.json", *(f for d in ("src", "public", "assets", "dev") for f in (APP / d).rglob("*"))]
+    sources = [f for f in files if f.is_file() and not TEST(f.name)]
     if not page.exists() or max(f.stat().st_mtime for f in sources) > page.stat().st_mtime:
         print("Building the web app. This takes a few minutes.", flush=True)
         npm = shutil.which("npm") or sys.exit("Node.js was not found.")
@@ -104,6 +107,7 @@ def build() -> Path:
 
 
 def main() -> None:
+    fullspeed.ask()  # before the packages load
     parser = argparse.ArgumentParser(description="Serve this checkout over a copy of the data.")
     parser.add_argument("--port", type=int, default=8031)
     parser.add_argument("--empty", action="store_true", help="no data and nobody set up: a new player's first visit")

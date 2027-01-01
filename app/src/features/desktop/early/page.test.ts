@@ -280,7 +280,10 @@ test('what is about something else than the app will show leaves the bare table'
 });
 
 describe('the page as it was seen last', () => {
-  const day = new Date().toDateString();
+  let day: string;
+  beforeEach(() => {
+    day = new Date().toDateString(); // for each test, because the page looks at the clock when it is opened
+  });
   const drawn = JSON.stringify([['/pieces/celtic/wK.svg'], ['div', { class: 'app' }, ['div', { class: 'rail' }, 'Sicilian'], ['section', { class: 'sheet talk' }, 'You played well.'], ['img', { src: 0 }]]]);
   /** What the app writes down when it is seen in such a window, with this kept in the browser. */
   const seen = (kept: Record<string, string>, [width, height]: readonly [number, number] = [1440, 900]) => {
@@ -442,7 +445,9 @@ describe('when the app stands', () => {
     page.document.getElementById('root')!.append(page.document.createElement('main'));
     await Promise.resolve();
     expect(page.document.getElementById('first-screen')).toBeNull();
-    page.window.dispatchEvent(new page.window.Event('resize'));
+    const last = page.screen!.outerHTML;
+    page.resize([390, 844]);
+    expect(page.screen!.outerHTML).toBe(last);
   });
 
   test('what was pressed before is pressed in the app, when that has the same thing there', async () => {

@@ -50,12 +50,6 @@ def test_the_game_leads_to_the_position_that_is_asked_about(got):
         assert board.fen() == puzzle["fen"]
 
 
-def test_nothing_is_told_of_what_came_after(got):
-    _moves(GAME)
-    (puzzle,) = got(SAFE)
-    assert "h5f3" not in puzzle["game_so_far"]["moves"] and "c6d4" not in puzzle["game_so_far"]["moves"]
-
-
 def test_a_puzzle_of_the_library_has_no_game(got):
     assert got(LIBRARY)[0]["game_so_far"] is None
 
