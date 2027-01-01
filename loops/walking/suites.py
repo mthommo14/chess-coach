@@ -17,7 +17,7 @@ from loops import places
 from loops.book import fits
 
 TESTS = ("engine/tests/**/test_*.py", "app/**/*.test.ts", "app/**/*.test.tsx")
-HELPERS = ("engine/tests/**", "app/dev/fake-*.ts", "app/dev/fixtures/**", "app/jest.setup.js")
+HELPERS = ("engine/tests/**", "app/dev/fake-*.ts", "app/dev/fixtures/**", "app/jest.setup.js", "app/jest.web.js")
 TIMES = 3
 # The words of an error that says the old code has not got something yet. No player has ever met one of them this way.
 NOT_THERE = re.compile(
