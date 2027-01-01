@@ -171,6 +171,31 @@ def test_who_is_better_and_by_how_much_has_to_be_what_a_tool_said(said, wrong):
     assert [words for words, _ in proof.wrong(said, seen)] == wrong
 
 
+@pytest.mark.parametrize(
+    "said, wrong",
+    [
+        ("You are winning.", []),
+        ("They are winning.", ["They are winning"]),
+        ("Black is winning.", ["Black is winning"]),
+        ("You are clearly better.", ["You are clearly better"]),
+    ],
+)
+def test_who_has_white_may_be_told_that_they_are_winning_when_a_tool_said_it_of_white(said, wrong):
+    seen = proof.Seen(side=chess.WHITE)
+    seen.add("88% for White: White is winning.")
+    assert [words for words, _ in proof.wrong(said, seen)] == wrong
+
+
+@pytest.mark.parametrize(
+    "said", ["you are winning a pawn", "you're winning the knight", "you are winning back 3 pawns"]
+)
+def test_what_is_won_says_nothing_of_who_is_better(said):
+    seen = proof.Seen(side=chess.WHITE)
+    seen.add("You are a little better, and it wins 3 pawns.")
+    assert proof.wrong(f"After that {said}.", seen) == []
+    assert proof.wrong("After that you are winning the game.", seen) != []
+
+
 def test_who_is_better_is_not_checked_when_no_tool_said_it():
     seen = proof.Seen()
     seen.add("Your next lesson is the Alien Gambit.")
@@ -224,6 +249,22 @@ def test_a_line_on_the_board_may_be_told_like_any_other():
     assert proof.wrong("Then their knight on e5 looks at your pawn on d4.", seen) == []
     assert [words for words, _ in proof.wrong("Your bishop on g5 is attacked.", seen)] == ["Your bishop on g5"]
     assert [words for words, _ in proof.wrong("You are a rook down.", seen)] == ["a rook down"]
+
+
+def test_the_end_of_a_line_of_stockfish_may_be_told():
+    seen = proof.Seen(side=chess.WHITE)
+    told = {
+        "fen": chess.STARTING_FEN,
+        "lines": [
+            {"line": "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6", "eval": "54%"},
+            {"line": "1. e4 d5 2. exd5", "eval": "54%"},
+        ],
+    }
+    seen.add(json.dumps(told))
+    assert proof.wrong("Then your bishop on b5 attacks their knight on c6.", seen) == []
+    assert proof.wrong("After 2.exd5 you are a pawn up.", seen) == []
+    assert [words for words, _ in proof.wrong("Your bishop on c4 looks at f7.", seen)] == ["Your bishop on c4"]
+    assert [words for words, _ in proof.wrong("You are a rook up.", seen)] == ["a rook up"]
 
 
 def test_a_piece_may_be_told_where_a_move_that_was_told_brings_it():

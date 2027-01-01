@@ -166,8 +166,8 @@ def _lines(told: dict) -> list[tuple[chess.Board, list[str]]]:
         if isinstance(better := told.get("better"), dict):
             lines.append(better["what_follows"])
         out += [(chess.Board(fen), [_san(step.partition(":")[0]) for step in line]) for line in lines]
-    elif (fen := told.get("fen")) and isinstance(told.get("lines"), list):
-        out += [(chess.Board(fen), re.sub(r"\d+\.+\s?", "", line["line"]).split()) for line in told["lines"][:3]]
+    else:
+        out += [(chess.Board(fen), moves) for fen, moves in proof.analysed(told)[:3]]
     return out
 
 
