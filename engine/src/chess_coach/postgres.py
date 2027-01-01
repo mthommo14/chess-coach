@@ -37,7 +37,6 @@ MAKING = 2  # of them at most make tables for new players, so that whoever is he
 ROW_BYTES = 200  # what a row takes besides its values: its header and its entries in the indexes, near enough
 WAIT_SECONDS = 15  # for a free connection
 UnavailableError = psycopg.OperationalError  # the database could not be reached, or no connection came free
-NO_TABLE = (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn)  # or one that has not had a step yet
 
 
 def from_sqlite(schema: str) -> str:
@@ -152,6 +151,10 @@ _makers = threading.BoundedSemaphore(MAKING)
 def schema() -> str:
     chosen = player()
     return f"{SCHEMA_NAME}_{chosen.id}" if chosen else SCHEMA_NAME
+
+
+# A schema that is going just now, or has not had a step yet.
+NO_TABLE = (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn)
 
 
 def schemas() -> list[str]:

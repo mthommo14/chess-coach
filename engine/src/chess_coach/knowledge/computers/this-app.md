@@ -39,7 +39,7 @@ On your own computer, players are added and removed on your own page: it says wh
   Your conversations, goals, notes and puzzle results are kept, and I can look them up.
   You can ask me to forget something as well.
 - How do I delete my data?
-  Delete a conversation from its menu: it can be brought back for ten minutes, and its words are erased soon after, mostly within an hour.
+  Delete a conversation from its menu: its words are erased soon after, mostly within an hour.
   Claude Code on your own computer keeps a copy for about a month.
   On a copy on the internet, "Delete my account" on your own page erases everything.
   On your own computer, removing a player only puts their things away.
