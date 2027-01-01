@@ -333,9 +333,31 @@ def test_safe_move_explanation_by_how_the_game_stood():
            "best_line": ["d2d3", "f6g4", "h5g4"], "played_cp": 210}  # fmt: skip
     text = puzzles.explain("safe_move", fen=c.fen, lead_fen=BEFORE, lead_uci="g8f6", event=c.event, res=two, themes=[])
     assert text == (
-        "After 3...Nf6, 2 moves keep your advantage, and 4.Qxf7# is the best. The engine goes on 4...Ng4 "
+        "After 3...Nf6, 2 moves stand out, and 4.Qxf7# is the best. The engine goes on 4...Ng4 "
         "5.Qxg4. You played 4.Qf3, still winning, but well short of 4.Qxf7#."
     )
+
+
+@pytest.mark.parametrize(
+    ("best_win", "played_cp", "said"),
+    [
+        # They were better after their own move, so the best one is not the only one to keep an advantage.
+        (79.0, 140, "4.Qxf7# is clearly the best move. You played 4.Qf3, still better, but well short of 4.Qxf7#."),
+        (
+            58.0,
+            -20,
+            "4.Qxf7# is clearly the best move. You played 4.Qf3, still about level, but well short of 4.Qxf7#.",
+        ),
+        # Here their move did give it away.
+        (79.0, 20, "Only 4.Qxf7# keeps your advantage. You played 4.Qf3, and the game was about level."),
+        (55.0, -150, "Only 4.Qxf7# keeps the balance. You played 4.Qf3, and you were worse."),
+    ],
+)
+def test_a_move_is_not_the_only_one_to_keep_what_the_players_move_kept(best_win, played_cp, said):
+    c = puzzles.candidates(__import__("polars").DataFrame([_event()]))[2]
+    res = {"acceptable": [["h5f7", best_win]], "legal": 40, "played_cp": played_cp}
+    assert puzzles.explain("safe_move", fen=c.fen, lead_fen=None, lead_uci=None, event=c.event, res=res,
+                           themes=[]).replace(" It takes the pawn on f7.", "") == said  # fmt: skip
 
 
 class FakeEngine:
@@ -490,7 +512,8 @@ def test_what_was_gone_before_the_move_is_not_what_it_let_them_win():
     res = {"acceptable": [["e5c3", 70.3], ["f7e6", 70.22]], "best_cp": 234, "best_line": ["e5c3", "b2c3", "f7e6"],
            "played_cp": 70, "played_pv": ["e6f7", "e8f7", "d1f3", "e5c3", "b2c3", "h8d8", "e1e2", "d8d3"]}  # fmt: skip
     text = puzzles.explain("safe_move", fen=fen, lead_fen=before, lead_uci="e2d1", event=event, res=res, themes=[])
-    assert text.endswith("It takes the knight on c3. You played 18...Rb8, and you were better.")
+    assert text.endswith("It takes the knight on c3. You played 18...Rb8, still better, but well short of 18...Bxc3+.")
+    assert "let them win" not in text
 
     def lost(before: str, lead: str, *line: str) -> str | None:
         board = chess.Board(before)

@@ -416,12 +416,24 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
     best_uci = acceptable[0][0]
     best = numbered(fen, [best_uci])
     best_win = acceptable[0][1]
-    keeps = "your advantage" if best_win >= 60 else "the balance" if best_win >= 40 else "you in the game"
+    # What only the best moves keep, and how one stands who has kept it all the same.
+    keeps, still = (
+        ("your advantage", ("better", "winning")) if best_win >= 60
+        else ("the balance", ("about level", "better", "winning")) if best_win >= 40
+        else ("you in the game", ())
+    )  # fmt: skip
+    played_cp = res.get("played_cp")
+    kept = played_cp is not None and standing(played_cp) in still  # the player's own move did
     best_cp = res.get("best_cp")
     mate = best_cp is not None and best_cp >= MATE_CP - 1000
     score = f" (mate in {MATE_CP - best_cp})" if mate else ""
     if len(acceptable) == 1:
-        out = [f"{after}only {best} keeps {keeps}{score}." if after else f"Only {best} keeps {keeps}{score}."]
+        if kept:
+            out = [f"{after}{best} is clearly the best move{score}."]
+        else:
+            out = [f"{after}only {best} keeps {keeps}{score}." if after else f"Only {best} keeps {keeps}{score}."]
+    elif kept:
+        out = [f"{after}{len(acceptable)} moves stand out, and {best} is the best{score}."]
     else:
         out = [f"{after}{len(acceptable)} moves keep {keeps}, and {best} is the best{score}."]
     line = res.get("best_line") or [best_uci]
@@ -432,7 +444,6 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
         board.push_uci(line[0])
         out.append(f"The engine goes on {numbered(board.fen(), line[1:])}.")
     played = numbered(fen, [event["uci"]])
-    played_cp = res.get("played_cp")
     reply = res.get("played_pv") or []
     theirs = None if played_cp is None else -played_cp
     lost = _gain(fen, [event["uci"], *reply], not solver, lead, theirs) if reply else None
@@ -442,8 +453,8 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
         out.append(f"You played {played}, which let them win {lost}.")
     elif played_cp is None:
         out.append(f"You played {played} instead.")
-    elif best_cp is not None and standing(played_cp) == standing(best_cp) == "winning":
-        out.append(f"You played {played}, still winning, but well short of {best}.")
+    elif kept:
+        out.append(f"You played {played}, still {standing(played_cp)}, but well short of {best}.")
     else:
         out.append(_went(played, played_cp))
     return " ".join(out)
