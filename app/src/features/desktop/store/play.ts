@@ -40,11 +40,7 @@ export const gameId = (board: Board): string => playOf(board)?.game ?? board.id;
  * How many moves the game began with: the good move that ended the puzzle it goes on from. It can be looked back at like
  * any other, and what is counted, said or taken back in the game comes after it.
  */
-export function leadOf(board: Board): number {
-  const after = playOf(board)?.after;
-  const puzzle = (after?.session ?? after?.resume)?.puzzle;
-  return puzzle?.phase === 'good' && puzzle.other?.fen === board.line.start ? 1 : 0;
-}
+export const leadOf = ({ subject }: Pick<Board, 'subject'>): number => (subject.kind === 'play' ? subject.lead : 0);
 
 /** What was played since. */
 const ownMoves = (board: Board): readonly PlayedMove[] => board.line.moves.slice(leadOf(board));

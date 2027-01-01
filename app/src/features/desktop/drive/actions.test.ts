@@ -10,6 +10,8 @@ import fixtures from '../../../../dev/fixtures/puzzles.json';
 
 import type * as ToastModule from '../toast';
 import type * as TurnsModule from '../coach/turns';
+import { courseOfPlay } from '../board/slots';
+import { scoreFor } from '../format';
 import { gamesHere } from '../library/games/here';
 import type { Board } from '../store/model';
 import { move } from '../store/moves';
@@ -402,29 +404,67 @@ test('a question marks what is drawn as asked about, and the next drawing is not
   expect(drawn()).toBeNull();
 });
 
-test('a game that goes on from a good move in a puzzle is gone through from after that move', async () => {
+describe('a game that goes on from a good move in a puzzle', () => {
   const puzzle = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!;
   const set = { id: 's1', title: '', count: 1, attempted: 0, puzzles: [puzzle] } as unknown as PuzzleSet;
   const tried = move(actOnPuzzle(setLoaded(setBoard('p', 's1'), set, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 }), 'd5f6', 0);
   const good = actOnPuzzle(actOnPuzzle(tried, { type: 'weighed', chances: { before: 50, best: 85, after: 60 }, reply: 'g7f6', now: 1 }), { type: 'keep', now: 2 });
   const began = playOn(good, 'game1');
   const after = playFen(began);
-  mockApi.keepGame.mockResolvedValue({ id: 'k1', job: { id: 'j1', kind: 'game', game_id: 'k1', status: 'done', step: null, done: 1, total: 1, error: null, ready: 1, created_at: NOW, updated_at: NOW } });
-  const show = (board: typeof began) => page.run(({ workspace }) => workspace.change((now) => ({ ...board, id: now.id })));
+  const over = resign(move(engineMove(began, after, 'g7f6', 3), 'f3h4', 5));
+  const show = (board: Board) => page.run(({ workspace }) => workspace.change((now) => ({ ...board, id: now.id })));
+  const sent = () => (mockApi.keepGame.mock.calls[0] as [KeepGame])[0].pgn;
+  const moves = () => thread().boards.map(({ line }) => line.moves.map(({ san }) => san).join(' '));
+  /** Another game has begun on its board, and it is looked at where it hangs now. */
+  const hangs = () => {
+    show(over);
+    page.run(({ playAgain }) => playAgain());
+    expect(moves()).toEqual(['Nxf6+', 'Nxf6+ gxf6 Nh4']);
+    page.run(({ showBoard }) => showBoard(thread().boards[1]!.id));
+  };
+  beforeEach(() => {
+    mockApi.keepGame.mockResolvedValue({ id: 'k1', job: { id: 'j1', kind: 'game', game_id: 'k1', status: 'done', step: null, done: 1, total: 1, error: null, ready: 1, created_at: NOW, updated_at: NOW } });
+  });
 
-  // With nothing played since, there is nothing to look at.
-  show(resign(began));
-  await page.run(({ goThroughIt }) => goThroughIt());
-  expect(mockApi.keepGame).not.toHaveBeenCalled();
+  test('is gone through from after that move', async () => {
+    // With nothing played since, there is nothing to look at.
+    show(resign(began));
+    await page.run(({ goThroughIt }) => goThroughIt());
+    expect(mockApi.keepGame).not.toHaveBeenCalled();
 
-  show(resign(move(engineMove(began, after, 'g7f6', 3), 'f3h4', 5)));
-  await page.run(({ goThroughIt }) => goThroughIt());
-  const [{ pgn }] = mockApi.keepGame.mock.calls[0] as [KeepGame];
-  expect(pgn).toContain(`[FEN "${after}"]`);
-  expect(pgn).toMatch(/\n\d+\. \.\.\. gxf6 \d+\. Nh4 0-1$/);
-  const [game, review] = thread().boards;
-  expect(review!.line).toMatchObject({ start: after, moves: [{ san: 'gxf6' }, { san: 'Nh4' }] });
-  expect(game!.line).toMatchObject({ start: puzzle.fen, cursor: 1, moves: [{ san: 'Nxf6+' }, { san: 'gxf6' }, { san: 'Nh4' }] });
+    show(over);
+    await page.run(({ goThroughIt }) => goThroughIt());
+    expect(sent()).toContain(`[FEN "${after}"]`);
+    expect(sent()).toMatch(/\n\d+\. \.\.\. gxf6 \d+\. Nh4 0-1$/);
+    const [game, review] = thread().boards;
+    expect(review!.line).toMatchObject({ start: after, moves: [{ san: 'gxf6' }, { san: 'Nh4' }] });
+    expect(game!.line).toMatchObject({ start: puzzle.fen, cursor: 1, moves: [{ san: 'Nxf6+' }, { san: 'gxf6' }, { san: 'Nh4' }] });
+  });
+
+  test('is gone through from there also where it hangs beside the next one', async () => {
+    hangs();
+    await page.run(({ goThroughIt }) => goThroughIt());
+    expect(sent()).toContain(`[FEN "${after}"]`);
+    expect(thread().boards[1]!.line.cursor).toBe(1);
+  });
+
+  test('begins with that move again where it hangs, and it cannot be taken back there', () => {
+    hangs();
+    page.run(({ playAgain }) => playAgain());
+    expect(moves()).toEqual(['Nxf6+', 'Nxf6+ gxf6 Nh4', 'Nxf6+']);
+    page.run(({ showBoard, takeBack }) => {
+      showBoard(thread().boards[1]!.id);
+      takeBack();
+      takeBack();
+    });
+    expect(moves()).toEqual(['Nxf6+', 'Nxf6+ gxf6', 'Nxf6+']);
+  });
+
+  test('has no mark on its graph for that move, on its own board and where it hangs', () => {
+    hangs();
+    const course = (board: Board) => courseOfPlay(board, [60, 60, 60].map(scoreFor), scoreFor(85));
+    expect([over, thread().boards[1]!].map((board) => course(board).moments)).toEqual([[], []]);
+  });
 });
 
 describe('a game against Stockfish that is over', () => {
@@ -473,6 +513,36 @@ describe('a game against Stockfish that is over', () => {
     again();
     expect(boards()).toEqual(['e4 e5 Nf3', '', '']);
     expect(listed()).toEqual([3]);
+  });
+
+  test('is there however often it is played again where it hangs, with every game that was played in between', () => {
+    const first = () => page.run(({ workspace, showBoard }) => showBoard(workspace.active().boards[0]!.id));
+    const plays = (...moves: readonly string[]) => page.run(({ workspace }) => workspace.change((now) => resign(played(now, moves))));
+    put(over());
+    again();
+    first();
+    again();
+    plays('d2d4', 'd7d5');
+    first();
+    again();
+    plays('c2c4', 'c7c5');
+    first();
+    again();
+    expect(boards()).toEqual(['e4 e5 Nf3', '', 'c4 c5', 'd4 d5', '']);
+    expect(listed()).toEqual([2, 2, 3]);
+    expect(new Set(thread().boards.map(({ id }) => id)).size).toBe(5);
+    page.run((app) => app.toast())!.action!.run();
+    expect(boards()).toEqual(['e4 e5 Nf3', 'c4 c5', 'd4 d5', '']);
+  });
+
+  test('is kept once when two windows begin another one at the same time', () => {
+    put(over());
+    jest.runOnlyPendingTimers();
+    const second = browser.open(load);
+    again();
+    again(second);
+    jest.runOnlyPendingTimers();
+    for (const window of [page, second]) expect(boards(window)).toEqual(['e4 e5 Nf3', '']);
   });
 
   test('says that it goes from Games when its board is closed, and Undo brings it back there', () => {

@@ -79,5 +79,5 @@ function FoundCourse({ board, ai }: { readonly board: Board; readonly ai: AiGame
   const engine = useEngine();
   const { lines } = useAppearance();
   const found = scoresOf(board, engine, lines);
-  return <Graph course={ai ? courseOfAiGame(ai, found) : courseOfPlay(board.line, found, startScore(board, engine, lines))} orientation={board.orientation} ply={board.line.cursor} onSeek={goTo} />;
+  return <Graph course={ai ? courseOfAiGame(ai, found) : courseOfPlay(board, found, startScore(board, engine, lines))} orientation={board.orientation} ply={board.line.cursor} onSeek={goTo} />;
 }

@@ -29,16 +29,14 @@ export const canLookThrough = (board: Board): boolean => lookedThrough(board).mo
 
 /**
  * The game on a board as a board of its own, for when something else takes its place there. The server goes on knowing it by
- * the same name, and two windows that do this at once make the same board. Null when it is no game yet: one move without an
- * answer is a try.
+ * the same name. Its id says which game gave way on which board: two windows that do this at once make the same board, and no
+ * other game ever has it. Null when it is no game yet: one move without an answer is a try.
  */
 export function setApart(board: Board): Board | null {
   if (board.subject.kind !== 'play' || !(isAgainst(board) || isTwo(board)) || !(canLookThrough(board) || lookedThrough(board).moves.length > 1)) return null;
   const game = gameId(board);
   const { line } = board;
-  // A game that was set aside before can give way where it hangs now.
-  const id = board.id === `${game}-kept` ? `${board.id}-kept` : `${game}-kept`;
-  return { ...board, id, subject: { ...board.subject, game, after: null, warning: null }, line: { ...line, cursor: line.moves.length }, trial: null, show: null, clue: null, drawn: null };
+  return { ...board, id: `${board.id}-${game}-kept`, subject: { ...board.subject, game, after: null, warning: null }, line: { ...line, cursor: line.moves.length }, trial: null, show: null, clue: null, drawn: null };
 }
 
 const RESULTS = { white: '1-0', black: '0-1', nobody: '1/2-1/2' } as const;

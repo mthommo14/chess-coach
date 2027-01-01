@@ -1,6 +1,7 @@
+import { setApart } from '../board/play/kept';
 import { scoreFor } from '../format';
 import { lineFrom } from '../store/line';
-import { START_FEN, type Board } from '../store/model';
+import { START_FEN, type Board, type PlaySubject } from '../store/model';
 import { gameFrom, resign } from '../store/play';
 import { costsOf, costWords } from './cost';
 
@@ -33,6 +34,18 @@ describe('the moves that cost the most', () => {
     // Until that position was looked at nobody knows what the first move did.
     expect(costsOf(game, went, null)).toBeNull();
     expect(costsOf(game, went, scoreFor(55))).toEqual([{ move: '2.Qh5', before: 55, after: 40 }]);
+  });
+
+  test('are never the good move of a puzzle that led to the game, also where the game hangs beside the next one', () => {
+    const from = (moves: typeof MOVES): readonly Board[] => {
+      const game = resign(play('white', moves));
+      const led: Board = { ...game, subject: { ...(game.subject as PlaySubject), lead: 1 } };
+      return [led, setApart(led)!];
+    };
+    const level = (moves: number) => scores(...Array<number>(moves).fill(20));
+    for (const game of from([...MOVES, { uci: 'c3d4' }])) expect(costsOf(game, level(11), null)).toEqual([]);
+    // It does not count towards a game that is long enough either.
+    for (const game of from(MOVES)) expect(costsOf(game, level(10), null)).toBeNull();
   });
 });
 

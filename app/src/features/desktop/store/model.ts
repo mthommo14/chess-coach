@@ -73,6 +73,8 @@ export interface PlaySubject {
   readonly pasted: string | null;
   /** The set with the puzzle that this game goes on from. It waits under the game for its next puzzle. */
   readonly after: PuzzlesSubject | null;
+  /** How many moves led to the game: the good move that ended the puzzle it goes on from, or none. Ask `leadOf` in play.ts. */
+  readonly lead: number;
   /** The review that was made of this game, by its id. Null until somebody has gone through it. */
   readonly looked: string | null;
 }
@@ -468,7 +470,7 @@ export function newBoard(id: string, subject: Subject, set: Partial<Board> = {})
   };
 }
 
-export const PLAY: PlaySubject = { kind: 'play', label: null, goal: null, resigned: false, game: null, people: null, clock: null, warning: null, warned: null, takenTo: null, pasted: null, after: null, looked: null };
+export const PLAY: PlaySubject = { kind: 'play', label: null, goal: null, resigned: false, game: null, people: null, clock: null, warning: null, warned: null, takenTo: null, pasted: null, after: null, lead: 0, looked: null };
 
 /** A board with every piece at home, for whatever the player does with it. */
 export const freeBoard = (id: string, set: Partial<Board> = {}): Board => newBoard(id, PLAY, set);

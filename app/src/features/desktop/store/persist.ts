@@ -9,7 +9,7 @@ import { count, fields, flag, known, list, oneOf, text } from '@/lib/check';
 
 import { isThreadColor, nextColor } from '../threads';
 import { hold } from './line';
-import { newBoard, PLAY, type Acted, type Board, type Carried, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Parts, type PuzzlesSubject, type Subject, type Thread, type Waiting, type Watch, type Workspace } from './model';
+import { newBoard, PLAY, type Acted, type Board, type Carried, type Choice, type Choices, type Clock, type LibraryView, type Line, type Opponent, type Parts, type PuzzlesSubject, type Subject, type Thread, type Waiting, type Watch, type Workspace } from './model';
 import { isLeft, joined, partsOf, whoseOf, type Thing } from './parts';
 import { ownLine } from './soFar';
 import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readMarks, readMoves, readResume, readShow, readTrial } from './stored';
@@ -166,12 +166,20 @@ function readOpponent(value: unknown): Opponent | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= LEVELS ? value : 'near';
 }
 
+/** How many moves led to a game. Where that was not written down it follows from the puzzle that the game goes on from. */
+function readLead(value: unknown, after: PuzzlesSubject | null, { start, moves }: Line): number {
+  const puzzle = after?.resume?.puzzle;
+  const lead = puzzle?.phase === 'good' && puzzle.other?.fen === start ? 1 : 0;
+  return Math.max(0, Math.min(moves.length, count(value, lead)));
+}
+
 function readBoard(value: unknown): Board | null {
   const stored = fields(value);
   const id = text(stored.id);
-  const subject = readSubject(stored.subject);
-  const line = subject && readMoves(stored.line, subject);
-  if (!id || !subject || !line) return null;
+  const about = readSubject(stored.subject);
+  const line = about && readMoves(stored.line, about);
+  if (!id || !about || !line) return null;
+  const subject = about.kind === 'play' ? { ...about, lead: readLead(fields(stored.subject).lead, about.after, line) } : about;
   const side = oneOf(stored.side, COLORS, 'white');
   // A move that was being looked at is asked for again.
   return untried(
