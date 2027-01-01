@@ -8,13 +8,17 @@ import { Composer } from './Composer';
 
 let page: Drawn;
 beforeEach(() => {
+  jest.useFakeTimers();
   HTMLElement.prototype.hidePopover ??= () => undefined;
   Object.assign(window, { visualViewport: null });
   // Nobody answers.
   globalThis.fetch = () => new Promise(() => undefined);
   doing(() => workspace.change(() => positionBoard('p', START_FEN)));
 });
-afterEach(() => page.end());
+afterEach(() => {
+  page.end();
+  jest.useRealTimers();
+});
 
 const open = () => (page = draw(<Composer talk phone={false} />));
 const box = () => page.box.querySelector('textarea')!;
