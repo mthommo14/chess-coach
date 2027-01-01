@@ -181,6 +181,7 @@ def _fits(p: dict, wish: Wish) -> bool:
         and (not wish.brilliant or (bool(p["brilliant"]) and wish.brilliant in ("any", p["brilliant"]["kind"])))
         and (not wish.themes or (_has(p, wish.themes) and not _asks_the_opposite(p, wish)))
         and (not wish.pattern or any(theme in p["themes"] for theme in PATTERNS[wish.pattern][2]))
+        and not _loud(p, wish)
         and (not wish.opening or queries._norm(wish.opening) in queries._norm(p["opening"] or ""))
     )
 
@@ -197,6 +198,13 @@ def _situation(theme: str) -> bool:
     return theme in SITUATIONS or theme.endswith("Endgame")
 
 
+def _loud(p: dict, wish: Wish) -> bool:
+    """A set called "Better quiet moves" has no place for a position that a capture or a check solves. The kind of
+    mistake is told by what the player did, and says nothing about what the answer is."""
+    first = (p["solution"] or p["acceptable"])[0]["san"]
+    return wish.pattern == "quiet_mistake" and any(mark in first for mark in "x+#")
+
+
 def _own(wish: Wish, waiting: set[str]) -> tuple[list[dict], list[dict]]:
     """Puzzles from the player's games, one from each of the newest games before a second. Then the ones to fall
     back on: from the move they have just looked at, and those that wait to come back."""
@@ -211,7 +219,7 @@ def _own(wish: Wish, waiting: set[str]) -> tuple[list[dict], list[dict]]:
     had = {(p["game"]["id"], p["game"]["move_no"]) for p in found if _has(p, wish.beside)}  # for the other half
     for p in found:
         mistake = (p["game"]["id"], p["game"]["move_no"])
-        if mistake in had or _asks_the_opposite(p, wish):
+        if mistake in had or _asks_the_opposite(p, wish) or _loud(p, wish):
             continue
         had.add(mistake)
         later = p["id"] in waiting or (just_seen and p["id"].startswith(just_seen))
@@ -249,7 +257,8 @@ def _from_library(wish: Wish, need: int) -> list[dict]:
             limit=min(100, SPARE * share + len(out)),
         )
         have = {p["id"] for p in out}
-        fit = [p for p in found if p["id"] not in have and not _has(p, wish.beside) and validate.is_valid(p)]
+        fit = [p for p in found if p["id"] not in have and not _has(p, wish.beside) and not _loud(p, wish)]
+        fit = [p for p in fit if validate.is_valid(p)]
         out += _varied(fit, share, wish)
     return out
 

@@ -386,6 +386,8 @@ Its set is found again by its title.
   A good move that is not the answer is not wrong: it brings nothing back, and one that was due waits as long again.
   Up to one puzzle in five of a set is one that is due.
   It is worked out from `attempts`, so there is no table for it.
+- **The name**: a set on `quiet_mistake` is called "Better quiet moves", so no position in it is solved by a capture or a check.
+  The kind of a mistake is told by what the player did, and says nothing about what the answer is.
 - **Different ideas**: at most a third of the library puzzles turn on the same idea, when there are enough others.
 - **Order**: from easier to harder, with the player's own spread among the others, and not two from one game or with one idea in a row when one of the next few is different.
   In a set of brilliant moves the score counts beside the rating.

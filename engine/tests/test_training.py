@@ -458,3 +458,20 @@ def test_a_step_that_is_done_begins_with_other_puzzles(ready):
     assert training._unfinished("Test", training.Wish(1)) is None
     left = _set(MISSED)
     assert training._unfinished("Test", training.Wish(1))["id"] == left
+
+
+def test_a_set_of_quiet_moves_has_no_position_that_a_capture_or_a_check_solves(ready, monkeypatch):
+    def made(name: str, first: str, source: str) -> dict:
+        game = {"id": name, "move_no": 20} if source == "mine" else None
+        return {"id": name, "source": source, "kind": "tactic", "rating": None if game else 1200, "game": game,
+                "themes": ["quietMove"], "opening": None, "brilliant": None, "acceptable": [],
+                "solution": [{"san": first}]}  # fmt: skip
+
+    own = [made("takes", "Bxh3", "mine"), made("checks", "Qg7+", "mine"), made("calm", "Bd7", "mine")]
+    books = [made("grabs", "Nxe5", "lichess"), made("waits", "Kh1", "lichess")]
+    monkeypatch.setattr(queries, "search_my_puzzles", lambda **_: [{"puzzle": p} for p in own])
+    monkeypatch.setattr(queries, "search_library", lambda **_: (books, len(books)))
+    monkeypatch.setattr(training.validate, "is_valid", lambda _: True)
+    assert sorted(p["id"] for p in pick(5, pattern="quiet_mistake")) == ["calm", "waits"]
+    # A set whose name promises nothing of the kind keeps them all.
+    assert len(pick(5, pattern="lost_material")) == 5

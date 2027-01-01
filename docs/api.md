@@ -2152,6 +2152,7 @@ Request, every field optional:
 ```
 
 - `pattern` is a kind of mistake from `GET /api/training-options`, and `theme` a Lichess theme name.
+  A set on `quiet_mistake`, which is called "Better quiet moves", has no position that a capture or a check solves, other than a `first` that was asked for.
 - `mixed` is `true` for a set in which only half of the puzzles have the `theme` and the others turn on something else of the same level, so that finding out what to look for is part of each.
   The set is then called "Mixed puzzles" unless it gets a `title`, and its `rationale` says that half of it is on one idea and not on which.
 - `opening` is an opening of the puzzle library, as `puzzles` in `GET /api/encyclopedia/{topic}/{note}` gives it, for puzzles from that opening.
