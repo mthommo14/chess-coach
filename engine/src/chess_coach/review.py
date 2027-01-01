@@ -346,8 +346,15 @@ def _review(game_id: str, _file: str, _built: int) -> dict:
             r["ply"]: r for r in queries.fetch_dicts(con.execute("SELECT * FROM mistakes WHERE game_id = ?", [game_id]))
         }
     brilliants, shown = brilliant_games.in_game(game_id), labelled_games.in_game(game_id, moves)
-    rows = [m | brilliants.get(m["ply"], {}) | shown.get(m["ply"], {}) for m in moves]
+    rows = [_merged(m, brilliants.get(m["ply"], {}), shown.get(m["ply"], {})) for m in moves]
     return build(game, rows, labels, game, by="rules" if shown else "bands")
+
+
+def _merged(move: dict, brilliant: dict, label: dict) -> dict:
+    """A stored move with what is known of it as a brilliant one and with the label of its own. The two go by different
+    searches and can disagree about a sacrifice. Then the bad label stands, and the move is not brilliant."""
+    row = move | brilliant | label
+    return row | {"brilliant": None} if row["cls"] in commentary.BAD else row
 
 
 def _so_far(found: dict, settled: int | None) -> dict:

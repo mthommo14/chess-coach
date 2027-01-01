@@ -296,6 +296,8 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     own = stored if stored and move.uci() == stored["uci"] else None
     # A try at a puzzle has the label of `verdict`.
     shown = review.labels_shown(own["game_id"])[own["ply"]] if own and not solving else None
+    if wanted == BEST and shown and shown[0] in commentary.BAD:
+        shown = None
     if after.is_game_over():
         cp_after = MATE_CP if after.is_checkmate() else 0
         reply: list[str] = []

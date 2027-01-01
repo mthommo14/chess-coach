@@ -954,6 +954,8 @@ A `GameSummary` plus everything the review screen shows.
   `clock_s` is what the mover had left and `spent_s` what the move took; both are `null` when the game has no clock data.
   `puzzles` lists the ids of the player's own puzzles made from that move.
   `mark` is `book` while the game follows a named opening line, `brilliant` for a brilliant move of either side, and `null` otherwise.
+  A move whose `label` is `Inaccuracy`, `Mistake`, `Miss` or `Blunder` is never marked `book` or `brilliant`: the bad label stands.
+  `GET /api/brilliant` goes by the rule for brilliant moves alone, so its list can still have such a move.
   It is `missed_mate` or `allowed_mate` when the move missed or allowed a mate but the label is a good one, because the game was already won or lost: the app shows that in place of the label, and counts the move under its label.
   `brilliant` is the `Brilliant` of a move marked so, and `null` for every other move.
   `comment` is one or two sentences about the move, by fixed rules from the stored lines.

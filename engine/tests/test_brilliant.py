@@ -18,11 +18,13 @@ from chess_coach import (
     brilliant_section,
     brilliant_why,
     checks,
+    classify,
     config,
     db,
     level,
     library,
     queries,
+    review,
     schemas,
     state,
     stockfish,
@@ -310,6 +312,35 @@ def test_brilliant_moves_played_and_missed_are_listed(played):
     assert good["brilliant"]["kind"] == missed["brilliant"]["kind"] == "queen"
     assert brilliant_games.in_game("1")[21]["brilliant"] == good["brilliant"]
     assert brilliant_games.in_game("2")[21]["missed_brilliant"] == good["brilliant"]
+
+
+def test_a_bad_label_takes_the_brilliant_mark_away(played):
+    close = {"eval_before_cp": 300, "eval_after_cp": 280, "mover_win_before": 75.1, "mover_win_after": 73.7}
+    here = (pl.col("game_id") == "1") & (pl.col("ply") == 21)
+    moves = pl.read_parquet(config.moves_parquet()).with_columns(non_pawn=58, depth=18, accuracy=100.0)
+    moves.with_columns(
+        pl.when(here).then(pl.lit(value)).otherwise(pl.col(name)).cast(schemas.MOVES[name]).alias(name)
+        for name, value in close.items()
+    ).write_parquet(config.moves_parquet())
+    classify.run()
+    before = review.review("1")
+    assert (before["labelled_by"], before["mistakes"]) == ("bands", 0)
+    assert (before["moves"][1]["label"], before["moves"][1]["mark"]) == ("Best", "brilliant")
+    assert before["moves"][1]["comment"] == "You leave the queen to be taken, and it still works."
+    labels = [
+        {"game_id": "1", "ply": ply, "label": label, "reason": "", "sure": 0.5, "other": "Inaccuracy", "rules": 1}
+        for ply, label in ((20, "Blunder"), (21, "Mistake"))
+    ]
+    pl.DataFrame(labels, schema=schemas.MOVE_LABELS).write_parquet(config.parquet_dir() / "move_labels.parquet")
+    db.build()
+    after = review.review("1")
+    shown = after["moves"][1]
+    assert (after["labelled_by"], after["mistakes"]) == ("rules", 1)
+    assert (shown["label"], shown["mark"], shown["brilliant"]) == ("Mistake", None, None)
+    assert shown["comment"] == "Your win chance went from 75% to 74%."
+    assert review.labels_shown("1")[21] == ("Mistake", shown["close_call"])
+    assert shown["close_call"] == "A close call between Mistake and Inaccuracy."
+    assert tools.review_game({"game": "1"})["game"].endswith("11.Qxh7+?")
 
 
 def test_a_game_of_other_people_is_not_the_players_own(played):

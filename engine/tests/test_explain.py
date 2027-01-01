@@ -8,7 +8,7 @@ import chess
 import pytest
 
 from chess_coach import db, level, review, state
-from chess_coach.coach import board, engine, explain, facts, proof, tools, typed
+from chess_coach.coach import board, engine, explain, facts, proof, ready, tools, typed
 from chess_coach.coach.sse import Translator
 from tests import world
 from tests.chat_fakes import tool_call
@@ -218,6 +218,18 @@ def test_a_bad_label_on_the_best_move_comes_with_what_the_review_says_it_cost(bu
     assert (out["win_chance_before"], out["win_chance_after"]) == (63, 53)
     assert "before it; now " in out["answer"] and "still" not in out["answer"]
     assert out["what_follows"][1].startswith("3...Nf6")  # the line that the review plays out
+
+
+@pytest.mark.parametrize("by", ["game", "position"])
+def test_the_best_move_of_a_position_is_not_told_as_the_mistake_that_the_game_made_of_it(built, by):
+    world.a_best_move_that_is_a_mistake()
+    fen = review.review("1")["moves"][0]["fen_before"]
+    where = {"game_id": "1", "ply": 1} if by == "game" else {"fen": known(fen)}
+    out = explain.explain_move(where | {"move": explain.BEST, "ahead": 1}, "s1")
+    assert out["label"] == "Best" and "better" not in out and "next_time" not in out
+    assert (out["win_chance_before"], out["win_chance_after"]) == (63, 63)
+    assert ready.answer("what is the best move here?", [out]).startswith("3.Bb5 is the best move.")
+    assert ready.answer("who is better here?", [out]) == out["who_is_better"]
 
 
 def test_a_move_with_nothing_to_say_about_it_has_its_label(built):

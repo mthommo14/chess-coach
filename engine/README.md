@@ -428,6 +428,7 @@ What the analysis has stored and the count on the board settle most moves, and S
 The answers are kept in `parquet/brilliant_checks.parquet`.
 The table `brilliants` has a row for each: `game_id`, `ply`, `mine`, `found` (false when it was missed), `fen`, `uci`, `san`, `kind`, `score`, `win_after` and `win_otherwise`.
 A review marks a brilliant move that was played, and says of a mistake when the better move was a brilliant one.
+When the move has the label of an inaccuracy or worse, that label stands and the mark goes (`review._merged`).
 
 **Why it works** (`brilliant_why.py`, `POST /api/brilliant/why`) asks Stockfish what happens when the piece is taken and when it is left alone.
 It looks to depth 18 like the lists, and to depth 26 before it says that a move is not brilliant, or that a reply leaves the player much less than the move is worth.
