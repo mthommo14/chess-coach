@@ -358,12 +358,13 @@
     }
   }
 }
-/* Beside the board of a small phone three of them have only just room, so they share the row. */
+/* Beside the board of a small phone three of them have only just room, so they share the row. At 568 by 320 the three under
+   a review fill it to the pixel, and most of them have more at their sides than this, because few letters are as wide as 1ch. */
 @media (max-width: 700px) {
   .app[data-hold='side'] > .sheet > .foot > .box .opts > .opt:not(:only-child, :has(small)) {
     flex-grow: 1;
-    min-width: calc(var(--half) * 1ch + 12px);
-    padding-inline: 6px;
+    min-width: calc(var(--half) * 1ch + 4px);
+    padding-inline: 2px;
   }
 }
 /* The board right beside the words has the position of the small diagram, and a narrow sheet needs all of its width for them. */
