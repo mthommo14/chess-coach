@@ -39,6 +39,7 @@ from chess_coach import (
     newcomer,
     postgres,
     published,
+    state,
     stockfish,
     supabase,
     work_queue,
@@ -54,7 +55,7 @@ LOOK = 3.0  # seconds between two questions whether there is something to do
 SIGN = 30.0  # and between two signs of life
 HOLD = 10.0  # and between two times that a job is held for another minute
 NIGHT = 600.0  # and between two looks for whom it is night
-TIDY = 3600.0  # and between two times that what is left of people who are gone is cleared away
+TIDY = 3600.0  # and between two times that deleted conversations, and what is left of people who are gone, go
 LONGEST = 2 * 3600.0  # that one part may take. Sixteen games take twenty minutes
 TELL = 2.0  # seconds between two reports of how far it is
 NEW_GAMES = 3  # that a refresh analyses before anything else
@@ -271,6 +272,8 @@ def _start(job: dict) -> subprocess.Popen:
 def _tidy() -> None:
     """Between two jobs, so that nothing is taken from under one."""
     work_queue.tidy()
+    if count := state.forget_everybodys_chats(state.too_late()):
+        log.info("%d deleted conversations are erased", count)
     try:
         accounts_store.finish()
     except (OSError, supabase.StorageError, httpx.HTTPError) as err:

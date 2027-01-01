@@ -55,6 +55,7 @@ It takes one job at a time, so at most one set of Stockfish processes runs, howe
 - It works only for players of accounts, and not for one whose account was stopped or is being deleted.
 - About once an hour, between two jobs, it clears away whatever is still there of people who have no account any more.
   That is only needed when something was cut short, such as the storage being away while an account was deleted.
+- In the same go it erases the conversations that anybody deleted more than ten minutes ago, the owner's too.
 - It never asks Claude or OpenRouter.
   The patterns in a player's mistakes get their fixed titles.
 - While it works it takes all but one of the processor's cores, as a refresh of your own games does.

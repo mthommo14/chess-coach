@@ -3,22 +3,25 @@ and bring it back (`GET /api/chats` and its neighbours in docs/api.md). `coach/r
 """
 
 import asyncio
+import logging
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from chess_coach import aigame, review, state
+from chess_coach import aigame, config, players, review, state
 from chess_coach.api import ApiError
 from chess_coach.coach import typed
 from chess_coach.coach.chat import forget_claudes
 from chess_coach.pictures import after, picture
 
+log = logging.getLogger("chess_coach.chats")
+
 MOST_LISTED = 100
 FIRST_WORDS = 200  # characters of what the player said first
-UNDO = timedelta(minutes=10)  # how long a deleted conversation can be brought back
+TIDY = 3600.0  # seconds between two times that deleted ones are erased on the player's own computer
+FIRST_TIDY = 60.0  # and from the start to the first of them, because a start has enough to do
 
 # The parts of a `BoardState` that name what it is about, and what they are called in the list.
 _PARTS = (("walk", "id", "walk"), ("puzzle", "set_id", "puzzles"), ("lesson", "lesson_id", "lesson"),
@@ -117,8 +120,28 @@ class ChatChange(BaseModel):
     color: str | None = Field(None, pattern=r"^[a-z]{1,20}$")
 
 
-def _too_late() -> str:
-    return state.iso(datetime.now(UTC) - UNDO)
+def _forget() -> None:
+    """Erase what the player at hand has deleted and can no longer bring back."""
+    forget_claudes(state.forget_chats(state.too_late()))
+
+
+def _forget_everybodys() -> None:
+    for who in players.everyone():
+        with config.playing_as(who):
+            if config.state_db().exists():
+                _forget()
+
+
+async def keep_forgetting() -> None:
+    """Erase what anybody here has deleted, also when they never look at the list again. For the hosted copy its worker
+    does that."""
+    await asyncio.sleep(FIRST_TIDY)
+    while True:
+        try:
+            await asyncio.to_thread(_forget_everybodys)
+        except Exception:
+            log.exception("deleted conversations are not erased yet")
+        await asyncio.sleep(TIDY)
 
 
 def router(manager) -> APIRouter:
@@ -146,7 +169,7 @@ def router(manager) -> APIRouter:
     async def listed(
         limit: Annotated[int, Query(ge=1, le=MOST_LISTED)] = 50, before: Annotated[int | None, Query(ge=1)] = None
     ) -> dict:
-        await asyncio.to_thread(forget_claudes, await asyncio.to_thread(state.forget_chats, _too_late()))
+        await asyncio.to_thread(_forget)
         rows = await asyncio.to_thread(state.list_chats, limit + 1, before)
         older = len(rows) > limit
         return {"chats": await told(rows[:limit]), "next": str(rows[limit - 1]["last_turn"]) if older else None}
@@ -168,7 +191,7 @@ def router(manager) -> APIRouter:
 
     @routes.post("/chat/{session_id}/restore")
     async def restore(session_id: str) -> dict:
-        await asyncio.to_thread(state.restore_chat, session_id, _too_late())
+        await asyncio.to_thread(state.restore_chat, session_id, state.too_late())
         return await one(session_id)
 
     return routes

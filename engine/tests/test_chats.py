@@ -6,8 +6,9 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 
-from chess_coach import state
+from chess_coach import chats, config, server, state
 from chess_coach.coach import chat
 from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
@@ -239,6 +240,29 @@ def test_after_a_while_every_word_of_it_is_deleted(client, monkeypatch):
     kept = state.counts()
     assert [kept[t] for t in ("chat_sessions", "chat_history", "chat_messages", "board_events")] == [1, 1, 1, 1]
     assert [s["id"] for s in client.get("/api/puzzle-sets").json()["sets"]] == [made["id"]]
+
+
+def test_its_words_go_at_home_although_nobody_looks_at_the_list(built, friend, monkeypatch):
+    """Of everybody who plays here, once the app runs."""
+    for who in (None, friend):
+        with config.playing_as(who):
+            said("Kept")
+            said("Gone")
+            with monkeypatch.context() as then:
+                long_ago(then, 11)
+                state.delete_chat("chat Gone")
+
+    def left() -> list[int]:
+        out = []
+        for who in (None, friend):
+            with config.playing_as(who):
+                out.append(state.counts(["chat_history"])["chat_history"])
+        return out
+
+    monkeypatch.setattr(chats, "FIRST_TIDY", 0.0)
+    assert left() == [2, 2]
+    with TestClient(server.create_app(probe=False), base_url="http://localhost"):
+        until(lambda: left() == [1, 1])
 
 
 def test_claudes_own_file_of_it_goes_when_its_words_do(client, monkeypatch, caplog):

@@ -24,12 +24,14 @@ def create_app(probe: bool = True) -> FastAPI:
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
-        task = asyncio.create_task(manager.probe()) if probe else None
+        tasks = [asyncio.create_task(manager.probe())] if probe else []
+        if not config.hosted():
+            tasks.append(asyncio.create_task(chats.keep_forgetting()))
         await asyncio.to_thread(arena.recover)
         try:
             yield
         finally:
-            if task is not None and not task.done():
+            for task in tasks:
                 task.cancel()
             await asyncio.to_thread(arena.close)
             await asyncio.to_thread(engine.close)

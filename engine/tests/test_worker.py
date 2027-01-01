@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -547,6 +548,37 @@ def test_what_is_left_of_people_who_are_gone_goes_within_the_hour(one, fetched, 
     assert sorted(path.name for path in (config.shared_dir() / "players").iterdir()) == [here, "friend"]
     assert supabase.objects == kept | {"main/manifest.json": b"the owner's"} and _schemas() <= {f"chess_coach_{here}"}
     assert q.version(here)
+
+
+def _talk(said: str, deleted: datetime | None) -> None:
+    session = f"chat_{said}"
+    state.save_chat_session(session, None)
+    state.end_chat_turn(state.add_chat_turn(session, said, None), "done", [])
+    state.add_chat_messages(session, [{"role": "user", "content": said}])
+    if deleted:
+        state.delete_chat(session)
+        with state.connect() as con:
+            con.execute("UPDATE chat_sessions SET deleted_at = ? WHERE session_id = ?", (state.iso(deleted), session))
+
+
+def test_a_deleted_talk_is_erased_although_nobody_comes_back(one, shared):
+    """Of everybody: the owner, whoever has an account, and a player of the owner's settings."""
+    now = datetime.now(UTC)
+    friend = config.Player("friend", "other_friend", None, worker.folder_of("friend"))
+    everyone = [None, accounts_store.player(world.add("acct_00000000p1")), friend]
+    for who in everyone:
+        with config.playing_as(who):
+            _talk("old", now - timedelta(minutes=11))
+            _talk("just now", now - timedelta(minutes=9))
+            _talk("kept", None)
+    with shared.inside(shared.SCHEMA_NAME) as con:
+        con.execute(f"CREATE SCHEMA {shared.SCHEMA_NAME}_nothing_in_it")
+    one.look()
+    for who in everyone:
+        with config.playing_as(who), state.connect() as con:
+            for table in ("chat_sessions", "chat_history", "chat_messages"):
+                left = {row[0] for row in con.execute(f"SELECT session_id FROM {table}").fetchall()}
+                assert left == {"chat_just now", "chat_kept"}, (who, table)
 
 
 def _bytes(path) -> bytes:

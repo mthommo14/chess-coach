@@ -1533,7 +1533,8 @@ Deletes the conversation, and stops the answer when one is being written.
 Returns `200 { "ok": true }`, also when it is deleted already, or `404` with `not_found` when there is none.
 
 It is gone from every address at once, and `POST /api/chat/{session_id}/restore` brings it back for 10 minutes.
-After that every word of it is deleted for good, the next time a list of conversations is asked for.
+After that every word of it is deleted for good: the next time a list of conversations is asked for, or within about an hour when nobody asks.
+On the hosted copy the worker does the second, so without one it waits for the list.
 On the player's own computer the file that Claude Code kept of the conversation is deleted with it.
 If that file cannot be deleted, the failure is logged and the list is answered all the same.
 What the coach made in it stays: puzzle sets, lessons, and lessons on the board.

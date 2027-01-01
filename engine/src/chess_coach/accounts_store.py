@@ -518,10 +518,7 @@ def _schemas() -> set[str]:
         return set()
     from chess_coach import postgres
 
-    before = f"{postgres.SCHEMA_NAME}_"
-    with postgres.inside(postgres.SCHEMA_NAME) as con:
-        found = con.execute("SELECT nspname FROM pg_namespace WHERE left(nspname, ?) = ?", (len(before), before))
-        return {name.removeprefix(before) for (name,) in found if is_theirs(name.removeprefix(before))}
+    return {who for name in postgres.schemas() if is_theirs(who := name.removeprefix(f"{postgres.SCHEMA_NAME}_"))}
 
 
 def _folders() -> set[str]:
