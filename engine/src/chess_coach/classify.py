@@ -61,6 +61,22 @@ PATTERNS: dict[str, tuple[str, str, list[str]]] = {
                       ["quietMove"]),
 }  # fmt: skip
 
+# Each as something a player keeps doing, for somebody who knows no words of chess: "What costs you most is ...".
+PLAIN: dict[str, str] = {
+    "missed_mate": "not seeing that you can force checkmate",
+    "walked_into_mate": "making a move that lets them force checkmate",
+    "hung_moved_piece": "moving a piece to a square where they can win it",
+    "left_piece_hanging": "leaving a piece where they can win it",
+    "missed_free_material": "not taking a piece or a pawn that you could win",
+    "missed_tactic": "not seeing a trick that wins something, such as one piece attacking two at once",
+    "allowed_tactic": "letting them play a trick that wins something, such as one piece attacking two at once",
+    "lost_material": "making a move that loses a piece or a pawn soon after",
+    "missed_check": "not giving check when that is your best move",
+    "opening_slip": "making a move in the first ten that loses nothing at once but leaves you much worse",
+    "endgame_slip": "going wrong near the end, when few pieces are left",
+    "quiet_mistake": "making a move in the middle of the game that loses nothing at once but leaves you much worse",
+}
+
 # What a puzzle set for each pattern is called: the habit to build, not the mistake.
 DRILLS: dict[str, str] = {
     "missed_mate": "Finish the attack",

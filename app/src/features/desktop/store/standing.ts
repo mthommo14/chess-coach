@@ -1,10 +1,10 @@
-// What the app offers about somebody's games - a look at the newest one, more of them, whether an account is theirs - is
-// about nothing on the board. It stands until it is answered, whatever is said of a puzzle in the meantime. Pure.
+// What the app offers about somebody's games - a look at the newest one, puzzles on what costs them most, more of them,
+// whether an account is theirs - is about nothing on the board. It stands until it is answered, whatever is said of a puzzle in the meantime. Pure.
 import type { Begins, Choice, Choices, Thread } from './model';
 
-const LASTING: ReadonlySet<Begins['kind']> = new Set(['game', 'older', 'reading', 'account', 'nothing']);
-/** Two questions, each with an answer of its own. The others are the answers to one. */
-const APART: ReadonlySet<Begins['kind']> = new Set(['game', 'older']);
+const LASTING: ReadonlySet<Begins['kind']> = new Set(['game', 'practise', 'analysis', 'older', 'reading', 'account', 'nothing']);
+/** Each is a question of its own. The others are the answers to one. */
+const APART: ReadonlySet<Begins['kind']> = new Set(['game', 'practise', 'analysis', 'older', 'reading']);
 
 const lasts = ({ begins }: Choice): boolean => begins !== undefined && LASTING.has(begins.kind);
 const isApart = ({ begins }: Choice): boolean => begins !== undefined && APART.has(begins.kind);
@@ -20,11 +20,17 @@ export function goneOn(thread: Thread): Thread {
   return choices === thread.choices ? thread : { ...thread, choices };
 }
 
-/** New answers to press, after those that still stand: these belong to the news, which is last in the talk (coach/messages.ts). */
+/** New answers to press, after those that still stand: these belong to the news, which is last in the talk (coach/messages.ts). One that is offered once more is there once. */
 export function besideStanding(before: Choices | null, next: Choices | null): Choices | null {
   const still = standing(before);
-  return still && next ? { ...next, options: [...still.options, ...next.options] } : (next ?? still);
+  if (!still || !next) return next ?? still;
+  const others = still.options.filter(({ message }) => !next.options.some((one) => one.message === message));
+  return { ...next, options: [...others, ...next.options] };
 }
 
-/** What is left once this one has been pressed. */
-export const leftAfter = (choices: Choices | null, pressed: Choice): Choices | null => (choices && isApart(pressed) ? only(choices.options.filter((one) => one !== pressed && isApart(one))) : null);
+/** What is left once this one has been pressed. Who practises has no more need of being led to why. */
+export function leftAfter(choices: Choices | null, pressed: Choice): Choices | null {
+  if (!choices || !isApart(pressed)) return null;
+  const isMet = ({ begins }: Choice) => pressed.begins?.kind === 'practise' && begins?.kind === 'analysis';
+  return only(choices.options.filter((one) => one !== pressed && isApart(one) && !isMet(one)));
+}

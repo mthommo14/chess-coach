@@ -294,6 +294,13 @@
     border-radius: 22px;
     background: var(--press);
     white-space: nowrap;
+    @media (max-width: 374px) {
+      padding-inline: 10px;
+    }
+    @media (max-width: 359px) {
+      font: var(--t-small);
+      font-weight: 540;
+    }
   }
   & > .foot .opt.pressed {
     background: var(--pen-2);

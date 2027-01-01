@@ -1,6 +1,6 @@
-import type { Job, ReviewMoment, ReviewMove } from '@/api/types';
+import type { Job, ProgressMistake, ReviewMoment, ReviewMove } from '@/api/types';
 
-import { AGAIN, doingWords, foundIn, isYours, laterWords, noGamesItem, PLAY_FIRST, PUZZLES_MEANWHILE, READING, readingItem, readItem, stoppedItem, suits, turningPoint, type Fetched } from './told';
+import { AGAIN, COSTS, doingWords, FEW, foundIn, isYours, laterWords, lookingItem, noGamesItem, PLAY_FIRST, PUZZLES_MEANWHILE, READING, readingItem, readItem, stoppedItem, suits, turningPoint, whatCosts, type Fetched } from './told';
 
 /** A game of which only the player's chances after each move matter here. */
 const move = (ply: number, win: number, from = 0) => ({ ply, win, stop: true, fen_before: `8/8/8/8/8/8/8/8 ${ply % 2 === 1 ? 'w' : 'b'} - - 0 ${from + Math.ceil(ply / 2)}` }) as unknown as ReviewMove;
@@ -58,6 +58,8 @@ describe('the reading of somebody’s games', () => {
     // Where there were none, it does not claim to have read them.
     expect(readItem(true)).toMatchObject({ id: READING, status: 'done' });
     expect(textOf(readItem(true))).toBe('I have looked for your games.');
+    expect(lookingItem({ analysed_games: 1, games_needed: 20 })).toMatchObject({ id: READING, status: 'done' });
+    expect(textOf(lookingItem({ analysed_games: 14, games_needed: 20 }))).toBe('It takes about 20 games to see what you get wrong again and again. I have looked at 14 so far. I go on if you close the page, and tell you here what I find.');
     expect(textOf(stoppedItem('Chess.com did not answer.'))).toBe('I could not go on reading your games. Chess.com did not answer.');
     expect(textOf(stoppedItem('Chess.com stopped answering.', 140, true))).toBe('Chess.com stopped answering. The 140 games that came are here already, and I fetch the others later by myself.');
     expect(textOf(stoppedItem('Chess.com stopped answering.', 1))).toBe('Chess.com stopped answering. The one that came is here already.');
@@ -81,29 +83,87 @@ describe('what the newest game turned on', () => {
     expect(turningPoint(review([10, 12], [1, 2]))?.ply).toBe(1);
   });
 
-  it('leads to that move, by its number', () => {
-    const { items: [item], choices } = foundIn(review([52, 50, 48, 20, 22, 60], [4, 6]), fetched({ games: 312 }));
-    expect(textOf(item!)).toBe('I have looked at your last game, against example_friend. It turned on move 3. Shall we look?');
-    expect(choices.options[0]!.begins).toEqual({ kind: 'game', id: 'g1', ply: 6 });
+  it('leads to that move, by its number, and asks nothing that a later question would hide', () => {
+    const { item, options } = foundIn(review([52, 50, 48, 20, 22, 60], [4, 6]));
+    expect(textOf(item)).toBe('I have looked at your last game, against example_friend. It turned on move 3.');
+    expect(options.map(({ label, detail, begins }) => [label, detail, begins])).toEqual([['Show me that game', 'Against example_friend', { kind: 'game', id: 'g1', ply: 6 }]]);
   });
 
   it('counts from where a game from a set-up position began', () => {
     const game = review([52, 10], [2]);
-    expect(textOf(foundIn({ ...game, moves: [move(1, 52, 33), move(2, 10, 33)] }).items[0]!)).toContain('It turned on move 34.');
+    expect(textOf(foundIn({ ...game, moves: [move(1, 52, 33), move(2, 10, 33)] }).item)).toContain('It turned on move 34.');
   });
 
   it('says so when nothing decided it', () => {
-    const { items: [item], choices } = foundIn(review([50, 50], []));
-    expect(textOf(item!)).toContain('No single move decided it.');
-    expect(choices.options[0]!.begins).toEqual({ kind: 'game', id: 'g1', ply: 0 });
+    const { item, options } = foundIn(review([50, 50], []));
+    expect(textOf(item)).toContain('No single move decided it.');
+    expect(options[0]!.begins).toEqual({ kind: 'game', id: 'g1', ply: 0 });
+  });
+});
+
+describe('what costs somebody most', () => {
+  const mistake = (now: Partial<ProgressMistake> = {}) => ({ pattern: 'left_piece_hanging', plain: 'leaving a piece where they can win it', count: 14, games: 9, ...now }) as ProgressMistake;
+  const report = (seen: number, mistakes: readonly ProgressMistake[] = [mistake(), mistake({ pattern: 'missed_mate' })]) => ({ analysed_games: seen, games_needed: 20, mistakes, time_class: 'rapid' }) as const;
+  const many = fetched({ games: 312 });
+  const pressed = (news: ReturnType<typeof whatCosts>) => news!.options.map(({ label, begins }) => [label, begins]);
+
+  it('is the first mistake of the page of progress, with how often it was, puzzles on it and the whole page', () => {
+    const news = whatCosts(report(24), many, 'chess.com', false)!;
+    expect(news.item).toMatchObject({ id: COSTS, status: 'done' });
+    expect(textOf(news.item)).toBe('What costs you most is leaving a piece where they can win it: 14 times, in 9 of the 24 rapid games I have looked at. Shall we work on it?');
+    expect(pressed(news)).toEqual([
+      ['Give me puzzles on it', { kind: 'practise', request: { count: 10, pattern: 'left_piece_hanging', source: 'mix' } }],
+      ['Show me the analysis', { kind: 'analysis' }],
+    ]);
   });
 
-  it('offers older games where there are too few, and only where that brings more', () => {
-    const { items, choices } = foundIn(review([50, 50], []), fetched({ games: 6 }));
-    expect(textOf(items[1]!)).toBe('There are only 6 games since 27 September. That is too few to see what you do often: about 20 are needed. Shall I bring in the last 12 months?');
-    expect(choices.options.map(({ label, detail }) => [label, detail])).toEqual([['Show me that game', 'Against example_friend'], ['Bring in the last 12 months', 'From 27 December 2025']]);
-    expect(choices.options[1]!.begins).toEqual({ kind: 'older', since: '2025-12-27' });
-    for (const now of [{ games: 20 }, { games: 6, since: '2025-12-27' }, { games: 6, since: null }]) expect(foundIn(review([50, 50], []), fetched(now)).items).toHaveLength(1);
+  it('counts in words that are right for one of them, and for all of them', () => {
+    const says = (now: Partial<ProgressMistake>) => textOf(whatCosts(report(20, [mistake(now)]), many, null, true)!.item);
+    expect(says({ count: 1, games: 1 })).toContain('can win it: once in the 20 rapid games I have looked at.');
+    expect(says({ count: 31, games: 20 })).toContain('can win it: 31 times, in all 20 rapid games I have looked at.');
+  });
+
+  it('is not made up where no mistake was costly', () => {
+    const news = whatCosts(report(20, []), many, null, true)!;
+    expect(textOf(news.item)).toBe('I have looked at 20 of your rapid games and found no costly mistake in them. Shall we solve a few puzzles?');
+    expect(pressed(news)).toEqual([
+      ['Give me puzzles', { kind: 'practise', request: { count: 5, source: 'library' } }],
+      ['Show me the analysis', { kind: 'analysis' }],
+    ]);
+  });
+
+  it('has no second line on its two buttons, so that both are whole on a phone', () => {
+    for (const mistakes of [undefined, []]) {
+      expect(whatCosts(report(20, mistakes), many, null, true)!.options.map(({ detail }) => detail)).toEqual([null, null]);
+    }
+  });
+
+  it('waits for the twentieth game while more are on their way', () => {
+    expect(whatCosts(report(19), many, null, false)).toBeNull();
+    expect(whatCosts(report(0), many, null, true)).toBeNull();
+  });
+
+  it('says that there are too few games as soon as that is known, and offers puzzles all the same', () => {
+    const news = whatCosts(report(1), fetched({ games: 6 }), null, false)!;
+    expect(news.item.id).toBe(FEW);
+    expect(textOf(news.item)).toBe('There are only 6 games since 27 September. That is too few to see what you get wrong again and again: about 20 are needed. Puzzles help all the same. I can also bring in the last 12 months.');
+    expect(pressed(news)).toEqual([
+      ['Give me a few puzzles', { kind: 'practise', request: { count: 5, source: 'library' } }],
+      ['Bring in the last 12 months', { kind: 'older', since: '2025-12-27' }],
+    ]);
+    expect(textOf(whatCosts(report(1), fetched({ games: 1 }), null, false)!.item)).toMatch(/^There is only 1 game since 27 September\./);
+  });
+
+  it('says so too where there are many games, and few of the kind that counts', () => {
+    expect(textOf(whatCosts(report(12), many, null, true)!.item)).toMatch(/^I have looked at 12 of your rapid games\. That is too few/);
+  });
+
+  it('offers older games only where that brings more', () => {
+    for (const since of ['2025-12-27', null]) {
+      const news = whatCosts(report(6), fetched({ games: 6, since }), null, true)!;
+      expect(news.options.map(({ label }) => label)).toEqual(['Give me a few puzzles']);
+      expect(textOf(news.item)).toMatch(/Puzzles help all the same\. I tell you here what I find once there are more\.$/);
+    }
   });
 });
 

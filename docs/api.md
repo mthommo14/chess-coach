@@ -2331,6 +2331,7 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
       "pattern": "missed_mate",
       "title": "Missed a forced mate",
       "meaning": "Stockfish had a forced mate for you.",
+      "plain": "not seeing that you can force checkmate",
       "count": 3,
       "games": 2,
       "points_lost": 1.4,
@@ -2414,6 +2415,8 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
   `next_due_at` is when the next of the others is due, or `null`.
 - `days_in_a_row` counts days in the player's time zone with a finished puzzle, a drill, a practice game or a question to the coach, back from today, or from yesterday when there is nothing today yet.
   It is there to look back on: the app shows it from 2 up, and never warns that it could end.
+- `plain` is the mistake as something the player keeps doing, for somebody who knows no words of chess.
+  It goes after "What costs you most is", and comes from a fixed list.
 - `mistakes` is sorted by `points_lost`, and `games` counts distinct games, so it can be put over `analysed_games`.
   `newest` is the move with this mistake in the newest game that has one, the costliest of them there, and `board` is the position after it, with that move as `last_move`.
 - `trend.recent` and `trend.previous` are `{ "games": 20, "affected": 7 }` for the last 20 games and the 20 before them, and `null` until that many are analysed.

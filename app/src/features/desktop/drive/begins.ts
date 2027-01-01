@@ -9,11 +9,11 @@ import { localId } from '@/lib/ids';
 import { followJob } from '../jobs';
 import { peek, provide } from '../resource';
 import { dayAt } from '../shell/first/from';
-import { doingWords, fetchedOf, olderWords, readingItem } from '../shell/first/told';
+import { doingWords, fetchedOf, olderWords, READING, readingItem } from '../shell/first/told';
 import type { Begins, Board, Choice, Choices, Thread, Workspace } from '../store/model';
 import { gameFrom } from '../store/play';
 import { gameBoard, gameLoaded, setBoard } from '../store/subjects';
-import { changeThread, isUntouched, openSubject, threadOf } from '../store/threads';
+import { changeThread, isUntouched, openLibrary, openSubject, threadOf } from '../store/threads';
 import { newId, workspace } from '../store/workspace';
 import { nameOf, openWhenHere, openWhenMade } from './sets';
 import { beginWalk, messageOf, tell, tellWords } from './walks';
@@ -21,10 +21,10 @@ import { beginWalk, messageOf, tell, tellWords } from './walks';
 /** Nothing has been done on its board, whatever was said in it. */
 export const isVacant = (thread: Thread): boolean => isUntouched({ ...thread, name: null, draft: '', chat: INITIAL_CHAT_STATE, choices: null });
 
-/** A thread with nothing in it but the app's question gives its place to what is begun with the answer. */
+/** A thread with nothing in it but the app's question gives its place to what is begun with the answer. What is said of the player's games stays, and more of it comes there. */
 export function vacated(space: Workspace, id: string): Workspace {
   const thread = threadOf(space, id);
-  if (!thread || !isVacant(thread) || thread.chat.sessionId !== null || thread.chat.items.some((item) => item.local === undefined)) return space;
+  if (!thread || !isVacant(thread) || thread.chat.sessionId !== null || thread.chat.items.some((item) => item.local === undefined || item.id === READING)) return space;
   return changeThread(space, id, (now) => ({ ...now, chat: INITIAL_CHAT_STATE, choices: null, asked: null }));
 }
 
@@ -64,11 +64,14 @@ export async function beginIn(thread: string, choice: Choice, choices: Choices |
 async function begin(thread: string, what: Begins) {
   switch (what.kind) {
     case 'puzzles':
+    case 'practise':
       return openWhenMade(() => api.makeTrainingSet(what.request), ({ id, title }) => open(thread, setBoard(newId(), id, title)));
     case 'play':
       return open(thread, { ...gameFrom(newId(), {}), opponent: what.opponent });
     case 'game':
       return openWhenHere(() => api.game(what.id), nameOf, (review) => openReview(thread, review, what.ply));
+    case 'analysis':
+      return workspace.update((space) => openLibrary(space, 'progress'));
     case 'reading':
       return followJob(await api.startJob({ kind: 'first' }));
     case 'older': {

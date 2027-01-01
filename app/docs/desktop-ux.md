@@ -489,9 +489,21 @@ The account on Chess.com or Lichess is asked for in a window with two steps (`sh
 While the games are on their way there is something to do: five puzzles stand on the board, and one message of the coach says how far it is (`first/Reading.tsx`, `first/told.ts`).
 
 - That message changes in its place, and "I have looked at your last game" comes after it as soon as the first game is ready, with the move it turned on.
-- With fewer than 20 games it says that this is too few to see what somebody does often, and offers the last 12 months.
+- From the twentieth game on it says which kind of mistake costs the player most, how often it was and in how many games, with two buttons: puzzles on it, and the page of progress.
+  It is the first mistake of that page, so no model has a part in it, and its words are for somebody who knows no words of chess (`PLAIN` in `engine/src/chess_coach/classify.py`).
+  Where those games have no costly mistake it says that, and the two buttons are a few puzzles and the page of progress.
+  Until then the message about the reading says how many games have been looked at, and that it takes about 20.
+- With fewer than 20 games it says that this is too few to see what somebody does often, and offers puzzles all the same, and the last 12 months where that brings more.
+- Each of these is said once, and is not changed when more games come.
+  Its buttons stand in the thread until they are pressed, also after the page was closed (`store/standing.ts`).
+  What costs the player most takes the place of all that was offered before, so that only its two buttons stand there.
+  Whoever looks at the analysis still has the puzzles to press, and whoever has taken the puzzles is not led to the analysis any more.
+  Whoever is somewhere else when it comes gets one message with the way to it.
+  Where the reading stops with an error before that, "Try again now" stands after the other buttons and takes none of them away.
+  What can be told of the games that came is told all the same.
 - It is asked how far it is every 1.5 seconds until the first game is ready, then every 10, every 6 in a queue and every 30 while the computer that does it is off (`jobs.ts`).
   Nothing is asked while the page is hidden, and at once when it is looked at again.
+  What the thread still waits for and could not be read is asked for again every 10 seconds, and not while the page is hidden either.
 
 ### The end of a game
 
@@ -869,6 +881,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
   It comes down by the handle, by a press on the small board, by Escape, by the browser's Back, and by itself when something is put on the board.
 - Where the page scrolls, "All boards" stands at the end of the row of boards, and a row that goes along with the board never moves the page (`showInArea.ts`).
 - While it is low, the answers to press are one row that is pushed sideways.
+  They are smaller on a phone less than 375 wide, so that the two about what costs the player most are both whole from 320 on.
   Over 700 high the question over them may have two lines, because what is asked stands at its end.
   From 640 high the board leaves room for two lines of the coach with that row under them, or for four lines without it.
   Under 700 high the small diagram beside them waits until the sheet is up.

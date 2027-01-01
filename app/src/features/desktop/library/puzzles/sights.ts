@@ -12,10 +12,7 @@ import { gameBoard, gameLoaded, pickPuzzle, setBoard, setLoaded } from '../../st
 import { waitingBoard, type Start } from '../../store/waiting';
 import { newId, workspace } from '../../store/workspace';
 import type { Sight } from '../sight';
-import type { Idea } from './words';
-
-/** How many puzzles a set has when nothing else is said. */
-export const USUAL = 10;
+import { USUAL, type Idea } from './words';
 
 /** Something of the page that is a puzzle on the board right away: pointing shows it, pressing begins it. */
 export interface Ready {

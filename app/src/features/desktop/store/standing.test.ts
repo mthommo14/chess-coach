@@ -26,6 +26,24 @@ test('what was offered for a puzzle goes with it, and so does something to do un
   expect(besideStanding(clue, { ...clue, options: [option('Why does it work?')] })?.options).toHaveLength(1);
 });
 
+test('puzzles on what costs them most stand until they are pressed, and then nobody is led to the analysis any more', () => {
+  const work = option('Give me puzzles on it', { kind: 'practise', request: { count: 10, pattern: 'missed_mate', source: 'mix' } });
+  const analysis = option('Show me the analysis', { kind: 'analysis' });
+  const costs: Choices = { prompt: null, options: [work, analysis] };
+  expect(standing(costs)).toBe(costs);
+  expect(labels(leftAfter(costs, analysis))).toEqual(['Give me puzzles on it']);
+  expect(leftAfter(costs, work)).toBeNull();
+  expect(labels(leftAfter({ prompt: null, options: [LOOK, work, OLDER] }, work))).toEqual(['Yes, show me', 'Bring in the last 12 months']);
+});
+
+test('another try at reading the games stands once beside what was offered, and each goes when it is pressed', () => {
+  const again: Choices = { prompt: null, options: [option('Try again now', { kind: 'reading' })] };
+  const all = besideStanding(besideStanding(news, again), again)!;
+  expect(labels(all)).toEqual(['Yes, show me', 'Bring in the last 12 months', 'Try again now']);
+  expect(labels(leftAfter(all, all.options.at(-1)!))).toEqual(['Yes, show me', 'Bring in the last 12 months']);
+  expect(labels(leftAfter(all, LOOK))).toEqual(['Bring in the last 12 months', 'Try again now']);
+});
+
 test('a thread in which nothing goes stays the same one', () => {
   const thread = makeThread('t', 'teal', [freeBoard('b')], { choices: news });
   expect(goneOn(thread)).toBe(thread);

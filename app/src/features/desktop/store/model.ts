@@ -304,6 +304,10 @@ export interface Board {
 export type Begins =
   | { readonly kind: 'puzzles'; readonly request: TrainingSetRequest }
   | { readonly kind: 'play'; readonly opponent: Opponent }
+  /** Puzzles on the mistake that costs them most, or a few that fit where there is none to name. */
+  | { readonly kind: 'practise'; readonly request: TrainingSetRequest }
+  /** All that is known across their games, on the page of progress. */
+  | { readonly kind: 'analysis' }
   /** One of the player's games, at a move of it. */
   | { readonly kind: 'game'; readonly id: string; readonly ply: number }
   /** Reading a new player's games goes on where it stopped. */
