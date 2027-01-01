@@ -81,6 +81,7 @@ async function build(folder) {
 }
 
 if (require.main === module) {
+  require('./full-speed');
   build(resolve(process.argv[2] ?? join(app, 'dist'))).then(
     // The parts of the app that were loaded to draw the first screen have timers of their own.
     () => process.exit(0),

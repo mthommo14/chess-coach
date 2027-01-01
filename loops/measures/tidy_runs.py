@@ -65,6 +65,11 @@ def beside_tests(name: str) -> bool:
     return name.startswith("engine/tests/") or is_test(name) or bool(re.match(r"app/(dev/fake-|jest\.)", name))
 
 
+def for_all(name: str) -> bool:
+    """Jest's settings, and what they name. Every test of the app runs with them, and none says so."""
+    return name.startswith("app/jest.")
+
+
 def differs(a: dict[str, str], b: dict[str, str]) -> set[str]:
     return {name for name in a.keys() | b.keys() if a.get(name) != b.get(name)}
 
@@ -155,7 +160,7 @@ def pytest(folder: Path, names: list[str], told: dict, work: Path, name: str) ->
     _tell(told, work, name)
     command = [places.python(folder), "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "tidy_pytest"]
     command += ["--tb=line", *(["-x"] if not told.get("every") else [])] if told.get("fault") else []
-    env = environment(folder, TIDY=str(work / f"{name}.json"))
+    env = environment(folder, TIDY=str(work / f"{name}.json"), PYTEST_XDIST_AUTO_NUM_WORKERS="0", AT_FULL_SPEED="1")
     return [*command, *names], folder / "engine", env, work / f"{name}.log"
 
 
@@ -305,7 +310,7 @@ def again(old: Record, folder: Path, now: dict[str, str]) -> tuple[set[str] | No
     changed = differs(old.files, now)
     tests = {n for n in now if is_test(n)}
     needing = by_conftest(old, folder, changed)
-    if needing is None or any(not re.search(r"\.(py|tsx?|js|mjs|css|md)$", n) for n in changed):
+    if needing is None or any(not re.search(r"\.(py|tsx?|js|mjs|css|md)$", n) or for_all(n) for n in changed):
         return None, set()
     helpers = {n for n in changed if beside_tests(n) and not is_test(n) and not n.endswith("conftest.py")}
     whole = {n for n in changed & tests} | using(folder, tests, helpers)
