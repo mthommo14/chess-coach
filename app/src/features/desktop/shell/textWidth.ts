@@ -19,7 +19,8 @@ function begin(): CanvasRenderingContext2D | null {
 export function textWidth(text: string): number {
   const before = known.get(text);
   if (before !== undefined) return before;
-  pen ??= begin();
+  // `null` is an answer too: there is no canvas here.
+  if (pen === undefined) pen = begin();
   const width = pen ? pen.measureText(text).width : text.length * LETTER;
   known.set(text, width);
   return width;
