@@ -474,6 +474,16 @@ def _days(n: int) -> datetime:
     return START - timedelta(days=n)
 
 
+def test_the_reason_counts_every_game_that_had_what_it_names(life, data_dir):
+    # A mate missed in a rook ending is handed to the step about rook endings, and was still a mate that was not seen.
+    check, mate = ("missed_check", []), ("missed_mate", ["rookEndgame"])
+    of_games(data_dir, [(_days(n), [check] if n < 3 else [mate] * 4 if n == 3 else []) for n in range(1, 31)])
+    alex = life("club")
+    said = "3 of your last 30 analysed games had a checkmate or a strong check you did not see."
+    assert alex.step("finish")["why"] == said
+    assert alex.step("rook-endings")["why"] == "1 of your last 30 analysed games had a costly slip in the endgame."
+
+
 def test_a_club_player_who_loses_pieces_to_forks_gets_forks_first(life, data_dir):
     forks, quiet = ("allowed_tactic", ["fork"]), ("quiet_mistake", [])
     of_games(data_dir, [(_days(n), [forks] * 2 + [quiet] * (n % 3 == 0)) for n in range(1, 31)])

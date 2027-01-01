@@ -502,7 +502,7 @@
           {"theme": "skewer", "level": "beginner", "count": 8, "right": 6}
         ],
         "shows": {
-          "said": "a pin, a skewer or another shot you missed",
+          "said": "a pin, a skewer or another shot you missed or allowed",
           "patterns": ["missed_tactic"],
           "themes": ["pin", "skewer"]
         }

@@ -858,6 +858,8 @@ The scale is in [docs/api.md](../docs/api.md), under `Level`.
 - Only what the player did without help counts, and only a skipped step is stored.
   The rest is worked out from the attempts, the finished lessons, the games against Stockfish and the analysed games.
 - Each mistake in the player's games belongs to one step, by `shows`: its theme first, and then its pattern.
+  That sets the order of the steps.
+  What a step says of the games counts every mistake with a pattern or a theme that it shows.
   A new pattern in `classify.py` therefore needs a step at each level from `beginner` to `strong`, which `tests/test_path.py` checks.
 - How many right answers a step takes is a judgement and was not measured.
 
