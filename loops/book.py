@@ -18,7 +18,7 @@ NOT_LOOPS = {"README", "ROUND", "SHIP"}
 
 # What says how a change is judged. The one that is judged never changes it.
 JUDGES = (
-    "loops/**", ".no-mistakes.yaml", "docs/REVIEW.md", "AGENTS.md", "CLAUDE.md",
+    "loops/**", ".no-mistakes.yaml", "docs/REVIEW.md", "AGENTS.md", "CLAUDE.md", "app/jest.config.js",
     "engine/evals/judge.py", "engine/evals/marking.py", "engine/evals/ruler.py", "engine/evals/compare.py",
     "engine/evals/checks.py", "engine/evals/truth.py", "engine/evals/labels.jsonl", "engine/evals/bank/**",
     "engine/evals/threads/**", "engine/evals/finding.jsonl", "engine/evals/choosing.jsonl",

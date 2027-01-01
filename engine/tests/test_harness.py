@@ -356,7 +356,14 @@ FOLLOWS = {
     "a plain yes": ("choose", (0.3, 0.7), checked_answer, {"english": 0.5}),
     "broken promise": ("check", (0.6, 0.9), broken_promises, {"likely": 0.75}),
 }
-DECIDES = "import json, sys; from tests import test_harness; print(json.dumps(test_harness.decided(sys.argv[1])))"
+DECIDES = """
+import importlib, json, os, sys
+for number, folder in json.loads(sys.argv[1]):
+    for name in [name for name in sys.modules if name.split(".")[0] in ("chess_coach", "evals", "tests")]:
+        del sys.modules[name]
+    os.environ["CHESS_COACH_HARNESS"] = folder
+    print(json.dumps(importlib.import_module("tests.test_harness").decided(number)))
+"""
 
 
 def decided(number: str) -> object:
@@ -365,21 +372,27 @@ def decided(number: str) -> object:
     return with_jev(asking, **says)[0]
 
 
-@pytest.mark.parametrize("number", FOLLOWS)
-def test_what_is_decided_follows_the_number_in_the_file(on, another, number):
-    """A number that also stands in a module does not: the file is changed, and the same thing is decided."""
-    step, values, _, says = FOLLOWS[number]
-    path = another / Path(harness.step(step).file).name
-    decisions = []
-    for value in values:
-        text, changed = re.subn(rf"^{number}: +\S+", f"{number}: {value}", path.read_text(encoding="utf-8"), flags=re.M)
-        assert changed == 1
-        path.write_text(text, encoding="utf-8")
-        done = starting(DECIDES, number, CHESS_COACH_HARNESS=str(another))
-        assert done.returncode == 0, done.stderr[-2000:]
-        decisions.append(json.loads(done.stdout.splitlines()[-1]))
-    low, high = values
-    assert decisions[0] != decisions[1], f"`{number}` was {low} and then {high}, Jev said {says}, and nothing changed"
+def test_what_is_decided_follows_the_numbers_in_the_files(on, another, tmp_path):
+    """A number that also stands in a module does not: the file is changed, and the same thing is decided. One Python
+    asks for all of them, because to start it takes the longest, and loads every module of ours anew for each."""
+    asked = []
+    for number, (step, values, _, _) in FOLLOWS.items():
+        for value in values:
+            folder = tmp_path / f"{len(asked)}"
+            shutil.copytree(another, folder)
+            path = folder / Path(harness.step(step).file).name
+            text = path.read_text(encoding="utf-8")
+            text, changed = re.subn(rf"^{number}: +\S+", f"{number}: {value}", text, flags=re.M)
+            assert changed == 1
+            path.write_text(text, encoding="utf-8")
+            asked.append((number, str(folder)))
+    done = starting(DECIDES, json.dumps(asked))
+    assert done.returncode == 0, done.stderr[-2000:]
+    decisions = [json.loads(line) for line in done.stdout.splitlines()]
+    assert len(decisions) == len(asked)
+    pairs = zip(FOLLOWS, decisions[::2], decisions[1::2], strict=True)
+    same = {number: FOLLOWS[number][1] for number, low, high in pairs if low == high}
+    assert not same, "These numbers were changed from the first to the second, and nothing changed"
 
 
 # ---------- the first ones that moved ----------
