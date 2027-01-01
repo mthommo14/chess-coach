@@ -7,7 +7,7 @@ themes: killBoxMate, triangleMate
 related: mates/ladder-mate, tactics/mating-attack
 ---
 
-When the king and the rook stand side by side on the edge of the board, it is mate if the queen protects the rook from two squares away on the diagonal.
+When the king and the rook stand side by side on the edge of the board, it is mate if the queen protects the rook from two squares away on the diagonal and stands on the same side of the rook as the king.
 Together the two cover a box of three by three squares, and the king is in it.
 It is a common way for a queen and a rook to finish a king that has been driven out.
 
@@ -19,4 +19,4 @@ It is a common way for a queen and a rook to finish a king that has been driven 
 ## Remember
 
 Look for it when their king stands at the edge and your queen and rook can both come close.
-It is no mate when nothing protects the rook next to the king.
+It is no mate when nothing protects the rook next to the king, or when the queen stands on the far side of the rook.

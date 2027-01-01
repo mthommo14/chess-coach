@@ -13,6 +13,11 @@ Study him for trades that lead into better endings.
 
 ## Asked
 
+- Who is Vladimir Kramnik?
+  The Russian who took the world title from Kasparov in 2000 without losing a game of the match.
+  He held it until 2007, when he lost it to Viswanathan Anand.
+  He stopped playing as a professional in 2019.
+  Study him for trades that lead into better endings.
 - What was Toiletgate?
   A quarrel in the title match of 2006.
   Topalov's manager complained that Kramnik went to his private bathroom too often, and the officials closed it.

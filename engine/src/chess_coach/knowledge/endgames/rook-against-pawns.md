@@ -14,6 +14,10 @@ Count it out: the pawn's moves against your king's steps.
 
 ## Asked
 
+- Can a rook stop passed pawns?
+  A rook alone stops one pawn.
+  If the king helps its pawn, the rook needs its own king close by.
+  Two connected pawns on their sixth row beat it, unless it can take one at once or its own king is near.
 - When do two pawns beat a rook?
   When they stand side by side on their sixth row and no king is near enough to help the rook.
   Further back the rook usually stops them, best with its own king in front of them.
