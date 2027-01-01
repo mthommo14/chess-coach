@@ -36,6 +36,14 @@ test('puzzles on what costs them most stand until they are pressed, and then nob
   expect(labels(leftAfter({ prompt: null, options: [LOOK, work, OLDER] }, work))).toEqual(['Yes, show me', 'Bring in the last 12 months']);
 });
 
+test('another try at reading the games stands once beside what was offered, and each goes when it is pressed', () => {
+  const again: Choices = { prompt: null, options: [option('Try again now', { kind: 'reading' })] };
+  const all = besideStanding(besideStanding(news, again), again)!;
+  expect(labels(all)).toEqual(['Yes, show me', 'Bring in the last 12 months', 'Try again now']);
+  expect(labels(leftAfter(all, all.options.at(-1)!))).toEqual(['Yes, show me', 'Bring in the last 12 months']);
+  expect(labels(leftAfter(all, LOOK))).toEqual(['Bring in the last 12 months', 'Try again now']);
+});
+
 test('a thread in which nothing goes stays the same one', () => {
   const thread = makeThread('t', 'teal', [freeBoard('b')], { choices: news });
   expect(goneOn(thread)).toBe(thread);

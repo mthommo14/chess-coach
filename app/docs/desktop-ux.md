@@ -496,6 +496,7 @@ While the games are on their way there is something to do: five puzzles stand on
 - Each of these is said once, and stands in the thread with its buttons until one is pressed, also after the page was closed (`store/standing.ts`).
   Whoever has taken the puzzles is not led to the analysis any more.
   Whoever is somewhere else when it comes gets one message with the way to it.
+  Where the reading stops with an error, "Try again now" stands after those buttons and takes none of them away.
 - It is asked how far it is every 1.5 seconds until the first game is ready, then every 10, every 6 in a queue and every 30 while the computer that does it is off (`jobs.ts`).
   Nothing is asked while the page is hidden, and at once when it is looked at again.
 
@@ -875,6 +876,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
   It comes down by the handle, by a press on the small board, by Escape, by the browser's Back, and by itself when something is put on the board.
 - Where the page scrolls, "All boards" stands at the end of the row of boards, and a row that goes along with the board never moves the page (`showInArea.ts`).
 - While it is low, the answers to press are one row that is pushed sideways.
+  They are smaller on a phone less than 375 wide, so that the two about what costs the player most are both whole from 320 on.
   Over 700 high the question over them may have two lines, because what is asked stands at its end.
   From 640 high the board leaves room for two lines of the coach with that row under them, or for four lines without it.
   Under 700 high the small diagram beside them waits until the sheet is up.

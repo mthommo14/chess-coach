@@ -30,6 +30,14 @@ const waitingIn = (threads: readonly Thread[]) => threads.find((thread) => said(
 /** What could not be read is read again after this, because after the last part no other comes that would do it. */
 const READ_AGAIN_MS = 10_000;
 
+/** Does it every so often while somebody sees the page. What it gives back ends that. */
+function readAgain(read: () => void): () => void {
+  const timer = setInterval(() => {
+    if (document.visibilityState !== 'hidden') read();
+  }, READ_AGAIN_MS);
+  return () => clearInterval(timer);
+}
+
 const sameWords = (item: TranscriptItem | undefined, next: TranscriptItem) =>
   item?.kind === 'assistant' && next.kind === 'assistant' && item.status === next.status && JSON.stringify(item.parts) === JSON.stringify(next.parts);
 
@@ -50,7 +58,8 @@ function announce(id: string, words: string) {
 
 function useReading() {
   const thread = waitingIn(useWorkspace().threads);
-  const job = useJobs().find(({ kind }) => kind === 'first') ?? null;
+  const jobs = useJobs();
+  const job = jobs.find(({ kind }) => kind === 'first') ?? null;
   const { data: player, kept, error } = usePlayer();
   const { hosted } = useSite();
   const [tries, setTries] = useState(0);
@@ -84,15 +93,11 @@ function useReading() {
     if (id !== null && why !== null) invalidate('player');
   }, [id, why]);
   // The work is over, but what is known of the player is from before its end, because reading it once more failed.
-  const behind = id !== null && !going && why === null && (error !== null || (player !== null && player.job !== null));
-  useEffect(() => {
-    if (!behind) return undefined;
-    const timer = setInterval(() => reload('player'), READ_AGAIN_MS);
-    return () => clearInterval(timer);
-  }, [behind]);
+  const behind = id !== null && !going && why === null && (error !== null || (player !== null && player.job !== null && !jobs.some(isGoing)));
+  useEffect(() => (behind ? readAgain(() => reload('player')) : undefined), [behind]);
   const here = player?.games ?? 0;
   useEffect(() => {
-    if (id !== null && why !== null) tell(id, [stoppedItem(why, here, hosted)], { choices: AGAIN });
+    if (id !== null && why !== null) tell(id, [stoppedItem(why, here, hosted)], { choices: besideStanding(workspace.thread(id)!.choices, AGAIN) });
   }, [id, why, here, hosted]);
 
   // Read before, or in the time this page was closed.
@@ -105,7 +110,7 @@ function useReading() {
   useEffect(() => {
     if (id === null || !found || why !== null) return undefined;
     let left = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stop: (() => void) | undefined;
     const has = (item: string) => said(workspace.thread(id)!, item) !== undefined;
     const isGone = () => left || workspace.thread(id) === null;
     const look = async () => {
@@ -131,15 +136,19 @@ function useReading() {
       if (last) announce(id, 'I have looked at your last game');
     };
     look().catch(() => {
-      if (!left) timer = setTimeout(() => setTries((before) => before + 1), READ_AGAIN_MS);
+      if (!left) stop = readAgain(() => setTries((before) => before + 1));
     });
     return () => {
       left = true;
-      clearTimeout(timer);
+      stop?.();
     };
   }, [id, found, seen, over, why, tries]);
   useEffect(() => {
-    if (id !== null && none) tell(id, [readItem(none), noGamesItem()], { choices: PLAY_FIRST });
+    if (id === null || !none) return;
+    const now = workspace.thread(id)!;
+    const reading = said(now, READING);
+    if (!said(now, FOUND) && !said(now, FEW)) tell(id, [readItem(none), noGamesItem()], { choices: PLAY_FIRST });
+    else if (reading?.kind === 'assistant' && reading.status === 'streaming') tell(id, [readItem(none)]);
   }, [id, none]);
 }
 

@@ -4,7 +4,7 @@ import type { Begins, Choice, Choices, Thread } from './model';
 
 const LASTING: ReadonlySet<Begins['kind']> = new Set(['game', 'practise', 'analysis', 'older', 'reading', 'account', 'nothing']);
 /** Each is a question of its own. The others are the answers to one. */
-const APART: ReadonlySet<Begins['kind']> = new Set(['game', 'practise', 'analysis', 'older']);
+const APART: ReadonlySet<Begins['kind']> = new Set(['game', 'practise', 'analysis', 'older', 'reading']);
 
 const lasts = ({ begins }: Choice): boolean => begins !== undefined && LASTING.has(begins.kind);
 const isApart = ({ begins }: Choice): boolean => begins !== undefined && APART.has(begins.kind);
@@ -20,10 +20,12 @@ export function goneOn(thread: Thread): Thread {
   return choices === thread.choices ? thread : { ...thread, choices };
 }
 
-/** New answers to press, after those that still stand: these belong to the news, which is last in the talk (coach/messages.ts). */
+/** New answers to press, after those that still stand: these belong to the news, which is last in the talk (coach/messages.ts). One that is offered once more is there once. */
 export function besideStanding(before: Choices | null, next: Choices | null): Choices | null {
   const still = standing(before);
-  return still && next ? { ...next, options: [...still.options, ...next.options] } : (next ?? still);
+  if (!still || !next) return next ?? still;
+  const others = still.options.filter(({ message }) => !next.options.some((one) => one.message === message));
+  return { ...next, options: [...others, ...next.options] };
 }
 
 /** What is left once this one has been pressed. Who practises has no more need of being led to why. */
