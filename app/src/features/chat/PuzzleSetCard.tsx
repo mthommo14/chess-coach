@@ -43,7 +43,7 @@ export function PuzzleSetCard({
   );
 }
 
-/** The card for a lesson the coach built. The phone has no lesson screen, so there it opens the lesson's puzzles. */
+/** The card for a lesson the coach built. The phone has no lesson screen, so it opens the lesson's puzzles. */
 export function LessonCard(props: {
   readonly lesson: LessonSummary;
   readonly fresh: boolean;
