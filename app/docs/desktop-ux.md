@@ -85,7 +85,9 @@ The one board of a thread has the name of the thread on its edge, and names of t
 - A right press, or a finger that stays, opens the menu of a board or a thread.
   A board of a page has no menu, so it comes down under a finger that stays and goes up again with it.
   A middle press closes a board of the thread, and puts another thread away from the edge without deleting it: it is still among all the boards, and hangs there again when it is used.
+  So does the small x that a tab shows at its end while the pointer is on it.
   Both can be undone.
+  A game against Stockfish that is over is listed under Games from its board, so closing that board says that it is gone from there too.
 - The "+" after the last one is for something new, and a dot on "All boards" says that something waits which has no room at the edge.
 - On a phone two are in sight and a finger pulls the rest along, up to twelve threads.
 

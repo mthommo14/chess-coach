@@ -475,6 +475,16 @@ describe('a game against Stockfish that is over', () => {
     expect(listed()).toEqual([3]);
   });
 
+  test('says that it goes from Games when its board is closed, and Undo brings it back there', () => {
+    put(over());
+    again();
+    const [kept, next] = thread().boards.map(({ id }) => id);
+    page.run(({ closeBoard }) => closeBoard(kept!));
+    expect([toast().text, boards(), listed()]).toEqual(['Closed, and gone from Games.', [''], []]);
+    toast().action!.run();
+    expect([boards(), listed(), thread().active]).toEqual([['e4 e5 Nf3', ''], [3], next]);
+  });
+
   test('is kept as well when it was left before the end', () => {
     put(played(gameFrom('p', { color: 'white', level: 3 }), ['e2e4', 'e7e5', 'g1f3', 'b8c6']));
     again();

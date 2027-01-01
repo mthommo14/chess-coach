@@ -112,6 +112,26 @@ test('a middle press closes a board of the thread, and puts another thread away'
   expect(away).toEqual(['t-Vienna']);
 });
 
+test('the x on a tab does the same, and opens nothing', () => {
+  const did: string[] = [];
+  page = draw(<Page closed={did} of={{ onAway: (id) => did.push(id), onOpen: (id) => did.push(`open ${id}`) }} />);
+  const closes = (card: HTMLElement) => card.querySelector<HTMLElement>('.closes')!;
+  const clicks = (card: HTMLElement) => {
+    for (const type of ['pointerdown', 'pointerup', 'click']) doing(() => closes(card).dispatchEvent(at(type)));
+  };
+  clicks(tab('A try'));
+  clicks(others()[0]!);
+  expect(did).toEqual(['A try', 't-Vienna']);
+  // The board on the table can go as well, and the tab is still called what its board is.
+  expect(tab('The game').getAttribute('aria-label')).toBe('The game');
+  clicks(tab('The game'));
+  expect(did.at(-1)).toBe('The game');
+  // The only board of a thread has none.
+  page.end();
+  page = draw(<Page first={BOARDS.slice(0, 1)} />);
+  expect(closes(tab('The game'))).toBeNull();
+});
+
 test('Shift and an arrow key hang a board one place on, and a thread between the two next to it', () => {
   const hung: unknown[] = [];
   page = draw(<Page edit={{ onHang: (id, to) => hung.push([id, to]) }} of={{ onHang: (id, before, after) => hung.push([id, before, after]) }} first={BOARDS.slice(0, 2)} />);

@@ -24,8 +24,9 @@ import { answerCoach, askIn, askLater, deleteAway, deleteWords, hearIn, renameAw
 import { drillTurn, type Drill } from '../drill';
 import { engine } from '../engine/engine';
 import { followJob } from '../jobs';
-import { reducedMotion } from '../motion';
 import { sidesIn } from '../library/ai/sides';
+import { gamesHere } from '../library/games/here';
+import { reducedMotion } from '../motion';
 import { invalidate, peek, readOnce, reload } from '../resource';
 import { judge, makeShow, outOf, pauseShow, playShow, retryMove, showEvent as laidOver, startShow, startTrial, tellBetter, triedFirst } from '../store/layers';
 import { fenIn, withoutFen } from '../store/fen';
@@ -212,8 +213,9 @@ export function closeBoard(id: string) {
       const back = threads.moveBoard(threads.addBoard(space, home.id, board), id, at);
       return home.active === id || on === undefined ? back : threads.showBoard(back, on);
     });
-  // Among all the boards one of another thread can go, and that is said here as well.
-  showToast('Closed.', { of: home.id === workspace.active().id ? home.id : null, action: { label: 'Undo', run: undo } });
+  // A game against Stockfish that is over is listed under Games from its board. Among all the boards one of another thread
+  // can go, and that is said here as well.
+  showToast(gamesHere([{ ...home, boards: [board] }]).length > 0 ? 'Closed, and gone from Games.' : 'Closed.', { of: home.id === workspace.active().id ? home.id : null, action: { label: 'Undo', run: undo } });
 }
 
 // ---------- opening something, in the thread that has it already or in a new one ----------

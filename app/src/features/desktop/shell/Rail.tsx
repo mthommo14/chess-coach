@@ -248,7 +248,7 @@ function BoardTabs({ edge, color, boards, active, beside, edit, hover, onHeld, o
               onLay={(side) => edit?.onBeside?.(board.id, side)}
               onOpen={() => onOpen(board.id)}
               onMore={edit ? (where) => more(board.id, where) : null}
-              onMiddle={many && edit ? () => close(board.id) : null}
+              away={many && edit ? { label: 'Close', run: () => close(board.id) } : null}
               set={{
                 role: 'tab',
                 className: `card${on ? ' on' : ''}${lies ? ' lies' : ''}`,
@@ -273,7 +273,7 @@ function BoardTabs({ edge, color, boards, active, beside, edit, hover, onHeld, o
 }
 
 /** One of them to press, to hold and to pull. */
-function Pulled({ set, children, hover, lies = false, onOpen, onMore, onMiddle, ...pull }: Parameters<typeof usePulledDown>[0] & {
+function Pulled({ set, children, hover, lies = false, onOpen, onMore, away, ...pull }: Parameters<typeof usePulledDown>[0] & {
   readonly set: ComponentProps<'button'>;
   readonly children: ReactNode;
   readonly hover: Hover;
@@ -281,7 +281,8 @@ function Pulled({ set, children, hover, lies = false, onOpen, onMore, onMiddle, 
   readonly lies?: boolean;
   /** The menu, where the pointer is or beside this. Null where there is none. */
   readonly onMore: ((where: Parameters<MenuHandle['open']>[0]) => void) | null;
-  readonly onMiddle: (() => void) | null;
+  /** What its x and a middle press do. */
+  readonly away: { readonly label: string; readonly run: () => void } | null;
 }) {
   const { onPointerDown } = usePulledDown({ ...pull, onOpen });
   /** A finger that had stayed has the menu now, and the click after it opens nothing. That of a key counts no presses. */
@@ -315,7 +316,7 @@ function Pulled({ set, children, hover, lies = false, onOpen, onMore, onMiddle, 
         cards.comesFrom(place);
         hover.up();
       }}
-      onAuxClick={(event) => event.button === 1 && onMiddle?.()}
+      onAuxClick={(event) => event.button === 1 && away?.run()}
       onContextMenu={(event: MouseEvent<HTMLElement>) => {
         if (!onMore) return;
         event.preventDefault();
@@ -324,6 +325,25 @@ function Pulled({ set, children, hover, lies = false, onOpen, onMore, onMiddle, 
       }}
     >
       {children}
+      {away ? (
+        // For a mouse. No button can stand in a button, and the keyboard and a finger have the same in the menu of the tab.
+        <span
+          className="closes"
+          aria-hidden
+          data-tip={away.label}
+          onPointerDown={(event) => {
+            // The tab is not pressed and not taken in the hand, and what hangs under the pointer once this one is gone does not come down.
+            event.stopPropagation();
+            down.onPointerDown(event);
+          }}
+          onClick={(event) => {
+            event.stopPropagation();
+            away.run();
+          }}
+        >
+          <Icon name="x" size={14} />
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -411,7 +431,7 @@ function Threads({ edge, threads, of, hover, onHeld }: { readonly edge: Edge; re
                   onLay={() => undefined}
                   onOpen={() => of.onOpen(id)}
                   onMore={(where) => more(id, where)}
-                  onMiddle={() => gone(id, of.onAway)}
+                  away={{ label: 'Put away', run: () => gone(id, of.onAway) }}
                   set={{
                     className: 'card',
                     'aria-label': wordsOf(title, about, state),
