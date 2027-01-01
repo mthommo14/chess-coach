@@ -703,3 +703,49 @@ def test_a_game_from_a_set_up_position_develops_nothing():
     # A few moves from the middle of a usual game do not show how it began.
     later = row(usual, "b1c3", 40, 40, "2. Nf3", ply=3) | quiet
     assert commentary.comments([later])[0]["comment"] == "Develops the knight."
+
+
+# ---------- what was found by holding every sentence against the board ----------
+
+
+def test_a_pawn_that_is_won_back_much_later_is_no_trade():
+    """The Berlin Defence: Black takes a pawn with 4...Nxe4, and White has it back after four more moves."""
+    fen = "r1bqkb1r/pppp1ppp/2n2n2/1B2p3/4P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 5 4"
+    r = row(fen, "f6e4", -20, -20, "Nxe4 d4 Nd6", ply=8)
+    nxt = after(r, "d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8+ Kxd8")
+    assert say(r, None, nxt)["comment"] == "Takes a pawn, which is won back later."
+
+
+def test_two_rooks_that_take_each_other_are_no_fork():
+    r = row("2r3k1/5pp1/7p/8/8/8/4RPPP/4R1K1 w - - 0 30", "e2e8", 0, 0, "Re8+ Rxe8 Rxe8+ Kh7", ply=59)
+    assert "Fork" not in say(r, None, after(r, "Rxe8 Rxe8+ Kh7 Kf1 Kg6"))["comment"]
+    board = chess.Board("2r3k1/5pp1/7p/8/1b6/8/4RPPP/4R1K1 w - - 0 30")
+    assert exchange.forks(board, chess.Move.from_uci("e2e8")) == []
+
+
+def test_one_more_guard_is_no_reason_where_it_changes_nothing():
+    """After the queens are off the bishop takes on f3 and the pawn takes back, with the queen on d1 or without it."""
+    fen = "r2r2k1/5pp1/1p5p/2bb4/1B2R3/5BqP/P5P1/1R1Q3K w - - 0 30"
+    r = row(fen, "d1e1", -82, -510, "Rg4 Qe5 Bxd5 Rxd5", ply=59, mine=False)
+    said = say(r, None, after(r, "Qxe1+ Rexe1 Bxf3 gxf3 Rxa2 Bxc5 bxc5 Red1"))["comment"]
+    assert said.startswith("Lets you win a pawn, starting with 30...Qxe1+. ")
+
+
+def test_a_better_capture_is_not_called_a_move_that_attacks():
+    """20...Qxa2 takes a pawn and attacks another, in a game of the made-up player."""
+    fen = "r2r2k1/p3bppp/1p6/4P3/2qB4/2P2Q1P/PP4P1/3R1RK1 b - - 0 20"
+    r = row(fen, "h7h6", -42, -192, "Qxa2 e6 f6 Rfe1 Qxb2 Bf2 Rxd1 Rxd1", ply=40)
+    said = say(r, None, after(r, "e6 f6 Qg4 Rd6 Rde1 Rad8"))["comment"]
+    assert said.startswith("There was a capture that attacked the pawn on b2.")
+
+
+def test_all_of_the_material_is_not_some_of_it():
+    """A rook for a knight, and by the end of the line two pawns for the rest."""
+    fens = ("1rb2rk1/p1p2p2/7p/1p1p2p1/4Pn1N/PP6/1P3RPP/3R2K1 w - - 0 22",
+            "1rb2rk1/p1p2p2/7p/1p1p2p1/4PR1N/PP6/1P4PP/3R2K1 b - - 0 22",
+            "1rb2rk1/p1p2p2/7p/1p1p4/4Pp1N/PP6/1P4PP/3R2K1 w - - 0 23")  # fmt: skip
+    r = row(fens[2], "d1d5", -607, -607, "Rxd5 Rb6", ply=45)
+    rows = [row(fens[0], "f2f4", -607, -607, "Rxf4", ply=43),
+            row(fens[1], "g5f4", 607, 607, "gxf4", ply=44, mine=False),
+            r, after(r, "Rb6 Rc5 Rd8 Rxc7 Rbd6 Nf3 Bg4")]  # fmt: skip
+    assert commentary.comment(rows, 2)["comment"] == "Gets the material back."

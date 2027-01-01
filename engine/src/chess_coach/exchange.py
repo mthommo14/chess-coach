@@ -257,6 +257,10 @@ def forks(board: chess.Board, move: chess.Move) -> list[chess.PieceType]:
             out.append(chess.KING)
             continue
         value = VALUES[target.piece_type]
+        if value <= VALUES[mover] and any(
+            after.generate_legal_moves(chess.BB_SQUARES[square], chess.BB_SQUARES[move.to_square])
+        ):
+            continue  # it takes the attacker off: that is a trade
         worth = value > VALUES[mover] or not after.attackers(not me, square)
         if value >= 3 and worth and not after.is_pinned(me, move.to_square):
             out.append(target.piece_type)

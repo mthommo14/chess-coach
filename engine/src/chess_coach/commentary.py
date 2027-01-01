@@ -347,9 +347,15 @@ def _won(m: _Move) -> str | None:
             # No trade: what it costs comes back with more, or what it takes is paid for later.
             pays = m.soon.last > 0 and exchange.borne_out(m.board, line, m.me, m.cp_after)
             return f"Wins {m.haul(line, m.soon.ply, m.me, True)}." if pays and not m.run else None
+        if net == 0 and m.soon.first + m.run > 0:
+            # Nothing was traded: it is taken for nothing, and as much goes back somewhere else.
+            alone = not m.run and m.soon.first == exchange.VALUES[m.board.piece_type_at(m.move.to_square) or chess.PAWN]
+            return f"Takes a {m.taken}, which is won back later." if alone and m.soon.last == 0 else None
         if net == 0:
             return "Completes an even trade." if m.run else "An even trade."
-        return "Gets some of the material back." if m.soon.sure > 0 else None
+        if m.soon.sure <= 0:
+            return None
+        return f"Gets {'the' if m.soon.last + m.run >= 0 else 'some of the'} material back."
     forked = exchange.forks(m.board, m.move) if m.row["cls"] in ("Best", "Excellent") else []
     wins = f", which wins {haul}" if net >= 1 else ""
     if forked:
@@ -427,7 +433,7 @@ def _bad(m: _Move) -> str:
         return f"{threat} {change}"
     if (idea := what_it_does(board, best)) and not idea.startswith("moves"):
         verb, rest = idea.split(" ", 1)
-        return f"There was a move that {PAST[verb]} {rest}. {change}"
+        return f"There was a {'capture' if board.is_capture(best) else 'move'} that {PAST[verb]} {rest}. {change}"
     traits = events.move_traits(board, best)
     if m.develops(best):
         return f"There was a piece still to develop. {change}"
@@ -708,11 +714,26 @@ def _left_behind(m: _Move, reply: chess.Move) -> str | None:
             if i == 0 and left in chess.SquareSet.between(taking.from_square, taking.to_square):
                 return f"{_piece_on(m.board, left)} was in its way"
             guards = _could_take_back(m.board, left, taking, b.piece_at(taking.from_square))
-            if guards and taking.to_square not in m.after.attacks(m.move.to_square):
+            if guards and taking.to_square not in m.after.attacks(m.move.to_square) and _missed_there(m, b, taking):
                 return f"{_piece_on(m.board, left)} was guarding {chess.square_name(taking.to_square)}"
             return None
         b.push(taking)
     return None
+
+
+def _missed_there(m: _Move, board: chess.Board, taking: chess.Move) -> bool:
+    """Whether the guard that left makes a difference to what `taking` wins. Where something else can still take back,
+    one more guard may not."""
+    after = board.copy(stack=False)
+    after.push(taking)
+    if not any(after.generate_legal_captures(to_mask=chess.BB_SQUARES[taking.to_square])):
+        return True
+    left, now = m.move.from_square, m.move.to_square
+    stayed = board.copy(stack=False)
+    if stayed.piece_at(now) == m.after.piece_at(now):
+        stayed.remove_piece_at(now)
+    stayed.set_piece_at(left, m.board.piece_at(left))
+    return exchange.gain(stayed, taking.to_square) < exchange.gain(board.copy(stack=False), taking.to_square)
 
 
 def _could_take_back(board: chess.Board, guard: chess.Square, taking: chess.Move, taker: chess.Piece) -> bool:
