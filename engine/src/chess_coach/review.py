@@ -374,8 +374,19 @@ def mistakes(days: int | None = None, time_class: str | None = None) -> dict:
     }  # fmt: skip
 
 
+def winning_not_won() -> int:
+    """How many games of the kind the player plays they were winning and did not win, however it went from there: by one
+    move, by several, or on the clock."""
+    with db.connect() as con:
+        return con.execute(
+            f"SELECT count(*) {_REPORTS} AND g.time_class = ? AND g.outcome <> 'W' AND r.best_win >= ?",
+            [config.time_class(), classify.WINNING],
+        ).fetchone()[0]
+
+
 def thrown_away(limit: int = 3, time_class: str | None = None) -> list[dict]:
-    """Games the player was winning and did not win, the biggest drop first, each with the move that did it."""
+    """Games in which one move took the player from winning to level or worse and that they did not win, the biggest
+    drop first, each with that move."""
     time_class = time_class or config.time_class()
     with db.connect() as con:
         rows = queries.fetch_dicts(con.execute(

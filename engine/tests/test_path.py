@@ -297,6 +297,29 @@ def of_games(data_dir, games: list[tuple[datetime, list[tuple[str, list[str]]]]]
     db.build()
 
 
+@pytest.mark.parametrize(
+    ("best", "why"),
+    [
+        ((85.0, 85.0, 100.0), "There are 3 games that you were winning and did not win."),
+        ((75.0, 75.0, 100.0), "There is one game that you were winning and did not win."),
+    ],
+)
+def test_every_game_that_was_winning_and_not_won_is_counted(life, data_dir, best, why):
+    alex = life("club")
+    world.build(data_dir, outcome="L")
+    # One move gave games 1 and 2 away. No single move did in game 3, where the time ran out.
+    games = pl.read_parquet(config.games_parquet())
+    pl.concat([games, games[:1].with_columns(game_id=pl.lit("3"))]).write_parquet(config.games_parquet())
+    moves = pl.read_parquet(config.moves_parquet())[:1].with_columns(mover_win_before=75.0, mover_win_after=20.0)
+    pl.concat([moves, moves.with_columns(game_id=pl.lit("2"))]).write_parquet(config.moves_parquet())
+    reports = [{c: None for c in schemas.GAME_REPORTS}
+               | {"game_id": game, "end_time": START, "time_class": "rapid", "best_win": win}
+               for game, win in zip(("1", "2", "3"), best, strict=True)]  # fmt: skip
+    pl.DataFrame(reports, schema=schemas.GAME_REPORTS).write_parquet(config.parquet_dir() / "game_reports.parquet")
+    db.build()
+    assert alex.step("win-won-games")["why"] == why
+
+
 def ids(found: dict) -> list[str]:
     return [s["id"] for s in found["steps"]]
 

@@ -139,6 +139,13 @@ class Record:
         return []
 
     @cached_property
+    def winning_not_won(self) -> int:
+        """All of them, also those that no single move gave away (`thrown` holds the others)."""
+        with contextlib.suppress(db.DatabaseMissingError):
+            return review.winning_not_won()
+        return 0
+
+    @cached_property
     def level_to_play(self) -> int:
         return strength.player()["level"]
 
@@ -535,8 +542,9 @@ def _why(one: Step, steps: list[Step], record: Record) -> str:
         return had if len(newest) >= MIN_GAMES else f"{had} That is a first hint and not a pattern yet."
     if "own" in one.data:
         return f"There are {record.own_puzzles} puzzles made from your own games."
-    if "thrown" in one.data:
-        return f"There are {len(record.thrown)} games that you were winning and did not win."
+    if "thrown" in one.data and (games := record.winning_not_won):
+        are = "is one game" if games == 1 else f"are {games} games"
+        return f"There {are} that you were winning and did not win."
     if "why" in one.data:
         return one.data["why"]
     at = steps.index(one)
