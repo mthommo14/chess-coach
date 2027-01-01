@@ -1015,6 +1015,7 @@ Long work in the background.
   It is `null` again while such a job looks for new games once more, and always for a `refresh` on the player's own computer.
 - `labels` gives the moves of analysed games the labels of the `rules` ([GameReview](#gamereview)).
   Nobody starts it: it is there by the time that a `game`, a `refresh` or a `first` is `done`, if any game lacks those labels.
+  When it cannot be put in, the job before it is `done` all the same, and the next one puts it in.
   After a `game` it is about that one, which is its `game_id`, and games that were waiting for labels already come after it.
   After a `first` it is about every game, and after a `refresh` about the newest 10 that have none, or as many as came in when that is more.
   On the hosted copy it goes on after both of these until every analysed game has them.

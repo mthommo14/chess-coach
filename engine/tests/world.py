@@ -91,6 +91,24 @@ def a_miss_and_a_great_move() -> None:
     classify.run()  # which makes the database as well
 
 
+def a_best_move_that_is_a_mistake() -> None:
+    """Game 1 has 3.Bb5 Nf6. The stored search likes 3.Bb5 best, and the labels of the game call it a mistake."""
+    bb5 = {"fen_before": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3", "san": "Bb5",
+           "uci": "f1b5", "best_san": "Bb5", "best_uci": "f1b5", "best_line": "Bb5 a6 Ba4", "loss": 0.107,
+           "mover_win_before": 63.5, "mover_win_after": 52.8, "eval_before_cp": 150, "eval_after_cp": 30}  # fmt: skip
+    nf6 = {"fen_before": "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3", "san": "Nf6",
+           "uci": "g8f6", "best_san": "Nf6", "best_uci": "g8f6", "best_line": "Nf6 O-O", "eval_before_cp": 30,
+           "eval_after_cp": 30, "mover_win_before": 47.2, "mover_win_after": 47.2}  # fmt: skip
+    first, second = pl.read_parquet(config.moves_parquet()).sort("ply").to_dicts()
+    pl.DataFrame([first | bb5, second | nf6], schema=schemas.MOVES).write_parquet(config.moves_parquet())
+    labels = [
+        {"game_id": "1", "ply": 1, "label": "Mistake", "reason": "", "sure": 0.9, "other": "Inaccuracy", "rules": 1},
+        {"game_id": "1", "ply": 2, "label": "Best", "reason": "", "sure": 0.9, "other": "Inaccuracy", "rules": 1},
+    ]
+    pl.DataFrame(labels, schema=schemas.MOVE_LABELS).write_parquet(config.parquet_dir() / "move_labels.parquet")
+    classify.run()  # which makes the database as well
+
+
 def build(data_dir, opponent: str = "opp", outcome: str = "W") -> None:
     """The data of whoever `config.playing_as` names. The game ids are always the same; `opponent` tells them apart."""
     pq = config.parquet_dir()

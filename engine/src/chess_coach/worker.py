@@ -543,13 +543,15 @@ def _finish(job: dict, step: str) -> None:
     that this one is done finds it there."""
     from chess_coach import labelled_games
 
-    if config.moves_parquet().exists() and labelled_games.unlabelled():
-        work_queue.labels(job["player_id"], job["args"].get("game_id"))
+    with jobs.labels_can_wait():
+        if config.moves_parquet().exists() and labelled_games.unlabelled():
+            work_queue.labels(job["player_id"], job["args"].get("game_id"))
     work_queue.finish(job, step)
 
 
 def _labels(job: dict, telling: _Telling) -> After:
-    """The labels of some games, or of the one that this is about. Its `ready` is how many the site has of them."""
+    """The labels of some games, or of the one that this is about. Its `ready` is how many the site has of them. They go
+    there also when this try has made none: the one before may have been cut short with its labels on this disk only."""
     from chess_coach import labelled_games
 
     with _with_their_tables(job):
@@ -558,8 +560,7 @@ def _labels(job: dict, telling: _Telling) -> After:
     telling.tell(step=jobs.LABELLING)
     labelled_games.behind(1 if game_id else LABELLED_IN_ONE_TURN, game_id, lambda: None, make_room=False)
     more = labelled_games.into_the_database()
-    if more:
-        telling.show(result={"ready": labelled_games.count()})
+    telling.show(result={"ready": labelled_games.count()})
     if more and not game_id and labelled_games.unlabelled():
         return partial(work_queue.next_part, job, work_queue.WAITS)
     return partial(work_queue.finish, job, "Finished")

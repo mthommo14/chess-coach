@@ -12,6 +12,7 @@ No job asks Claude for anything: cluster titles written by a model stay a separa
 """
 
 import contextlib
+import logging
 import os
 import signal
 import subprocess
@@ -26,6 +27,8 @@ from chess_coach import accounts, config, endpoints, fullspeed, state, work_queu
 from chess_coach.config import ENGINE_ROOT, data_dir, hosted
 from chess_coach.lazy import pl
 from chess_coach.work_queue import JobError
+
+log = logging.getLogger("chess_coach.jobs")
 
 MAX_DAYS = 365
 REFRESH_DAYS = 7  # how far back a refresh looks unless told otherwise
@@ -105,6 +108,16 @@ def label_after(kind: str, result: dict) -> None:
     job, added = state.add_job(LABELS, {"games": games, "game_id": result.get("game_id")})
     if added:
         _spawn(job["id"])
+
+
+@contextlib.contextmanager
+def labels_can_wait() -> Iterator[None]:
+    """For putting in the labels at the end of a job that somebody waited for. What goes wrong with that is in the log,
+    and the job itself is done all the same: nobody waits for labels, and the next job puts them in again."""
+    try:
+        yield
+    except Exception:
+        log.exception("the labels of the moves are left to the next job")
 
 
 def _of_the_site() -> str | None:
@@ -358,7 +371,8 @@ def run(job_id: str) -> None:
                 else:
                     result = _refresh(Doing(tell, tell), job["args"])
         if job["kind"] != LABELS:
-            label_after(job["kind"], result)
+            with labels_can_wait():
+                label_after(job["kind"], result)
         state.update_job(job_id, result=result, status="done", step=result.get("note") or "Finished")
     except BaseException as err:
         state.update_job(job_id, status="failed", error=_plain(err))

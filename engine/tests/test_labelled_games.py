@@ -307,6 +307,25 @@ def test_a_game_that_was_just_looked_at_gets_its_labels_by_itself(asked, spawned
     assert (done["status"], done["result"]) == ("done", {"ready": 1})
 
 
+@pytest.mark.parametrize("wrong", ["a table that cannot be read", "a process that does not start"])
+def test_a_job_is_done_also_when_its_labels_cannot_be_put_in(asked, spawned, monkeypatch, caplog, wrong):
+    monkeypatch.setattr(jobs, "look_at", lambda doing, args: {"game_id": args["game_id"], "new_games": 1, "ready": 1})
+    looked, _ = state.add_job("game", {"game_id": "castling"})
+    with monkeypatch.context() as patch:
+        if wrong == "a table that cannot be read":
+            labelled_games.file().write_bytes(b"cut short")
+        else:
+            patch.setattr(jobs, "_spawn", lambda job_id: (_ for _ in ()).throw(OSError("no process")))
+        jobs.run(looked["id"])
+    done = jobs.get(looked["id"])
+    assert (done["status"], done["step"], done["error"]) == ("done", "Finished", None)
+    assert done["result"] == {"game_id": "castling", "new_games": 1, "ready": 1}
+    assert caplog.messages == ["the labels of the moves are left to the next job"]
+    labelled_games.file().unlink(missing_ok=True)
+    jobs.run(after("game", {"game_id": "castling"})["id"])
+    assert review.review("castling")["labelled_by"] == "rules"
+
+
 def test_each_review_has_its_labels_as_soon_as_they_are_made(asked, spawned, monkeypatch):
     told, tell = [], jobs._tell_here
 

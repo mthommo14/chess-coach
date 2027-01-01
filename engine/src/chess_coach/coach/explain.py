@@ -292,15 +292,19 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         before = _search(start, depth)
         pv, cp_before = list(before["pv"]), before["score"].pov(mover).score(mate_score=MATE_CP)
     best = move if after.is_checkmate() else pv[0]  # no move is better than mate
+    solving = practice.is_solving(session_id, start) and move != best
+    own = stored if stored and move.uci() == stored["uci"] else None
+    # A try at a puzzle has the label of `verdict`.
+    shown = review.labels_shown(own["game_id"])[own["ply"]] if own and not solving else None
     if after.is_game_over():
         cp_after = MATE_CP if after.is_checkmate() else 0
         reply: list[str] = []
-    elif move == best:
+    elif move == best and not (shown and shown[0] in commentary.BAD):
         cp_after = cp_before
         reply = _line(after, pv[1:], 2 * ahead)
-    elif stored and move.uci() == stored["uci"]:
-        cp_after = sign * stored["eval_after_cp"]
-        line = events.line_ucis(after.fen(), stored["reply_line"]) if stored["reply_line"] else []
+    elif own:
+        cp_after = sign * own["eval_after_cp"]
+        line = events.line_ucis(after.fen(), own["reply_line"]) if own["reply_line"] else []
         reply = _line(after, [chess.Move.from_uci(u) for u in line], 2 * ahead)
     else:
         found = _search(after, depth)
@@ -309,11 +313,8 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     win_before, win_after = win_pct(cp_before), win_pct(cp_after)
     # Two searches of nearly the same position can disagree a little; a move cannot improve on the best one.
     loss = max(0.0, (win_before - win_after) / 100)
-    label, close = classify(loss, move == best), None
+    label, close = shown or (classify(loss, move == best), None)
     voice = _voice(args, default, session_id)
-    solving = practice.is_solving(session_id, start) and move != best
-    if stored and move.uci() == stored["uci"] and not solving:  # a try at a puzzle has the label of `verdict`
-        label, close = review.labels_shown(stored["game_id"])[stored["ply"]]
     if solving:  # the better move often still works a move later, and the line must not play it for them
         reply = next((reply[:i] for i in range(1, len(reply), 2) if reply[i] == best.uci()), reply)
     rows = facts.verdict_rows(start, move, (sign * cp_before, pv), (sign * cp_after, _moves(reply)))

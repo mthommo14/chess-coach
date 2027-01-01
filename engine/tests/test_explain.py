@@ -208,6 +208,18 @@ def test_the_coach_says_the_label_that_the_board_shows(built):
     assert explain.explain_move({"game_id": "1", "ply": 1, "move": "e4"}, "s1")["label"] == "Best"
 
 
+def test_a_bad_label_on_the_best_move_comes_with_what_the_review_says_it_cost(built):
+    world.a_best_move_that_is_a_mistake()
+    shown = review.review("1")["moves"][0]
+    assert (shown["label"], shown["comment"]) == ("Mistake", "Your win chance went from 63% to 53%.")
+    out = explain.explain_move({"game_id": "1", "ply": 1, "move": "Bb5", "ahead": 1}, "s1")
+    assert out["label"] == "Mistake" and "better" not in out
+    assert out["verdict"].startswith("Mistake. 3.Bb5 takes your win chance from 63% to 53%: ")
+    assert (out["win_chance_before"], out["win_chance_after"]) == (63, 53)
+    assert "before it; now " in out["answer"] and "still" not in out["answer"]
+    assert out["what_follows"][1].startswith("3...Nf6")  # the line that the review plays out
+
+
 def test_a_move_with_nothing_to_say_about_it_has_its_label(built):
     world.a_miss_and_a_great_move()
     you = facts.Voice(chess.WHITE)

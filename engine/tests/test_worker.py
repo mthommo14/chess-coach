@@ -513,6 +513,35 @@ def test_labels_that_were_cut_short_are_on_the_site_in_the_end(one, fetched, lab
     assert shown_by(player_id, on_the_site) == {"110": "rules"}
 
 
+def test_labels_that_could_not_be_sent_are_on_the_site_after_the_next_try(
+    one, fetched, labelling, supabase, on_the_site
+):
+    player_id = world.add("acct_00000000p1")
+    q.game(player_id, "110")
+    one.look()
+    [job] = q.active(player_id)
+    supabase.away = True
+    one.look()
+    supabase.away = False
+    assert labelling == [1] and q.get(player_id, job["id"])["status"] == "queued"
+    assert shown_by(player_id, on_the_site) == {"110": "bands"}
+    world.change("UPDATE work SET not_before = 0")
+    work(one)
+    assert labelling == [1, 0] and shown_by(player_id, on_the_site) == {"110": "rules"}
+    done = q.get(player_id, job["id"])
+    assert (done["status"], done["result"]) == ("done", {"ready": 1})
+
+
+def test_a_game_is_done_also_when_its_labels_cannot_be_put_in(one, fetched, labelling, monkeypatch, on_the_site):
+    monkeypatch.setattr(labelled_games, "unlabelled", lambda: (_ for _ in ()).throw(OSError("no such table")))
+    player_id = world.add("acct_00000000p1")
+    q.game(player_id, "110")
+    work(one)
+    [done] = q.latest(player_id, 1)
+    assert (done["status"], done["step"], done["error"]) == ("done", "Finished", None)
+    assert shown_by(player_id, on_the_site) == {"110": "bands"} and q.active(player_id) == []
+
+
 # ---------- the site ----------
 
 

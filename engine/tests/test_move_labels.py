@@ -5,7 +5,6 @@ What Stockfish said about them is kept in the test data (`tests/searched.py`), s
 import hashlib
 import re
 from dataclasses import replace
-from pathlib import Path
 
 import chess
 import pytest
@@ -222,7 +221,16 @@ def test_a_change_of_a_number_is_a_new_version():
     assert (move_labels.RULES, known) == (1, "3af652010f37")
 
 
-def test_every_number_is_used():
-    text = Path(move_labels.__file__).read_text(encoding="utf-8")
-    asked = set(re.findall(r'(?:\br|numbers\(\))\["(\w+)"\]', text))
-    assert asked == set(move_labels.numbers())
+def test_every_number_is_used(monkeypatch):
+    asked = set()
+
+    class Noted(dict):
+        def __getitem__(self, name):
+            asked.add(name)
+            return super().__getitem__(name)
+
+    numbers = Noted(move_labels.numbers())
+    monkeypatch.setattr(move_labels, "numbers", lambda: numbers)
+    for name in searched.NAMES:
+        judge(searched.game(name))
+    assert asked == set(numbers)
