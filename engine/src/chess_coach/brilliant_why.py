@@ -93,20 +93,24 @@ def _answer(board: chess.Board, move: chess.Move, found: dict, info: chess.engin
     after.push(move)
     line = [m.uci() for m in info["pv"]]
     reply = info["pv"][0]
-    if found["gives"] and chess.square_name(reply.to_square) == found["square"]:
+    taken = bool(found["gives"]) and chess.square_name(reply.to_square) == found["square"]
+    if taken:
         taker = chess.piece_name(after.piece_type_at(reply.from_square))
         when = f"If their {taker} takes {'yours' if taker == found['gives'] else 'the ' + found['gives']}"
     elif found["gives"]:
         when = f"If they leave the {found['gives']} alone"
     else:
         when = "Against the best answer"
-    then, plies = _outcome(board, move, line, info["score"].pov(me))
+    then, plies = _outcome(board, move, line, info["score"].pov(me), taken)
     return {"uci": line[0], "san": after.san(reply), "comment": f"{when}, {then}.",
             "line": verdict.told(after.fen(), line[:plies], me)}  # fmt: skip
 
 
-def _outcome(board: chess.Board, move: chess.Move, line: list[str], score: chess.engine.Score) -> tuple[str, int]:
-    """What the line comes to, as the end of a sentence, and how many moves of it show that."""
+def _outcome(
+    board: chess.Board, move: chess.Move, line: list[str], score: chess.engine.Score, taken: bool
+) -> tuple[str, int]:
+    """What the line comes to, as the end of a sentence, and how many moves of it show that. What was not `taken` does
+    not come back."""
     me, win = board.turn, chance(score.score(mate_score=MATE_CP))
     mate = score.mate()
     if mate is not None and mate > 0:
@@ -122,9 +126,11 @@ def _outcome(board: chess.Board, move: chess.Move, line: list[str], score: chess
     if counted.ply and counted.last > 0:
         return f"you win {exchange.won(board, whole[: counted.ply], me)}", plies
     if counted.ply and counted.last == 0:
-        return f"you get it all back, with a win chance of {win}%", plies
+        return f"you {'get it all back' if taken else 'have lost nothing'}, with a win chance of {win}%", plies
     if settled:
         cost = f"you give up {_points(-counted.last)} in all"
+    elif not taken:
+        return f"your win chance is {win}%", SHOWN
     else:
         cost = f"{'not all of it' if _takes(board, whole[: SHOWN + 1]) else 'nothing'} is won back at once"
     return f"{cost}, but your win chance is {win}%", SHOWN
@@ -143,13 +149,14 @@ def _drawn(board: chess.Board, line: list[str]) -> str | None:
 def _on_my_turn(board: chess.Board, line: list[str]) -> exchange.Swing:
     """What a line wins that never settles, because one capture follows another to its end. Where the side that gave
     the piece is to move, the other side has just taken what it could, so the count there promises too little if
-    anything."""
+    anything. What can be taken at that point is not lost either."""
     me, start, b = board.turn, exchange.balance(board, board.turn), board.copy(stack=False)
     counts = {}
     for ply, uci in enumerate(line, 1):
         b.push_uci(uci)
         if b.turn == me and ply > 2:  # before that the piece has only been taken
-            counts[ply] = exchange.balance(b, me) - start
+            won = exchange.balance(b, me) - start
+            counts[ply] = won if won > 0 else min(0, won + exchange.offered(b))
     if not counts:
         return exchange.Swing()
     last = list(counts.values())[-1]
