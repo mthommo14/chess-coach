@@ -24,8 +24,9 @@ import { answerCoach, askIn, askLater, deleteAway, deleteWords, hearIn, renameAw
 import { drillTurn, type Drill } from '../drill';
 import { engine } from '../engine/engine';
 import { followJob } from '../jobs';
-import { reducedMotion } from '../motion';
 import { sidesIn } from '../library/ai/sides';
+import { gamesHere } from '../library/games/here';
+import { reducedMotion } from '../motion';
 import { invalidate, peek, readOnce, reload } from '../resource';
 import { judge, makeShow, outOf, pauseShow, playShow, retryMove, showEvent as laidOver, startShow, startTrial, tellBetter, triedFirst } from '../store/layers';
 import { fenIn, withoutFen } from '../store/fen';
@@ -33,7 +34,7 @@ import { endFen, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type PlaySubject, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
-import { clockOff, gameFrom, hasMoved, isAgainst, hinted, isGame, isPlaying, isTwo, leadOf, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
+import { clockOff, gameFrom, gameId, hasMoved, isAgainst, hinted, isGame, isPlaying, isTwo, leadOf, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
 import { isBeforeQuestion } from '../store/soFar';
 import { leftAfter } from '../store/standing';
 import { actOnPuzzle, aiBoard, aiTitle, answerWhole, backToGame, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playOn, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
@@ -42,6 +43,7 @@ import { phaseOf, walkBoard, walkToCome } from '../store/walk';
 import { newId, workspace } from '../store/workspace';
 import { showToast } from '../toast';
 import { putAiGame } from './aiGames';
+import { setAside } from './aside';
 import { beginIn } from './begins';
 import { missKey, moreKey } from './data';
 import { bestShow, missShow, replyShow, solutionShow, triedShow } from './shows';
@@ -211,8 +213,9 @@ export function closeBoard(id: string) {
       const back = threads.moveBoard(threads.addBoard(space, home.id, board), id, at);
       return home.active === id || on === undefined ? back : threads.showBoard(back, on);
     });
-  // Among all the boards one of another thread can go, and that is said here as well.
-  showToast('Closed.', { of: home.id === workspace.active().id ? home.id : null, action: { label: 'Undo', run: undo } });
+  // A game against Stockfish that is over is listed under Games from its board. Among all the boards one of another thread
+  // can go, and that is said here as well.
+  showToast(gamesHere([{ ...home, boards: [board] }]).length > 0 ? 'Closed, and gone from Games.' : 'Closed.', { of: home.id === workspace.active().id ? home.id : null, action: { label: 'Undo', run: undo } });
 }
 
 // ---------- opening something, in the thread that has it already or in a new one ----------
@@ -485,11 +488,12 @@ function toPuzzle(how: (board: Board) => Board) {
   if (isPlaying(before) && !isPlaying(workspace.onShow())) gameLeft(before);
   workspace.changeThread(withoutLateClue);
 }
-/** The game that went on from a puzzle has given way to another puzzle. It is kept like any that is left. */
+/** The game that went on from a puzzle has given way to another puzzle. It is kept like any that is left, and stays in the thread, over or not. */
 function gameLeft(game: Board) {
   keep(game);
-  if (!isGame(game) || !hasMoved(game)) return;
-  showToast('You left your game.', { short: 'Left your game', of: workspace.active().id, action: { label: 'Undo', run: () => change((board) => backToGame(board, game), game.id) } });
+  const kept = setAside(game);
+  if (kept === null && (!isGame(game) || !hasMoved(game))) return;
+  showToast('You left your game.', { short: 'Left your game', of: workspace.active().id, action: { label: 'Undo', run: () => putBackOn(game.id, kept, (board) => backToGame(board, game)) } });
 }
 export const openPuzzleAt = (index: number) => toPuzzle((board) => openPuzzle(board, index, now()));
 export function nextPuzzle() {
@@ -562,46 +566,61 @@ export function resign() {
   showToast(isTwo(before) ? 'The game is over.' : 'You gave up.', { of: workspace.active().id, action: { label: 'Undo', run: () => change(() => before, before.id) } });
 }
 
-/** The same position against Stockfish once more, with the same side or the other one, or the same line of a drill. */
+/** The same position against Stockfish once more, with the same side or the other one, or the same line of a drill. The game before hangs beside it. */
 export function playAgain(side?: Color) {
   const before = asItStands();
   const drill = drillOf(before);
   if (drill) return drillLine(drill.line);
   const game = newId();
+  const kept = setAside(before);
   change((board) => again(board, game, side));
   if (before.line.moves.length === 0 || !(isAgainst(before) || isTwo(before))) return;
   const thread = workspace.active();
   // Between what was said of the last game and what will be said of this one.
   if (thread.chat.items.length > 0) tell(thread.id, [{ kind: 'notice', id: game, text: 'A new game.', createdAt: new Date().toISOString() }]);
-  showToast('A new game.', { of: thread.id, action: { label: 'Undo', run: () => backTo(before, thread.id, game) } });
+  showToast('A new game.', { of: thread.id, action: { label: 'Undo', run: () => backTo(before, thread.id, game, kept) } });
+}
+
+/** `how` brings a game back to its board, and where it was set aside it no longer hangs beside that. Who looked at it there goes with it. */
+function putBackOn(board: string, kept: string | null, how: (board: Board) => Board) {
+  if (kept !== null)
+    update((space) => {
+      const closed = threads.closeBoard(space, kept);
+      return threads.homeOf(space, kept)?.active === kept ? threads.showBoard(closed, board) : closed;
+    });
+  change(how, board);
 }
 
 /** The game before is on its board again, and nothing in the talk says that another one began. */
-function backTo(before: Board, thread: string, game: string) {
-  change(() => before, before.id);
+function backTo(before: Board, thread: string, game: string, kept: string | null) {
+  putBackOn(before.id, kept, () => before);
   workspace.changeThread((now) => ({ ...now, chat: { ...now.chat, items: now.chat.items.filter(({ id }) => id !== game) } }), thread);
 }
 
 /**
  * The game that is over, from its first move, or from the good move of a puzzle that it goes on from. The browser's own
  * Stockfish says what each move is worth, and where a whole game can be looked at, a board with the moves that turned it
- * comes beside this one.
+ * comes beside this one. The hosted copy looks at no practice games, and says so.
  */
 export async function goThroughIt() {
   const board = workspace.onShow();
   const { id: thread } = workspace.active();
   stepTo(leadOf(board));
   if (!canLookThrough(board)) return;
+  if (isHosted()) return showToast('Practice games are not analysed on this site. You can still step through it.', { short: 'Practice games are not analysed here', of: thread });
   const { opponent, outcome } = lookedAt(board);
   try {
     const { id, job } = await api.keepGame(keepGame(board, new Date()));
     followJob(job, isTwo(board) ? 'your game' : `your game against ${opponent}`);
     const { start, moves } = lookedThrough(board);
     const review = playedBoard(newId(), { id, outcome, color: board.side, opponent }, start, moves);
-    update((space) => threads.putBoardAfter(space, thread, board.id, { ...review, name: 'The game again' }));
+    // Another game can have begun on its board in the meantime, and then the one that is over hangs beside it.
+    const played = workspace.thread(thread)?.boards.find((one) => isPlaying(one) && gameId(one) === gameId(board))?.id ?? board.id;
+    change((one) => (one.subject.kind === 'play' ? { ...one, subject: { ...one.subject, looked: id } } : one), played);
+    update((space) => threads.putBoardAfter(space, thread, played, { ...review, name: 'The game again' }));
     focusBoard();
-  } catch {
-    // The hosted copy looks at no games. The moves are on the board, and that is said nowhere to be missing.
+  } catch (error) {
+    failed(error);
   }
 }
 

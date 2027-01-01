@@ -323,7 +323,7 @@ describe('a game that goes on from a puzzle', () => {
   });
 
   test('one that was kept before the good move was its first goes on as it was', () => {
-    const old: Board = { ...on(), line: { start: playFen(on()), moves: [], cursor: 0 } };
+    const old = elsewhere({ ...on(), subject: { ...on().subject, lead: undefined } as unknown as Board['subject'], line: { start: playFen(on()), moves: [], cursor: 0 } });
     expect(shownMove(old)).toEqual({ from: 'd5', to: 'f6' });
     const further = move(engineMove(old, playFen(old), 'g7f6', 3), 'f3h4', 5);
     expect(takeBack(further).line.moves.map(({ san }) => san)).toEqual(['gxf6']);

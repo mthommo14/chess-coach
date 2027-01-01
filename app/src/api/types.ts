@@ -844,6 +844,8 @@ export interface GameReview extends GameSummary {
   readonly opening_played: string | null;
   /** Where it began, which can be a set-up position. */
   readonly start_fen: string;
+  /** The step of Stockfish that is about as strong as the opponent was, or null when their rating is not known. */
+  readonly opponent_level: number | null;
   readonly depth: number | null;
   readonly player: string;
 }

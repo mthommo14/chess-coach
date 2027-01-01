@@ -154,7 +154,7 @@ export function Games() {
           {here.length > 0 ? null : (
             <Blank
               title={onTheirWay ? 'Your games are on the way' : 'No games yet'}
-              detail={onTheirWay ? 'Meanwhile you can play one, and we go through it together.' : !fetches ? 'Play one, and we go through it together.' : 'Play one, or bring yours, and we go through them together.'}
+              detail={blankWords({ onTheirWay, fetches, hosted })}
               action={
                 <>
                   <Btn look="ink" onClick={() => playStockfish()}>Play now</Btn>
@@ -171,12 +171,20 @@ export function Games() {
   );
 }
 
+/** What there is to do without a game. The hosted copy goes through the player's own games, and not through one that they play here. */
+function blankWords({ onTheirWay, fetches, hosted }: { readonly onTheirWay: boolean; readonly fetches: boolean; readonly hosted: boolean }): string {
+  if (onTheirWay) return hosted ? 'Meanwhile you can play one against Stockfish.' : 'Meanwhile you can play one, and we go through it together.';
+  if (!fetches) return hosted ? 'You can play one against Stockfish.' : 'Play one, and we go through it together.';
+  return hosted ? 'Play one against Stockfish, or bring yours and we go through them together.' : 'Play one, or bring yours, and we go through them together.';
+}
+
 // ---------- under the board ----------
 
 /** What is on the board, and the one thing to do with it. */
 function Under({ shown, jobs, fetches }: { readonly shown: Shown | null; readonly jobs: readonly Job[]; readonly fetches: boolean }) {
+  const { hosted } = useSite();
   if (!shown) return null;
-  if (isHere(shown)) return <UnderBoard title={saidHere(shown)} acts={<Btn look="ink" onClick={() => goThrough(shown)}>Go through it</Btn>}>{aboutHere(shown)}</UnderBoard>;
+  if (isHere(shown)) return <UnderBoard title={saidHere(shown)} acts={<Btn look="ink" onClick={() => goThrough(shown)}>Go through it</Btn>}>{aboutHere(shown, hosted)}</UnderBoard>;
   const going = jobs.find((job) => job.game_id === shown.id && isGoing(job));
   const look = () => {
     void startJob({ kind: 'game', game: shown.id }, rowOf(shown).title);
@@ -205,6 +213,7 @@ function goThrough(game: GameHere) {
 /** The games that nobody has gone through yet. */
 function Here({ games, few, shown, onPoint }: { readonly games: readonly GameHere[]; /** As many as are worth a look at once. */ readonly few: number; readonly shown: string | null; readonly onPoint: (board: string) => void }) {
   const [all, setAll] = useState(false);
+  const { hosted } = useSite();
   return (
     <Section
       title="Against Stockfish"
@@ -217,7 +226,7 @@ function Here({ games, few, shown, onPoint }: { readonly games: readonly GameHer
           id: game.board.id,
           fen: game.board.line.moves.at(-1)!.fen,
           flip: game.board.side === 'black',
-          ...rowHere(game),
+          ...rowHere(game, hosted),
           current: game.board.id === shown,
           onClick: () => openHere(game),
         }))}

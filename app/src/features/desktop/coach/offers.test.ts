@@ -19,7 +19,7 @@ const review = {
   moments: [{ ply: 2 }, { ply: 3 }],
   moves: [move(1), move(2, { by: 'opponent', label: 'Mistake' }), move(3, { label: 'Blunder', puzzles: ['p'] }), move(4)],
 } as unknown as GameReview;
-const KNOWN: Known = { review, lesson: null, ai: null, note: null, miss: null, noMiss: null, strength: null, level: null, job: null, analyses: true, ideas: [], again: null, path: null, coming: false, gone: false, lost: null };
+const KNOWN: Known = { review, lesson: null, ai: null, note: null, miss: null, noMiss: null, strength: null, level: null, job: null, analyses: true, ideas: [], again: null, path: null, coming: false, gone: false, lost: null, costs: null };
 const subject: GameSubject = { kind: 'game', id: 'g', outcome: 'lost', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [2, 3] };
 const at = (cursor: number, set: Partial<Board> = {}) => newBoard('b', subject, { line: { ...LINE, cursor }, ...set });
 const inThread = (board: Board, items: readonly TranscriptItem[] = [], ...others: readonly Board[]) => ({ boards: [board, ...others], active: board.id, chat: { ...INITIAL_CHAT_STATE, items } });
@@ -31,7 +31,7 @@ const labels = (board: Board, items: readonly TranscriptItem[] = [], known = KNO
 test('a game is gone through from moment to moment', () => {
   expect(labels(at(0))).toEqual([null, 'Show me the first moment']);
   expect(labels(at(2))).toEqual(['Moment 1 of 2', 'Why is it bad?', 'Next moment']);
-  expect(labels(at(3, { subject: { ...subject, toSee: [] } }))).toEqual(['Moment 2 of 2', 'Why is it bad?', 'Puzzles from this game', 'Play it on from here']);
+  expect(labels(at(3, { subject: { ...subject, toSee: [] } }))).toEqual(['Moment 2 of 2', 'Why is it bad?', 'Puzzles from this game', 'Look at another game']);
   // Opened at the last one, the others are still to be seen.
   expect(labels(at(3))).toEqual(['Moment 2 of 2', 'Why is it bad?', 'Show me moment 1']);
   expect(labels(at(1, { subject: { ...subject, toSee: [3] } }))).toEqual([null, 'Next moment']);
@@ -205,6 +205,10 @@ test('a game against Stockfish that is over can be asked about once', () => {
   expect(labels(resign({ ...gameFrom('b', {}), line: LINE }))).toBeNull();
   expect(labels(over, [{ kind: 'user', id: 'u', text: 'Which of my moves cost the most?', createdAt: '' }])).toBeNull();
   expect(labels({ ...gameFrom('b', {}), line: LONG })).toBeNull();
+  // Once it is said which move that was, there is only why, and nothing where none was bad.
+  const knows = (...costs: readonly string[]) => labels(over, [], { ...KNOWN, costs: costs.map((move) => ({ move, before: 60, after: 20 })) });
+  expect(knows('5.Ng5', '3.Nc3')).toEqual([null, 'Why is 5.Ng5 bad?']);
+  expect(knows()).toBeNull();
 });
 
 describe('what a step of the path began leads on along the path', () => {

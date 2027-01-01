@@ -10,7 +10,8 @@ import { furthestIndex } from '@/features/puzzle/setProgress';
 import { barPercent, plyName } from '../format';
 import { moveName, nameAt } from '../store/line';
 import { gradeName, gradeOf, type Grade } from '../reviewModel';
-import { turnOf, type Board, type Line } from '../store/model';
+import { turnOf, type Board } from '../store/model';
+import { leadOf } from '../store/play';
 
 type SlotKind = 'chapters' | 'graph' | 'tally' | null;
 
@@ -124,15 +125,19 @@ const TURN = 20;
 /**
  * A game that was just played here, as far as this browser has come: `found` has White's score after every move. Its one
  * moment is the move that gave the most away, once all of them are known. They were looked at too quickly for more than that.
+ * `first` is the score before the first move, for a game from the middle of another. The moves that led to the game are none
+ * of its own, so they are on the graph and turn nothing.
  */
-export function courseOfPlay(line: Pick<Line, 'start' | 'moves'>, found: readonly (number | null)[]): Course {
+export function courseOfPlay(board: Pick<Board, 'subject' | 'line'>, found: readonly (number | null)[], first: number | null = null): Course {
+  const { line } = board;
   const names = line.moves.map((_, index) => nameAt(line, index + 1)!);
-  const shares = [50, ...upToGap(found).map(barPercent)];
+  const shares = [first === null ? 50 : barPercent(first), ...upToGap(found).map(barPercent)];
   const course = { shares, total: names.length, moments: [], names };
   if (shares.length <= names.length) return course;
   const whiteBegins = turnOf(line.start) === 'white';
-  // How it stood before the first move is not known, so that one is not weighed.
-  const lost = names.map((_, index) => (index === 0 ? 0 : (shares[index]! - shares[index + 1]!) * ((index % 2 === 0) === whiteBegins ? 1 : -1)));
+  // Where it is not known how it stood before the first move, that one is not weighed.
+  const unweighed = Math.max(leadOf(board), first === null ? 1 : 0);
+  const lost = names.map((_, index) => (index < unweighed ? 0 : (shares[index]! - shares[index + 1]!) * ((index % 2 === 0) === whiteBegins ? 1 : -1)));
   const most = Math.max(...lost);
   const ply = lost.indexOf(most) + 1;
   return most < TURN ? course : { ...course, moments: [{ ply, grade: 'blunder', name: `${names[ply - 1]!}, where it turned` }] };

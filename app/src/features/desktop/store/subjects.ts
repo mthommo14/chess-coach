@@ -302,11 +302,12 @@ export function playOn(board: Board, game: string): Board {
   if (subject.kind !== 'puzzles' || !session?.puzzle || !canPlayOn(session.puzzle)) return board;
   const { fen, phase, other } = session.puzzle;
   const ended: Line = { start: fen, moves: [], cursor: 0 };
+  const line = phase === 'good' && other ? (extend({ ...ended, start: other.fen }, other.uci, 'me') ?? ended) : ended;
   return {
     ...board,
-    subject: { ...PLAY, label: `Puzzle ${session.index + 1}`, game, after: subject },
+    subject: { ...PLAY, label: `Puzzle ${session.index + 1}`, game, after: subject, lead: line.moves.length },
     opponent: 'near',
-    line: phase === 'good' && other ? (extend({ ...ended, start: other.fen }, other.uci, 'me') ?? ended) : ended,
+    line,
     side: session.puzzle.puzzle.orientation,
     trial: null,
     show: null,

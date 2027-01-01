@@ -252,6 +252,8 @@ interface MenuProps {
 }
 
 type Spot = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
+/** Enough for what is said of an opponent beside their name. */
+const WIDE = 300;
 
 /** A short list over the page. The browser closes it on Escape, Back or a press outside, and puts the focus back. Tab goes on from there. */
 export function MenuList({ title, items, bare = false, start = false, id, spot, listRef, onOpen }: MenuProps & {
@@ -305,7 +307,9 @@ export function MenuList({ title, items, bare = false, start = false, id, spot, 
         const box = spot();
         const { innerWidth: width, innerHeight: height } = window;
         const fromRight = !start && (box.left + box.right) / 2 > width / 2;
-        const across = fromRight ? { right: Math.max(8, width - box.right) } : { left: Math.max(8, box.left) };
+        // Lines with a second part need their width. In a narrow window the menu goes as far past its button as that takes.
+        const most = items.some(({ more }) => more) ? width - 8 - WIDE : width;
+        const across = fromRight ? { right: Math.max(8, Math.min(most, width - box.right)) } : { left: Math.max(8, Math.min(most, box.left)) };
         // It opens towards the longer side of the window.
         const down = height - box.bottom >= box.top;
         const room = (down ? height - box.bottom : box.top) - 14;

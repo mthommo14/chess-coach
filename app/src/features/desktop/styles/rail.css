@@ -112,11 +112,13 @@
 }
 /* Its own board lies on the table, so the edge that is left here is turned over, in the lighter wood. That of the one on
    show is as light as a square. One step back they have the same. */
-:is(.card, .spot).lies .lip {
+:is(.card, .spot).lies .lip,
+.card.lies > .closes {
   background: color-mix(in oklab, var(--sq-light) 40%, var(--sq-dark));
   color: var(--black-side);
 }
-:is(.card, .spot).on .lip {
+:is(.card, .spot).on .lip,
+.card.on > .closes {
   background: var(--sq-light);
   color: var(--black-side);
 }
@@ -176,6 +178,51 @@
 }
 :is([data-down] > .card:not(.behind), .card[data-down], .card:not(.lies):focus-visible) > .lip {
   visibility: hidden;
+}
+
+/* It comes with a mouse only, at the end of the name, in the wood of its lip. */
+.closes {
+  position: absolute;
+  top: var(--w);
+  right: 0;
+  display: none;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 0 0 7px;
+  background: var(--lip);
+  color: var(--on-lip);
+}
+.closes > .icon {
+  position: relative;
+  opacity: 0.8;
+}
+.closes::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: var(--r-mark);
+}
+@media (hover: hover) {
+  .card:hover > .closes {
+    display: grid;
+  }
+  /* The name makes room for it: on the lip its end goes, and while the board is down it has one more line instead. */
+  .card:hover:has(> .closes) > .lip {
+    padding-right: 27px;
+  }
+  .card:has(> .closes) > .whole-name {
+    padding-right: 30px;
+  }
+  .closes:hover::before {
+    background: color-mix(in oklab, currentcolor 16%, transparent);
+  }
+  .closes:hover > .icon {
+    opacity: 1;
+  }
+}
+.card[data-held] > .closes {
+  display: none;
 }
 
 /* ---------- in the hand ---------- */

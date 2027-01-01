@@ -102,49 +102,12 @@ def turn() -> Iterator[None]:
             del os.environ[HELD]
 
 
-def family(root: int) -> set[int]:
-    """The process and everything it started, from Windows' own list of processes."""
-    import ctypes
-    from ctypes import wintypes
-
-    class Entry(ctypes.Structure):  # PROCESSENTRY32
-        _fields_ = (
-            ("size", wintypes.DWORD), ("usage", wintypes.DWORD), ("pid", wintypes.DWORD), ("heap", ctypes.c_size_t),
-            ("module", wintypes.DWORD), ("threads", wintypes.DWORD), ("parent", wintypes.DWORD),
-            ("priority", wintypes.LONG), ("flags", wintypes.DWORD), ("exe", ctypes.c_char * 260),
-        )  # fmt: skip
-
-    kernel = ctypes.WinDLL("kernel32")
-    kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
-    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
-    kernel.Process32First.argtypes = kernel.Process32Next.argtypes = (wintypes.HANDLE, ctypes.POINTER(Entry))
-    snapshot, entry = kernel.CreateToolhelp32Snapshot(2, 0), Entry()  # 2: the processes
-    entry.size = ctypes.sizeof(Entry)
-    children: dict[int, list[int]] = {}
-    more = kernel.Process32First(snapshot, ctypes.byref(entry))
-    while more:
-        children.setdefault(entry.parent, []).append(entry.pid)
-        more = kernel.Process32Next(snapshot, ctypes.byref(entry))
-    kernel.CloseHandle(snapshot)
-    out, todo = set(), [root]
-    while todo:
-        if (pid := todo.pop()) not in out:
-            out.add(pid)
-            todo += children.get(pid, [])
-    return out
-
-
 def fast(process: subprocess.Popen, over: threading.Event) -> None:
     """Asks for full speed for the process and all it starts, until it is over. No setting of Windows is changed."""
     from chess_coach import fullspeed
 
     fullspeed.ask()
-    done: set[int] = set()
-    while not over.is_set():
-        for pid in family(process.pid) - done:
-            fullspeed.ask(pid)
-            done.add(pid)
-        over.wait(1)
+    fullspeed.ask_for_all(process.pid, over)
 
 
 def run(command: list[str], alone: bool = False) -> int:

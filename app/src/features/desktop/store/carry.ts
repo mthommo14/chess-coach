@@ -13,6 +13,7 @@ import { hold } from './line';
 import type { Board, Carried, Parts, Subject, Thread, Workspace } from './model';
 import { isLeft, isTorn, joined, partsOf, sum, whoseOf, type Place, type Thing } from './parts';
 import { FORMAT, keptThread, readThread } from './persist';
+import { shortLine } from './stored';
 import { closeThread, findSubject, isBlank, isUntouched, threadOf } from './threads';
 import { withItems } from './words';
 
@@ -28,10 +29,10 @@ const WITHOUT_WORDS = 0;
 /** An attempt at a puzzle goes to the server from the device it was made on. */
 const withoutPending = (subject: Subject): Subject => (subject.kind === 'puzzles' && subject.resume?.pending ? { ...subject, resume: { ...subject.resume, pending: null } } : subject);
 
-/** What is only half said here stays here. */
+/** What is only half said here stays here. A thread can have hundreds of games that were played here, so they go as their moves alone. */
 function toSend(thread: Thread) {
   const { draft: _, later: _later, error: _error, changed: _changed, carried: _carried, cut, ...kept } = keptThread(thread);
-  return { ...kept, boards: kept.boards.map((board) => ({ ...board, subject: withoutPending(board.subject) })), items: kept.items.filter((item) => item.id !== cut) };
+  return { ...kept, boards: kept.boards.map((board) => ({ ...board, subject: withoutPending(board.subject), line: board.subject.kind === 'play' ? shortLine(board.line) : board.line })), items: kept.items.filter((item) => item.id !== cut) };
 }
 
 /** A board that plays nothing by itself. The moves that lead up to a question of the coach have been played, so the question is on it. */

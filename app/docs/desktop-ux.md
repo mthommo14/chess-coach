@@ -85,7 +85,9 @@ The one board of a thread has the name of the thread on its edge, and names of t
 - A right press, or a finger that stays, opens the menu of a board or a thread.
   A board of a page has no menu, so it comes down under a finger that stays and goes up again with it.
   A middle press closes a board of the thread, and puts another thread away from the edge without deleting it: it is still among all the boards, and hangs there again when it is used.
+  So does the small x that a tab shows at its end while the pointer is on it.
   Both can be undone.
+  A game against Stockfish that is over, and that nobody has gone through yet, is listed under Games from its board, so closing that board says that it is gone from there too.
 - The "+" after the last one is for something new, and a dot on "All boards" says that something waits which has no room at the edge.
 - On a phone two are in sight and a finger pulls the rest along, up to twelve threads.
 
@@ -169,6 +171,9 @@ A board is a base line and at most one layer over it.
   What is read back is checked first (`store/persist.ts`), and anything that does not fit is left out.
 - The server keeps the threads as well, so that the player finds the same ones on every device (`drive/carry.ts`, `store/carry.ts`).
   The browser comes first and never waits for it.
+  A game that was played here goes up as its moves alone, with who played them and any notes (`shortLine` in `store/stored.ts`), and the positions are worked out again where it is read.
+  So a thread has room for more than two hundred games of 35 moves each, where the server takes no more than 256,000 characters of it.
+  In the browser every move is written down whole, because a window of the version before can still be open there and could not read the short form.
   A change goes up two seconds after the last one, and at once when the page is left.
   What another device has changed comes in when the page opens, comes back into sight or is online again, and when somebody moves the mouse after a minute without any sign of them.
 - Two devices that have both gone on with a thread are put together: each board, the order they hang in and each other thing is as on the device that changed it.
@@ -347,9 +352,10 @@ In a puzzle a move that is not the answer is no mistake as long as it keeps what
 - "Find the better one" takes the move back, and that is no mistake.
 - "Keep playing" ends the puzzle with the good move and goes on from there against Stockfish near the player's strength, on the same board and in the same thread.
   The set waits under the game (`after` in `store/model.ts`), so the thread keeps its name and "Next puzzle" is in the bar all the time.
-  To leave the game for that can be undone.
-  The good move is the first of the game, so one can step back to it, and "Take back" and "Again" leave it where it is (`leadOf` in `store/play.ts`).
-  It has been judged already, so "Go through it" begins after it (`lookedThrough` in `board/play/kept.ts`).
+  To leave the game for that can be undone, and it stays in the thread as a board of its own after the puzzles, over or not.
+  The good move is the first of the game, so one can step back to it, and "Take back" and "Again" leave it where it is.
+  It has been judged already, so "Go through it" begins after it (`lookedThrough` in `board/play/kept.ts`), and neither the graph nor the words about what the moves were worth hold it against the player.
+  All of them ask `leadOf` in `store/play.ts`, and a game goes on knowing it where it hangs beside its board.
   What each side has taken is counted from the beginning of a game, as it was beside the puzzle.
   "Play on from here" is offered over the text box after a solved puzzle too.
 - A puzzle that ended with a good move is neither solved nor missed: it is not right the first time, it does not come back as one that went wrong, and the numbers of a set and of the player's progress say it by itself.
@@ -501,6 +507,19 @@ While the games are on their way there is something to do: five puzzles stand on
   They are looked at quickly, so the graph has one mark, where the game turned, and no grades.
   Where the scoresheet is low, what could be played next makes way for it, and on a phone it stands under the last moves.
 - The pill has "Again" as its light button, "Go through it", and against Stockfish "Other colour".
+  The next game begins on the same board, and the one before it hangs beside it with all its moves, and stays under Games (`drive/aside.ts`).
+  "Undo" puts that one back on its board.
+  It is kept in the same way when the next puzzle comes, and the message "You left your game" has "Undo" as well.
+  When the coach puts something else on its board it stays in the thread too.
+  A game that is not over is kept like one that is, as soon as it has more than one move after its beginning.
+  A game knows its review by name (`looked`), so it does not matter where the two hang.
+- What the player's moves against Stockfish were worth is said under the sentence about the end, once this browser's Stockfish has looked at every position (`coach/cost.ts`).
+  It names up to three moves that cost 10 points of win chance or more, or says that none gave much away.
+  It is a quick look, so it has no labels and no stories, and somebody who is new to chess gets no numbers.
+  A game that began in the middle of another is weighed from its first move on.
+  A game with fewer than ten moves of both sides together is too short for that, and nothing is said.
+- The hosted copy analyses no game that was played here, so "Go through it" goes to the first move there and says in one line that practice games are not analysed on this site.
+  Under Games such a game says how long it was and never "Not gone through yet".
 
 ## The pages of learning
 
@@ -697,7 +716,9 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
   Puzzles that come back begin in a thread of their own, because in this one the coach can have said how they go (`puzzlesAgain` in `coach/doing.ts`).
 - What is pressed many times in a row stays under the mouse.
   In a game with a mistake of the player's, "Try it again" stands in the bar on every move and is pale where there is nothing to try again.
-  It once came only with the mistake: the bar grew, "To the end" came to lie under the mouse, and the next step was the end of the game.
+  Beside it, under the same rule, is "Play it out": a game against Stockfish from just before that mistake, in a thread of its own (`shell/PlayOut.tsx`).
+  Its menu asks against whom, and the first choice is as strong as the opponent's rating says they were (`opponent_level` in `docs/api.md`).
+  "Try it again" once came only with the mistake: the bar grew, "To the end" came to lie under the mouse, and the next step was the end of the game.
   Before the first move the bar says "Start", which has the place of a move, because a long name there would do the same.
 - That a piece can be taken is asked over the text box, with its answers.
   The bar, and the head of a phone's sheet, only say "Stockfish waits" then, and the bar says it itself where the coach's sheet is put away.

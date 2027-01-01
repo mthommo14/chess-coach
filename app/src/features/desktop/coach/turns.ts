@@ -10,6 +10,7 @@ import { localId } from '@/lib/ids';
 
 import { setAppearance } from '../appearance';
 import { clockOf } from '../board/play/clock';
+import { setAside } from '../drive/aside';
 import { messageOf, plays } from '../drive/walks';
 import { resumeJobs } from '../jobs';
 import { invalidate } from '../resource';
@@ -441,6 +442,8 @@ function onSecond(turn: Turn, thread: Thread, event: BoardEvent) {
 
 function onBoard(turn: Turn, thread: Thread, event: BoardEvent) {
   if (event.place === 'second') return onSecond(turn, thread, event);
+  const board = workspace.board(turn.board);
+  if (board && event.place === 'here' && event.kind === 'position') setAside(board);
   change((board) => (event.place === 'here' ? onOwnBoard(board, event) : null) ?? showEvent(givesAway(board, event), event, plays(turn.board)), turn.board);
 }
 
@@ -459,8 +462,10 @@ function onStep(turn: Turn, event: BoardEvent) {
 function onPlay(turn: Turn, start_: PlayStart) {
   const asked = workspace.board(turn.board);
   const game = { ...start_, clock: start_.clock && clockOf(start_.clock) };
-  if (start_.place === 'here' && asked && isPlaying(asked)) change((board) => gameFrom(board.id, game), asked.id);
-  else putBeside(turn, gameFrom(newId(), game));
+  if (start_.place === 'here' && asked && isPlaying(asked)) {
+    setAside(asked);
+    change((board) => gameFrom(board.id, game), asked.id);
+  } else putBeside(turn, gameFrom(newId(), game));
 }
 
 // ---------- what the player does ----------

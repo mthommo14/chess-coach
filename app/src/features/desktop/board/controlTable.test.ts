@@ -50,9 +50,9 @@ describe('what is laid over a board', () => {
 
 describe('a game', () => {
   const game = board({ kind: 'game', ready: true }, { line: at(1) });
-  test('on a mistake of the player it can be tried again, and on every other move the button keeps its place', () => {
-    expect(row(game, { graded: true, slips: true })).toBe(`${steps('Play')} | Try it again`);
-    expect(row(game, { slips: true })).toBe(`${steps('Play')} | Try it again (off)`);
+  test('on a mistake of the player it can be tried again or played out, and on every other move the buttons keep their places', () => {
+    expect(row(game, { graded: true, slips: true })).toBe(`${steps('Play')} | Try it again, Play it out`);
+    expect(row(game, { slips: true })).toBe(`${steps('Play')} | Try it again (off), Play it out (off)`);
   });
   test('without a mistake there is nothing to try again', () => expect(row(game)).toBe(`${steps('Play')} | `));
   test('without moves there is nothing to play', () => expect(row(board({ kind: 'game' }), { can: { back: false, on: false } })).toContain('Play (off)'));

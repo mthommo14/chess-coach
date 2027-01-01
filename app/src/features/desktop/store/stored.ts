@@ -6,8 +6,8 @@ import { isBoardEvent } from '@/api/shapes';
 import type { ArrowTone, AttemptRequest, BoardArrow, BoardEvent, Color, GameOutcome, MoveBy, PuzzleSet, TriedMove } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { readItem as readSaid } from '@/features/chat/readItem';
-import { isFinished } from '@/features/puzzle/puzzleMachine';
-import { count, fields, known, list, oneOf, text } from '@/lib/check';
+import { isFinished, type PlayedMove } from '@/features/puzzle/puzzleMachine';
+import { count, fields, known, list, oneOf, text, type Fields } from '@/lib/check';
 
 import { positionIn } from '../board/play/setup';
 import type { Drill } from '../drill';
@@ -17,23 +17,56 @@ import type { Drawn, Line, Marks, PuzzlesSubject, Show, Stroke, Subject, Trial }
 
 export const COLORS: readonly Color[] = ['white', 'black'];
 export const OUTCOMES: readonly GameOutcome[] = ['won', 'lost', 'drew'];
+/** Each begins with another letter, and `shortLine` writes no more than that. */
 const PLAYERS: readonly MoveBy[] = ['me', 'coach', 'puzzle', 'engine', 'lesson'];
+/** Lines whose moves are worked out already: more than the games that one thread on the server has room for. */
+const WORKED_OUT = 500;
 const SHOWS: readonly Show['kind'][] = ['why', 'best', 'line', 'lesson'];
 const TONES: readonly ArrowTone[] = ['good', 'bad', 'neutral'];
 
 const legalFen = (value: unknown): string | null => positionIn(text(value) ?? '');
 
+/** A line in a few characters: its moves in one text, who played each of them in another, and the notes by the place of their move. */
+export interface ShortLine {
+  readonly start: string;
+  readonly moves: string;
+  readonly by: string;
+  readonly notes?: Readonly<Record<string, string>>;
+  readonly cursor: number;
+}
+
+/** The names of the moves and the positions after them follow from the rest, and `readLine` works them out. */
+export function shortLine({ start, moves, cursor }: Line): ShortLine {
+  const notes = Object.fromEntries(moves.flatMap(({ note }, at) => (note === null ? [] : [[String(at), note]])));
+  return { start, moves: moves.map(({ uci }) => uci).join(' '), by: moves.map(({ by }) => by[0]).join(''), ...(Object.keys(notes).length > 0 ? { notes } : {}), cursor };
+}
+
+/** What is written down of each move, one by one or as `shortLine` has them. */
+function readPlayed({ moves, by, notes }: Fields): readonly Pick<PlayedMove, 'uci' | 'by' | 'note'>[] {
+  if (typeof moves !== 'string') return list(moves).map(fields).map((move) => ({ uci: text(move.uci) ?? '', by: oneOf(move.by, PLAYERS, 'me'), note: text(move.note) }));
+  const [letters, noted] = [text(by) ?? '', fields(notes)];
+  return moves.split(' ').filter(Boolean).map((uci, at) => ({ uci, by: PLAYERS.find((one) => one[0] === letters[at]) ?? 'me', note: text(noted[String(at)]) }));
+}
+
+const workedOut = new Map<string, Line['moves']>();
+
+/** To play a game through takes some milliseconds, and a thread is read whole with every change in it, so it is done once. */
+function playThrough(start: string, ucis: readonly string[]): Line['moves'] {
+  const key = JSON.stringify([start, ...ucis]);
+  const moves = workedOut.get(key) ?? lineFrom(start, ucis.map((uci) => ({ uci })), 'me').moves;
+  workedOut.delete(key);
+  workedOut.set(key, moves);
+  if (workedOut.size > WORKED_OUT) workedOut.delete(workedOut.keys().next().value!);
+  return moves;
+}
+
 export function readLine(value: unknown): Line | null {
   const stored = fields(value);
   const start = legalFen(stored.start);
   if (start === null) return null;
-  const moves = list(stored.moves).map(fields);
-  const line = lineFrom(start, moves.map((move) => ({ uci: text(move.uci) ?? '' })), (index) => oneOf(moves[index]!.by, PLAYERS, 'me'));
-  return {
-    start,
-    moves: line.moves.map((move, index) => ({ ...move, note: text(moves[index]!.note) })),
-    cursor: Math.max(0, Math.min(line.moves.length, count(stored.cursor, line.moves.length))),
-  };
+  const played = readPlayed(stored);
+  const moves = playThrough(start, played.map(({ uci }) => uci)).map((move, index) => ({ ...move, by: played[index]!.by, note: played[index]!.note }));
+  return { start, moves, cursor: Math.max(0, Math.min(moves.length, count(stored.cursor, moves.length))) };
 }
 
 export const readEvent = (value: unknown): BoardEvent | null => (isBoardEvent(value) ? value : null);

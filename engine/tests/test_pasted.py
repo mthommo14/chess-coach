@@ -258,6 +258,25 @@ def keep(client, text: str, headers: dict | None = None, **body) -> str:
     return reply.json()["id"]
 
 
+def test_a_review_says_which_step_of_stockfish_is_about_as_strong_as_the_opponent(client, quick_engine):
+    def level(move: str, opponent: str = "Sam", **more) -> int | None:
+        last = keep(client, pgn(f"1. e4 e5 2. Nf3 Nc6 3. {move}", "Alex", opponent, "0-1", **more))
+        return client.get(f"/api/games/{last}").json()["opponent_level"]
+
+    assert level("a3") is None  # nobody wrote down how strong Sam is
+    assert level("Bb5", BlackElo="900") < level("Bc4", BlackElo="2250")
+    # The same number stands for less on Lichess.
+    assert level("d4", BlackElo="1600", Site="https://lichess.org/abcd1234") < level("d3", BlackElo="1600")
+    # A game that was played here says itself how strong Stockfish was.
+    assert level("Nc3", "Stockfish, step 3") == 3
+
+    game_id = keep(client, pgn("1. d4 d5", "Alex", "Sam", "0-1", BlackElo="2250"))
+    before = client.get(f"/api/games/{game_id}").json()
+    analysed(game_id)
+    after = client.get(f"/api/games/{game_id}").json()
+    assert after["analysed"] and not before["analysed"] and after["opponent_level"] == before["opponent_level"] >= 6
+
+
 def test_a_game_of_the_players_own_counts_like_the_others(client, quick_engine):
     game_id = keep(client, CLUB)
     analysed(game_id)

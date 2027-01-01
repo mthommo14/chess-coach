@@ -9,7 +9,7 @@ import { isAsked } from './layers';
 import { nameAt, placeIn, shownFen, showName } from './line';
 import { colorName, START_FEN, turnOf, type Board, type Thread, type Workspace } from './model';
 import { canMove } from './moves';
-import { AGAINST, hasBegun, isAgainst, isGame, isTwo, playFen, resultOf, winnerOf } from './play';
+import { AGAINST, hasBegun, isAgainst, isAnyGame, isGame, isTwo, playFen, resultOf, winnerOf } from './play';
 import { drillOf, isUnsolved, setOf } from './subjects';
 import { boardOf } from './threads';
 import { phaseOf } from './walk';
@@ -138,10 +138,11 @@ export function boardNames(boards: readonly Board[]): readonly string[] {
 
 /**
  * The board a thread is named after: the first with something of its own on it. A lesson that is done leads to the next one
- * in the same thread, and then the thread is about that one.
+ * in the same thread, and then the thread is about that one. So it is with a game that was played again.
  */
 function mainOf(thread: Thread): Board {
   const first = thread.boards.find((board) => nameOf(board) !== null) ?? boardOf(thread);
+  if (isAnyGame(first)) return thread.boards.findLast((board) => isAnyGame(board) && nameOf(board) === nameOf(first))!;
   return first.subject.kind === 'walk' ? thread.boards.findLast(({ subject }) => subject.kind === 'walk')! : first;
 }
 

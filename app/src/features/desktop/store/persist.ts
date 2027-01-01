@@ -9,7 +9,7 @@ import { count, fields, flag, known, list, oneOf, text } from '@/lib/check';
 
 import { isThreadColor, nextColor } from '../threads';
 import { hold } from './line';
-import { newBoard, PLAY, type Acted, type Board, type Carried, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Parts, type PuzzlesSubject, type Subject, type Thread, type Waiting, type Watch, type Workspace } from './model';
+import { newBoard, PLAY, type Acted, type Board, type Carried, type Choice, type Choices, type Clock, type LibraryView, type Line, type Opponent, type Parts, type PuzzlesSubject, type Subject, type Thread, type Waiting, type Watch, type Workspace } from './model';
 import { isLeft, joined, partsOf, whoseOf, type Thing } from './parts';
 import { ownLine } from './soFar';
 import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readMarks, readMoves, readResume, readShow, readTrial } from './stored';
@@ -23,7 +23,7 @@ const VERSION = 2;
  * Raised with every new thing that a thread can hold. A page from before that can still be open on another device for
  * days: it leaves such a thread on the server as it is, instead of sending it again without what it does not know.
  */
-export const FORMAT = 3;
+export const FORMAT = 5;
 
 /** What there is besides the threads. */
 export interface Index {
@@ -115,6 +115,7 @@ function readSubject(value: unknown): Subject | null {
       clock: readClock(stored.clock),
       pasted: text(stored.pasted),
       after: after?.kind === 'puzzles' ? after : null,
+      looked: text(stored.looked),
       // A warning is worked out again.
     };
   }
@@ -165,12 +166,20 @@ function readOpponent(value: unknown): Opponent | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= LEVELS ? value : 'near';
 }
 
+/** How many moves led to a game. Where that was not written down it follows from the puzzle that the game goes on from. */
+function readLead(value: unknown, after: PuzzlesSubject | null, { start, moves }: Line): number {
+  const puzzle = after?.resume?.puzzle;
+  const lead = puzzle?.phase === 'good' && puzzle.other?.fen === start ? 1 : 0;
+  return Math.max(0, Math.min(moves.length, count(value, lead)));
+}
+
 function readBoard(value: unknown): Board | null {
   const stored = fields(value);
   const id = text(stored.id);
-  const subject = readSubject(stored.subject);
-  const line = subject && readMoves(stored.line, subject);
-  if (!id || !subject || !line) return null;
+  const about = readSubject(stored.subject);
+  const line = about && readMoves(stored.line, about);
+  if (!id || !about || !line) return null;
+  const subject = about.kind === 'play' ? { ...about, lead: readLead(fields(stored.subject).lead, about.after, line) } : about;
   const side = oneOf(stored.side, COLORS, 'white');
   // A move that was being looked at is asked for again.
   return untried(
@@ -189,6 +198,14 @@ function readBoard(value: unknown): Board | null {
     }),
   );
 }
+
+/** Before a game knew its review (`looked`), that was the board right after it. */
+const withReviews = (boards: readonly Board[]): readonly Board[] =>
+  boards.map((board, index) => {
+    const next = boards[index + 1]?.subject;
+    return board.subject.kind === 'play' && next?.kind === 'game' ? { ...board, subject: { ...board.subject, looked: next.id } } : board;
+  });
+const BEFORE_LOOKED = 4;
 
 function readChoices(value: unknown): Choices | null {
   const stored = fields(value);
@@ -243,7 +260,8 @@ export function readHeard(value: unknown): Heard {
 export function readThread(value: unknown): { readonly thread: Thread; readonly turns: number | null } | null {
   const stored = fields(value);
   const id = text(stored.id);
-  const boards = known(list(stored.boards).map(readBoard));
+  const read = known(list(stored.boards).map(readBoard));
+  const boards = count(stored.version) < BEFORE_LOOKED ? withReviews(read) : read;
   if (!id || boards.length === 0) return null;
   const active = text(stored.active);
   const cut = text(stored.cut);

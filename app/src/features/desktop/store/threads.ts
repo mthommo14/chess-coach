@@ -269,6 +269,21 @@ export function addBoard(space: Workspace, thread: string, board: Board): Worksp
   });
 }
 
+/**
+ * Hangs a game beside the board `of` that it was played on, where something else takes its place. It comes before that one,
+ * as it was played before. In a thread of puzzles it comes after all of them, because that is not about the game.
+ */
+export function hangApart(space: Workspace, of: string, game: Board): Workspace {
+  const home = homeOf(space, of);
+  if (!home) return space;
+  const others = home.boards.filter((board) => board.id !== game.id);
+  const at = others.findIndex((board) => board.id === of);
+  const { subject } = others[at]!;
+  const isOfPuzzles = subject.kind === 'puzzles' || (subject.kind === 'play' && subject.after !== null);
+  const before = isOfPuzzles ? others.length : at;
+  return changeThread(space, home.id, (thread) => ({ ...thread, boards: [...others.slice(0, before), game, ...others.slice(before)] }));
+}
+
 /** Goes to the board of the thread that has the same game, set or lesson, or adds this one. */
 export function putBoard(space: Workspace, thread: string, board: Board): Workspace {
   const same = threadOf(space, thread)?.boards.find((one) => sameSubject(one.subject, board.subject));

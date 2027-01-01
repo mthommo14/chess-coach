@@ -4,13 +4,14 @@ import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import fixtures from '../../../../dev/fixtures/puzzles.json';
 
+import { setApart } from '../board/play/kept';
 import { makeShow, startShow, tryMove } from './layers';
 import { lineFrom } from './line';
 import { freeBoard, newBoard, START_FEN, type Board, type Thread, type Workspace } from './model';
 import { move } from './moves';
 import { adopt, follow, FORMAT, indexOf, keptThread, mergeOrder, readIndex, readThread, restore } from './persist';
-import { gameFrom } from './play';
-import { actOnPuzzle, gameBoard, sessionOf, setBoard, setLoaded } from './subjects';
+import { engineMove, gameFrom, leadOf, playFen, resign } from './play';
+import { actOnPuzzle, gameBoard, playOn, sessionOf, setBoard, setLoaded } from './subjects';
 import { makeThread, newWorkspace, startThread } from './threads';
 import { walkBoard, walkStep, walkTry } from './walk';
 
@@ -51,6 +52,30 @@ describe('after a reload', () => {
   test('a game against Stockfish keeps its step', () => {
     const board = gameFrom('p', { level: 7, color: 'black' });
     expect(boardAgain(board)).toEqual(board);
+  });
+
+  test('a game against Stockfish from before it knew its review finds it on the board beside it', () => {
+    const thread = makeThread('t', 'teal', [gameFrom('p', { level: 3, color: 'white' }), game(), gameFrom('q', { level: 3, color: 'white' })]);
+    const looked = (stored: object) => readThread(written(stored))!.thread.boards.map(({ subject }) => (subject.kind === 'play' ? subject.looked : undefined));
+    expect(looked({ ...keptThread(thread), version: 3 })).toEqual(['1', undefined, null]);
+    expect(looked(keptThread(thread))).toEqual([null, undefined, null]);
+  });
+
+  test('a game that goes on from a good move in a puzzle knows that this one led to it, also from before that was written down', () => {
+    const puzzle = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!;
+    const set = { id: 's1', title: '', count: 1, attempted: 0, puzzles: [puzzle] } as unknown as PuzzleSet;
+    const opened = actOnPuzzle(setLoaded(setBoard('p', 's1'), set, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
+    const weighed = actOnPuzzle(move(opened, 'd5f6', 0), { type: 'weighed', chances: { before: 50, best: 85, after: 60 }, reply: 'g7f6', now: 1 });
+    const began = playOn(actOnPuzzle(weighed, { type: 'keep', now: 2 }), 'g');
+    const kept = setApart(resign(engineMove(began, playFen(began), 'g7f6', 3)))!;
+    expect([began, kept].map((board) => leadOf(boardAgain(board)))).toEqual([1, 1]);
+    expect(boardAgain(kept)).toEqual(kept);
+
+    const before = (board: Board) => readThread(written({ ...keptThread(holding({ ...board, subject: { ...board.subject, lead: undefined } as unknown as Board['subject'] })), version: 3 }))!.thread.boards[0]!;
+    expect(leadOf(before(began))).toBe(1);
+    // Before that the game began after the good move.
+    expect(leadOf(before({ ...began, line: { start: playFen(began), moves: [], cursor: 0 } }))).toBe(0);
+    expect(leadOf(before(gameFrom('p', { level: 3, color: 'white' })))).toBe(0);
   });
 
   test('a demonstration waits at its step', () => {
@@ -117,10 +142,10 @@ test('what a thread can hold has a number', () => {
   const { boards, ...thread } = written(keptThread(readThread({ ...keptThread(holding(game())), boards: all })!.thread)) as Record<string, unknown> & { boards: readonly { subject: { kind: string } }[] };
   const names = (one: object) => Object.keys(one).toSorted().join(' ');
   expect([FORMAT, names(thread), ...new Set(boards.map(names)), ...boards.map(({ subject }) => `${subject.kind}: ${names(subject)}`)]).toEqual([
-    3,
+    5,
     'acted active asked carried changed choices color cut draft error hangs id items name pair session turns unread unshared used version watch',
     'clue drawn id line name opponent orientation retry revealed runs show side subject trial',
-    'play: after clock game goal kind label pasted people resigned takenTo warned warning',
+    'play: after clock game goal kind label lead looked pasted people resigned takenTo warned warning',
     'game: endedAt id kind moments opponent outcome players ready toSee',
     'puzzles: count done id kind resume session title waits',
     'lesson: branch count done drill id kind name',

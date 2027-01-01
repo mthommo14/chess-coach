@@ -922,6 +922,7 @@ A `GameSummary` plus everything the review screen shows.
   "note": "One game is noise: use it to learn, not to judge progress.",
   "line": [],
   "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "opponent_level": 4,
   "opening_played": "Philidor Defense",
   "player": "Alex"
 }
@@ -957,6 +958,9 @@ A `GameSummary` plus everything the review screen shows.
   A moment can still drop out when costlier ones follow it, because there are never more than five.
 - `start_fen` is where the game began.
   After a set-up position the number and the side of a move come from its `fen_before` and not from its `ply`, no opening is named, and the phases go by the pieces that are left.
+- `opponent_level` is the step of Stockfish (`GET /api/steps`) that gives away about as much a move as people with the opponent's rating do, for a game from one of the positions against somebody about as strong.
+  After a game against Stockfish it is the step that was played.
+  It is `null` when the opponent has no rating, because one game is too little to tell it from.
 - `opening_played` is the opening of the book that the game became, by the name that `POST /api/walks` takes, or `null`.
   It goes by the positions, so a game that came to the Catalan by another order of moves is a Catalan.
   `opening` is the site's own name, which the book may not have.

@@ -23,6 +23,7 @@ import { menu, useDrawnMenu, useMenu } from './fold/menu';
 import { usePulledMenu } from './fold/pull';
 import { givesFor, labelOf, SHORT_FINDS, SHORT_HOME, type Bar } from './pillFit';
 import { fieldWords } from './places';
+import { PlayOut } from './PlayOut';
 import { sayingOf, type Saying } from './sayings';
 import { toBoard } from './Skips';
 import { thing } from './table/things';
@@ -89,7 +90,7 @@ export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
   const stays = (one: Control) => one !== next && !(saying?.what === 'lost' && one.act === 'takeBack');
   const left = idle ? [] : (row?.left ?? []).filter(stays);
   // A phone has no room for a button that is only pale to keep its place: turning the board stands there until it is needed.
-  const right = idle ? [] : (row?.right ?? []).filter((one) => stays(one) && !(phone && one.act === 'again' && one.off));
+  const right = idle ? [] : (row?.right ?? []).filter((one) => stays(one) && !(phone && one.off && (one.act === 'again' || one.act === 'playOut')));
   const at = left.findIndex(({ act }) => act === 'on');
   const [before, after] = at < 0 ? [left, []] : [left.slice(0, at), left.slice(at)];
 
@@ -255,8 +256,9 @@ function One({ control, label: written = control.label, names = null }: { readon
       </MenuBtn>
     );
   }
+  if (what === 'playOut' && !off) return <PlayOut label={label} icon={icon!} />;
   const press = () => {
-    if (!off && what !== 'sides') act(what as Act);
+    if (!off && what !== 'sides' && what !== 'playOut') act(what as Act);
   };
   if (look === 'step' || look === 'main') {
     return <IconBtn main={look === 'main'} className={control.far ? 'far' : ''} size={what === 'back' || what === 'on' ? 20 : 18} icon={icon!} label={label} hotkey={hotkey} disabled={off} onClick={press} />;
