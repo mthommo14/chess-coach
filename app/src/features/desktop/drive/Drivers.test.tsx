@@ -3,7 +3,7 @@ import { act } from 'react';
 
 import { doing, draw, type Drawn } from '../../../../dev/fake-page';
 
-import { api } from '@/api/client';
+import { api, ApiError } from '@/api/client';
 import type { GameReview, Walk } from '@/api/types';
 
 import { clockFor } from '../board/play/clock';
@@ -14,7 +14,7 @@ import { gameBoard } from '../store/subjects';
 import { newId, workspace } from '../store/workspace';
 import { toastNow } from '../toast';
 import { walkStep } from '../store/walk';
-import { goOn, leaveLibrary, lookAt, openGame, openWalk, pause, playAgain, playOnBoard, resign, startGame, takeBack, visit, write } from './actions';
+import { goOn, leaveLibrary, lookAt, openGame, openWalk, pause, playAgain, playOnBoard, resign, startGame, stepBy, takeBack, visit, write } from './actions';
 import { useBrilliant } from './data';
 import { Drivers } from './Drivers';
 
@@ -112,7 +112,11 @@ test('a game in a thread is given its moves, and one beside a page is left to th
   expect(moves()).toBe(3);
 });
 
-describe('a lesson that plays by itself has asked for its next step', () => {
+describe.each([
+  ['the lesson has asked for by itself', () => void jest.advanceTimersByTime(9000)],
+  ['was asked for by a press while it played', () => stepBy(1)],
+  ['was asked for by Go on after it was stopped', () => [pause, goOn].forEach((press) => press())],
+])('the next step of a lesson, which %s,', (_, asks) => {
   const step = (id: string) =>
     ({
       id: 'walk-1', title: 'The Italian Game', opening: null, note: null, side: 'white', how: 'watch', parts: [], part: '1', step: 1, steps: 9, status: 'going', says: 'Now this.', choices: null,
@@ -120,22 +124,24 @@ describe('a lesson that plays by itself has asked for its next step', () => {
     }) as unknown as Walk;
   const asked = () => jest.mocked(api.goWalk).mock.calls.length;
   let come: (walk: Walk) => void;
+  let fail: (error: Error) => void;
 
   beforeEach(() => {
     window.matchMedia = () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList;
-    jest.spyOn(api, 'goWalk').mockReset().mockImplementation(() => new Promise((resolve) => (come = resolve)));
+    jest.spyOn(api, 'goWalk').mockReset().mockImplementation(() => new Promise((resolve, reject) => ([come, fail] = [resolve, reject])));
     doing(() => openWalk('walk-1', 'The Italian Game'));
     doing(() => workspace.change((board) => walkStep(board, step('one'), { plays: true })));
-    doing(() => void jest.advanceTimersByTime(9000));
+    doing(asks);
     expect(asked()).toBe(1);
   });
   const comes = () => act(async () => come(step('two')));
 
   test.each([
-    ['who pressed Pause', pause],
-    ['who began to write', () => write('Why')],
-  ])('%s meanwhile finds that step waiting', async (_, stops) => {
-    doing(stops);
+    ['Pause was pressed', [pause]],
+    ['the player began to write', [() => write('Why')]],
+    ['Go on was pressed and then Pause', [goOn, pause]],
+  ])('waits when %s meanwhile', async (_, presses) => {
+    for (const press of presses) doing(press);
     await comes();
     expect(workspace.onShow().subject).toMatchObject({ walk: { board: { id: 'two' } }, going: false });
     doing(() => void jest.advanceTimersByTime(20_000));
@@ -145,13 +151,24 @@ describe('a lesson that plays by itself has asked for its next step', () => {
   test.each([
     ['nobody stopped it', []],
     ['Go on was pressed after Pause', [pause, goOn]],
-  ])('and it goes on with it when %s', async (_, presses) => {
+  ])('is played when %s', async (_, presses) => {
     for (const press of presses) doing(press);
     expect(asked()).toBe(1);
     await comes();
     doing(() => void jest.advanceTimersByTime(9000));
     expect(asked()).toBe(2);
     await comes();
+  });
+
+  test('is asked for again by Go on, and not before, when it could not be had', async () => {
+    await act(async () => fail(new ApiError('unavailable', 'Not now.', 503)));
+    expect(workspace.onShow().subject).toMatchObject({ walk: { board: { id: 'one' } }, going: false });
+    doing(() => void jest.advanceTimersByTime(20_000));
+    expect(asked()).toBe(1);
+    doing(goOn);
+    expect(asked()).toBe(2);
+    await comes();
+    expect(workspace.onShow().subject).toMatchObject({ walk: { board: { id: 'two' } }, going: true });
   });
 });
 

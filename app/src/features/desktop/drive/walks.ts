@@ -89,22 +89,19 @@ export async function startWalk(thread: string, request: WalkRequest): Promise<b
   }
 }
 
-/** `byItself` is for a lesson that goes on without a press: whoever stopped it since then finds the next step waiting. */
-export async function goWalk(id: string, go: WalkGo, byItself = false) {
+/** Whoever stops the lesson while its next step is on its way finds that step waiting. */
+export async function goWalk(id: string, go: WalkGo) {
   const lesson = lessonOf(workspace.board(id));
-  if (!lesson?.id) return;
-  if (busy.has(lesson.id)) {
-    if (go.to === 'next' && !byItself) workspace.change(walkGoing, id);
-    return;
-  }
+  if (!lesson?.id || busy.has(lesson.id)) return;
   busy.add(lesson.id);
   try {
     let walk = await api.goWalk(lesson.id, go);
     // The first "next" after a pause that the server knows of only ends the pause.
     if (go.to === 'next' && lesson.walk?.status === 'paused' && walk.board.id === lesson.walk.board.id && walk.status === 'going') walk = await api.goWalk(lesson.id, go);
-    const stopped = byItself && !lessonOf(workspace.board(id))?.going;
+    const stopped = go.to === 'next' && !lessonOf(workspace.board(id))?.going;
     showWalk(id, walk, { again: go.to === 'again' || go.to === 'start', waits: stopped || globalThis.document?.visibilityState === 'hidden' });
   } catch (error) {
+    if (go.to === 'next') workspace.change(hold, id);
     failed(error, lesson.id);
   } finally {
     busy.delete(lesson.id);
@@ -116,8 +113,8 @@ export function nextInWalk(id: string) {
   const board = workspace.board(id);
   const phase = board && phaseOf(board);
   if (!phase || phase === 'loading' || phase === 'looking' || phase === 'done') return;
-  if (board.line.cursor < board.line.moves.length) workspace.change(walkGoing, id);
-  else void goWalk(id, { to: 'next' });
+  workspace.change(walkGoing, id);
+  if (board.line.cursor === board.line.moves.length) void goWalk(id, { to: 'next' });
 }
 
 // Another step can come while the server is still answering about this one: the player goes to a chapter, or the coach
