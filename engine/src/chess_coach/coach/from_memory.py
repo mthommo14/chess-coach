@@ -45,10 +45,8 @@ def _make(name: str, side: str, session_id: str) -> dict:
     except lessons.TooDeepError:
         why = "is a long line by itself, so there is no room for other answers after it."
         raise _TooFewError(f"{facts.capital(opening)} {why}") from None
-    draft["lines"] = [one for one in draft["lines"] if len(one["moves"]) >= lessons.MIN_PLIES]
-    if (n := len(draft["lines"])) < lessons.MIN_LINES:
-        lines = f"only {n} line{'' if n == 1 else 's'}" if n else "no line"
-        raise _TooFewError(f"I found {lines} of {opening} worth knowing by heart.")
+    except lessons.TooFewLinesError as err:
+        raise _TooFewError(f"I found {err.how_many} of {opening} worth knowing by heart.") from None
     return kept(name, side) or lessons.store(_in_words(draft), session_id)  # it may have been pressed twice
 
 

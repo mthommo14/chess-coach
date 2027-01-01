@@ -390,6 +390,7 @@ def test_of_two_places_for_another_line_the_one_in_the_earlier_line_is_taken(boo
 # ---------- the button "Practise its lines from memory", which asks no model ----------
 
 NAME = "Vienna Game: Vienna Gambit"
+QUEEN_OUT = "King's Pawn Game: Wayward Queen Attack"
 
 
 @pytest.fixture
@@ -404,6 +405,12 @@ def press(data_dir, monkeypatch):
         opening("C29", f"{NAME}, Accepted", "1. e4 e5 2. Nc3 Nf6 3. f4 exf4"),
         opening("A00", "Barnes Opening: Fool's Mate", "1. f3 e5 2. g4 Qh4#"),
         opening("C92", "Ruy Lopez: Closed", deep),
+        opening("A00", "Clemenz Opening", "1. h3"),
+        opening("C20", QUEEN_OUT, "1. e4 e5 2. Qh5"),
+        opening("C20", f"{QUEEN_OUT}, A", "1. e4 e5 2. Qh5 Nc6 3. Bc4 g6"),
+        opening("C20", f"{QUEEN_OUT}, B", "1. e4 e5 2. Qh5 Nc6 3. Bc4 g6 4. Qf3"),
+        *(opening("C20", f"{QUEEN_OUT}, {mated}", f"1. e4 e5 2. Qh5 Nc6 3. Bc4 {mated} 4. Qxf7#")
+          for mated in ("Nf6", "d6", "Nd4")),
     ])  # fmt: skip
     engine, evaluator = FakeEngine(), lessons.Evaluator
     monkeypatch.setattr(openings, "book", lambda: book)
@@ -460,3 +467,30 @@ def test_an_opening_with_too_few_lines_gets_a_sentence_and_no_lesson(press, name
     made = press(name, side)
     assert made["says"].startswith(says) and "lesson" not in made
     assert state.list_lessons() == []
+
+
+def one_sound_answer(moves: tuple[str, ...]) -> dict[str, int]:
+    """Scores with which Black loses after `moves` with every answer but the one that the engine plays."""
+    at, scores = lessons.board_after(moves), {}
+    while at.ply() < lessons.MAX_PLIES:
+        plays, *others = sorted(at.legal_moves, key=lambda m: m.uci())
+        if at.turn == chess.BLACK:
+            scores |= {key(lessons.Drafter._then(at, m.uci())): 900 for m in others}
+        at.push(plays)
+    return scores
+
+
+def test_the_coach_gets_no_draft_that_is_too_short_to_keep(press):
+    """It wrote the words for a draft of one line, and only then heard that a lesson has three."""
+    press.engine.scores = one_sound_answer(openings.book().by_name("Clemenz Opening").uci)
+    with pytest.raises(tools.ToolError, match="has only 1 line worth knowing by heart, and a lesson has at least 3"):
+        tools.draft_opening_lesson({"opening": "Clemenz Opening", "side": "white"})
+    made = press("Clemenz Opening")
+    assert made["says"].startswith("I found only 1 line of the Clemenz Opening") and "lesson" not in made
+
+
+def test_lines_that_are_soon_mate_take_no_place_of_others(press):
+    """Three answers that lose at once filled the lesson, and the button said that there was only one line."""
+    lesson = state.get_lesson(press(QUEEN_OUT)["lesson"]["id"])
+    assert lessons.problems(lesson, openings.book()) == []
+    assert [line["id"] for line in lesson["lines"]] == ["l1", "l2", "l3", "l4"]

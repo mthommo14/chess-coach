@@ -76,6 +76,15 @@ class TooDeepError(LessonError):
     """The opening's own moves leave no room for lines that differ."""
 
 
+class TooFewLinesError(LessonError):
+    """An opening with fewer lines worth knowing by heart than a lesson has."""
+
+    def __init__(self, opening: Opening, count: int):
+        self.how_many = f"only {count} line{'' if count == 1 else 's'}" if count else "no line"
+        super().__init__(f"{opening.name} has {self.how_many} worth knowing by heart, and a lesson has at least "
+                         f"{MIN_LINES}. Pick the opening it belongs to, or teach it on the board.")  # fmt: skip
+
+
 # ---------- what our notes show ----------
 
 
@@ -429,7 +438,8 @@ class Drafter:
 
     def draft(self, max_lines: int = DEFAULT_LINES, by_choice: bool = False, seconds: float | None = None) -> dict:
         """`by_choice` gives each of his good moves at the first place where he has several a line of its own. After
-        `seconds` no more lines are added to a lesson that has enough of them."""
+        `seconds` no more lines are added to a lesson that has enough of them. A line that is over before MIN_PLIES
+        takes no place in the lesson, and with fewer than MIN_LINES others there is none."""
         ends = time.monotonic() + seconds if seconds else math.inf
         max_lines = max(MIN_LINES, min(max_lines, MAX_LINES))
         lines: list[tuple[tuple[str, ...], list[str], str]] = []
@@ -444,18 +454,21 @@ class Drafter:
                 if board.turn == self.color:
                     self._plan.append((uci, board.piece_type_at(chess.parse_square(uci[:2]))))
                 board.push_uci(uci)
-        while len(lines) < (max_lines if time.monotonic() < ends else MIN_LINES):
+        while len(self._long_enough(lines)) < (max_lines if time.monotonic() < ends else MIN_LINES):
             alts = self.alternatives([seq for seq, _, _ in lines])
             if not alts:
                 break
             _, _, _, uci, prefix, source = alts[0]
             self._add(lines, prefix, uci, source)
-        while len(lines) < (min(ENGINE_FILL, max_lines) if time.monotonic() < ends else MIN_LINES):
+        while len(self._long_enough(lines)) < (min(ENGINE_FILL, max_lines) if time.monotonic() < ends else MIN_LINES):
             found = self.engine_alternative([seq for seq, _, _ in lines])
             if found is None:
                 break
             prefix, uci = found
             self._add(lines, prefix, uci, "engine")
+        lines = self._long_enough(lines)
+        if len(lines) < MIN_LINES:
+            raise TooFewLinesError(self.opening, len(lines))
         board = board_after(at)
         cp = {t.uci: self.ev.eval(self._then(board, t.uci)).cp for t in tries}
         choice = {"fen": board.fen(), "moves": list(at), "tries": cp} if tries else None
@@ -468,6 +481,10 @@ class Drafter:
             self._same.add((*prefix, uci))
         else:
             lines.append((seq, src, self.side_name(prefix, uci)))
+
+    @staticmethod
+    def _long_enough(lines: list) -> list:
+        return [one for one in lines if len(one[0]) >= MIN_PLIES]
 
     @staticmethod
     def _sources_of(lines, prefix: tuple[str, ...]) -> list[str]:
@@ -549,7 +566,8 @@ def draft(
     evaluator: Evaluator | None = None,
     seconds: float | None = None,
 ) -> dict:
-    """The draft of a lesson for the opening named `name` (as the dataset names it), with him playing `side`."""
+    """The draft of a lesson for the opening named `name` (as the dataset names it), with him playing `side`. Raises a
+    LessonError for an opening that can have none."""
     opening = find_opening(name)
     drafter = Drafter(openings.book(), openings.game_index(side), evaluator or Evaluator(), opening, side, in_notes)
     return drafter.draft(max_lines, by_choice=level.is_strong(), seconds=seconds)

@@ -597,6 +597,7 @@ For somebody at `strong` or `master` the lines part at the first position where 
 Other lines answer what the player's opponents have played most, and then the replies with the most named variations.
 Stockfish adds replies only where the book and the games have too few, and never one that gives away more than 10 points of win chance.
 Past the book the player keeps to the moves of the main line where they cost at most 2 points, so that there is less to remember.
+An opening with fewer than three lines of at least eight plies gets no draft, and the coach and the button below say so.
 
 "Practise its lines from memory", at the end of a lesson about an opening, makes such a lesson without a model (`coach/from_memory.py`).
 The sentence on each move comes from the rules that the lesson on the board uses (`coach/ideas.py`).
