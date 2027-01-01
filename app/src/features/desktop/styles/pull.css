@@ -363,6 +363,7 @@
 @media (max-width: 700px) {
   .app[data-hold='side'] > .sheet > .foot > .box .opts > .opt:not(:only-child, :has(small)) {
     flex-grow: 1;
+    justify-content: center;
     min-width: calc(var(--half) * 1ch + 4px);
     padding-inline: 2px;
   }
