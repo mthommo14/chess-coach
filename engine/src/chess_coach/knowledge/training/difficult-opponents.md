@@ -33,3 +33,7 @@ If you lose to the same person again and again, look at three of those games sid
   Let them, when the trade helps you: it brings your piece to a better square or spoils their pawns.
   Otherwise step back and keep the piece.
   Learn king and pawn endings, because these games end there, and the player with the more active king wins many of them.
+- Children of ten beat me at the club. How do I play against them?
+  Look at the board and not at the age: play them as you would any opponent of that rating.
+  Many of them play fast and see tactics quickly, so leave nothing loose and keep your king safe.
+  Use your time, take the calm move, and do not fear a long ending.

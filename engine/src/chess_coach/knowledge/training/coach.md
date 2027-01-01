@@ -25,3 +25,8 @@ Without a coach, do the same job yourself: look at your losses, name the mistake
   It is good for ideas and for the joy of it, but watching feels like learning more than it is.
   Stop the video before each important move and choose your own.
   Then play one slow game and try to use the one thing you saw.
+- How do I know if a chess teacher is good when I do not play myself?
+  Watch one lesson.
+  A good one asks the pupil more than they explain, looks at the pupil's own games, and gives a small task for next time.
+  After a month ask your child what they have learnt, and whether they want to go on.
+  A high rating alone does not make a teacher.

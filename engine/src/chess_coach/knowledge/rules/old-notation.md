@@ -2,7 +2,7 @@
 title: P-K4 and the old notation
 level: everyone
 keywords: descriptive notation, old notation, english notation, P-K4, N-KB3, Kt-KB3, B-N5, QB3, pawn to king four, learn the new notation, algebraic instead of descriptive
-related: rules/notation
+related: rules/notation, training/old-books
 ---
 
 Until about 1980 many English chess books wrote 1.P-K4 where we write 1.e4.
