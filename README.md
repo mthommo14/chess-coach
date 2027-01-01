@@ -220,6 +220,9 @@ On Windows, run these commands in Git Bash.
    OPENROUTER_API_KEY=<your key>
    RESEND_API_KEY=<a key that may only send>
    ALLOWED_EMAIL=<your address, the same as your Resend account's>
+   CHESS_COACH_SIGN_UP=owner
+   CHESS_COACH_MAIL_FROM="ChessBrain <onboarding@resend.dev>"
+   CHESS_COACH_MAIL_REPLY_TO=none
    CHESS_COACH_VERCEL_SCOPE=<your Vercel team>
    CHESS_COACH_VERCEL_REGION=<the Vercel region nearest to the Supabase project, such as syd1>
    ```
@@ -238,11 +241,13 @@ On Windows, run these commands in Git Bash.
    ```
 
    `--settings` sends the settings to Vercel as secrets, and is only needed the first time and when one changes.
-   It sends your username and name as well, from `.local/player.json` or from `CHESS_COACH_USERNAME` and `CHESS_COACH_PLAYER_NAME`, and stops when one of the two is missing.
+   It sends your username and name as well, from `CHESS_COACH_USERNAME` and `CHESS_COACH_PLAYER_NAME` in `.env` or else from `.local/player.json`.
+   Before it puts anything together or sends it, it names every setting that is missing, and stops when the site needs one of them.
    It also sends `CHESS_COACH_DAILY_USD`, the most that the coach may cost in a day, and `CHESS_COACH_BUCKET` when they are set.
    Without them the site keeps what it was sent before, or 1 dollar and `chess-coach`: taking a line out of `.env` changes nothing there, so write the value that you want.
-   A setting that this computer has as an environment variable goes before the one in `.env`, and the script says so.
-   Run it as `env -u OPENROUTER_API_KEY ./scripts/deploy.sh --settings` to send the one in `.env`.
+   What `.env` says is what is sent, also when this computer has an environment variable with the same name.
+   A setting that only the computer has is refused, because it can be the key of something else.
+   Write it in `.env`, or add `--from-computer OPENROUTER_API_KEY` to send that one as it is on the computer.
    Without `--production` you get a preview with an address of its own.
    A preview works on the same database and files as the live site, and takes the tables to its own version at the first visit.
    Vercel makes the very first deployment of a new project the live one, so it refuses a preview until there has been one with `--production`.
@@ -251,7 +256,7 @@ After new games are analysed on your computer, run `publish` again.
 The site notices within a minute, with no new deployment.
 `./scripts/deploy.sh --production` replaces the live site, and wants the settings sent for it once with `--settings`.
 It refuses while something is not committed or the last commit is not on `origin`, because the site's notice links to the commit it was made from; a preview and `--dry-run` only say so.
-[docs/operations.md](docs/operations.md) says how to release, how to go back to the version before, what to back up and where to look when something is wrong.
+[docs/operations.md](docs/operations.md) says how to release, how to go back to the version before, how to back up the database every night, and how to get a message when something stops.
 
 The site can also hold the games of a second player of yours, and "Who plays here" on the page "You" switches between the two.
 See [engine/README.md](engine/README.md#more-than-one-player); then run `publish`, and deploy once with `--settings`.
@@ -267,7 +272,7 @@ Until you say otherwise, only you can sign in, and anyone else is told that the 
 1. Have Resend send from a domain of your own, or it only reaches you.
    A subdomain of one that you already have is enough, such as `chess.example.com`: the mail of `example.com` itself is not touched, and the site can stay at its `vercel.app` address.
    Add it at [resend.com/domains](https://resend.com/domains) and set the DNS records it shows, or let Resend set them when the DNS is at Cloudflare.
-2. Add these to `.env`, and deploy with `--settings`:
+2. Change these in `.env`, and deploy with `--settings`:
 
    ```
    CHESS_COACH_SIGN_UP=open
@@ -276,7 +281,7 @@ Until you say otherwise, only you can sign in, and anyone else is told that the 
    ```
 
    The last one is where an answer to the email goes, and everyone who asks for a code can see it.
-   The script does not open the site while one of the two is missing.
+   The script does not open the site while one of the two is missing or only reaches you.
 3. Run `publish` again, so that the site has puzzles for every level and not only for yours.
 
 Anyone with an email address can then make an account, with a player of their own.
@@ -390,7 +395,7 @@ It answers what came through the dev server only when that was asked for at `loc
 `start.ps1` gives it the names of Expo's tunnels, `.exp.direct`.
 The coach runs on your own Claude Code login, for local testing by you only.
 
-The private copy online refuses every request until the browser has signed in, with a code sent by email, except the sign-in itself and `/api/health`, which then says that the site is up, and nothing of a player or the data.
+The private copy online refuses every request until the browser has signed in, with a code sent by email, except the sign-in itself and `/api/health`, which then says that the site is up and, when asked, whether its database answers, and nothing of a player or the data.
 Who has the code from the email has the account, so an account is as safe as its mailbox.
 The session is a cookie that scripts cannot read.
 The database tables and the published files are closed to Supabase's public addresses, and no key reaches the browser.

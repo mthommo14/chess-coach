@@ -8,8 +8,9 @@ The [README](../README.md#put-a-private-copy-online) says how the copy is set up
 1. The change is on `main`, and `main` is checked out with nothing uncommitted.
 2. Make a [backup](#back-up) when the change touches `migrations.py`.
 3. `./scripts/deploy.sh --production`, with `--settings` when a setting in `.env` has changed.
-   `--settings` sends what `.env` says now, so a setting that may be left out and is missing there goes back to its default: without `CHESS_COACH_SIGN_UP=open`, nobody but the owner can sign in any more.
-   Only `CHESS_COACH_DAILY_USD` and `CHESS_COACH_BUCKET` then stay as they were sent before.
+   `--settings` sends what `.env` says now, and nothing that only this computer's own settings have.
+   Before it sends anything it names every setting that is missing, and stops when the site needs one of them.
+   Who may sign up and whom the email is from are among those, so a release cannot close the site by accident.
 4. Run `chess-coach publish` when the README or the notes of the release say so, such as after a change to which part of the puzzle library goes online.
 5. Stop the worker and start it again, so that it runs the same version.
 6. Open the site, sign in, open a game and ask the coach one question.

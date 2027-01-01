@@ -5,8 +5,10 @@
 #   --dry-run      put the site together and build it here the way Vercel does, and send nothing
 #   --settings     send the settings to Vercel first, as secrets that cannot be read back
 #   --settings-only  send the settings and stop
+#   --from-computer NAME  take this one setting from the environment of this computer, when .env does not have it
 #   --stage FOLDER   lay the site out in this new folder, without the web app, and stop: nothing is built or sent
-# Reads from the environment, or else from .env: CHESS_COACH_VERCEL_SCOPE (the Vercel team), and, if they are not the
+# Every setting comes from .env. One that only the environment of this computer has is refused, because it can belong to
+# something else. Besides what is sent, it reads CHESS_COACH_VERCEL_SCOPE (the Vercel team), and, if they are not the
 # usual ones, CHESS_COACH_VERCEL_PROJECT (chessbrain) and CHESS_COACH_VERCEL_REGION (near the Supabase project).
 set -euo pipefail
 
@@ -17,6 +19,7 @@ send=no
 dry=no
 only_settings=no
 only_stage=no
+from_computer=" "
 
 fail() {
   echo "$1" >&2
@@ -29,6 +32,11 @@ while [ $# -gt 0 ]; do
     --settings) send=yes ;;
     --settings-only) send=yes only_settings=yes ;;
     --dry-run) dry=yes ;;
+    --from-computer)
+      [ $# -gt 1 ] || fail "--from-computer needs the name of a setting."
+      from_computer+="$2 "
+      shift
+      ;;
     --stage)
       [ $# -gt 1 ] || fail "--stage needs a folder."
       # Laying out starts by emptying the folder, so it must not be one that holds something.
@@ -43,13 +51,36 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-# One setting: from the environment, or else from .env, without running anything in that file.
-setting() {
-  local value="${!1:-}"
-  if [ -z "$value" ] && [ -f "$root/.env" ]; then
-    value="$(sed -n "s/^$1=//p" "$root/.env" | tail -n 1 | sed -e "s/^\"\(.*\)\"$/\1/" -e "s/^'\(.*\)'$/\1/")"
-  fi
+# What .env says for a setting, without running anything in that file. Nothing when it has none.
+in_file() {
+  local line value=""
+  [ -f "$root/.env" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    [[ "$line" != "$1="* ]] || value="${line#*=}"
+  done <"$root/.env"
+  [[ ! "$value" =~ ^\"(.*)\"$ && ! "$value" =~ ^\'(.*)\'$ ]] || value="${BASH_REMATCH[1]}"
   printf '%s' "$value"
+}
+
+# Whether only this computer's environment has it.
+only_here() { [ -z "$(in_file "$1")" ] && [ -n "${!1:-}" ]; }
+asked_for() { [[ "$from_computer" == *" $1 "* ]]; }
+
+setting() {
+  if only_here "$1" && asked_for "$1"; then printf '%s' "${!1}"; else in_file "$1"; fi
+}
+
+# Everything that is wrong is said at once, before anything is put together or sent.
+wrong=""
+problem() { wrong+="  $1"$'\n'; }
+
+# Whether a setting may be used as it is. One of this computer that nobody asked for is a problem.
+may_use() {
+  if only_here "$1" && ! asked_for "$1"; then
+    problem "$1 is set on this computer and not in .env. Write it in .env, or add --from-computer $1 to use this one."
+    return 1
+  fi
 }
 
 player() {
@@ -70,6 +101,64 @@ players = json.loads(text or "[]")
 print(json.dumps([{k: p.get(k) for k in ("id", "username", "name")} for p in players]), end="")' "$root/.local/players.json"
 }
 
+what_is_sent="SUPABASE_URL SUPABASE_SECRET_KEY SUPABASE_DB_HOST SUPABASE_DB_PASSWORD OPENROUTER_API_KEY RESEND_API_KEY ALLOWED_EMAIL
+  CHESS_COACH_SIGN_UP CHESS_COACH_MAIL_FROM CHESS_COACH_MAIL_REPLY_TO CHESS_COACH_USERNAME CHESS_COACH_PLAYER_NAME
+  CHESS_COACH_MORE_PLAYERS CHESS_COACH_JEV CHESS_COACH_MEANING CHESS_COACH_DAILY_USD CHESS_COACH_BUCKET"
+names=() values=() # what is sent, once `collect_settings` has found nothing wrong
+
+# Vercel keeps a setting that is not sent again. So what can change who gets in or whom the email is from has to be
+# written down, and what may be left out is named with what comes of it.
+collect_settings() {
+  local name value open=no
+  [ "$(setting CHESS_COACH_SIGN_UP)" != open ] || open=yes
+  for name in $what_is_sent; do
+    may_use "$name" || continue
+    value="$(setting "$name")"
+    case "$name" in
+      CHESS_COACH_SIGN_UP)
+        [[ "$value" =~ ^(owner|open)$ ]] ||
+          problem "$name has to be owner or open: open lets anyone make an account, and owner lets in nobody but you."
+        ;;
+      CHESS_COACH_MAIL_FROM)
+        if [ -z "$value" ]; then
+          problem "$name is not set. Without a domain of your own, write ChessBrain <onboarding@resend.dev>, which reaches only you."
+        elif [ $open = yes ] && [[ "$value" == *resend.dev* ]]; then
+          problem "Resend's shared sender reaches only you. Set $name to an address on your own domain before you open the site."
+        fi
+        ;;
+      CHESS_COACH_MAIL_REPLY_TO)
+        if [ $open = yes ] && [[ "$value" != *@* ]]; then
+          problem "The privacy page tells people to answer the email with their code. Set $name to an address that you read before you open the site."
+        elif [ -z "$value" ]; then
+          problem "$name is not set. Write an address that you read, or none while the site is for you alone."
+        fi
+        ;;
+      CHESS_COACH_USERNAME | CHESS_COACH_PLAYER_NAME)
+        [ -n "$value" ] || value="$(player "$([ "$name" = CHESS_COACH_USERNAME ] && echo username || echo name)")"
+        [ -n "$value" ] || problem "$name is not set, and .local/player.json does not have it."
+        ;;
+      CHESS_COACH_MORE_PLAYERS)
+        value="$(more_players)" || problem "The list of more players cannot be read."
+        [ "$value" != "[]" ] || echo "No more players are named, so the site is told that there are none."
+        ;;
+      CHESS_COACH_JEV | CHESS_COACH_MEANING)
+        [ -n "$value" ] || echo "$name is not set, so it is turned off on the site."
+        value="${value:-0}"
+        ;;
+      CHESS_COACH_DAILY_USD | CHESS_COACH_BUCKET)
+        if [ -z "$value" ]; then
+          echo "$name is not set, so the site keeps what it has."
+          continue
+        fi
+        [ "$name" = CHESS_COACH_BUCKET ] || [[ "$value" =~ ^[0-9]*\.?[0-9]+$ ]] ||
+          problem "$name has to be a number of dollars, such as 0.50."
+        ;;
+      *) [ -n "$value" ] || problem "$name is not set." ;;
+    esac
+    names+=("$name") values+=("$value")
+  done
+}
+
 # Why the commit that the site's notice links to is not all of what is sent, or not where others can read it.
 # Nothing when it is. It asks only this computer, so a push that origin has since lost is not seen.
 not_published() {
@@ -88,10 +177,14 @@ if [ "$only_stage" = no ]; then
   for tool in vercel npm python3; do command -v "$tool" >/dev/null || fail "$tool was not found."; done
   [ -d "$root/app/node_modules/expo" ] || fail "The app's packages are missing. Run 'npm ci' in $root/app."
   scope="$(setting CHESS_COACH_VERCEL_SCOPE)"
-  [ -n "$scope" ] || fail "Set CHESS_COACH_VERCEL_SCOPE in $root/.env to your Vercel team."
+  ! may_use CHESS_COACH_VERCEL_SCOPE || [ -n "$scope" ] || problem "CHESS_COACH_VERCEL_SCOPE is not set. It is your Vercel team."
+  may_use CHESS_COACH_VERCEL_PROJECT || true
+  may_use CHESS_COACH_VERCEL_REGION || true
   project="$(setting CHESS_COACH_VERCEL_PROJECT)"
   project="${project:-chessbrain}"
   region="$(setting CHESS_COACH_VERCEL_REGION)"
+  [ "$send" = no ] || collect_settings
+  [ -z "$wrong" ] || fail "Nothing was sent. Put this right in $root/.env first:"$'\n'"${wrong%$'\n'}"
 fi
 
 if [ "$only_settings" = no ]; then
@@ -155,43 +248,14 @@ if [ "$dry" = yes ]; then
 fi
 
 if [ "$send" = yes ]; then
-  if [ "$(setting CHESS_COACH_SIGN_UP)" = open ]; then
-    case "$(setting CHESS_COACH_MAIL_FROM)" in
-      "" | *resend.dev*) fail "Resend's shared sender reaches only you. Set CHESS_COACH_MAIL_FROM to an address on your own domain before you open the site." ;;
-    esac
-    [[ "$(setting CHESS_COACH_MAIL_REPLY_TO)" == *@* ]] ||
-      fail "The privacy page tells people to answer the email with their code. Set CHESS_COACH_MAIL_REPLY_TO to an address that you read before you open the site."
-  fi
   echo "Sending the settings for $target."
-  for name in SUPABASE_URL SUPABASE_SECRET_KEY SUPABASE_DB_HOST SUPABASE_DB_PASSWORD OPENROUTER_API_KEY RESEND_API_KEY ALLOWED_EMAIL CHESS_COACH_SIGN_UP \
-    CHESS_COACH_MAIL_FROM CHESS_COACH_MAIL_REPLY_TO CHESS_COACH_USERNAME CHESS_COACH_PLAYER_NAME CHESS_COACH_MORE_PLAYERS CHESS_COACH_JEV CHESS_COACH_MEANING \
-    CHESS_COACH_DAILY_USD CHESS_COACH_BUCKET; do
-    value="$(setting "$name")"
-    [ "$name" != CHESS_COACH_USERNAME ] || value="${value:-$(player username)}"
-    [ "$name" != CHESS_COACH_PLAYER_NAME ] || value="${value:-$(player name)}"
-    [ "$name" != CHESS_COACH_MORE_PLAYERS ] || value="$(more_players)" || fail "The list of more players cannot be read."
-    case "$name" in # what is off is said too, or Vercel keeps what was sent before
-      CHESS_COACH_JEV | CHESS_COACH_MEANING) value="${value:-0}" ;;
-      CHESS_COACH_SIGN_UP)
-        value="${value:-owner}"
-        [[ "$value" =~ ^(owner|open)$ ]] || fail "CHESS_COACH_SIGN_UP has to be owner or open."
-        ;;
-      CHESS_COACH_MAIL_FROM) value="${value:-ChessBrain <onboarding@resend.dev>}" ;;
-      CHESS_COACH_MAIL_REPLY_TO) value="${value:-none}" ;;
-      # The site has its own value for these two, and one that nobody has set is not sent.
-      CHESS_COACH_DAILY_USD)
-        [ -n "$value" ] || continue
-        [[ "$value" =~ ^[0-9]*\.?[0-9]+$ ]] || fail "CHESS_COACH_DAILY_USD has to be a number of dollars, such as 0.50."
-        ;;
-      CHESS_COACH_BUCKET) [ -n "$value" ] || continue ;;
-    esac
-    [ -n "$value" ] || fail "$name is not set. Put it in $root/.env."
+  for i in "${!names[@]}"; do
+    name="${names[$i]}"
     # Over standard input, because other people on this computer can read a command line.
-    printf '%s' "$value" | vercel env add "$name" --environment "$target" --sensitive --force --yes --scope "$scope" \
+    printf '%s' "${values[$i]}" | vercel env add "$name" --environment "$target" --sensitive --force --yes --scope "$scope" \
       >/dev/null 2>"$staging/.env-error" || fail "Vercel did not take $name."
     rm -f "$staging/.env-error"
-    # A key set for the whole computer goes before the one in .env, and nobody would think of it.
-    echo "  $name${!name:+, as it is set on this computer and not from .env}"
+    if only_here "$name"; then echo "  $name, as it is set on this computer and not from .env"; else echo "  $name"; fi
   done
 fi
 

@@ -14,7 +14,7 @@ What the task is called. Give another name to try it beside the real one, togeth
 Where the worker keeps its files. Never the folder with your own games.
 
 .PARAMETER Settings
-The file with the settings of the hosted copy, for those that are not in the environment.
+The file with the settings of the hosted copy. One that it does not have is taken from the environment.
 #>
 param(
     [string]$TaskName = 'ChessBrain worker',
