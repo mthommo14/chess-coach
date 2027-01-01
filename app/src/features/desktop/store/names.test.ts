@@ -75,6 +75,16 @@ describe('names', () => {
     expect([game(), freeBoard('a')].map(sheetName)).toEqual(['Scoresheet', 'Scoresheet']);
   });
 
+  test('of a thread with one set of puzzles after the other are those of the set that goes on', () => {
+    const mates = about<'puzzles'>(setBoard('a', 's1', 'Mate in one'), { count: 10, done: 10 });
+    const loose = about<'puzzles'>(setBoard('b', 's2', 'Nothing left loose'), { count: 8 });
+    const both = makeThread('t', 'blue', [mates, loose]);
+    expect(titleOf(both)).toBe('Nothing left loose');
+    expect(aboutOf(both, NOW)).toBe('Puzzles, 0 of 8 done');
+    // Beside a second set "The puzzle" would say nothing, and each has its own name.
+    expect(tabNames(both)).toEqual(['Mate in one', 'Nothing left loose']);
+  });
+
   test('of a thread with one lesson after the other are those of the lesson that goes on', () => {
     const pawn = walkBoard('a', { id: 'w1', title: 'The pawn' });
     const both = makeThread('t', 'blue', [pawn, walkBoard('b', { id: 'w2', title: 'The rook' })]);
