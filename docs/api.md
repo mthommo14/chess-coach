@@ -45,7 +45,7 @@ On the player's own computer nobody signs in, so the server looks at where a req
 
 ## Auth
 
-- If the backend is started with the environment variable `CHESS_COACH_TOKEN` set, every `/api` request must send `Authorization: Bearer <token>`.
+- If the backend is started with the environment variable `CHESS_COACH_TOKEN` set, every `/api` request except `GET /api/health` must send `Authorization: Bearer <token>`.
   A missing or wrong token gets `401` with the error body below.
 - If the variable is unset, no auth is required.
 - On the hosted copy (`CHESS_COACH_HOSTED=1`) everyone has an account of their own, and signs in with a code that is sent to their email address.
@@ -218,7 +218,7 @@ A `Player` plus:
 
 ```json
 {
-  "id": "mine:143211223344:37:missed_chance",
+  "id": "mine:143211223344:17:missed_chance",
   "source": "mine",
   "kind": "tactic",
   "flavour": "missed_chance",
@@ -1200,7 +1200,7 @@ Send an account, or how well they play:
 - `level` is a `name` from [`Level`](#level), or `null` when they have not said: then it goes by the rating, as soon as there is one.
   Without an account it has to be sent, also when it is `null`.
 - With an account, the job `first` has been started and is in `job`.
-  On the hosted copy `rating` is `null` and the level `unknown` until the first games are there, so the app shows what `look-up` said meanwhile.
+  On the hosted copy `rating` is `null` and the `source` of the level `unknown` until the first games are there, so the app shows what `look-up` said meanwhile.
 - An account that `look-up` showed in the last 10 minutes is taken as it was, and the site is not asked again.
 - The errors are those of `look-up`, and `409` with `conflict` when the account is already here.
 - Players are kept in the data folder of this computer, each in a folder of their own.
@@ -1349,7 +1349,6 @@ Request:
   A position (FEN) or a game or line (PGN) in it is read and checked before the coach sees it, and the coach is told what it is, who is better, and which move cost each side the most.
   A game ends at the first word that is no move, comment or mark, so a move in the question after it is not played.
   Its positions may then go on the board, which is up to the coach: the message by itself changes nothing there.
-  A FEN or a PGN in it is read by the server, and its positions may then go on the board.
   It is empty only on a turn the app starts by itself because he answered a move the coach asked him to find (`board.answer` is set); any other empty message gets `400`.
 - The app stores the board it sent with the message, so Retry sends the same board again.
 
@@ -1768,7 +1767,6 @@ Returns `200 { "ok": true }`.
 
 - An unknown `set_id` gets `404` with `not_found`.
 - A `puzzle_id` that is not in the set gets `400` with `bad_request`, and so does `first_try: true` with a `result` other than `solved`.
-- The app also sends `id`, its own name for this attempt, which stays the same when it sends the attempt again.
 - The app queues attempts it could not post and sends them later; it drops an attempt the backend refused with `404` or `400`, because sending it again cannot succeed.
 
 ### GET /api/lessons
@@ -1789,7 +1787,6 @@ Records one finished drill of one line.
 
 - `id` works as it does for attempts.
 - `mistakes` is how many wrong moves he played in the drill.
-- The app also sends `id`, as with an attempt.
 - `completed` is true when he played the line to its end; the app sends only those, and the backend counts only those in `drills` and `drilled_lines`.
 
 Returns `200 { "ok": true }`.
