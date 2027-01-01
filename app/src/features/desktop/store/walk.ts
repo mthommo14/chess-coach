@@ -96,6 +96,20 @@ export function walkStep(board: Board, walk: Walk, { plays, again = false }: { r
   return same ? set(board, { title: walk.title, walk }) : place(board, walk, plays);
 }
 
+/** The lesson whose later chapters the server is still working out, or null. */
+export function chaptersToCome(board: Board): string | null {
+  const walk = subjectOf(board)?.walk;
+  return walk?.parts.some(({ steps }) => steps === null) ? walk.id : null;
+}
+
+/** They are known now. The player can have gone on since the server was asked, so nothing else is taken from `told`. */
+export function chaptersCame(board: Board, told: Pick<Walk, 'id' | 'parts'>): Board {
+  const walk = subjectOf(board)?.walk;
+  if (!walk || walk.id !== told.id || chaptersToCome(board) === null || told.parts.some(({ steps }) => steps === null)) return board;
+  const isDone = (id: string) => walk.parts.some((part) => part.id === id && part.done);
+  return set(board, { walk: { ...walk, parts: told.parts.map((part) => ({ ...part, done: part.done || isDone(part.id) })) } });
+}
+
 /** What a step in the chat says of its lesson, until the rest of it has been read. */
 export function walkOfEvent(event: BoardEvent, known: Walk | null): Walk | null {
   const at = event.walk;

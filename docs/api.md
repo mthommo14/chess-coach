@@ -1637,6 +1637,7 @@ A lesson that was left half way goes on where it was, on any day.
 ### GET /api/walks/{id}
 
 The `Walk` at the step where the player is, or `404`.
+The app asks for it again, for two minutes at most, while a part's `steps` is `null`, so that the later chapters come without a press.
 
 ### POST /api/walks/{id}/go
 
