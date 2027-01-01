@@ -25,6 +25,7 @@ from chess_coach import (
     web,
 )
 from tests import games, world
+from tests.world import refused
 
 
 @pytest.fixture
@@ -46,12 +47,6 @@ def client(built, monkeypatch):
         yield c
 
 
-def _error(resp, status: int, code: str) -> str:
-    assert resp.status_code == status, resp.text
-    assert resp.json()["error"]["code"] == code
-    return resp.json()["error"]["message"]
-
-
 def test_the_games_list(client):
     out = client.get("/api/games").json()
     assert out["total"] == 3 and out["player"] == "Alex" and out["games"][0]["id"] == "900001"
@@ -60,8 +55,8 @@ def test_the_games_list(client):
     assert [g["id"] for g in client.get("/api/games?outcome=lost").json()["games"]] == ["900001"]
     assert client.get("/api/games?time_class=blitz").json()["total"] == 0
     assert [client.get(f"/api/games?analysed={one}").json()["total"] for one in ("true", "false")] == [2, 1]
-    _error(client.get("/api/games?limit=0"), 400, "bad_request")
-    _error(client.get("/api/games?outcome=resigned"), 400, "bad_request")
+    refused(client.get("/api/games?limit=0"), 400, "bad_request")
+    refused(client.get("/api/games?outcome=resigned"), 400, "bad_request")
 
 
 def test_the_list_comes_in_the_order_that_was_asked_for(client):
@@ -84,7 +79,7 @@ def test_the_list_comes_in_the_order_that_was_asked_for(client):
     # What has nothing there is at the end both ways.
     assert order("opening", "asc") == [2, 0, 1] and order("opening", "desc") == [0, 2, 1]
     assert order("accuracy", "asc") == [2, 0, 1] and order("accuracy", "desc") == [0, 2, 1]
-    _error(client.get("/api/games?sort=pgn"), 400, "bad_request")
+    refused(client.get("/api/games?sort=pgn"), 400, "bad_request")
 
 
 def test_each_analysed_game_of_the_list_has_how_it_went(client):
@@ -133,7 +128,7 @@ def test_a_search_covers_every_kind_of_game_and_can_be_narrowed(client):
     assert {g["outcome"] for g in lost["games"]} == {"lost"}
     second = client.get("/api/games", params={"q": "numbat", "limit": 1, "offset": 1}).json()
     assert second["total"] == 3 and [g["id"] for g in second["games"]] == [every["games"][1]["id"]]
-    _error(client.get("/api/games", params={"q": "x" * 101}), 400, "bad_request")
+    refused(client.get("/api/games", params={"q": "x" * 101}), 400, "bad_request")
 
 
 def test_each_game_of_the_list_has_the_position_where_it_turned(client):
@@ -189,7 +184,7 @@ def test_a_review_has_every_move_and_its_puzzles(client):
     assert not waiting["analysed"] and waiting["moves"] == []
     # It can still be played through.
     assert waiting["line"] == [{"uci": "e2e4", "san": "e4"}, {"uci": "e7e5", "san": "e5"}] and out["line"] == []
-    _error(client.get("/api/games/77"), 404, "not_found")
+    refused(client.get("/api/games/77"), 404, "not_found")
 
 
 def test_a_game_says_which_opening_a_lesson_on_it_starts_with(client, monkeypatch):
@@ -216,9 +211,9 @@ def test_another_try_at_a_move_is_judged_like_the_review(client, monkeypatch):
     assert (other["label"], other["eval_cp"], other["played"]) == ("Excellent", 85, False)  # 85 for White
     says = "The knight takes your knight on f3, with check."
     assert other["reply_line"] == [{"uci": "d4f3", "san": "Nxf3+", "says": says, "attacks": []}]
-    _error(client.post(url, json={"ply": slip["ply"], "move": "a1a8"}), 400, "bad_request")
-    _error(client.post(url, json={"ply": 900, "move": "e2e4"}), 400, "bad_request")
-    _error(client.post("/api/games/77/try", json={"ply": 1, "move": "e2e4"}), 404, "not_found")
+    refused(client.post(url, json={"ply": slip["ply"], "move": "a1a8"}), 400, "bad_request")
+    refused(client.post(url, json={"ply": 900, "move": "e2e4"}), 400, "bad_request")
+    refused(client.post("/api/games/77/try", json={"ply": 1, "move": "e2e4"}), 404, "not_found")
 
 
 def test_jobs_start_once_and_report(client):
@@ -229,9 +224,9 @@ def test_jobs_start_once_and_report(client):
     assert one["game_id"] == "900001"
     assert {j["id"] for j in client.get("/api/jobs").json()["jobs"]} == {first["id"], one["id"]}
     assert client.get(f"/api/jobs/{one['id']}").json()["kind"] == "game"
-    _error(client.get("/api/jobs/job_x"), 404, "not_found")
-    _error(client.post("/api/jobs", json={"kind": "game"}), 400, "bad_request")
-    _error(client.post("/api/jobs", json={"kind": "refresh", "days": 0}), 400, "bad_request")
+    refused(client.get("/api/jobs/job_x"), 404, "not_found")
+    refused(client.post("/api/jobs", json={"kind": "game"}), 400, "bad_request")
+    refused(client.post("/api/jobs", json={"kind": "refresh", "days": 0}), 400, "bad_request")
 
 
 def test_training_sets_are_built_without_the_coach(client):
@@ -241,21 +236,21 @@ def test_training_sets_are_built_without_the_coach(client):
     seen = {"theme": "mateIn1", "count": 2, "harder": -1, "just_seen": {"game_id": "1", "ply": 7}}
     fresh = client.get(f"/api/puzzle-sets/{client.post('/api/training-sets', json=seen).json()['id']}").json()
     assert not any(p["id"].startswith("mine:1:7:") for p in fresh["puzzles"])
-    _error(client.post("/api/training-sets", json={"just_seen": {"game_id": "1"}}), 400, "bad_request")
-    _error(client.post("/api/training-sets", json={"pattern": "nonsense"}), 400, "bad_request")
-    _error(client.post("/api/training-sets", json={"count": 99}), 400, "bad_request")
+    refused(client.post("/api/training-sets", json={"just_seen": {"game_id": "1"}}), 400, "bad_request")
+    refused(client.post("/api/training-sets", json={"pattern": "nonsense"}), 400, "bad_request")
+    refused(client.post("/api/training-sets", json={"count": 99}), 400, "bad_request")
 
 
 def test_practise_this_opens_the_same_set_each_time(client):
     first = client.post("/api/training-sets", json={"game_id": "1", "ply": 7}).json()
     assert first["title"] == "Move 4 against opp1"
     assert client.post("/api/training-sets", json={"game_id": "1", "ply": 7}).json()["id"] == first["id"]
-    _error(client.post("/api/training-sets", json={"game_id": "1", "ply": 9}), 404, "not_found")
-    _error(client.post("/api/training-sets", json={"ply": 7}), 400, "bad_request")
+    refused(client.post("/api/training-sets", json={"game_id": "1", "ply": 9}), 404, "not_found")
+    refused(client.post("/api/training-sets", json={"ply": 7}), 400, "bad_request")
     whole = client.post("/api/training-sets", json={"game_id": "1"}).json()
     assert whole["title"].startswith("Your game against") and whole["count"] >= first["count"]
     assert client.post("/api/training-sets", json={"game_id": "1"}).json()["id"] == whole["id"]
-    _error(client.post("/api/training-sets", json={"game_id": "77"}), 404, "not_found")
+    refused(client.post("/api/training-sets", json={"game_id": "77"}), 404, "not_found")
 
 
 def test_a_wrong_move_and_the_lines_of_a_review_come_with_words(client, monkeypatch):
@@ -266,8 +261,8 @@ def test_a_wrong_move_and_the_lines_of_a_review_come_with_words(client, monkeypa
     told = {"uci": "e2e4", "san": "e4", "says": "You play your pawn to e4.", "attacks": []}
     assert out["san"] == "e4" and out["line"] == [told]
     assert out["why"] is None and not {"best", "best_line", "solution"} & set(out)
-    _error(client.post("/api/wrong-move", json={"fen": chess.STARTING_FEN, "move": "e5"}), 400, "bad_request")
-    _error(client.post("/api/wrong-move", json={"fen": "x", "move": "e4"}), 400, "bad_request")
+    refused(client.post("/api/wrong-move", json={"fen": chess.STARTING_FEN, "move": "e5"}), 400, "bad_request")
+    refused(client.post("/api/wrong-move", json={"fen": "x", "move": "e4"}), 400, "bad_request")
 
 
 def test_a_wrong_move_is_judged_with_the_move_before_it(client, monkeypatch):
@@ -286,7 +281,7 @@ def test_a_wrong_move_is_judged_with_the_move_before_it(client, monkeypatch):
     out = client.post("/api/wrong-move", json=asked).json()
     assert out["why"] == "Does not get your knight back." and out["comment"].startswith(f"{out['why']} Your")
     for half in ("lead_in", "fen_before_lead_in"):
-        _error(client.post("/api/wrong-move", json=asked | {half: None}), 400, "bad_request")
+        refused(client.post("/api/wrong-move", json=asked | {half: None}), 400, "bad_request")
 
 
 def test_a_practice_game_from_a_move_of_a_game(client, monkeypatch):
@@ -392,8 +387,8 @@ def test_the_built_app_is_served_beside_the_api(built, tmp_path, monkeypatch):
         for gone in ("/_expo/gone.js", "/engine/1/stockfish.wasm", "/pieces/gone.svg"):
             assert c.get(gone).status_code == 404
         assert c.get("/..%2Fsecret.txt").text != "no"
-        _error(c.get("/api/nothing"), 404, "not_found")
-        _error(c.get("/api/training-sets"), 405, "bad_request")
+        refused(c.get("/api/nothing"), 404, "not_found")
+        refused(c.get("/api/training-sets"), 405, "bad_request")
         assert c.get("/%00").status_code == 404
-        _error(c.get("/api/games?offset=99999999999999999999999"), 400, "bad_request")
+        refused(c.get("/api/games?offset=99999999999999999999999"), 400, "bad_request")
         assert c.get("/api/health").status_code == 200

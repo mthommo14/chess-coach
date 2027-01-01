@@ -139,13 +139,6 @@ function renderPaths(
       );
     case 'retry':
       return <Path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" {...common} />;
-    case 'trophy':
-      return (
-        <>
-          <Path d="M7.5 4.5h9v5a4.5 4.5 0 0 1-9 0z" {...common} />
-          <Path d="M7.5 6.5H4.5a3 3 0 0 0 3 4M16.5 6.5h3a3 3 0 0 1-3 4M12 14v3.5M8.5 20h7" {...common} />
-        </>
-      );
     case 'copy':
       return (
         <>
@@ -157,16 +150,5 @@ function renderPaths(
       return <Path d="M8 19.5V4.5M4.5 8 8 4.5 11.5 8M16 4.5v15M12.5 16l3.5 3.5 3.5-3.5" {...common} />;
     case 'reset':
       return <Path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4" {...common} />;
-    case 'board':
-      return (
-        <>
-          <Rect x="4" y="4" width="16" height="16" rx="2.5" {...common} />
-          <Path d="M4 12h16M12 4v16" {...common} />
-          <Rect x="4.9" y="4.9" width="7.1" height="7.1" fill={color} />
-          <Rect x="12" y="12" width="7.1" height="7.1" fill={color} />
-        </>
-      );
-    case 'link':
-      return <Path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" {...common} />;
   }
 }

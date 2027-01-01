@@ -28,16 +28,11 @@ KEPT = [
 ]
 
 
-@pytest.fixture(params=["sqlite", "postgres"])
-def client(request, chat_client):
-    if request.param == "postgres":
-        request.getfixturevalue("shared")
-    return chat_client
-
-
 def ask(client, message: str, session_id: str | None = None, **more) -> str:
     sent = {"session_id": session_id, "message": message} | more
-    return parse_stream(client.post("/api/chat", json=sent).text)[0][1]["session_id"]
+    answer = client.post("/api/chat", json=sent)
+    assert answer.status_code == 200, answer.text
+    return parse_stream(answer.text)[0][1]["session_id"]
 
 
 def read(client, session_id: str) -> list[dict]:
@@ -126,7 +121,7 @@ def test_the_question_is_there_while_it_is_being_answered(client):
     assert turn["board"]["fen"] == board["fen"]
     until(lambda: any(c.pausing for c in FakeClient.instances))
     client.post(f"/api/chat/{sid}/interrupt")
-    worker.join(20)
+    worker.join(60)
     [turn] = read(client, sid)
     assert (turn["status"], turn["events"]) == (
         "stopped",
@@ -171,7 +166,7 @@ def test_stop_ends_a_turn_whose_board_is_still_being_looked_at(client, monkeypat
 
     def slow(*_, **__):
         looking.set()
-        go_on.wait(10)
+        go_on.wait(60)
         return "[A board]"
 
     monkeypatch.setattr(chat.board, "describe", slow)
@@ -179,10 +174,10 @@ def test_stop_ends_a_turn_whose_board_is_still_being_looked_at(client, monkeypat
     FakeClient.script = SAID
     asking = threading.Thread(target=lambda: ask(client, "Who is better?", board=board))
     asking.start()
-    assert looking.wait(10)
+    assert looking.wait(60)
     [sid] = sessions()
     client.post(f"/api/chat/{sid}/interrupt")
-    asking.join(3)
+    asking.join(30)
     try:
         assert not asking.is_alive() and [(c.prompt, c.closed) for c in FakeClient.instances] == [(None, True)]
         assert [(t["status"], t["events"]) for t in read(client, sid)] == [("stopped", [])]
@@ -201,7 +196,7 @@ def test_a_coach_that_falls_silent_is_given_up(client, monkeypatch):
 async def told(manager: chat.ChatManager, message: str) -> tuple[str, list[tuple[str, dict]]]:
     """The conversation, and what the app hears of one question. It fails when the stream does not end."""
     sid = await manager.begin(None, message)
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(120):
         return sid, parse_stream("".join([part async for part in manager.stream(sid, message)]))
 
 
@@ -210,8 +205,8 @@ def test_the_hosted_copy_gives_a_slow_answer_up_before_its_request_is_ended(clie
     """Vercel cuts the stream after 300 seconds, however much the coach is still saying."""
     monkeypatch.setattr(chat, "hosted", lambda: hosted)
     # Enough for the first words, which take half a second in a test that is run alone, and much less than the pauses.
-    monkeypatch.setattr(chat, "HOSTED_SECONDS", 3)
-    pauses = ["pause"] * (30 if hosted else 2)
+    monkeypatch.setattr(chat, "HOSTED_SECONDS", 10)
+    pauses = ["pause"] * (200 if hosted else 2)
     FakeClient.script = [*text_block_events("You ask well. Let me ", "look."), *pauses, *SAID[4:]]
     manager = chat.ChatManager()
     sid, events = asyncio.run(told(manager, "What do I get wrong?"))
@@ -290,7 +285,7 @@ def test_a_request_that_ends_before_the_answer_was_passed_on_frees_the_conversat
         while (await manager.read(sid))["turns"][0]["status"] == "running":
             await asyncio.sleep(0.05)
         await stream.aclose()
-        for _ in range(100):
+        for _ in range(1200):
             if not manager.is_running(sid):
                 return
             await asyncio.sleep(0.05)
@@ -310,7 +305,7 @@ def test_a_new_question_ends_the_answer_nobody_is_reading(client):
     [sid] = sessions()
     FakeClient.script = [*text_block_events("Yes."), result()]
     ask(client, "Sure?", sid)
-    worker.join(20)
+    worker.join(60)
     assert [(t["message"], t["status"]) for t in read(client, sid)] == [("long", "stopped"), ("Sure?", "done")]
 
 

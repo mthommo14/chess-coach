@@ -6,7 +6,6 @@ import chess
 import chess.pgn
 import pytest
 
-from chess_coach import config
 from chess_coach.coach import engine, pgn, tools
 from tests import world
 
@@ -136,4 +135,4 @@ def test_the_app_puts_it_under_the_answer_and_a_text_chat_copies_it(stockfish):
     shown, ok = tools.run(spec, args, None, board=True)
     copied, _ = tools.run(spec, args, None, board=False)
     assert ok and shown["under"]["text"] == f"```pgn\n{copied['pgn']}\n```" and "pgn" not in shown
-    assert config.time_zone() and "Do not write it out" in shown["next"]
+    assert "Do not write it out" in shown["next"]

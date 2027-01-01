@@ -5,7 +5,8 @@ import pytest
 from chess_coach import state
 from chess_coach.coach import board, tools, watch
 from tests import world
-from tests.test_board import board_json, state_puzzles
+from tests.test_board import state_puzzles
+from tests.world import board_json
 
 MISSED, OTHER, SAFE = "mine:1:7:missed_chance", "lichess:tst01", "lichess:tst02"
 WRONG = {"fen": world.FEN, "uci": "h5f3", "san": "Qf3"}

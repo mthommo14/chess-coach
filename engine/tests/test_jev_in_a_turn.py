@@ -3,7 +3,7 @@
 import pytest
 
 from chess_coach.coach import jev, known, reread
-from tests.test_openrouter import Fit, Number, ask, server, stream  # noqa: F401 - `server` is a fixture
+from tests.test_openrouter import Fit, Number, _said, ask, server, stream  # noqa: F401 - `server` is a fixture
 
 FORK = next(k for k in known.questions() if k.question == "What is a fork?")
 
@@ -26,15 +26,11 @@ def likely(monkeypatch):
     return set_to
 
 
-def text(events) -> str:
-    return "".join(d["text"] for n, d in events if n == "text_delta")
-
-
 def test_a_checked_answer_jev_is_sure_of_needs_no_slower_call(server, likely):  # noqa: F811
     client, replies, sent = server
     likely[FORK.question] = 0.95
     replies += [Number("0"), Fit("NO")]  # what the slower model would say, if anybody asked
-    assert text(ask(client, "whats a fork then")) == FORK.answer
+    assert _said(ask(client, "whats a fork then")) == FORK.answer
     assert len(replies) == 2 and not sent
 
 
@@ -43,7 +39,7 @@ def test_what_jev_is_not_sure_of_is_asked_as_before(server, likely):  # noqa: F8
     likely[FORK.question] = 0.6
     number = known.questions().index(FORK) + 1
     replies += [Number(number), Fit("YES")]
-    assert text(ask(client, "whats a fork then")) == FORK.answer
+    assert _said(ask(client, "whats a fork then")) == FORK.answer
     assert not replies and not sent
 
 
@@ -55,7 +51,7 @@ def test_a_checked_answer_is_said_once_in_a_talk_and_then_the_coach_words_it(ser
     likely[FORK.question] = 0.01
     ask(client, "how can i get a bit calmer before a round tomorrow", session)
     likely[FORK.question] = 0.95
-    assert text(ask(client, "sorry, what was a fork again", session)) == "One piece, two targets."
+    assert _said(ask(client, "sorry, what was a fork again", session)) == "One piece, two targets."
     assert not replies and len(sent) == 2
 
 
@@ -63,5 +59,5 @@ def test_a_promise_the_app_cannot_keep_does_not_reach_the_player(server, likely)
     client, replies, _ = server
     likely["I've emailed you a list."] = 0.95
     replies.append(stream({"content": "Look at every check first. I've emailed you a list."}))
-    assert text(ask(client, "how can i get a bit calmer before a round tomorrow")) == "Look at every check first."
+    assert _said(ask(client, "how can i get a bit calmer before a round tomorrow")) == "Look at every check first."
     assert reread.BROKEN < 0.95

@@ -8,6 +8,7 @@ import pytest
 
 from chess_coach import config, db, jobs, lessons, openings, players, review, state
 from chess_coach.coach import openrouter
+from tests import world
 from tests.chat_fakes import parse_stream
 from tests.test_openrouter import asks, rereads, sorts, stream
 
@@ -46,10 +47,7 @@ def both(request, chat_client, friend):
     """The app with two players who each have games and saved work, with either database behind it."""
     if request.param == "postgres":
         request.getfixturevalue("shared")
-    openings.openings_dir().mkdir()
-    for part in openings.PARTS:
-        (openings.openings_dir() / f"{part}.tsv").write_text("eco\tname\tpgn\nC20\tKings Pawn Game\t1. e4 e5\n")
-    openings.import_book()
+    world.opening_book("C20\tKings Pawn Game\t1. e4 e5")
     _fill("owner")
     _fill("friend")
     return chat_client

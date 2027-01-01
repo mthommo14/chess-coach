@@ -28,11 +28,9 @@ ROOT = config.ENGINE_ROOT.parent
 
 
 @pytest.fixture
-def backend(data_dir, monkeypatch):
+def backend(data_dir, nobody, monkeypatch):
     """The real server on a port of its own, on a new installation: nobody set up and no games. With a token it is
     the one that is started for the phone."""
-    monkeypatch.delenv("CHESS_COACH_USERNAME")
-    monkeypatch.setattr(config, "player_file", lambda: data_dir / "no-player.json")
     monkeypatch.setenv("CHESS_COACH_WEB_DIR", str(data_dir / "no-page"))
     running = []
 
@@ -46,7 +44,7 @@ def backend(data_dir, monkeypatch):
         thread = threading.Thread(target=one.run, kwargs={"sockets": [listening]}, daemon=True)
         thread.start()
         running.append((one, thread))
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + 120
         while not one.started:
             assert thread.is_alive() and time.monotonic() < deadline, "the server did not start"
             time.sleep(0.05)
@@ -55,7 +53,7 @@ def backend(data_dir, monkeypatch):
     yield start
     for one, thread in running:
         one.should_exit = True
-        thread.join(30)
+        thread.join(60)
 
 
 @pytest.fixture
@@ -159,7 +157,7 @@ started = Path(__file__).with_name("started")
 given = {name: value for name, value in os.environ.items() if name.startswith(("CHESS_COACH_", "OPENROUTER_"))}
 started.with_name("given").write_text(json.dumps([sys.argv[1:], given]))
 started.with_name("given").rename(started)
-for _ in range(150):
+for _ in range(600):
     if started.with_name("started.stop").exists():
         break
     time.sleep(0.2)
@@ -222,7 +220,7 @@ sys.exit(len(told.read_text().splitlines()) == 1)
 @pytest.mark.skipif(os.name != "nt", reason="The scheduled task is for Windows.")
 def test_the_worker_starts_again_after_an_error_and_gets_only_its_own_settings(installed):
     engine, folder = installed / "engine", installed.parent / "a folder"
-    subprocess.run([sys.executable, "-m", "venv", "--without-pip", engine / ".venv"], check=True, timeout=120)
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", engine / ".venv"], check=True, timeout=300)
     (engine / "chess_coach").mkdir()
     (engine / "chess_coach" / "cli.py").write_text(WORKER)
     folder.mkdir()

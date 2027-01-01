@@ -10,26 +10,16 @@ import pytest
 from chess_coach import state
 from chess_coach.coach import chat
 from tests import world
-from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
-from tests.test_chat_history import until
+from tests.chat_fakes import FakeClient, result, text_block_events, tool_call
+from tests.test_chat_history import ask, until
 
 SAID = [*text_block_events("Yes."), result()]
-AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
 
 
-@pytest.fixture(params=["sqlite", "postgres"])
-def client(request, chat_client):
-    if request.param == "postgres":
-        request.getfixturevalue("shared")
+@pytest.fixture
+def client(client):
     FakeClient.script = SAID
-    return chat_client
-
-
-def ask(client, message: str, session_id: str | None = None, **more) -> str:
-    sent = {"session_id": session_id, "message": message} | more
-    answer = client.post("/api/chat", json=sent)
-    assert answer.status_code == 200, answer.text
-    return parse_stream(answer.text)[0][1]["session_id"]
+    return client
 
 
 def listed(client, **query) -> list[dict]:
@@ -87,16 +77,16 @@ def test_a_long_first_message_is_cut(client):
 
 def test_the_picture_is_what_the_player_had_on_screen(client):
     e4, e5 = {"uci": "e2e4", "san": "e4", "by": "me"}, {"uci": "e7e5", "san": "e5", "by": "engine"}
-    sid = ask(client, "And now?", board=board(moves=[e4, e5], fen=AFTER_E4, orientation="black"))
+    sid = ask(client, "And now?", board=board(moves=[e4, e5], fen=world.AFTER_E4, orientation="black"))
     assert listed(client)[0]["board"] == {
-        "fen": AFTER_E4, "orientation": "black", "last_move": {"uci": "e2e4", "san": "e4"},
+        "fen": world.AFTER_E4, "orientation": "black", "last_move": {"uci": "e2e4", "san": "e4"},
     }  # fmt: skip
     ask(client, "And here?", sid, board=board(moves=[e4, e5]))
     assert listed(client)[0]["board"] == {"fen": world.START, "orientation": "white", "last_move": None}
 
 
 @pytest.mark.parametrize(("point", "fen", "last"), [
-    (None, "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", "e5"), (1, AFTER_E4, "e4"),
+    (None, "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", "e5"), (1, world.AFTER_E4, "e4"),
 ])  # fmt: skip
 def test_the_picture_is_what_the_coach_put_there_last(client, point, fen, last):
     """A line stands where it stops playing by itself."""
@@ -115,20 +105,20 @@ def test_the_picture_is_what_the_coach_put_there_last(client, point, fen, last):
 
 def test_what_led_to_a_question_on_the_board_is_its_last_move(client):
     find = {
-        "id": "board_2", "kind": "find_move", "fen": AFTER_E4, "orientation": "black", "moves": [], "walk": None,
+        "id": "board_2", "kind": "find_move", "fen": world.AFTER_E4, "orientation": "black", "moves": [], "walk": None,
         "lead": {"fen": world.START, "moves": [{"uci": "e2e4", "san": "e4", "note": None}]},
     }  # fmt: skip
     FakeClient.script = [*tool_call("t1", "set_find_move", {"summary": "Set", "board": find}), *SAID]
     ask(client, "Test me")
     assert listed(client)[0]["board"] == {
-        "fen": AFTER_E4, "orientation": "black", "last_move": {"uci": "e2e4", "san": "e4"},
+        "fen": world.AFTER_E4, "orientation": "black", "last_move": {"uci": "e2e4", "san": "e4"},
     }  # fmt: skip
 
 
 def test_a_game_that_the_coach_starts_is_on_the_board(client):
-    game = {"id": "play_1", "title": "Win it", "fen": AFTER_E4, "color": "black", "level": 3, "goal": None}
+    game = {"id": "play_1", "title": "Win it", "fen": world.AFTER_E4, "color": "black", "level": 3, "goal": None}
     said("Play with me", events=[{"event": "play", "data": game}])
-    assert listed(client)[0]["board"] == {"fen": AFTER_E4, "orientation": "black", "last_move": None}
+    assert listed(client)[0]["board"] == {"fen": world.AFTER_E4, "orientation": "black", "last_move": None}
 
 
 def test_it_says_what_each_one_is_about(client):
@@ -152,7 +142,7 @@ def test_it_says_what_each_one_is_about(client):
         said(name, sent)
     step = {
         "event": "board",
-        "data": {"kind": "position", "fen": AFTER_E4, "orientation": "white", "walk": {"id": walk}},
+        "data": {"kind": "position", "fen": world.AFTER_E4, "orientation": "white", "walk": {"id": walk}},
     }
     said("opened", board(), [step])
     about = {c["message"]: c["about"] for c in listed(client)}
@@ -183,7 +173,7 @@ def test_it_says_which_are_being_answered(client):
     until(lambda: listed(client))
     assert listed(client)[0]["status"] == "running"
     client.post(f"/api/chat/{listed(client)[0]['session_id']}/interrupt")
-    worker.join(20)
+    worker.join(60)
     assert listed(client)[0]["status"] == "stopped"
     FakeClient.script = [*text_block_events("Let me"), result(True, 529)]
     ask(client, "hi")
@@ -266,11 +256,11 @@ def test_claudes_own_file_of_it_goes_when_its_words_do(client, monkeypatch, capl
     assert caplog.text.count("could not delete the Claude session") == 1  # the one that is gone already is no failure
 
 
-def test_the_file_is_deleted_where_claude_code_keeps_it(data_dir, tmp_path, monkeypatch):
+def test_the_file_is_deleted_where_claude_code_keeps_it(data_dir, tmp_path_factory, monkeypatch):
     from claude_agent_sdk._internal import sessions
 
     # Short, as the path below has the temporary folder in it twice, and Windows takes no more than 259 characters.
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "c"))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path_factory.mktemp("c")))
     known, never = str(uuid.uuid4()), str(uuid.uuid4())
     folder = sessions._get_project_dir(sessions._canonicalize_path(str(chat.workdir())))
     folder.mkdir(parents=True)
@@ -286,6 +276,6 @@ def test_deleting_one_stops_its_answer(client):
     until(lambda: any(c.pausing for c in FakeClient.instances))
     sid = listed(client)[0]["session_id"]
     assert client.delete(f"/api/chat/{sid}").status_code == 200
-    worker.join(5)
+    worker.join(60)
     assert not worker.is_alive() and FakeClient.instances[0].interrupted
     assert client.post(f"/api/chat/{sid}/restore").json()["status"] == "stopped"

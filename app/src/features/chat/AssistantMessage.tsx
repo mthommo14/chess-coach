@@ -1,9 +1,9 @@
 import * as Clipboard from 'expo-clipboard';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import type { BoardEvent, LessonSummary, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, PuzzleSetSummary } from '@/api/types';
 import { BoardSnapshot } from '@/features/practice/BoardSnapshot';
 import { haptics } from '@/lib/haptics';
 import { useTimes } from '@/lib/useTimes';
@@ -24,10 +24,6 @@ export interface ReplyActions {
   readonly openBoardEvent: (event: BoardEvent) => void;
   readonly openSet: (set: PuzzleSetSummary, restart: boolean) => void;
   readonly openSetById: (setId: string) => void;
-  /** Draws what was put on the board in its own way; a small picture when left out. */
-  readonly renderBoard?: (event: BoardEvent) => ReactNode;
-  /** Left out where there is no lesson screen. */
-  readonly openLesson?: (lesson: LessonSummary) => void;
 }
 
 export function AssistantMessage(props: { readonly item: AssistantItem; readonly fresh: boolean; readonly actions: ReplyActions }) {
@@ -55,9 +51,9 @@ export function AssistantMessage(props: { readonly item: AssistantItem; readonly
             ) : block.kind === 'tools' ? (
               <ToolGroup parts={block.parts} fresh={streaming} />
             ) : block.kind === 'board' ? (
-              (props.actions.renderBoard?.(block.event) ?? <BoardSnapshot event={block.event} fresh={streaming} onOpen={props.actions.openBoardEvent} />)
+              <BoardSnapshot event={block.event} fresh={streaming} onOpen={props.actions.openBoardEvent} />
             ) : block.kind === 'lesson' ? (
-              <LessonCard lesson={block.lesson} fresh={streaming} onOpen={props.actions.openLesson} onPuzzles={props.actions.openSetById} />
+              <LessonCard lesson={block.lesson} fresh={streaming} onPuzzles={props.actions.openSetById} />
             ) : (
               <PuzzleSetCard set={block.set} fresh={streaming} onOpen={props.actions.openSet} />
             )}

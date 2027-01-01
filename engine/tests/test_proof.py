@@ -6,8 +6,8 @@ import chess
 import pytest
 
 from chess_coach.coach import proof
+from tests.world import HANGS
 
-HANGS = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
 TOLD = json.dumps(
     {
         "why": "Lets them win a queen for a pawn: the knight on c6 guarded e5.",

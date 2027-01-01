@@ -21,7 +21,6 @@ export class FakeThreads {
   /** It fails on every thread with this in it. */
   trips: string | null = null;
   restored: string[] = [];
-  chats: object[] = [];
   /** How long it takes until a question is at the server. A hosted one that was asleep needs seconds. */
   slow = 10;
   way = (): Way => ({ there: this.slow, back: 10 });
@@ -76,7 +75,7 @@ export class FakeThreads {
           if (!row) throw new ApiError('not_found', 'never there', 404);
           return { rev: row.text === null ? row.rev : this.write(id, null, Date.now()) };
         }),
-      chats: () => answer('chats', () => ({ chats: this.chats, next: null })),
+      chats: () => answer('chats', () => ({ chats: [], next: null })),
       chat: () => answer('chat', () => []),
       changeChat: () => answer('change', () => ({})),
       deleteChat: () => answer('delete', () => ({ ok: true })),

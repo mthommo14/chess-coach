@@ -5,23 +5,11 @@ import pytest
 
 from chess_coach.coach import board, first
 from tests import world
-
-HANGS = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+from tests.world import HANGS, board_json
 
 
 def shown(**changes) -> board.BoardState:
-    state = {
-        "mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
-        "start_fen": HANGS, "moves": [], "fen": HANGS, "answer": None,
-    }  # fmt: skip
-    return board.parse_state(state | changes)
-
-
-@pytest.fixture(autouse=True)
-def fresh_memory():
-    board.forget_all()
-    yield
-    board.forget_all()
+    return board.parse_state(board_json(start_fen=HANGS, fen=HANGS) | changes)
 
 
 @pytest.mark.parametrize(
@@ -168,11 +156,8 @@ def test_a_move_in_a_pasted_position_is_explained_there():
 def on_the_board(moves: str) -> board.BoardState:
     b = chess.Board()
     ucis = [b.push_san(san).uci() for san in moves.split()]
-    return board.parse_state({
-        "mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
-        "start_fen": chess.STARTING_FEN, "moves": [{"uci": u, "by": "me"} for u in ucis], "fen": b.fen(),
-        "answer": None,
-    })  # fmt: skip
+    played = [{"uci": u, "by": "me"} for u in ucis]
+    return board.parse_state(board_json(start_fen=chess.STARTING_FEN, moves=played, fen=b.fen()))
 
 
 def test_a_question_about_giving_something_up_is_about_what_it_gives_up():

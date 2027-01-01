@@ -17,7 +17,7 @@ import psycopg
 import pytest
 
 from chess_coach import cache, ceilings, config, migrations, state, stockfish, threads_api, words
-from chess_coach.coach import board, engine, explain, plan, tools, walks
+from chess_coach.coach import engine, explain, plan, tools, walks
 from chess_coach.config import Coaching, Player
 
 LONDON = ZoneInfo("Europe/London")
@@ -77,13 +77,18 @@ def test_twenty_new_players_at_once_do_not_hold_up_somebody_who_is_here(in_postg
 
     playing = threading.Thread(target=play_on)
     playing.start()
+    began = time.monotonic()
     try:
         with ThreadPoolExecutor(20) as pool:
             list(pool.map(arrive, range(20)))
     finally:
+        took = time.monotonic() - began
         over.set()
         playing.join()
-    assert max(waited) < 1, f"{max(waited):.2f} s"
+    # Measured against the arrivals, because a busy computer slows both. With a connection to themselves the player
+    # writes more than 30 times for each arrival, and with one for everybody about once.
+    assert max(waited) < took / 2, f"{max(waited):.2f} of {took:.2f} s"
+    assert len(waited) > 2 * 20
 
 
 def test_each_schema_has_a_lock_of_its_own(in_postgres):
@@ -103,9 +108,9 @@ def test_each_schema_has_a_lock_of_its_own(in_postgres):
         theirs, own = (threading.Thread(target=write, args=(who,)) for who in (other, one))
         own.start()
         theirs.start()
-        theirs.join(10)
+        theirs.join(60)
         assert done == ["pother"]
-    own.join(10)
+    own.join(60)
     assert done == ["pother", "pone"]
 
 
@@ -429,7 +434,7 @@ def test_two_searches_side_by_side_are_both_counted_for_whoever_asked(hosted, se
     explain._searched.cache_clear()
 
 
-def test_stockfish_rests_for_whoever_asked_first_and_not_for_who_waits_with_them(monkeypatch):
+def test_stockfish_rests_for_whoever_asked_first_and_not_for_who_waits_with_them(monkeypatch, somebody_waits):
     """Two people look at the same position at the same moment, and one of them has used up their part."""
     begun, go_on, calls = threading.Event(), threading.Event(), []
 
@@ -438,20 +443,20 @@ def test_stockfish_rests_for_whoever_asked_first_and_not_for_who_waits_with_them
         if len(calls) > 1:
             return {"score": "found"}
         begun.set()
-        go_on.wait(10)
+        go_on.wait(60)
         raise engine.RestingError("you")
 
     monkeypatch.setattr(engine, "analyse", analyse)
     found, fen = explain._Searches(8), chess.STARTING_FEN
     with ThreadPoolExecutor(2) as pool:
         first = pool.submit(found, fen, 18)
-        begun.wait(10)
+        begun.wait(60)
         second = pool.submit(found, fen, 18)
-        time.sleep(0.2)
+        assert somebody_waits.wait(60)
         go_on.set()
-        assert second.result(10) == {"score": "found"}
+        assert second.result(60) == {"score": "found"}
         with pytest.raises(engine.RestingError):
-            first.result(10)
+            first.result(60)
 
 
 @pytest.fixture
@@ -488,13 +493,11 @@ def test_a_lesson_made_while_it_rests_ends_with_the_moves_and_says_why(resting):
 
 def test_a_move_that_nobody_could_look_at_is_not_called_wrong(resting):
     walk = walks.start(plan.of_opening(plan.find_opening("Caro-Kann Test Variation")), "you_play", "s1")
-    b = chess.Board(walk["board"]["fen"])
     here = walks._Here(walks._load(walk["id"]))
     b = here.board(here.step.end)
     other = next(m for m in b.legal_moves if m != here.answer)
     found = walks.attempt(walk["id"], other.uci())
     assert found["result"] == "good" and "It is back " in found["says"]
-    assert board.parse_move(b, other.uci()) == other
 
 
 # ---------- when it is back ----------

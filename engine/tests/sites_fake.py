@@ -8,6 +8,8 @@ import urllib.error
 from urllib.parse import parse_qs, urlsplit
 
 JOINED = 1_600_000_000
+NOW = 1_797_000_000  # what the tests take for now, when they make up games
+DAY = 86_400
 
 
 def pgn(moves: str, white: str, black: str, result: str, **more: str) -> str:

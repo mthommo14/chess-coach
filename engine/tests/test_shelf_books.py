@@ -12,8 +12,6 @@ from chess_coach.shelf import cut, fetch, moves
 from chess_coach.shelf.cut import Choice, WrongError
 from chess_coach.shelf.fetch import File, Source
 
-ROOK_ENDING = chess.Board("7k/8/8/8/8/8/8/R6K w - - 0 1")
-
 
 def told(text: str, board: chess.Board | None = None) -> str:
     return moves.words(moves.retell(text, board or chess.Board())).text

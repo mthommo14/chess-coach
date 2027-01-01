@@ -13,7 +13,6 @@ interface GlassSurfaceProps {
   readonly fallbackColor?: string;
   readonly borderColor?: string;
   readonly shadow?: boolean;
-  readonly pointerEvents?: 'auto' | 'none' | 'box-none' | 'box-only';
 }
 
 /**
@@ -37,7 +36,6 @@ export function GlassSurface(props: GlassSurfaceProps) {
       <GlassView
         glassEffectStyle="regular"
         colorScheme={scheme}
-        pointerEvents={props.pointerEvents}
         style={[styles.base, shadow, props.style]}
       >
         {props.children}
@@ -46,7 +44,6 @@ export function GlassSurface(props: GlassSurfaceProps) {
   }
   return (
     <View
-      pointerEvents={props.pointerEvents}
       style={[
         styles.base,
         shadow,

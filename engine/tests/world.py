@@ -6,13 +6,15 @@ from datetime import UTC, datetime
 import polars as pl
 import zstandard
 
-from chess_coach import config, db, library, puzzles, schemas
+from chess_coach import config, db, library, openings, puzzles, schemas
 
 BEFORE = "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3"
 FEN = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4"
 END = datetime(2026, 11, 2, 3, 0, tzinfo=UTC)
 START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+# 3.Qxe5+ takes a pawn and loses the queen to 3...Nxe5.
+HANGS = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
 
 LIBRARY_HEADER = "PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags,DailyDate"
 LIBRARY_ROWS = [
@@ -57,6 +59,29 @@ LIBRARY_ROWS = [
     ),
 ]
 LIBRARY_CSV = "\n".join([LIBRARY_HEADER, *(",".join(r) for r in LIBRARY_ROWS)]) + "\n"
+
+
+def refused(reply, status: int, code: str) -> str:
+    """The request was turned down like this. Returns what the player is told."""
+    assert (reply.status_code, reply.json()["error"]["code"]) == (status, code), reply.text
+    return reply.json()["error"]["message"]
+
+
+def board_json(**kw) -> dict:
+    """The board as the app sends it (docs/api.md, BoardState): a free board at the start, changed by `kw`."""
+    base = {
+        "mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
+        "start_fen": START, "moves": [], "fen": START, "answer": None,
+    }  # fmt: skip
+    return base | kw
+
+
+def opening_book(line: str = "C25\tVienna Game\t1. e4 e5 2. Nc3") -> None:
+    """An opening book with this one line in it, as it is downloaded and read."""
+    openings.openings_dir().mkdir()
+    for part in openings.PARTS:
+        (openings.openings_dir() / f"{part}.tsv").write_text(f"eco\tname\tpgn\n{line}\n")
+    openings.import_book()
 
 
 def event(**kw) -> dict:

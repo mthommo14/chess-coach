@@ -71,11 +71,13 @@ test('a move on the board of a page is played there and nowhere else: not in a d
   expect(drillOf(workspace.onShow())).toEqual(drill);
 });
 
+/** What was answered has been taken in. */
+const settled = async () => {
+  for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+};
+
 describe('a lesson that is asked for on a page, with how it should go', () => {
   const ABOUT = { fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', orientation: 'white' } as const;
-  const settled = async () => {
-    for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
-  };
 
   test('begins on the position it is about, without a word of Stockfish on it, and its first step comes to the same board', async () => {
     let come = (_: Walk) => undefined as void;
@@ -108,9 +110,6 @@ describe('a lesson that is asked for on a page, with how it should go', () => {
 
 describe('an answer about a step that comes when the lesson has gone on to another one', () => {
   const OPEN_FEN = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
-  const settled = async () => {
-    for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
-  };
   const question = (id: string, fen: string): Walk => {
     const plain = step(id, `The question of ${id}.`);
     return { ...plain, id: 'walk-2', choices: offered(`Of ${id}`), board: { ...plain.board, kind: 'find_move', fen, prompt: 'What would you play?' } };

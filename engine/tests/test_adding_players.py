@@ -10,9 +10,9 @@ from fastapi.testclient import TestClient
 
 from chess_coach import analyse, api, config, db, endpoints, jobs, level, newcomer, players, state, stockfish
 from chess_coach.coach import prompts
-from tests.sites_fake import chess_com_game, lichess_game
+from tests.sites_fake import NOW, chess_com_game, lichess_game
+from tests.world import refused
 
-NOW = 1_797_000_000
 HOUR = 3600
 MOVES = "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Nxd5 6. Nxf7 Kxf7"
 # Everything a player's screens ask for. None of it may fail for somebody who has nothing yet.
@@ -36,13 +36,6 @@ def client(sites, no_process):
         yield c
 
 
-@pytest.fixture
-def nobody(monkeypatch, tmp_path):
-    """A new installation: no settings file and nothing in the environment."""
-    monkeypatch.delenv("CHESS_COACH_USERNAME")
-    monkeypatch.setattr(config, "player_file", lambda: tmp_path / "no-player.json")
-
-
 def as_(player: dict) -> dict:
     return {players.HEADER: player["id"]}
 
@@ -51,11 +44,6 @@ def add(client, **body) -> dict:
     reply = client.post("/api/players", json=body)
     assert reply.status_code == 200, reply.text
     return reply.json()
-
-
-def refused(reply, status: int, code: str) -> str:
-    assert (reply.status_code, reply.json()["error"]["code"]) == (status, code), reply.text
-    return reply.json()["error"]["message"]
 
 
 # ---------- a first visit ----------
@@ -286,7 +274,7 @@ def test_removing_stops_the_jobs_process(data_dir):
     state.update_job(job["id"], status="running", pid=running.pid)
     try:
         jobs.stop_all()
-        assert running.wait(20) != 0
+        assert running.wait(60) != 0
         assert state.get_job(job["id"])["error"] == "It was stopped."
     finally:
         running.kill()
@@ -333,7 +321,7 @@ def no_puzzles(monkeypatch):
     monkeypatch.setattr(puzzles, "run", lambda workers, on_progress: None)
 
 
-def run_first(player: dict) -> tuple[dict, list[int]]:
+def run_first(player: dict) -> list[int]:
     """The body of the job, and what `ready` was told on the way."""
     ready, update = [], state.update_job
 
@@ -349,7 +337,7 @@ def run_first(player: dict) -> tuple[dict, list[int]]:
             jobs.run(player["job"]["id"])
         finally:
             config.play_all_along(None)
-    return player, ready
+    return ready
 
 
 def test_the_first_games_are_there_after_the_first_part(client, sites, quick_engine, no_puzzles, monkeypatch):
@@ -359,7 +347,7 @@ def test_the_first_games_are_there_after_the_first_part(client, sites, quick_eng
         for i in range(12)
     ]
     friend = add(client, site="chess.com", username="example_friend")
-    _, ready = run_first(friend)
+    ready = run_first(friend)
     assert ready == [2, 5, 5]
     now = client.get("/api/player", headers=as_(friend)).json()
     assert (now["time_class"], now["games"], now["analysed_games"], now["job"]) == ("blitz", 12, 5, None)

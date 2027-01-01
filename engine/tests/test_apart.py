@@ -37,10 +37,7 @@ def three(built, tmp_path_factory, monkeypatch, chat_client):
     folder = tmp_path_factory.mktemp("friend")
     one = {"id": "friend", "username": "numbat", "name": WORDS["friend"], "data": str(folder)}
     monkeypatch.setenv("CHESS_COACH_MORE_PLAYERS", json.dumps([one]))
-    openings.openings_dir().mkdir()
-    for part in openings.PARTS:
-        (openings.openings_dir() / f"{part}.tsv").write_text("eco\tname\tpgn\nC20\tKings Pawn Game\t1. e4 e5\n")
-    openings.import_book()
+    world.opening_book("C20\tKings Pawn Game\t1. e4 e5")
     found = {"main": None, "friend": players.find("friend"), "added": players.add(None, WORDS["added"], "club")}
     ids = {}
     for who, player in found.items():

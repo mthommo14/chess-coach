@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +10,6 @@ import { useTheme } from '@/theme/ThemeProvider';
 import type { ReplyActions } from './AssistantMessage';
 import { ChatFeed, type ChatFeedHandle } from './ChatFeed';
 import { useChat } from './ChatProvider';
-import type { UserItem } from './chatReducer';
 import { Composer, type ComposerProps } from './Composer';
 import { ComposerErrorNotice } from './ComposerErrorNotice';
 import { CONTROL_OVERLAY_OFFSET, WorkingControl } from './WorkingControl';
@@ -21,14 +20,6 @@ export function ChatPane(props: {
   readonly width: number;
   readonly actions: ReplyActions;
   readonly visible: boolean;
-  /** Shown before the first message instead of the phone's own welcome. */
-  readonly empty?: ReactNode;
-  /** What the text box says while it is empty. */
-  readonly placeholder?: string;
-  /** Shown over one of the player's messages. */
-  readonly above?: (item: UserItem) => ReactNode;
-  /** Stands in for the phone's text box. */
-  readonly composer?: (props: ComposerProps) => ReactNode;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -75,7 +66,6 @@ export function ChatPane(props: {
     running,
     stopping,
     bottomInset,
-    placeholder: props.placeholder,
     onHeightChange: setComposerHeight,
     accessory: (
       <>
@@ -103,20 +93,16 @@ export function ChatPane(props: {
           onShowJumpChange={onShowJumpChange}
           actions={props.actions}
           width={props.width}
-          empty={props.empty}
-          above={props.above}
         />
       ) : (
         <View style={styles.root} />
       )}
       <KeyboardStickyView offset={{ closed: 0, opened: bottomInset }} enabled={props.visible} style={styles.sticky}>
-        {(props.composer ?? renderComposer)(composer)}
+        <Composer {...composer} />
       </KeyboardStickyView>
     </View>
   );
 }
-
-const renderComposer = (props: ComposerProps) => <Composer {...props} />;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },

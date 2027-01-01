@@ -1,23 +1,41 @@
+# ruff: noqa: E402  what comes first is for what is loaded after it
 import os
 import shutil
 import tempfile
+import threading
+
+from chess_coach import fullspeed
+
+fullspeed.ask()  # each of the processes that share the tests out reads this file, and so asks for itself
 
 import httpx
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 # Where everything is written that asked for no folder of its own, and what a thread writes after its test has ended.
 # Without it that is the player's real data. It is set here, before a fixture can be forgotten.
 _nowhere = tempfile.TemporaryDirectory(prefix="chess-coach-tests-", ignore_cleanup_errors=True)
 os.environ["CHESS_COACH_DATA_DIR"] = _nowhere.name
+# scikit-learn starts a thread for each core, and they wait for each other by spinning. On a busy computer that took the
+# clustering of 166 mistakes from 1 second to 70. It is read when the package is loaded.
+os.environ["OMP_NUM_THREADS"] = "1"
 
-from chess_coach import cache, config, openings  # noqa: E402
-from chess_coach.coach import engine, explain, tools  # noqa: E402
-from tests import world  # noqa: E402
-from tests.chat_fakes import FakeClient  # noqa: E402
+from chess_coach import cache, config, openings
+from chess_coach.coach import board, engine, explain, known, reread, tools
+from tests import world
+from tests.chat_fakes import FakeClient
 
 the_book = openings.book  # a test may put another one in its place
+WORKERS = 4  # processes that share all the tests out. Each takes about 400 MB
+
+
+def pytest_xdist_auto_num_workers(config):
+    """Some files by themselves are done before four more processes have started, so they stay in this one. `-n 2` has
+    another number, and `-n 0` none, which a debugger needs. So has xdist's own variable."""
+    named = any(".py" in name for name in config.args)
+    return 0 if named else int(os.environ.get("PYTEST_XDIST_AUTO_NUM_WORKERS") or WORKERS)
 
 
 @pytest.fixture(autouse=True)
@@ -44,10 +62,40 @@ def fetching_is_allowed(monkeypatch):
 
 
 @pytest.fixture(autouse=True, scope="session")
+def at_full_speed():
+    """What a test starts, such as a script or the server, runs on the fast cores as well. With AT_FULL_SPEED somebody
+    outside asks for all of it."""
+    if os.environ.get("AT_FULL_SPEED"):
+        yield
+        return
+    over = threading.Event()
+    asking = threading.Thread(target=fullspeed.ask_for_all, args=(os.getpid(), over))
+    asking.start()
+    yield
+    over.set()
+    asking.join()
+
+
+@pytest.fixture(autouse=True, scope="session")
 def no_stockfish_is_left_behind():
     """The shared processes end with the last test, whichever that is. Python waits for them, and would never end."""
     yield
     engine.close()
+
+
+@pytest.fixture(autouse=True, scope="module")
+def stop_engine():
+    """The shared processes end with each file of tests, so that no file starts with what another one left in them."""
+    yield
+    engine.close()
+
+
+@pytest.fixture(autouse=True)
+def fresh_memory():
+    """The positions the coach was told of are forgotten with the test that told them."""
+    board.forget_all()
+    yield
+    board.forget_all()
 
 
 @pytest.fixture(autouse=True)
@@ -63,6 +111,14 @@ def every_search_ends_at_its_depth(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def nobody_loses_patience(monkeypatch):
+    """The coach goes on without a small model that says nothing for some seconds. The stand-ins always answer, but not
+    always within that time when the computer is busy. A test about the waiting sets a time of its own."""
+    monkeypatch.setattr(known, "PATIENCE", 120.0)
+    monkeypatch.setattr(reread, "PATIENCE", 120.0)
+
+
+@pytest.fixture(autouse=True)
 def every_conversation_is_new(monkeypatch):
     """No test finds a job's notes already told in a conversation that another test had under the same id."""
     monkeypatch.setattr(tools, "_told", {})
@@ -75,6 +131,13 @@ def data_dir(tmp_path, monkeypatch):
     the_book.cache_clear()
     yield tmp_path
     the_book.cache_clear()
+
+
+@pytest.fixture
+def nobody(data_dir, monkeypatch):
+    """A new installation: no settings file and no username in the environment."""
+    monkeypatch.delenv("CHESS_COACH_USERNAME")
+    monkeypatch.setattr(config, "player_file", lambda: data_dir / "no-player.json")
 
 
 @pytest.fixture
@@ -163,6 +226,23 @@ def visit(monkeypatch):
 
 
 @pytest.fixture
+def somebody_waits(monkeypatch):
+    """Set when somebody waits for a search of `explain` that another one has begun."""
+    import threading
+
+    waits = threading.Event()
+
+    class Search(explain.Future):
+        def result(self, timeout=None):
+            if not self.done():
+                waits.set()
+            return super().result(timeout)
+
+    monkeypatch.setattr(explain, "Future", Search)
+    return waits
+
+
+@pytest.fixture
 def chat_client(built, monkeypatch):
     from chess_coach import server
     from chess_coach.coach import chat
@@ -173,6 +253,14 @@ def chat_client(built, monkeypatch):
     FakeClient.instances, FakeClient.sessions = [], {"s"}
     with TestClient(server.create_app(probe=False), base_url="http://localhost") as c:
         yield c
+
+
+@pytest.fixture(params=["sqlite", "postgres"])
+def client(request, chat_client):
+    """The app with either database behind it. A file that needs another `client` has its own."""
+    if request.param == "postgres":
+        request.getfixturevalue("shared")
+    return chat_client
 
 
 @pytest.fixture
@@ -191,21 +279,35 @@ def stockfish(built, monkeypatch):
         thread.join()
 
 
-@pytest.fixture
-def shared(monkeypatch):
-    """The app state in Postgres, as the hosted copy keeps it. Name a throwaway database to run these tests:
-    CHESS_COACH_TEST_PG="host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres"."""
+@pytest.fixture(scope="session")
+def throwaway():
+    """How to reach the throwaway database. With `-n` each process gets one of its own beside it, because a test empties
+    the whole of it. What a test writes there need not outlast a power cut, so nothing waits for the disk."""
     where = os.environ.get("CHESS_COACH_TEST_PG")
     if not where:
         pytest.skip("CHESS_COACH_TEST_PG names no Postgres to test against")
-    from psycopg.conninfo import conninfo_to_dict
+    if process := os.environ.get("PYTEST_XDIST_WORKER"):
+        name = f"{conninfo_to_dict(where)['dbname']}_{process}"
+        with psycopg.connect(where, autocommit=True) as con:
+            if not con.execute("SELECT 1 FROM pg_database WHERE datname = %s", (name,)).fetchone():
+                con.execute(f'CREATE DATABASE "{name}"')
+        where = make_conninfo(where, dbname=name)
+    where = make_conninfo(where, options="-c synchronous_commit=off")
+    with pytest.MonkeyPatch.context() as here:
+        here.setenv("CHESS_COACH_TEST_PG", where)  # for the programs that a test starts
+        yield where
 
+
+@pytest.fixture
+def shared(throwaway, monkeypatch):
+    """The app state in Postgres, as the hosted copy keeps it. Name a throwaway database to run these tests:
+    CHESS_COACH_TEST_PG="host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres"."""
     from chess_coach import postgres
 
     monkeypatch.setenv("CHESS_COACH_STATE", "postgres")
-    monkeypatch.setattr(postgres, "settings", lambda: conninfo_to_dict(where))
+    monkeypatch.setattr(postgres, "settings", lambda: conninfo_to_dict(throwaway))
     postgres.close()
-    with psycopg.connect(where, autocommit=True) as con:
+    with psycopg.connect(throwaway, autocommit=True) as con:
         named = "SELECT nspname FROM pg_namespace WHERE nspname LIKE %s"
         for (name,) in con.execute(named, (f"{postgres.SCHEMA_NAME}%",)).fetchall():
             con.execute(f"DROP SCHEMA {name} CASCADE")
@@ -238,10 +340,7 @@ def site(shared, built, supabase, resend, monkeypatch):
     from chess_coach import published, server
     from tests import hosted
 
-    openings.openings_dir().mkdir()
-    for part in openings.PARTS:
-        (openings.openings_dir() / f"{part}.tsv").write_text("eco\tname\tpgn\nC25\tVienna Game\t1. e4 e5 2. Nc3\n")
-    openings.import_book()
+    world.opening_book()
     published.publish()
     for name, value in {
         "CHESS_COACH_HOSTED": "1", "ALLOWED_EMAIL": f" {hosted.OWNER.title()} ", "CHESS_COACH_SIGN_UP": "open",

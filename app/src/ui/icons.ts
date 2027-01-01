@@ -26,12 +26,9 @@ export const SF_SYMBOLS = {
   wrench: 'wrench.and.screwdriver',
   brain: 'brain',
   retry: 'arrow.clockwise',
-  trophy: 'trophy',
-  link: 'link',
   copy: 'doc.on.doc',
   flip: 'arrow.up.arrow.down',
   reset: 'arrow.counterclockwise',
-  board: 'checkerboard.rectangle',
 } as const satisfies Record<string, SFSymbol>;
 
 export type IconName = keyof typeof SF_SYMBOLS;

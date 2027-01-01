@@ -43,24 +43,19 @@ export function PuzzleSetCard({
   );
 }
 
-/** The card for a lesson the coach built. The phone has no lesson screen, so there it opens the lesson's puzzles. */
+/** The card for a lesson the coach built. The phone has no lesson screen, so it opens the lesson's puzzles. */
 export function LessonCard(props: {
   readonly lesson: LessonSummary;
   readonly fresh: boolean;
-  readonly onOpen?: (lesson: LessonSummary) => void;
   readonly onPuzzles: (setId: string) => void;
 }) {
-  const { lesson, onOpen, onPuzzles } = props;
+  const { lesson, onPuzzles } = props;
   const lines = `${lesson.line_count} ${lesson.line_count === 1 ? 'line' : 'lines'} · You play ${lesson.side === 'white' ? 'White' : 'Black'}`;
   const setId = lesson.puzzle_set_id;
-  const text = onOpen
-    ? 'Step through each line, then play it from memory.'
-    : `The lines are on the computer, under Openings.${setId ? ' Its puzzles are here.' : ''}`;
+  const text = `The lines are on the computer, under Openings.${setId ? ' Its puzzles are here.' : ''}`;
   return (
     <Card fresh={props.fresh} testID="lesson-card" title={lesson.title} about={lines} text={text}>
-      {onOpen ? (
-        <Button label="Open the lesson" tone="primary" icon="arrowRight" onPress={() => onOpen(lesson)} testID="lesson-open" />
-      ) : setId ? (
+      {setId ? (
         <Button label="Lesson puzzles" tone="primary" icon="arrowRight" onPress={() => onPuzzles(setId)} testID="lesson-puzzles" />
       ) : null}
     </Card>

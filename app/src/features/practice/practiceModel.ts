@@ -62,7 +62,6 @@ export type PracticeAction =
   | { readonly type: 'reset' }
   | { readonly type: 'flip' }
   | { readonly type: 'autoplay_step' }
-  | { readonly type: 'stop_autoplay' }
   | { readonly type: 'clear'; readonly id: string }
   | { readonly type: 'board_event'; readonly event: BoardEvent; readonly id: string }
   | {
@@ -365,8 +364,6 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
       if (!state.autoplay) return state;
       return { ...state, cursor: Math.min(state.moves.length, state.cursor + 1), autoplay: state.cursor + 1 < playsUntil(state) };
 
-    case 'stop_autoplay':
-      return state.autoplay ? { ...state, autoplay: false } : state;
 
     case 'clear':
       return freeBoard(action.id, state.orientation, state.activity.kind === 'puzzle' ? state.activity.session : state.suspended);

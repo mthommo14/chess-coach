@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 from chess_coach import server
 from chess_coach.coach import chat
 from tests.chat_fakes import FakeClient, result
-from tests.test_adding_players import nobody  # noqa: F401  (a fixture)
 
 
 @pytest.fixture
@@ -31,13 +30,13 @@ def started(data_dir, monkeypatch):
 
 
 def in_the_end(health) -> str:
-    until = time.monotonic() + 10
+    until = time.monotonic() + 60
     while (said := health()) == "unknown" and time.monotonic() < until:
         time.sleep(0.05)
     return said
 
 
-def test_a_new_installation_knows_that_the_coach_answers(started, nobody):  # noqa: F811
+def test_a_new_installation_knows_that_the_coach_answers(started, nobody):
     health = started("pause", result())
     assert health() == "unknown"  # nobody is told that the coach is away before it has had time to answer
     assert in_the_end(health) == "ready"

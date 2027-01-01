@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/typography';
@@ -13,12 +13,10 @@ export interface ButtonProps {
   readonly tone?: 'primary' | 'secondary' | 'danger' | 'text' | 'contrast';
   readonly icon?: IconName;
   readonly disabled?: boolean;
-  readonly loading?: boolean;
   readonly fullWidth?: boolean;
   /** In the middle of its row, where it stands alone under centred text. */
   readonly centered?: boolean;
   readonly size?: 'default' | 'compact';
-  readonly accessibilityLabel?: string;
   readonly testID?: string;
 }
 
@@ -29,7 +27,7 @@ const COMPACT_SLOP = { top: 5, bottom: 5, left: 0, right: 0 };
 export function Button(props: ButtonProps) {
   const { colors } = useTheme();
   const tone = props.tone ?? 'secondary';
-  const disabled = Boolean(props.disabled || props.loading);
+  const disabled = Boolean(props.disabled);
   const palette = {
     primary: [colors.primary, colors.primaryForeground],
     secondary: [colors.secondary, colors.secondaryForeground],
@@ -42,8 +40,8 @@ export function Button(props: ButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={props.accessibilityLabel ?? props.label}
-      accessibilityState={{ disabled, busy: Boolean(props.loading) }}
+      accessibilityLabel={props.label}
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={props.onPress}
       hitSlop={props.size === 'compact' ? COMPACT_SLOP : undefined}
@@ -60,9 +58,7 @@ export function Button(props: ButtonProps) {
         pressed && styles.pressed,
       ]}
     >
-      {props.loading ? (
-        <ActivityIndicator size="small" color={colors.foregroundMuted} />
-      ) : props.icon ? (
+      {props.icon ? (
         <View>
           <Icon name={props.icon} size={17} color={labelColor} weight="semibold" />
         </View>

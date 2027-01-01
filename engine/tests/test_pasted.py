@@ -10,10 +10,8 @@ from chess_coach import analyse, api, classify, config, db, events, jobs, pasted
 from chess_coach.coach import board, tools
 from chess_coach.lazy import pl
 from tests import world
-from tests.sites_fake import chess_com_game, lichess_game, pgn
+from tests.sites_fake import DAY, NOW, chess_com_game, lichess_game, pgn
 
-NOW = 1_797_000_000
-DAY = 86_400
 OPERA = """[Event "Paris"]
 [Site "Paris FRA"]
 [Date "1858.??.??"]
