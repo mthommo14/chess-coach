@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import chess
 import pytest
@@ -13,7 +13,7 @@ from claude_agent_sdk import (
     UserMessage,
 )
 
-from chess_coach import classify, state, stockfish, validate
+from chess_coach import classify, config, state, stockfish, validate
 from chess_coach.coach import board, chat, direct, doing, engine, messages, offers, tools
 from chess_coach.coach.sse import PING, Translator, sse
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
@@ -314,6 +314,26 @@ def test_exclusions(built):
     state.record_attempt("lichess:tst02", "good", False, 0, 0, 100, None)
     hist = tools.get_training_history({})
     assert (hist["attempts"], hist["good_move"], hist["first_try_rate"]) == (3, 1, 0.5)
+
+
+def test_what_was_skipped_is_not_counted_as_wrong(built):
+    for n, how in enumerate(["solved"] * 3 + ["failed"] + ["skipped"] * 4):
+        state.record_attempt(f"lichess:x{n}", how, how == "solved", 0, 0, 100, None)
+    hist = tools.get_training_history({})
+    assert (hist["attempts"], hist["skipped"], hist["first_try_rate"]) == (8, 4, 0.75)
+
+
+def test_the_puzzles_of_this_week_are_not_those_of_all_time(built, monkeypatch):
+    """A week ends with today on the player's own clock, also when nothing was solved on some of its days."""
+    now = datetime.now(config.time_zone()).replace(hour=0, minute=30)
+    for days, how in ((40, "failed"), (7, "failed"), (6, "solved"), (0, "solved")):
+        at = (now - timedelta(days)).astimezone(UTC)
+        monkeypatch.setattr(state, "now_iso", lambda at=at: at.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        state.record_attempt(f"lichess:x{days}", how, how == "solved", 0, 0, 100, None)
+    week, ever = tools.get_training_history({"days": 7}), tools.get_training_history({})
+    assert (week["attempts"], week["first_try_rate"], len(week["by_day"])) == (2, 1.0, 2)
+    assert week["summary"] == "2 attempts in the last 7 days, 2 solved first try"
+    assert (ever["attempts"], ever["first_try_rate"], ever["period"]) == (4, 0.5, "of all time")
 
 
 def test_list_openings(built):

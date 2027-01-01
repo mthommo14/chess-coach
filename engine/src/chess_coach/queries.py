@@ -9,7 +9,7 @@ import json
 import re
 import secrets
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -35,6 +35,7 @@ from chess_coach.config import (
 
 fetch_dicts = db.fetch_dicts
 TOP_FEATURES_SHOWN = 5
+MOST_DAYS = 30  # with puzzles, of all the time there is
 
 
 # The name of an opening in the databases as `openings.norm` writes it. Theirs are all spelled as in American English.
@@ -651,16 +652,26 @@ def puzzles_of(attempts: list[dict]) -> dict[str, dict]:
     return known
 
 
-def training_history(days: int = 30) -> dict:
-    """Attempts and first-try success rate by theme, cluster and day."""
+def training_history(days: int | None = None) -> dict:
+    """Attempts and first-try success rate by theme, cluster and day: of the last `days` days, or of all time."""
     rows, zone = state.attempts(), time_zone()
     lesson_part = lesson_history()
+
+    def day_of(attempt: dict) -> date:
+        return datetime.fromisoformat(attempt["created_at"]).astimezone(zone).date()
+
+    when = f"in the last {days} days" if days else "of all time"
+    if rows and days:
+        first = datetime.now(zone).date() - timedelta(days - 1)
+        rows = [r for r in rows if day_of(r) >= first]
+        if not rows:
+            return {"attempts": 0, "period": when, "lessons": lesson_part, "summary": f"No puzzle attempts {when}"}
     if not rows:
         return {"attempts": 0, "lessons": lesson_part, "summary": "No puzzle attempts recorded yet."}
     known = puzzles_of(rows)
 
     def bucket() -> dict:
-        return {"attempts": 0, "solved": 0, "good_move": 0, "first_try": 0}
+        return {"attempts": 0, "solved": 0, "good_move": 0, "skipped": 0, "first_try": 0}
 
     by_theme: dict[str, dict] = {}
     by_cluster: dict[str, dict] = {}
@@ -669,11 +680,10 @@ def training_history(days: int = 30) -> dict:
     in_all: dict[str, dict] = {}
     for r in rows:
         p = known.get(r["puzzle_id"], {})
-        day = datetime.strptime(r["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).astimezone(zone)
         keys = [
             *((by_theme, t) for t in p.get("themes", [])),
             (by_cluster, p["cluster"]["title"] if p.get("cluster") else "none"),
-            (by_day, day.strftime("%Y-%m-%d")),
+            (by_day, f"{day_of(r)}"),
             (by_source, r["puzzle_id"].split(":", 1)[0]),
             (in_all, "all"),
         ]
@@ -682,6 +692,7 @@ def training_history(days: int = 30) -> dict:
             b["attempts"] += 1
             b["solved"] += r["result"] == "solved"
             b["good_move"] += r["result"] == "good"
+            b["skipped"] += r["result"] == "skipped"
             b["first_try"] += bool(r["first_try"])
 
     def finish(table: dict, top: int | None = None) -> list[dict]:
@@ -689,21 +700,24 @@ def training_history(days: int = 30) -> dict:
         return [{"key": k, **v, "first_try_rate": rate(v)} for k, v in items]
 
     def rate(counted: dict) -> float | None:
-        judged = counted["attempts"] - counted["good_move"]  # a good move is neither right nor wrong
+        # A good move that is not the answer is neither right nor wrong, and one that was skipped says nothing.
+        judged = counted["attempts"] - counted["good_move"] - counted["skipped"]
         return round(counted["first_try"] / judged, 2) if judged else None
 
     every = in_all["all"]
     return {
+        "period": when,
         "attempts": every["attempts"],
         "good_move": every["good_move"],
+        "skipped": every["skipped"],
         "first_try_rate": rate(every),
         "by_source": finish(by_source),
         "by_cluster": finish(by_cluster),
         "by_theme": finish(by_theme, 15),
-        "by_day": sorted(finish(by_day), key=lambda d: d["key"])[-days:],
+        "by_day": sorted(finish(by_day), key=lambda d: d["key"])[-(days or MOST_DAYS) :],
         "time_zone": zone.key,
         "lessons": lesson_part,
-        "summary": f"{every['attempts']} attempts, {every['first_try']} solved first try",
+        "summary": f"{every['attempts']} attempts{f' {when}' if days else ''}, {every['first_try']} solved first try",
     }
 
 
