@@ -2,7 +2,7 @@
 import { flushSync } from 'react-dom';
 
 import type { Moved, SheetName } from '../../geometry';
-import { toBoard } from '../Skips';
+import { backTo, toBoard } from '../Skips';
 import { kept, withSheet } from './kept';
 import { toggled } from './moving';
 import { atOnce } from './pace';
@@ -38,8 +38,22 @@ export function toggleSheet(name: SheetName) {
   if (isThere(name)) set(name, toggled(name, table.plan()!, kept.get()).open);
 }
 
-/** How the two lay before the board was alone. */
+/** What had the focus when the list of a phone came. */
+let cameFrom: Element | null = null;
+/**
+ * In a narrow window the list lies over everything, and `set` shows it. Whoever opens it with a key is in it, at the thread
+ * or the page that is open, and when it is put away they are where they were.
+ */
+export function layList(open: boolean, set: (open: boolean) => void) {
+  if (open) cameFrom = document.activeElement;
+  flushSync(() => set(open));
+  if (open) (sheet('list')?.querySelector<HTMLElement>('[aria-current]') ?? sheet('list')?.querySelector<HTMLElement>('.put-away'))?.focus({ preventScroll: true });
+  else backTo(cameFrom);
+}
+
+/** How the two lay before the board was alone, and what in them had the focus. */
 let before = { talk: true, score: true };
+let leftAt: Element | null = null;
 
 /** The talk and the scoresheet go, so that only the board is left, and come back as they were. */
 export function toggleBoth() {
@@ -47,9 +61,17 @@ export function toggleBoth() {
   const moved = kept.get();
   const [talk, score] = [moved.talk.open, moved.score.open];
   const alone = !talk && !score;
-  if (!alone) before = { talk, score };
+  const at = document.activeElement;
+  if (!alone) {
+    before = { talk, score };
+    leftAt = sheet('talk')?.contains(at) || sheet('score')?.contains(at) ? at : null;
+  }
   const next = alone ? before : { talk: false, score: false };
-  kept.set({ ...moved, talk: { ...moved.talk, open: next.talk }, score: { ...moved.score, open: next.score } });
+  flushSync(() => kept.set({ ...moved, talk: { ...moved.talk, open: next.talk }, score: { ...moved.score, open: next.score } }));
+  if (leftAt === null) return;
+  if (!alone) toBoard()?.focus({ preventScroll: true });
+  // Somebody who has gone somewhere else since then stays there.
+  else if (at === document.body || at?.closest('#board')) backTo(leftAt);
 }
 
 /** The same with a key: what is done with a key is there at once. */

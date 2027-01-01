@@ -53,8 +53,8 @@ export function useFocusKept(board: string) {
   return { onFocus: () => void (inside.current = true), onBlur: () => void (inside.current = false) };
 }
 
-/** `onText` goes to the text box, and brings it first where its sheet was put away. */
-export function Skips({ onText }: { readonly onText: () => void }) {
+/** `onText` goes to the text box, and brings it first where its sheet was put away. `board` is false while something lies over that. */
+export function Skips({ onText, board }: { readonly onText: () => void; readonly board: boolean }) {
   const go = (there: () => void) => (event: MouseEvent) => {
     event.preventDefault();
     there();
@@ -62,7 +62,7 @@ export function Skips({ onText }: { readonly onText: () => void }) {
   return (
     <nav className="skips" aria-label="Skip">
       <a href="#text" onClick={go(onText)}>To the text box</a>
-      <a href="#board" onClick={go(() => toSquare()?.focus())}>To the board</a>
+      {board ? <a href="#board" onClick={go(() => toSquare()?.focus())}>To the board</a> : null}
     </nav>
   );
 }

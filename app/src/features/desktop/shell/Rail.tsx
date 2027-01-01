@@ -54,10 +54,12 @@ const movedTo = <T extends { readonly id: string }>(row: readonly T[], id: strin
 };
 const styleOf = ({ x, behind }: Hanging): CSSProperties => ({ ['--x' as string]: `${x}px`, ['--y' as string]: `${behind * BEHIND.y}px` });
 
-export function Rail({ width, phone, color, boards, active, beside = null, edit, threads, of, onBoard, onNew, onAll }: {
+export function Rail({ width, phone, under = false, color, boards, active, beside = null, edit, threads, of, onBoard, onNew, onAll }: {
   /** How wide the window is, which says how many have room. */
   readonly width: number;
   readonly phone: boolean;
+  /** Something lies over it, and nothing in it can be reached. */
+  readonly under?: boolean;
   /** The wood of the boards. */
   readonly color: ThreadColor;
   readonly boards: readonly HungBoard[];
@@ -104,7 +106,7 @@ export function Rail({ width, phone, color, boards, active, beside = null, edit,
   const inSight = new Set([...edge.own.map(({ id }) => id), ...edge.others.map(([first]) => first!.id)]);
   const waits = [...boards, ...threads.map((thread) => ({ id: thread.active, state: thread.state }))].some(({ id, state }) => !inSight.has(id) && CALLS.includes(state));
   return (
-    <div ref={rail} className="rail" data-ground="table" onScroll={() => (along.current = rail.current!.scrollLeft)} style={{ ['--w' as string]: `${edge.w}px`, ['--end' as string]: `${edge.plus}px` }}>
+    <div ref={rail} className="rail" data-ground="table" inert={under} onScroll={() => (along.current = rail.current!.scrollLeft)} style={{ ['--w' as string]: `${edge.w}px`, ['--end' as string]: `${edge.plus}px` }}>
       <div className="along">
         {held?.room ? <i className={`room${beside === null ? '' : ' over'}`} style={{ left: held.room.at.x, top: held.room.at.y, width: held.room.at.w, height: held.room.at.h }} /> : null}
         {edge.own.length > 0 ? <BoardTabs edge={edge} color={color} boards={own} active={active} beside={beside} edit={edit} hover={hover} onHeld={setHeld} onOpen={onBoard} /> : null}

@@ -31,7 +31,7 @@ export function usePlaces() {
   return sidePlaces({ name: player ? player.name || player.username : null, games: player?.games ?? null, due: training?.again.due ?? null, live: Boolean(aiGames?.running) });
 }
 
-export function ThreadRail({ width, phone, beside, worn, onPaste, onNew, onAll }: { readonly width: number; readonly phone: boolean; readonly beside: string | null; readonly worn: ThreadColor; readonly onPaste: () => void; readonly onNew: () => void; readonly onAll: () => void }) {
+export function ThreadRail({ width, phone, under, beside, worn, onPaste, onNew, onAll }: { readonly width: number; readonly phone: boolean; /** The list lies over it. */ readonly under: boolean; readonly beside: string | null; readonly worn: ThreadColor; readonly onPaste: () => void; readonly onNew: () => void; readonly onAll: () => void }) {
   const look = useAppearance();
   const looking = usePick(isLooking);
   const open = usePick((space) => space.active);
@@ -48,6 +48,7 @@ export function ThreadRail({ width, phone, beside, worn, onPaste, onNew, onAll }
     <Rail
       width={width}
       phone={phone}
+      under={under}
       color={worn}
       boards={boards}
       active={active}
