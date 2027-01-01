@@ -71,6 +71,16 @@ def _takes(s: _Step, before: _Step | None) -> str:
     return f"{s.mover} takes {s.their} {taken} on {s.to}{check}."
 
 
+def _check(s: _Step) -> str:
+    """Who gives it. That is the moved piece, unless a rook does as the king castles or a piece is uncovered."""
+    checkers = s.after.checkers()
+    if s.move.to_square in checkers:
+        return f"{s.mover} gives check."
+    checker = commentary.PIECES[s.after.piece_type_at(checkers.pop()) or chess.PAWN]
+    moved = s.do("castle") if s.board.is_castling(s.move) else f"{s.mover} moves"
+    return f"{moved}, and {s.own} {checker} gives check."
+
+
 def _quiet(s: _Step) -> tuple[str, list[str]] | None:
     """A threat, or a piece brought to safety, when the move does either."""
     does = commentary.what_it_does(s.board, s.move)
@@ -131,7 +141,7 @@ def _caption(start: chess.Board, s: _Step, before: _Step | None, last: bool) -> 
     if s.move.promotion:
         return f"{s.mover} becomes a {commentary.PIECES[s.move.promotion]}.", []
     if s.after.is_check():
-        return f"{s.mover} gives check.", []
+        return _check(s), []
     if s.board.is_check():
         return f"{s.do('have')} to answer the check first.", []
     if last and (total := _sum(start, s)):

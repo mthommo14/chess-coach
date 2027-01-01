@@ -74,3 +74,16 @@ def test_two_knights_for_one_are_one_knight_and_not_an_error():
     line = ["b1c3", "f8c5", "c3d5", "c6d5", "c4b3"]
     told = captions("r3kb1r/pp1q1ppp/2p1b3/3n4/2B5/5Q2/PPPP1PPP/RNB2RK1 w kq - 0 9", line, chess.BLACK, start)
     assert told[-1]["says"] == "You have won a knight."
+
+
+def test_the_check_of_a_castling_is_the_rooks():
+    """A king never gives check. The piece that does is another one when a side castles and in a discovered check."""
+    fen = "2n5/p5pp/2B1k3/8/8/8/1r3PPP/R3K3 w Q - 0 1"
+    assert says(fen, chess.WHITE, "Bd7+", "Kxd7", "O-O-O+")[-1] == "You castle, and your rook gives check."
+    assert says(fen, chess.BLACK, "Bd7+", "Kxd7", "O-O-O+")[-1] == "They castle, and the rook gives check."
+    assert says(fen, None, "Bd7+", "Kxd7", "O-O-O+")[-1] == "White castles, and the rook gives check."
+    discovered = "4k3/8/8/8/8/8/4N3/4RK2 w - - 0 1"
+    assert says(discovered, chess.WHITE, "Nc3+") == ["Your knight moves, and your rook gives check."]
+    assert says(discovered, chess.BLACK, "Nc3+") == ["The knight moves, and the rook gives check."]
+    assert says(discovered, chess.WHITE, "Nd4+") == ["Your knight moves, and your rook gives check."]
+

@@ -15,7 +15,7 @@ from chess_coach import captions, commentary, events, exchange
 
 OPENING = 26  # pieces and pawns that are still there
 MIDDLE = (chess.D4, chess.E4, chess.D5, chess.E5)
-_PLAIN = re.compile(r"(?:You|They) (?:play|castle)\b")  # the caption of a move that takes and threatens nothing
+_PLAIN = re.compile(r"(?:You|They) (?:play |castle\.)")  # the caption of a move that takes and threatens nothing
 
 
 @dataclass(frozen=True)
