@@ -1,6 +1,6 @@
 import pytest
 
-from chess_coach import practice, state, training
+from chess_coach import practice, queries, state, training
 
 
 @pytest.fixture
@@ -66,3 +66,18 @@ def test_a_set_begins_with_the_puzzle_the_player_was_looking_at(ready):
     assert picked[0] == first and len(picked) == len(set(picked)) <= 3
     with pytest.raises(training.TrainingError):
         training.pick(training.Wish(3, first="lichess:nothing"))
+
+
+def test_puzzles_that_were_skipped_do_not_hide_those_after_them(ready, monkeypatch):
+    """They still wait to be solved, so they come first each time that the player's own are asked for."""
+    (own,) = [row["puzzle"] for row in queries.search_my_puzzles(limit=1)]
+    there = [own | {"id": f"mine:{n}:1:tactic", "game": own["game"] | {"id": str(n)}} for n in range(8)]
+    monkeypatch.setattr(queries, "search_my_puzzles", lambda **_: [{"puzzle": p} for p in there])
+    made = practice.start(source="mine")
+    for have in range(1, len(there)):
+        last = state.get_set_items(made["id"])[-1]["id"]
+        state.record_attempt(last, "skipped", False, 0, 0, 900, made["id"])
+        assert len(practice.more(made["id"], have)) == 1
+    assert {p["id"] for p in state.get_set_items(made["id"])} == {p["id"] for p in there}
+    with pytest.raises(training.TrainingError):
+        practice.more(made["id"], len(there))
