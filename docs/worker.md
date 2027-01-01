@@ -26,7 +26,7 @@ Ctrl+C stops it, and so does `chess-coach worker --stop` from another window.
 When it is told to stop, it gives back the job it was at.
 What Stockfish had found by then is kept, and the job goes on from there.
 
-- `engine/data-site/worker.log` says which jobs it took and how long they were, with the ids of the players and nothing else of them.
+- `engine/data-site/worker.log`, or the window when you started it by hand, says which jobs it took and how long they were, with the ids of the players and nothing else of them.
 - `engine/data-site/players/<id>/work.log` has what the work on one player printed, and what went wrong with it.
 - The tables `work`, `shelves` and `workers` in the schema `chess_coach` have the line itself, which version of each player's games is out, and when each worker was last heard of.
 - `chess-coach accounts list` ends with when any worker was last heard of: "The computer that reads games was last heard of 3 minutes ago.", or that it never was.

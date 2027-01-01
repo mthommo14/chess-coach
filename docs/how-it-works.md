@@ -34,11 +34,11 @@ Files without a folder are in `engine/src/chess_coach/`.
    So the right line can be on your board before the coach has said a word.
    Code also writes down what stands on the board (`coach/board.py`), because a model sees that badly.
 3. **The model words the answer.**
-   On your own computer it is Claude, on your own login.
-   On the hosted copy it is a cheaper model through OpenRouter (`coach/openrouter.py`).
+   On your own computer it is Claude, on your own login, unless you have turned on OpenRouter.
+   On the hosted copy it is always a cheaper model through OpenRouter (`coach/openrouter.py`).
    It works out no chess: it asks the tools, connects what they return and says it well.
 4. **The answer is checked.**
-   On the hosted copy, code reads it before you do (`coach/proof.py`).
+   When the model is one from OpenRouter, code reads the answer before you do (`coach/proof.py`).
    A move or a percentage that no tool gave goes back once to be put right, and what is still wrong is cut.
    Claude's answer comes as it is written, and the moves in it are checked on the way (`coach/lines.py`).
 5. **It arrives in small pieces**: words, boards and buttons (`coach/sse.py`).
