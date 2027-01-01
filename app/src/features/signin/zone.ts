@@ -1,7 +1,7 @@
 // Whose clock the app shows. The server says in which zone a player's days and times are read (`players` in GET
 // /api/health), and both ways into the app, the browser's and the phone's, learn it here.
 import { api } from '@/api/client';
-import { chosenPlayer } from '@/api/player';
+import { becomePlayer, chosenPlayer } from '@/api/player';
 import type { Player } from '@/api/types';
 import { playersOf, rightChoice } from '@/features/players/usePlayers';
 import { setTimeZone } from '@/lib/time';
@@ -18,8 +18,15 @@ export function showTimesOf(players: readonly Player[]) {
   if (zone) setTimeZone(zone);
 }
 
+/** The phone has no page to say who is playing, so it is about the player that is right here, and every request names them. */
+function settle(players: readonly Player[]) {
+  const right = rightChoice(players, chosenPlayer());
+  if (right !== undefined && right !== chosenPlayer()) becomePlayer(right);
+  showTimesOf(players);
+}
+
 /**
- * Asks the server whose clock to show, again and again until it says. `tried` runs after every try, so that the app can
+ * Asks the server who is here and whose clock to show, again and again until it says. `tried` runs after every try, so that the app can
  * open when the first one is over, however it went: also after an answer that cannot be read. A server that is slow to
  * say anything does not hold the app up: `tried` also runs when the first try has taken `OPEN_MS`. Returns how to stop
  * asking.
@@ -32,7 +39,7 @@ export function learnTimeZone(tried: () => void): () => void {
     void api
       .health()
       .then(({ players }) => {
-        if (!over) showTimesOf(players);
+        if (!over) settle(players);
       })
       .then(
         () => {

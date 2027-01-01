@@ -1,4 +1,5 @@
 import { api, ApiError } from '@/api/client';
+import { becomePlayer, playerHeaders } from '@/api/player';
 import type { Health, Player } from '@/api/types';
 import { formatTime, setTimeZone, timeZone, timeZoneLabel } from '@/lib/time';
 
@@ -91,4 +92,14 @@ test('the clock is that of the player the app is about: the usual one unless ano
   // Without the usual player the first one who is here is meant, as the server means them.
   showTimesOf([player('p7k2m9x4qd', 'America/New_York')]);
   expect(timeZone()).toBe('America/New_York');
+});
+
+test('the phone is about the player who is here, also when that is not the usual one', async () => {
+  asked.mockResolvedValue(health(player('p7k2m9x4qd', 'Europe/London')));
+  const opened: unknown[] = [];
+  const stop = learnTimeZone(() => opened.push(playerHeaders()));
+  await heard();
+  expect(opened).toEqual([{ 'X-Chess-Player': 'p7k2m9x4qd' }]);
+  stop();
+  becomePlayer(null);
 });
