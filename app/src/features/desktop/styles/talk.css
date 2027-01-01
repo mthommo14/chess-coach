@@ -326,13 +326,14 @@
 .print-press:active {
   scale: 0.98;
 }
-/* The one that is on the board now. */
-.now .print-press,
-.print-press:focus-visible {
-  outline: 0;
+/* The one that is on the board now. The ring of the focus goes round that, or it would not be seen there. */
+.now .print-press {
   box-shadow:
     0 0 0 3px var(--sheet),
     0 0 0 5px var(--pen);
+}
+.now .print-press:focus-visible {
+  outline-offset: 7px;
 }
 
 /* A demonstration: the diagram, and beside it what it shows and its moves. */
