@@ -1,7 +1,7 @@
 ---
 title: When the rules of thumb are wrong
 level: improver
-keywords: rules of thumb, chess sayings, chess rules that are wrong, break the rules, do not move the same piece twice, knight on the rim is dim, knight on the edge when is it good, why does the computer break the rules, are chess principles always true
+keywords: rules of thumb, chess rules that are wrong, break the rules, do not move the same piece twice, knight on the rim is dim, knight on the edge when is it good, why does the computer break the rules, are chess principles always true
 related: openings/principles, strategy/making-a-plan, tactics/forcing-moves
 ---
 

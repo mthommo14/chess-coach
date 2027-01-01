@@ -1,7 +1,7 @@
 ---
 title: Small games for learning chess
 level: beginner
-keywords: mini games, pawn game, pawn war, games with just pawns, chess games for kids, little games for beginners, teach the pieces with games, queen against eight pawns, practise with few pieces
+keywords: mini games, pawn war, games with just pawns, chess games for kids, little games for beginners, queen against eight pawns, practise with few pieces
 related: training/children, first-steps/1-pawn, endgames/square-of-the-pawn
 ---
 
