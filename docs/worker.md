@@ -71,7 +71,8 @@ The opening book is there too, and is fetched when it is first needed.
 
 The folder may be deleted while the worker is stopped.
 It fetches a player's tables and rating back from the bucket when it next has a job of theirs, and the games from the site they play on.
-What is lost is what Stockfish had found in a part that was not finished.
+What is lost is what Stockfish had found in a part that was not finished, and `depths.sqlite`, the searches behind the labels of moves.
+The labels themselves come back with the tables, and those searches are made again only for a game that is labelled anew.
 Of a player with more than 5,000 games since their day only the newest 5,000 are fetched again, so older ones that had gathered since leave the site.
 
 The empty file `whole` beside the games as the site sent them, in `raw/<name>/games/`, says that the last fetch came to its end and that the table of games was made from it.

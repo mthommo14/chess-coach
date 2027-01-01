@@ -54,6 +54,7 @@ def folder(tmp_path, monkeypatch, shared, supabase):
     monkeypatch.setattr(newcomer, "PARTS", (1, 2, 3))
     monkeypatch.setattr(openings, "download", lambda force=False: (_ for _ in ()).throw(OSError("no network")))
     monkeypatch.setattr(worker, "_patiently", lambda send: send())
+    monkeypatch.setattr(q, "NIGHT", range(0))  # whenever the tests run: at night everybody gets a refresh as well
     monkeypatch.setattr(labelled_games, "unlabelled", lambda: [])  # but for the tests that are about labels
     yield worker.settle_in()
     config.play_all_along(None)

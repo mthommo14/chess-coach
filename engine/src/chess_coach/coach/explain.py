@@ -1,8 +1,9 @@
 """Why one move is good or bad: Stockfish's verdict on it, what comes next, and what that costs, for the coach to put
 into words.
 
-Everything here is searched or counted, never written by a model: the label uses the same bands as the game review,
-the line is Stockfish's own, and what is won or lost is counted along that line.
+Everything here is searched or counted, never written by a model. A move that was played in a stored game has the
+label that its review shows, and any other one the band of what it loses (`analyse.classify`). The line is
+Stockfish's own, and what is won or lost is counted along that line.
 """
 
 import contextlib

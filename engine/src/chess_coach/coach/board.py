@@ -43,7 +43,7 @@ MAX_LINE = 16
 MAX_ARROWS = 6
 MAX_HIGHLIGHTS = 8
 SHOW_DEPTH = 16  # the evaluation the coach gets back for a position it shows
-LINE_DEPTH = 12  # per position of a line, to label each move the way Chess.com does
+LINE_DEPTH = 12  # per position of a line, to give each move its band
 ANSWER_DEPTH = 14  # what his answer to a find-the-move leads to
 FIND_SECONDS = 8.0  # a find-the-move search stops at depth 18 or after this long, so the coach is not kept waiting
 TONES = ("good", "bad", "neutral")
@@ -1121,8 +1121,8 @@ def labelled(fen: str, ucis: list[str]) -> list[dict]:
 
 
 def _label_line(boards: list[chess.Board], moves: list[dict]) -> list[dict]:
-    """Each move of a line with Chess.com's label and the score after it, so the coach describes it truly. A line that
-    was worked out from a drawing (`planned.py`) keeps the labels that the coach was told with it."""
+    """Each move of a line with its band (`classify`) and the score after it, so the coach describes it truly. A line
+    that was worked out from a drawing (`planned.py`) keeps the labels that the coach was told with it."""
     from chess_coach.coach import explain
 
     limit = chess.engine.Limit(depth=LINE_DEPTH)

@@ -41,7 +41,7 @@ There are four databases, split by who writes them and how often.
 
 | File | Written by | Read by |
 |---|---|---|
-| `coach.duckdb` | every pipeline step, as a whole new file swapped in atomically | the API, read-only, one short connection per request |
+| `coach.duckdb` | every pipeline step, and the labelling of moves, as a whole new file swapped in atomically | the API, read-only, one short connection per request |
 | `state.sqlite` | the API, its background jobs and the MCP server | the same three; the coach's SQL tool gets a copy without the conversations |
 | `lichess/library.duckdb` | `chess-coach library`, once | the API, read-only |
 | `shelf/shelf.sqlite` | `chess-coach shelf build`, all of it anew | the coach's search (see "The shelf") |
@@ -71,11 +71,11 @@ On top of that, only a single `SELECT` statement is accepted, results are capped
 - `games`: one row per Chess.com game (all time classes).
   Key columns: `game_id`, `url`, `end_time` (UTC), `time_class`, `rules`, `my_color` (`w`/`b`), `my_rating`, `opp_username`, `opp_rating`, `outcome` (`W`/`D`/`L`), `eco`, `opening`, `pgn`.
 - `moves`: one row per engine-analysed move (both players).
-  Key columns: `game_id`, `ply`, `move_no`, `mine`, `san`, `uci`, `fen_before`, `best_uci`, `best_san`, `best_line` (SAN, up to 8 plies), `eval_before_cp` and `eval_after_cp` (White's view), `mover_win_before`, `mover_win_after` (0-100), `loss` (expected points, 0-1), `cls` (move label), `accuracy`, `clock_s`, `spent_s`, `non_pawn`.
+  Key columns: `game_id`, `ply`, `move_no`, `mine`, `san`, `uci`, `fen_before`, `best_uci`, `best_san`, `best_line` (SAN, up to 8 plies), `eval_before_cp` and `eval_after_cp` (White's view), `mover_win_before`, `mover_win_after` (0-100), `loss` (expected points, 0-1), `cls` (the band of that loss, see "Conventions"), `accuracy`, `clock_s`, `spent_s`, `non_pawn`.
 - `game_reports`: one row per analysed game, with its story and its accuracies.
   `accuracy_rule` says by which rule the accuracies were made (`game_accuracy.ACCURACY_RULE`), and is empty in a row from before there was a second rule.
 - `events`, `clusters`, `cluster_features`, `puzzles`, `brilliants`: described with the steps that build them below.
-- `move_labels`: one row per move that `chess-coach move-labels` has labelled (see "Labels close to Chess.com's").
+- `move_labels`: one row per move of the games that have been labelled (see "Labels close to Chess.com's").
   - `game_id`, `ply`: the move, as in `moves`.
   - `label`: Great, Best, Excellent, Good, Inaccuracy, Mistake, Miss or Blunder.
     The review shows it in place of `cls` in `moves`.
@@ -174,7 +174,7 @@ The rules for those labels look at how the answer changes from depth 1 to 18, so
 ## Labels close to Chess.com's
 
 `src/chess_coach/move_labels.py` gives every move of a game a label close to the one that Chess.com gives it, with the reason in words and how sure it is.
-It knows the six labels that the app has, and Miss and Great.
+It knows the six labels of the bands, and Miss and Great.
 A review shows these labels, with their sentences from `commentary.py`, and the coach says them too.
 A game that has none yet shows the bands of `analyse.classify`, and `labelled_by` in the review says which it is.
 A game shows one or the other and never some of each (`labelled_games.in_game`).
@@ -605,7 +605,7 @@ From the coach to the board, three tools, each checked before the app sees anyth
 | Tool | What it does | Checks |
 |---|---|---|
 | `show_position` | A position, with up to 6 arrows (`good`, `bad` or `neutral`), up to 8 highlighted squares and a caption of at most 120 characters. | Legal position; arrows and squares real. Returns White's chance and Stockfish's line at depth 16 to the coach. |
-| `show_line` | A line of 1 to 16 moves from a position, with an optional note of at most 80 characters per move. | Every move legal. Returns each move's Chess.com label from Stockfish at depth 12, so a bad move in the line is never described as good. |
+| `show_line` | A line of 1 to 16 moves from a position, with an optional note of at most 80 characters per move. | Every move legal. Returns each move's band (see "Conventions") from Stockfish at depth 12, so a bad move in the line is never described as good. |
 | `set_find_move` | A move for him to find, with a prompt of at most 100 characters. | The answers come from Stockfish by the puzzle rules: every mate in one if there is one; otherwise, at depth 18, one clearly best move (+2.00 or a mate and 35 points of win chance above the second best); otherwise every move within 5 points of the best (depth-12 scan, then depth 18 on the 16 nearest), refused when more than a quarter of the legal moves count. A position from a puzzle keeps the puzzle's answers. |
 
 | `explain_move` | One move the player asks about, from any position the board accepts, with the 5 moves by each side that Stockfish expects after it (1 to 7). | The move is legal there. Depth 18 before and after the move, or 22 with few pieces left and 26 with pawns only, at most 2.5 seconds each and both at once. Returns the verdict, the review's own sentence on why, what each move of the line does, what it costs each side, and the same for the better move, which is held back while the player is still solving. The line is told only as far as it makes its point, and stops where a count of the pieces means something. The notes on the board are the same words. |
@@ -656,7 +656,7 @@ Somebody waits for it, so it runs at the usual priority, and so do the first gam
 A refresh runs below it.
 A job that has analysed games leaves another one behind, `labels`, for the labels of their moves (`jobs.label_after`).
 It takes some minutes, nobody waits for it, and no page or answer of the coach tells of it: `jobs.active()` leaves it out unless it is asked for.
-It runs below the usual priority and searches nothing while the player has any other job.
+It runs below the usual priority and searches nothing while any player on this computer has another job.
 A later one takes its place and its games, so that a game somebody has just asked for is labelled first.
 Jobs of different players run side by side, so a review of one game does not wait for the first look at all the games of a new player.
 `job_status` with `wait` holds for up to 45 seconds until there is news, so the coach can answer about a new game in the same turn.

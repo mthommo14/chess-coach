@@ -306,6 +306,7 @@ uv run chess-coach refresh --days 14
 Analysis takes about a second per position per worker, so keep `--days` to the games you have not analysed yet.
 The next request in the app sees the new data, so nothing needs a restart.
 In the browser, "Look for new games" under "Add games" on the Games page does the same for the last week, and "Look at it now" does one game.
+After those two the finer labels of the moves, such as Great and Miss, follow by themselves some minutes later; after `refresh` in a terminal, `uv run chess-coach move-labels` makes them.
 Puzzle sets and attempts are kept in a separate store, so a refresh never loses them.
 [engine/README.md](engine/README.md) describes every step and its options.
 
