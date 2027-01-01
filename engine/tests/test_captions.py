@@ -87,3 +87,22 @@ def test_the_check_of_a_castling_is_the_rooks():
     assert says(discovered, chess.BLACK, "Nc3+") == ["The knight moves, and the rook gives check."]
     assert says(discovered, chess.WHITE, "Nd4+") == ["Your knight moves, and your rook gives check."]
 
+
+
+def test_a_pawn_that_becomes_a_knight_attacks_as_a_knight():
+    fen = "8/p1q1Pkb1/1p3p2/8/1B6/8/PP6/1K4R1 w - - 0 1"
+    told = captions(fen, line(fen, "Rxg7+", "Kxg7", "e8=N+"), chess.WHITE)[-1]
+    assert told["says"] == "Your pawn becomes a knight and attacks their king and queen."
+    assert sorted(told["attacks"]) == ["c7", "g7"]
+    assert says(fen, chess.BLACK, "Rxg7+", "Kxg7", "e8=N+")[-1] == (
+        "The pawn becomes a knight and attacks your king and queen."
+    )
+    takes = "3r4/1qP2k2/8/8/8/8/8/6K1 w - - 0 1"
+    assert says(takes, chess.WHITE, "cxd8=N+") == [
+        "Your pawn takes their rook, becomes a knight and attacks their king and queen."
+    ]
+
+
+def test_a_pawn_that_becomes_a_queen_with_check_says_so():
+    assert says("7k/P7/8/8/8/8/8/K7 w - - 0 1", chess.WHITE, "a8=Q+") == ["Your pawn becomes a queen, with check."]
+

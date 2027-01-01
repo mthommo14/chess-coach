@@ -51,8 +51,12 @@ def _fork(s: _Step) -> tuple[str, list[str]] | None:
     squares = [first, next(q for q in aimed if q != first and s.after.piece_type_at(q) == kinds[1])]
     one, two = (commentary.PIECES[k] for k in kinds)
     both = f"{one} and {two}" if one != two else f"two {one}s"
-    if s.taken:
-        said = f"{s.mover} takes {s.their} {commentary.PIECES[s.taken]} and attacks {s.their} {both}."
+    takes = f"takes {s.their} {commentary.PIECES[s.taken]}" if s.taken else ""
+    if s.move.promotion:  # it is the new piece that attacks: a pawn on the last rank is none
+        becomes = f"becomes a {commentary.PIECES[s.move.promotion]}"
+        said = f"{s.mover} {f'{takes}, ' if takes else ''}{becomes} and attacks {s.their} {both}."
+    elif takes:
+        said = f"{s.mover} {takes} and attacks {s.their} {both}."
     else:
         said = f"{'Your' if s.mine else 'The' if s.one else 'One'} {s.piece} attacks {s.their} {both}."
     return said, [chess.square_name(square) for square in squares]
@@ -139,7 +143,8 @@ def _caption(start: chess.Board, s: _Step, before: _Step | None, last: bool) -> 
     if s.taken:
         return _takes(s, before), []
     if s.move.promotion:
-        return f"{s.mover} becomes a {commentary.PIECES[s.move.promotion]}.", []
+        check = ", with check" if s.after.is_check() else ""
+        return f"{s.mover} becomes a {commentary.PIECES[s.move.promotion]}{check}.", []
     if s.after.is_check():
         return _check(s), []
     if s.board.is_check():
