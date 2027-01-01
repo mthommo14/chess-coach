@@ -107,6 +107,12 @@ def test_progress_has_the_games_one_by_one_and_where_the_lost_ones_were_decided(
     ]}  # fmt: skip
 
 
+def test_progress_says_each_mistake_in_plain_words(client):
+    assert set(classify.PLAIN) == set(classify.PATTERNS)
+    mistakes = client.get("/api/progress").json()["mistakes"]
+    assert mistakes and all(m["plain"] == classify.PLAIN[m["pattern"]] for m in mistakes)
+
+
 @pytest.mark.parametrize("q, found", [
     ("someone", 1), ("SOME one", 1), ("someone lost", 1), ("someone won", 0), ("philidor defence", 1),
     ("Petrov's", 0), ("2026-12-20", 1), ("2026-12", 1), ("2026-11", 0), ("dec 20", 1), ("20 december 2026", 1),

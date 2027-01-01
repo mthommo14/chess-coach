@@ -6,6 +6,7 @@ const mistake = (pattern: string, title: string, set: Partial<ProgressMistake> =
   pattern,
   title,
   meaning: 'What it is.',
+  plain: 'doing it',
   count: 40,
   games: 31,
   points_lost: 9,

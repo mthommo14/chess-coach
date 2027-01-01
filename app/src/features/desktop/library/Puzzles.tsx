@@ -20,8 +20,8 @@ import { useSetMaker } from './practise';
 import { newestSight } from './progress/sights';
 import { Found } from './puzzles/Found';
 import { NewSet } from './puzzles/NewSet';
-import { againReady, foundSight, ideaReady, kindReady, missedReady, openPuzzleOf, puzzleSight, readySight, setSight, todayReady, USUAL } from './puzzles/sights';
-import { againWords, cameOf, howOften, ideasOf, kindsOf, leadOf, levelBelow, LEVELS, levelTitle, missedWords, puzzleName, puzzleWords, setAct, setAtHand, setLead, setsToShow, setWords, tenAround } from './puzzles/words';
+import { againReady, foundSight, ideaReady, kindReady, missedReady, openPuzzleOf, puzzleSight, readySight, setSight, todayReady } from './puzzles/sights';
+import { againWords, cameOf, howOften, ideasOf, kindsOf, leadOf, levelBelow, LEVELS, levelTitle, missedWords, puzzleName, puzzleWords, setAct, setAtHand, setLead, setsToShow, setWords, tenAround, USUAL } from './puzzles/words';
 import { pictureSight } from './sight';
 import { useThings, type Thing } from './things';
 

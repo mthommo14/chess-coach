@@ -1,13 +1,14 @@
 // What the coach says and offers in somebody's very first threads: what could suit them, how the reading of their games
-// goes, and what the newest of them turned on. Pure.
-import type { GameReview, Job, LevelName, PlayerDetails, PlayerSite, ReviewMove, WalkRequest } from '@/api/types';
+// goes, what the newest of them turned on, and what costs them most across all of them. Pure.
+import type { GameReview, Job, LevelName, PlayerDetails, PlayerSite, ProgressReport, ReviewMove, TrainingSetRequest, WalkRequest } from '@/api/types';
 import type { AssistantItem, AssistantPart } from '@/features/chat/chatReducer';
 
 import { plural } from '../../format';
+import { mistakeSet } from '../../library/puzzles/words';
 import { momentsOf } from '../../reviewModel';
 import type { Begins, Choice, Choices } from '../../store/model';
 import { dayOfReach, shortOf } from './from';
-import { SITE_NAME } from './link';
+import { SITE_NAME, speedName } from './link';
 
 const begins = (label: string, detail: string | null, what: Begins): Choice => ({ label, message: `${label}.`, detail, start: null, begins: what });
 const only = (...options: readonly Choice[]): Choices => ({ prompt: null, options });
@@ -25,6 +26,10 @@ export const SUITS = 'Shall we find out what suits you?';
 /** A first opening for each level. The server knows a lesson for each of these names. */
 const OPENING: Readonly<Partial<Record<LevelName, string>>> = { beginner: 'Italian Game', club: 'Vienna Game', strong: 'Catalan Opening', master: 'Catalan Opening' };
 
+/** Puzzles for who has told nothing yet of what goes wrong. */
+const FIVE: TrainingSetRequest = { count: 5, source: 'library' };
+const FEW_PUZZLES = ['Give me a few puzzles', 'Five that fit how much you have played'] as const;
+
 /** Puzzles, something to learn and a game: whatever is pressed also tells what suits them. */
 export function suits(level: LevelName): Choices {
   const opening = OPENING[level];
@@ -32,7 +37,7 @@ export function suits(level: LevelName): Choices {
     ? { label: 'Teach me an opening', message: 'Teach me an opening.', detail: `The ${opening}, move by move`, start: { opening, how: 'together' } }
     : { label: 'Show me how a game is won', message: 'Show me how a game is won.', detail: 'Check and mate, on the board', start: { note: 'first-steps/7-check-and-mate', how: 'together' } };
   return only(
-    begins('Give me a few puzzles', 'Five that fit how much you have played', { kind: 'puzzles', request: { count: 5, source: 'library' } }),
+    begins(...FEW_PUZZLES, { kind: 'puzzles', request: FIVE }),
     lesson,
     begins('Play a game with me', 'Against Stockfish, near your level', { kind: 'play', opponent: 'near' }),
   );
@@ -42,10 +47,12 @@ export function suits(level: LevelName): Choices {
 
 /** The one message about the reading. It is put right where it stands as the work goes on. */
 export const READING = 'first:reading';
-/** That there are few of them, which is said once as well. */
-export const FEW = 'first:few';
-/** What came of it, which is said once. */
+/** What the newest game turned on, which is said once. */
 export const FOUND = 'first:found';
+/** That there are too few of them to see what goes wrong often, which is said once as well. */
+export const FEW = 'first:few';
+/** What costs them most. Once this is said there is nothing more to wait for. */
+export const COSTS = 'first:costs';
 
 function said(id: string, text: string, doing: string | null = null): AssistantItem {
   const parts: AssistantPart[] = [{ kind: 'text', id: `${id}:t`, text }];
@@ -87,11 +94,14 @@ export function readingItem(fetched: Fetched, doing: string, meanwhile: boolean)
   return said(READING, `${words}${meanwhile ? ' Try this while you wait.' : ''}`, doing);
 }
 
-export const PUZZLES_MEANWHILE: Choices = only(begins('A few puzzles while I wait', null, { kind: 'puzzles', request: { count: 5, source: 'library' } }));
+export const PUZZLES_MEANWHILE: Choices = only(begins('A few puzzles while I wait', null, { kind: 'puzzles', request: FIVE }));
 
 /** The same message once there is nothing more to wait for. */
 export const readItem = (none = false): AssistantItem => said(READING, none ? 'I have looked for your games.' : 'I have read your newest games. I will get to the older ones by myself.');
 /** `later` is whether the others are fetched without anybody asking for them. */
+/** The same while more of them are looked at, until there are enough to see what goes wrong often. */
+export const lookingItem = ({ analysed_games: seen, games_needed: needed }: Pick<ProgressReport, 'analysed_games' | 'games_needed'>): AssistantItem =>
+  said(READING, `It takes about ${needed} games to see what you get wrong again and again. I have looked at ${seen === 1 ? 'one' : seen} so far. I go on if you close the page, and tell you here what I find.`);
 export function stoppedItem(why: string, games = 0, later = false): AssistantItem {
   if (games === 0) return said(READING, `I could not go on reading your games. ${why}`);
   const here = games === 1 ? 'The one that came is here already' : `The ${games.toLocaleString('en')} games that came are here already`;
@@ -107,28 +117,61 @@ export function turningPoint(review: Pick<GameReview, 'moments' | 'moves'>): Rev
   return moments.reduce<ReviewMove | null>((best, move) => (best && swing(best) >= swing(move) ? best : move), null);
 }
 
-/** Fewer games than this say little about what somebody does often. */
-const ENOUGH = 20;
-
-/** Where there are few games since the day that was chosen, the day a year ago would bring more of them. Null when it would not. */
-function olderDay({ since, games, today }: Fetched): string | null {
-  const year = dayOfReach('12m', today, '')!;
-  return since !== null && games > 0 && games < ENOUGH && year < since ? year : null;
+/** Something the coach has to say of their games, and what can be pressed under it. */
+export interface News {
+  readonly item: AssistantItem;
+  readonly options: readonly Choice[];
 }
 
-/** What the coach has found in the newest game, with the way to it, and with more of them where there are few. */
-export function foundIn(review: Pick<GameReview, 'id' | 'moments' | 'moves' | 'opponent'>, fetched: Fetched | null = null): { readonly items: readonly AssistantItem[]; readonly choices: Choices } {
+/** What the coach has found in the newest game, with the way to it. It asks nothing, because what costs them most comes after it and does. */
+export function foundIn(review: Pick<GameReview, 'id' | 'moments' | 'moves' | 'opponent'>): News {
   const move = turningPoint(review);
   const words = move ? `It turned on move ${move.fen_before.split(' ')[5]}.` : 'No single move decided it.';
-  const found = said(FOUND, `I have looked at your last game, against ${review.opponent}. ${words} Shall we look?`);
-  const show = (label: string, detail: string | null) => begins(label, detail, { kind: 'game', id: review.id, ply: move?.ply ?? 0 });
-  const older = fetched && olderDay(fetched);
-  if (!older) return { items: [found], choices: only(show('Yes, show me', null)) };
-  const few = `There ${fetched.games === 1 ? 'is' : 'are'} only ${plural(fetched.games, 'game')}${sinceOf(fetched)}. That is too few to see what you do often: about ${ENOUGH} are needed. Shall I bring in the last 12 months?`;
   return {
-    items: [found, said(FEW, few)],
-    // A "yes" under two questions would be one to the last of them.
-    choices: only(show('Show me that game', `Against ${review.opponent}`), begins('Bring in the last 12 months', `From ${shortOf(older, fetched.today)}`, { kind: 'older', since: older })),
+    item: said(FOUND, `I have looked at your last game, against ${review.opponent}. ${words}`),
+    options: [begins('Show me that game', `Against ${review.opponent}`, { kind: 'game', id: review.id, ply: move?.ply ?? 0 })],
+  };
+}
+
+const ANALYSIS = begins('Show me the analysis', null, { kind: 'analysis' });
+const PUZZLES_ANYWAY = begins(...FEW_PUZZLES, { kind: 'practise', request: FIVE });
+
+/** "14 times, in 9 of the 24 rapid games I have looked at" */
+function howOften({ count, games }: ProgressReport['mistakes'][number], seen: number, kind: string): string {
+  const looked = `${seen} ${kind} games I have looked at`;
+  if (count === 1) return `once in the ${looked}`;
+  return games === seen ? `${count} times, in all ${looked}` : `${count} times, in ${games} of the ${looked}`;
+}
+
+/** The day a year ago, where that would bring more games than the day that was chosen. Null when it would not. */
+function olderDay({ since, today }: Fetched): string | null {
+  const year = dayOfReach('12m', today, '')!;
+  return since !== null && year < since ? year : null;
+}
+
+/**
+ * The kind of mistake that costs them most, which is the first on the page of progress, with puzzles on it. Or that there
+ * are too few games to tell, and puzzles all the same. Null while more of them are on their way: `over` is when none are.
+ */
+export function whatCosts(report: Pick<ProgressReport, 'analysed_games' | 'games_needed' | 'mistakes' | 'time_class'>, fetched: Fetched, site: PlayerSite | null, over: boolean): News | null {
+  const { analysed_games: seen, games_needed: needed, mistakes } = report;
+  const kind = speedName(report.time_class, site);
+  if (seen >= needed) {
+    const most = mistakes[0];
+    if (!most) return { item: said(COSTS, `I have looked at ${seen} of your ${kind} games and found no costly mistake in them. Shall we solve a few puzzles?`), options: [PUZZLES_ANYWAY, ANALYSIS] };
+    return {
+      item: said(COSTS, `What costs you most is ${most.plain}: ${howOften(most, seen, kind)}. Shall we work on it?`),
+      options: [begins('Give me puzzles on it', null, { kind: 'practise', request: mistakeSet(most.pattern) }), ANALYSIS],
+    };
+  }
+  const few = fetched.games < needed;
+  if (seen === 0 || !(few || over)) return null;
+  const here = few ? `There ${fetched.games === 1 ? 'is' : 'are'} only ${plural(fetched.games, 'game')}${sinceOf(fetched)}.` : `I have looked at ${seen} of your ${kind} games.`;
+  const older = olderDay(fetched);
+  const more = older ? 'I can also bring in the last 12 months.' : 'I tell you here what I find once there are more.';
+  return {
+    item: said(FEW, `${here} That is too few to see what you get wrong again and again: about ${needed} are needed. Puzzles help all the same. ${more}`),
+    options: [PUZZLES_ANYWAY, ...(older ? [begins('Bring in the last 12 months', `From ${shortOf(older, fetched.today)}`, { kind: 'older', since: older })] : [])],
   };
 }
 

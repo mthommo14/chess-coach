@@ -1011,6 +1011,8 @@ export interface Path {
 }
 
 export interface ProgressMistake extends TrainingPattern {
+  /** As something they keep doing, for somebody who knows no words of chess: it goes after "What costs you most is". */
+  readonly plain: string;
   readonly count: number;
   readonly games: number;
   readonly points_lost: number;

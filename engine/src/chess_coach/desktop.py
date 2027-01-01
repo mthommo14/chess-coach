@@ -162,7 +162,8 @@ def _progress() -> dict:
         "analysed_games": found["analysed_games"],
         "games_needed": GROUP,
         "mistakes": [{k: r[k] for k in ("pattern", "title", "meaning", "count", "games", "points_lost", "share_of_loss",
-                                        "often")} | newest[r["pattern"]] for r in found["patterns"]],
+                                        "often")}
+                     | {"plain": classify.PLAIN[r["pattern"]]} | newest[r["pattern"]] for r in found["patterns"]],
         "trend": _trend(top["pattern"], top["title"]) if top else None,
     } | progress.report(top["pattern"] if top else None)  # fmt: skip
 

@@ -1,6 +1,6 @@
 // What the page of puzzles says and offers, from what the server knows of this player. Pure. Nothing here may tell the
 // answer of a puzzle that is still to be solved: a missed move is named by its game, never by the move.
-import type { BrilliantKind, BrilliantPage, LevelName, ProgressMistake, ProgressReport, Puzzle, PuzzleSetSummary, PuzzleStart, PuzzleStarts, TrainingOptions } from '@/api/types';
+import type { BrilliantKind, BrilliantPage, LevelName, ProgressMistake, ProgressReport, Puzzle, PuzzleSetSummary, PuzzleStart, PuzzleStarts, TrainingOptions, TrainingSetRequest } from '@/api/types';
 import type { LocalResult } from '@/features/puzzle/setProgress';
 
 import { colorName } from '../../store/model';
@@ -18,6 +18,14 @@ export const levelTitle = (level: LevelName): string => LEVELS.find((one) => one
 
 /** The next easier level, or null for the easiest. */
 export const levelBelow = (level: LevelName): LevelName | null => LEVELS[LEVELS.findIndex((one) => one.level === level) - 1]?.level ?? null;
+
+// ---------- what a set is made of ----------
+
+/** How many puzzles a set has where nobody has said. */
+export const USUAL = 10;
+
+/** Against one kind of mistake: positions from the player's own games, and puzzles that have the same in them. */
+export const mistakeSet = (pattern: string): TrainingSetRequest => ({ count: USUAL, pattern, source: 'mix' });
 
 // ---------- the lead ----------
 
