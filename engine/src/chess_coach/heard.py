@@ -18,14 +18,14 @@ import json
 import os
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from html import escape
 from pathlib import Path
 from statistics import median
 
-from chess_coach import accounts_cli, accounts_store, config, knowledge, level, notesearch, players, state
+from chess_coach import accounts_cli, accounts_store, config, knowledge, level, notesearch, players, state, words
 from chess_coach.coach import trace, typed
 
 ELSE = "Something else"
@@ -116,7 +116,7 @@ def read(days: int | None = None) -> Found:
     since = state.iso(datetime.now(UTC) - timedelta(days=days)) if days else ""
     turns: list[Turn] = []
     wrong: list[Wrong] = []
-    for player in whom:
+    for player in filter(_there(), whom):
         with config.playing_as(player):
             plays, who, zone = level.current().name, _called(), config.time_zone()
             for row in _rows(since):
@@ -132,6 +132,15 @@ def read(days: int | None = None) -> Found:
     typed_next = [(a, b) for a, b in pairs if a.status == "done" and b.asked not in a.offered]
     again = [(a, b) for a, b in typed_next if asked_again(a.asked, b.asked)]
     return Found(turns, again, [chat[-1] for chat in chats.values()], wrong)
+
+
+def _there() -> Callable[[config.Player | None], bool]:
+    """Tells of a player whether they have anything saved. In the hosted database, looking would make it: whoever was
+    added on this computer is not there, and neither is an account that has opened nothing."""
+    if not config.shared_state():
+        return lambda player: True
+    ids = accounts_store.schemas()
+    return lambda player: (player.id if player else "") in ids
 
 
 def _called() -> str:
@@ -255,13 +264,13 @@ def _testers() -> Whom:
 
 
 def _of_accounts(known: list[accounts_store.Known], with_owner: bool) -> Whom:
-    there = accounts_store.schemas()  # looking into one that is not there would make it
+    there = _there()
     found: Whom = []
     for one in known:
-        if owner := accounts_store.is_owner(one.email):
-            found += [(one.email, player) for player in players.everyone()] if with_owner else []
+        owner = accounts_store.is_owner(one.email)
         if with_owner or not owner:
-            found += [(one.email, player) for player in accounts_store.players_of(one.id) if player.id in there]
+            theirs = [*(players.everyone() if owner else []), *accounts_store.players_of(one.id)]
+            found += [(one.email, player) for player in theirs if there(player)]
     return found
 
 
@@ -294,7 +303,7 @@ def _told(turns: list[Turn], wrong: list[Wrong]) -> str:
                     f"Did this help? {_helped(t)}") for t in turns]  # fmt: skip
     parts += [(w.at, f"{_headed(w.who, w.at, 'this is wrong')}\n{w.what}: {w.words}\n{w.about}") for w in wrong]
     counted = f"{_count(len(turns), 'question')}, and {_count(len(wrong), 'thing')} said to be wrong."
-    return "\n\n\n".join([*(text for _, text in sorted(parts, key=lambda p: p[0])), counted])
+    return words.printable("\n\n\n".join([*(text for _, text in sorted(parts, key=lambda p: p[0])), counted]))
 
 
 def _headed(who: str, at: datetime, what: str) -> str:

@@ -490,7 +490,7 @@ def _clear_away() -> None:
 
     # Looked at before the players are: each is written down before anything is kept for them.
     stored = {name for name in supabase.names("") if is_theirs(name)}
-    there = stored | schemas() | _folders()
+    there = stored | {name for name in schemas() if is_theirs(name)} | _folders()
     with state.common() as con:
         linked = {row[0]: bool(row[1]) for row in con.execute("SELECT id, username FROM account_players").fetchall()}
         _count_as_gone(con)
@@ -513,15 +513,17 @@ def _count_as_gone(con) -> None:
 
 
 def schemas() -> set[str]:
-    """The players from these tables who have a schema."""
+    """Whose schema is there, by the player's id: those from these tables and the owner's alike. The usual player's is
+    ""."""
     if not config.shared_state():
         return set()
     from chess_coach import postgres
 
-    before = f"{postgres.SCHEMA_NAME}_"
-    with postgres.inside(postgres.SCHEMA_NAME) as con:
-        found = con.execute("SELECT nspname FROM pg_namespace WHERE left(nspname, ?) = ?", (len(before), before))
-        return {name.removeprefix(before) for (name,) in found if is_theirs(name.removeprefix(before))}
+    usual, before = postgres.SCHEMA_NAME, f"{postgres.SCHEMA_NAME}_"
+    with postgres.inside(usual) as con:
+        sql = "SELECT nspname FROM pg_namespace WHERE nspname = ? OR left(nspname, ?) = ?"
+        found = con.execute(sql, (usual, len(before), before)).fetchall()
+    return {"" if name == usual else name.removeprefix(before) for (name,) in found}
 
 
 def _folders() -> set[str]:

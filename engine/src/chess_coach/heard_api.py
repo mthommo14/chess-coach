@@ -13,7 +13,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Path
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-from chess_coach import classify, pictures, review, state
+from chess_coach import classify, pictures, queries, review, state
 from chess_coach.words import numbered, one_name
 
 LONGEST = 300  # characters: one line
@@ -37,7 +37,9 @@ class WrongPuzzleIn(_WrongIn):
     puzzle_id: str = Field(max_length=200)
 
     def about(self) -> dict | None:
-        found = next((p for p in state.get_set_items(self.set_id) if p["id"] == self.puzzle_id), None)
+        """As the player was shown it, which is in the same reading of its set as the app's."""
+        shown = queries.puzzle_set(self.set_id) or {"puzzles": []}
+        found = next((p for p in shown["puzzles"] if p["id"] == self.puzzle_id), None)
         if found is None:
             return None
         game = found.get("game") or {}

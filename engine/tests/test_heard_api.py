@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from chess_coach import config, heard, state
+from chess_coach import config, heard, queries, state
 from chess_coach.coach import trace
 from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
@@ -136,8 +136,8 @@ def kept_wrong() -> list[tuple]:
 
 
 def test_a_puzzle_is_kept_with_its_position_its_game_and_its_answer(client):
-    puzzle = {
-        "id": "mine:1:7:missed_chance", "fen": world.FEN, "orientation": "white", "explanation": "It is mate.",
+    puzzle = {  # in no database any more, so it is shown as it was when the set was made
+        "id": "mine:9:7:missed_chance", "fen": world.FEN, "orientation": "white", "explanation": "It is mate.",
         "solution": [{"uci": "h5f7", "san": "Qxf7#"}], "acceptable": [],
         "game": {"id": "1", "url": "https://chess.example/1", "opponent": "someone"},
     }  # fmt: skip
@@ -151,6 +151,21 @@ def test_a_puzzle_is_kept_with_its_position_its_game_and_its_answer(client):
     wrong(client, 404, **body | {"puzzle_id": "lichess:a"}, words="x")
     wrong(client, 404, **body | {"set_id": "set_a"}, words="x")
     assert len(kept_wrong()) == 1
+
+
+@pytest.mark.parametrize("puzzle_id", ["mine:1:7:safe_move", "lichess:tst01"])
+def test_a_puzzle_is_kept_as_it_was_shown_and_not_as_it_was_when_the_set_was_made(client, puzzle_id):
+    old = [{"uci": "a2a3", "san": "a3"}]
+    before = queries.get_puzzles([puzzle_id])[puzzle_id] | {
+        "explanation": "An older reading.", "solution": old, "acceptable": old,
+    }  # fmt: skip
+    made = state.create_set("Mine", "", [before])
+    (shown,) = client.get(f"/api/puzzle-sets/{made['id']}").json()["puzzles"]
+    wrong(client, kind="puzzle", set_id=made["id"], puzzle_id=puzzle_id, words="Another move wins as well")
+    ((_, _, about),) = kept_wrong()
+    assert about["it says"] == shown["explanation"] != "An older reading."
+    assert about["answer"] == (" ".join(m["san"] for m in shown["solution"]) or None) != "a3"
+    assert about["also counts"] == (", ".join(m["san"] for m in shown["acceptable"]) or None) != "a3"
 
 
 def test_the_label_of_a_move_is_kept_as_it_is_now(client, game):

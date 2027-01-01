@@ -10,12 +10,20 @@ import chess
 from chess_coach.stockfish import MATE_CP
 
 # They turn the words after them around, or are no letters at all. Joiners stay: some scripts write names with them.
-_NOT_WRITTEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]+")
+_NO_LETTER = r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]"
+_NOT_WRITTEN = re.compile(f"{_NO_LETTER}+")
+_NOT_PRINTED = re.compile(rf"(?:(?![\n\t]){_NO_LETTER})+")
 
 
 def one_name(text: str) -> str:
     """A name as it can stand among other words, whoever wrote it."""
     return " ".join(_NOT_WRITTEN.sub("", " ".join(text.split())).split())
+
+
+def printable(text: str) -> str:
+    """Text of many lines as a terminal can show it, whoever wrote it: nothing in it moves the cursor, changes what was
+    printed before or reaches the clipboard. Line breaks and tabs stay."""
+    return _NOT_PRINTED.sub("", "\n".join(text.splitlines()))
 
 
 def short(name: str, most: int = 40) -> str:

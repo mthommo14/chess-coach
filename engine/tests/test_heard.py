@@ -3,6 +3,7 @@
 import json
 import re
 import time
+import unicodedata
 from datetime import date
 
 import pytest
@@ -306,6 +307,45 @@ def test_the_owner_is_no_tester_and_looking_makes_nothing(shared, built, monkeyp
     assert schemas() == {postgres.SCHEMA_NAME}
     with pytest.raises(SystemExit, match="Nobody has an account"):
         cli.main(["heard", "--account", "sam@example.com"])
+
+
+def test_the_owner_is_looked_up_without_making_anything_for_who_is_only_on_this_computer(
+    friend, request, monkeypatch, capsys
+):
+    added = players.add(None, "Robin", "club")
+    request.getfixturevalue("shared")
+    monkeypatch.setenv("ALLOWED_EMAIL", OWNER)
+    with state.common() as con:
+        accounts_store.sign_in(con, OWNER, time.time())
+    with config.playing_as(friend):
+        turn("a", "What is a pin?")
+    there = {postgres.SCHEMA_NAME, f"{postgres.SCHEMA_NAME}_{friend.id}"}
+    assert added in players.everyone() and schemas() == there
+    cli.main(["heard", "--account", OWNER])
+    assert "What is a pin?" in capsys.readouterr().out and schemas() == there
+    assert [t.asked for t in heard.read().turns] == ["What is a pin?"] and schemas() == there
+    monkeypatch.setenv(config.WANTED_VARIABLE, added.id)
+    assert heard.read().turns == [] and schemas() == there
+
+
+def test_nothing_that_a_tester_writes_can_do_anything_in_the_terminal(two, capsys):
+    (who, player), _ = two.items()
+    bad = "\x1b[2J\x1b]52;c;eA==\x07\x9b2J\x08\u202e\u2066\r"
+    good = "Почему?\n\tなぜ שלום क्\u200dया é ♞"
+    places = ("question", "answer", "step", "remark", "report", "position")
+    said = {place: f"{bad}{place} {good}" for place in places}
+    with config.playing_as(player):
+        step = {"step": "sent_back", "at": 0.1, "said": said["step"], "problem": bad}
+        turn("a", said["question"], [coach("club"), step], answer=said["answer"], says=("wrong", said["remark"]),
+             board={"fen": bad, "answer": {"san": bad}})  # fmt: skip
+        turn("a", said["question"], answer=said["answer"])  # from before traces were kept
+        state.say_wrong("puzzle", said["report"], {"position": said["position"]})
+    for options in (["--account", who], ["--last"]):
+        cli.main(["heard", *options])
+        out = capsys.readouterr().out
+        assert {c for c in out if unicodedata.category(c) == "Cc" or c in "\u202e\u2066"} == {"\n", "\t"}
+        first, second = good.split("\n")
+        assert all(f"{place} {first}\n" in out for place in places) and out.count(second) == len(places) + 2
 
 
 def test_the_command_lists_and_writes_no_file(friend, capsys):
