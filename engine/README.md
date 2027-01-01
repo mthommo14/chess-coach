@@ -105,7 +105,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 
 | Command | What it does |
 |---|---|
-| `collect [--all]` | Downloads the player's games from Chess.com or Lichess into `<data>/raw/<username>/`, or `<data>/raw/` itself where that already holds this player's games. Older months of Chess.com are cached; the newest two are always refetched because it files games by US date. A player who was added in the app has their games from the day they chose, which is three months back unless they say another, and the newest 5,000 at the most. Anybody else starts with their newest 200 or so. `--all` refetches every month. |
+| `collect [--all]` | Downloads the player's games from Chess.com or Lichess into `<data>/raw/<username>/`, or `<data>/raw/` itself where that already holds this player's games. Older months of Chess.com are cached; the newest two are always refetched because it files games by US date, and so is a month that was last asked for before it was over. A player who was added in the app has their games from the day they chose, which is three months back unless they say another, and the newest 5,000 at the most. Anybody else starts with their newest 200 or so. `--all` refetches every month. |
 | `analyse [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--depth 18] [--workers N] [--endings]` | Rebuilds `games.parquet` from `raw/`, then engine-analyses every selected game not yet in `moves.parquet` (rules `chess` only). `--since` is a day in the player's time zone. Progress is saved every 10 games. `--endings` analyses no new game and looks deeper at the endings of the analysed ones (see "Choosing what to search deeply"). |
 | `kpis [--since YYYY-MM-DD] [--time-class KIND]` | Prints the KPI report: the benchmark against the games since, or the last 20 games against the ones before for a player who has no benchmark. Without `--time-class` it is about the kind of game the player's numbers are about. |
 | `events` | Finds the error events in the analysed games, computes their features and tactical themes, writes `events.parquet` and rebuilds `coach.duckdb`. Prints counts and feature shares. |
@@ -744,6 +744,7 @@ uv run pytest
 The tests keep the state in SQLite.
 With `CHESS_COACH_TEST_PG` set to a Postgres connection string, such as `host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres`, they also check that Postgres gives the same answers.
 Use a throwaway database, because the tests delete every schema in it whose name starts with `chess_coach`.
+All the tests together run in four processes, and each makes a database of its own beside it, such as `postgres_gw0`.
 
 ## The coach on OpenRouter
 

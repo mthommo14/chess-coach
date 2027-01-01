@@ -76,3 +76,11 @@ test('a speed that the server does not take is not picked any more', async () =>
   await sent[0]!.refuse();
   expect(picked()).toBe('Rapid');
 });
+
+test('Alt and an arrow are keys of the page, such as the one for the next thread, and change no answer', () => {
+  const level = page.box.querySelector<HTMLElement>('[role=radio][aria-checked=true]')!;
+  level.focus();
+  press('ArrowDown', { altKey: true }, level);
+  expect(sent).toEqual([]);
+  expect(document.activeElement).toBe(level);
+});

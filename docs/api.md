@@ -2440,6 +2440,7 @@ No model has a part in it, and the coach's tool `whats_next` reads the same, so 
 
 - `level` is the level the path is for.
   It is the player's own, or the next one up when they know or have skipped every step of theirs.
+  Somebody who has played a whole game against Stockfish and finished no lesson on a piece knows how the pieces move: those steps are never `now` and do not hold them back.
 - `kind` is `path`, or `desk` for a `master`: ways of working with no order, where `now` is `null` and every step is `open`.
 - `says` is one true sentence about where they stand, for the head of the page.
 - `now` is the id of the step to offer, with its button, or `null` when there is nothing to do before tomorrow; `says` then says so.
@@ -2472,8 +2473,11 @@ A `PathStep`:
 ```
 
 - `can` is what the player can do after it.
-- `state` is `open` (not begun), `going`, `known` (done without help on two different days, or whatever the step asks for) or `shaky` (it was known, and then the last two went wrong or the mistake came back in their games).
-  A shaky step is `known` again after two right in a row.
+- `state` is `open` (not begun), `going`, `known` (done without help on two different days, or whatever the step asks for) or `shaky` (it was known, and then the last two puzzles or the last time on its boards went wrong, or the mistake came back in their games).
+  After two puzzles that went wrong it is `known` again with two right in a row, and after boards that went wrong with one good time on them.
+  A time on the boards is good when as many were right at the first try as the step asks for.
+  What was done on the boards before the lesson still counts after it, and so does what is done from the next day on.
+  On the day of the lesson nothing counts once the lesson was done, because it would only show that the lesson was heard.
 - `skipped` steps keep their state and are never `now`.
 - `why` is one sentence on why this step is there, with the player's own numbers when there are any, and `progress` is what they have done and what is missing, or `null` before they begin.
 - `do` is what the step opens, in order, and `next` the place in it of the one to offer first, or `null` when enough was done for today.

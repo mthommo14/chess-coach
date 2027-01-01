@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 
 import chess
 
-from chess_coach import brilliant, brilliant_games, comeback, config, db, library, queries, state, validate
+from chess_coach import brilliant, brilliant_games, comeback, config, db, library, openings, queries, state, validate
 from chess_coach.classify import DRILLS, PATTERNS
 from chess_coach.words import MOTIFS, numbered
 
@@ -74,6 +74,7 @@ class Wish:
     seen_move: tuple[str, int] | None = None  # the (game, ply) the player has just looked at
     first: str | None = None  # the puzzle to begin with, because the player has its position in front of them
     ratings: tuple[int, int] | None = None  # the library ratings themselves, in place of `level` and `harder`
+    without: frozenset[str] = frozenset()  # the puzzles that were there already
 
     def __post_init__(self) -> None:
         if not 1 <= self.count <= MAX_SET:
@@ -135,7 +136,7 @@ def _chosen(wish: Wish, attempts: list[dict], most_due: int) -> list[dict]:
     """A mix takes up to half from the player's games and the rest from the library, more of one when the other is
     short."""
     back = comeback.schedule(attempts)
-    due = [p for p in _puzzles(comeback.due(back)) if _fits(p, wish)]
+    due = [p for p in _puzzles([i for i in comeback.due(back) if i not in wish.without]) if _fits(p, wish)]
     if wish.again:
         if not due:
             raise TrainingError("No puzzle like that is due to come back yet.")
@@ -181,7 +182,7 @@ def _fits(p: dict, wish: Wish) -> bool:
         and (not wish.brilliant or (bool(p["brilliant"]) and wish.brilliant in ("any", p["brilliant"]["kind"])))
         and (not wish.themes or (_has(p, wish.themes) and not _asks_the_opposite(p, wish)))
         and (not wish.pattern or any(theme in p["themes"] for theme in PATTERNS[wish.pattern][2]))
-        and (not wish.opening or queries._norm(wish.opening) in queries._norm(p["opening"] or ""))
+        and (not wish.opening or (openings.norm(wish.opening) or wish.opening) in openings.norm(p["opening"] or ""))
     )
 
 
@@ -201,10 +202,12 @@ def _own(wish: Wish, waiting: set[str]) -> tuple[list[dict], list[dict]]:
     """Puzzles from the player's games, one from each of the newest games before a second. Then the ones to fall
     back on: from the move they have just looked at, and those that wait to come back."""
     if wish.brilliant:
-        solved = state.solved_ids()
-        found = _puzzles([i for i in brilliant_games.puzzle_ids(wish.brilliant) if i not in solved])
+        left_out = wish.without | state.solved_ids()
+        found = _puzzles([i for i in brilliant_games.puzzle_ids(wish.brilliant) if i not in left_out])
     else:
-        rows = queries.search_my_puzzles(themes=wish.themes, opening=wish.opening, pattern=wish.pattern, limit=100)
+        rows = queries.search_my_puzzles(
+            themes=wish.themes, opening=wish.opening, pattern=wish.pattern, without=wish.without, limit=100
+        )
         found = [row["puzzle"] for row in rows if validate.is_valid(row["puzzle"])]
     just_seen = "mine:{}:{}:".format(*wish.seen_move) if wish.seen_move else None
     own, aside = [], []
@@ -232,7 +235,8 @@ def _spread(puzzles: list[dict]) -> list[dict]:
 def _from_library(wish: Wish, need: int) -> list[dict]:
     low, high = wish.band
     if wish.brilliant:
-        tried = [i.removeprefix("lichess:") for i in state.attempted_ids() if i.startswith("lichess:")]
+        seen = {*state.attempted_ids(), *wish.without}
+        tried = [i.removeprefix("lichess:") for i in seen if i.startswith("lichess:")]
         ids = library.some_brilliant(wish.brilliant, low, high, need, tried, secrets.token_hex(8))
         return _puzzles([f"lichess:{i}" for i in ids])
     # A pattern trains with any of its themes, in turn; themes the player named must all be present.
@@ -248,7 +252,7 @@ def _from_library(wish: Wish, need: int) -> list[dict]:
             min_popularity=MIN_POPULARITY,
             limit=min(100, SPARE * share + len(out)),
         )
-        have = {p["id"] for p in out}
+        have = {p["id"] for p in out} | wish.without
         fit = [p for p in found if p["id"] not in have and not _has(p, wish.beside) and validate.is_valid(p)]
         out += _varied(fit, share, wish)
     return out

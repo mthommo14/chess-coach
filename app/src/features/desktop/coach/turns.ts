@@ -504,7 +504,8 @@ export function askIn(id: string, text: string, pressed = false): boolean {
   const words = text.trim();
   if (!thread || !words || isBusy(thread)) return false;
   const board = boardOf(thread);
-  workspace.changeThread((now) => ({ ...now, draft: '' }), id);
+  // A question that is half written stays in the box while a button asks another one.
+  workspace.changeThread((now) => (now.draft.trim() === words ? { ...now, draft: '' } : now), id);
   send(id, board.id, userItem(board, thread, { text: words }), pressed);
   if (board.drawn) change((now) => ({ ...now, drawn: now.drawn && { ...now.drawn, asked: true } }), board.id);
   return true;

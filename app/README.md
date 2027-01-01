@@ -71,10 +71,11 @@ All commands run from `app/`.
 | `npm run build:web` | Build the web app into `dist/`, which `chess-coach serve` serves, or into a folder of your own: `npm run build:web -- <folder>`. It is Expo's export and what `dev/build-web.js` does to the page and looks at after it, so do not call the export by itself. |
 | `npm run web` | Start the dev server and open the web target. |
 | `npm run mock` | Start only the mock backend on `127.0.0.1:8010` (`--port` or `MOCK_API_PORT` to change it). |
-| `npm run typecheck` | Type check with `tsc --noEmit`. |
+| `npm run typecheck` | Type check with TypeScript. |
 | `npm run lint` | Look at the style sheets (`dev/check-styles.js`) and lint with ESLint (`expo lint`). |
-| `npm test` | Run the unit tests with Jest (`jest-expo` preset). |
+| `npm test` | Run the unit tests with Jest: those of the workspace and of `dev/` as a browser loads them, and the others with the `jest-expo` preset (`jest.config.js`). `npm test -- <part of a path>` runs some files. |
 | `npm run check` | Type check, lint and tests in one go. |
+| `node dev/packages.js` | Run `npm ci`, but only when the packages are not there yet, or when `package.json` or the lock file has changed since. |
 | `npm run doctor` | Run `expo-doctor`. |
 | `npm run fixtures` | Rebuild `dev/fixtures/puzzles.json` from the specs in `dev/build-fixtures.mjs` (chess.js computes every FEN and SAN). |
 | `npm run pieces` | Rebuild `src/features/board/pieceSvgs.ts` and `src/features/desktop/board/pieceArt.ts` from the piece SVGs in `assets/pieces/`. |
@@ -111,7 +112,8 @@ Responses are piped through unbuffered, so the chat's server-sent events stream 
   On the web it uses relative URLs.
 - The proxy puts the name it was asked for in `X-Forwarded-Host`, and the backend refuses one that is not `localhost`, an IP address or a name in its `CHESS_COACH_ALLOWED_HOSTS` (`docs/api.md`, "Who may ask").
 - If the backend is down, the proxy answers `502` with the contract's `unavailable` error, and the app shows that the coach is unreachable.
-- When it starts, the phone app asks `GET /api/health` in which time zone to show days and times (`src/features/signin/zone.ts`).
+- When it starts, the phone app asks `GET /api/health` who is here and in which time zone to show days and times (`src/features/signin/zone.ts`).
+  It is about the usual player, or the first one when that one is not there: it has no page for choosing another.
   It opens when that is answered, or after 2 seconds on the clock it has, and asks again every 5 seconds until the server has answered.
   When the zone comes after the app has opened, what is open stays as it is and only the times are drawn again (`src/lib/useTimes.ts`).
 

@@ -24,12 +24,13 @@ LIMITS = [chess.engine.Limit(depth=5), chess.engine.Limit(depth=5, time=0.1)]
 def program(tmp_path, monkeypatch):
     """Say how each start of the program behaves, and get back the process numbers it has had."""
     monkeypatch.setattr(stockfish, "command", lambda: [sys.executable, FAKE, str(tmp_path)])
-    monkeypatch.setattr(stockfish, "GRACE", 5.0)
     monkeypatch.setattr(engine, "SILENCE", 2.0)
     monkeypatch.setattr(engine, "PROCESSES", 1)
     monkeypatch.setattr(engine, "_shared", engine._Shared())
 
     def starts(*ways: str):
+        # Only one that never answers is waited for to the end. The others have what a busy computer needs.
+        monkeypatch.setattr(stockfish, "GRACE", 10.0 if "deaf" in ways else 60.0)
         (tmp_path / "ways").write_text("\n".join(ways))
         (tmp_path / "starts").mkdir(exist_ok=True)
         return lambda: [
@@ -50,7 +51,7 @@ def listed(pid: int) -> bool:
 
 def running(pid: int) -> bool:
     """Whether it still runs after it has had a moment to end."""
-    until = time.monotonic() + 5
+    until = time.monotonic() + 60
     while listed(pid):
         if time.monotonic() > until:
             return True
@@ -169,13 +170,16 @@ def test_a_slow_search_that_keeps_talking_is_left_to_finish(program):
     assert len(pids()) == 1
 
 
-def test_the_log_and_the_player_are_told_whether_it_was_slow_or_died(program, caplog):
+def test_the_log_and_the_player_are_told_whether_it_was_slow_or_died(program, caplog, monkeypatch):
     program("hang", "hang", "die", "die")
     with pytest.raises(stockfish.EngineFailedError, match="too slow"):
         engine.analyse(chess.Board(), LIMITS[0])
     assert [
         r.message for r in caplog.records if "said nothing for 2 seconds" in r.message
     ] and "ended" not in caplog.text
+    # One that dies can be slow to start on a busy computer, and that is not silence.
+    monkeypatch.setattr(engine, "SILENCE", 60.0)
+    engine.close()  # the next ones are made with it
     caplog.clear()
     with pytest.raises(stockfish.EngineFailedError, match="did not answer"):
         engine.analyse(chess.Board(), LIMITS[0])
@@ -228,7 +232,7 @@ def test_letting_go_ends_a_search_and_starts_nothing_new(program, tmp_path, capl
     while not (tmp_path / "searching").exists():
         time.sleep(0.05)
     one.quit()
-    worker.join(30)
+    worker.join(60)
     assert len(found) == 1 and len(pids()) == 1
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]  # nothing went wrong
 

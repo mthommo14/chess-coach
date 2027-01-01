@@ -682,7 +682,8 @@ export function ask(words: string, pressed = false): boolean {
   const space = workspace.get();
   if (space.library === 'ai' && pairUp(words)) return true;
   if (threads.isLooking(space) && isAboutShown(space, words)) settle();
-  else if (space.library !== null) update((before) => ({ ...threads.newThread(before, { thread: newThreadId(), board: newId() }, now()), draft: '' }));
+  else if (space.library !== null) update((before) => threads.newThread(before, { thread: newThreadId(), board: newId() }, now()));
+  if (space.library !== null) update((after) => ({ ...after, draft: space.draft.trim() === words.trim() ? '' : space.draft }));
   // A position or the moves that a question names are on the board before the answer is there, and the coach sees them too.
   const fen = fenIn(words);
   if (fen && fen !== shownFen(workspace.onShow())) addToThread(positionBoard(newId(), fen));

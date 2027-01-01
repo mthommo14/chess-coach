@@ -8,6 +8,7 @@ import type { Strength } from '@/api/types';
 import { flushAttempts, onFull, onGone, submitAttempt } from '@/features/puzzle/attemptQueue';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 import { loadProgress, saveProgress } from '@/features/puzzle/setProgress';
+import { formatDay } from '@/lib/time';
 
 import { followAhead } from '../ahead';
 import { useAppearance } from '../appearance';
@@ -325,10 +326,22 @@ function useWords() {
   }, [id, words]);
 }
 
+/** What speaks of today or yesterday, and is another answer on another day. */
+const OF_THE_DAY = ['brilliant', 'sets', 'path', 'progress', 'games'];
+
 /** Whatever went on without this page is read when it is opened, looked at again or online again, and when the server is back. */
 function useComingBack() {
   useEffect(() => {
+    const today = () => formatDay(new Date().toISOString());
+    let day = today();
+    /** A page can stand open overnight. */
+    const readNewDay = () => {
+      if (day === today()) return;
+      day = today();
+      OF_THE_DAY.forEach(invalidate);
+    };
     const read = () => {
+      readNewDay();
       void flushAttempts();
       resumeJobs();
       readAll();
@@ -357,7 +370,10 @@ function useComingBack() {
       sendUnsent();
     });
     // Somebody who sits down at a page that was open all the while, perhaps with a game that went on on the phone.
-    const rest = onReturn(() => void comeIn());
+    const rest = onReturn(() => {
+      readNewDay();
+      void comeIn();
+    });
     return () => {
       leave();
       rest();

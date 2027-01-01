@@ -39,11 +39,7 @@ function useReading() {
   const id = thread?.id ?? null;
   const going = job !== null && isGoing(job);
 
-  // Every part that is ready changes what the pages have to show.
   const ready = job?.ready ?? 0;
-  useEffect(() => {
-    if (ready > 0) for (const kind of ['games', 'player', 'progress', 'path', 'strength', 'sets:training']) invalidate(kind);
-  }, [ready]);
 
   // They are all fetched before the first of them is looked at.
   const step = job?.step ?? null;

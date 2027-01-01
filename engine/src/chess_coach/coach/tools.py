@@ -436,7 +436,7 @@ def correct_opening_lesson(args: dict) -> dict:
 
 
 def get_training_history(args: dict) -> dict:
-    return queries.training_history(days=int(args.get("days", 30)))
+    return queries.training_history(days=max(1, int(args["days"])) if args.get("days") else None)
 
 
 def analyse_position(args: dict, session_id: str | None = None) -> dict:
@@ -1404,9 +1404,15 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "get_training_history",
-        "The player's puzzle attempts and first-try success rate by theme, cluster and day. `good_move` counts those "
-        "that ended with a good move which is not the answer: neither right nor wrong.",
-        {"type": "object", "properties": {"days": {"type": "integer", "description": "default 30"}}},
+        "The player's puzzle attempts and first-try success rate by theme, cluster and day, of all time or of the last "
+        "`days` days: `period` says which. `good_move` counts those that ended with a good move which is not the "
+        "answer: neither right nor wrong. That and what was `skipped` is not in the rate.",
+        {
+            "type": "object",
+            "properties": {
+                "days": {"type": "integer", "description": "only the last so many, 7 for this week; without it all"}
+            },
+        },
         annotations=READ_ONLY,
         run=lambda args, _: get_training_history(args),
     ),

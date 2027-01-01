@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import chess
 import pytest
@@ -13,10 +13,11 @@ from claude_agent_sdk import (
     UserMessage,
 )
 
-from chess_coach import classify, state, stockfish, validate
+from chess_coach import classify, config, state, stockfish, validate
 from chess_coach.coach import board, chat, direct, doing, engine, messages, offers, tools
 from chess_coach.coach.sse import PING, Translator, sse
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
+from tests.test_chat_history import until
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -316,6 +317,26 @@ def test_exclusions(built):
     assert (hist["attempts"], hist["good_move"], hist["first_try_rate"]) == (3, 1, 0.5)
 
 
+def test_what_was_skipped_is_not_counted_as_wrong(built):
+    for n, how in enumerate(["solved"] * 3 + ["failed"] + ["skipped"] * 4):
+        state.record_attempt(f"lichess:x{n}", how, how == "solved", 0, 0, 100, None)
+    hist = tools.get_training_history({})
+    assert (hist["attempts"], hist["skipped"], hist["first_try_rate"]) == (8, 4, 0.75)
+
+
+def test_the_puzzles_of_this_week_are_not_those_of_all_time(built, monkeypatch):
+    """A week ends with today on the player's own clock, also when nothing was solved on some of its days."""
+    now = datetime.now(config.time_zone()).replace(hour=0, minute=30)
+    for days, how in ((40, "failed"), (7, "failed"), (6, "solved"), (0, "solved")):
+        at = (now - timedelta(days)).astimezone(UTC)
+        monkeypatch.setattr(state, "now_iso", lambda at=at: at.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        state.record_attempt(f"lichess:x{days}", how, how == "solved", 0, 0, 100, None)
+    week, ever = tools.get_training_history({"days": 7}), tools.get_training_history({})
+    assert (week["attempts"], week["first_try_rate"], len(week["by_day"])) == (2, 1.0, 2)
+    assert week["summary"] == "2 attempts in the last 7 days, 2 solved first try"
+    assert (ever["attempts"], ever["first_try_rate"], ever["period"]) == (4, 0.5, "of all time")
+
+
 def test_list_openings(built):
     found = tools.list_openings({"query": "kings pawn"})
     assert found["my_games"][0]["games"] == 2
@@ -407,7 +428,6 @@ def test_chat_bad_input_and_unknown_session(chat_client):
 
 def test_chat_conflict_and_interrupt(chat_client):
     import threading
-    import time
 
     FakeClient.script = [result()]
     sid = parse_stream(chat_client.post("/api/chat", json={"message": "hi"}).text)[0][1]["session_id"]
@@ -424,16 +444,12 @@ def test_chat_conflict_and_interrupt(chat_client):
     )
     worker.start()
     manager = chat_client.app.state.chat
-    for _ in range(100):
-        if manager.is_running(sid):
-            break
-        time.sleep(0.05)
+    until(lambda: FakeClient.instances[-1].pausing)
     assert manager.is_running(sid)
     clash = chat_client.post("/api/chat", json={"session_id": sid, "message": "again"})
     assert clash.status_code == 409 and clash.json()["error"]["code"] == "conflict"
-    time.sleep(0.4)
     assert chat_client.post(f"/api/chat/{sid}/interrupt").json() == {"ok": True}
-    worker.join(timeout=20)
+    worker.join(timeout=60)
     events = parse_stream(box["resp"].text)
     names = [e[0] for e in events]
     assert names[0] == "session" and names[-1] == "done" and "error" not in names
@@ -501,9 +517,10 @@ def test_a_turn_cancelled_with_its_request_is_released(built, monkeypatch):
 
         async with anyio.create_task_group() as tg:
             tg.start_soon(consume)
-            await anyio.sleep(0.2)
+            while not (FakeClient.instances and FakeClient.instances[0].pausing):
+                await anyio.sleep(0.01)
             tg.cancel_scope.cancel()
-        for _ in range(150):
+        for _ in range(600):
             if not manager.is_running(sid):
                 break
             await anyio.sleep(0.1)

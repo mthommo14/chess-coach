@@ -5,7 +5,7 @@ import { act } from 'react';
 
 import type { Note } from '@/api/types';
 
-import { playOnBoard, visit } from '../drive/actions';
+import { ask, playOnBoard, visit, write } from '../drive/actions';
 import { provide } from '../resource';
 import { shownFen } from '../store/line';
 import { workspace } from '../store/workspace';
@@ -67,13 +67,41 @@ test('a lesson about it asks on the page how it should go, and only then begins 
   menu.end();
 });
 
-test('a note of words alone lets go of the board of the place before it, which is about something else', () => {
+const toWordsAlone = () => {
   const words = 'tactics/hanging-pieces';
   provide(`note:${words}`, { ...NOTE, id: words, title: 'Loose and hanging pieces', has_board: false, boards: [] });
-  expect(workspace.get().look?.boards).toHaveLength(1);
   doing(() => visit('encyclopedia', words));
   drawn.again(<UnderPlace value={under}><OneNote key={words} id={words} /></UnderPlace>);
+};
+
+test('a note of words alone lets go of the board of the place before it, which is about something else', () => {
+  expect(workspace.get().look?.boards).toHaveLength(1);
+  toWordsAlone();
   expect(workspace.get().look).toBeNull();
+});
+
+describe('a question that is half written on the page', () => {
+  const HALF = 'And what if he';
+
+  test.each([
+    ['Back-rank mates', () => undefined],
+    ['Loose and hanging pieces', toWordsAlone],
+  ])('is still there after the button of the note has asked another one: %s', async (title, goes) => {
+    goes();
+    doing(() => write(HALF));
+    const button = [...drawn.box.querySelectorAll('button')].find((one) => one.textContent === 'Ask the coach')!;
+    await act(async () => button.click());
+    expect(workspace.active()).toMatchObject({ asked: `Tell me more about this: ${title}`, draft: '' });
+    expect(workspace.get()).toMatchObject({ library: null, draft: HALF });
+  });
+
+  test('is gone from it once it is the one that is asked', async () => {
+    toWordsAlone();
+    doing(() => write(`${HALF} `));
+    await act(async () => void ask(`${HALF} `));
+    expect(workspace.active()).toMatchObject({ asked: HALF, draft: '' });
+    expect(workspace.get()).toMatchObject({ library: null, draft: '' });
+  });
 });
 
 test('a move after that is the reader’s own, and goes on in a thread', () => {

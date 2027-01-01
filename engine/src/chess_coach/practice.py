@@ -76,8 +76,8 @@ def more(set_id: str, have: int) -> list[dict] | None:
 def _next(asked: dict, there: list[dict], results: list[dict]) -> dict:
     rating = aim(_begins_at(asked.get("level")), results)
     theme, source = asked.get("theme"), asked.get("source", "mix")
-    had = {p["id"] for p in there}
-    wish = {"count": training.SPARE, "themes": [theme] if theme else None, "brilliant": asked.get("brilliant")}
+    wish = {"count": training.SPARE, "themes": [theme] if theme else None, "brilliant": asked.get("brilliant"),
+            "without": frozenset(p["id"] for p in there)}  # fmt: skip
     turn = len(there) + 1
     tries = []
     if turn % AGAIN == 0 and comeback.due(comeback.schedule(state.attempts())):
@@ -93,10 +93,9 @@ def _next(asked: dict, there: list[dict], results: list[dict]) -> dict:
     for one in tries:
         near = training.Wish(**wish | one)
         try:
-            found = [p for p in training.pick(near) if p["id"] not in had]
+            found = training.pick(near)
         except training.TrainingError:
             continue
-        if found:
-            return next((p for p in found if not (there and training.alike(there[-1], p, near))), found[0])
+        return next((p for p in found if not (there and training.alike(there[-1], p, near))), found[0])
     own = "None of your own games has another puzzle like that."
     raise training.TrainingError(own if source == "mine" else "There is no other puzzle like that.")

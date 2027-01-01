@@ -6,8 +6,9 @@ import { act } from 'react';
 import { api, ApiError } from '@/api/client';
 import { sessionEnded, setSite } from '@/api/site';
 import type { Health, Player } from '@/api/types';
-import { keepAnswer } from '@/features/desktop/answers';
+import { keepAnswer, keepAnswers, placeOf } from '@/features/desktop/answers';
 import { workspace } from '@/features/desktop/store/workspace';
+import { setTimeZone, timeZone } from '@/lib/time';
 
 import { SignInGate } from './SignInGate.web';
 import { signOut } from './signOut';
@@ -68,6 +69,28 @@ test('the page as it was last does not lie over the sign-in when the session was
   act(() => setSite({ hosted: true, access: 'out', players: [] }));
   expect(give).toHaveBeenCalledTimes(1);
   delete window.firstScreen;
+});
+
+test('what somebody in another zone has begun to write keeps its place when the server answers', async () => {
+  const script = document.createElement('script');
+  script.setAttribute('src', '/_expo/app.js');
+  document.head.append(script);
+  const london = { ...alex, time_zone: 'Europe/London' };
+  window.localStorage.clear();
+  window.localStorage.setItem(SESSION, soon);
+  // An earlier test has signed out, and then nothing is kept any more.
+  keepAnswers();
+  keepAnswer('player', placeOf('player'), london, false);
+  jest.spyOn(api, 'health').mockReturnValue(new Promise<Health>((done) => (answers = done)));
+  setSite({ hosted: true, access: 'checking', players: null });
+  page = draw(<SignInGate><input aria-label="Question" /></SignInGate>);
+  expect(timeZone()).toBe('Europe/London');
+  const box = page.box.querySelector('input')!;
+  box.focus();
+  await say({ ...inside, players: [london] });
+  expect(document.activeElement).toBe(box);
+  script.remove();
+  setTimeZone('Australia/Perth');
 });
 
 test('it waits when the session has run out, and when there never was one', async () => {

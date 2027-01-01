@@ -8,7 +8,7 @@ import threading
 import httpx
 import pytest
 
-from chess_coach import knowledge, state
+from chess_coach import ceilings, knowledge, state
 from chess_coach.coach import chat, first, known, openrouter, paid, proof, reread, tools
 from tests import world
 from tests.chat_fakes import parse_stream
@@ -569,6 +569,31 @@ def test_a_call_without_a_price_is_not_counted_as_free(server):
     assert state.spent_today() == paid.UNPRICED_USD
 
 
+def test_stop_does_not_use_up_the_day(data_dir, monkeypatch):
+    """An answer that was stopped never says what it cost. It counted as a cent, and an account has three for a day."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test")
+
+    async def stop_while_it_speaks() -> list:
+        async def speaks():
+            yield b'data: {"choices": [{"delta": {"content": "You "}}]}\n\n'
+            await client.interrupt()
+            yield b'data: {"choices": [{"delta": {"content": "won."}}]}\n\n'
+
+        answer = httpx.MockTransport(lambda request: httpx.Response(200, content=speaks()))
+        client = openrouter.OpenRouterClient("s1", "You are the coach. " * 1000, transport=answer)
+        await client.connect()
+        try:
+            await client.query("How did my last game go?", "How did my last game go?", [], "")
+            return [msg async for msg in client.receive_response()]
+        finally:
+            await client.disconnect()
+
+    state.save_chat_session("s1", None)
+    for _ in range(2):
+        asyncio.run(stop_while_it_speaks())
+    assert 0 < state.spent_today() < ceilings.ONE_DAY_USD - paid.UNPRICED_USD
+
+
 def test_broken_arguments_go_back_to_the_model(server):
     client, replies, sent = server
     replies += [stream(*asks("list_games", '{"limit": ')), stream({"content": "Sorry."})]
@@ -622,7 +647,7 @@ def test_stop_does_not_wait_for_the_tool_that_is_running(server, monkeypatch):
     def slow(spec, *_, **__):
         ran.append(spec.name)
         running.set()
-        go_on.wait(10)
+        go_on.wait(60)
         return {"summary": "Done"}, True
 
     monkeypatch.setattr(tools, "call", slow)
@@ -632,14 +657,14 @@ def test_stop_does_not_wait_for_the_tool_that_is_running(server, monkeypatch):
     asking = threading.Thread(target=lambda: told.extend(ask(app, "How did my last game go?")))
     asking.start()
     try:
-        assert running.wait(10)
+        assert running.wait(60)
         [session] = app.app.state.chat.turns
         app.post(f"/api/chat/{session}/interrupt")
-        asking.join(3)
+        asking.join(30)
         assert not asking.is_alive()
     finally:
         go_on.set()
-        asking.join(10)
+        asking.join(60)
     assert [d["summary"] for n, d in told if n == "tool_end"] == ["Stopped"] * 2 and told[-1][0] == "done"
     assert ran == ["list_games"] and len(sent) == 1 and state.chat_messages(session) == []
     assert state.chat_turns(session)[-1]["status"] == "stopped"

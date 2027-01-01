@@ -1,6 +1,7 @@
+import duckdb
 import pytest
 
-from chess_coach import practice, state, training
+from chess_coach import config, practice, queries, state, training
 
 
 @pytest.fixture
@@ -66,3 +67,34 @@ def test_a_set_begins_with_the_puzzle_the_player_was_looking_at(ready):
     assert picked[0] == first and len(picked) == len(set(picked)) <= 3
     with pytest.raises(training.TrainingError):
         training.pick(training.Wish(3, first="lichess:nothing"))
+
+
+def so_many_of_their_own(many: int) -> list[str]:
+    """The player has this many puzzles, each from another game, in the order in which they are found."""
+    with duckdb.connect(str(config.coach_db())) as con:
+        con.execute(
+            "CREATE OR REPLACE TABLE puzzles AS SELECT one.* REPLACE (format('mine:{:03d}:7:tactic', n) AS id, "
+            "format('{:03d}', n) AS game_id) FROM (FROM puzzles LIMIT 1) one, range(?) t(n)",
+            [many],
+        )
+    return [f"mine:{n:03}:7:tactic" for n in range(many)]
+
+
+def test_puzzles_that_were_skipped_do_not_hide_those_after_them(ready):
+    """They still wait to be solved, so they come first each time that the player's own are asked for."""
+    own = so_many_of_their_own(8)
+    made = practice.start(source="mine")
+    for have in range(1, len(own)):
+        last = state.get_set_items(made["id"])[-1]["id"]
+        state.record_attempt(last, "skipped", False, 0, 0, 900, made["id"])
+        assert len(practice.more(made["id"], have)) == 1
+    assert {p["id"] for p in state.get_set_items(made["id"])} == set(own)
+    with pytest.raises(training.TrainingError):
+        practice.more(made["id"], len(own))
+
+
+def test_a_long_practice_still_finds_the_oldest_of_their_own(ready):
+    *had, oldest = so_many_of_their_own(102)
+    there = list(queries.get_puzzles(had).values())
+    made = state.create_set("Practice", "", there, goes_on={"source": "mine"})
+    assert [p["id"] for p in practice.more(made["id"], len(there))] == [oldest]

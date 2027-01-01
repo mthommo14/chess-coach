@@ -9,13 +9,13 @@ import json
 import re
 import secrets
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
 import duckdb
 
-from chess_coach import catalog, db, published, state
+from chess_coach import catalog, db, openings, published, state
 from chess_coach.config import (
     STUDY,
     TIME_CLASSES,
@@ -35,10 +35,17 @@ from chess_coach.config import (
 
 fetch_dicts = db.fetch_dicts
 TOP_FEATURES_SHOWN = 5
+MOST_DAYS = 30  # with puzzles, of all the time there is
 
 
-def _norm(text: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", text.lower())
+# The name of an opening in the databases as `openings.norm` writes it. Theirs are all spelled as in American English.
+NORMED = "regexp_replace(lower(strip_accents({})), '[^a-z0-9]', '', 'g')"
+
+
+def _has_in_it(name: str) -> str:
+    """For LIKE: every name that has this one in it. None has one in letters that are not ours, of which nothing is
+    left."""
+    return f"%{openings.norm(name) or name}%"
 
 
 def iso(ts: datetime | None) -> str | None:
@@ -444,8 +451,10 @@ def search_my_puzzles(
     limit: int = 10,
     order: str = "recent",
     pattern: str | None = None,
+    without: frozenset[str] = frozenset(),
 ) -> list[dict]:
-    """His puzzles matching the filters, each as {"puzzle": Puzzle, "safe_moves": n, "legal_moves": n}.
+    """His puzzles matching the filters, each as {"puzzle": Puzzle, "safe_moves": n, "legal_moves": n}. Those whose ids
+    are in `without` are left out.
 
     `order` is "recent" (newest game first) or "fewest_safe_moves" (hardest safe-move puzzles first: fewest
     acceptable moves, then the smallest share of legal moves; tactics, which have no count, come last).
@@ -460,11 +469,9 @@ def search_my_puzzles(
         where.append("list_has_all(themes, ?)")
         params.append(themes)
     if opening:
-        where.append(
-            "(regexp_replace(lower(coalesce(opening, '')), '[^a-z0-9]', '', 'g') LIKE ? "
-            "OR regexp_replace(lower(coalesce(opening_family, '')), '[^a-z0-9]', '', 'g') LIKE ?)"
-        )
-        params += [f"%{_norm(opening)}%"] * 2
+        names = (NORMED.format(f"coalesce({column}, '')") for column in ("opening", "opening_family"))
+        where.append(f"({' OR '.join(f'{name} LIKE ?' for name in names)})")
+        params += [_has_in_it(opening)] * 2
     if phase:
         where.append("phase = ?")
         params.append(phase)
@@ -474,11 +481,10 @@ def search_my_puzzles(
     if pattern:
         where.append("event_id IN (SELECT event_id FROM mistakes WHERE pattern = ?)")
         params.append(pattern)
-    if exclude_solved:
-        solved = sorted(state.solved_ids())
-        if solved:
-            where.append(NONE_OF.format("id"))
-            params.append(solved)
+    left_out = without | state.solved_ids() if exclude_solved else without
+    if left_out:
+        where.append(NONE_OF.format("id"))
+        params.append(sorted(left_out))
     params.append(max(1, min(limit, 100)))
     with db.connect() as con:
         titles = dict(con.execute("SELECT cluster_id, title FROM clusters").fetchall())
@@ -510,10 +516,8 @@ def search_library(
         where.append("list_has_all(themes, ?)")
         params.append(themes)
     if opening:
-        where.append(
-            "len(list_filter(opening_tags, lambda t: regexp_replace(lower(t), '[^a-z0-9]', '', 'g') LIKE ?)) > 0"
-        )
-        params.append(f"%{_norm(opening)}%")
+        where.append(f"len(list_filter(opening_tags, lambda t: {NORMED.format('t')} LIKE ?)) > 0")
+        params.append(_has_in_it(opening))
     if rating_min is not None:
         where.append("rating >= ?")
         params.append(rating_min)
@@ -583,15 +587,15 @@ def my_puzzles_in_games(game_ids: list[str], limit: int) -> list[dict]:
 
 def list_openings(query: str, limit: int = 15) -> dict:
     """Opening names matching `query` in his games and in the library, with counts."""
-    pattern = f"%{_norm(query)}%"
+    pattern = _has_in_it(query)
     with db.connect() as con:
         mine = fetch_dicts(
             con.execute(
-                """
+                f"""
                 SELECT opening, count(*) AS games,
                        count(*) FILTER (WHERE game_id IN (SELECT game_id FROM moves)) AS analysed_games
                 FROM games
-                WHERE time_class = ? AND regexp_replace(lower(coalesce(opening, '')), '[^a-z0-9]', '', 'g') LIKE ?
+                WHERE time_class = ? AND {NORMED.format("coalesce(opening, '')")} LIKE ?
                 GROUP BY opening ORDER BY games DESC, opening LIMIT ?
                 """,
                 [time_class(), pattern, limit],
@@ -599,9 +603,9 @@ def list_openings(query: str, limit: int = 15) -> dict:
         )
         puzzles = fetch_dicts(
             con.execute(
-                """
+                f"""
                 SELECT opening_family, count(*) AS puzzles FROM puzzles
-                WHERE regexp_replace(lower(coalesce(opening, '')), '[^a-z0-9]', '', 'g') LIKE ?
+                WHERE {NORMED.format("coalesce(opening, '')")} LIKE ?
                 GROUP BY opening_family ORDER BY puzzles DESC LIMIT ?
                 """,
                 [pattern, limit],
@@ -612,7 +616,7 @@ def list_openings(query: str, limit: int = 15) -> dict:
         if lib is not None:
             lib_rows = fetch_dicts(
                 lib.execute(
-                    "SELECT tag, puzzles FROM openings WHERE regexp_replace(lower(tag), '[^a-z0-9]', '', 'g') LIKE ? "
+                    f"SELECT tag, puzzles FROM openings WHERE {NORMED.format('tag')} LIKE ? "
                     "ORDER BY puzzles DESC LIMIT ?",
                     [pattern, limit],
                 )
@@ -649,16 +653,26 @@ def puzzles_of(attempts: list[dict]) -> dict[str, dict]:
     return known
 
 
-def training_history(days: int = 30) -> dict:
-    """Attempts and first-try success rate by theme, cluster and day."""
+def training_history(days: int | None = None) -> dict:
+    """Attempts and first-try success rate by theme, cluster and day: of the last `days` days, or of all time."""
     rows, zone = state.attempts(), time_zone()
     lesson_part = lesson_history()
+
+    def day_of(attempt: dict) -> date:
+        return datetime.fromisoformat(attempt["created_at"]).astimezone(zone).date()
+
+    when = f"in the last {days} days" if days else "of all time"
+    if rows and days:
+        first = datetime.now(zone).date() - timedelta(days - 1)
+        rows = [r for r in rows if day_of(r) >= first]
+        if not rows:
+            return {"attempts": 0, "period": when, "lessons": lesson_part, "summary": f"No puzzle attempts {when}"}
     if not rows:
         return {"attempts": 0, "lessons": lesson_part, "summary": "No puzzle attempts recorded yet."}
     known = puzzles_of(rows)
 
     def bucket() -> dict:
-        return {"attempts": 0, "solved": 0, "good_move": 0, "first_try": 0}
+        return {"attempts": 0, "solved": 0, "good_move": 0, "skipped": 0, "first_try": 0}
 
     by_theme: dict[str, dict] = {}
     by_cluster: dict[str, dict] = {}
@@ -667,11 +681,10 @@ def training_history(days: int = 30) -> dict:
     in_all: dict[str, dict] = {}
     for r in rows:
         p = known.get(r["puzzle_id"], {})
-        day = datetime.strptime(r["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).astimezone(zone)
         keys = [
             *((by_theme, t) for t in p.get("themes", [])),
             (by_cluster, p["cluster"]["title"] if p.get("cluster") else "none"),
-            (by_day, day.strftime("%Y-%m-%d")),
+            (by_day, f"{day_of(r)}"),
             (by_source, r["puzzle_id"].split(":", 1)[0]),
             (in_all, "all"),
         ]
@@ -680,6 +693,7 @@ def training_history(days: int = 30) -> dict:
             b["attempts"] += 1
             b["solved"] += r["result"] == "solved"
             b["good_move"] += r["result"] == "good"
+            b["skipped"] += r["result"] == "skipped"
             b["first_try"] += bool(r["first_try"])
 
     def finish(table: dict, top: int | None = None) -> list[dict]:
@@ -687,21 +701,24 @@ def training_history(days: int = 30) -> dict:
         return [{"key": k, **v, "first_try_rate": rate(v)} for k, v in items]
 
     def rate(counted: dict) -> float | None:
-        judged = counted["attempts"] - counted["good_move"]  # a good move is neither right nor wrong
+        # A good move that is not the answer is neither right nor wrong, and one that was skipped says nothing.
+        judged = counted["attempts"] - counted["good_move"] - counted["skipped"]
         return round(counted["first_try"] / judged, 2) if judged else None
 
     every = in_all["all"]
     return {
+        "period": when,
         "attempts": every["attempts"],
         "good_move": every["good_move"],
+        "skipped": every["skipped"],
         "first_try_rate": rate(every),
         "by_source": finish(by_source),
         "by_cluster": finish(by_cluster),
         "by_theme": finish(by_theme, 15),
-        "by_day": sorted(finish(by_day), key=lambda d: d["key"])[-days:],
+        "by_day": sorted(finish(by_day), key=lambda d: d["key"])[-(days or MOST_DAYS) :],
         "time_zone": zone.key,
         "lessons": lesson_part,
-        "summary": f"{every['attempts']} attempts, {every['first_try']} solved first try",
+        "summary": f"{every['attempts']} attempts{f' {when}' if days else ''}, {every['first_try']} solved first try",
     }
 
 

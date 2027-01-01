@@ -297,7 +297,9 @@ def _expand(query: str) -> str:
 
 
 def norm(text: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", strip_accents(text).lower())
+    """A name without what is written in more than one way: "The French Defence" is the "French Defense"."""
+    plain = re.sub(r"^the\s+|[^a-z0-9]", "", strip_accents(text).lower())
+    return plain.replace("defence", "defense").replace("centre", "center")
 
 
 def strip_accents(text: str) -> str:

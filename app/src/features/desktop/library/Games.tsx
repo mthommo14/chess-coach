@@ -242,6 +242,7 @@ function Fetching({ job }: { readonly job: Job }) {
 // ---------- all of them ----------
 
 const TYPING_MS = 250;
+const AT_THE_TOP = { start: { top: 0, row: 0 }, back: false };
 const OUTCOMES = [{ value: 'all', label: 'All' }, { value: 'won', label: 'Won' }, { value: 'lost', label: 'Lost' }, { value: 'drew', label: 'Drawn' }] as const;
 
 function All({ every, first, jobs, seen, add, board, children }: {
@@ -259,8 +260,10 @@ function All({ every, first, jobs, seen, add, board, children }: {
 }) {
   const [asked, setAsked] = useState(first);
   const [typed, setTyped] = useState(first.words);
-  const [start] = useState(left.place);
-  const [back] = useState(() => wentBack() && left.game !== null);
+  /** Where the table begins. One that comes after the first of this visit is another list, and begins at its top. */
+  const [begins, setBegins] = useState(() => ({ start: left.place, back: wentBack() && left.game !== null }));
+  // Their own games came in meanwhile, and nobody asked for those of others.
+  if (asked === NOT_COUNTED && every !== NOT_COUNTED) setAsked(every);
   const { data, error } = useGamePage(asked, 0);
   /** The list that stands there until the next one is here. */
   const [list, setList] = useState<{ readonly asked: Asked; readonly total: number; readonly others: Whose } | null>(null);
@@ -325,7 +328,8 @@ function All({ every, first, jobs, seen, add, board, children }: {
     </>
   );
   const keep = (place: Place) => {
-    left = { asked, place, game: board.at };
+    left = { asked: asked === NOT_COUNTED ? left.asked : asked, place, game: board.at };
+    setBegins(AT_THE_TOP);
   };
   return (
     <Page name="Games" lead={list ? <span role="status">{countWords(list.asked, list.total, seen, list.others)}</span> : undefined} tools={tools}>
@@ -345,8 +349,7 @@ function All({ every, first, jobs, seen, add, board, children }: {
           old={list.asked !== asked}
           shown={board.id}
           jobs={jobs}
-          start={start}
-          back={back}
+          {...begins}
           onSort={(sort) => setAsked((now) => sortedBy(now, sort))}
           onPoint={(game, index) => board.point(listed(game, list.asked, index))}
           onOpen={openGame}

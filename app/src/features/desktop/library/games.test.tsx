@@ -1,5 +1,5 @@
 /** The table of games, in a document: three thousand of them, and one goes down it with the keys. */
-import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
+import { doing, draw, press, write, type Drawn } from '../../../../dev/fake-page';
 
 import * as React from 'react';
 
@@ -15,6 +15,9 @@ import { workspace } from '../store/workspace';
 import { Games } from './Games';
 import { GameTable } from './games/GameTable';
 import { ROW } from './games/table';
+
+let mockBack = false;
+jest.mock('../shell/history', () => ({ ...jest.requireActual<object>('../shell/history'), wentBack: () => mockBack }));
 
 const TOTAL = 3000;
 const HEIGHT = 700;
@@ -138,6 +141,53 @@ test('somebody without games of their own is told so only once it is known that 
   expect(drawn.box.textContent).toContain('No games yet');
   doing(() => provide(pageKey(NOT_COUNTED, 0), { games: [{ ...game(1), opponent: 'Stockfish, step 1' }], total: 1 }));
   expect(drawn.box.textContent).toContain('1 game against Stockfish.');
+});
+
+test('once their own games are here the page shows those, also when it was left before they came', () => {
+  for (const ask of ['games', 'game', 'player'] as const) jest.spyOn(api, ask).mockReturnValue(new Promise<never>(() => undefined));
+  const page = () => (drawn = draw(<div className="scroll"><Games /></div>));
+  const today = () => drawn.box.querySelector('.today')?.textContent;
+  provide(pageKey(EVERY, 0), { games: [], total: 0 });
+  provide(pageKey(NOT_COUNTED, 0), { games: [{ ...game(1), opponent: 'Stockfish, step 1' }], total: 1 });
+  page();
+  expect(today()).toBe('1 game against Stockfish.');
+  drawn.end();
+  page();
+  expect(today()).toBe('1 game against Stockfish.');
+  doing(() => provide(pageKey(EVERY, 0), { games: [game(0), game(2)], total: 2 }));
+  expect(today()).toMatch(/^2 games/);
+  drawn.end();
+  page();
+  expect(today()).toMatch(/^2 games/);
+});
+
+test('the field keeps what is typed into it when nothing fits for a moment, after one came back to the table', () => {
+  for (const ask of ['games', 'game', 'player'] as const) jest.spyOn(api, ask).mockReturnValue(new Promise<never>(() => undefined));
+  const page = () => (drawn = draw(<div className="scroll"><Games /></div>));
+  const scroll = () => drawn.box.querySelector('.scroll')!;
+  page();
+  doing(() => {
+    scroll().scrollTop = 60 * ROW;
+    scroll().dispatchEvent(new Event('scroll'));
+  });
+  press('ArrowDown');
+  doing(() => jest.advanceTimersByTime(200));
+  drawn.end();
+  mockBack = true;
+  page();
+  const field = drawn.box.querySelector<HTMLInputElement>('.find input')!;
+  const type = (text: string, total: number) => {
+    provide(pageKey({ ...EVERY, words: text }, 0), { games: total > 0 ? [game(0)] : [], total });
+    write(field, text);
+    doing(() => jest.advanceTimersByTime(300));
+  };
+  field.focus();
+  type('Samx', 0);
+  expect(drawn.box.querySelector('[role=table]')).toBeNull();
+  type('Sam', 1);
+  expect(drawn.box.querySelector('[role=table]')).not.toBeNull();
+  expect(document.activeElement).toBe(field);
+  mockBack = false;
 });
 
 test('somebody who has only a pasted game of others is told whose win it was, and always finds the way back to it', () => {

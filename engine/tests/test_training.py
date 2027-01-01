@@ -458,3 +458,22 @@ def test_a_step_that_is_done_begins_with_other_puzzles(ready):
     assert training._unfinished("Test", training.Wish(1)) is None
     left = _set(MISSED)
     assert training._unfinished("Test", training.Wish(1))["id"] == left
+
+
+@pytest.mark.parametrize(
+    ("there", "asked"),
+    [
+        ("French Defense Advance Variation", "The French Defence"),
+        ("Grunfeld Defense", "Grünfeld Defence"),
+        ("Center Game", "Centre Game"),
+        ("Réti Opening", "Reti"),
+    ],
+)
+def test_an_opening_is_found_however_its_name_is_written(built, there, asked):
+    with duckdb.connect(str(config.coach_db())) as con:
+        con.execute("UPDATE puzzles SET opening = ?, opening_family = ?", [there, there])
+    found = queries.search_my_puzzles(opening=asked)
+    assert found and training._fits(found[0]["puzzle"], training.Wish(opening=asked))
+    # A name of which nothing is left is no name of every opening.
+    assert queries.search_my_puzzles(opening="Французская") == []
+    assert not training._fits(found[0]["puzzle"], training.Wish(opening="Французская"))

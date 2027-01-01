@@ -142,10 +142,10 @@ export function stopAfter(key: string, from: number, boxes: readonly { readonly 
   return line.reduce((best, box) => (Math.abs(box.left - here.left) < Math.abs(best.left - here.left) ? box : best)).index;
 }
 
-/** The arrow keys of a group of choices: they pick the next one and move the focus to it. */
+/** The arrow keys of a group of choices: they pick the next one and move the focus to it. With Alt they are keys of the page or the browser. */
 export function pickByKey(event: KeyboardEvent<HTMLElement>, at: number, count: number, pick: (index: number) => void, across = 1) {
   const step = { ArrowRight: 1, ArrowDown: across, ArrowLeft: -1, ArrowUp: -across }[event.key];
-  if (step === undefined) return;
+  if (step === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
   event.preventDefault();
   event.stopPropagation();
   const next = at === -1 ? 0 : (at + step + count) % count;

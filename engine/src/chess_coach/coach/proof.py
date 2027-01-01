@@ -52,13 +52,15 @@ OFFER = re.compile(
     r"\b(want me to|let me know|shall i|would you like|do you want me|if you(?:'d| would)? (?:like|want),? i)\b", re.I
 )
 _SIDE = r"\b(?P<side>you|they|white|black)(?:(?:'re| are| is| were| was| stay| stays| remain| come out| end up)\b)"
-BETTER = re.compile(
-    _SIDE + r"(?: still| now| only| just| already| even)*"
-    r" (?P<much>a little better|slightly better|a bit better|clearly better|much better|winning)\b", re.I
-)  # fmt: skip
 _COUNTS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
            "nine": 9}  # fmt: skip
 _N = r"(?:\d+|" + "|".join(_COUNTS) + ")"
+# "You are winning a pawn" says what is won, and not who is better.
+BETTER = re.compile(
+    _SIDE + r"(?: still| now| only| just| already| even)*"
+    r" (?P<much>a little better|slightly better|a bit better|clearly better|much better"
+    rf"|winning(?! (?:back|material|(?:the|your|their|{_N}) (?!game\b|endgame\b|ending\b))))\b", re.I
+)  # fmt: skip
 POINTS = re.compile(rf"\b(?P<n>{_N}) points?\b", re.I)
 _VALUES = {"queen": 9, "rook": 5, "bishop": 3, "knight": 3, "piece": 3, "pawn": 1}
 _VALUED = re.compile(rf"\b({'|'.join(_VALUES)})s?\b[^.!?]*?\bworth\b", re.I)
@@ -172,20 +174,32 @@ def _lines(text: str) -> list[tuple[chess.Board, list[chess.Board]]]:
                 boards.append(b.copy(stack=False))
             if boards:
                 out.append((start, boards))
-    return out + (_on_the_board(payload) if isinstance(payload, dict) else [])
+    if not isinstance(payload, dict):
+        return out
+    # What `show_line` was asked to play on the board. It tells no more of it than the moves.
+    shown = [(payload["fen"], payload["line"])] if payload.get("fen") and isinstance(payload.get("line"), list) else []
+    for fen, moves in [*shown, *analysed(payload)]:
+        boards = []
+        with contextlib.suppress(ValueError):
+            b = chess.Board(str(fen))
+            for move in moves:
+                b.push_san(str(move))
+                boards.append(b.copy(stack=False))
+        if boards:
+            out.append((chess.Board(fen), boards))
+    return out
 
 
-def _on_the_board(call: dict) -> list[tuple[chess.Board, list[chess.Board]]]:
-    """The line that `show_line` was asked to play on the board. It tells no more of it than the moves."""
-    if not isinstance(call.get("fen"), str) or not isinstance(call.get("line"), list):
+def analysed(told: dict) -> list[tuple[str, list[str]]]:
+    """The lines that `analyse_position` tells, each as the FEN it starts from and its moves."""
+    fen, lines = told.get("fen"), told.get("lines")
+    if not fen or not isinstance(lines, list):
         return []
-    boards = []
-    with contextlib.suppress(ValueError):
-        b = chess.Board(call["fen"])
-        for move in call["line"]:
-            b.push_san(str(move))
-            boards.append(b.copy(stack=False))
-    return [(chess.Board(call["fen"]), boards)] if boards else []
+    return [
+        (fen, re.sub(r"\d+\.+\s?", "", one["line"]).split())
+        for one in lines
+        if isinstance(one, dict) and isinstance(one.get("line"), str)
+    ]
 
 
 def _falls(text: str) -> list[tuple[str, int, int]]:
@@ -235,6 +249,11 @@ def _claims(text: str) -> set[tuple[str, int]]:
     return {(m["side"].lower(), _LEVELS.get(m["much"].lower(), 3)) for m in BETTER.finditer(text)}
 
 
+def _sided(claims: set[tuple[str, int]], side: chess.Color | None) -> set[tuple[chess.Color | str, int]]:
+    """The same with the colour of who is called better: to who has White, "White is winning" is "you are winning"."""
+    return {(who if (owner := _owner(who, side)) is None else owner, much) for who, much in claims}
+
+
 def _n(word: str) -> int:
     return _COUNTS.get(word.lower()) or int(word)
 
@@ -262,9 +281,9 @@ def _trades(text: str) -> set[tuple[int, int]]:
 def _wrong_claims(text: str, seen: Seen) -> list[tuple[str, str]]:
     """Who is better and who has more, where a tool has said it: the model likes to round both up."""
     out: list[tuple[str, str]] = []
-    if better := _claims(seen.text):
+    if better := _sided(_claims(seen.text), seen.side):
         for m in BETTER.finditer(text):
-            if not _claims(m[0]) <= better:
+            if not _sided(_claims(m[0]), seen.side) <= better:
                 out.append((m[0], harness.fill(NOT_BETTER, said=m[0])))
     if points := _points(seen.text):
         for m in POINTS.finditer(text):

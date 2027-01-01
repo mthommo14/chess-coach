@@ -30,7 +30,9 @@ export function goingOf(board: Board, pace: keyof typeof PACE): Going | null {
   if (trial) return isLeading(trial) ? { at: `lead ${trial.find?.id} ${trial.line.cursor}`, ms: MOVE_MS * PACE[pace], does: 'move' } : null;
   if (runs) return { at: `run ${line.cursor}`, ms: RUN_MS * PACE[pace], does: 'move' };
   const step = walkGoesOn(board, pace);
-  return step && { ...step, at: `lesson ${line.cursor} ${line.moves.length} ${shownFen(board)}` };
+  // Two steps can say something about the same position, and each has its own time.
+  const of = board.subject.kind === 'walk' ? board.subject.walk?.board.id : undefined;
+  return step && { ...step, at: `lesson ${of} ${line.cursor} ${line.moves.length} ${shownFen(board)}` };
 }
 
 /** Its next move. */
