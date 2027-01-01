@@ -491,15 +491,19 @@ While the games are on their way there is something to do: five puzzles stand on
 - That message changes in its place, and "I have looked at your last game" comes after it as soon as the first game is ready, with the move it turned on.
 - From the twentieth game on it says which kind of mistake costs the player most, how often it was and in how many games, with two buttons: puzzles on it, and the page of progress.
   It is the first mistake of that page, so no model has a part in it, and its words are for somebody who knows no words of chess (`PLAIN` in `engine/src/chess_coach/classify.py`).
-  Until then the message about the reading says how many of the 20 games have been looked at.
+  Where those games have no costly mistake it says that, and the two buttons are a few puzzles and the page of progress.
+  Until then the message about the reading says how many games have been looked at, and that it takes about 20.
 - With fewer than 20 games it says that this is too few to see what somebody does often, and offers puzzles all the same, and the last 12 months where that brings more.
-- Each of these is said once, and stands in the thread with its buttons until one is pressed, also after the page was closed (`store/standing.ts`).
-  Whoever has taken the puzzles is not led to the analysis any more.
+- Each of these is said once, and is not changed when more games come.
+  Its buttons stand in the thread until they are pressed, also after the page was closed (`store/standing.ts`).
+  What costs the player most takes the place of all that was offered before, so that only its two buttons stand there.
+  Whoever looks at the analysis still has the puzzles to press, and whoever has taken the puzzles is not led to the analysis any more.
   Whoever is somewhere else when it comes gets one message with the way to it.
-  Where the reading stops with an error, "Try again now" stands after those buttons and takes none of them away.
+  Where the reading stops with an error before that, "Try again now" stands after the other buttons and takes none of them away.
   What can be told of the games that came is told all the same.
 - It is asked how far it is every 1.5 seconds until the first game is ready, then every 10, every 6 in a queue and every 30 while the computer that does it is off (`jobs.ts`).
   Nothing is asked while the page is hidden, and at once when it is looked at again.
+  What the thread still waits for and could not be read is asked for again every 10 seconds, and not while the page is hidden either.
 
 ### The end of a game
 

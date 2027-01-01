@@ -98,10 +98,10 @@ export const PUZZLES_MEANWHILE: Choices = only(begins('A few puzzles while I wai
 
 /** The same message once there is nothing more to wait for. */
 export const readItem = (none = false): AssistantItem => said(READING, none ? 'I have looked for your games.' : 'I have read your newest games. I will get to the older ones by myself.');
-/** `later` is whether the others are fetched without anybody asking for them. */
 /** The same while more of them are looked at, until there are enough to see what goes wrong often. */
 export const lookingItem = ({ analysed_games: seen, games_needed: needed }: Pick<ProgressReport, 'analysed_games' | 'games_needed'>): AssistantItem =>
   said(READING, `It takes about ${needed} games to see what you get wrong again and again. I have looked at ${seen === 1 ? 'one' : seen} so far. I go on if you close the page, and tell you here what I find.`);
+/** `later` is whether the others are fetched without anybody asking for them. */
 export function stoppedItem(why: string, games = 0, later = false): AssistantItem {
   if (games === 0) return said(READING, `I could not go on reading your games. ${why}`);
   const here = games === 1 ? 'The one that came is here already' : `The ${games.toLocaleString('en')} games that came are here already`;
