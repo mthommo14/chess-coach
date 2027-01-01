@@ -137,7 +137,12 @@ def _sum(start: chess.Board, s: _Step) -> str | None:
     """What the line has cost by its end: "They have a queen for a knight." """
     you = s.board.turn if s.mine else not s.board.turn
     net = exchange.balance(s.after, you) - exchange.balance(start, you)
-    if abs(net) < WORTH_COUNTING or s.after.is_check() or exchange.offered(s.after) > 0:
+    if (
+        abs(net) < WORTH_COUNTING
+        or s.after.is_check()
+        or exchange.offered(s.after) > 0
+        or exchange.mate_at_hand(s.after)
+    ):
         return None
     winner = you if net > 0 else not you
     won, paid = _traded(start, s.after, winner)

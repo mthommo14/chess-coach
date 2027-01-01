@@ -145,3 +145,16 @@ def test_a_line_that_begins_in_the_middle_of_a_trade_counts_all_of_it():
     told = verdict.told(after, reply, chess.WHITE, [(before, "b4c3")])
     assert [m["san"] for m in told] == ["bxc3", "Nf6"]
     assert told[-1]["says"] == "They play the knight to f6."
+
+
+def test_a_mate_that_is_threatened_is_said_before_what_the_line_has_cost():
+    """The knight was given for this: to say who has it, with the mate still to come, is to say that the trap failed."""
+    trap = ("e4", "e5", "Nf3", "Nc6", "Bb5", "Nf6", "O-O", "Ng4", "h3", "h5", "hxg4", "hxg4", "Ne1", "Qh4")
+    assert says(chess.STARTING_FEN, chess.BLACK, *trap)[-1] == "You threaten mate."
+    assert says(chess.STARTING_FEN, chess.WHITE, *trap)[-1] == "They threaten mate."
+
+
+def test_a_queen_is_not_counted_as_won_by_a_side_that_can_be_mated_at_once():
+    fen = "4r1k1/5ppp/8/8/8/8/1q3PPP/1Q4K1 w - - 0 1"
+    assert says(fen, chess.WHITE, "Qxb2", "h6", "h3")[-1] == "You have won a queen."
+    assert says(fen, chess.WHITE, "Qxb2", "h6", "Qb7")[-1] == "You play your queen to b7."

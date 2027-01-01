@@ -291,6 +291,12 @@ def _mates(board: chess.Board) -> bool:
     return False
 
 
+def mate_at_hand(board: chess.Board) -> bool:
+    """Whether either side can mate with its next move: the one to move, which is not in check, or the other one if it
+    is left to it. With that on the board a count of the pieces says nothing."""
+    return _mates(board.copy(stack=False)) or _mates(_other_to_move(board))
+
+
 def threatens_mate(board: chess.Board, move: chess.Move) -> bool:
     """Whether `move` threatens a mate in one that was not there before it."""
     after = board.copy(stack=False)
