@@ -8,6 +8,7 @@ import { localId } from '@/lib/ids';
 
 import { followJob } from '../jobs';
 import { peek, provide } from '../resource';
+import { COUNTS } from '../shell/first/count';
 import { dayAt } from '../shell/first/from';
 import { doingWords, fetchedOf, olderWords, readingItem } from '../shell/first/told';
 import type { Begins, Board, Choice, Choices, Thread, Workspace } from '../store/model';
@@ -34,6 +35,12 @@ const open = (thread: string, board: Board) => workspace.update((space) => openS
 export async function bringOlder(since: string): Promise<void> {
   const { job } = await changePlayer({ since });
   if (job) followJob(job, 'Your older games are here');
+}
+
+/** More of their newest games are looked at. */
+export async function lookAtMore(count: number): Promise<void> {
+  const { job } = await changePlayer({ games_asked: count });
+  if (job) followJob(job);
 }
 
 /** One of the player's games in a thread of its own, at a move of it. */
@@ -76,7 +83,7 @@ async function begin(thread: string, what: Begins) {
       return tellWords(thread, olderWords(what.since, dayAt(Date.now(), peek<PlayerDetails>('player')?.time_zone)));
     }
     case 'account': {
-      const player = await changePlayer({ site: what.site, username: what.username });
+      const player = await changePlayer({ site: what.site, username: what.username, games_asked: COUNTS[0] });
       if (player.job) followJob(player.job);
       return tell(thread, [readingItem(fetchedOf(player, player.job, dayAt(Date.now(), player.time_zone)), doingWords(player.job), false)]);
     }

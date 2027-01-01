@@ -4,7 +4,7 @@ import { formatTime, setTimeZone, timeZone, timeZoneLabel } from '@/lib/time';
 
 import { AGAIN_MS, learnTimeZone, OPEN_MS, showTimesOf } from './zone';
 
-const player = (id: string, zone: string): Player => ({ id, site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: zone, time_class: 'rapid', since: null, added_here: false });
+const player = (id: string, zone: string): Player => ({ id, site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: zone, time_class: 'rapid', since: null, games_asked: null, added_here: false });
 const health = (...players: Player[]) => ({ ok: true, hosted: false, signed_in: true, claude: 'ready', players }) as unknown as Health;
 const NINE_IN_LONDON = '2026-12-01T09:00:00Z';
 

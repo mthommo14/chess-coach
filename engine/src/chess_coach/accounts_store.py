@@ -135,7 +135,7 @@ def is_theirs(name: str) -> bool:
 
 
 _PLAYERS = """
-SELECT p.id, p.username, p.name, p.site, p.since, p.time_zone, p.time_class
+SELECT p.id, p.username, p.name, p.site, p.since, p.games_asked, p.time_zone, p.time_class
 FROM account_players p JOIN accounts a ON a.id = p.account_id
 WHERE a.deleted_at IS NULL
 """
@@ -144,7 +144,7 @@ WHERE a.deleted_at IS NULL
 def _player(row) -> Player:
     coaching = Coaching.read({"time_zone": row["time_zone"], "time_class": row["time_class"]})
     return Player(row["id"], row["username"], row["name"], config.shared_dir() / "players" / row["id"], coaching,
-                  row["site"], added_here=True, since=row["since"])  # fmt: skip
+                  row["site"], added_here=True, since=row["since"], games_asked=row["games_asked"])  # fmt: skip
 
 
 def players_of(account_id: str) -> list[Player]:
@@ -194,28 +194,33 @@ def add_player(account_id: str, new: Player) -> None:
         if new.username:
             _count_link(con, account_id)
         con.execute(
-            "INSERT INTO account_players (id, account_id, site, username, name, since, time_zone, time_class, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (new.id, account_id, new.site, new.username, new.name, new.since, new.coaching.time_zone.key,
-             new.coaching.time_class, time.time()),
+            "INSERT INTO account_players (id, account_id, site, username, name, since, games_asked, time_zone, "
+            "time_class, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (new.id, account_id, new.site, new.username, new.name, new.since, new.games_asked,
+             new.coaching.time_zone.key, new.coaching.time_class, time.time()),
         )  # fmt: skip
         if new.username:
             work_queue.first(new.id, con)
 
 
-CHANGEABLE = {"name", "time_zone", "time_class", "since"}
+CHANGEABLE = {"name", "time_zone", "time_class", "since", "games_asked"}
 
 
-def change_player(player_id: str, **changes: str | None) -> None:
-    """Change what is in CHANGEABLE. With an earlier `since` the older games are in the queue as well."""
+def change_player(player_id: str, **changes: str | int | None) -> None:
+    """Change what is in CHANGEABLE. With an earlier `since` the older games are in the queue as well, and with more
+    `games_asked` those that are missing."""
     if unknown := set(changes) - CHANGEABLE:
         raise ValueError(f"{', '.join(sorted(unknown))} cannot be changed like this.")
     if changes:
         named = ", ".join(f"{key} = ?" for key in changes)
         with state.common() as con:
             sql = f"UPDATE account_players SET {named} WHERE id = ?"
-            if con.execute(sql, (*changes.values(), player_id)).rowcount and changes.get("since"):
-                work_queue.older_games(player_id, changes["since"], con)
+            if not con.execute(sql, (*changes.values(), player_id)).rowcount:
+                return
+            if changes.get("since"):
+                work_queue.older_games(player_id, str(changes["since"]), con)
+            if changes.get("games_asked"):
+                work_queue.more_games(player_id, con)
 
 
 # ---------- the account on Chess.com or Lichess ----------
@@ -257,7 +262,7 @@ def _count_link(con, account_id: str) -> None:
 HAS_ONE = "This player has an account already. Unlink it first."
 
 
-def link(player_id: str, site: str, username: str, since: str) -> None:
+def link(player_id: str, site: str, username: str, since: str | None, games_asked: int | None = None) -> None:
     """Give an account there to a player who has none, and put their first games in the queue."""
     account_id = account_of(player_id)
     if account_id is None:
@@ -270,8 +275,11 @@ def link(player_id: str, site: str, username: str, since: str) -> None:
         con.begin_exclusive()
         _hold(con, account_id)
         _count_link(con, account_id)
-        sql = "UPDATE account_players SET site = ?, username = ?, since = ? WHERE id = ? AND username = ''"
-        if not con.execute(sql, (site, username, since, player_id)).rowcount:
+        sql = (
+            "UPDATE account_players SET site = ?, username = ?, since = ?, games_asked = ? "
+            "WHERE id = ? AND username = ''"
+        )
+        if not con.execute(sql, (site, username, since, games_asked, player_id)).rowcount:
             raise AccountConflictError(HAS_ONE)
         work_queue.first(player_id, con)
 
@@ -285,7 +293,7 @@ def _hash(token: str) -> str:
 
 _WHO = """
 SELECT s.expires_at, a.id AS account, a.email, a.link_asked_at, a.seen_at,
-       p.id, p.site, p.username, p.name, p.since, p.time_zone, p.time_class
+       p.id, p.site, p.username, p.name, p.since, p.games_asked, p.time_zone, p.time_class
 FROM account_sessions s JOIN accounts a ON a.id = s.account_id LEFT JOIN account_players p ON p.account_id = a.id
 WHERE s.token_hash = ? AND s.expires_at > ? AND a.stopped_at IS NULL AND a.deleted_at IS NULL
 ORDER BY p.created_at, p.id
@@ -433,7 +441,8 @@ def unlink(player_id: str) -> None:
     with state.common() as con:
         con.begin_exclusive()
         sql = (
-            "UPDATE account_players SET site = NULL, username = '', since = NULL, time_class = ?, unlinked_at = ? "
+            "UPDATE account_players SET site = NULL, username = '', since = NULL, games_asked = NULL, "
+            "time_class = ?, unlinked_at = ? "
             "WHERE id = ? AND username <> ''"
         )
         if not con.execute(sql, (config.TIME_CLASSES[0], time.time(), player_id)).rowcount:

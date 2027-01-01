@@ -4,9 +4,9 @@ This is the interface between the backend (`engine/`) and the app (`app/`), on t
 Both sides are built against this file.
 If either side needs a change, change this file in the same commit and say so in the report: the other side depends on it.
 
-[`shared.json`](shared.json), beside this file, lists what both sides must name alike: the pages of the library with their names and what else a button of the coach can open (`windows`), every tool of the coach with its label, the ten steps of Stockfish, and the four numbers that a beginner's step plays by.
+[`shared.json`](shared.json), beside this file, lists what both sides must name alike: the pages of the library with their names and what else a button of the coach can open (`windows`), every tool of the coach with its label, the ten steps of Stockfish, the four numbers that a beginner's step plays by, and how many games a player can ask for (`game_counts`).
 Neither side reads it when it runs.
-A test on each side holds its own values against it (`engine/tests/test_about_the_app.py`, and `coach/messages.test.ts`, `served.test.ts` and `shell/places.test.ts` under `app/src/features/desktop/`), so a change to one of them changes the list and the other side in the same commit.
+A test on each side holds its own values against it (`engine/tests/test_about_the_app.py`, and `coach/messages.test.ts`, `served.test.ts`, `shell/places.test.ts` and `shell/first/count.test.ts` under `app/src/features/desktop/`), so a change to one of them changes the list and the other side in the same commit.
 
 ## Transport
 
@@ -149,6 +149,7 @@ It is always in the field `board`, and `null` when there is none.
   "time_zone": "Australia/Perth",
   "time_class": "rapid",
   "since": null,
+  "games_asked": null,
   "added_here": false
 }
 ```
@@ -161,7 +162,10 @@ It is always in the field `board`, and `null` when there is none.
   Where this file says rapid games about the profile, the progress, the strength and the games that wait, it means games of this kind.
 - `since` is the day from which their games are brought in, such as `2026-09-27`, in their own time zone.
   The earliest is `2007-01-01`: before that day neither Chess.com nor Lichess has games.
-  It is `null` for a player from the settings and for one without an account.
+  It is `null` for a player from the settings, for one without an account, and for a new player who chose a number of games, until those are fetched.
+  Then it is the day of the oldest game that is here, or `2007-01-01` when all of them are.
+- `games_asked` is how many of their newest games of their `time_class` they want analysed: 20, 40 or 100 (`game_counts` in [shared.json](shared.json)).
+  It is `null` for a player who was never asked, and then it is the newest 40.
 - `added_here` is `true` for a player who was added in the app, and only they can be removed there.
   On the hosted copy it also says that their games are fetched and analysed for them: for a player from the settings that is done on the owner's computer, and the app hides those buttons.
 
@@ -203,6 +207,8 @@ A `Player` plus:
   "rating": { "site": "chess.com", "time_class": "rapid", "value": 1134 },
   "games": 3590,
   "analysed_games": 230,
+  "games_of_kind": 2100,
+  "analysed_of_kind": 226,
   "fetched_at": "2026-12-20T03:15:00Z",
   "saved": { "puzzle_sets": 14, "attempts": 120, "chats": 9, "lessons": 3, "notes": 6 },
   "job": null
@@ -211,6 +217,8 @@ A `Player` plus:
 
 - `rating` is their newest rating of their `time_class`, or of another kind when they have none in it, or `null`.
 - `games` and `analysed_games` count every standard game that is here.
+- `games_of_kind` and `analysed_of_kind` count those of their `time_class`, without the ones that ended before the first move.
+  With `since` at `2007-01-01` there are no others on the site, so fewer than `games_asked` are then all there are.
 - `saved` is what would go with the player when they are removed, for the warning.
 - `job` is their `first` or `refresh` job that is queued or running, or `null`.
 
@@ -987,7 +995,11 @@ Long work in the background.
   `first` starts by itself when a player with an account is added.
   It fetches their games from their day `since` on, the newest 5,000 at the most, and analyses the newest one in full, so that there is something to look at within half a minute or so on a computer that is not busy.
   The review comes first, and the puzzles from the game some time after it.
-  Then it does the same for the rest of their newest 40, in parts of 3, 10, 10 and 16.
+  Then it does the same for the rest of the newest games they asked for (`games_asked`, or 40), in parts of 3, 10, 10 and 16, and of 16 again until all are ready.
+  With a number of games the first part fetches only the newest ones, and the second goes as far back as it takes to have so many of their `time_class`, or to the first game on the site.
+  When none of the newest can be analysed, because they are variants or ended before the first move, the first part goes back already.
+  Where there is none further back either, the job is `done` with `ready` at 0, and its `step` says why.
+  It also starts when they ask for more games later, and then analyses only those that are missing.
   After each part the screens can be read again: `ready` on the job counts the analysed games that are on them.
 - A `game` has its first moments after some seconds, and `GET /api/games/{id}` shows them as they come.
   `ready` turns from `null` to 1 when the whole review is there and the game is among the others.
@@ -1035,9 +1047,9 @@ Returns `200`:
   "account": null,
   "players": [
     { "id": "main", "site": "chess.com", "username": "example_player", "name": "Alex",
-      "time_zone": "Australia/Perth", "time_class": "rapid", "since": null, "added_here": false },
+      "time_zone": "Australia/Perth", "time_class": "rapid", "since": null, "games_asked": null, "added_here": false },
     { "id": "p7k2m9x4qd", "site": null, "username": "", "name": "Sam",
-      "time_zone": "Australia/Perth", "time_class": "rapid", "since": null, "added_here": true }
+      "time_zone": "Australia/Perth", "time_class": "rapid", "since": null, "games_asked": null, "added_here": true }
   ],
   "counts": {
     "games": 3590,
@@ -1185,16 +1197,19 @@ Adds a player and returns their `PlayerDetails`.
 Send an account, or how well they play:
 
 ```json
-{ "site": "chess.com", "username": "example_friend", "since": "2026-09-27", "name": null, "level": null, "time_zone": "Europe/London" }
+{ "site": "chess.com", "username": "example_friend", "games_asked": 20, "name": null, "level": null, "time_zone": "Europe/London" }
 ```
 
 ```json
 { "site": null, "username": null, "name": "Sam", "level": "new", "time_zone": "Europe/London" }
 ```
 
-- `since` is the day from which games are brought in, not after today and not before `2007-01-01`, and may be left out: then it is the day three months ago.
+- `games_asked` is how many of their newest games of the kind they play most are analysed: 20, 40 or 100, and anything else gets `400`.
+  The games then go back as far as that takes, and an account with fewer of that kind has all of those analysed.
+  It may be left out, and then it is the newest 40 since their day.
+- `since` is the day from which games are brought in, not after today and not before `2007-01-01`, and may be left out: then it is the day three months ago, unless `games_asked` is there.
   Any other day gets `400`, and so does one that is no day.
-  It goes with an account only, or the answer is `400`.
+  Both go with an account only, or the answer is `400`.
 - `time_zone` is the browser's own IANA name, and may be left out.
 - `name` is at most 40 characters, and may be `null`: then the coach uses no name, and `PATCH /api/player` can give it later.
 - `level` is a `name` from [`Level`](#level), or `null` when they have not said: then it goes by the rating, as soon as there is one.
@@ -1221,13 +1236,19 @@ Send only what changes:
 ```
 
 - `level: null` goes back to the rating, and `name: null` to no name.
-- `{ "site": "chess.com", "username": "example_friend", "since": "2026-09-27" }` gives an account to a player who had none, and starts their `first` job.
+- `{ "site": "chess.com", "username": "example_friend", "games_asked": 20 }` gives an account to a player who had none, and starts their `first` job.
+  `since` can go with it as well, as when adding a player.
   A player who has an account keeps it: `409` with `conflict`.
   On the hosted copy it has the same `429` as adding a player.
 - `{ "since": "2025-12-27" }` alone, an earlier day than before, brings in older games with a `refresh` job.
   That one is `job` in this answer, whatever else is `queued` or `running` for them.
   On the hosted copy it takes the place of one that is still `queued` for another day, which then gets `404`.
-  The same day or a later one gets `400`, and so do a day before `2007-01-01` and any day for a player whose `since` is `null`: all their games are here.
+  The same day or a later one gets `400`, and so do a day before `2007-01-01` and any day for a player whose `since` is `null`, because there is no day to go back from.
+- `{ "games_asked": 100 }` alone, more than before, has the missing ones of their newest games analysed with a `first` job, which is `job` in this answer.
+  On the hosted copy it waits behind everybody's first games.
+  The same number or a smaller one gets `400`, and so does any number for a player from the settings or without an account.
+  A player whose `games_asked` is `null` has the newest 40, so 20 and 40 get `400` for them too.
+  While a `first` is `queued` or `running` it is `409` with `conflict`.
 - On the hosted copy a player from the settings can only change their `level`; anything else gets `503` with `unavailable` for them.
 - The usual player can be changed like any other.
   Their file in `.local` is left as it is, and what was changed in the app is used instead of it.

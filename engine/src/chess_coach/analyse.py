@@ -27,7 +27,7 @@ import chess
 import chess.engine
 import chess.pgn
 
-from chess_coach import collect, exchange, stockfish, triage
+from chess_coach import collect, exchange, files, stockfish, triage
 from chess_coach.collect import played_in
 from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir, raw_dir, time_zone, username
 from chess_coach.lazy import pl, schemas
@@ -43,7 +43,7 @@ Progress = Callable[[int, int], None]  # (games finished, games to do)
 def write_parquet(df: pl.DataFrame, path: Path) -> None:
     tmp = path.with_suffix(".tmp")
     df.write_parquet(tmp)
-    os.replace(tmp, path)
+    files.replace(tmp, path)
 
 
 # ---------- stage 1: games ----------
@@ -141,6 +141,18 @@ def fetch_games(quickly: bool = False) -> pl.DataFrame:
     """The games from the player's site, and the table of them. `quickly` is that of `collect.run`."""
     _whole().unlink(missing_ok=True)
     collect.run(quickly=quickly)
+    return _made_whole()
+
+
+def fetch_older(wanted: int, kind: str | None) -> str | None:
+    """The same with older games, as far back as `collect.look_back` goes. Returns what that does."""
+    _whole().unlink(missing_ok=True)
+    since = collect.look_back(wanted, kind)
+    _made_whole()
+    return since
+
+
+def _made_whole() -> pl.DataFrame:
     parquet_dir().mkdir(parents=True, exist_ok=True)
     games = build_games()
     _whole().parent.mkdir(parents=True, exist_ok=True)

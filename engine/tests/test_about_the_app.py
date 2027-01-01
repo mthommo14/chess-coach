@@ -6,10 +6,11 @@ here and in the app's tests, and neither reads the other's code.
 
 import json
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
-from chess_coach import knowledge, notesearch, steps
+from chess_coach import knowledge, notesearch, players_api, steps
 from chess_coach.coach import prompts, tools
 
 SHARED = json.loads((Path(__file__).parents[2] / "docs" / "shared.json").read_text("utf-8"))
@@ -51,6 +52,10 @@ def test_a_tool_has_the_name_and_the_label_that_the_app_is_sent():
 def test_stockfish_has_the_steps_and_the_numbers_that_the_app_plays_by():
     assert steps.table() == SHARED["steps"]
     assert {name: getattr(steps, name) for name in SHARED["beginner"]} == SHARED["beginner"]
+
+
+def test_a_player_can_ask_for_the_numbers_of_games_that_the_app_offers():
+    assert list(get_args(players_api.GameCount)) == SHARED["game_counts"]
 
 
 @pytest.mark.parametrize(

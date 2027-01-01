@@ -7,11 +7,12 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import Field
 
-from chess_coach import accounts, config, db, jobs, level, players, queries, state
+from chess_coach import accounts, collect, config, db, jobs, level, players, queries, state
 from chess_coach.desktop import Body
 
 Site = Literal["chess.com", "lichess"]
 LevelName = Literal["new", "beginner", "club", "strong", "master"]
+GameCount = Literal[20, 40, 100]  # how many games can be asked for, as `docs/shared.json` has them for the app too
 SAVED = {"puzzle_sets": "puzzle_sets", "attempts": "attempts", "chats": "chat_sessions", "lessons": "lessons",
          "notes": "coach_memory"}  # fmt: skip
 SHOWN_FOR = 600.0  # seconds between "Is this you?" and the answer in which the site is not asked again
@@ -29,6 +30,7 @@ class PlayerIn(Body):
     level: LevelName | None = None
     time_zone: str | None = Field(None, max_length=60)
     since: str | None = Field(None, max_length=10)
+    games_asked: GameCount | None = None
 
 
 class PlayerChangeIn(Body):
@@ -39,6 +41,7 @@ class PlayerChangeIn(Body):
     time_zone: str = Field("", min_length=1, max_length=60)
     time_class: Literal["rapid", "blitz", "bullet", "daily"] = "rapid"
     since: str = Field("", min_length=1, max_length=10)
+    games_asked: GameCount = 20
 
 
 class RestoreIn(Body):
@@ -50,16 +53,20 @@ def details(started: dict | None = None) -> dict:
     before any other that goes on."""
     if config.hosted():
         players.have_data()  # who was added or changed by this very request is not who it began with
-    games = analysed = 0
+    games = analysed = of_kind = analysed_of_kind = 0
     with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
-        games, analysed = con.execute(
-            "SELECT count(*), count(*) FILTER (game_id IN (SELECT game_id FROM moves)) FROM games WHERE rules = 'chess'"
+        games, analysed, of_kind, analysed_of_kind = con.execute(
+            "SELECT count(*), count(*) FILTER (looked_at), count(*) FILTER (counts), "
+            "count(*) FILTER (looked_at AND counts) FROM (SELECT game_id IN (SELECT game_id FROM moves) AS looked_at, "
+            "time_class = ? AND regexp_matches(pgn, ?) AS counts FROM games WHERE rules = 'chess')",
+            [config.time_class(), collect.HAS_A_MOVE],
         ).fetchone()
     with state.connect():
         kept, said = state.counts(SAVED.values()), level.said()
     running = [started] if started else [j for j in jobs.active() if j["kind"] in ("first", "refresh")]
     return players.card() | {
         "level": level.current(said).as_dict(), "rating": queries.rating(), "games": games, "analysed_games": analysed,
+        "games_of_kind": of_kind, "analysed_of_kind": analysed_of_kind,
         "fetched_at": queries.fetched_at(), "saved": {name: kept[table] for name, table in SAVED.items()},
         "job": jobs.shown(running[-1]) if running else None,
     }  # fmt: skip
@@ -106,7 +113,7 @@ def router() -> APIRouter:
         who = account(body.site, body.username)
         if who is None and "level" not in body.model_fields_set:
             raise players.PlayerError("Without an account, say how well they play, or null when they have not said.")
-        made = players.add(who, body.name, body.level, body.time_zone, body.since)
+        made = players.add(who, body.name, body.level, body.time_zone, body.since, body.games_asked)
         with config.playing_as(made):
             if made.username:
                 _fetch_the_first()
@@ -134,7 +141,9 @@ def router() -> APIRouter:
         given = body.model_dump(include=body.model_fields_set)
         if not given:
             raise ApiError(400, "bad_request", "Say what to change.")
-        settings = {key: given[key] for key in ("name", "time_zone", "time_class", "since") if key in given}
+        settings = {
+            key: given[key] for key in ("name", "time_zone", "time_class", "since", "games_asked") if key in given
+        }
         if settings or "site" in given or "username" in given:
             players.may_change()
         if given.get("site") and given.get("username"):
@@ -147,8 +156,11 @@ def router() -> APIRouter:
                 level.say(given["level"])
             if added:
                 _fetch_the_first()
-            elif "since" in given:
-                started = jobs.bring_older()
+            else:
+                if "since" in given:
+                    started = jobs.bring_older()
+                if "games_asked" in given:  # on the hosted copy it is in the queue already, and this gives the same
+                    started = jobs.start("first", {})
             return details(started)
 
     if config.hosted():

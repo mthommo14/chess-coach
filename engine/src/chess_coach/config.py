@@ -10,7 +10,7 @@ import os
 from collections.abc import Iterator
 from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -87,8 +87,10 @@ class Player:
     site: str | None = CHESS_COM  # None goes with an empty username
     added_here: bool = False  # in the app, and not in a settings file. On the hosted copy: with an account
     since: str | None = None  # the day their games are brought in from, YYYY-MM-DD in their time zone
+    games_asked: int | None = None  # how many of the newest they want analysed, or None when they were never asked
 
 
+FIRST_DAY = date(2007, 1, 1)  # Chess.com began in that year and Lichess later, so neither has a game from before
 WANTED_VARIABLE = "CHESS_COACH_PLAYER"  # the id of whom a command is about (`players.wanted`)
 _UNDECIDED = object()
 _playing: ContextVar[Player | object | None] = ContextVar("playing", default=_UNDECIDED)

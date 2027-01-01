@@ -477,19 +477,24 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 - When another account signs in than the last time, what the browser kept of the last one goes before anything is shown (`signin/forget.ts`).
   A page that was about somebody else is loaded once more for them, so that nothing of the last one is in its memory either (`signin/SignInGate.web.tsx`).
 
-The account on Chess.com or Lichess is asked for in a window with two steps (`shell/first/LinkUp.tsx`): the name, and then whether that is them and from which day their games are brought in.
+The account on Chess.com or Lichess is asked for in a window with two steps (`shell/first/LinkUp.tsx`): the name, and then whether that is them and how many of their newest games are looked at: 20, 40 or 100, with 20 chosen.
 
 - The hosted copy opens it once, after the first code; closing it is an answer, and the page about the player has the same way in.
   On a computer of the player's own the answer "I play on Chess.com or Lichess" opens it.
-- The page counts the games since that day itself, month by month and the newest first, because the server has no reason to fetch them before they are wanted (`first/count.ts`).
-  Where Chess.com does not answer, the sentence goes without a number.
+- Each number says roughly how long it takes, and with fewer games than that it stands for all there are.
+  The time comes from one number in `first/count.ts`, which says what it was measured on.
+- The page counts the games of the kind they play most itself, month by month and the newest first, because the server has no reason to fetch them before they are wanted (`first/count.ts`).
+  On Lichess, and where Chess.com does not answer, the sentence goes without a number, and the coach's message says how many there were once they are read.
+- On the hosted copy more can be asked for later, in the part about the account of the page "You", and only the missing ones take time.
 - What went wrong stands under the field with its ways on: the other site, another try, or on without an account.
   Without it the coach asks again by itself once the site answers (`first/sought.ts`).
+  After a yes there the newest 20 are looked at, without the question how many.
 
 While the games are on their way there is something to do: five puzzles stand on the board, and one message of the coach says how far it is (`first/Reading.tsx`, `first/told.ts`).
 
 - That message changes in its place, and "I have looked at your last game" comes after it as soon as the first game is ready, with the move it turned on.
-- With fewer than 20 games it says that this is too few to see what somebody does often, and offers the last 12 months.
+- The message then says that the others follow, and when they are ready how many that were.
+- With fewer than 20 games since a day they chose it says that this is too few to see what somebody does often, and offers the last 12 months.
 - It is asked how far it is every 1.5 seconds until the first game is ready, then every 10, every 6 in a queue and every 30 while the computer that does it is off (`jobs.ts`).
   Nothing is asked while the page is hidden, and at once when it is looked at again.
 

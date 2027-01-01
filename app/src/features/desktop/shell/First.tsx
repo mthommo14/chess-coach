@@ -263,7 +263,7 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
       </form>
       {linking ? (
         <LinkUp
-          onTake={(found, since) => comeIn({ kind: 'account', account: found, since })}
+          onTake={(found, count) => comeIn({ kind: 'account', account: found, count })}
           onWithout={(sought) => {
             setLinking(false);
             if (hosted && !account?.link_asked) noteAsked();

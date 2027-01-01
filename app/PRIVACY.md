@@ -6,7 +6,7 @@ To reach them, answer the email that brought you your code.
 ## What I keep, and what for
 
 - **Your email address**, to let you in and to send you a code when you ask for one.
-- **Your username on Chess.com or Lichess**, if you link it, and your public games from the day you choose.
+- **Your username on Chess.com or Lichess**, if you link it, and your public games: the newest ones, as far back as it takes for the number you choose, or from an earlier day if you ask for one.
   I read nothing there that is not public, and I never ask for your password.
 - **What I work out from your games:** the moments that decided them, your puzzles and your numbers.
 - **What you tell me and do here:** your name if you give it, the puzzles you try, the lessons, our talks, and the notes I make to remember how to help you.

@@ -193,6 +193,54 @@ def test_the_answer_to_older_games_has_the_job_that_brings_them_in(alex):
     assert alex.patch("/api/player", json={"name": "Alex"}).json()["job"]["id"] == first["id"]
 
 
+def test_how_many_games_they_ask_for(alex):
+    """The day their games go back to is found out while they are fetched."""
+    told(alex.post("/api/players", json=LINK | {"games_asked": 30}), 400, "bad_request")
+    told(alex.post("/api/players", json={"level": None, "games_asked": 20}), 400, "bad_request")
+    made = add(alex, **LINK, games_asked=20)
+    assert (made["games_asked"], made["since"], made["job"]["kind"]) == (20, None, "first")
+    assert theirs(alex).games_asked == 20 and jobs_of(theirs(alex)) == [("first", {})]
+
+
+def finished(player_id: str) -> None:
+    """Their first games are ready."""
+    with state.common() as con:
+        con.execute("UPDATE work SET status = 'done', part = 3 WHERE player_id = ?", (player_id,))
+
+
+def test_more_games_later(alex):
+    add(alex, **LINK, games_asked=20)
+    told(alex.patch("/api/player", json={"games_asked": 40}), 409, "conflict")  # those are still being read
+    finished(theirs(alex).id)
+    for fewer in (20, 30, 1000):
+        told(alex.patch("/api/player", json={"games_asked": fewer}), 400, "bad_request")
+    more = alex.patch("/api/player", json={"games_asked": 100}).json()
+    assert (more["games_asked"], more["job"]["kind"], more["job"]["status"]) == (100, "first", "queued")
+    assert alex.get("/api/player").json()["job"]["id"] == more["job"]["id"]
+    told(alex.patch("/api/player", json={"games_asked": 100}), 400, "bad_request")
+    assert jobs_of(theirs(alex)) == [("first", {})]
+
+
+def test_who_was_never_asked_can_ask_for_more(alex):
+    made = add(alex, **LINK)
+    assert made["games_asked"] is None and made["since"]
+    finished(theirs(alex).id)
+    for no_more in (20, 40):  # they have the newest 40
+        refused = told(alex.patch("/api/player", json={"games_asked": no_more}), 400, "bad_request")
+        assert refused["message"] == "You have asked for 40 games already. Choose more than that."
+    assert theirs(alex).games_asked is None and jobs_of(theirs(alex)) == []
+    more = alex.patch("/api/player", json={"games_asked": 100}).json()
+    assert (more["games_asked"], more["since"]) == (100, made["since"])
+
+
+def test_the_number_goes_with_the_account_it_was_asked_for(alex):
+    add(alex, **LINK, games_asked=20)
+    assert alex.delete("/api/player/account").json()["games_asked"] is None
+    told(alex.patch("/api/player", json={"games_asked": 40}), 400, "bad_request")
+    other = alex.patch("/api/player", json={"site": "chess.com", "username": "example_other", "games_asked": 40}).json()
+    assert (other["games_asked"], other["since"]) == (40, None)
+
+
 def test_without_an_account_there_no_work_is_put_in_the_line(alex):
     """The computer fetches games by the name there, so it would never take it."""
     add(alex, level="new")

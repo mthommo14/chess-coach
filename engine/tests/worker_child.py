@@ -79,16 +79,18 @@ def main() -> None:
 
     openings.download = no_network
     puzzles.run = lambda workers, on_progress: None
-    noted = Path(told["noted"])
+    noted, hold = Path(told["noted"]), Path(told["hold"])
 
-    def slowly(engine, board, depth):
+    def noting(engine, board, depth):
+        """Notes each look at a game that it begins, and stays at the next when `let_through` of them are noted."""
         if board.ply() == 1:
             with noted.open("a", encoding="utf-8") as file:
                 file.write(f"{os.getpid()} {depth}\n")
-        time.sleep(told["seconds"])
+        while hold.exists() and len(noted.read_text(encoding="utf-8").splitlines()) > told["let_through"]:
+            time.sleep(0.05)
         return evaluate(engine, board, depth)
 
-    analyse.evaluate = slowly
+    analyse.evaluate = noting
     worker.PROGRAM = "tests.worker_child"
     cli.main(sys.argv[1:])
 

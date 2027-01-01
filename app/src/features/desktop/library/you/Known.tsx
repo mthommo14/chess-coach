@@ -46,7 +46,7 @@ export function Known({ player }: { readonly player: PlayerDetails }) {
   return (
     <>
       {/* On the hosted copy the account has a part of the page to itself. */}
-      {player.site ? <Games player={player} hosted={hosted} /> : hosted ? null : <AskAccount player={player} />}
+      {player.site ? <Games player={player} hosted={hosted} /> : hosted ? null : <AskAccount />}
       <Level player={player} />
       <Name key={player.name} player={player} />
     </>

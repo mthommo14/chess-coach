@@ -27,6 +27,7 @@ from chess_coach import state
 REMOVE, FIRST, GAME, REFRESH, LATER = -1, 0, 2, 3, 9  # who goes first: the smallest
 # By its part, of a `first`, and of a `refresh` once it goes on. The last holds for any further one.
 FIRST_PARTS = (FIRST, 5, 6, 7, 8)
+MORE = 2  # the part of a `first` that looks at several games at once (`newcomer.ONE_BY_ONE`)
 LEASE = 60.0  # seconds
 TRIES = 3
 AGAIN_AFTER = (60.0, 300.0)  # seconds, after the first failure and after any other
@@ -116,6 +117,16 @@ def first(player_id: str, con=None) -> dict:
             "WHERE id = ?", (WAITS, time.time(), time.time(), found["id"]),
         )  # fmt: skip
         return _told(con, _row(con, found["id"]))
+
+
+def more_games(player_id: str, con=None) -> dict:
+    """The newest games again, now that the player has asked for more of them. It begins behind the parts that somebody
+    waits for, so it takes nobody's place. One that failed goes on where it was."""
+    with _changing(con) as con:
+        found = _newest(con, player_id, "first")
+        if found and found["status"] == "failed":
+            return first(player_id, con)
+        return _add(con, player_id, "first", {}, FIRST_PARTS[MORE], part=MORE)
 
 
 def refresh(player_id: str, con=None) -> dict:
@@ -289,17 +300,18 @@ def _json(args: dict) -> str:
     return json.dumps(args, sort_keys=True)
 
 
-def _add(con, player_id: str, kind: str, args: dict, priority: int, not_before: float | None = None) -> dict:
+def _add(con, player_id: str, kind: str, args: dict, priority: int, not_before: float | None = None,
+         part: int = 0) -> dict:  # fmt: skip
     """A new job, or the same one when it waits or runs already."""
     now = time.time()
     con.execute(
-        "INSERT INTO work (id, player_id, kind, args_json, priority, status, step, not_before, created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-        (state.new_id("job"), player_id, kind, _json(args), priority, WAITS, not_before or now, now, now),
+        "INSERT INTO work (id, player_id, kind, part, args_json, priority, status, step, not_before, created_at, "
+        "updated_at) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+        (state.new_id("job"), player_id, kind, part, _json(args), priority, WAITS, not_before or now, now, now),
     )
     found = _waiting(con, player_id, kind, args)
     if found is None:  # a worker has finished the same one between the two, so there is room for this one now
-        return _add(con, player_id, kind, args, priority, not_before)
+        return _add(con, player_id, kind, args, priority, not_before, part)
     return _told(con, found)
 
 
@@ -491,6 +503,13 @@ def set_time_class(player_id: str, kind: str, instead_of: str) -> None:
     with state.common() as con:
         con.execute("UPDATE account_players SET time_class = ? WHERE id = ? AND time_class = ?",
                     (kind, player_id, instead_of))  # fmt: skip
+
+
+def set_since(player_id: str, since: str) -> None:
+    """The day from which on their games are here, unless they have chosen an earlier one meanwhile."""
+    with state.common() as con:
+        con.execute("UPDATE account_players SET since = ? WHERE id = ? AND (since IS NULL OR since > ?)",
+                    (since, player_id, since))  # fmt: skip
 
 
 def nightly() -> int:

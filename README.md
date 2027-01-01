@@ -26,7 +26,7 @@ If you want it from anywhere, you can also put a copy online, for you alone or f
 | `docs/development.md` | How to change something: get it running, check it, bring it into `main`. |
 | `docs/operations.md`, `docs/worker.md` | Running the hosted copy, and the computer that reads everybody's games for it. |
 | `docs/api.md` | The contract between the backend and the app. |
-| `docs/shared.json` | The names and numbers that both sides must have alike: pages, the coach's tools, the steps of Stockfish. A test on each side holds its own against it. |
+| `docs/shared.json` | The names and numbers that both sides must have alike, such as the pages, the coach's tools and the steps of Stockfish. A test on each side holds its own against it. |
 | `loops/` | How agents improve ChessBrain by themselves, one measured change at a time. The app does not need it. See [loops/README.md](loops/README.md). |
 | `ai-games/` | Games that two Claude models played against each other. |
 | `third_party/` | The Lichess puzzle tagger, vendored unchanged. See [third_party/README.md](third_party/README.md). |
@@ -63,7 +63,7 @@ Everything but the coach's own answers works without either.
 
 Now [start it](#use-it-in-a-browser) and open the page.
 On the first visit it asks how well you play, or for your account on Chess.com or Lichess.
-From an account it fetches your newest games and has Stockfish look at them, and there is something to do meanwhile.
+From an account it fetches your newest games and has Stockfish look at as many as you choose, 20, 40 or 100, and there is something to do meanwhile.
 Everybody who plays on this computer can be added in the same way, with "Add a player" on the page "You".
 Everything lands in `engine/data/`, which is not committed.
 

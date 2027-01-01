@@ -21,14 +21,6 @@ const textOf = (utc: number): string => new Date(utc).toISOString().slice(0, 10)
 /** The day it is somewhere at a time. */
 export const dayAt = (at: number, zone?: string): string => textOf(wallAt(at, zone));
 
-/** The moment at which a day begins somewhere. */
-export function startOf(day: string, zone?: string): number {
-  const midnight = Date.parse(day);
-  // What the clocks are ahead of UTC can change in between, so it is worked out twice.
-  const once = midnight - (wallAt(midnight, zone) - midnight);
-  return midnight - (wallAt(once, zone) - once);
-}
-
 const daysBefore = (day: string, days: number): string => textOf(Date.parse(day) - days * DAY_MS);
 
 /** The same day of an earlier month, or the last one of that month where it is shorter. */
@@ -58,9 +50,9 @@ const REACHES: readonly { readonly reach: Exclude<Reach, 'day'>; readonly label:
   { reach: '12m', label: 'The last 12 months' },
 ];
 
-/** What can be chosen besides a day of their own. With `before` only what brings in more than there is already. */
-export const reachesFor = (today: string, before: string | null = null) =>
-  REACHES.map(({ reach, label }) => ({ reach, label, day: dayOfReach(reach, today, '')! })).filter(({ day }) => before === null || day < before);
+/** What can be chosen besides a day of their own: what brings in more than there is from the day `before` on. */
+export const reachesFor = (today: string, before: string) =>
+  REACHES.map(({ reach, label }) => ({ reach, label, day: dayOfReach(reach, today, '')! })).filter(({ day }) => day < before);
 
 const LONG = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 /** "27 September 2026". */

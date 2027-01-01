@@ -1,6 +1,7 @@
 """The games on disk are the player's own, also when the username changes."""
 
 import json
+import threading
 
 import pytest
 
@@ -84,3 +85,13 @@ def test_a_month_that_holds_someone_elses_games_is_fetched_again(chess_com, monk
     games = analyse.build_games()
     assert "1" not in set(games["game_id"]) and "2" in set(games["game_id"])
     assert "1 game on disk is not example_player's" in capsys.readouterr().out
+
+
+def test_ratings_are_kept_while_the_app_is_reading_them(data_dir):
+    """Windows replaces no file that is open, and the first fetch of a new player ended there."""
+    path = data_dir / "stats.json"
+    collect.save(path, {"old": 1})
+    reading = path.open(encoding="utf-8")
+    threading.Timer(0.3, reading.close).start()
+    collect.save(path, {"new": 1})
+    assert json.loads(path.read_text(encoding="utf-8")) == {"new": 1}

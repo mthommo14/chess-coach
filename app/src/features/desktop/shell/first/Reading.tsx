@@ -20,11 +20,14 @@ import { useFirstWords } from './aloud';
 import { dayAt } from './from';
 import { factsOf, SITE_NAME } from './link';
 import { keepSought, readSought } from './sought';
-import { AGAIN, doingWords, fetchedOf, FOUND, foundIn, isYours, noGamesItem, PLAY_FIRST, READING, readingItem, readItem, stoppedItem } from './told';
+import { AGAIN, doingWords, fetchedOf, FOUND, foundIn, isYours, noGamesItem, noneItem, PLAY_FIRST, READING, readingItem, readItem, saysMore, stoppedItem } from './told';
 
 const said = (thread: Thread, id: string) => thread.chat.items.find((item) => item.id === id);
 /** The thread in which the games are being read, until it says what was found. */
 const waitingIn = (threads: readonly Thread[]) => threads.find((thread) => said(thread, READING) && !said(thread, FOUND)) ?? null;
+
+/** The one that says others follow, after that. */
+const goingOnIn = (threads: readonly Thread[]) => threads.find((thread) => saysMore(said(thread, READING))) ?? null;
 
 const sameWords = (item: TranscriptItem | undefined, next: TranscriptItem) =>
   item?.kind === 'assistant' && next.kind === 'assistant' && item.status === next.status && JSON.stringify(item.parts) === JSON.stringify(next.parts);
@@ -32,7 +35,9 @@ const sameWords = (item: TranscriptItem | undefined, next: TranscriptItem) =>
 const todayOf = ({ time_zone }: { readonly time_zone: string }) => dayAt(Date.now(), time_zone);
 
 function useReading() {
-  const thread = waitingIn(useWorkspace().threads);
+  const { threads } = useWorkspace();
+  const thread = waitingIn(threads);
+  const further = goingOnIn(threads)?.id ?? null;
   const job = useJobs().find(({ kind }) => kind === 'first') ?? null;
   const player = usePlayer().data;
   const { hosted } = useSite();
@@ -83,7 +88,7 @@ function useReading() {
       const [review, known] = await Promise.all([api.game(newest.id), api.player()]);
       if (left) return;
       const { items, choices } = foundIn(review, fetchedOf(known, null, todayOf(known)));
-      tell(id, [readItem(), ...items], { choices });
+      tell(id, [readItem(known, known.job?.kind !== 'first'), ...items], { choices });
       const { active, library } = workspace.get();
       if (active !== id || library !== null) showToast('I have looked at your last game', { action: { label: 'Open', run: () => openThread(id) } });
     };
@@ -94,8 +99,17 @@ function useReading() {
     };
   }, [id, found, ready]);
   useEffect(() => {
-    if (id !== null && none) tell(id, [readItem(none), noGamesItem()], { choices: PLAY_FIRST });
+    if (id !== null && none) tell(id, [noneItem(), noGamesItem()], { choices: PLAY_FIRST });
   }, [id, none]);
+
+  // The others are ready too, or stopped short of it. How many there are is known only now.
+  const ended = further !== null && !going && player !== null && player.job === null;
+  useEffect(() => {
+    if (further === null || !ended) return;
+    void api.player().then((known) => {
+      if (known.job === null) tell(further, [readItem(known, true)]);
+    }, () => undefined);
+  }, [further, ended]);
 }
 
 const LOOK_AGAIN_MS = 5 * 60_000;

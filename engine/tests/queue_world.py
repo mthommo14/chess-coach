@@ -9,13 +9,14 @@ def make_tables() -> None:
     """In SQLite only a test has these: an ordinary copy of ChessBrain has no accounts."""
     with state.common() as con:
         for step in migrations.MIGRATIONS:
-            if "accounts" in step.hosted_once or "CREATE TABLE work" in step.hosted_once:
+            if "account_players" in step.hosted_once or "CREATE TABLE work" in step.hosted_once:
                 for statement in migrations.statements(step.hosted_once):
                     con.execute(statement)
 
 
 def add(player_id: str, username: str = "example_friend", *, seen_at: float | None = None, since: str | None = None,
-        site: str = "chess.com", time_zone: str = "Australia/Perth", time_class: str = "rapid") -> str:  # fmt: skip
+        site: str = "chess.com", time_zone: str = "Australia/Perth", time_class: str = "rapid",
+        games_asked: int | None = None) -> str:  # fmt: skip
     """An account with a player of this id."""
     now, account = time.time(), f"account_{player_id}"
     with state.common() as con:
@@ -25,8 +26,8 @@ def add(player_id: str, username: str = "example_friend", *, seen_at: float | No
         )
         con.execute(
             "INSERT INTO account_players (id, account_id, site, username, name, since, time_zone, time_class, "
-            "created_at) VALUES (?, ?, ?, ?, 'Sam', ?, ?, ?, ?)",
-            (player_id, account, site, username, since, time_zone, time_class, now),
+            "created_at, games_asked) VALUES (?, ?, ?, ?, 'Sam', ?, ?, ?, ?, ?)",
+            (player_id, account, site, username, since, time_zone, time_class, now, games_asked),
         )
     return player_id
 

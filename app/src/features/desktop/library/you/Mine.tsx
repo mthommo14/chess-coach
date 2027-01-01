@@ -10,12 +10,14 @@ import { dateText } from '@/features/signin/clockWords';
 import { deleteAccount, leave } from '@/features/signin/signOut';
 
 import { usePlayer } from '../../drive/data';
-import { bringOlder } from '../../drive/begins';
+import { bringOlder, lookAtMore } from '../../drive/begins';
 import { messageOf } from '../../drive/walks';
 import { plural } from '../../format';
 import { refreshGames } from '../../games';
 import { isGoing, useJobs } from '../../jobs';
 import { invalidate, provide, reload, useResource } from '../../resource';
+import { furtherFor, type Offer } from '../../shell/first/count';
+import { Counts } from '../../shell/first/Counts';
 import { Days, useDays } from '../../shell/first/Days';
 import { dateOf, EARLIEST } from '../../shell/first/from';
 import { SITE_NAME } from '../../shell/first/link';
@@ -27,7 +29,7 @@ import { Page, Section, Setting } from '../Page';
 import { AskAccount } from './Account';
 import { PlayerRows } from './PlayerRows';
 import { Question } from './Question';
-import { deleting, devicesWords, fetchingAt, linkWhen, sinceWords, unlinking } from './words';
+import { deleting, devicesWords, fetchingAt, linkWhen, seenWords, sinceWords, unlinking } from './words';
 
 /** What is kept, what for and who gets it. */
 const PRIVACY = '/privacy.html';
@@ -95,7 +97,7 @@ export function YourAccount() {
 /** Where their games come from, or the way to say so. */
 function Linked({ player, account: { link_from: from } }: { readonly player: PlayerDetails; readonly account: MyAccount }) {
   const { hosted } = useSite();
-  const [asking, setAsking] = useState<'unlink' | 'older' | null>(null);
+  const [asking, setAsking] = useState<'unlink' | 'older' | 'more' | null>(null);
   const job = useJobs().find(({ kind }) => kind !== 'game') ?? null;
   const going = job !== null && isGoing(job);
   const zone = player.time_zone;
@@ -106,9 +108,10 @@ function Linked({ player, account: { link_from: from } }: { readonly player: Pla
     return player.site ? <Section title={`Your ${SITE_NAME[player.site]} account`}><Setting title={player.username} about={fetchingAt(null, player.fetched_at, zone)} /></Section> : null;
   }
   if (!player.site) {
-    if (!again) return <AskAccount player={player} />;
+    if (!again) return <AskAccount />;
     return <Section title="Your games"><p>You have linked two accounts in the last 30 days. You can link another one {again}.</p></Section>;
   }
+  const offers = furtherFor(player);
   const unlink = async () => {
     const left = await api.unlink();
     invalidate('');
@@ -126,13 +129,48 @@ function Linked({ player, account: { link_from: from } }: { readonly player: Pla
         <Setting title={going && player.games === 0 ? 'Your games are on the way' : plural(player.games, 'game')} about={sinceWords(player.since)}>
           {player.since && player.since > EARLIEST ? <Btn look="quiet" disabled={going} onClick={() => setAsking('older')}>Bring in older ones</Btn> : null}
         </Setting>
+        {player.games > 0 ? (
+          <Setting title={seenWords(player)} about={offers.length > 0 ? 'The newest ones first' : 'You can open any other one yourself'}>
+            {offers.length > 0 ? <Btn look="quiet" disabled={going} onClick={() => setAsking('more')}>Look at more</Btn> : null}
+          </Setting>
+        ) : null}
         <Setting title="Another account?" about={again ? `You can link one ${again}` : 'Unlink this one first'}>
           <Btn look="quiet" onClick={() => setAsking('unlink')}>Unlink</Btn>
         </Setting>
       </Section>
       {asking === 'unlink' ? <Question {...unlinking(player)} yes="Unlink" no="Keep it" onYes={unlink} onClose={close} /> : null}
+      {asking === 'more' && offers.length > 0 ? <More offers={offers} seen={player.analysed_of_kind} onClose={close} /> : null}
       {asking === 'older' && player.since ? <Older since={player.since} zone={zone} onClose={close} /> : null}
     </>
+  );
+}
+
+function More({ offers, seen, onClose }: { readonly offers: readonly Offer[]; readonly seen: number; readonly onClose: () => void }) {
+  const [count, setCount] = useState(offers[0]!.count);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const look = ({ currentTarget }: { readonly currentTarget: Element }) => {
+    const window = currentTarget.closest('dialog');
+    setBusy(true);
+    lookAtMore(count).then(
+      () => window?.close(),
+      (error: unknown) => {
+        setBusy(false);
+        setProblem(messageOf(error));
+      },
+    );
+  };
+  return (
+    <Over label="Look at more games" className="link-up" onClose={onClose}>
+      <h2>How many of your games shall I look at?</h2>
+      <p>{seen === 0 ? 'I begin with the newest.' : `I have looked at ${seen} already, and only the others take time.`} You can close the page meanwhile.</p>
+      <Counts offers={offers} chosen={count} onChoose={setCount} />
+      {problem ? <p className="problem" role="alert">{problem}</p> : null}
+      <div className="acts">
+        <Btn look="ink" busy={busy} onClick={look}>Look at them</Btn>
+        <Btn onClick={closeOver}>Cancel</Btn>
+      </div>
+    </Over>
   );
 }
 

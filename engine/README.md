@@ -105,7 +105,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 
 | Command | What it does |
 |---|---|
-| `collect [--all]` | Downloads the player's games from Chess.com or Lichess into `<data>/raw/<username>/`, or `<data>/raw/` itself where that already holds this player's games. Older months of Chess.com are cached; the newest two are always refetched because it files games by US date. A player who was added in the app has their games from the day they chose, which is three months back unless they say another, and the newest 5,000 at the most. Anybody else starts with their newest 200 or so. `--all` refetches every month. |
+| `collect [--all]` | Downloads the player's games from Chess.com or Lichess into `<data>/raw/<username>/`, or `<data>/raw/` itself where that already holds this player's games. Older months of Chess.com are cached; the newest two are always refetched because it files games by US date. A player who was added in the app has their games from their day on (`since`), and the newest 5,000 at the most. Anybody else starts with their newest 200 or so, and so does somebody new who chose a number of games (see "A new player's first games"). `--all` refetches every month. |
 | `analyse [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--depth 18] [--workers N] [--endings]` | Rebuilds `games.parquet` from `raw/`, then engine-analyses every selected game not yet in `moves.parquet` (rules `chess` only). `--since` is a day in the player's time zone. Progress is saved every 10 games. `--endings` analyses no new game and looks deeper at the endings of the analysed ones (see "Choosing what to search deeply"). |
 | `kpis [--since YYYY-MM-DD] [--time-class KIND]` | Prints the KPI report: the benchmark against the games since, or the last 20 games against the ones before for a player who has no benchmark. Without `--time-class` it is about the kind of game the player's numbers are about. |
 | `events` | Finds the error events in the analysed games, computes their features and tactical themes, writes `events.parquet` and rebuilds `coach.duckdb`. Prints counts and feature shares. |
@@ -744,6 +744,7 @@ uv run pytest
 The tests keep the state in SQLite.
 With `CHESS_COACH_TEST_PG` set to a Postgres connection string, such as `host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres`, they also check that Postgres gives the same answers.
 Use a throwaway database, because the tests delete every schema in it whose name starts with `chess_coach`.
+All the tests together run in four processes, and each makes a database of its own beside it, such as `postgres_gw0`.
 
 ## The coach on OpenRouter
 
@@ -811,7 +812,14 @@ What anyone changes in the app about themselves is in `player.json` in their dat
 ### A new player's first games
 
 Adding an account starts the job `first` (`newcomer.py`).
-It fetches their games from the day they chose (`since`), the newest 5,000 at the most, and analyses the newest one in full, then 39 more in parts of 3, 10, 10 and 16.
+It analyses their newest game in full, and then the next ones in parts of 3, 10, 10 and 16, and of 16 again, until as many are ready as they asked for (`games_asked`: 20, 40 or 100).
+The first part fetches only the newest games, so that nobody waits for old ones.
+The second goes further back until there are enough of the kind they play most, also over a long break, or until the site has no older ones (`collect.look_back`).
+When none of the newest can be looked at, because they are all variants, the first part goes back already, until there are enough of any kind.
+Nobody gets many more than 5,000 games that way (`collect.MOST`), and the job of somebody who has played only variants ends there and says so.
+Going back settles their `since` ([docs/api.md](../docs/api.md#player)), and every later fetch brings what there is from that day on.
+A player from before there was a number to choose has a `since` and no `games_asked`: for them it is the newest 40 since that day.
+Asking for more later (`PATCH /api/player`) starts the job again, and it analyses only what is missing.
 After each part the mistakes and puzzles are there.
 For an account on the hosted copy the worker does the same parts (see "The hosted copy").
 Nothing is done twice when it is stopped and started again.

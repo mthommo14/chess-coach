@@ -1,5 +1,6 @@
 {
   "beginner": {"FEELING": 100, "MATE": 5000, "NOTICEABLE": 100, "SOONER": 200},
+  "game_counts": [20, 40, 100],
   "places": {
     "pages": {
       "ai": "AI games",

@@ -604,7 +604,7 @@ const server = createServer(async (req, res) => {
         signed_in: true,
         session_ends: null,
         account: null,
-        players: [{ id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Australia/Perth', time_class: 'rapid', since: null, added_here: false }],
+        players: [{ id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Australia/Perth', time_class: 'rapid', since: null, games_asked: null, added_here: false }],
         counts: null,
       });
       return;
@@ -625,7 +625,7 @@ const server = createServer(async (req, res) => {
         player: {
           username: 'example_player',
           rapid_rating: 1134,
-          analysed_games: 230,
+          analysed_games: 230, games_of_kind: 2100, analysed_of_kind: 226,
           analysed_from: '2026-10-01T01:10:30Z',
           analysed_to: '2026-12-19T12:00:00Z',
         },

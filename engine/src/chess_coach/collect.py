@@ -6,33 +6,35 @@ date, so games played early on the 1st (Perth time) land in the previous month's
 
 A player who said from which day on they want their games (`Player.since`) has all of those, up to `MOST`. Anyone else
 who was added in the app starts with their newest games only (`ENOUGH`), because years of them take minutes to fetch.
-Months before the oldest one that is here are then fetched only when they are asked for (`collect --all`).
+Months before the oldest one that is here are then fetched only when they are asked for (`collect --all`), or when too
+few of the kind they play are here for the number they chose (`look_back`), which also settles their day.
 
 A month's file also has the site's `tag` for it, so that a month that has not changed is not sent again. With a day to
 start from it says `from` which moment on it is whole, in seconds since 1970.
 """
 
 import json
-import os
+import re
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from chess_coach import endpoints, lichess
-from chess_coach.config import LICHESS, offline, player, raw_dir, site, time_zone, username
+from chess_coach import endpoints, files, lichess
+from chess_coach.config import FIRST_DAY, LICHESS, offline, player, raw_dir, site, time_zone, username
 
 ENOUGH = 200  # of the newest games to start a new player with
 MOST_MONTHS = 12  # that are looked through for them
-MOST = 5000  # of the newest games from the day the player chose
+MOST = 5000  # of the newest games from the player's day on, and with so many here `look_back` goes no further
 LICHESS_MOST = 1000  # games in one answer, which sends about 20 a second
 US_DATE = timedelta(hours=10)  # Chess.com's day begins at most so long after that of UTC
+HAS_A_MOVE = r"(?m)^\d+\."  # in a game's PGN. One that ended before that has nothing in it
 LATE_MS = 30 * 86_400_000  # a correspondence game can end this long after a newer one
 
 
 def save(path: Path, data: dict) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data), encoding="utf-8")
-    os.replace(tmp, path)
+    files.replace(tmp, path)  # the app can be reading the ratings just then
 
 
 def played_in(game: dict) -> bool:
@@ -127,6 +129,67 @@ def _from_chess_com_since(raw: Path, start: float) -> str:
             fetched += 1
         found += len(kept["games"])
     return f"{len(months)} monthly archives ({fetched} fetched now)"
+
+
+def look_back(wanted: int, kind: str | None) -> str | None:
+    """Fetch further back, until so many games of this kind are here, or of any when it is None, or `MOST` in all, or
+    the site has no older ones. Returns the day from which on all games are here by then, `FIRST_DAY` when that is every
+    one, and None when nobody can be asked."""
+    raw = raw_dir()
+    if offline() or not username():
+        return None
+    further = _back_on_lichess if site() == LICHESS else _back_on_chess_com
+    if further(raw, wanted, kind):
+        return FIRST_DAY.isoformat()
+    oldest = min(g["end_time"] for g in _all(raw))
+    return max(FIRST_DAY, datetime.fromtimestamp(oldest, time_zone()).date()).isoformat()
+
+
+def _all(raw: Path) -> list[dict]:
+    return [g for p in (raw / "games").glob("*.json") for g in _month(p)]
+
+
+def _count(games: list[dict], kind: str | None) -> int:
+    """How many of them are of this kind, or of any when it is None, and can be analysed."""
+    return sum(
+        kind in (None, g["time_class"])
+        and g["rules"] == "chess"
+        and re.search(HAS_A_MOVE, g.get("pgn", "")) is not None
+        for g in games
+    )
+
+
+def _back_on_chess_com(raw: Path, wanted: int, kind: str | None) -> bool:
+    """Returns whether all games are here now."""
+    here = found = 0
+    for path, url in _months_of_chess_com(raw):  # newest first, so that one that is cut short leaves no gap
+        if found >= wanted or here >= MOST:
+            return False
+        month = _read(path) if path.exists() else None
+        if month is None or "from" in month:
+            month = _fetch_month(path, url)
+            save(path, month)
+        here += len(month["games"])
+        found += _count(month["games"], kind)
+    return True
+
+
+def _back_on_lichess(raw: Path, wanted: int, kind: str | None) -> bool:
+    """The same. They are asked for by when they began, and all that began since the oldest one here ended are here."""
+    while True:
+        games, until = _all(raw), _reached(raw)
+        if _count(games, kind) >= wanted or len(games) >= MOST:
+            return False
+        if until is None:
+            if not games:  # the newest were asked for, and there are none
+                return True
+            until = min(g["end_time"] for g in games) * 1000
+        sent = endpoints.get_lines(endpoints.lichess_games(ENOUGH, until_ms=until))
+        _add_from_lichess(raw, sent)
+        whole = len(sent) < ENOUGH
+        save(_reach(raw), {"from": 0 if whole else min(g["createdAt"] for g in sent)})
+        if whole:
+            return True
 
 
 def _cut(month: dict, start: float, room: int) -> dict:

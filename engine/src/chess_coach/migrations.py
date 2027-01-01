@@ -464,4 +464,12 @@ CREATE TABLE engine_use (                 -- how long Stockfish has searched on 
 CREATE INDEX model_spend_day ON model_spend(created_at);
 """,
     ),
+    Migration(
+        18,
+        "how many games a player wants analysed",
+        "",
+        hosted_once="""
+ALTER TABLE account_players ADD COLUMN games_asked INTEGER;  -- or null: nobody asked them, and it is the newest 40
+""",
+    ),
 )

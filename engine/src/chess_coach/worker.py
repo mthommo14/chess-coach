@@ -441,7 +441,7 @@ def _doing(telling: _Telling) -> jobs.Doing:
 
 def _first(job: dict, telling: _Telling) -> After:
     with _with_their_tables(job):
-        found = newcomer.part(job["part"], _doing(telling), partial(_set_kind, job))
+        found = newcomer.part(job["part"], _doing(telling), partial(_set_kind, job), partial(_set_since, job))
         telling.show(result={"ready": found["ready"]})
     if not found["more"]:
         return partial(work_queue.finish, job, found.get("note") or "Finished")
@@ -451,6 +451,11 @@ def _first(job: dict, telling: _Telling) -> After:
 
 def _set_kind(job: dict, kind: str) -> None:
     work_queue.set_time_class(job["player_id"], kind, instead_of=config.TIME_CLASSES[0])
+    _choose(job)
+
+
+def _set_since(job: dict, since: str) -> None:
+    work_queue.set_since(job["player_id"], since)
     _choose(job)
 
 

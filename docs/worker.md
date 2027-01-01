@@ -41,7 +41,7 @@ It takes one job at a time, so at most one set of Stockfish processes runs, howe
 
 | Job | When | What |
 |---|---|---|
-| `first` | Somebody links an account | Their games from the day they chose, and the newest 40 analysed, in parts of 1, 3, 10, 10 and 16 |
+| `first` | Somebody links an account, or asks for more games | As many of their newest games as they asked for (20, 40 or 100) fetched and analysed, in parts of 1, 3, 10, 10 and then 16 at a time. Later only the missing ones |
 | `game` | Somebody asks for a game | That game |
 | `refresh` | Somebody opens the site after an hour or more, or asks for older games; and between 2 and 6 at night, where they live, for everyone who was there in the last 14 days | The new games, and an analysis of the newest 3 of the kind that counts for them. While fewer than 20 of that kind are analysed, the newest of the others follow, 10 in a turn, until 20 are |
 | `remove` | Somebody unlinks their account or deletes it | Deletes their folder here and what they have in the bucket, and, when the account is gone, the tables they had |
