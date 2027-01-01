@@ -5,7 +5,7 @@
 // It takes the frame that is right for whoever is here, lays it with geometry.ts, and gives way as soon as the app has
 // drawn itself. Where it cannot know what the app will show, it shows the bare table, because a frame that jumps is worse
 // than none.
-import { codeWords, keepError } from '@/api/broken';
+import { codeWords, isFault, keepError } from '@/api/broken';
 import { chosenPlayer, NOBODY } from '@/api/player';
 import { isLightSquare, squareToCell } from '@/features/board/geometry';
 import { dayOf } from '@/features/signin/day';
@@ -423,18 +423,33 @@ export function begin() {
   watch.observe(root, { childList: true });
   // Its script could not be fetched, or it stopped before it had drawn anything, and what nobody can touch would stand here
   // for ever. This stands in its place like the app itself, and an app that comes after all takes the place of this.
-  addEventListener('error', (event) => {
-    const { target } = event;
-    const isApp = target === window || (target instanceof HTMLScriptElement && target.src.includes('/_expo/'));
-    if (!isApp || root.firstElementChild) return;
+  const failed = (): Element => {
     seen = null;
     const all = withoutApp();
     root.append(all);
-    if (target !== window) return all.querySelector('.report')!.remove(); // nothing broke
-    const { error, filename, lineno, colno } = event;
-    void keepError(error, `${filename}:${lineno}:${colno}`).then((code) => {
-      if (code) all.querySelector('.report')!.textContent = codeWords(code);
+    // React empties its place only before it draws for the first time, and that can have been nothing.
+    new MutationObserver((_, after) => {
+      after.disconnect();
+      all.remove();
+    }).observe(root, { childList: true });
+    return all.querySelector('.report')!;
+  };
+  const stopped = (event: Event, error: unknown, at?: string) => {
+    // The app can listen for it already (keepWhatBreaks), and would tell it once more, as something stands now.
+    event.stopImmediatePropagation();
+    const report = failed();
+    void keepError(error, at).then((code) => {
+      if (code) report.textContent = codeWords(code);
     });
+  };
+  addEventListener('error', (event) => {
+    const { target, error, filename, lineno, colno } = event;
+    if (root.firstElementChild) return;
+    if (target === window) stopped(event, error, `${filename}:${lineno}:${colno}`);
+    else if (target instanceof HTMLScriptElement && target.src.includes('/_expo/')) failed().remove(); // nothing broke
+  }, true);
+  addEventListener('unhandledrejection', (event) => {
+    if (!root.firstElementChild && isFault(event.reason)) stopped(event, event.reason);
   }, true);
 
   show(sceneNow);

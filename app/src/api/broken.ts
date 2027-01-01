@@ -49,12 +49,16 @@ export const codeWords = (code: string) => `If you report this, send the code ${
 /** What the server refused, and what was given up: nothing in the app broke. */
 const NO_FAULT = ['ApiError', 'AbortError'];
 
+/** Whether something in the app broke: it has a place in the script of that. `at` is as for `keepError`. */
+export function isFault(error: unknown, at = ''): boolean {
+  const { name, stack } = fields(error);
+  return !NO_FAULT.includes(text(name) ?? '') && placesIn(`${text(stack) ?? ''}\n${at}`).length > 0;
+}
+
 /** What is thrown where nobody draws anything, such as after a press. What broke before the app stood is told by early/draw.ts. */
 export function keepWhatBreaks() {
   const keep = (error: unknown, at = '') => {
-    if (!document.getElementById('root')?.firstElementChild) return;
-    const { name, stack } = fields(error);
-    if (!NO_FAULT.includes(text(name) ?? '') && placesIn(`${text(stack) ?? ''}\n${at}`).length > 0) void keepError(error, at);
+    if (document.getElementById('root')?.firstElementChild && isFault(error, at)) void keepError(error, at);
   };
   window.addEventListener('error', ({ error, filename, lineno, colno }) => keep(error, `${filename}:${lineno}:${colno}`));
   window.addEventListener('unhandledrejection', ({ reason }) => keep(reason));
