@@ -10,8 +10,8 @@ It is plain arithmetic on Stockfish's scores, so the same game always gets the s
 4. The accuracy of a side, or of a side in one phase, is 100 less `SCALE` times what its moves cost on average.
 
 The numbers below were chosen on games whose accuracy Chess.com has published, and tested on others.
-The accuracy can be further off in games with many mistakes. There were few bullet games among them, and few players
-rated over 1200. The conventions in `engine/README.md` say how close it came.
+There were few bullet games among them, and few players rated over 1200. The accuracy can be further off in games with
+many mistakes. The conventions in `engine/README.md` say how close it came.
 
 The accuracy of one move in the table `moves` is something else: Lichess's formula over Lichess's win chance.
 """
