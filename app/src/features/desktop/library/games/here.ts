@@ -19,13 +19,13 @@ export interface GameHere {
 /** A game against Stockfish that was gone through, among the games that count for nothing. */
 export const isStockfish = ({ opponent, players }: Pick<GameSummary, 'opponent' | 'players'>): boolean => players === null && /^Stockfish\b/.test(opponent);
 
-/** Those of the thread that was used last come first. A game that was gone through has its review on the board after it. */
+/** Those of the thread that was used last come first. A game that was gone through is in the list of the server. */
 export const gamesHere = (threads: readonly Thread[]): readonly GameHere[] =>
   [...threads]
     .sort((one, two) => two.used - one.used)
     .flatMap(({ id, boards }) =>
       boards
-        .filter((board, index) => isAgainst(board) && canLookThrough(board) && boards[index + 1]?.subject.kind !== 'game')
+        .filter((board) => isAgainst(board) && canLookThrough(board) && board.subject.kind === 'play' && board.subject.looked === null)
         .reverse()
         .map((board) => ({ board, thread: id, ...lookedAt(board) })),
     );

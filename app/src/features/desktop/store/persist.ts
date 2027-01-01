@@ -23,7 +23,7 @@ const VERSION = 2;
  * Raised with every new thing that a thread can hold. A page from before that can still be open on another device for
  * days: it leaves such a thread on the server as it is, instead of sending it again without what it does not know.
  */
-export const FORMAT = 3;
+export const FORMAT = 4;
 
 /** What there is besides the threads. */
 export interface Index {
@@ -115,6 +115,7 @@ function readSubject(value: unknown): Subject | null {
       clock: readClock(stored.clock),
       pasted: text(stored.pasted),
       after: after?.kind === 'puzzles' ? after : null,
+      looked: text(stored.looked),
       // A warning is worked out again.
     };
   }
@@ -190,6 +191,14 @@ function readBoard(value: unknown): Board | null {
   );
 }
 
+/** Before a game knew its review (`looked`), that was the board right after it. */
+const withReviews = (boards: readonly Board[]): readonly Board[] =>
+  boards.map((board, index) => {
+    const next = boards[index + 1]?.subject;
+    return board.subject.kind === 'play' && next?.kind === 'game' ? { ...board, subject: { ...board.subject, looked: next.id } } : board;
+  });
+const BEFORE_LOOKED = 4;
+
 function readChoices(value: unknown): Choices | null {
   const stored = fields(value);
   const options = list(stored.options).map(fields).flatMap((one): Choice[] => {
@@ -243,7 +252,8 @@ export function readHeard(value: unknown): Heard {
 export function readThread(value: unknown): { readonly thread: Thread; readonly turns: number | null } | null {
   const stored = fields(value);
   const id = text(stored.id);
-  const boards = known(list(stored.boards).map(readBoard));
+  const read = known(list(stored.boards).map(readBoard));
+  const boards = count(stored.version) < BEFORE_LOOKED ? withReviews(read) : read;
   if (!id || boards.length === 0) return null;
   const active = text(stored.active);
   const cut = text(stored.cut);

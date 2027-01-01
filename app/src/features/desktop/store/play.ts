@@ -144,7 +144,7 @@ export function takeBack(board: Board): Board {
   const kept = moves.slice(0, last);
   // A warning goes with the move that it was about.
   const { warned } = playOf(board)!;
-  return change(board, { resigned: false, warning: null, warned: warned !== null && warned > last ? null : warned, takenTo: last }, { trial: null, show: null, clue: null, line: { ...board.line, moves: kept, cursor: kept.length } });
+  return change(board, { resigned: false, warning: null, warned: warned !== null && warned > last ? null : warned, takenTo: last, looked: null }, { trial: null, show: null, clue: null, line: { ...board.line, moves: kept, cursor: kept.length } });
 }
 
 /** Nothing was played since the player took a move back. */
@@ -160,7 +160,7 @@ export function playAgain(board: Board, game: string, side: Color = board.side):
   return change(
     board,
     // One that began with a move on the free board has a name from now on, or without its moves it would count as nothing.
-    { label: play.label ?? (isAgainst(board) ? AGAINST : null), resigned: false, warning: null, warned: null, takenTo: null, game, clock: play.clock && freshClock(play.clock) },
+    { label: play.label ?? (isAgainst(board) ? AGAINST : null), resigned: false, warning: null, warned: null, takenTo: null, looked: null, game, clock: play.clock && freshClock(play.clock) },
     { side, orientation: side, trial: null, show: null, clue: null, revealed: false, line: { ...board.line, moves: board.line.moves.slice(0, lead), cursor: lead } },
   );
 }
@@ -252,7 +252,8 @@ export const positionBoard = (id: string, fen: string, set: Partial<Board> = {})
 export function onOwnBoard(board: Board, event: BoardEvent): Board | null {
   if (!isPlaying(board) || event.kind === 'find_move') return null;
   if (event.kind === 'position') {
-    return { ...board, subject: PLAY, opponent: null, trial: null, show: null, clue: null, line: { start: event.fen, moves: [], cursor: 0 }, orientation: event.orientation, side: event.orientation };
+    // What is played from here is another game than the one before it on this board.
+    return { ...board, subject: { ...PLAY, game: event.id }, opponent: null, trial: null, show: null, clue: null, line: { start: event.fen, moves: [], cursor: 0 }, orientation: event.orientation, side: event.orientation };
   }
   if (!samePlace(playFen(board), event.fen)) return null;
   const at = { ...board, trial: null, show: null, line: { ...board.line, cursor: board.line.moves.length } };

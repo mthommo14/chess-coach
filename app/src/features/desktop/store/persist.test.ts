@@ -53,6 +53,13 @@ describe('after a reload', () => {
     expect(boardAgain(board)).toEqual(board);
   });
 
+  test('a game against Stockfish from before it knew its review finds it on the board beside it', () => {
+    const thread = makeThread('t', 'teal', [gameFrom('p', { level: 3, color: 'white' }), game(), gameFrom('q', { level: 3, color: 'white' })]);
+    const looked = (stored: object) => readThread(written(stored))!.thread.boards.map(({ subject }) => (subject.kind === 'play' ? subject.looked : undefined));
+    expect(looked({ ...keptThread(thread), version: 3 })).toEqual(['1', undefined, null]);
+    expect(looked(keptThread(thread))).toEqual([null, undefined, null]);
+  });
+
   test('a demonstration waits at its step', () => {
     const show = makeShow({ kind: 'why', title: '1.e4', start: START_FEN, steps: [{ uci: 'e2e4', san: 'e4', says: 'x', attacks: [], cp: 20 }] }, true);
     expect(boardAgain(startShow(game(), { ...show, at: 1 })).show).toEqual({ ...show, at: 1, playing: false });
@@ -117,10 +124,10 @@ test('what a thread can hold has a number', () => {
   const { boards, ...thread } = written(keptThread(readThread({ ...keptThread(holding(game())), boards: all })!.thread)) as Record<string, unknown> & { boards: readonly { subject: { kind: string } }[] };
   const names = (one: object) => Object.keys(one).toSorted().join(' ');
   expect([FORMAT, names(thread), ...new Set(boards.map(names)), ...boards.map(({ subject }) => `${subject.kind}: ${names(subject)}`)]).toEqual([
-    3,
+    4,
     'acted active asked carried changed choices color cut draft error hangs id items name pair session turns unread unshared used version watch',
     'clue drawn id line name opponent orientation retry revealed runs show side subject trial',
-    'play: after clock game goal kind label pasted people resigned takenTo warned warning',
+    'play: after clock game goal kind label looked pasted people resigned takenTo warned warning',
     'game: endedAt id kind moments opponent outcome players ready toSee',
     'puzzles: count done id kind resume session title waits',
     'lesson: branch count done drill id kind name',

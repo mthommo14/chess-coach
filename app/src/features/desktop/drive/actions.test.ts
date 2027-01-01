@@ -9,8 +9,10 @@ import fixtures from '../../../../dev/fixtures/puzzles.json';
 
 import type * as ToastModule from '../toast';
 import type * as TurnsModule from '../coach/turns';
+import { gamesHere } from '../library/games/here';
+import type { Board } from '../store/model';
 import { move } from '../store/moves';
-import { engineMove, playFen, resign } from '../store/play';
+import { engineMove, gameFrom, playFen, resign } from '../store/play';
 import { actOnPuzzle, playOn, setBoard, setLoaded } from '../store/subjects';
 import type * as WorkspaceModule from '../store/workspace';
 import type * as ActionsModule from './actions';
@@ -421,4 +423,74 @@ test('a game that goes on from a good move in a puzzle is gone through from afte
   const [game, review] = thread().boards;
   expect(review!.line).toMatchObject({ start: after, moves: [{ san: 'gxf6' }, { san: 'Nh4' }] });
   expect(game!.line).toMatchObject({ start: puzzle.fen, cursor: 1, moves: [{ san: 'Nxf6+' }, { san: 'gxf6' }, { san: 'Nh4' }] });
+});
+
+describe('a game against Stockfish that is over', () => {
+  const played = (board: Board, moves: readonly string[]) => moves.reduce((now, uci, at) => (at % 2 === 0 ? move(now, uci, at) : engineMove(now, playFen(now), uci, at)), board);
+  const over = (moves = ['e2e4', 'e7e5', 'g1f3']) => resign(played(gameFrom('p', { color: 'white', level: 3 }), moves));
+  const put = (board: Board) => page.run(({ workspace }) => workspace.change((now) => ({ ...board, id: now.id })));
+  const again = (on = page) => on.run(({ playAgain }) => playAgain());
+  const boards = (on = page) => thread(on).boards.map(({ line }) => line.moves.map(({ san }) => san).join(' '));
+  const listed = (on = page) => gamesHere(on.run(({ workspace }) => workspace.get().threads)).map(({ board }) => board.line.moves.length);
+  /** What `keepGame` answers: the review is there at once. */
+  const kept = (id: string) => ({ id, job: { id: 'j1', kind: 'game', game_id: id, status: 'done', step: null, done: 1, total: 1, error: null, ready: 1, created_at: NOW, updated_at: NOW } });
+
+  test('stays in its thread and under Games when another one begins on its board', () => {
+    put(over());
+    again();
+    expect(boards()).toEqual(['e4 e5 Nf3', '']);
+    expect(thread().active).toBe(thread().boards[1]!.id);
+    expect(listed()).toEqual([3]);
+    // A second press has nothing more to keep.
+    again();
+    expect(boards()).toEqual(['e4 e5 Nf3', '']);
+  });
+
+  test('is there after a reload and in another window, each of them once', () => {
+    put(over());
+    again();
+    page.run(({ workspace }) => workspace.change((now) => resign(played(now, ['d2d4', 'd7d5']))));
+    again();
+    jest.runOnlyPendingTimers();
+    expect(boards(browser.open(load))).toEqual(['e4 e5 Nf3', 'd4 d5', '']);
+    expect(listed(browser.open(load))).toEqual([2, 3]);
+  });
+
+  test('is back on its board after Undo, and there is no second one', () => {
+    put(over());
+    again();
+    page.run((app) => app.toast())!.action!.run();
+    expect(boards()).toEqual(['e4 e5 Nf3']);
+    expect(listed()).toEqual([3]);
+  });
+
+  test('can be played again where it hangs, and is kept once more', () => {
+    put(over());
+    again();
+    page.run(({ workspace, showBoard }) => showBoard(workspace.active().boards[0]!.id));
+    again();
+    expect(boards()).toEqual(['e4 e5 Nf3', '', '']);
+    expect(listed()).toEqual([3]);
+  });
+
+  test('is kept as well when it was left before the end', () => {
+    put(played(gameFrom('p', { color: 'white', level: 3 }), ['e2e4', 'e7e5', 'g1f3', 'b8c6']));
+    again();
+    expect(boards()).toEqual(['e4 e5 Nf3 Nc6', '']);
+    // It is not over, so the page of games does not count it.
+    expect(listed()).toEqual([]);
+  });
+
+  test('gets its review although another one began while it was sent', async () => {
+    put(over());
+    let answer: (kept_: ReturnType<typeof kept>) => void = () => undefined;
+    mockApi.keepGame.mockReturnValue(new Promise((done) => (answer = done)));
+    const sent = page.run(({ goThroughIt }) => goThroughIt());
+    again();
+    answer(kept('k1'));
+    await sent;
+    expect(boards()).toEqual(['e4 e5 Nf3', '', 'e4 e5 Nf3']);
+    expect(thread().boards.map(({ subject }) => subject.kind)).toEqual(['play', 'play', 'game']);
+    expect(listed()).toEqual([]);
+  });
 });

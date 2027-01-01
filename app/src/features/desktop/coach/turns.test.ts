@@ -8,6 +8,7 @@ import type * as ToastModule from '../toast';
 import type * as LayersModule from '../store/layers';
 import type * as LineModule from '../store/line';
 import type * as MovesModule from '../store/moves';
+import type * as PlayModule from '../store/play';
 import type * as ThreadsModule from '../store/threads';
 import type * as WorkspaceModule from '../store/workspace';
 import type * as TurnsModule from './turns';
@@ -30,6 +31,8 @@ const load = () => ({
   ...jest.requireActual<typeof TurnsModule>('./turns'),
   threads: jest.requireActual<typeof ThreadsModule>('../store/threads'),
   move: jest.requireActual<typeof MovesModule>('../store/moves').move,
+  engineMove: jest.requireActual<typeof PlayModule>('../store/play').engineMove,
+  playFen: jest.requireActual<typeof PlayModule>('../store/play').playFen,
   endShow: jest.requireActual<typeof LayersModule>('../store/layers').endShow,
   outOf: jest.requireActual<typeof LayersModule>('../store/layers').outOf,
   shownFen: jest.requireActual<typeof LineModule>('../store/line').shownFen,
@@ -126,6 +129,33 @@ test('a game that the coach sets up stands on the board, with the clock that was
   asks('And one without a clock');
   await wait();
   expect(board()).toMatchObject({ opponent: 4, subject: { clock: null } });
+});
+
+test('what the coach puts in the place of a game leaves that game in the thread, each of them', async () => {
+  const fen = '4k3/8/8/8/8/8/4P3/4K2R w K - 0 1';
+  const sets = (id: string): ChatEvent => ({ event: 'board', data: { id, kind: 'position', place: 'here', fen, orientation: 'white', caption: 'A rook', arrows: [], highlights: [], moves: [], prompt: null, answers: [], answer_kind: null } });
+  /** One move of the player's and Stockfish's answer, in the thread that is open. */
+  const plays = (mine: string, answer: string) =>
+    page.run(({ workspace, move, engineMove, playFen }) =>
+      workspace.change((board) => {
+        const moved = move({ ...board, opponent: 4 }, mine, 0);
+        return engineMove(moved, playFen(moved), answer, 1);
+      }),
+    );
+  const told = async (event: ChatEvent) => {
+    mockStream.mockImplementation(answers([event, DONE]));
+    asks('Set it up here');
+    await wait();
+  };
+  const lines = () => thread().boards.map(({ line }) => line.moves.map(({ san }) => san).join(' '));
+  plays('e2e4', 'e7e5');
+  await told(sets('one'));
+  plays('e2e4', 'e8d7');
+  await told(sets('two'));
+  plays('h1h7', 'e8d8');
+  await told({ event: 'play', data: { id: 'p1', title: 'A game', fen, color: 'white', level: 4, goal: null, place: 'here', clock: null } });
+  expect(lines()).toEqual(['e4 e5', 'e4 Kd7', 'Rh7 Kd8', '']);
+  expect(thread().active).toBe(thread().boards[3]!.id);
 });
 
 describe('a question that is sent while the coach answers', () => {

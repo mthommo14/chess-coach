@@ -5,7 +5,7 @@ import type { GameOutcome, KeepGame, PlayedGame } from '@/api/types';
 import { formatDay } from '@/lib/time';
 
 import type { Board, Line } from '../../store/model';
-import { isAgainst, leadOf, opponentStep, playEnding, winnerOf } from '../../store/play';
+import { gameId, isAgainst, isTwo, leadOf, opponentStep, playEnding, winnerOf } from '../../store/play';
 
 /** A game against Stockfish with its moves so far, or null when there is nothing to keep. Out of time counts as given up. */
 export function playedGame(board: Board): PlayedGame | null {
@@ -26,6 +26,20 @@ export function lookedThrough(board: Board): Pick<Line, 'start' | 'moves'> {
 
 /** Whether Stockfish can look at the whole game on the server. It takes them only when they are over. */
 export const canLookThrough = (board: Board): boolean => lookedThrough(board).moves.length > 0 && playEnding(board) !== null;
+
+/**
+ * The game on a board as a board of its own, for when something else takes its place there. The server goes on knowing it by
+ * the same name, and two windows that do this at once make the same board. Null when it is no game yet: one move without an
+ * answer is a try.
+ */
+export function setApart(board: Board): Board | null {
+  if (board.subject.kind !== 'play' || !(isAgainst(board) || isTwo(board)) || !(canLookThrough(board) || lookedThrough(board).moves.length > 1)) return null;
+  const game = gameId(board);
+  const { line } = board;
+  // A game that was set aside before can give way where it hangs now.
+  const id = board.id === `${game}-kept` ? `${board.id}-kept` : `${game}-kept`;
+  return { ...board, id, subject: { ...board.subject, game, after: null, warning: null }, line: { ...line, cursor: line.moves.length }, trial: null, show: null, clue: null, drawn: null };
+}
 
 const RESULTS = { white: '1-0', black: '0-1', nobody: '1/2-1/2' } as const;
 const ENDS = { time: 'on time', resigned: 'by resignation' } as const;

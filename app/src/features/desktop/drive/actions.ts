@@ -33,7 +33,7 @@ import { endFen, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type PlaySubject, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
-import { clockOff, gameFrom, hasMoved, isAgainst, hinted, isGame, isPlaying, isTwo, leadOf, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
+import { clockOff, gameFrom, gameId, hasMoved, isAgainst, hinted, isGame, isPlaying, isTwo, leadOf, letStand, playAgain as again, playEnding, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
 import { isBeforeQuestion } from '../store/soFar';
 import { leftAfter } from '../store/standing';
 import { actOnPuzzle, aiBoard, aiTitle, answerWhole, backToGame, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playOn, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
@@ -42,6 +42,7 @@ import { phaseOf, walkBoard, walkToCome } from '../store/walk';
 import { newId, workspace } from '../store/workspace';
 import { showToast } from '../toast';
 import { putAiGame } from './aiGames';
+import { setAside } from './aside';
 import { beginIn } from './begins';
 import { missKey, moreKey } from './data';
 import { bestShow, missShow, replyShow, solutionShow, triedShow } from './shows';
@@ -485,9 +486,10 @@ function toPuzzle(how: (board: Board) => Board) {
   if (isPlaying(before) && !isPlaying(workspace.onShow())) gameLeft(before);
   workspace.changeThread(withoutLateClue);
 }
-/** The game that went on from a puzzle has given way to another puzzle. It is kept like any that is left. */
+/** The game that went on from a puzzle has given way to another puzzle. It is kept like any that is left, and one that is over stays in the thread. */
 function gameLeft(game: Board) {
   keep(game);
+  if (playEnding(game) !== null) return void setAside(game);
   if (!isGame(game) || !hasMoved(game)) return;
   showToast('You left your game.', { short: 'Left your game', of: workspace.active().id, action: { label: 'Undo', run: () => change((board) => backToGame(board, game), game.id) } });
 }
@@ -562,22 +564,24 @@ export function resign() {
   showToast(isTwo(before) ? 'The game is over.' : 'You gave up.', { of: workspace.active().id, action: { label: 'Undo', run: () => change(() => before, before.id) } });
 }
 
-/** The same position against Stockfish once more, with the same side or the other one, or the same line of a drill. */
+/** The same position against Stockfish once more, with the same side or the other one, or the same line of a drill. The game before hangs beside it. */
 export function playAgain(side?: Color) {
   const before = asItStands();
   const drill = drillOf(before);
   if (drill) return drillLine(drill.line);
   const game = newId();
+  const kept = setAside(before);
   change((board) => again(board, game, side));
   if (before.line.moves.length === 0 || !(isAgainst(before) || isTwo(before))) return;
   const thread = workspace.active();
   // Between what was said of the last game and what will be said of this one.
   if (thread.chat.items.length > 0) tell(thread.id, [{ kind: 'notice', id: game, text: 'A new game.', createdAt: new Date().toISOString() }]);
-  showToast('A new game.', { of: thread.id, action: { label: 'Undo', run: () => backTo(before, thread.id, game) } });
+  showToast('A new game.', { of: thread.id, action: { label: 'Undo', run: () => backTo(before, thread.id, game, kept) } });
 }
 
 /** The game before is on its board again, and nothing in the talk says that another one began. */
-function backTo(before: Board, thread: string, game: string) {
+function backTo(before: Board, thread: string, game: string, kept: string | null) {
+  if (kept !== null) update((space) => threads.closeBoard(space, kept));
   change(() => before, before.id);
   workspace.changeThread((now) => ({ ...now, chat: { ...now.chat, items: now.chat.items.filter(({ id }) => id !== game) } }), thread);
 }
@@ -598,7 +602,10 @@ export async function goThroughIt() {
     followJob(job, isTwo(board) ? 'your game' : `your game against ${opponent}`);
     const { start, moves } = lookedThrough(board);
     const review = playedBoard(newId(), { id, outcome, color: board.side, opponent }, start, moves);
-    update((space) => threads.putBoardAfter(space, thread, board.id, { ...review, name: 'The game again' }));
+    // Another game can have begun on its board in the meantime, and then the one that is over hangs beside it.
+    const played = workspace.thread(thread)?.boards.find((one) => isPlaying(one) && gameId(one) === gameId(board))?.id ?? board.id;
+    change((one) => (one.subject.kind === 'play' ? { ...one, subject: { ...one.subject, looked: id } } : one), played);
+    update((space) => threads.putBoardAfter(space, thread, played, { ...review, name: 'The game again' }));
     focusBoard();
   } catch {
     // The hosted copy looks at no games. The moves are on the board, and that is said nowhere to be missing.

@@ -3,7 +3,6 @@ import { lineFrom } from '../../store/line';
 import { freeBoard, START_FEN, type Board, type Thread } from '../../store/model';
 import { move } from '../../store/moves';
 import { gameFrom, resign } from '../../store/play';
-import { gameBoard } from '../../store/subjects';
 import { makeThread } from '../../store/threads';
 import { aboutHere, endHere, gamesHere, isStockfish, narrowed, rowHere, saidHere } from './here';
 
@@ -11,7 +10,7 @@ const MOVES = ['e2e4', 'e7e5', 'g1f3'].map((uci) => ({ uci }));
 const board = (id: string): Board => ({ ...gameFrom(id, { color: 'white', level: 3 }), line: lineFrom(START_FEN, MOVES, 'me') });
 const over = (id: string) => resign(board(id));
 const thread = (id: string, boards: readonly Board[], used: number): Thread => ({ ...makeThread(id, 'blue', boards), used });
-const review = gameBoard('r', { id: 'pgn1', outcome: 'lost', color: 'white', opponent: 'Stockfish, step 3' });
+const gone = (board: Board): Board => (board.subject.kind === 'play' ? { ...board, subject: { ...board.subject, looked: 'pgn1' } } : board);
 
 describe('the games against Stockfish that nobody has gone through', () => {
   it('are those that are over, the last thread first', () => {
@@ -22,9 +21,9 @@ describe('the games against Stockfish that nobody has gone through', () => {
     ]);
   });
 
-  it('are not those with their review beside them, nor a board that nobody has moved on, nor one of two people', () => {
+  it('are not those that have a review, nor a board that nobody has moved on, nor one of two people', () => {
     const two = resign(move({ ...freeBoard('two'), opponent: null }, 'e2e4', 0));
-    expect(gamesHere([thread('a', [over('one'), review], 1), thread('b', [freeBoard('empty'), two], 2)])).toEqual([]);
+    expect(gamesHere([thread('a', [gone(over('one'))], 1), thread('b', [freeBoard('empty'), two], 2)])).toEqual([]);
   });
 
   it('are narrowed as the list of games is', () => {

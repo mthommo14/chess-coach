@@ -501,6 +501,9 @@ While the games are on their way there is something to do: five puzzles stand on
   They are looked at quickly, so the graph has one mark, where the game turned, and no grades.
   Where the scoresheet is low, what could be played next makes way for it, and on a phone it stands under the last moves.
 - The pill has "Again" as its light button, "Go through it", and against Stockfish "Other colour".
+  The next game begins on the same board, and the one before it hangs beside it with all its moves, and stays under Games (`drive/aside.ts`).
+  It is kept in the same way when the coach puts something else on its board, or when the next puzzle comes, and "Undo" puts it back on its board.
+  A game knows its review by name (`looked`), so it does not matter where the two hang.
 
 ## The pages of learning
 
