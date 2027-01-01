@@ -60,6 +60,7 @@ async function open(at: string | null, hold: 'table' | 'phone' = 'table') {
   await pass(1000);
 }
 const row = (words: string) => [...page.box.querySelectorAll<HTMLElement>('.page [data-stop]')].find((one) => (one.getAttribute('aria-label') ?? one.textContent)!.includes(words))!;
+const underBoard = () => page.box.querySelector('.under-board')!;
 /** The keyboard comes to a row, and its board is there a moment later. */
 async function goTo(words: string) {
   act(() => row(words).focus());
@@ -80,11 +81,34 @@ test('it goes from the row on the board to its first button, and back to the row
   expect(document.activeElement).toBe(row('The rook'));
 });
 
+test('back it goes to the row that is on the board now, and not to the one it was pressed on before', async () => {
+  await open(null);
+  await goTo('The pawn');
+  shiftEnter();
+  shiftEnter();
+  expect(document.activeElement).toBe(row('The pawn'));
+  await goTo('The rook');
+  // As the Tab key comes there.
+  act(() => underBoard().querySelector('button')!.focus());
+  expect(shiftEnter()).toEqual([row('The rook').textContent, false]);
+  await pass(200);
+  expect(underBoard().querySelector('h2')!.textContent).toBe('The rook');
+});
+
+test('once the row is gone, and no other is on the board, the button keeps the key', async () => {
+  await open('step:rook');
+  await goTo('The rook');
+  shiftEnter();
+  await act(async () => provide('path', { ...path, steps: [{ ...step, do: [] }] }));
+  expect(row('The rook')).toBeUndefined();
+  expect(shiftEnter()).toEqual(['Start the lesson', true]);
+});
+
 test('a row that has nothing to show keeps the key, because the buttons there are about the row before it', async () => {
   await open('step:rook');
   await goTo('The rook');
   await goTo('Fork');
-  expect(page.box.querySelector('.under-board')!.textContent).toContain('The rook');
+  expect(underBoard().textContent).toContain('The rook');
   expect(shiftEnter()).toEqual([row('Fork').textContent, true]);
 });
 
