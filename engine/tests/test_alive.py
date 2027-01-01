@@ -17,7 +17,6 @@ SECRET = "/only-the-owner-knows"
 @pytest.fixture(autouse=True)
 def nothing_is_known(monkeypatch):
     monkeypatch.setattr(alive, "_said", None)
-    monkeypatch.setattr(alive, "_question", None)
     monkeypatch.setattr(alive, "_unheard", set())
 
 
@@ -68,9 +67,7 @@ def test_a_stranger_hears_that_the_database_is_away_and_no_more(site, monkeypatc
     """With the real database, and then with a port at which nothing answers."""
     assert site.get("/api/health?database=true").json()["database"] == "ready"
     here = postgres.settings()
-    postgres.close()
-    monkeypatch.setattr(postgres, "settings", lambda: here | {"port": "9", "connect_timeout": 1})
-    monkeypatch.setattr(postgres, "WAIT_SECONDS", 2)
+    monkeypatch.setattr(postgres, "settings", lambda: here | {"port": "9"})
     monkeypatch.setattr(alive, "KEEP", 0.0)
     reply = site.get("/api/health?database=true")
     assert reply.status_code == 503 and "127.0.0.1" not in reply.text
@@ -84,6 +81,7 @@ def freezes(chat_client, monkeypatch):
         threading.Thread(target=database.serve_forever, daemon=True).start()
         monkeypatch.setenv("CHESS_COACH_STATE", "postgres")
         monkeypatch.setattr(postgres, "settings", lambda: database.settings)
+        monkeypatch.setattr(alive, "ANSWER", 15.0)  # a full computer can need more than the usual
         postgres.close()
         yield database
         database.awake.set()
@@ -91,8 +89,9 @@ def freezes(chat_client, monkeypatch):
         database.shutdown()
 
 
-def test_a_database_that_freezes_is_away_until_it_answers_again(chat_client, freezes, monkeypatch):
-    """The site still has a connection to it then, and a question on that one waits for as long as the database does."""
+@pytest.mark.parametrize("lets_in", [False, True])
+def test_a_database_that_freezes_is_away_until_it_answers_again(chat_client, freezes, monkeypatch, lets_in):
+    """Whether it takes no one in, or lets them in and then never answers, which psycopg has no limit for."""
 
     def ask() -> int:
         return chat_client.get("/api/health?database=true").status_code
@@ -100,20 +99,32 @@ def test_a_database_that_freezes_is_away_until_it_answers_again(chat_client, fre
     assert ask() == 200
     monkeypatch.setattr(alive, "KEEP", 0.0)
     monkeypatch.setattr(alive, "LONGEST", 0.5)
+    monkeypatch.setattr(alive, "ANSWER", 1.0)
+    freezes.lets_in = lets_in
     freezes.awake.clear()
-    with ThreadPoolExecutor(4) as pool:
-        asked = [pool.submit(ask) for _ in range(4)]
+    with ThreadPoolExecutor(5) as pool:
+        asked = [pool.submit(ask) for _ in range(5)]
         try:
-            assert [one.result(timeout=30) for one in asked] == [503] * 4
-            assert len(freezes.waiting) == 1, "each question that waits keeps a connection from everybody else"
+            assert [one.result(timeout=30) for one in asked] == [503] * 5
         finally:
+            freezes.lose_connections()
             freezes.awake.set()
 
     monkeypatch.setattr(alive, "LONGEST", 30.0)
     until = time.monotonic() + 30
-    while ask() != 200:  # the question from before gets its answer first
-        assert time.monotonic() < until
+    while ask() != 200:
+        assert time.monotonic() < until, "a question that never gets an answer says nothing about the next one"
+    while freezes.open:
+        assert time.monotonic() < until, "a question that got no answer keeps its connection"
         time.sleep(0.05)
+
+
+def test_connections_that_were_lost_without_a_word_do_not_make_the_database_away(chat_client, freezes):
+    """A copy of the server that slept may still hold some. The database is well, and takes new ones."""
+    with postgres.inside(postgres.SCHEMA_NAME) as con:
+        con.execute("SELECT 1")
+    freezes.lose_connections()
+    assert chat_client.get("/api/health?database=true").status_code == 200
 
 
 # ---------- telling an address ----------
