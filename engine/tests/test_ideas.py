@@ -79,3 +79,8 @@ def test_a_move_with_something_to_find_has_no_quiet_hint():
     for san in ("e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6"):
         board.push_san(san)
     assert ideas.hint(board, board.parse_san("Qxf7#")) is None
+
+
+def test_a_mate_that_takes_the_gambit_pawn_back_is_said_to_be_mate():
+    assert last("1. e4 e5 2. f4 Bc5 3. fxe5 Qh4+ 4. Ke2 Qxe4#", chess.BLACK).says == "Checkmate. You win."
+    assert last("1. e4 e5 2. f4 Bc5 3. fxe5 Qh4+ 4. Ke2 Qxe4#").says == "That is checkmate."

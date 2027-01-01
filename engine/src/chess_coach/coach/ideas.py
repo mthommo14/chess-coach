@@ -54,7 +54,9 @@ def hint(board: chess.Board, move: chess.Move) -> str | None:
 def _idea(board: chess.Board, move: chess.Move, you: chess.Color, caption: dict) -> Idea:
     after = board.copy(stack=False)
     after.push(move)
-    if not after.is_checkmate() and (given := _gives(board, after, move, you)):
+    if after.is_checkmate():  # nothing else about the move is news
+        return Idea(caption["says"], [], True)
+    if given := _gives(board, after, move, you):
         return Idea(given, [], True, True)
     if _pawn_back(board, after, move):
         return Idea(f"{'You have your' if board.turn == you else 'They have their'} pawn back.", [], True)
