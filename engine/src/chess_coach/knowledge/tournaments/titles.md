@@ -19,7 +19,7 @@ There are also titles for women only, such as woman grandmaster, with lower limi
   Most people collect them in three tournaments, and each of these results is called a norm.
 - What do GM, IM and FM mean?
   They are titles for life: grandmaster, international master and FIDE master, from the highest down.
-  They need ratings of 2500, 2400 and 2300.
+  They normally need ratings of 2500, 2400 and 2300.
   The first two also need strong results in tournaments, called norms.
 - How many grandmasters are there?
   About two thousand people have the title, and 44 of them were women in 2025.

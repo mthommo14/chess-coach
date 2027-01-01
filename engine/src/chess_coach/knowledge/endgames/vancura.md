@@ -7,8 +7,9 @@ themes: rookEndgame, defensiveMove
 related: endgames/philidor, endgames/rook-pawn
 ---
 
-This is the way to hold a rook ending against an a-pawn or h-pawn that has its own rook in front of it.
-Put your rook on the pawn's row, far to the side, so that it attacks the pawn, and keep your king on g7 or h7 (b7 or a7 against an h-pawn).
+This is how to hold a rook ending against an a-pawn with its own rook in front.
+Put your rook on the pawn's row, far to the side, where it attacks the pawn.
+Keep your king on g7 or h7, or on b7 or a7 against an h-pawn.
 The attacking rook is tied to the corner, and when the white king comes to protect the pawn you check it from the side.
 When the pawn steps forward, go behind it at once.
 The idea is Josef Vancura's, and it was published in 1924, after his death.

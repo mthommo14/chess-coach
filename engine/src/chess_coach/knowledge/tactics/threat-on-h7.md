@@ -17,10 +17,10 @@ A knight on f6 guards h7, so the trouble often starts when that knight is traded
 ## Asked
 
 - They have a queen and a bishop aimed at h7. How do I defend?
-  Put a knight on f6 if you can, because it guards h7.
+  Put a knight on f6 if you can: it guards h7.
   If not, shut the diagonal with the g-pawn or the f-pawn.
   The step to h6 helps only when the bishop is in front: with the queen in front she still gives mate on h7.
-  It is no mate while your king can get out over f8 or f7.
+  Opening f8 or f7 for your king seldom helps: she takes on h7 with check.
 - How do I make this threat myself?
   Put the bishop on the diagonal to h7 with the queen in front of it.
   Before that, get rid of the knight on f6: trade it, or chase it with the pawn to e5.
@@ -35,4 +35,5 @@ A knight on f6 guards h7, so the trouble often starts when that knight is traded
 ## Remember
 
 Look for a queen and a bishop on the diagonal to h7 or h2, and for the knight that should guard that square.
-It is no mate when a knight guards the square, a pawn can shut the diagonal, or the king can get out over f8 or f7.
+It is no mate when a knight guards the square or a pawn can shut the diagonal.
+When the king can get out over f8 or f7 it is only not mate at once, because the queen still takes on h7 with check.
