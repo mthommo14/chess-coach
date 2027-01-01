@@ -60,13 +60,28 @@ Supabase makes daily backups of its own on its paid plans, and none on the free 
    Write `/` in place of each `\` of a Windows path, which Windows takes too.
    `uv` can take a `\` for something else, and then it leaves out that line and every line below it.
 
-4. Make the first one:
+4. Say so on the privacy page first, which does not know of backups yet.
+   Put this in `app/PRIVACY.md`, under "How long I keep it":
+
+   > Every night an encrypted copy of everything but your games from Chess.com or Lichess and what I work out from them is made and kept at [the place you chose].
+   > It is deleted after 30 days.
+   > Our talks and your puzzle sets are in it, with the positions from your games that they show.
+
+   And this under "How to delete it", after the sentence about deleting the account:
+
+   > What you deleted stays in those copies for up to 30 days, and nobody looks at it there.
+
+   On the same day, soften the words "nobody can bring them back" on that page, and in `Mine.tsx` and `words.ts` in `app/src/features/desktop/library/you/`, because a backup can.
+   Then run `npm run about` in `app/`, and [release](#release) it.
+   **Make no backup before that page is live.**
+   An old backup is only deleted when a new one is made, so if you ever stop making them, delete those that are left yourself.
+5. Make the first one:
 
    ```bash
    cd engine && uv run --env-file ../.env chess-coach backup
    ```
 
-5. Have it made every night.
+6. Have it made every night.
    On Windows, in PowerShell at the top of the repository:
 
    ```powershell
@@ -83,7 +98,7 @@ Supabase makes daily backups of its own on its paid plans, and none on the free 
    30 3 * * * cd /path/to/chess-coach/engine && /path/to/uv run --no-sync --env-file ../.env chess-coach backup
    ```
 
-6. Have a [message](#get-a-message-when-something-stops) sent when a night is missed.
+7. Have a [message](#get-a-message-when-something-stops) sent when a night is missed.
 
 `uv` takes a setting that the computer itself has before the one in `.env`, so have these two in one place only.
 A backup that fails deletes nothing, and says why when you run the command yourself.
@@ -112,10 +127,24 @@ When the live database is lost:
 1. Stop the worker.
 2. Make a new Supabase project, and put its address, key, database host and password in `.env` in place of the old ones.
 3. `uv run --env-file ../.env chess-coach restore <the backup>`, without `--to`.
-4. Run `chess-coach publish`, start the worker, and [release](#release) with `--settings`.
+4. Run `chess-coach publish`.
+5. Shut out and delete once more the accounts that were shut out or deleted after the backup was made, as said below.
+6. Start the worker, and [release](#release) with `--settings`.
 
-Accounts that were deleted after the backup was made are there again, so delete those once more.
-Whoever you shut out or signed out since then can get in again, so do that once more too, before you release: `chess-coach accounts stop <address>` or `chess-coach accounts sign-out <address>`.
+Nobody is signed in after a restore, so everybody has to sign in once more, and you too.
+That way a phone that somebody signed out after the backup was made stays signed out.
+
+The backup does not know which accounts were shut out or deleted after it was made, so they are there again and can be used:
+
+- **Those that you shut out:** `chess-coach accounts stop <address>`.
+- **Those that were deleted**, by you or by the people themselves: `chess-coach accounts delete <address>`.
+  Look in `engine/data-site/worker.log`, and in `worker.log.old` beside it if there is one, for `remove of <player id>` after the time of the backup.
+  The log has the time of your computer, and the name of the backup has it in UTC.
+  `chess-coach accounts list` shows whose id it is.
+  Unlinking an account on Chess.com or Lichess writes the same line, so check each one.
+  When the log has other work for that id further down, the account was not deleted.
+  When it has none, ask them before you delete it: somebody who only unlinked has to do that once more themselves.
+
 A backup of an older version of ChessBrain can be brought back with a newer one, and not the other way round.
 
 - The files in the bucket are in no backup.

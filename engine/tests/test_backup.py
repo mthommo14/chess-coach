@@ -13,8 +13,8 @@ import pytest
 from cryptography.fernet import Fernet
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from chess_coach import alive, backup, backup_cli, cli, config, migrations, postgres, state
-from tests import queue_world, saved
+from chess_coach import accounts_store, alive, backup, backup_cli, cli, config, migrations, postgres, state
+from tests import hosted, queue_world, saved
 
 ALEX, SAM = "acct_aaaaaaaaaa", "acct_bbbbbbbbbb"
 
@@ -99,6 +99,29 @@ def test_what_is_brought_back_is_everything_that_was_there(people, folder, empty
         assert turn["message"] == "alexword question"
         state.add_chat_turn(f"chat_{ALEX}", "One more", None)
         assert len(state.chat_turns(f"chat_{ALEX}")) == 2
+
+
+def test_a_session_from_before_the_backup_lets_nobody_in_after_a_restore(shared, folder, empty, monkeypatch):
+    """Somebody can have signed a lost phone out since then, and nobody would know that it is signed in again."""
+    monkeypatch.setenv("ALLOWED_EMAIL", hosted.OWNER)
+    monkeypatch.setenv("CHESS_COACH_SIGN_UP", "open")
+    queue_world.add(ALEX)
+
+    def sign_in() -> str:
+        with state.common() as con:
+            return accounts_store.sign_in(con, f"{ALEX}@example.com", time.time())
+
+    phone = sign_in()
+    made = backup.make()
+    accounts_store.sign_out_everywhere(accounts_store.session(phone).account.id)
+    back = backup.restore(made.file, empty)
+
+    postgres.close()
+    monkeypatch.setattr(postgres, "settings", lambda: conninfo_to_dict(empty))
+    assert accounts_store.session(phone) is None
+    [player] = accounts_store.session(sign_in()).account.players
+    assert player.id == ALEX, "the account is there, and can be signed in to again"
+    assert back.rows == made.rows - 1, "the session is not counted as brought back"
 
 
 def test_a_backup_of_an_older_version_is_brought_up_to_date(shared, folder, empty, monkeypatch):

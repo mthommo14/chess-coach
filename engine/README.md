@@ -133,7 +133,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `accounts stop <address>`, `accounts let-in <address>` | Shuts an account out and keeps everything of theirs, or lets it back in. |
 | `accounts delete <address>` | Deletes an account with everything of theirs, for good, after asking. |
 | `backup` | Saves the database of the hosted copy, encrypted, to the folder in `CHESS_COACH_BACKUP_DIR`, and deletes the backups there that are older than 30 days (see [docs/operations.md](../docs/operations.md#back-up)). |
-| `restore <file> [--to DATABASE]` | Brings a backup back into a database that has nothing of ChessBrain in it: the one of the settings, or another that `--to` describes, such as `"host=127.0.0.1 user=postgres dbname=try"`. |
+| `restore <file> [--to DATABASE]` | Brings a backup back into a database that has nothing of ChessBrain in it: the one of the settings, or another that `--to` describes, such as `"host=127.0.0.1 user=postgres dbname=try"`. Everybody has to sign in once more afterwards. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
 | `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs, practice games, settings, the web app's threads and what the paid models have cost, so the ceiling of the day starts again), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
 

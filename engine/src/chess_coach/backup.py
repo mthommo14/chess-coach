@@ -10,6 +10,8 @@ because `publish` and the worker make them anew, and neither is the shelf, which
   make them again. What has been added since comes by itself when the schema is next used.
 - Each schema is read as it was at one moment. The usual player's is the last, because it says who has an account:
   somebody who comes in between has one and finds nothing in it yet.
+- Who was signed in is not brought back, so everybody signs in once more. Otherwise a phone that somebody has signed
+  out since the backup would be signed in again.
 """
 
 import contextlib
@@ -35,6 +37,7 @@ KEY = "CHESS_COACH_BACKUP_KEY"
 KEEP_DAYS = 30
 ABOUT = "backup.json"
 UNFINISHED = "chessbrain.part"
+SESSIONS = "account_sessions"
 _STAMP = "%Y%m%d-%H%M%S"
 _NAME = re.compile(r"chessbrain-(\d{8}-\d{6})\.backup")
 
@@ -93,7 +96,7 @@ def restore(file: Path, to: str | None = None) -> Found:
         except BaseException:
             _take_away(con, made)
             raise
-    return Found(file, len(about["schemas"]), _rows(about))
+    return Found(file, len(about["schemas"]), _rows(about, without=SESSIONS))
 
 
 # ---------- the file ----------
@@ -116,8 +119,8 @@ def _open(file: Path) -> tuple[dict, zipfile.ZipFile]:
     return json.loads(pack.read(ABOUT)), pack
 
 
-def _rows(about: dict) -> int:
-    return sum(table["rows"] for one in about["schemas"] for table in one["tables"])
+def _rows(about: dict, without: str | None = None) -> int:
+    return sum(table["rows"] for one in about["schemas"] for table in one["tables"] if table["name"] != without)
 
 
 def _delete_old(folder: Path, now: datetime) -> tuple[int, tuple[str, ...]]:
@@ -209,6 +212,8 @@ def _write(con: psycopg.Connection, one: dict, pack: zipfile.ZipFile) -> None:
         con.execute("SET LOCAL statement_timeout = 0")
         con.execute(sql.SQL("TRUNCATE {}").format(sql.SQL(", ").join(_of(schema, name) for name in tables)))
         for name in _parents_first(con, schema, tables):
+            if name == SESSIONS:
+                continue
             table = tables[name]
             into = con.cursor().copy(_copy(schema, name, table["columns"], "FROM STDIN"))
             with pack.open(f"{schema}/{name}") as stored, into as copy:
