@@ -1,6 +1,12 @@
+# ruff: noqa: E402  what comes first is for what is loaded after it
 import os
 import shutil
 import tempfile
+import threading
+
+from chess_coach import fullspeed
+
+fullspeed.ask()  # each of the processes that share the tests out reads this file, and so asks for itself
 
 import httpx
 import psycopg
@@ -15,10 +21,10 @@ os.environ["CHESS_COACH_DATA_DIR"] = _nowhere.name
 # clustering of 166 mistakes from 1 second to 70. It is read when the package is loaded.
 os.environ["OMP_NUM_THREADS"] = "1"
 
-from chess_coach import cache, config, openings  # noqa: E402
-from chess_coach.coach import engine, explain, tools  # noqa: E402
-from tests import world  # noqa: E402
-from tests.chat_fakes import FakeClient  # noqa: E402
+from chess_coach import cache, config, openings
+from chess_coach.coach import engine, explain, tools
+from tests import world
+from tests.chat_fakes import FakeClient
 
 the_book = openings.book  # a test may put another one in its place
 
@@ -44,6 +50,17 @@ def nobody_pays(monkeypatch):
 def fetching_is_allowed(monkeypatch):
     """What this machine has set about going out to Chess.com decides no test. The stand-ins are there either way."""
     monkeypatch.delenv("CHESS_COACH_OFFLINE", raising=False)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def at_full_speed():
+    """What a test starts, such as a script or the server, runs on the fast cores as well."""
+    over = threading.Event()
+    asking = threading.Thread(target=fullspeed.ask_for_all, args=(os.getpid(), over))
+    asking.start()
+    yield
+    over.set()
+    asking.join()
 
 
 @pytest.fixture(autouse=True, scope="session")
