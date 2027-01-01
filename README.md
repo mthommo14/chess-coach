@@ -26,7 +26,7 @@ If you want it from anywhere, you can also put a copy online, for you alone or f
 | `docs/development.md` | How to change something: get it running, check it, bring it into `main`. |
 | `docs/operations.md`, `docs/worker.md` | Running the hosted copy, and the computer that reads everybody's games for it. |
 | `docs/api.md` | The contract between the backend and the app. |
-| `docs/shared.json` | The names and numbers that both sides must have alike: pages, the coach's tools, the steps of Stockfish. A test on each side holds its own against it. |
+| `docs/shared.json` | The names and numbers that both sides must have alike. [docs/api.md](docs/api.md) says which, and how they are checked. |
 | `loops/` | How agents improve ChessBrain by themselves, one measured change at a time. The app does not need it. See [loops/README.md](loops/README.md). |
 | `ai-games/` | Games that two Claude models played against each other. |
 | `third_party/` | The Lichess puzzle tagger, vendored unchanged. See [third_party/README.md](third_party/README.md). |

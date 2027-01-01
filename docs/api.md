@@ -6,7 +6,7 @@ If either side needs a change, change this file in the same commit and say so in
 
 [`shared.json`](shared.json), beside this file, lists what both sides must name alike: the pages of the library with their names and what else a button of the coach can open (`windows`), every tool of the coach with its label, the `themes` of Lichess that the page of puzzles offers, the ten steps of Stockfish, and the four numbers that a beginner's step plays by.
 Neither side reads it when it runs.
-A test on each side holds its own values against it (`engine/tests/test_about_the_app.py`, and `coach/messages.test.ts`, `served.test.ts` and `shell/places.test.ts` under `app/src/features/desktop/`), so a change to one of them changes the list and the other side in the same commit.
+A test on each side holds its own values against it (`engine/tests/test_about_the_app.py`, and `coach/messages.test.ts`, `served.test.ts`, `shell/places.test.ts` and `themes.test.ts` under `app/src/features/desktop/`), so a change to one of them changes the list and the other side in the same commit.
 
 ## Transport
 
@@ -581,6 +581,8 @@ The steps, their moves and their words are worked out by the server from the ope
 - `choices` is what can come next at the end of a part (the next part, puzzles on it, a game from here), and `null` before that.
   Once the whole lesson is done they begin with what the player's [path](#get-apipath) goes on with when a step of it has this lesson: "Next: 8 puzzles, Sacrifice" for the same step, else "Next step: ...".
   An opening then offers "Practise its lines from memory", which opens the lines that were made for it, or makes them by fixed rules without the model, and a tactic or a mate offers puzzles on it.
+  Making them can take a minute or two.
+  When there can be none, because the opening has too few or Stockfish has used up its time for the day, the answer is a sentence that says so, without a `lesson` event.
 - The place is kept by the server.
   Whatever the coach shows in between (an answer to "what if they play d5?") goes over the step, and the app keeps the way back to the lesson on show; `GET /api/walks/{id}` gives the step again.
 
@@ -800,7 +802,7 @@ A `LessonSummary` plus:
 }
 ```
 
-- `intro` is a few sentences of Markdown from the coach on what the opening is for and the plan.
+- `intro` is a few sentences of Markdown: from the coach on what the opening is for and the plan, or by fixed rules on what the lines show and where their moves are from.
 - `lines` are in the order the coach should teach them, the main line first.
   For a player at `strong` or `master` the first of them part where the player has more than one good move, the best move first.
 - `your_record` is his games, in every time class, that reached the opening's position with him on the lesson's side, or `null` when there are none.
@@ -1379,7 +1381,7 @@ The app skips an event that it does not know or whose data is not as described h
 Text deltas that arrive after a `tool_end` belong to the same assistant message.
 The backend starts the first text after tool calls with a blank line, so it begins a new paragraph.
 The app renders tool calls, puzzle set cards, lesson cards and board snapshots inline in the order they arrive.
-A `board` event follows the `tool_end` of the coach tool that made it, such as `show_position`, `show_line` or `explain_move`, a `puzzle_set` event that of a tool such as `create_puzzle_set` or `build_training_set`, and a `lesson` event that of `create_opening_lesson` or `opening_lines`.
+A `board` event follows the `tool_end` of the coach tool that made it, such as `show_position`, `show_line` or `explain_move`, a `puzzle_set` event that of a tool such as `create_puzzle_set` or `build_training_set`, and a `lesson` event that of a tool such as `create_opening_lesson` or `make_opening_lines`.
 The others follow the `tool_end` of the tool that made them in the same way.
 `SHOWN` in `engine/src/chess_coach/coach/tools.py` says which tool can make which.
 A step of a lesson on the board is a `board` event whose `walk` is set.
