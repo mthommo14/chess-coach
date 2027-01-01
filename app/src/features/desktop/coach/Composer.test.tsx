@@ -22,7 +22,7 @@ const type = (text: string) => {
   write(box(), text);
   press('Enter', {}, box());
 };
-const answering = () => doing(() => workspace.changeThread((thread) => ({ ...thread, chat: { ...thread.chat, turn: { status: 'running', startedAt: 0, assistantId: 'a' } } })));
+const answering = () => doing(() => workspace.changeThread((thread) => ({ ...thread, chat: { ...thread.chat, turn: { status: 'running', startedAt: '2027-01-01T00:00:00Z', assistantId: 'a' } } })));
 
 test('a move that is typed while the coach answers goes on the board and not to the coach', () => {
   open();
