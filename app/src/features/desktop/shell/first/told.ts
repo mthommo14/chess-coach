@@ -64,7 +64,7 @@ export function doingWords(job: Pick<Job, 'step' | 'done' | 'total' | 'ready' | 
 
 /** What is known of the games that are being read, for the words about it. */
 export interface Fetched {
-  /** The day from which they are brought in. Null where it was never asked for. */
+  /** The day from which they are brought in. Null where there is none, or none yet. */
   readonly since: string | null;
   /** How many are here. */
   readonly games: number;

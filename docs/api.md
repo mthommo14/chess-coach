@@ -4,9 +4,9 @@ This is the interface between the backend (`engine/`) and the app (`app/`), on t
 Both sides are built against this file.
 If either side needs a change, change this file in the same commit and say so in the report: the other side depends on it.
 
-[`shared.json`](shared.json), beside this file, lists what both sides must name alike: the pages of the library with their names and what else a button of the coach can open (`windows`), every tool of the coach with its label, the ten steps of Stockfish, and the four numbers that a beginner's step plays by.
+[`shared.json`](shared.json), beside this file, lists what both sides must name alike: the pages of the library with their names and what else a button of the coach can open (`windows`), every tool of the coach with its label, the ten steps of Stockfish, the four numbers that a beginner's step plays by, and how many games a player can ask for (`game_counts`).
 Neither side reads it when it runs.
-A test on each side holds its own values against it (`engine/tests/test_about_the_app.py`, and `coach/messages.test.ts`, `served.test.ts` and `shell/places.test.ts` under `app/src/features/desktop/`), so a change to one of them changes the list and the other side in the same commit.
+A test on each side holds its own values against it (`engine/tests/test_about_the_app.py`, and `coach/messages.test.ts`, `served.test.ts`, `shell/places.test.ts` and `shell/first/count.test.ts` under `app/src/features/desktop/`), so a change to one of them changes the list and the other side in the same commit.
 
 ## Transport
 
@@ -997,7 +997,7 @@ Long work in the background.
   The review comes first, and the puzzles from the game some time after it.
   Then it does the same for the rest of the newest games they asked for (`games_asked`, or 40), in parts of 3, 10, 10 and 16, and of 16 again until all are ready.
   With a number of games the first part fetches only the newest ones, and the second goes as far back as it takes to have so many of their `time_class`, or to the first game on the site.
-  When none of the newest is a standard game, the first part goes back already.
+  When none of the newest can be analysed, because they are variants or ended before the first move, the first part goes back already.
   Where there is none further back either, the job is `done` with `ready` at 0, and its `step` says why.
   It also starts when they ask for more games later, and then analyses only those that are missing.
   After each part the screens can be read again: `ready` on the job counts the analysed games that are on them.
@@ -1204,8 +1204,8 @@ Send an account, or how well they play:
 { "site": null, "username": null, "name": "Sam", "level": "new", "time_zone": "Europe/London" }
 ```
 
-- `games_asked` is how many of their newest games are analysed: 20, 40 or 100, and anything else gets `400`.
-  The games then go back as far as that takes, and an account with fewer has all of its games analysed.
+- `games_asked` is how many of their newest games of the kind they play most are analysed: 20, 40 or 100, and anything else gets `400`.
+  The games then go back as far as that takes, and an account with fewer of that kind has all of those analysed.
   It may be left out, and then it is the newest 40 since their day.
 - `since` is the day from which games are brought in, not after today and not before `2007-01-01`, and may be left out: then it is the day three months ago, unless `games_asked` is there.
   Any other day gets `400`, and so does one that is no day.
@@ -1243,7 +1243,7 @@ Send only what changes:
 - `{ "since": "2025-12-27" }` alone, an earlier day than before, brings in older games with a `refresh` job.
   That one is `job` in this answer, whatever else is `queued` or `running` for them.
   On the hosted copy it takes the place of one that is still `queued` for another day, which then gets `404`.
-  The same day or a later one gets `400`, and so do a day before `2007-01-01` and any day for a player whose `since` is `null`: all their games are here.
+  The same day or a later one gets `400`, and so do a day before `2007-01-01` and any day for a player whose `since` is `null`, because there is no day to go back from.
 - `{ "games_asked": 100 }` alone, more than before, has the missing ones of their newest games analysed with a `first` job, which is `job` in this answer.
   On the hosted copy it waits behind everybody's first games.
   The same number or a smaller one gets `400`, and so does any number for a player from the settings or without an account.

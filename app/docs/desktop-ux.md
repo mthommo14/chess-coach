@@ -485,9 +485,10 @@ The account on Chess.com or Lichess is asked for in a window with two steps (`sh
   The time comes from one number in `first/count.ts`, which says what it was measured on.
 - The page counts the games of the kind they play most itself, month by month and the newest first, because the server has no reason to fetch them before they are wanted (`first/count.ts`).
   On Lichess, and where Chess.com does not answer, the sentence goes without a number, and the coach's message says how many there were once they are read.
-- More can be asked for later on the page about the player, where only the missing ones take time.
+- On the hosted copy more can be asked for later, in the part about the account of the page "You", and only the missing ones take time.
 - What went wrong stands under the field with its ways on: the other site, another try, or on without an account.
   Without it the coach asks again by itself once the site answers (`first/sought.ts`).
+  After a yes there the newest 20 are looked at, without the question how many.
 
 While the games are on their way there is something to do: five puzzles stand on the board, and one message of the coach says how far it is (`first/Reading.tsx`, `first/told.ts`).
 

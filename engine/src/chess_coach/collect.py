@@ -24,7 +24,7 @@ from chess_coach.config import FIRST_DAY, LICHESS, offline, player, raw_dir, sit
 
 ENOUGH = 200  # of the newest games to start a new player with
 MOST_MONTHS = 12  # that are looked through for them
-MOST = 5000  # of the newest games from the day the player chose
+MOST = 5000  # of the newest games from the player's day on, and with so many here `look_back` goes no further
 LICHESS_MOST = 1000  # games in one answer, which sends about 20 a second
 US_DATE = timedelta(hours=10)  # Chess.com's day begins at most so long after that of UTC
 HAS_A_MOVE = r"(?m)^\d+\."  # in a game's PGN. One that ended before that has nothing in it

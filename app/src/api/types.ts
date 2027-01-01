@@ -165,7 +165,10 @@ export interface Player {
   readonly time_zone: string;
   /** The kind of game their numbers are about. */
   readonly time_class: TimeClass;
-  /** The day from which their games are here, such as "2026-09-27". Null without an account, and for a player from the settings. */
+  /**
+   * The day from which their games are here, such as "2026-09-27". Null without an account, for a player from the settings,
+   * and for a new player who chose a number of games, until those are fetched.
+   */
   readonly since: string | null;
   /** How many of their newest games of that kind they asked to have looked at. Null when they were never asked: then it is 40. */
   readonly games_asked: number | null;
