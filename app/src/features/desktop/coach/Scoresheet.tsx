@@ -12,7 +12,7 @@ import { chaptersOf, courseOfAiGame, courseOfGame, courseOfPlay, hasCourse, slot
 import { useAppearance } from '../appearance';
 import { goPart, goTo, openPuzzleAt, stepTo } from '../drive/actions';
 import { useAiGame, useReview } from '../drive/data';
-import { scoresOf, wasPlayed } from '../drive/evaluation';
+import { scoresOf, startScore, wasPlayed } from '../drive/evaluation';
 import { useEngine } from '../engine/engine';
 import { gradeOf, type Grade } from '../reviewModel';
 import { shownFen } from '../store/line';
@@ -79,5 +79,5 @@ function FoundCourse({ board, ai }: { readonly board: Board; readonly ai: AiGame
   const engine = useEngine();
   const { lines } = useAppearance();
   const found = scoresOf(board, engine, lines);
-  return <Graph course={ai ? courseOfAiGame(ai, found) : courseOfPlay(board.line, found)} orientation={board.orientation} ply={board.line.cursor} onSeek={goTo} />;
+  return <Graph course={ai ? courseOfAiGame(ai, found) : courseOfPlay(board.line, found, startScore(board, engine, lines))} orientation={board.orientation} ply={board.line.cursor} onSeek={goTo} />;
 }

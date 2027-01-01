@@ -9,9 +9,10 @@ from functools import lru_cache
 
 import chess.pgn
 
-from chess_coach import brilliant_games, classify, commentary, config, db, jobs, openings, queries, quick
+from chess_coach import brilliant_games, classify, commentary, config, db, jobs, openings, queries, quick, strength
 from chess_coach.config import STUDY, coach_db
 from chess_coach.lazy import pl
+from chess_coach.level import on_one_scale
 from chess_coach.stockfish import whole
 
 GAME_URL = re.compile(r"chess\.com/(?:[a-z]{2}/)?(?:game/|analysis/game/)?(?:live|daily)?/?(?:game/)?(\d{6,})", re.I)
@@ -21,6 +22,7 @@ LICHESS_GAME = re.compile(
 _LICHESS_PAGES = {"analysis", "training", "practice", "streamer", "insights", "features"}  # as long as a game's id
 _ID = re.compile(r"\d+|pgn[0-9a-f]{12}")
 OUTCOMES = {"W": "won", "L": "lost", "D": "drew"}
+_STOCKFISH = re.compile(r"Stockfish, step (\d+)")  # what the app calls it in a game that was played there
 _REPORTS = f"FROM game_reports r JOIN games g USING (game_id) WHERE g.rules <> '{STUDY}'"  # of the player's own games
 
 
@@ -219,12 +221,25 @@ def find_game(game_id: str) -> dict:
     return found[0]
 
 
+def opponent_level(game: dict) -> int | None:
+    """The step of Stockfish that gives away about as much a move as people with the opponent's rating do. None without
+    a rating: one game is too little to tell from how they played."""
+    steps = strength.given_away()
+    if step := _STOCKFISH.fullmatch(game["opp_username"]):
+        return int(step[1]) if int(step[1]) in steps else None
+    if game["opp_rating"] is None:
+        return None
+    site = config.LICHESS if on_lichess(game["url"] or "") else config.CHESS_COM
+    return strength.nearest(strength.of_people(on_one_scale(game["opp_rating"], site)), steps)
+
+
 def not_looked_at(game: dict) -> dict:
     """The review of a game that is not analysed: its moves from its PGN, so that it can be played through too."""
     read = chess.pgn.read_game(io.StringIO(game["pgn"] or "")) or chess.pgn.Game()
     line = [{"uci": node.move.uci(), "san": node.san()} for node in read.mainline()]
     return _summary(game) | {
         "moments": [], "moves": [], "report": None, "depth": None, "line": line, "start_fen": read.board().fen(),
+        "opponent_level": opponent_level(game),
     }  # fmt: skip
 
 
@@ -285,7 +300,7 @@ def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict) 
             for m, w, c in zip(moves, curve, told, strict=True)
         ],
         "depth": min(m["depth"] for m in moves), "note": "One game is noise: use it to learn, not to judge progress.",
-        "line": [], "start_fen": moves[0]["fen_before"],
+        "line": [], "start_fen": moves[0]["fen_before"], "opponent_level": opponent_level(game),
     }  # fmt: skip
 
 

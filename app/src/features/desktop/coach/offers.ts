@@ -15,6 +15,7 @@ import type { Board, Choice, Choices, GameSubject, LessonSubject, PuzzlesSubject
 import { isAgainst, isGame, owesMove, playEnding } from '../store/play';
 import { canPlayOn, missOf } from '../store/subjects';
 import { walkOf, walkQuestion } from '../store/walk';
+import { WORTH_A_LOOK } from './cost';
 import { aiOffers, type AiOffer } from './aiTalk';
 import { withLesson } from './pieces';
 import { isSameDay } from './setEnd';
@@ -135,10 +136,10 @@ function onward(toSee: GameSubject['toSee'], moments: readonly number[], ply: nu
 const better = (ply: number): Offer => does('What was better?', { kind: 'better', ply });
 const again = (label: string, ply: number): Offer => does(label, { kind: 'again', ply });
 
-/** Where there is nothing left to look at in a game, with `fen` on the board. */
-const afterGame = ({ id }: GameSubject, review: GameReview, fen: string): readonly Offer[] => [
+/** Where there is nothing left to look at in a game, with `fen` on the board. After a mistake of the player's the pill has a game from before it. */
+const afterGame = ({ id }: GameSubject, review: GameReview, fen: string, slipped = false): readonly Offer[] => [
   ...(review.moves.some(({ puzzles }) => puzzles.length > 0) ? [does('Puzzles from this game', { kind: 'puzzles', game: id })] : []),
-  ...(isOver(fen) ? [] : [does('Play it on from here', { kind: 'play' })]),
+  ...(slipped || isOver(fen) ? [] : [does('Play it on from here', { kind: 'play' })]),
   does('Look at another game', { kind: 'games' }),
   ...openingOf(review),
 ];
@@ -175,7 +176,7 @@ function afterMoment(subject: GameSubject, review: GameReview, ideas: Known['ide
       ...(wasAsked(items, fen, why.message) ? [] : [why]),
       ...on,
       ...(idea && !last ? [does('Puzzles on this idea', { kind: 'idea', pattern: idea.pattern, game: id, ply })] : []),
-      ...(last ? afterGame(subject, review, fen) : []),
+      ...(last ? afterGame(subject, review, fen, mine) : []),
     ],
   };
 }
@@ -338,7 +339,9 @@ function onBoard(board: Board, known: Known, items: readonly TranscriptItem[]): 
     }
     case 'play': {
       if (isAgainst(board) && playEnding(board) !== null) {
-        const options = [...alongPath(board, known.path), ...(line.moves.length < WORTH_A_LOOK || wasSaid(items, COSTLY) ? [] : [say(COSTLY)])];
+        // Once it is said which move cost the most, there is only why.
+        const asks = known.costs === null ? (line.moves.length < WORTH_A_LOOK ? null : COSTLY) : known.costs[0] ? `Why is ${known.costs[0].move} bad?` : null;
+        const options = [...alongPath(board, known.path), ...(asks === null || wasSaid(items, asks) ? [] : [say(asks)])];
         return options.length === 0 ? null : { prompt: null, options };
       }
       if (subject.pasted !== null) return analyses ? only(does('Keep it and look at it', { kind: 'keep' })) : null;
@@ -363,8 +366,6 @@ function aboutLesson({ drill, branch }: LessonSubject, lesson: Lesson): Offers |
 }
 
 const COSTLY = 'Which of my moves cost the most?';
-/** Moves of both sides together. In a shorter game none cost the most, and the coach has no answer. */
-const WORTH_A_LOOK = 10;
 const wasSaid = (items: readonly TranscriptItem[], words: string) => items.some((item) => item.kind === 'user' && item.text === words);
 
 /** In a lesson the way back under the board says "Back to the lesson" too, and leads to the one on show. */

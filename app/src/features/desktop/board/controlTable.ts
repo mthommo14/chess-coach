@@ -13,9 +13,9 @@ export type Act =
   | 'take' | 'leave' | 'hint' | 'show' | 'skip' | 'keep' | 'better' | 'next' | 'again' | 'takeBack' | 'resign' | 'playAgain' | 'otherColour' | 'through'
   | 'close' | 'white' | 'black' | 'others' | 'reload' | 'follow';
 
-/** `step` is an icon alone and `main` the round one between the steps. `sides` asks which side to take. */
+/** `step` is an icon alone and `main` the round one between the steps. `sides` asks which side to take, and `playOut` against whom. */
 export interface Control {
-  readonly act: Exclude<Act, 'white' | 'black'> | 'sides';
+  readonly act: Exclude<Act, 'white' | 'black'> | 'sides' | 'playOut';
   readonly look: 'step' | 'main' | 'quiet' | 'bare' | 'ink';
   readonly label: string;
   /** What is written on it where there is little room. It is one half of a choice, so it keeps its words longer than the rest. */
@@ -142,7 +142,7 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
         left: steps(facts, runs(board, facts)),
         // Pale on every other move. If it came only with a mistake, the step under the mouse would go away from there, and
         // the next press would be for "To the end".
-        right: facts.slips ? [off({ act: 'again', look: 'quiet', label: 'Try it again', icon: 'undo-2' }, !facts.graded)] : [],
+        right: facts.slips ? [off({ act: 'again', look: 'quiet', label: 'Try it again', icon: 'undo-2' }, !facts.graded), off({ act: 'playOut', look: 'quiet', label: 'Play it out', icon: 'swords' }, !facts.graded)] : [],
       };
 
     case 'puzzles': {

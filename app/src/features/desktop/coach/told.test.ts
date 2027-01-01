@@ -13,10 +13,19 @@ import { whereOf } from './messages';
 import { readMoves } from './moves';
 import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
 
-const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, noMiss: null, strength: null, level: null, job: null, analyses: true, ideas: [], again: null, path: null, coming: false, gone: false, lost: null };
+const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, noMiss: null, strength: null, level: null, job: null, analyses: true, ideas: [], again: null, path: null, coming: false, gone: false, lost: null, costs: null };
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 4 };
 const board = (subject: Subject, set = {}) => newBoard('b', subject, { line: LINE, ...set });
 const words = (rows: readonly { readonly parts: readonly unknown[] }[]) => rows.map(({ parts }) => parts.join('|'));
+
+test('a game against Stockfish that is over says what its moves were worth as soon as that is known', () => {
+  const over = resign({ ...gameFrom('b', {}), line: lineFrom(START_FEN, ['e2e4', 'e7e5'].map((uci) => ({ uci })), 'me') });
+  const costs = [{ move: '1.e4', before: 52, after: 30 }];
+  const parts = (known: Partial<Known>) => standsOf(over, { ...NOTHING, ...known })!.parts;
+  expect(parts({})).toEqual(['You gave up at move 2.']);
+  expect(parts({ costs })).toEqual(['You gave up at move 2.', 'Stockfish took a quick look. Of your moves, 1.e4 cost the most: it took you from 52% to 30%.']);
+  expect(parts({ costs, level: 'new' }).at(-1)).toBe('Stockfish took a quick look. Of your moves, 1.e4 cost the most.');
+});
 
 test('a move and what the server says about it read as one sentence', () => {
   expect(aboutMove('15...Qg5+', 'Lets them win a knight, starting with 16.f4.')).toBe('15...Qg5+ lets them win a knight, starting with 16.f4.');

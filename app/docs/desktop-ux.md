@@ -504,6 +504,10 @@ While the games are on their way there is something to do: five puzzles stand on
   The next game begins on the same board, and the one before it hangs beside it with all its moves, and stays under Games (`drive/aside.ts`).
   It is kept in the same way when the coach puts something else on its board, or when the next puzzle comes, and "Undo" puts it back on its board.
   A game knows its review by name (`looked`), so it does not matter where the two hang.
+- What the player's moves were worth is said under the sentence about the end, once this browser's Stockfish has looked at every position (`coach/cost.ts`).
+  It names up to three moves that cost 10 points of win chance or more, or says that none gave much away.
+  It is a quick look, so it has no labels and no stories, and somebody who is new to chess gets no numbers.
+  A game that began in the middle of another is weighed from its first move on.
 - The hosted copy analyses no game that was played here, so "Go through it" goes to the first move there and says in one line that practice games are not analysed on this site.
   Under Games such a game says how long it was and never "Not gone through yet".
 
@@ -702,7 +706,9 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
   Puzzles that come back begin in a thread of their own, because in this one the coach can have said how they go (`puzzlesAgain` in `coach/doing.ts`).
 - What is pressed many times in a row stays under the mouse.
   In a game with a mistake of the player's, "Try it again" stands in the bar on every move and is pale where there is nothing to try again.
-  It once came only with the mistake: the bar grew, "To the end" came to lie under the mouse, and the next step was the end of the game.
+  Beside it, under the same rule, is "Play it out": a game against Stockfish from just before that mistake, in a thread of its own (`shell/PlayOut.tsx`).
+  Its menu asks against whom, and the first choice is as strong as the opponent's rating says they were (`opponent_level` in `docs/api.md`).
+  "Try it again" once came only with the mistake: the bar grew, "To the end" came to lie under the mouse, and the next step was the end of the game.
   Before the first move the bar says "Start", which has the place of a move, because a long name there would do the same.
 - That a piece can be taken is asked over the text box, with its answers.
   The bar, and the head of a phone's sheet, only say "Stockfish waits" then, and the bar says it itself where the coach's sheet is put away.

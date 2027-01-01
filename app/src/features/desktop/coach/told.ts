@@ -18,6 +18,7 @@ import { hasBegun, isAgainst, isAnyGame, isTwo, playFen } from '../store/play';
 import { missOf, sessionOf, setOf } from '../store/subjects';
 import { endOf, isSilent, moverOf, noteOn, SILENT } from './aiTalk';
 import { badWords, goodWords, type Telling } from './chanceWords';
+import { costWords, type Cost } from './cost';
 import { endOfPlay } from './ended';
 import { saysOfSet, type Told } from './messages';
 import { scoreWords } from './setEnd';
@@ -52,6 +53,8 @@ export interface Known {
   readonly coming: boolean;
   /** The piece that they lost a moment ago against Stockfish, where they want to hear of it. */
   readonly lost: Loss | null;
+  /** Their moves that cost the most in a game against Stockfish that is over. Null until this browser has looked at all of it. */
+  readonly costs: readonly Cost[] | null;
 }
 
 /** Names that keep their capital inside a sentence. */
@@ -309,7 +312,8 @@ export function standsOf(board: Board, known: Known): Told | null {
     case 'ai': return row(known.ai && endOf(known.ai, board.line));
     case 'play': {
       const end = row(endOfPlay(board, known.level));
-      return end ? { ...end, ended: playFen(board) } : row(known.lost && lossWords(known.lost));
+      const parts = end && known.costs ? [...end.parts, costWords(known.costs, telling(known))] : end?.parts;
+      return end ? { ...end, parts: parts!, ended: playFen(board) } : row(known.lost && lossWords(known.lost));
     }
     case 'lesson': case 'note': return null;
   }

@@ -49,6 +49,13 @@ describe('the course of a game that was played here', () => {
     const black = lineFrom('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', ['f7f6', 'd2d4', 'g7g5'].map((uci) => ({ uci })), 'me');
     expect(courseOfPlay(black, [80, 90, 9999]).moments).toEqual([{ ply: 3, grade: 'blunder', name: '2...g5, where it turned' }]);
   });
+  test('of a game that began in the middle of another the first move counts as well, once it is known how it stood there', () => {
+    const line = lineFrom('rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2', ['g2g4', 'd8h4'].map((uci) => ({ uci })), 'me');
+    expect(courseOfPlay(line, [-9999, -10_000]).moments).toEqual([]);
+    const course = courseOfPlay(line, [-9999, -10_000], -50);
+    expect(course.moments).toEqual([{ ply: 1, grade: 'blunder', name: '2.g4, where it turned' }]);
+    expect(course.shares[0]).toBeLessThan(50);
+  });
   test('a game in which nobody gave much away has none', () => expect(courseOfPlay(line, [10, 20, 0, 15]).moments).toEqual([]));
 });
 

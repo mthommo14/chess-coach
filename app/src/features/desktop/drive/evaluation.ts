@@ -118,12 +118,17 @@ export const wasPlayed = (board: Board): boolean => (isAgainst(board) || isTwo(b
 export const scoresOf = ({ line }: Board, engine: EngineState, lines: number): (number | null)[] =>
   line.moves.map(({ fen }) => scoreAt(engine, fen, lines) ?? (isOver(fen) ? finalScore(fen) : null));
 
+/** White's score where the game began, when that is a position from the middle of one. */
+export const startScore = ({ line }: Board, engine: EngineState, lines: number): number | null => (line.start === START_FEN ? null : scoreAt(engine, line.start, lines));
+
 /** What has no numbers from the server gets its graph from the engine here, from the start on: a game between AIs that goes on, and one that was just played. */
 function coursePositions(board: Board, most: number): Look[] {
   const { subject, line, trial } = board;
   const live = subject.kind === 'ai' && subject.status !== null && subject.status !== 'done';
   if (trial || !(live || wasPlayed(board))) return [];
-  return line.moves.slice(0, most).filter((move) => !isOver(move.fen)).map((move) => ({ fen: move.fen, lines: 1, depth: COURSE_DEPTH }));
+  // A game that began in the middle of one is weighed from its first move on.
+  const fens = [...(live || line.start === START_FEN ? [] : [line.start]), ...line.moves.map(({ fen }) => fen)];
+  return fens.slice(0, most).filter((fen) => !isOver(fen)).map((fen) => ({ fen, lines: 1, depth: COURSE_DEPTH }));
 }
 
 /** A board on the table, with its review when it has one. */

@@ -199,3 +199,11 @@ describe('the boards on the table share what the engine looks at', () => {
     expect(looks.map(({ fen }) => fen)).toEqual([first[1], second[2], ...first, ...second]);
   });
 });
+
+test('a game from the middle of another is looked at from where it began, so that its first move can be weighed', () => {
+  const start = line.moves[0]!.fen;
+  const from = (fen: string, moves: Board['line']['moves']) => resign({ ...gameFrom('p', { fen }), line: { start: fen, moves, cursor: moves.length } });
+  const looked = (board: Board) => asks(board, null, 1, false).filter(({ depth }) => depth === 12).map(({ fen }) => fen);
+  expect(looked(from(start, line.moves.slice(1, 3)))).toEqual([start, line.moves[1]!.fen, line.moves[2]!.fen]);
+  expect(looked(from(line.start, line.moves.slice(0, 2)))).toEqual([line.moves[0]!.fen, line.moves[1]!.fen]);
+});
