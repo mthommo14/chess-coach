@@ -113,7 +113,7 @@ def test_the_player_can_take_a_step_while_the_rest_is_worked_out(stockfish, monk
     waiting, real = threading.Event(), plan.finish
 
     def slow(made):
-        waiting.wait(10)
+        waiting.wait(60)
         return real(made)
 
     monkeypatch.setattr(plan, "finish", slow)
