@@ -23,6 +23,11 @@ Files without a folder are in `engine/src/chess_coach/`.
    No model has been asked anything so far.
 5. **You open the game.**
    The server puts the review together (`review.py`), with a plain sentence for each move, also by fixed rules (`commentary.py`).
+6. **Some minutes later the labels of the moves get finer.**
+   At first a move is called a mistake or a blunder only by the win chance that it lost.
+   A second job then has Stockfish look at the game twice more, and the rules of `move_labels.py` go by all of it (`labelled_games.py`).
+   They know a great move and a miss as well, and the open review shows them by itself.
+   Nobody waits for that job, so it makes room for every other one.
 
 ## From a question to an answer
 

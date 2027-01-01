@@ -2,7 +2,7 @@
 
 It takes jobs out of the queue (`work_queue.py`), one at a time, and does each in a process of its own (`do`), so that
 what goes wrong with one player's games ends there. The process that stays holds the job in the queue meanwhile, and
-ends the other when it was stopped or when somebody waits for a first game. What a job has found so far is on the disk,
+ends the other when it was stopped or when somebody waits for a game. What a job has found so far is on the disk,
 so whoever does it next carries on from there.
 
 - Its files are in a folder of their own, never in that of the player whose computer it is. Everything of a player is in
@@ -59,6 +59,7 @@ LONGEST = 2 * 3600.0  # that one part may take. Sixteen games take twenty minute
 TELL = 2.0  # seconds between two reports of how far it is
 NEW_GAMES = 3  # that a refresh analyses before anything else
 IN_ONE_TURN = 10  # of the others that it analyses while there are too few to see a pattern
+LABELLED_IN_ONE_TURN = 5  # games. They take some minutes, and are on the site together
 LOG_BYTES = 1_000_000
 
 STOPPED = "The computer that looks at games stopped with an error."
@@ -215,7 +216,7 @@ class Worker:
             elif work_queue.pressing(job):
                 going.end()
                 work_queue.give_back(job)
-                log.info("%s waits, because somebody has no game yet", job["player_id"])
+                log.info("%s of %s waits for something that comes first", job["kind"], job["player_id"])
             else:
                 if time.monotonic() - going.held > HOLD:
                     work_queue.renew(job)
@@ -444,7 +445,7 @@ def _first(job: dict, telling: _Telling) -> After:
         found = newcomer.part(job["part"], _doing(telling), partial(_set_kind, job))
         telling.show(result={"ready": found["ready"]})
     if not found["more"]:
-        return partial(work_queue.finish, job, found.get("note") or "Finished")
+        return partial(_finish, job, found.get("note") or "Finished")
     ready = found["ready"]
     return partial(work_queue.next_part, job, f"{ready} of {found['of']} games {_are(ready)} ready.")
 
@@ -500,7 +501,7 @@ def _refresh(job: dict, telling: _Telling) -> After:
     goes_on = ready < wanted and (job["part"] == 0 or ready > ready_before)
     if goes_on and not work_queue.has_first(job["player_id"]):
         return partial(work_queue.next_part, job, f"{ready} of {wanted} games {_are(ready)} ready.")
-    return partial(work_queue.finish, job, _at_its_end(found, ready))
+    return partial(_finish, job, _at_its_end(found, ready))
 
 
 def _waiting_of(games: list[str]) -> list[str]:
@@ -534,7 +535,36 @@ def _game(job: dict, telling: _Telling) -> After:
     doing = _doing(telling)
     result = jobs.look_at(doing, job["args"])
     doing.show(result=result)
+    return partial(_finish, job, "Finished")
+
+
+def _finish(job: dict, step: str) -> None:
+    """It is done, and the moves of its games have yet to be labelled. That is in the line first, so that whoever hears
+    that this one is done finds it there."""
+    from chess_coach import labelled_games
+
+    if config.moves_parquet().exists() and labelled_games.unlabelled():
+        work_queue.labels(job["player_id"], job["args"].get("game_id"))
+    work_queue.finish(job, step)
+
+
+def _labels(job: dict, telling: _Telling) -> After:
+    """The labels of some games, or of the one that this is about. Its `ready` is how many the site has of them."""
+    from chess_coach import labelled_games
+
+    with _with_their_tables(job):
+        pass
+    game_id = job["args"].get("game_id")
+    telling.tell(step=jobs.LABELLING)
+    labelled_games.behind(1 if game_id else LABELLED_IN_ONE_TURN, game_id, lambda: None, make_room=False)
+    more = labelled_games.into_the_database()
+    if more:
+        telling.show(result={"ready": labelled_games.count()})
+    if more and not game_id and labelled_games.unlabelled():
+        return partial(work_queue.next_part, job, work_queue.WAITS)
     return partial(work_queue.finish, job, "Finished")
 
 
-_BODIES: dict[str, Callable[[dict, _Telling], After]] = {"first": _first, "refresh": _refresh, "game": _game}
+_BODIES: dict[str, Callable[[dict, _Telling], After]] = {
+    "first": _first, "refresh": _refresh, "game": _game, "labels": _labels,
+}  # fmt: skip

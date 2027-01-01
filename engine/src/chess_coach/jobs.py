@@ -30,8 +30,11 @@ from chess_coach.work_queue import JobError
 MAX_DAYS = 365
 REFRESH_DAYS = 7  # how far back a refresh looks unless told otherwise
 TIME_CLASSES = (*config.TIME_CLASSES, "all")
+LABELS = "labels"  # the job that gives the moves of analysed games their labels. It follows the others by itself
+LABELLED_AFTER_A_REFRESH = 10  # games at the least, so that those from before there were labels get theirs as well
 STALE = timedelta(minutes=2)  # a queued job whose process never reported in
 WAIT_FOR_LOCK = 6 * 3600.0
+LABELLING = "Labelling the moves of your games"
 
 
 class NoJobsHereError(JobError):
@@ -84,6 +87,24 @@ def bring_older() -> dict:
     in the queue already, since the moment the day was changed (`accounts_store`), and this gives the same job."""
     chosen = config.player()
     return start("refresh", {"since": chosen.since if chosen else None})
+
+
+def label_after(kind: str, result: dict) -> None:
+    """Have the moves labelled of what a job has analysed. It is there before that job is done, so that whoever hears
+    that it is done finds this one, and it searches nothing until then (`labelled_games`)."""
+    from chess_coach import labelled_games
+
+    if not config.moves_parquet().exists() or not labelled_games.unlabelled():
+        return
+    games = 1 if kind == "game" else None if kind == "first" else max(LABELLED_AFTER_A_REFRESH, result["new_games"])
+    for job in state.list_jobs(active_only=True):
+        if job["kind"] == LABELS:  # its games are for the new one as well. What Stockfish found is kept
+            _stop(job)
+            others = job["args"]["games"]
+            games = None if games is None or others is None else games + others
+    job, added = state.add_job(LABELS, {"games": games, "game_id": result.get("game_id")})
+    if added:
+        _spawn(job["id"])
 
 
 def _of_the_site() -> str | None:
@@ -237,17 +258,21 @@ def get(job_id: str) -> dict:
     return job if here else _checked(job)
 
 
-def active() -> list[dict]:
+def active(*, behind: bool = False) -> list[dict]:
+    """What waits or goes on, the newest first. With `behind` also the labelling, which nobody asked for and nobody
+    waits for: the games can be looked at and added to meanwhile."""
     if here := _in_the_queue():
-        return work_queue.active(here)
-    return [j for j in map(_checked, state.list_jobs(active_only=True)) if j["status"] in ("queued", "running")]
+        found = work_queue.active(here)
+    else:
+        found = [j for j in map(_checked, state.list_jobs(active_only=True)) if j["status"] in ("queued", "running")]
+    return [job for job in found if behind or job["kind"] != LABELS]
 
 
 def latest(limit: int) -> list[dict]:
-    """The newest jobs, also those that have ended."""
+    """The newest jobs, also those that have ended, without the labelling."""
     if here := _in_the_queue():
         return work_queue.latest(here, limit)
-    return [_checked(j) for j in state.list_jobs(limit=limit)]
+    return [_checked(j) for j in state.list_jobs(limit=limit, but=LABELS)]
 
 
 def found_so_far(game_id: str) -> dict | None:
@@ -273,7 +298,7 @@ def stop_all() -> None:
     if here := _in_the_queue():
         work_queue.stop(here)
         return
-    for job in active():
+    for job in active(behind=True):
         _stop(job)
 
 
@@ -317,7 +342,10 @@ def run(job_id: str) -> None:
     tell = partial(_tell_here, job_id)
     try:
         state.update_job(job_id, pid=os.getpid(), step="Waiting for Stockfish to be free")
-        if job["kind"] == "game":
+        if job["kind"] == LABELS:
+            state.update_job(job_id, status="running", step=LABELLING)
+            result = _label(tell, job["args"])
+        elif job["kind"] == "game":
             state.update_job(job_id, status="running", step="Reading the game")
             result = look_at(Doing(tell, tell), job["args"])
         else:
@@ -329,6 +357,8 @@ def run(job_id: str) -> None:
                     result = newcomer.run(Doing(tell, tell))
                 else:
                     result = _refresh(Doing(tell, tell), job["args"])
+        if job["kind"] != LABELS:
+            label_after(job["kind"], result)
         state.update_job(job_id, result=result, status="done", step=result.get("note") or "Finished")
     except BaseException as err:
         state.update_job(job_id, status="failed", error=_plain(err))
@@ -414,6 +444,20 @@ def _refresh(doing: Doing, args: dict) -> dict:
     _after_analysis(doing)
     none = analyse.none_played(days, time_class=time_class)
     return {"new_games": new} | ({"note": none} if none else {})
+
+
+def _label(tell: Callable[..., None], args: dict) -> dict:
+    """A review shows its labels as soon as its game has them: `ready` counts those games."""
+    from chess_coach import labelled_games, lock
+
+    def told() -> None:
+        labelled_games.into_the_database()
+        tell(result={"ready": labelled_games.count()})
+
+    with contextlib.suppress(lock.BusyError):  # somebody has typed the command, and that does the same
+        labelled_games.behind(args["games"], args["game_id"], told)
+    told()
+    return {"ready": labelled_games.count()}
 
 
 def _find(game_id: str) -> dict:

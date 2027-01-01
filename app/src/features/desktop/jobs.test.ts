@@ -10,7 +10,7 @@ import { showToast } from './toast';
 
 jest.mock('@/api/client', () => {
   const actual = jest.requireActual('@/api/client');
-  return { ...actual, api: { startJob: jest.fn(), job: jest.fn(), jobs: jest.fn() } };
+  return { ...actual, api: { startJob: jest.fn(), job: jest.fn(), jobs: jest.fn().mockResolvedValue([]) } };
 });
 jest.mock('./resource', () => ({ invalidate: jest.fn() }));
 jest.mock('./toast', () => ({ showToast: jest.fn() }));
@@ -25,6 +25,7 @@ const listed = () => renderToStaticMarkup(createElement(() => useJobs().map(({ i
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
+  jest.mocked(api.jobs).mockResolvedValue([]);
 });
 afterEach(() => jest.useRealTimers());
 
@@ -141,6 +142,7 @@ describe('older games', () => {
     resumeJobs();
     await jest.advanceTimersByTimeAsync(0);
     expect([...listed()].sort()).toEqual(['job_new', 'job_older']);
+    jest.mocked(api.jobs).mockResolvedValue([]);
     await end({ status: 'done' });
     expect(jest.mocked(showToast).mock.calls).toEqual([[OLDER]]);
     expect(listed()).toEqual(['job_new']);
@@ -177,6 +179,40 @@ test('analysing one game leaves the other reviews alone', async () => {
   // How many were looked at, the moves worth a double exclamation mark and the puzzles come from it as well.
   expect(dropped).toEqual(expect.arrayContaining(['games', 'player', 'progress', 'brilliant', 'sets:training', 'path', 'strength']));
   expect(dropped).not.toContain('game:');
+});
+
+test('the labels that come after a game are followed without a word, and the open review is read again with them', async () => {
+  const labels = (changes: Partial<Job>) => job({ id: 'job_l', kind: 'labels', game_id: '5', ready: null, ...changes });
+  start.mockResolvedValue(job({ id: 'job_g', kind: 'game', game_id: '5' }));
+  read.mockResolvedValueOnce(job({ id: 'job_g', kind: 'game', game_id: '5', status: 'done', ready: 1 }));
+  jest.mocked(api.jobs).mockResolvedValue([labels({ status: 'queued' })]);
+  await startJob({ kind: 'game', game: '5' });
+  await jest.advanceTimersByTimeAsync(1000);
+  expect(jest.mocked(showToast).mock.calls).toEqual([['Analysis ready']]);
+  expect(listed()).toEqual(['']);
+  const next = async (answer: Partial<Job>) => {
+    jest.mocked(invalidate).mockClear();
+    read.mockResolvedValueOnce(labels(answer));
+    await jest.advanceTimersByTimeAsync(10_000);
+    return jest.mocked(invalidate).mock.calls.flat();
+  };
+  expect(await next({})).toEqual([]);
+  expect(await next({ ready: 7 })).toEqual(['game:']);
+  expect(await next({ ready: 8, status: 'done' })).toEqual(['game:']);
+  const asked = read.mock.calls.length;
+  await jest.advanceTimersByTimeAsync(60_000);
+  expect(read).toHaveBeenCalledTimes(asked);
+  expect(showToast).toHaveBeenCalledTimes(1);
+});
+
+test('nobody is told of labels that could not be made', async () => {
+  jest.mocked(api.jobs).mockResolvedValue([job({ id: 'job_l', kind: 'labels' })]);
+  read.mockResolvedValue(job({ id: 'job_l', kind: 'labels', status: 'failed', error: 'Stockfish stopped.' }));
+  resumeJobs();
+  await jest.advanceTimersByTimeAsync(60_000);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(listed()).toEqual(['']);
+  expect(showToast).not.toHaveBeenCalled();
 });
 
 test('a job the server has forgotten is not waited for, and one it could not be asked about is', async () => {

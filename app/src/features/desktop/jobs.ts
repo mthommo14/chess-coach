@@ -20,6 +20,7 @@ const ASLEEP_POLL_MS = 30_000;
 /** How long until it is worth asking about a job again. */
 export function pollAfter({ kind, ready, ahead, asleep }: Pick<Job, 'kind' | 'ready' | 'ahead' | 'asleep'>): number {
   if (asleep) return ASLEEP_POLL_MS;
+  if (kind === 'labels') return PARTS_POLL_MS;
   if (kind !== 'game' && ready) return PARTS_POLL_MS;
   if (ahead) return SLOW_POLL_MS;
   return kind === 'game' ? GAME_POLL_MS : POLL_MS;
@@ -27,6 +28,8 @@ export function pollAfter({ kind, ready, ahead, asleep }: Pick<Job, 'kind' | 're
 
 /** Jobs still going, and failed ones until they are started again. */
 let jobs: readonly Job[] = [];
+/** Those that a page tells of. The labels of moves come by themselves, some minutes after a review, and nobody is told. */
+let shown: readonly Job[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let misses = 0;
 const names = new Map<string, string>();
@@ -36,6 +39,7 @@ const listeners = new Set<() => void>();
 
 function set(next: readonly Job[]) {
   jobs = next;
+  shown = next.filter((job) => job.kind !== 'labels');
   for (const listener of listeners) listener();
 }
 
@@ -58,9 +62,18 @@ function changed(job: Job) {
 
 const sayReady = (job: Job) => showToast(names.has(job.id) ? `Analysis ready: ${names.get(job.id)}` : 'Analysis ready');
 
+/** News of the labels: how many games have them by now. Whichever review is open may be one of those. */
+function labelled(job: Job, before: Job) {
+  if (going(job)) renew(job);
+  else set(jobs.filter((other) => other.id !== job.id));
+  if (job.ready !== before.ready) invalidate('game:');
+}
+
 function finished(job: Job, before: Job) {
   set(jobs.filter((other) => other.id !== job.id));
   changed(job);
+  // Its games get the labels of their moves next, which is a job that began by itself.
+  resumeJobs();
   if (quiet.delete(job.id)) return;
   if (job.kind === 'refresh') showToast(names.get(job.id) ?? 'Your games are up to date');
   // The first of them were ready long ago, and an account without games has none to announce.
@@ -88,7 +101,8 @@ function went(job: Job, before: Job) {
 function hear(job: Job) {
   const before = jobs.find(({ id }) => id === job.id);
   if (!before) return;
-  if (job.status === 'done') finished(job, before);
+  if (job.kind === 'labels') labelled(job, before);
+  else if (job.status === 'done') finished(job, before);
   else went(job, before);
 }
 
@@ -181,7 +195,7 @@ function subscribe(listener: () => void) {
 }
 
 export function useJobs(): readonly Job[] {
-  return useSyncExternalStore(subscribe, () => jobs, () => jobs);
+  return useSyncExternalStore(subscribe, () => shown, () => shown);
 }
 
 export const isGoing = going;

@@ -96,6 +96,39 @@ def test_the_order_of_different_work(clock):
     ]  # fmt: skip
 
 
+def test_labels_come_after_everything_else_and_make_room_for_it(clock):
+    one, other = people(2)
+    q.labels(one)
+    clock.at += 1
+    q.labels(one, "g1")
+    job = q.claim("w")
+    assert (job["kind"], job["args"]) == ("labels", {"game_id": "g1"})  # somebody has asked for that game
+    q.finish(job, "Finished")
+    job = q.claim("w")
+    assert (job["kind"], job["args"]) == ("labels", {}) and not q.pressing(job)
+    clock.at += 1
+    # Nobody waits behind labels, so nobody is told of them.
+    assert q.refresh(other)["ahead"] is None and q.latest(one, 5) == []
+    assert [found["kind"] for found in q.active(one)] == ["labels"]
+    assert q.pressing(job)
+    q.give_back(job)
+    asked = q.claim("w")
+    assert (asked["player_id"], asked["kind"]) == (other, "refresh") and q.claim("w")["kind"] == "labels"
+
+
+def test_labels_that_go_on_stay_last(clock):
+    one, other = people(2)
+    q.labels(one)
+    q.next_part(q.claim("w"), q.WAITS)
+    clock.at += 1
+    job = q.first(other)
+    for _ in range(9):
+        q.next_part(q.claim("w"), "Some are ready.")
+    assert q.get(other, job["id"])["status"] == "queued"
+    assert q.claim("w")["kind"] == "first"
+    assert [found["kind"] for found in q.active(one)] == ["labels"]
+
+
 def test_the_same_twice_is_one_job(tables):
     world.add("acct_00000000p1")
     with ThreadPoolExecutor(8) as pool:

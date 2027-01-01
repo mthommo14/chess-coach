@@ -58,7 +58,18 @@ def main() -> None:
     import httpx
     from psycopg.conninfo import conninfo_to_dict
 
-    from chess_coach import analyse, cli, endpoints, newcomer, openings, postgres, puzzles, supabase, worker
+    from chess_coach import (
+        analyse,
+        cli,
+        endpoints,
+        labelled_games,
+        newcomer,
+        openings,
+        postgres,
+        puzzles,
+        supabase,
+        worker,
+    )
     from tests.sites_fake import Sites
     from tests.supabase_fake import Supabase
 
@@ -79,6 +90,7 @@ def main() -> None:
 
     openings.download = no_network
     puzzles.run = lambda workers, on_progress: None
+    labelled_games.unlabelled = lambda: []  # nothing here is about the labels, and they take a real Stockfish
     noted = Path(told["noted"])
 
     def slowly(engine, board, depth):

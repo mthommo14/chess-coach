@@ -274,6 +274,84 @@ def test_a_published_database_from_before_the_table_still_shows_its_games(asked)
     assert found["labelled_by"] == "bands" and [move["label"] for move in found["moves"]]
 
 
+# ---------- behind the other jobs ----------
+
+
+@pytest.fixture
+def spawned(monkeypatch):
+    found = []
+    monkeypatch.setattr(jobs, "_spawn", found.append)
+    monkeypatch.setattr(jobs, "workers", lambda: 1)
+    return found
+
+
+def after(kind: str, result: dict) -> dict:
+    """The job that a job of this kind leaves behind, while it says itself that it is done."""
+    jobs.label_after(kind, result)
+    return next(job for job in jobs.active(behind=True) if job["kind"] == jobs.LABELS)
+
+
+def test_a_game_that_was_just_looked_at_gets_its_labels_by_itself(asked, spawned, monkeypatch):
+    """The review is there with the bands first, and the job that follows gives it its labels."""
+    monkeypatch.setattr(jobs, "look_at", lambda doing, args: {"game_id": args["game_id"], "new_games": 1, "ready": 1})
+    looked, _ = state.add_job("game", {"game_id": "three moves"})
+    jobs.run(looked["id"])
+    assert jobs.get(looked["id"])["status"] == "done"
+    assert review.review("three moves")["labelled_by"] == "bands" and asked == []
+    [job_id] = spawned
+    jobs.run(job_id)
+    # That game and no other, though there are newer ones without labels.
+    assert {row[0] for row in tables()["move_labels"]} == {"three moves"}
+    assert review.review("three moves")["labelled_by"] == "rules"
+    done = jobs.get(job_id)
+    assert (done["status"], done["result"]) == ("done", {"ready": 1})
+
+
+def test_each_review_has_its_labels_as_soon_as_they_are_made(asked, spawned, monkeypatch):
+    told, tell = [], jobs._tell_here
+
+    def hear(job_id, **values):
+        tell(job_id, **values)
+        if "result" in values:
+            told.append((values["result"]["ready"], len({row[0] for row in tables()["move_labels"]})))
+
+    monkeypatch.setattr(jobs, "_tell_here", hear)
+    jobs.run(after("first", {})["id"])
+    assert told == [(n, n) for n in (*range(1, len(NAMES) + 1), len(NAMES))]
+    jobs.label_after("refresh", {"new_games": 0})
+    assert len(spawned) == 1  # there is nothing left to label
+
+
+def test_nobody_is_told_of_the_labels_and_nobody_can_start_them(asked, spawned, monkeypatch):
+    monkeypatch.setattr(jobs, "_alive", lambda pid, job_id: True)
+    job = after("refresh", {"new_games": 2})
+    assert job["args"] == {"games": jobs.LABELLED_AFTER_A_REFRESH, "game_id": None}
+    assert jobs.active() == [] and jobs.latest(5) == [] and review.freshness()["running_jobs"] == []
+    with TestClient(api.create_app()) as client:
+        [listed] = client.get("/api/jobs").json()["jobs"]
+        assert (listed["id"], listed["kind"]) == (job["id"], "labels")
+        assert client.post("/api/jobs", json={"kind": "labels"}).status_code == 400
+    with pytest.raises(jobs.JobError):
+        jobs.start("labels", {})
+    jobs.stop_all()
+    assert jobs.active(behind=True) == []
+
+
+def test_a_game_that_somebody_waits_for_goes_before_those_that_are_being_labelled(asked, spawned):
+    first = after("refresh", {"new_games": 12})
+    second = after("game", {"game_id": "castling"})
+    assert jobs.get(first["id"])["status"] == "failed"  # it was stopped, and its games are for the second one
+    assert second["args"] == {"games": 13, "game_id": "castling"}
+    assert after("first", {})["args"]["games"] is None
+
+
+def test_labels_that_are_being_made_in_a_window_are_left_to_that(asked, spawned):
+    job = after("first", {})
+    with lock.labels():
+        jobs.run(job["id"])
+    assert jobs.get(job["id"])["status"] == "done" and asked == []
+
+
 # ---------- whoever waits comes first ----------
 
 

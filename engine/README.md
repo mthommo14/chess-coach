@@ -200,12 +200,16 @@ A game shows one or the other and never some of each (`labelled_games.in_game`).
 - A worker needs about two seconds for each position, less or more by the game, and most of that is the full-size Stockfish.
   It holds one Stockfish of each size, which take up to 850 MB of memory together, so on a computer with little memory give `--workers` a small number.
   `--games 10` labels only the newest ten that have no labels.
+- The app does the same by itself (`labelled_games.behind`): every job that analyses games leaves a job `labels` behind, which labels some games with two workers (see "Background jobs").
+  The command is for all the games at once.
 - Each game is kept in `parquet/move_labels.parquet` as soon as it is done, and all of them go into `coach.duckdb` when the command ends.
+  The job puts each game there as soon as it has its labels.
   A rebuild of that database takes the file with it.
 - A game is labelled again only when the rules have a new version, or when the app shows another best move than before, which `analyse --endings` can cause.
   Its searches are still in `depths.sqlite` then.
 - It waits while a player on this computer has a job under way, and its processes get only the time that nobody else wants.
   It does not know of the jobs that `worker` does for the site.
+  When the computer is busy with other programs for hours, there may be no labels for as long.
 - A game that the rules refuse has the searches that lack something made once more.
   If that does not help it is left out, and the log says why.
 - No other table changes, so accuracies, mistakes, patterns, puzzles and reports are the same before and after.
@@ -649,6 +653,10 @@ Only one job at a time changes one player's data.
 A single game holds the lock only while it is put among the others, so it can be looked at while a hundred older ones are.
 Somebody waits for it, so it runs at the usual priority, and so do the first games of a new player.
 A refresh runs below it.
+A job that has analysed games leaves another one behind, `labels`, for the labels of their moves (`jobs.label_after`).
+It takes some minutes, nobody waits for it, and no page or answer of the coach tells of it: `jobs.active()` leaves it out unless it is asked for.
+It runs below the usual priority and searches nothing while the player has any other job.
+A later one takes its place and its games, so that a game somebody has just asked for is labelled first.
 Jobs of different players run side by side, so a review of one game does not wait for the first look at all the games of a new player.
 `job_status` with `wait` holds for up to 45 seconds until there is news, so the coach can answer about a new game in the same turn.
 

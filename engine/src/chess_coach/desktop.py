@@ -293,7 +293,7 @@ def router() -> APIRouter:
 
     @r.get("/jobs")
     def job_list() -> dict:
-        return {"jobs": [jobs.shown(j) for j in jobs.active()]}
+        return {"jobs": [jobs.shown(j) for j in jobs.active(behind=True)]}
 
     @r.post("/jobs")
     def job_start(body: JobIn) -> dict:

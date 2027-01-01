@@ -938,6 +938,7 @@ A `GameSummary` plus everything the review screen shows.
   They aim to feel like the ones players know from Chess.com.
   `bands` is for a game that has none of those yet: its labels go by the win chance that each move lost, and there is no `Great` and no `Miss` among them.
   A game never has some of each.
+  A game begins with `bands`, and the [job](#job) `labels` gives it the others some minutes later.
   It is `null` for a game that is not analysed.
 - `misses` counts the player's moves with the label `Miss`, as `mistakes` and `blunders` count those two here.
   It is 0 with `bands`, and `null` for a game that is not analysed.
@@ -998,7 +999,7 @@ Long work in the background.
 }
 ```
 
-- `kind` is `refresh` (fetch the newest games and analyse the new rapid ones), `game` (analyse one game) or `first` (a new player's games).
+- `kind` is `refresh` (fetch the newest games and analyse the new rapid ones), `game` (analyse one game), `first` (a new player's games) or `labels` (see below).
   `first` starts by itself when a player with an account is added.
   It fetches their games from their day `since` on, the newest 5,000 at the most, and analyses the newest one in full, so that there is something to look at within half a minute or so on a computer that is not busy.
   The review comes first, and the puzzles from the game some time after it.
@@ -1012,6 +1013,13 @@ Long work in the background.
   `ready` turns from `null` to a number in the first, and is how many games of the player's `time_class` are analysed and on the screens.
   The games that were fetched are there from then on too, also when none of them was analysed.
   It is `null` again while such a job looks for new games once more, and always for a `refresh` on the player's own computer.
+- `labels` gives the moves of analysed games the labels of the `rules` ([GameReview](#gamereview)).
+  Nobody starts it: it is there by the time that a `game`, a `refresh` or a `first` is `done`, if any game lacks those labels.
+  After a `game` it is about that one, which is its `game_id`, and games that were waiting for labels already come after it.
+  After a `first` it is about every game, and after a `refresh` about the newest 10 that have none, or as many as came in when that is more.
+  On the hosted copy it goes on after both of these until every analysed game has them.
+  `ready` is how many games have labels on the screens, so a review is to be read again when it grows.
+  Nobody waits for it: it stands still while another job goes on, the app says nothing of it, and it is not counted in `ahead`.
 - `status` is `queued`, `running`, `done` or `failed`.
 - On the hosted copy the owner's computer does the work, for one player at a time, and everybody's first game comes before anybody's second part.
   A later part steps aside when somebody waits for a first game or for a game they have asked for, and goes on afterwards with what it had found.
@@ -2117,7 +2125,7 @@ Send them whenever they are known, because a piece that was just taken and not t
 
 ### GET /api/jobs
 
-Returns `{ "jobs": [Job, ...] }`: the ones queued or running.
+Returns `{ "jobs": [Job, ...] }`: the ones queued or running, `labels` among them.
 
 ### POST /api/jobs
 

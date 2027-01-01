@@ -9,6 +9,8 @@ Nobody waits for this, so it makes room. It holds the pipeline's lock only for t
 the database, and while a player's job is under way it searches nothing. It knows of the jobs on this computer, and not
 of those that `worker` does for the site.
 
+The app needs no command: every job that analyses games is followed by one that labels some (`behind`).
+
 A review shows a game's labels in place of the bands as soon as every move has one (`in_game`). No other table changes.
 """
 
@@ -36,6 +38,7 @@ log = logging.getLogger("chess_coach.labelled_games")
 LOOK = 3.0  # seconds between two looks whether a job is under way
 WAIT_FOR_LOCK = 20.0  # seconds that the table waits for a step that changes the others
 GIVE_UP = 3  # games in a row on which Stockfish failed
+BEHIND_WORKERS = 2  # beside whatever else the computer does. Each takes up to 850 MB of memory
 
 
 def run(games: int | None = None, workers: int | None = None) -> None:
@@ -51,12 +54,25 @@ def run(games: int | None = None, workers: int | None = None) -> None:
         except KeyboardInterrupt:
             print("Stopped. The games that were done keep their labels.")
         finally:
-            _into_the_database()
+            into_the_database()
         left = len(unlabelled())
     if left:
         print(f"{_games(left)} without labels. Run this again to go on.")
     else:
         print("Every analysed game has its labels.")
+
+
+def behind(games: int | None, first: str | None, told: Callable[[], None], make_room: bool = True) -> None:
+    """The same as a job behind the others (`jobs.LABELS`): at most so many games, `first` before the newest. `told`
+    hears of each that has its labels. The worker of the site needs no room to be made: it does one job at a time, and
+    ends this one when there is another."""
+    with lock.labels():
+        _label(games, min(BEHIND_WORKERS, jobs.workers()), first, told, make_room)
+
+
+def count() -> int:
+    """How many games have labels."""
+    return kept()["game_id"].n_unique()
 
 
 def _games(n: int) -> str:
@@ -112,17 +128,20 @@ def _keep(game_id: str, found: Found) -> None:
     replace(part, file())
 
 
-def _into_the_database() -> None:
-    """Have the table in coach.duckdb as it is in the file. Every other table stays as it is."""
+def into_the_database() -> bool:
+    """Have the table in coach.duckdb as it is in the file, and every other table as it was. Returns whether that
+    changed anything."""
     if not coach_db().exists() or _in_the_database():  # it takes the file with it when it is built
-        return
+        return False
     try:
         with lock.pipeline(wait_seconds=WAIT_FOR_LOCK):
             if not _in_the_database():  # by now
                 db.put("move_labels")
+                return True
     except (lock.PipelineBusyError, db.DatabaseBusyError):
         print("The labels are kept. They are not in coach.duckdb yet, because something else has it open: the next "
               "refresh puts them there, and so does running this again.")  # fmt: skip
+    return False
 
 
 def _in_the_database() -> bool:
@@ -173,13 +192,28 @@ class _Pair:
 Ask = Callable[[Callable[[_Pair], object]], concurrent.futures.Future]
 
 
-def _label(games: int | None, workers: int) -> None:
+def _label(
+    games: int | None,
+    workers: int,
+    first: str | None = None,
+    told: Callable[[], None] = lambda: None,
+    make_room: bool = True,
+) -> None:
     tried: set[str] = set()
-    todo = unlabelled()[:games]
+
+    def waiting() -> list[dict]:
+        """Asked again after each game, because a job can have brought a newer one."""
+        left = [one for one in unlabelled() if one["game_id"] not in tried]
+        left.sort(key=lambda one: one["game_id"] != first)
+        return left if games is None else left[: games - len(tried)]
+
+    todo = waiting()
     if not todo:
         return
     print(f"{_games(len(todo))} to label, the newest first. Ctrl+C stops it, and what is done stays.", flush=True)
     room, failed, began, moves = _Room(), 0, time.monotonic(), 0
+    if not make_room:
+        room.close()
     with stockfish.side_by_side(workers, _Pair) as ask:
         try:
             while todo:
@@ -196,10 +230,9 @@ def _label(games: int | None, workers: int) -> None:
                     found = []
                 if found:
                     _keep(game["game_id"], found)
+                    told()
                 moves += game["moves"]
-                # What is left is asked again each time, because a job can have brought a newer game.
-                left = [one for one in unlabelled() if one["game_id"] not in tried]
-                todo = left if games is None else left[: games - len(tried)]
+                todo = waiting()
                 spent = time.monotonic() - began - room.waited
                 print(_so_far(game, bool(found), len(tried), todo, spent / moves), flush=True)
         finally:

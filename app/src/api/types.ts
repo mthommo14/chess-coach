@@ -890,8 +890,8 @@ type JobStatus = 'queued' | 'running' | 'done' | 'failed';
 
 export interface Job {
   readonly id: string;
-  /** `first` is a new player's games. */
-  readonly kind: 'refresh' | 'game' | 'first';
+  /** `first` is a new player's games, and `labels` gives the moves of analysed games their labels after any of the others. */
+  readonly kind: 'refresh' | 'game' | 'first' | 'labels';
   readonly game_id: string | null;
   readonly status: JobStatus;
   readonly step: string | null;
@@ -900,7 +900,7 @@ export interface Job {
   readonly error: string | null;
   /**
    * How many analysed games are on the screens already, for `first`, and for a `refresh` of the hosted copy once its first
-   * turn is over. For `game` it is 1 once its whole review is there.
+   * turn is over. For `game` it is 1 once its whole review is there, and for `labels` how many games have them.
    */
   readonly ready: number | null;
   /** How many players come before this one on the hosted copy. Null when it is their turn, or where that does not apply. */

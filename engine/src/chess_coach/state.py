@@ -934,10 +934,13 @@ def get_job(job_id: str) -> dict | None:
     return _job(row) if row else None
 
 
-def list_jobs(active_only: bool = False, limit: int = 10) -> list[dict]:
-    where = "WHERE status IN ('queued', 'running')" if active_only else ""
+def list_jobs(active_only: bool = False, limit: int = 10, but: str = "") -> list[dict]:
+    """The newest first, without those of the kind `but`."""
+    going = "AND status IN ('queued', 'running')" if active_only else ""
     with connect() as con:
-        rows = con.execute(f"SELECT * FROM jobs {where} ORDER BY created_at DESC, id DESC LIMIT ?", (limit,)).fetchall()
+        rows = con.execute(
+            f"SELECT * FROM jobs WHERE kind <> ? {going} ORDER BY created_at DESC, id DESC LIMIT ?", (but, limit)
+        ).fetchall()
     return [_job(r) for r in rows]
 
 

@@ -3,7 +3,7 @@
 The site puts a job in, and `worker.py` takes them out, one at a time and never two of one player. A job is one row
 from beginning to end. A `first` has several parts (`newcomer.PARTS`), and goes back into the line after each, further
 behind: so everybody's first game comes before anybody's second part. A `refresh` does the same while its player has
-too few games that are analysed.
+too few games that are analysed. The `labels` of the moves come last of all, and each job that analyses puts them in.
 
 - A worker holds what it has taken for `LEASE` seconds and renews that while it works. When it dies, somebody else
   gets the same part. Each try has a token of its own, and a try that has lost its token can write nothing any more.
@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 from chess_coach import state
 
 REMOVE, FIRST, GAME, REFRESH, LATER = -1, 0, 2, 3, 9  # who goes first: the smallest
+LABELS = 10  # after all of them, and those of one game that somebody has asked for before those of many
 # By its part, of a `first`, and of a `refresh` once it goes on. The last holds for any further one.
 FIRST_PARTS = (FIRST, 5, 6, 7, 8)
 LEASE = 60.0  # seconds
@@ -168,6 +169,13 @@ def game(player_id: str, game_id: str, con=None) -> dict:
         return _add(con, player_id, "game", args, GAME if today < SOON_GAMES else LATER)
 
 
+def labels(player_id: str, game_id: str | None = None) -> dict:
+    """The labels of the moves of one game, or of all that have none yet. The worker puts them in."""
+    args = {"game_id": game_id} if game_id else {}
+    with _changing() as con:
+        return _add(con, player_id, "labels", args, LABELS if game_id else LABELS + 1)
+
+
 def stop(player_id: str, con=None) -> None:
     """End everything of one player at once, and forget that it was there. A part that is being worked on is given up
     within seconds and can write nothing any more. What was published stays."""
@@ -214,11 +222,12 @@ def has_first(player_id: str) -> bool:
 
 
 def latest(player_id: str, limit: int) -> list[dict]:
+    """The newest, also those that have ended, without the labels, which nobody asked for."""
     with state.common() as con:
         found = con.execute(
-            "SELECT * FROM work WHERE player_id = ? AND kind <> 'remove' ORDER BY created_at DESC, id DESC LIMIT ?",
-            (player_id, limit),
-        ).fetchall()
+            "SELECT * FROM work WHERE player_id = ? AND kind NOT IN ('remove', 'labels') "
+            "ORDER BY created_at DESC, id DESC LIMIT ?", (player_id, limit),
+        ).fetchall()  # fmt: skip
         return [_told(con, row) for row in found]
 
 
@@ -246,9 +255,10 @@ def _iso(seconds: float) -> str:
 
 
 def _ahead(con, row) -> int | None:
-    """How many other players come before this job. None when it is next."""
+    """How many other players come before this job. None when it is next. Labels never do: they are ended for it."""
     found = con.execute(
-        "SELECT count(DISTINCT player_id) FROM work WHERE player_id <> ? AND kind <> 'remove' AND (status = 'running' "
+        "SELECT count(DISTINCT player_id) FROM work WHERE player_id <> ? "
+        "AND kind NOT IN ('remove', 'labels') AND (status = 'running' "
         f"OR (status = 'queued' AND not_before <= ? AND player_id IN ({_ALLOWED}) "
         "AND (priority, created_at, id) < (?, ?, ?)))",
         (row["player_id"], time.time(), row["priority"], row["created_at"], row["id"]),
@@ -326,12 +336,14 @@ AND NOT EXISTS (SELECT 1 FROM work o WHERE o.player_id = w.player_id AND o.id <>
 
 def pressing(job: dict) -> bool:
     """Whether somebody waits for a game, who may be the same player, while this is something that nobody waits for. A
-    later part of a `first` takes up to twenty minutes, and a new player is to have their first game within one."""
+    later part of a `first` takes up to twenty minutes, and a new player is to have their first game within one.
+    Labels make room for whatever else there is to do."""
     if job["priority"] <= GAME:
         return False
+    before = LABELS - 1 if job["kind"] == "labels" else GAME
     with state.common() as con:
         found = con.execute(
-            f"SELECT 1 FROM work w WHERE {_READY} AND w.priority <= ? LIMIT 1", (time.time(), job["id"], GAME)
+            f"SELECT 1 FROM work w WHERE {_READY} AND w.priority <= ? LIMIT 1", (time.time(), job["id"], before)
         )
         return bool(found.fetchall())
 
@@ -440,9 +452,10 @@ def finish(job: dict, step: str) -> None:
 
 
 def next_part(job: dict, step: str) -> None:
-    """This part of a `first` or a `refresh` is done, and the next one waits for its turn."""
+    """This part of a job is done, and the next one waits for its turn."""
     part = job["part"] + 1
-    _write(job, status="queued", part=part, priority=FIRST_PARTS[min(part, len(FIRST_PARTS) - 1)], step=step,
+    priority = job["priority"] if job["kind"] == "labels" else FIRST_PARTS[min(part, len(FIRST_PARTS) - 1)]
+    _write(job, status="queued", part=part, priority=priority, step=step,
            attempts=0, not_before=time.time(), done=0, total=0, **_LET_GO)  # fmt: skip
 
 
@@ -501,7 +514,7 @@ def nightly() -> int:
         found = con.execute(
             "SELECT p.id, p.time_zone FROM account_players p JOIN accounts a ON a.id = p.account_id "
             f"WHERE a.seen_at >= ? AND p.id IN ({_ALLOWED}) AND NOT EXISTS (SELECT 1 FROM work w "
-            "WHERE w.player_id = p.id AND (w.status IN ('queued', 'running') "
+            "WHERE w.player_id = p.id AND ((w.kind <> 'labels' AND w.status IN ('queued', 'running')) "
             "OR (w.kind = 'refresh' AND w.updated_at > ?)))", (now - SEEN, now - len(NIGHT) * 3600.0 - 3600.0),
         ).fetchall()  # fmt: skip
         night = [r["id"] for r in found if datetime.fromtimestamp(now, ZoneInfo(r["time_zone"])).hour in NIGHT]

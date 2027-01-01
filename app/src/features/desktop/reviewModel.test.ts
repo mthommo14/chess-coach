@@ -7,7 +7,7 @@ import { gradeName, gradeOf, hasBetter, isBad, isBest, isColoured, isMarked, wor
 
 const move = (ply: number, by: 'you' | 'opponent', more: Partial<ReviewMove> = {}): ReviewMove => ({
   ply, san: 'e4', uci: 'e2e4', fen_before: '', label: 'Best', by, eval_cp: 20, win: 52, best: null, clock_s: null, spent_s: null, puzzles: [],
-  mark: null, comment: '', best_comment: null, best_line: [], reply_line: [], stop: false, ...more,
+  mark: null, comment: '', best_comment: null, best_line: [], reply_line: [], close_call: null, stop: false, ...more,
 });
 const MOVES = [move(1, 'you', { mark: 'book' }), move(2, 'opponent', { label: 'Mistake', stop: true }), move(3, 'you', { stop: true })];
 
