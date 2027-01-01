@@ -27,13 +27,17 @@ interface State {
 /** Keeps a part that cannot be drawn from taking the rest with it. */
 export class ErrorBoundary extends Component<Props, State> {
   override state: State = { failed: false, code: null };
+  private last: unknown;
 
   static getDerivedStateFromError() {
-    return { failed: true };
+    return { failed: true, code: null };
   }
 
   override componentDidCatch(error: unknown) {
-    void keepError(error).then((code) => this.setState({ code }));
+    this.last = error;
+    void keepError(error).then((code) => {
+      if (this.last === error) this.setState({ code });
+    });
     // The picture of the last visit (early/draw.ts) lies over the app, and over this too. It sees that something stands under
     // it once this script is done, and only then can it be asked to give way.
     if (this.props.root) queueMicrotask(() => window.firstScreen?.give());

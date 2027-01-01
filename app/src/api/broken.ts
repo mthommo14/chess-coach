@@ -25,7 +25,10 @@ export function keepError(error: unknown, at = ''): Promise<string | null> {
   const key = JSON.stringify(what);
   const before = told.get(key);
   if (before) return before;
-  const code = send(key).catch(() => null);
+  const code = send(key).catch(() => {
+    told.delete(key);
+    return null;
+  });
   told.set(key, code);
   return code;
 }
@@ -35,6 +38,7 @@ async function send(body: string): Promise<string | null> {
   const token = typeof process === 'undefined' ? undefined : process.env.EXPO_PUBLIC_CHESS_COACH_TOKEN;
   const headers = { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
   const response = await fetch(`${apiOrigin()}/api/errors`, { method: 'POST', headers, body });
+  if (response.status >= 500) throw new Error('not kept');
   const { code } = (await response.json()) as { readonly code?: unknown };
   return typeof code === 'string' ? code : null;
 }

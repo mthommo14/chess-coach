@@ -33,12 +33,20 @@ test('the same one again is not sent again, and has the same code', async () => 
 });
 
 test.each([
-  ['cannot be reached', () => answer.mockRejectedValue(new TypeError('Failed to fetch'))],
-  ['answers with no code', () => answer.mockResolvedValue({ json: async () => ({ code: null }) })],
-  ['answers with something else', () => answer.mockResolvedValue({ json: async () => JSON.parse('<html>') })],
-])('when the server %s there is no code, and nothing else happens', async (why, fails) => {
+  ['cannot be reached', '2:1', () => answer.mockRejectedValue(new TypeError('Failed to fetch'))],
+  ['is being replaced', '2:2', () => answer.mockResolvedValue({ status: 503, json: async () => ({ error: { code: 'unavailable' } }) })],
+  ['answers with something else', '2:3', () => answer.mockResolvedValue({ json: async () => JSON.parse('<html>') })],
+])('when the server %s there is no code, and the same one is sent again the next time', async (_, at, fails) => {
+  const error = broke(at);
   fails();
-  expect(await keepError(broke(`2:${why.length}`))).toBeNull();
+  expect(await keepError(error)).toBeNull();
+  answer.mockResolvedValue({ json: async () => ({ code: '7KQ2MX' }) });
+  expect([await keepError(error), sent.length]).toEqual(['7KQ2MX', 2]);
+});
+
+test('when the server keeps no more that day there is no code, and the same one is not sent again', async () => {
+  answer.mockResolvedValue({ json: async () => ({ code: null }) });
+  expect([await keepError(broke('2:4')), await keepError(broke('2:4')), sent.length]).toEqual([null, null, 1]);
 });
 
 test('what breaks after a press is told, and what the server refused, was given up or came from elsewhere is not', () => {
