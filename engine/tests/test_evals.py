@@ -4,11 +4,12 @@ import asyncio
 import json
 import time
 
+import duckdb
 import pytest
 
-from chess_coach import state
+from chess_coach import config, state
 from chess_coach.coach import openrouter, paid
-from evals import bank_cases, blame, checks, client, compare, judge, money, rescore, run
+from evals import bank_cases, blame, checks, client, compare, held_out, judge, money, rescore, run
 from evals.client import Call, Talk, Turn
 from evals.teaching import the_lesson
 from tests.test_openrouter import asks, server, stream  # noqa: F401  (server is a fixture)
@@ -162,6 +163,19 @@ def test_looking_for_the_steps_over_midnight_pays_what_it_cost_and_not_less_than
     lost = blame.Lost("one.1", 0, "want0", "Says what it is", False, True, 0.1)
     blame.find_steps([lost], {"one.1": {}}, None)
     assert money.spent() == pytest.approx(0.002)
+
+
+def test_the_day_of_the_cleanest_game_is_the_players_and_may_start_with_a_zero(data_dir, monkeypatch):
+    monkeypatch.setenv("CHESS_COACH_TIME_ZONE", "Pacific/Kiritimati")  # 14 hours ahead of UTC
+    with duckdb.connect(str(config.coach_db())) as con:
+        con.execute("CREATE TABLE games (game_id TEXT, opp_username TEXT, end_time TIMESTAMPTZ)")
+        con.execute("CREATE TABLE game_reports (game_id TEXT, accuracy DOUBLE)")
+        con.execute("INSERT INTO games VALUES ('1', 'example_opponent', '2026-12-02 11:00:00+00')")  # the 3rd there
+        con.execute("INSERT INTO game_reports VALUES ('1', 91.0)")
+    check = held_out.the_cleanest_game().checks["names one of the most accurate"]
+    for right in ("The one of 3 December.", "The one of 03 December 2026."):
+        assert check(talk(right)) is None, right
+    assert check(talk("The one of 13 December."))
 
 
 def test_every_case_has_its_own_name():
