@@ -86,16 +86,16 @@ def _fork(line: _Line) -> bool:
 
 
 def _discovers(board: chess.Board, move: chess.Move) -> bool:
-    """Whether `move` opens a line for a check by another piece."""
+    """Whether `move` opens a line for a check by another piece. The rook that castles has moved itself."""
     after = board.copy(stack=False)
     after.push(move)
-    return any(square != move.to_square for square in after.checkers())
+    return not board.is_castling(move) and any(square != move.to_square for square in after.checkers())
 
 
 def _discovered(line: _Line) -> bool:
     if line.second and not line.simply_taken() and _discovers(line.then, line.second):
         return True
-    if not line.pays():
+    if not line.pays() or line.before.is_castling(line.first):
         return False
     opened = chess.SquareSet.between(line.second.from_square, line.second.to_square)
     moved = line.second.from_square == line.first.to_square

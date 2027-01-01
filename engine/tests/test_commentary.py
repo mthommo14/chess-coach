@@ -370,9 +370,13 @@ def test_a_win_the_score_does_not_bear_out_is_not_said_to_be_missed(before, miss
     ("4k2r/ppp2pp1/2n5/1B6/3P4/6B1/PPP2PPP/4K3 b k - 0 1", "h8h4", "e1d2", "Bxh4 a6 Bxc6+ bxc6",
      "Misses a way to win a rook."),
     # Here the pin is the reason: the pawn on e6 looks at the knight and may not take it back.
-    ("4k3/p7/4p3/3b4/8/2N5/8/4R1K1 b - - 0 1", "a7a5", "g1f2", "Nxd5 Kd7 Nc3", "Misses a way to win a bishop with a pin."),
+    ("4k3/p7/4p3/3b4/8/2N5/8/4R1K1 b - - 0 1", "a7a5", "g1f2", "Nxd5 Kd7 Nc3",
+     "Misses a way to win a bishop with a pin."),
+    # Castling checks with the rook while the king attacks the one on b2. Nothing was in the way of either.
+    ("4k3/p5pp/8/8/8/8/1r3PPP/R3K3 b Q - 0 1", "e8d8", "a1a3", "O-O-O+ Kc7 Kxb2 Kc6", "Misses a way to win a rook. "),
     # A fork: the king goes, and the knight takes the rook.
-    ("r3k3/8/p7/3N4/8/8/8/6K1 b - - 0 1", "a6a5", "g1f1", "Nc7+ Kd7 Nxa8 a4", "Misses a way to win a rook with a fork."),
+    ("r3k3/8/p7/3N4/8/8/8/6K1 b - - 0 1", "a6a5", "g1f1", "Nc7+ Kd7 Nxa8 a4",
+     "Misses a way to win a rook with a fork."),
 ])  # fmt: skip
 def test_a_tactic_is_named_only_where_it_wins_something(fen, lead, uci, best, said):
     board = chess.Board(fen)
