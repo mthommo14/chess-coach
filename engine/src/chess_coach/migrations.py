@@ -8,6 +8,7 @@ To change the tables, add a step. Never edit one that has gone out: the database
 - The SQL runs in both databases. `postgres.from_sqlite` translates the types, and no more.
 - While a new version goes live the one before it still runs on the same tables, and it may have to come back. So a
   new column can be empty or has a default, and nothing is renamed or dropped while a version that uses it is live.
+- `backup.py` makes the tables of an old backup again by the steps that they had had, so none is ever taken out.
 """
 
 import re

@@ -932,6 +932,7 @@ These stay on the owner's computer, and [docs/operations.md](../docs/operations.
   So after each sign-in, and with each `accounts delete`, `accounts_store.finish` finishes what was cut short and clears away every schema and file of a player who is in no account.
   It knows them by their id, `acct_` and ten letters, which nobody else can have, so it never touches the players of the owner, whatever the settings say.
   Another copy of the program that runs at that moment can still have fetched files on its disk: no request reaches them, and they go with that copy.
+  A backup from before still has what was deleted from the database, until it is deleted itself ([docs/operations.md](../docs/operations.md#back-up)).
 - **The owner's commands** need the hosted copy's settings: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach accounts list`.
 - **What an instance remembers**: a conversation's current position and an unfinished lesson draft are held in memory, as they are locally, so they are lost when Vercel starts another instance.
 - **A slow answer**: Vercel ends a request after 300 seconds, so an answer that is not done after 240 is given up (`HOSTED_SECONDS` in `coach/chat.py`).

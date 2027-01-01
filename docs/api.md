@@ -1068,7 +1068,7 @@ It is empty when nobody has been set up yet, and then the app shows its first vi
 Counting takes longer than everything else here together, and a first visit waits for this answer.
 
 `?database=true` also asks the database that holds what people have saved, for a service that watches the site.
-The answer then has `"database": "ready"` as well, and when the database does not answer it is `503` with `unavailable`.
+The answer then has `"database": "ready"` as well, and when the database does not answer it is `503` with `unavailable`, after 18 seconds at the latest.
 Anybody may ask, so what one question found holds for 10 seconds, for everybody who asks that copy of the server.
 The app never asks for it: without the parameter the field is not there, and the answer says nothing of the database.
 

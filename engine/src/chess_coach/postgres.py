@@ -32,7 +32,7 @@ from chess_coach.config import player
 SCHEMA_NAME = "chess_coach"  # the usual player's; any other has their id after it
 PORT = 6543
 LOCK = 7_221_904_118  # any fixed number: the advisory lock of the usual player's schema (`lock_of`)
-MAX_CONNECTIONS = 4  # for each copy of the program
+MAX_CONNECTIONS = 4  # for each copy of the program, and `alive.py` asks on one of its own
 MAKING = 2  # of them at most make tables for new players, so that whoever is here already finds one free
 ROW_BYTES = 200  # what a row takes besides its values: its header and its entries in the indexes, near enough
 WAIT_SECONDS = 15  # for a free connection
