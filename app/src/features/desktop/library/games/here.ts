@@ -45,9 +45,10 @@ const inWords = (opponent: string): string => opponent.replace(', step', ' at st
 export const saidHere = ({ outcome, opponent }: Pick<GameHere, 'outcome' | 'opponent'>): string => `${SAID[outcome]} ${inWords(opponent)}`;
 
 const movesOf = ({ line }: Board) => plural(Math.ceil(line.moves.length / 2), 'move');
-/** Under the board that shows how it ended. */
-export const aboutHere = ({ board }: Pick<GameHere, 'board'>): string => `This is how it ended, after ${movesOf(board)}. We have not gone through it yet.`;
-export const rowHere = ({ board, outcome, opponent }: GameHere) => ({ title: outcomeText(outcome, opponent), detail: `${movesOf(board)}. Not gone through yet` });
+/** Under the board that shows how it ended. The hosted copy never looks at one of these, so there it does not wait for that. */
+export const aboutHere = ({ board }: Pick<GameHere, 'board'>, hosted: boolean): string =>
+  `This is how it ended, after ${movesOf(board)}. ${hosted ? 'Practice games are not analysed on this site, but you can step through it.' : 'We have not gone through it yet.'}`;
+export const rowHere = ({ board, outcome, opponent }: GameHere, hosted: boolean) => ({ title: outcomeText(outcome, opponent), detail: hosted ? movesOf(board) : `${movesOf(board)}. Not gone through yet` });
 
 /** How it ended, for the board of the page. It is a picture: the game itself stays where it was played. */
 export const endHere = ({ board, outcome, opponent }: GameHere, id: string): Board => ({

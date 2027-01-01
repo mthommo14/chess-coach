@@ -34,10 +34,13 @@ describe('the games against Stockfish that nobody has gone through', () => {
 
   it('say how they ended and that they wait', () => {
     const [game] = gamesHere([thread('a', [over('one')], 1)]);
-    expect(rowHere(game!)).toEqual({ title: 'Lost to Stockfish, step 3', detail: '2 moves. Not gone through yet' });
+    expect(rowHere(game!, false)).toEqual({ title: 'Lost to Stockfish, step 3', detail: '2 moves. Not gone through yet' });
     expect(saidHere(game!)).toBe('You lost to Stockfish at step 3');
     expect(saidHere({ outcome: 'won', opponent: 'Stockfish' })).toBe('You beat Stockfish');
-    expect(aboutHere(game!)).toBe('This is how it ended, after 2 moves. We have not gone through it yet.');
+    expect(aboutHere(game!, false)).toBe('This is how it ended, after 2 moves. We have not gone through it yet.');
+    // Nobody will go through it on the hosted copy, so nothing there says "yet".
+    expect(rowHere(game!, true).detail).toBe('2 moves');
+    expect(aboutHere(game!, true)).toBe('This is how it ended, after 2 moves. Practice games are not analysed on this site, but you can step through it.');
   });
 
   it('are shown where they ended, on a board of the page', () => {

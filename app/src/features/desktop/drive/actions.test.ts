@@ -2,6 +2,7 @@
 import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
 
 import type * as ClientModule from '@/api/client';
+import type * as SiteModule from '@/api/site';
 import type { ChatEvent, ChatSummary, ChatTurn, KeepGame, Puzzle, PuzzleSet } from '@/api/types';
 import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
@@ -35,6 +36,7 @@ jest.mock('@/api/client', () => ({ ...jest.requireActual<object>('@/api/client')
 jest.mock('../engine/engine', () => ({ engine: { play: jest.fn(), look: jest.fn(), rest: jest.fn() }, useEngine: jest.fn() }));
 
 const load = () => ({
+  ...jest.requireActual<typeof SiteModule>('@/api/site'),
   ...jest.requireActual<typeof WorkspaceModule>('../store/workspace'),
   ...jest.requireActual<typeof TurnsModule>('../coach/turns'),
   ...jest.requireActual<typeof ActionsModule>('./actions'),
@@ -479,6 +481,24 @@ describe('a game against Stockfish that is over', () => {
     expect(boards()).toEqual(['e4 e5 Nf3 Nc6', '']);
     // It is not over, so the page of games does not count it.
     expect(listed()).toEqual([]);
+  });
+
+  test('is stepped through on the hosted copy, which says that it analyses none of them', async () => {
+    put(over());
+    page.run(({ setSite }) => setSite({ hosted: true, access: 'in', players: null }));
+    await page.run(({ goThroughIt }) => goThroughIt());
+    expect(mockApi.keepGame).not.toHaveBeenCalled();
+    expect(thread().boards).toHaveLength(1);
+    expect(thread().boards[0]!.line.cursor).toBe(0);
+    expect(toast().text).toBe('Practice games are not analysed on this site. You can still step through it.');
+  });
+
+  test('says why when the server could not take it', async () => {
+    put(over());
+    mockApi.keepGame.mockRejectedValue(page.run(({ ApiError }) => new ApiError('bad_request', 'That game cannot be read.', 400)));
+    await page.run(({ goThroughIt }) => goThroughIt());
+    expect(toast().text).toBe('That game cannot be read.');
+    expect(listed()).toEqual([3]);
   });
 
   test('gets its review although another one began while it was sent', async () => {

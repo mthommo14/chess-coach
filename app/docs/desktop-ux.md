@@ -504,6 +504,8 @@ While the games are on their way there is something to do: five puzzles stand on
   The next game begins on the same board, and the one before it hangs beside it with all its moves, and stays under Games (`drive/aside.ts`).
   It is kept in the same way when the coach puts something else on its board, or when the next puzzle comes, and "Undo" puts it back on its board.
   A game knows its review by name (`looked`), so it does not matter where the two hang.
+- The hosted copy analyses no game that was played here, so "Go through it" goes to the first move there and says in one line that practice games are not analysed on this site.
+  Under Games such a game says how long it was and never "Not gone through yet".
 
 ## The pages of learning
 

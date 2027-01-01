@@ -589,13 +589,14 @@ function backTo(before: Board, thread: string, game: string, kept: string | null
 /**
  * The game that is over, from its first move, or from the good move of a puzzle that it goes on from. The browser's own
  * Stockfish says what each move is worth, and where a whole game can be looked at, a board with the moves that turned it
- * comes beside this one.
+ * comes beside this one. The hosted copy looks at no practice games, and says so.
  */
 export async function goThroughIt() {
   const board = workspace.onShow();
   const { id: thread } = workspace.active();
   stepTo(leadOf(board));
   if (!canLookThrough(board)) return;
+  if (isHosted()) return showToast('Practice games are not analysed on this site. You can still step through it.', { short: 'Practice games are not analysed here', of: thread });
   const { opponent, outcome } = lookedAt(board);
   try {
     const { id, job } = await api.keepGame(keepGame(board, new Date()));
@@ -607,8 +608,8 @@ export async function goThroughIt() {
     change((one) => (one.subject.kind === 'play' ? { ...one, subject: { ...one.subject, looked: id } } : one), played);
     update((space) => threads.putBoardAfter(space, thread, played, { ...review, name: 'The game again' }));
     focusBoard();
-  } catch {
-    // The hosted copy looks at no games. The moves are on the board, and that is said nowhere to be missing.
+  } catch (error) {
+    failed(error);
   }
 }
 
