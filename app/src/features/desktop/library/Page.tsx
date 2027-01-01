@@ -130,10 +130,9 @@ export function Section({ title, detail, filter, about, children }: {
 }
 
 /** A quiet word with an arrow, in the head of a section. Its words are the choice that is set. */
-export function Filter({ title, items, children }: { readonly title: string; readonly items: readonly MenuItem[]; readonly children: ReactNode }) {
-  const set = items.find((item) => item.on);
+export function Filter({ title, items, children }: { readonly title: string; readonly items: readonly MenuItem[]; readonly children: string }) {
   return (
-    <MenuBtn title={title} items={items} bare className="filter" label={typeof set?.label === 'string' ? `${title}: ${set.label}` : title}>
+    <MenuBtn title={title} items={items} bare className="filter" label={`${title}: ${children}`}>
       {children}
       <Icon name="chevron-down" size={14} />
     </MenuBtn>
@@ -326,7 +325,7 @@ export function Coming({ what, count, label }: { readonly what: 'boards' | 'entr
 // ---------- settings ----------
 
 /** One line of a page of settings: what it is, what it does, and the choice at the right. */
-export function Setting({ title, about, children }: { readonly title: string; readonly about?: string; readonly children?: ReactNode }) {
+export function Setting({ title, about, children }: { readonly title: string; readonly about?: ReactNode; readonly children?: ReactNode }) {
   return (
     <div className="set">
       <span>

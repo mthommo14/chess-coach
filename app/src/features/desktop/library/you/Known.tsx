@@ -53,6 +53,9 @@ export function Known({ player }: { readonly player: PlayerDetails }) {
   );
 }
 
+/** When games were fetched last, or why that did not work, which is read out. */
+export const Fetched = ({ failed, children }: { readonly failed: boolean; readonly children: string }) => <span role={failed ? 'alert' : undefined}>{children}</span>;
+
 function Games({ player, hosted }: { readonly player: PlayerDetails; readonly hosted: boolean }) {
   const { picked, pick } = usePick(player.time_class);
   const job = useJobs().find(({ kind }) => kind !== 'game') ?? null;
@@ -60,7 +63,7 @@ function Games({ player, hosted }: { readonly player: PlayerDetails; readonly ho
   return (
     <Section title="Your games" about="Your rating, your progress and what to work on come from the games that count. The others are here all the same.">
       {hosted ? null : (
-        <Setting title={accountWords(player)} about={fetchingWords(job, player.fetched_at)}>
+        <Setting title={accountWords(player)} about={<Fetched failed={job?.status === 'failed'}>{fetchingWords(job, player.fetched_at)}</Fetched>}>
           <Btn look="quiet" icon="refresh-cw" busy={going} onClick={() => void refreshGames()}>Look for new games</Btn>
         </Setting>
       )}

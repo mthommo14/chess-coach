@@ -1,6 +1,6 @@
 // What the coach keeps in mind about the player between conversations: the plan they made, and its notes. All of it can be
 // read in full here, is changed by telling the coach, and is deleted for good when the player wants that.
-import { useState, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 
 import { api } from '@/api/client';
 import type { Kept, KeptNote, NoteKind, TrainingPlan } from '@/api/types';
@@ -20,11 +20,22 @@ const KINDS: readonly NoteKind[] = ['goal', 'preference', 'check', 'session'];
 
 export const keptCount = (kept: Kept | null): number => (kept ? kept.notes.length + (kept.plan ? 1 : 0) : 0);
 
+/** The buttons that delete, in the order they stand. */
+const forgets = () => [...document.querySelectorAll<HTMLElement>('.page :is(.kept .ib, .forget)')];
+
 export function InMind() {
   const { data, error } = useKept();
   const [open, setOpen] = useState<string | null>(null);
   const empty = data !== null && keptCount(data) === 0;
   const forget = data && [data.plan, ...data.notes].find((one) => one?.id === open);
+  /** The place of the one that was just deleted. The focus is on its button until the list comes without it, and goes on at the next one. */
+  const gone = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (gone.current === null || document.activeElement !== document.body) return;
+    const left = forgets();
+    (left[Math.min(gone.current, left.length - 1)] ?? document.querySelector<HTMLElement>('.page .blank .btn'))?.focus();
+    gone.current = null;
+  }, [data]);
   return (
     <>
       <Page
@@ -49,8 +60,8 @@ export function InMind() {
                   <ul className="kept">
                     {notes.map((note) => (
                       <li key={note.id}>
-                        <p>{note.text} <small>{dayText(note.created_at)}</small></p>
-                        <IconBtn icon="x" label="Forget it" onClick={() => setOpen(note.id)} />
+                        <p id={`kept-${note.id}`}>{note.text} <small>{dayText(note.created_at)}</small></p>
+                        <IconBtn icon="x" label="Forget it" about={`kept-${note.id}`} onClick={() => setOpen(note.id)} />
                       </li>
                     ))}
                   </ul>
@@ -60,7 +71,7 @@ export function InMind() {
           </>
         )}
       </Page>
-      {forget ? <Forget key={forget.id} of={forget} onClose={() => setOpen(null)} /> : null}
+      {forget ? <Forget key={forget.id} of={forget} onClose={() => setOpen(null)} onGone={() => (gone.current = forgets().indexOf(document.activeElement as HTMLElement))} /> : null}
     </>
   );
 }
@@ -84,7 +95,7 @@ function Plan({ plan, onForget }: { readonly plan: TrainingPlan; readonly onForg
 }
 
 /** The question before one of them is deleted, because that cannot be undone. */
-function Forget({ of: one, onClose }: { readonly of: TrainingPlan | KeptNote; readonly onClose: () => void }) {
+function Forget({ of: one, onClose, onGone }: { readonly of: TrainingPlan | KeptNote; readonly onClose: () => void; /** It is deleted, and the focus is where it was before the question. */ readonly onGone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const isPlan = 'days' in one;
@@ -95,6 +106,7 @@ function Forget({ of: one, onClose }: { readonly of: TrainingPlan | KeptNote; re
     api.deleteKept(one.id).then(
       () => {
         closeOver({ currentTarget });
+        onGone();
         for (const kind of ['kept', 'player']) invalidate(kind);
       },
       (error: unknown) => {

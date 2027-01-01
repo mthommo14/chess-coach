@@ -25,6 +25,7 @@ import { showToast } from '../../toast';
 import { Btn, Failed, Skeleton } from '../../ui';
 import { Page, Section, Setting } from '../Page';
 import { AskAccount } from './Account';
+import { Fetched } from './Known';
 import { PlayerRows } from './PlayerRows';
 import { Question } from './Question';
 import { deleting, devicesWords, fetchingAt, linkWhen, sinceWords, unlinking } from './words';
@@ -120,7 +121,7 @@ function Linked({ player, account: { link_from: from } }: { readonly player: Pla
   return (
     <>
       <Section title={`Your ${SITE_NAME[player.site]} account`}>
-        <Setting title={player.username} about={fetchingAt(job, player.fetched_at, zone)}>
+        <Setting title={player.username} about={<Fetched failed={job?.status === 'failed'}>{fetchingAt(job, player.fetched_at, zone)}</Fetched>}>
           <Btn look="quiet" busy={going} onClick={() => void refreshGames()}>Look for new games</Btn>
         </Setting>
         <Setting title={going && player.games === 0 ? 'Your games are on the way' : plural(player.games, 'game')} about={sinceWords(player.since)}>
