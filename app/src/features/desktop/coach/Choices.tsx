@@ -1,8 +1,14 @@
 // The answers to press, on top of the text box. They are never the only way: whatever is typed is an answer too.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
 import type { Choices as Offer } from '../store/model';
 import { useNumberKeys } from './numberKeys';
+
+/** How many letters the longer line has when these words stand in two, as even as they go. */
+export function halfOf(words: string): number {
+  const ends = [...words.matchAll(/ /g)].map(({ index }) => index);
+  return Math.min(words.length, ...ends.map((end) => Math.max(end, words.length - end - 1)));
+}
 
 export function Choices<One extends Offer>({ choices, own = false, question = null, waits = false, opens, onChoose }: {
   readonly choices: One | null;
@@ -66,7 +72,7 @@ export function Choices<One extends Offer>({ choices, own = false, question = nu
           {kept.prompt ? <h3>{kept.prompt}</h3> : question ? <h3 className="again" aria-hidden>{question}</h3> : null}
           <div ref={row} className="opts">
             {kept.options.map((option, index) => (
-              <button key={index} type="button" className={`opt${taken === index || aimed === index ? ' pressed' : ''}`} data-tip={quiet ? option.label : undefined} data-key={quiet ? index + 1 : undefined} popoverTarget={opens?.(option)} aria-haspopup={opens?.(option) ? 'menu' : undefined} onClick={(event) => press(index, event.currentTarget)}>
+              <button key={index} type="button" className={`opt${taken === index || aimed === index ? ' pressed' : ''}`} style={{ '--half': halfOf(option.label) } as CSSProperties} data-tip={quiet ? option.label : undefined} data-key={quiet ? index + 1 : undefined} popoverTarget={opens?.(option)} aria-haspopup={opens?.(option) ? 'menu' : undefined} onClick={(event) => press(index, event.currentTarget)}>
                 {quiet ? null : <kbd aria-hidden>{index + 1}</kbd>}
                 <span>
                   {option.label}

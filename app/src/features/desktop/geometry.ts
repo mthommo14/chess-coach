@@ -160,6 +160,8 @@ const SIDEWAYS_WIDTH = 960;
 const SIDEWAYS_EDGE = 8;
 /** The least that the talk and the pill have beside the board there, which the smallest phones still have. */
 const LEAST_BESIDE = 240;
+/** The narrowest pill, which still has what it needs in a game (`pillFit.ts`). */
+const LEAST_PILL = 300;
 /** As high as the smallest phone that is held upright. */
 const LEAST_TALL = 568;
 /** Narrower than this is a phone, and up to the second number a tablet that is held upright is used like one. */
@@ -171,23 +173,41 @@ export const TALK = { least: 300, most: 760, share: 0.278, from: 340, to: 520, e
 export const SCORE = { least: 168, most: 420, from: 176, to: 280, share: 0.42, low: 150, talk: 220 } as const;
 export const LIST = { least: 220, most: 400, w: 272 } as const;
 
+/**
+ * What the coach's sheet needs in a hand so that four lines of its words can be read, also with the answers or the text box
+ * under them. Whatever is on the board gives way to them: a review, a puzzle, a lesson and a game alike.
+ */
+const SHEET = {
+  /** The tabs at its head. */
+  head: 46,
+  headOnItsSide: 44,
+  /** Four lines, with what is free over them. */
+  words: 4 * 25 + 12,
+  /** What is asked, over one row of answers. */
+  answers: 70,
+  /** The text box, with its margin under it, and the same with the answers on top of it. */
+  box: 68,
+  boxWithAnswers: 142,
+} as const;
+
 const PHONE = {
   /** The boards that hang there, and the room of a name over the board and under it. `stage.css` has the first of the two. */
   top: 36,
   name: 30,
   nameUnder: 34,
   margin: 10,
-  /** The talk under the board: its head, two lines of the coach, and a row of answers under them. Without those it has four. */
-  talk: 152,
-  /** A tablet has this share of its height for it. */
+  /** The column of the names beside a board that is small because the window is low, and how far it is from that. `stage.css` has both. */
+  nameBeside: 96,
+  nameApart: 10,
+  /** The smallest board, from which size on it has the player's own pieces. */
+  least: 96,
+  /** A tablet has this share of its height for the talk. */
   share: 0.3,
   /** The board while the sheet is pulled up. */
   small: 200,
   smallOnTablet: 320,
   /** The least that the scoresheet has beside that. */
   beside: 132,
-  /** The least that the talk has while the keyboard is up: its head, and the text box with four lines in it. */
-  typed: 168,
   /** The board on a page. */
   onPage: 104,
   onPageOfTablet: 160,
@@ -219,7 +239,7 @@ export function holdOf(frame: Frame): Hold {
  * much wider than high, so nothing has room beside its board. It is laid out as the smallest phone, and the page scrolls.
  */
 export function tallOf({ width, height }: Frame): number {
-  return holdOf({ width, height }) === 'side' && width - besideSideways(height) - SIDEWAYS_EDGE < LEAST_BESIDE ? LEAST_TALL : height;
+  return holdOf({ width, height }) === 'side' && width - besideSideways({ width, height }) - SIDEWAYS_EDGE < LEAST_BESIDE ? LEAST_TALL : height;
 }
 
 /** The part of the glass that is free. The margins that everything has at the sides and at the foot count for it. */
@@ -523,7 +543,9 @@ function onPhone(frame: Frame, { page = null, names = false, up = false, list = 
   const { width: W, height: full } = frame;
   const H = typing ?? full;
   const tablet = W >= PHONE_WIDTH;
-  const { top, name, nameUnder, margin } = PHONE;
+  const { name, nameUnder, margin } = PHONE;
+  // The boards that hang over the thread are not there while somebody types (`rail.css`), so that its own can still be seen.
+  const top = typing === null || page ? PHONE.top : margin - 2;
   const raised = up || typing !== null;
   const wide = Math.min(W - 2 * margin, 640);
   const pill: Place = { x: Math.round((W - wide) / 2), y: H - margin - PILL, w: wide, h: PILL };
@@ -556,27 +578,34 @@ function onPhone(frame: Frame, { page = null, names = false, up = false, list = 
   const scored = tablet ? moved.score.open : raised;
   const beside = tablet && scored ? SCORE.least + GAP : 0;
   const named = names && !raised && !scored;
-  const head = named ? name : 8;
-  const foot = named ? nameUnder : 12;
-  const least = tablet ? Math.round(H * PHONE.share) : PHONE.talk;
-  const low = squares(Math.min(W - (tablet ? 2 * GAP : 0) - beside, Math.max(240, H - top - head - EDGE_WITH_BAR - foot - least - PILL - 2 * margin)));
+  const overPill = H - PILL - 2 * margin;
+  const words = SHEET.head + SHEET.words;
+  const room = overPill - top - EDGE_WITH_BAR - Math.max(words + SHEET.answers, tablet ? Math.round(H * PHONE.share) : 0);
+  const across = W - (tablet ? 2 * GAP : 0) - beside;
+  const plain = squares(Math.min(across, room - 8 - 12));
+  const underName = squares(Math.min(across, room - name - nameUnder));
+  // In a low window the two names would take a third of what is left for the board, which is narrower than the window there.
+  const besideNames = PHONE.nameApart + PHONE.nameBeside;
+  const beforeNames = tablet ? 0 : Math.min(plain, squares(W - 16 - besideNames));
+  const at: Plan['names'] = !named ? null : beforeNames > underName ? 'r' : 'over';
+  const low = Math.max(PHONE.least, at === null ? plain : at === 'over' ? underName : beforeNames);
   // On the narrowest phone the scoresheet beside it still has room for a move of each side.
   const most = tablet ? PHONE.smallOnTablet : Math.min(PHONE.small, H * 0.36, W - 36 - PHONE.beside);
-  const small = squares(typing === null ? most : Math.min(most, H - top - EDGE_WITH_BAR - 14 - PHONE.typed));
+  const small = squares(Math.min(most, (typing === null ? overPill - SHEET.boxWithAnswers : H - SHEET.box) - top - EDGE_WITH_BAR - 14 - words));
   // Too little is left under a keyboard for a board and words, and the words are what is written about.
-  const gone = raised && small < 96;
-  const b = raised ? Math.max(96, small) : low;
-  const y = gone ? 8 : raised ? top + 2 : top + head;
-  const x = raised ? (tablet ? GAP : 12) : tablet ? (scored ? GAP : Math.round((W - b) / 2)) : Math.round((W - b) / 2);
+  const gone = raised && small < PHONE.least;
+  const b = raised ? Math.max(PHONE.least, small) : low;
+  const y = gone ? top : raised ? top + 2 : top + (at === 'over' ? name : 8);
+  const x = raised ? (tablet ? GAP : 12) : tablet && scored ? GAP : Math.round((W - b - (at === 'r' ? besideNames : 0)) / 2);
   const board: Rect = { x, y, w: b, h: b + EDGE_WITH_BAR };
-  const under = gone ? 8 : y + b + EDGE_WITH_BAR + (raised ? 12 : foot);
+  const under = gone ? top : y + b + EDGE_WITH_BAR + (at === 'over' ? nameUnder : 12);
   const right = x + b + (tablet ? GAP : 12);
   const score: Rect = { x: right, y, w: Math.max(PHONE.beside, W - right - (tablet ? GAP : 12)), h: b + EDGE_WITH_BAR };
   return {
     frame,
     hold: 'phone',
     size: b,
-    names: named ? 'over' : null,
+    names: at,
     bar: 'front',
     stacked: false,
     things: {
@@ -588,15 +617,27 @@ function onPhone(frame: Frame, { page = null, names = false, up = false, list = 
   };
 }
 
-/** The board there, and where what lies beside it begins. */
-const sidewaysBoard = (height: number) => squares(height - 2 * SIDEWAYS_EDGE - EDGE_WITH_BAR);
-const besideSideways = (height: number) => 12 + sidewaysBoard(height) + 12;
+/**
+ * The board there, and how wide the column is that it stands in. Where the sheet would be too low over the pill, the pill lies
+ * under the board, in a column that has the width for it, and the sheet has all of the height.
+ */
+function sideways({ width: W, height: H }: Frame): { readonly b: number; readonly column: number; readonly under: boolean } {
+  const edge = SIDEWAYS_EDGE;
+  const needs = SHEET.headOnItsSide + SHEET.words + SHEET.boxWithAnswers;
+  const under = H - PILL - 3 * edge < needs && W - 12 - LEAST_PILL - 2 * edge >= LEAST_BESIDE;
+  const b = squares(H - 2 * edge - EDGE_WITH_BAR - (under ? PILL + edge : 0));
+  return { b, under, column: under ? Math.max(LEAST_PILL, b) : b };
+}
+/** Where what lies beside that begins. */
+function besideSideways(frame: Frame): number {
+  const { column, under } = sideways(frame);
+  return 12 + column + (under ? SIDEWAYS_EDGE : 12);
+}
 
 function onItsSide(frame: Frame, { page = null, list = false, typing = null }: Lying): Plan {
   const { width: W, height: full } = frame;
   const H = typing ?? full;
   const edge = SIDEWAYS_EDGE;
-  const b = sidewaysBoard(full);
   const listAt: Rect = { x: 0, y: 0, w: 360, h: H };
   const common = { ...NOTHING, list: list ? listAt : off(listAt, 'l', W) };
   if (page) {
@@ -611,12 +652,29 @@ function onItsSide(frame: Frame, { page = null, list = false, typing = null }: L
       things: { ...common, leaf: { x: 0, y: 0, w: W, h: H }, board: { x: 12, y: edge, w: small, h: small + EDGE_WITH_BAR }, pill: { x: 12, y: full - edge - PILL, w: small, h: PILL } },
     };
   }
-  const free = W - besideSideways(full) - edge;
-  const bar = free - BAR_IN_HAND >= LEAST_BESIDE ? BAR_IN_HAND : 0;
-  const x = besideSideways(full) + bar;
-  const w = free - bar;
-  const pill: Rect = { x, y: full - edge - PILL, w, h: PILL };
-  const talk: Rect = { x, y: edge, w, h: typing === null ? pill.y - 2 * edge : H - 2 * edge };
+  if (typing !== null) {
+    // The board is as high as what the keyboard leaves, and the sheet goes down to the keys. Its head waits (`pull.css`).
+    const b = Math.max(PHONE.least, squares(H - 2 * edge - EDGE_WITH_BAR));
+    const x = 12 + b + 12;
+    const w = W - x - edge;
+    return {
+      frame,
+      hold: 'side',
+      size: b,
+      names: null,
+      bar: 'front',
+      stacked: false,
+      things: { ...common, board: { x: 12, y: edge, w: b, h: b + EDGE_WITH_BAR }, talk: { x, y: edge, w, h: H - edge }, pill: { x, y: full + 40, w, h: PILL, away: true } },
+    };
+  }
+  const { b, column, under } = sideways(frame);
+  // The bar has room in the column of the pill where the board does not fill that.
+  const more = Math.max(0, b + BAR_IN_HAND - column);
+  const bar = W - besideSideways(frame) - more - edge >= LEAST_BESIDE ? BAR_IN_HAND : 0;
+  const wide = column + (bar && more);
+  const x = besideSideways(frame) + (bar && more);
+  const w = W - x - edge;
+  const pill: Rect = { x: under ? 12 : x, y: H - edge - PILL, w: under ? wide : w, h: PILL };
   return {
     frame,
     hold: 'side',
@@ -624,7 +682,12 @@ function onItsSide(frame: Frame, { page = null, list = false, typing = null }: L
     names: null,
     bar: bar ? 'side' : 'front',
     stacked: false,
-    things: { ...common, board: { x: 12 + bar, y: edge, w: b, h: b + (bar ? EDGE : EDGE_WITH_BAR) }, talk, pill: typing === null ? pill : { ...pill, y: full + 40, away: true } },
+    things: {
+      ...common,
+      board: { x: 12 + bar + Math.round((wide - bar - b) / 2), y: edge, w: b, h: b + (bar ? EDGE : EDGE_WITH_BAR) },
+      talk: { x, y: edge, w, h: (under ? H : pill.y) - 2 * edge },
+      pill,
+    },
   };
 }
 
@@ -640,6 +703,8 @@ export function between(a: Rect, b: Rect, share: number): Rect {
 
 /** Up to this height the first visit has a smaller board on a phone, so that all four answers are seen. `first.css` has the same. */
 const FIRST_LOW = 800;
+/** Up to this one what is said over them is set smaller as well. */
+const FIRST_LOWEST = 640;
 /** The name over the board, and the line under it. */
 const FIRST_NAME = 44;
 const FIRST_UNDER = 32;
@@ -667,8 +732,8 @@ function alonePlan(frame: Frame, typing: number | null): Plan {
   }
   const H = typing ?? full;
   const line = typing !== null || full <= FIRST_LOW ? 8 : FIRST_UNDER;
-  const low = typing !== null ? H - FIRST_TYPED : full <= FIRST_LOW ? Math.max(224, full - 440) : full - 416;
-  const b = Math.max(96, squares(Math.min(W, low)));
+  const low = typing !== null ? H - FIRST_TYPED : full - (full <= FIRST_LOWEST ? 408 : full <= FIRST_LOW ? 440 : 416);
+  const b = Math.max(PHONE.least, squares(Math.min(W, low)));
   const y = typing !== null ? 8 : FIRST_NAME;
   const under = y + b + EDGE + line;
   return alone(b, Math.round((W - b) / 2), y, { x: 0, y: under, w: W, h: H - under });

@@ -555,6 +555,7 @@
 }
 /* Low in a hand it stands at the side (pull.css), and over a keyboard it is not there. */
 .app[data-hold='phone'] > .sheet:not([data-up]) > .middle::after,
+.app[data-hold='side'] > .sheet > .middle::after,
 .app[data-typing] > .sheet > .middle::after {
   content: none;
 }

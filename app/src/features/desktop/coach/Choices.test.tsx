@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { draw } from '../../../../dev/fake-page';
 
-import { Choices } from './Choices';
+import { Choices, halfOf } from './Choices';
 
 test('the question names the answers, and each says its number', () => {
   const option = (label: string, detail: string | null = null) => ({ label, message: label, detail, start: null });
@@ -10,6 +10,16 @@ test('the question names the answers, and each says its number', () => {
   expect(html).toContain('role="group" aria-label="What next?"');
   expect(html).toContain('<kbd aria-hidden="true">2</kbd><span>Let me play<small>I help when you are stuck</small></span>');
   expect(renderToStaticMarkup(<Choices choices={null} onChoose={() => undefined} />)).toBe('');
+});
+
+test.each([
+  ['Next moment', 6],
+  ['Why is it bad?', 7],
+  ['What was better?', 8],
+  ['Show me the first moment', 12],
+  ['Skip', 4],
+])('%s has %i letters in its longer line when it stands in two', (words, letters) => {
+  expect(halfOf(words)).toBe(letters);
 });
 
 test('what the app offers by itself is a row without numbers, and says its key when one points at it', () => {

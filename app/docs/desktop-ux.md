@@ -467,6 +467,7 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 - The board can be played on before any question is answered, with a pawn in the hand already to show how.
 - Each answer to the first question has a small board of what it leads to.
   A phone has a piece there instead, so that all four answers are in sight without scrolling.
+  On a low one the board is smaller for it, and up to 640 high what is said is set smaller too.
 - The name of the app stands at the head of the sheet, where a thread will have its own, and on a phone over the board.
 - No step is a dead end: each has a way back that keeps what was typed, and every trouble has words and a way on (`shell/first/visit.ts`).
 - Most people come by a link in a chat, on a phone, in the browser of that chat app.
@@ -829,7 +830,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | A table, with two boards and at least 140 between their names and the pill | A table | The scoresheet under the two boards, the talk beside them |
 | Higher than wide, from 700 to 1100 | As a phone | The scoresheet beside the board, the talk under both |
 | Under 700 | As a phone | Nothing; the talk under the board, with the moves in it |
-| 480 high and less, and up to 960 wide | A phone on its side | The board at the left, the talk and the pill at the right |
+| 480 high and less, and up to 960 wide | A phone on its side | The board at the left, the talk and the pill at the right; under 374 high the pill is under the board |
 | The same, with less than 240 left beside the board, as at 400 % | As a phone, 568 high, and the page scrolls | Nothing; the talk under the board |
 
 - The board is 20 from what lies at its left, with its chances between them, and what its whole squares leave over is at its right: up to 7 more than 20, and up to 15 with two boards.
@@ -870,12 +871,21 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 - Where the page scrolls, "All boards" stands at the end of the row of boards, and a row that goes along with the board never moves the page (`showInArea.ts`).
 - While it is low, the answers to press are one row that is pushed sideways.
   Over 700 high the question over them may have two lines, because what is asked stands at its end.
-  From 640 high the board leaves room for two lines of the coach with that row under them, or for four lines without it.
-  Under 700 high the small diagram beside them waits until the sheet is up.
+  Where they do not fit, the words of each go in two lines before the row has to be pushed (`--half` in `coach/Choices.tsx`).
+  Under 700 high the small diagram beside them waits until the sheet is up, and so it does wherever there is room for four lines and no more.
+- On a phone the board gives way to the coach's words, and never they to the board: four lines of them have room over a row of answers, over the text box, and over a keyboard (`SHEET` in `geometry.ts`).
+  It is one rule for a review, a puzzle, a lesson and a game, so the board does not change its size when answers come or go.
+  A board that is smaller for it than the phone is wide has the two names beside it, where over and under it they would make it smaller still.
+  At 390 by 844 nothing gives way, at 390 by 664 the board is 264, and at 320 by 568 it is 192.
+- On its side a phone has its answers in one row as well.
+  Where the sheet would be too low over the pill, which is under 374 high, the pill goes under the board and the sheet has all of the height.
   Where the sheet has less than 170 between its head and its foot, a new thread has its main button beside its words, and the small board there waits as well, so that the button is always in sight.
   That goes by the sheet and not by the window (`hand` in `styles/pull.css`), because a notch and a wide board take room from it as a low window does.
 - A comma or a full stop after a move is never the first sign of a line (`tied` in `coach/moves.ts`).
 - While a phone's keyboard is up, only the board, the last words and the text box are there.
+  The boards that hang over the thread and, on its side, the tabs give their room to those.
+  Where a board of 96 and four lines do not both fit, the board goes.
+  A phone on its side that has less than about 190 over its keyboard has room for three lines.
 - What the glass keeps for itself, a notch or the bar at the foot, counts for the margins: nothing to press lies there, and the sheets go on under it (`Frame.safe` in `geometry.ts`).
 - Everything to press is 44 high on a phone.
 
