@@ -252,7 +252,8 @@ What the player draws is a question to the coach, so it is drawn as one would on
 - A pen draws as soon as it touches the board, and a finger moves the pieces.
   A tap of the pen picks a piece up and puts it down like any other tap.
   Where there is neither a pen nor a right button, the pencil in the bar lets a finger draw (`board/pen.ts`).
-  The bar of a phone has no room for it in a puzzle, so "Draw on the board" is in the menu of the sheet as well.
+  The bar of a phone has no room for it in a puzzle, so "Draw on the board" is in the menu of the sheet as well, wherever a finger draws.
+  Beside a drawing the pencil and the eraser both stay, and the steps to the first and the last move go before them (`shell/pillFit.ts`).
 - With the right button the arrows and squares are pulled as on other boards: Shift is green, Ctrl or Alt is red.
 - The side of the hand comes down with the pen, so a touch in the half second after the pen was over the board is not a finger, and one that is there already lets go of its piece.
 - The line is seen as it is drawn, and becomes the shape that was meant (`board/ink.ts` reads it, `board/inkHand.ts` draws it):
@@ -803,6 +804,7 @@ What this asks of somebody who changes a component:
 
 - A request that takes too long is given up.
   While the server is away one place asks for it every five seconds, one line over the text box says so, and what had failed is read again when it is back.
+  In a window lower than 700 the lines of what to do are behind its button "What to do", and on a phone whose sheet is down only the first sentence stands there, or nothing where the window is low (`coach/ServerLine.tsx`).
 - A board whose game, puzzles or lesson could not be read says the server's words in the pill, with "Try again" beside them, and a phone says them at the head of its sheet.
   It is read again by itself when the tab is looked at again, the browser is online again or the server is back.
 - An answer whose connection brings nothing for 30 seconds is given up and read back from the server.
