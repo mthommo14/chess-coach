@@ -130,3 +130,14 @@ def test_a_set_of_puzzles_from_an_opening(client):
     made = client.post("/api/training-sets", json=wanted)
     assert made.status_code == 200, made.text
     assert made.json()["title"] == "Kings Pawn Game"
+
+
+def test_a_new_book_is_searched_by_its_own_words(client, book):
+    def names(q: str) -> list[str]:
+        return [o["name"] for o in client.get(f"/api/encyclopedia/search?q={q}").json()["openings"]]
+
+    assert names("dragen") == []
+    longer = BOOK + "B70\tSicilian Defense: Dragon Variation\t1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6\n"
+    (openings.openings_dir() / "a.tsv").write_text(longer, encoding="utf-8")
+    openings.import_book()
+    assert names("dragen") == ["Sicilian Defense: Dragon Variation"]
