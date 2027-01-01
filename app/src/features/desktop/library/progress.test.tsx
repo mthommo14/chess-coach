@@ -53,7 +53,8 @@ test('the arrow keys go from game to game, say each, and open it', () => {
   press('ArrowLeft');
   rest();
   expect(pointed).toEqual(['g21']);
-  expect(plot.getAttribute('aria-valuetext')).toBe('Won, 22 November, accuracy 81');
+  // A day of another year is said with its year.
+  expect(plot.getAttribute('aria-valuetext')).toMatch(/^Won, 22 November(?: 2026)?, accuracy 81$/);
   press('Enter');
   expect(opened).toEqual(['g21']);
 });
