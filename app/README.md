@@ -73,7 +73,7 @@ All commands run from `app/`.
 | `npm run mock` | Start only the mock backend on `127.0.0.1:8010` (`--port` or `MOCK_API_PORT` to change it). |
 | `npm run typecheck` | Type check with TypeScript. |
 | `npm run lint` | Look at the style sheets (`dev/check-styles.js`) and lint with ESLint (`expo lint`). |
-| `npm test` | Run the unit tests with Jest (`jest-expo` preset). |
+| `npm test` | Run the unit tests with Jest: those of the workspace as a browser loads it, and the others with the `jest-expo` preset (`jest.config.js`). `npm test -- <part of a path>` runs some files. |
 | `npm run check` | Type check, lint and tests in one go. |
 | `node dev/packages.js` | Fetch the packages as `npm ci` does, when they are not there yet or the lock file has changed since. |
 | `npm run doctor` | Run `expo-doctor`. |

@@ -60,6 +60,7 @@ Look at it as a player would before you call it done.
 
 The engine's tests take some minutes.
 `uv run pytest tests/test_puzzles.py` runs one file.
+Jest shares the app's tests out to four, and `npm test -- --maxWorkers=2` to two.
 
 On Windows a program without a window gets the slow cores until it asks for the fast ones.
 All of these ask, for themselves and for what they start, and so does the build of the web app.
