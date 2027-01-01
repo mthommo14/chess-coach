@@ -12,7 +12,7 @@ a line by its module and its name. The code takes numbers and words from here an
 That belongs at the top of a module. So a file with a fault stops the app at start, with the file and the line, and
 never in the middle of an answer. The files are read once, and a change counts after a restart.
 
-CHESS_COACH_HARNESS names another folder with these files, to try a change without touching the app (`evals/loop.py`).
+CHESS_COACH_HARNESS names another folder with these files, to try a change without touching the app.
 A folder `playbook` in it then takes the place of the coach's own.
 """
 

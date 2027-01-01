@@ -11,7 +11,7 @@ A passage of a note stands there by its id and a checked answer by its question,
 out. `finding` takes the questions of `finding.py`, which says more about the search.
 
 Jev is asked as in the app, for less than a cent, with the OPENROUTER_API_KEY and CHESS_COACH_JEV=1. `--out` writes the
-points of every question, for `loop.py` to hold two versions of the harness against each other.
+points of every question, to hold two versions of the harness against each other.
 """
 
 import argparse

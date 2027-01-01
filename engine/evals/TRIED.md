@@ -1,8 +1,7 @@
 # What was tried on the coach
 
 One row for each change to a word or a number of the coach that was measured, whether it was kept or not, so that nobody tries it twice.
-`evals/loop.py` reads this file before it proposes a change, and adds a row for every change it tried.
-Add a row at the end when you try one by hand.
+Add a row at the end for each change you try.
 
 - **Before** and **After** are the marks of the last thing that was asked, on the same questions.
 - The choosing measure gives a question 1 when a passage that answers it goes in, or none when none does, and takes 0.25 off for each useless one.

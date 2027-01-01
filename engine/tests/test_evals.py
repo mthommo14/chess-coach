@@ -8,7 +8,7 @@ import pytest
 
 from chess_coach import state
 from chess_coach.coach import openrouter, paid
-from evals import bank_cases, blame, checks, client, compare, judge, money, rescore, run
+from evals import bank_cases, blame, checks, client, compare, judge, money, notes, rescore, run
 from evals.client import Call, Talk, Turn
 from evals.teaching import the_lesson
 from tests.test_openrouter import asks, server, stream  # noqa: F401  (server is a fixture)
@@ -51,6 +51,13 @@ def test_style_and_the_servers_own_words():
     assert "em dash" in checks.house_style(talk("It lost \u2014 badly."))
     assert "hung_moved_piece" in checks.plain_words(talk("Your top one is hung_moved_piece."))
     assert checks.plain_words(talk("You left a piece hanging.")) is None
+
+
+def test_a_question_counts_when_its_answer_goes_in_and_useless_passages_cost_a_part_of_that():
+    assert notes.points({"a", "b"}, {"a"}, {"b"}) == 1.0  # b has a part of the answer, so it costs nothing
+    assert notes.points({"a", "c"}, {"a"}, {"b"}) == 0.75
+    assert notes.points({"b"}, {"a"}, {"b"}) == 0.0
+    assert notes.points(set(), set(), set()) == 1.0 and notes.points({"c"}, set(), set()) == -0.25
 
 
 def test_calls_look_at_the_arguments_and_the_turn():

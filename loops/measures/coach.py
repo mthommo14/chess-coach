@@ -34,7 +34,7 @@ from loops import heavy, places, verdict
 from loops.talks import marks, standin
 from loops.talks.ask import Ask, Stand, ask
 
-TRY_ON = ("rule", "endgame", "game", "puzzle", "nerves", "meant", "talk")  # as in evals/loop.py
+TRY_ON = ("rule", "endgame", "game", "puzzle", "nerves", "meant", "talk")
 AS_WRITTEN, OTHER_WORDS = 1, 2
 AGAIN = 2  # the second time round has the numbers 3 and 4, the third 5 and 6
 MOST_TIMES = 3  # that what was touched is asked again. More than that brings nothing (`coach.md`)
