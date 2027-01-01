@@ -341,6 +341,10 @@ def _won(m: _Move) -> str | None:
             return "Takes back, and comes out a pawn ahead." if recapture or m.run else "Wins a pawn."
         if recapture:
             return "Takes back."
+        if m.soon.first * m.soon.last < 0:
+            # No trade: what it costs comes back with more, or what it takes is paid for later.
+            pays = m.soon.last > 0 and exchange.borne_out(m.board, line, m.me, m.cp_after)
+            return f"Wins {m.haul(line, m.soon.ply, m.me, True)}." if pays and not m.run else None
         if net == 0:
             return "Completes an even trade." if m.run else "An even trade."
         return "Gets some of the material back." if m.soon.sure > 0 else None

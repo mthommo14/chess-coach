@@ -130,6 +130,18 @@ def test_finishing_a_trade_is_not_winning_material():
     assert say(r, took, after(r, "Kd7 Kd2"))["comment"] == "Takes back."
 
 
+@pytest.mark.parametrize(("fen", "uci", "score", "best", "said"), [
+    # 1.Rxg7+ gives a rook for a bishop, and the new knight takes the queen.
+    ("8/p1q1Pkb1/1p6/8/1B6/8/PK6/6R1 w - - 0 1", "g1g7", 600, "Rxg7+ Kxg7 e8=N+ Kf7 Nxc7 a5 Bd6", "Wins material."),
+    # The king takes a pawn, and the other pawn becomes a queen.
+    ("8/8/p7/6P1/Pk3K2/8/8/8 b - - 0 44", "b4a4", -629, "Kxa4 g6 a5 g7 Kb4 g8=Q a4",
+     "The game is already lost here."),
+])  # fmt: skip
+def test_what_is_behind_at_first_and_ahead_later_is_no_even_trade(fen, uci, score, best, said):
+    r = row(fen, uci, score, score, best)
+    assert say(r, None, after(r, best.split(" ", 1)[1]))["comment"] == said
+
+
 def test_not_taking_back_is_named():
     took = row(TRADE, "e4c3", 0, 0, "Nxc3 bxc3", mine=False)
     r = row(AFTER_TRADE, "b2b4", 0, -400, "bxc3 Kd7", ply=22)
