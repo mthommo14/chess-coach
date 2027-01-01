@@ -120,7 +120,7 @@ test('one game is a dot in the middle', () => {
   expect(drawn.box.querySelector('.plot .won')?.getAttribute('cx')).toBe('50%');
 });
 
-test('when the first look at their games has failed, trying again asks for the first games once more', () => {
+test('when the first look at their games has failed, trying again and looking for new ones ask for the first games once more', () => {
   jest.spyOn(api, 'trainingStarts').mockReturnValue(new Promise<never>(() => undefined));
   const start = jest.spyOn(api, 'startJob').mockReturnValue(new Promise<never>(() => undefined));
   const report = { analysed_games: 0, games_needed: 20, time_class: 'rapid', mistakes: [], games: [], beginnings: [], over_time: { games_each: 20, blocks: [], change: null }, lost_in: { games: 0, parts: [] }, puzzles: { tried: 0, themes: [] }, trend: null };
@@ -130,6 +130,6 @@ test('when the first look at their games has failed, trying again asks for the f
   drawn = draw(<div className="scroll"><Progress /></div>);
   doing(() => followJob({ id: 'j1', kind: 'first', status: 'failed', error: 'Chess.com does not answer.', step: null, done: 0, total: 0 } as unknown as Job));
   expect(drawn.box.textContent).toContain('Chess.com does not answer.');
-  doing(() => [...drawn.box.querySelectorAll<HTMLElement>('button')].find((one) => one.textContent === 'Try again')!.click());
-  expect(start.mock.calls).toEqual([[{ kind: 'first' }]]);
+  for (const words of ['Try again', 'Look for new games']) doing(() => [...drawn.box.querySelectorAll<HTMLElement>('button')].find((one) => one.textContent === words)!.click());
+  expect(start.mock.calls).toEqual([[{ kind: 'first' }], [{ kind: 'first' }]]);
 });

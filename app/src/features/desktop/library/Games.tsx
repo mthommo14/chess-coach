@@ -7,7 +7,7 @@ import type { GameReview, GameSummary, Job } from '@/api/types';
 
 import { goThroughIt, lookAt, lookAway, openGame, openThread, playStockfish, showBoard, toAccount } from '../drive/actions';
 import { useCanFetch, useGame, usePlayer } from '../drive/data';
-import { AT_ONCE, EVERY, lookAgain, NOT_COUNTED, pageKey, refreshGames, useGamePage, useGames, type Asked } from '../games';
+import { AT_ONCE, EVERY, NOT_COUNTED, pageKey, refreshGames, useGamePage, useGames, type Asked } from '../games';
 import { Icon } from '../Icon';
 import { isGoing, startJob, useJobs } from '../jobs';
 import { reload } from '../resource';
@@ -233,7 +233,7 @@ function Here({ games, few, shown, onPoint }: { readonly games: readonly GameHer
 function Fetching({ job }: { readonly job: Job }) {
   const mark: Mark = { at: Date.parse(job.updated_at), done: job.done };
   const [first] = useState(mark);
-  if (job.status === 'failed') return <Failed onRetry={() => void lookAgain(job)}>{job.error ?? 'New games could not be fetched.'}</Failed>;
+  if (job.status === 'failed') return <Failed onRetry={() => void refreshGames()}>{job.error ?? 'New games could not be fetched.'}</Failed>;
   // A look for new games has words of its own, unless somebody or something is waited for.
   const waits = job.kind === 'first' || job.asleep || Boolean(job.ahead);
   return <Notice>{[waits ? doingWords(job) : jobWords(job), timeLeft(first, mark, job.total)].filter(Boolean).join(', ')}</Notice>;

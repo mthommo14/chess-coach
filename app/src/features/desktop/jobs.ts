@@ -185,3 +185,6 @@ export function useJobs(): readonly Job[] {
 }
 
 export const isGoing = going;
+
+/** It went wrong here and was not started again since. */
+export const hasFailed = (kind: Job['kind']): boolean => jobs.some((job) => job.kind === kind && job.status === 'failed');
