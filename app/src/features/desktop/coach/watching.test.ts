@@ -7,7 +7,7 @@ import { freeBoard, newBoard, START_FEN, type Board, type Thread } from '../stor
 import { actOnPuzzle, playOn, sessionOf } from '../store/subjects';
 import { makeThread } from '../store/threads';
 import { asChoices, say, sayWords } from '../store/words';
-import { foundSince, sayable, watchedAt, withoutQuestion } from './watching';
+import { foundSince, sayable, watchedAt, withoutAnswered } from './watching';
 
 const puzzle = (id: string) => ({ id, kind: 'tactic', fen: START_FEN, orientation: 'white', lead_in: null, fen_before_lead_in: null, solution: [{ uci: 'e2e4', san: 'e4' }], acceptable: [], refutation: [], explanation: '' });
 const set = { id: 's', puzzles: [puzzle('a'), puzzle('b')] } as unknown as PuzzleSet;
@@ -64,12 +64,12 @@ test('the question whether a clue is wanted goes with the next move, with its bu
     choices: asChoices(ASKS.choices as never, 'b'),
     watch: { ...thread.watch, said: [said] },
   };
-  expect(withoutQuestion(asked)).toBe(asked);
+  expect(withoutAnswered(asked)).toBe(asked);
   const on = (board: Board): Thread => ({ ...asked, boards: [board] });
   const missed = act(fresh, { type: 'move', uci: 'a2a3', now: 1 });
   // Also while the move is still being weighed, and after it was wrong.
   for (const board of [act(fresh, { type: 'move', uci: 'a2a3', now: 1, weigh: true }), missed, act(fresh, { type: 'move', uci: 'e2e4', now: 1 }), act(fresh, { type: 'hint' }), at(1)]) {
-    const left = withoutQuestion(on(board));
+    const left = withoutAnswered(on(board));
     expect([left.chat.items, left.choices]).toEqual([[], null]);
     // It is not asked a second time.
     expect(left.watch.said).toEqual([said]);
@@ -77,10 +77,25 @@ test('the question whether a clue is wanted goes with the next move, with its bu
   // Once it was answered it is part of the talk.
   const mine = { kind: 'user', id: 'u', text: 'Give me a clue.', createdAt: '', local: 0 } as const;
   const answered = { ...on(missed), chat: say(asked, [mine]) };
-  expect(withoutQuestion(answered)).toBe(answered);
+  expect(withoutAnswered(answered)).toBe(answered);
   // And a clue is no question.
   const clue = { ...on(missed), watch: { ...asked.watch, said: [{ ...said, reason: 'second_miss' as const }] } };
-  expect(withoutQuestion(clue)).toBe(clue);
+  expect(withoutAnswered(clue)).toBe(clue);
+});
+
+test('"look at it once more" goes once the puzzle was tried again and solved, and its buttons stay', () => {
+  const fresh = act(at(0), { type: 'lead_in_played', now: 0 });
+  const thread = makeThread('t', 'teal', [fresh], { chat: { ...INITIAL_CHAT_STATE, items: [] } });
+  const said = { set: 's', puzzle: 'a', reason: 'missed', text: 'Why a works. Look at it once more before you go on.' } as const;
+  const why = asChoices({ prompt: null, options: [{ label: 'Why does it work?', message: 'Why does it work?' }] }, 'b');
+  const remarked: Thread = { ...thread, chat: say(thread, [{ ...sayWords('q', said.text, ''), board: boardForCoach(fresh, thread) }]), choices: why, watch: { ...thread.watch, said: [said] } };
+  expect(withoutAnswered(remarked)).toBe(remarked); // it is being tried again
+  const solved: Thread = { ...remarked, boards: [act(fresh, { type: 'move', uci: 'e2e4', now: 1 })] };
+  const left = withoutAnswered(solved);
+  expect([left.chat.items, left.choices, left.watch.said]).toEqual([[], why, [said]]);
+  // Once something was said after it, it is part of the talk.
+  const answered = { ...solved, chat: say(remarked, [{ kind: 'user', id: 'u', text: 'Why?', createdAt: '', local: 0 }]) };
+  expect(withoutAnswered(answered)).toBe(answered);
 });
 
 test('practice without an end has no end to speak about', () => {

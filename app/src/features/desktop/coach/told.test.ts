@@ -118,6 +118,12 @@ describe('puzzles', () => {
     expect(standsOf(one, NOTHING)).toBeNull();
   });
 
+  test('the reason that the coach has given in its own words is not given once more', () => {
+    const solved = at(2, { a: { result: 'solved', firstTry: false }, b: { result: 'failed', firstTry: false } });
+    const remark = [{ kind: 'assistant', id: 'q', createdAt: '', status: 'completed', parts: [{ kind: 'text', text: 'Why a works. Look at it once more before you go on.' }] }] as never;
+    expect(words(toldOf(solved, NOTHING, remark))).toEqual(['Three on the same idea.', '**Yes.**', 'Here it is. 1.e4']);
+  });
+
   test('the moves told of one that is over can still be pressed when the next is on the board, also the mistake it came from', () => {
     const [one, reply] = LINE.moves;
     const mine = { ...puzzle('a'), fen: one!.fen, lead_in: { uci: one!.uci, san: one!.san }, fen_before_lead_in: START_FEN, solution: [{ uci: reply!.uci, san: reply!.san }], explanation: 'Your 1.e4 was a slip. Black goes on with 1...c6. Better was 1.d4.' };

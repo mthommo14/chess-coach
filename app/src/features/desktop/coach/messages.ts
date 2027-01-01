@@ -250,6 +250,10 @@ export const saysOfSet = (items: readonly TranscriptItem[], set: string): boolea
     return status === 'streaming' || parts.slice(at + 1).some((part) => part.kind === 'text' && part.text.trim() !== '');
   });
 
+/** Whether the coach has given the reason of a puzzle in its own words. */
+export const saysOfPuzzle = (items: readonly TranscriptItem[], explanation: string): boolean =>
+  items.some((item) => item.kind === 'assistant' && item.parts.some((part) => part.kind === 'text' && part.text.includes(explanation)));
+
 /** Before which of them a board came: the first question about it, or none yet. Without a question about something else it was there from the start. */
 function cameAt(items: readonly TranscriptItem[], { start, first }: NonNullable<Told['board']>): number {
   const about = items.findIndex((item) => item.kind === 'user' && item.board?.start_fen === start && (first === null || item.board.moves[0]?.uci === first));

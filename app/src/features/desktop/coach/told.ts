@@ -19,7 +19,7 @@ import { missOf, sessionOf, setOf } from '../store/subjects';
 import { endOf, isSilent, moverOf, noteOn, SILENT } from './aiTalk';
 import { badWords, goodWords, type Telling } from './chanceWords';
 import { endOfPlay } from './ended';
-import { saysOfSet, type Told } from './messages';
+import { saysOfPuzzle, saysOfSet, type Told } from './messages';
 import { scoreWords } from './setEnd';
 
 /** What the server knows about the board, as far as it is here. */
@@ -118,12 +118,12 @@ function wentOf({ index, puzzle, progress, set }: PuzzleSession, at: number): We
 }
 
 /** How a puzzle ended. A better move than the player's own is not told: it can still be looked for. */
-function endedWords(puzzle: Puzzle, { result, own, revealed }: Went, tells: Telling): string {
+function endedWords(puzzle: Puzzle, { result, own, revealed }: Went, tells: Telling, explanation: string): string {
   const answer = formatLine(puzzle.fen, answerOf(puzzle));
   switch (result) {
     // Without a word for it, what was said of a skipped one seems to be about the next.
     case 'skipped': return 'Skipped.';
-    case 'solved': return own ? `**Yes.** That is as good as the answer, ${answer}. ${puzzle.explanation}` : `**Yes.** ${puzzle.explanation}`;
+    case 'solved': return own ? `**Yes.** That is as good as the answer, ${answer}. ${explanation}` : `**Yes.** ${explanation}`;
     case 'failed': return `Here it is. ${answer}`;
     case 'good':
       if (own?.chances) return goodWords(own.chances, puzzle, { ...tells, over: true, later: own.ply > 0 });
@@ -144,7 +144,8 @@ function aboutPuzzles({ session }: PuzzlesSubject, known: Known, items: readonly
     const { fen, lead_in: lead, fen_before_lead_in: before } = puzzle;
     const answer = answerOf(puzzle);
     const line = lead && before ? { start: before, moves: [lead, ...answer] } : { start: fen, moves: answer };
-    return [{ id: `puzzle ${index}`, spot: { kind: 'ply', ply: index, fen, flip: puzzle.orientation === 'black' }, parts: [endedWords(puzzle, went, telling(known)).trim()], line }];
+    const explanation = saysOfPuzzle(items, puzzle.explanation) ? '' : puzzle.explanation;
+    return [{ id: `puzzle ${index}`, spot: { kind: 'ply', ply: index, fen, flip: puzzle.orientation === 'black' }, parts: [endedWords(puzzle, went, telling(known), explanation).trim()], line }];
   });
   const why: readonly Told[] = set.rationale && !saysOfSet(items, set.id) ? [{ id: 'why', spot: null, parts: [set.rationale] }] : [];
   return [...why, ...over].map((row, index) => (index === 0 ? { ...row, begins: set.id } : row));
