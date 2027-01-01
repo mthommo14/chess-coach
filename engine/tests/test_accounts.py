@@ -675,6 +675,7 @@ def test_the_list_says_who_there_is_and_how_much_they_use(run, alex, site, resen
     said = run("list")
     assert f"{ALEX}\n" in said and f"{OWNER}  (you)" in said and "2 accounts." in said
     assert f"player {theirs(alex).id}: example_alex on chess.com, " in said and "$0.25 in 30 days" in said
+    assert f"{ALEX}\n  account {alex.account().id}\n" in said, "which is how `chess-coach errors` names them"
     assert said.index(ALEX) < said.index("searched 12 seconds") < said.index(OWNER) < said.index("searched 7 seconds")
     assert "player main: from the settings" in said and " 0.0 MB" not in said
 

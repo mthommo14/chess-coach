@@ -28,6 +28,7 @@ What Stockfish had found by then is kept, and the job goes on from there.
 
 - `engine/data-site/worker.log` says which jobs it took and how long they were, with the ids of the players and nothing else of them.
 - `engine/data-site/players/<id>/work.log` has what the work on one player printed, and what went wrong with it.
+- `chess-coach errors` has what broke in the program or in Stockfish during that work, and not that Chess.com, Lichess or the storage was away.
 - The tables `work`, `shelves` and `workers` in the schema `chess_coach` have the line itself, which version of each player's games is out, and when each worker was last heard of.
 - `chess-coach accounts list` ends with when any worker was last heard of: "The computer that reads games was last heard of 3 minutes ago.", or that it never was.
   The [README](../README.md#open-it-to-others) says how to run it.
@@ -55,6 +56,7 @@ It takes one job at a time, so at most one set of Stockfish processes runs, howe
 - It works only for players of accounts, and not for one whose account was stopped or is being deleted.
 - About once an hour, between two jobs, it clears away whatever is still there of people who have no account any more.
   That is only needed when something was cut short, such as the storage being away while an account was deleted.
+  At the same time it deletes the errors that last happened more than 30 days ago (`errors.py`).
 - It never asks Claude or OpenRouter.
   The patterns in a player's mistakes get their fixed titles.
 - While it works it takes all but one of the processor's cores, as a refresh of your own games does.

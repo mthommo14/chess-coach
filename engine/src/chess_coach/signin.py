@@ -29,6 +29,7 @@ OPEN = {
     ("GET", "/api/health"),
     ("POST", "/api/sign-in/code"),
     ("POST", "/api/sign-in"),
+    ("POST", "/api/errors"),  # the page that signs in can break too
 }
 NEEDED = (
     "ALLOWED_EMAIL", "RESEND_API_KEY",

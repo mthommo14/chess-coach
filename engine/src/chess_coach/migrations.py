@@ -464,4 +464,21 @@ CREATE TABLE engine_use (                 -- how long Stockfish has searched on 
 CREATE INDEX model_spend_day ON model_spend(created_at);
 """,
     ),
+    Migration(
+        18,
+        "errors that can be read later",
+        """
+CREATE TABLE errors (                     -- of everybody, in the usual player's state (errors.py)
+    code        TEXT PRIMARY KEY,         -- what the player was shown
+    side        TEXT NOT NULL,            -- browser | server
+    place       TEXT NOT NULL,            -- the page, or what the server was asked for
+    build       TEXT NOT NULL,            -- the version of ChessBrain
+    account_id  TEXT NOT NULL,            -- or empty when nobody was signed in
+    what        TEXT NOT NULL,            -- the kind of the error and where in the code it was, without its words
+    times       INTEGER NOT NULL DEFAULT 1,
+    at          REAL NOT NULL             -- the last time
+);
+CREATE INDEX errors_at ON errors(at);
+""",
+    ),
 )

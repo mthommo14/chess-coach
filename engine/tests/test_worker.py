@@ -20,6 +20,7 @@ from chess_coach import (  # fmt: skip
     config,
     db,
     endpoints,
+    errors,
     jobs,
     lock,
     newcomer,
@@ -33,6 +34,7 @@ from chess_coach import (  # fmt: skip
     worker,
 )
 from chess_coach import work_queue as q
+from chess_coach.supabase import StorageError
 from tests import queue_world as world
 from tests import worker_child
 from tests.sites_fake import chess_com_game, lichess_game
@@ -808,15 +810,17 @@ def test_what_was_found_in_a_part_that_was_cut_short_is_not_looked_for_again(one
     assert searched == [] and q.latest("acct_00000000p1", 1)[0]["result"] == {"ready": 6}
 
 
-@pytest.mark.parametrize(("breaks", "told", "again"), [
+@pytest.mark.parametrize(("breaks", "told", "again", "kept"), [
     (lambda: endpoints.SiteError("Chess.com could not answer just now. Try again in a minute."),
-     "Chess.com could not answer just now.", True),
-    (lambda: endpoints.NotThereError("Chess.com has nothing by that name."), "nothing by that name", False),
+     "Chess.com could not answer just now.", True, None),
+    (lambda: endpoints.NotThereError("Chess.com has nothing by that name."), "nothing by that name", False, None),
+    (lambda: StorageError("away"), "storage could not be reached", True, None),
     (lambda: stockfish.EngineFailedError("Stockfish was not found on this computer.", "Run `npm ci`."),
-     "Stockfish gave no answer.", True),
-    (lambda: ZeroDivisionError("C:/a/path"), "stopped with an error", True),
+     "Stockfish gave no answer.", True, "chess_coach.stockfish.EngineFailedError"),
+    (lambda: ZeroDivisionError("C:/a/path"), "stopped with an error", True, "ZeroDivisionError"),
 ])  # fmt: skip
-def test_what_went_wrong_is_told_in_words(one, fetched, monkeypatch, breaks, told, again):
+def test_what_went_wrong_is_told_in_words(one, fetched, monkeypatch, breaks, told, again, kept):
+    """And kept for whoever runs ChessBrain when it is a fault of ours, and not when somebody else's site was away."""
     world.add("acct_00000000p1")
     q.first("acct_00000000p1")
 
@@ -828,6 +832,8 @@ def test_what_went_wrong_is_told_in_words(one, fetched, monkeypatch, breaks, tol
     job = q.latest("acct_00000000p1", 1)[0]
     assert told in (job["step"] if again else job["error"]) and "path" not in job["step"]
     assert job["status"] == ("queued" if again else "failed")
+    found = [(err.place, err.account, err.what.splitlines()[0]) for err in errors.read()]
+    assert found == ([("the worker, first", accounts_store.account_of("acct_00000000p1"), kept)] if kept else [])
 
 
 def test_a_database_that_is_away_ends_nothing(one, monkeypatch):

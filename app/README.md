@@ -71,10 +71,11 @@ All commands run from `app/`.
 | `npm run build:web` | Build the web app into `dist/`, which `chess-coach serve` serves, or into a folder of your own: `npm run build:web -- <folder>`. It is Expo's export and what `dev/build-web.js` does to the page and looks at after it, so do not call the export by itself. |
 | `npm run web` | Start the dev server and open the web target. |
 | `npm run mock` | Start only the mock backend on `127.0.0.1:8010` (`--port` or `MOCK_API_PORT` to change it). |
-| `npm run typecheck` | Type check with `tsc --noEmit`. |
+| `npm run typecheck` | Type check with TypeScript. |
 | `npm run lint` | Look at the style sheets (`dev/check-styles.js`) and lint with ESLint (`expo lint`). |
-| `npm test` | Run the unit tests with Jest (`jest-expo` preset). |
+| `npm test` | Run the unit tests with Jest: those of the workspace as a browser loads it, and the others with the `jest-expo` preset (`jest.config.js`). `npm test -- <part of a path>` runs some files. |
 | `npm run check` | Type check, lint and tests in one go. |
+| `node dev/packages.js` | Fetch the packages as `npm ci` does, when they are not there yet or the lock file has changed since. |
 | `npm run doctor` | Run `expo-doctor`. |
 | `npm run fixtures` | Rebuild `dev/fixtures/puzzles.json` from the specs in `dev/build-fixtures.mjs` (chess.js computes every FEN and SAN). |
 | `npm run pieces` | Rebuild `src/features/board/pieceSvgs.ts` and `src/features/desktop/board/pieceArt.ts` from the piece SVGs in `assets/pieces/`. |
@@ -165,7 +166,7 @@ node dev/mock-api.mjs --port 8056 --hosted --pace 0.4 --web <folder> --behind ht
 |---|---|
 | `index.web.tsx`, `index.ts` | Where the browser begins, and where the phone app does. |
 | `src/app/` | The phone app's routes: Chat and Practice (`index.tsx`) and the set list (`sets.tsx`). |
-| `src/api/` | Types for `docs/api.md`, the client, the server-sent events reader and the dev-server origin. |
+| `src/api/` | Types for `docs/api.md`, the client, the server-sent events reader, the dev-server origin, and what tells the server that something broke in the browser (`broken.ts`). |
 | `src/features/chat/` | The chat: state reducer, provider (persistence, streaming, stop, retry, board events), the chat pane, feed, Markdown, tool rows, composer. |
 | `src/features/practice/` | The Practice board: its model (`practiceModel.ts`: what the board is used for, its moves, what the coach has seen, the board sent to the coach), provider (persistence, sets, answers and attempts), the pane, and the snapshot shown in the chat. |
 | `src/features/desktop/` | The web workspace. ["Where things are"](docs/desktop-ux.md#where-things-are) in its design says what each folder holds. |

@@ -786,7 +786,8 @@ The app then stands up under it and takes its place, and nothing moves, blinks o
   Any press, key, turn of the wheel or of the phone takes it away at once, and so does something that is otherwise than it was.
 - What is pressed before the app stands is pressed in the app when that has the same thing at the same place.
 - When the script of the app cannot be fetched, or stops before the app has drawn itself, one sentence and **Load it again** stand there in place of all this (`early/draw.ts`).
-  That happens without a connection, and to a page from before a new version, whose script is gone.
+  The first happens without a connection, and to a page from before a new version, whose script is gone.
+  Nothing broke then, so only a script that stopped gets a code under the button, as under [When something is missing](#when-something-is-missing).
 - What the browser kept is read as text that anybody may have written.
   Only the elements and attributes that `early/picture.ts` lists are made of it, one by one, and one thing else in it means no picture.
 
@@ -810,6 +811,9 @@ What this asks of somebody who changes a component:
 - When the server is newer than the page, the same line offers to load it again.
 - A part that breaks says so and leaves the others alone.
   When the whole page cannot be drawn, also the first visit or the way in, it offers **Load it again** and **Start fresh** (`shell/ErrorBoundary.tsx`, around everything in `index.web.tsx`).
+  The server keeps the error, and under the buttons comes the code that the player can send (`src/api/broken.ts`).
+  Its line is there and empty until then, and stays empty when the error could not be kept.
+- An error in the app's script that takes nothing off the page, such as one after a press, is kept as well, and the player is told nothing.
 
 ## Measures
 

@@ -8,7 +8,8 @@ the turn has in `chat_history`, where the question and the answer are. It is del
 The steps, in the order they happened. Each has `step`, `at` (seconds since the question came) and, where it took any,
 `seconds` and `usd`:
 
-- `rules`     `version`: the mark of the words and numbers it was made by (`harness.version`). Always the first.
+- `rules`     `version`: the mark of the words and numbers it was made by (`harness.version`). `build`: the version of
+              ChessBrain that answered (`build.py`), which older turns do not have. Always the first.
 - `coach`     `model`: who answers. `level`: how well the player played then (`level.py`). `prompt`: the question as the
               coach got it, with the board described before it.
 - `search`    `stream`, `query`, `found`: how many candidates came of it.
@@ -31,7 +32,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
-from chess_coach import harness, state
+from chess_coach import build, harness, state
 from chess_coach.coach import messages
 from chess_coach.coach.messages import kind
 
@@ -106,7 +107,7 @@ def _read(content: Any) -> str:
 def keep(turn: Trace, turn_id: int, session_id: str) -> None:
     """Store it, once the turn has ended."""
     took = round(time.monotonic() - turn.began, 2)
-    steps = [{"step": "rules", "at": 0.0, "version": harness.version()}, *turn.steps]
+    steps = [{"step": "rules", "at": 0.0, "version": harness.version(), "build": build.current()}, *turn.steps]
     with state.connect() as con:
         con.execute(
             "INSERT INTO turn_traces (id, session_id, seconds, usd, steps_json) VALUES (?, ?, ?, ?, ?)",
@@ -189,7 +190,8 @@ def _step(s: dict) -> Iterator[str]:
     head = f"\n[{s['at']:.2f} s] "
     match s["step"]:
         case "rules":
-            yield f"{head}Made by the rules with the mark {s['version']}"
+            made = f", by the version {s['build']} of ChessBrain" if s.get("build") else ""
+            yield f"{head}Made by the rules with the mark {s['version']}{made}"
         case "coach":
             yield f"{head}{s['model']} answers. It was sent:\n{_in(s['prompt'])}"
         case "search":

@@ -123,6 +123,7 @@ def _list(_: argparse.Namespace) -> None:
         owner = accounts_store.is_owner(one.email)
         about = "you" if owner else f"stopped {_day(one.stopped_at)}" if one.stopped_at is not None else ""
         print(f"{one.email}{f'  ({about})' if about else ''}")
+        print(f"  account {one.id}")
         print(f"  since {_day(one.created_at)}, last code {_day(one.signed_in_at)}, last visit {_day(one.seen_at)}")
         print(f"  Stockfish searched {searched.get('' if owner else one.id, 0):.0f} seconds in {SPENT_DAYS} days")
         for player in accounts_store.players_of(one.id):

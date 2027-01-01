@@ -495,6 +495,62 @@ describe('when the app does not come', () => {
     }
   });
 
+  test('what stopped it is told to the server, and its code is there to send', async () => {
+    const page = open({});
+    const asked = jest.fn(async () => ({ json: async () => ({ code: '7KQ2MX' }) }));
+    Object.assign(page.window, { fetch: asked });
+    const error = Object.assign(new page.window.SyntaxError('of something private'), { stack: 'SyntaxError: of something private' });
+    page.window.dispatchEvent(new page.window.ErrorEvent('error', { error, filename: `https://chess.example${VERSION}`, lineno: 1, colno: 345 }));
+    await new Promise((done) => setTimeout(done));
+    expect(rootOf(page).querySelector('.report')!.textContent).toBe('If you report this, send the code 7KQ2MX.');
+    const [[path, { body }]] = asked.mock.calls as unknown as [[string, { readonly body: string }]];
+    expect(path).toBe('/api/errors');
+    expect(JSON.parse(body)).toEqual({ kind: 'SyntaxError', page: '', build: null, at: [`${VERSION.split('/').pop()}:1:345`] });
+  });
+
+  /** A promise that nobody waited for broke, at a place in the script of the app or somewhere else. */
+  const rejected = ({ window }: ReturnType<typeof open>, name = 'TypeError', script = VERSION) => {
+    const reason = Object.assign(new window.TypeError('of something private'), { name, stack: `${name}: of something private\n    at f (https://chess.example${script}:1:345)` });
+    window.dispatchEvent(Object.assign(new window.Event('unhandledrejection'), { reason }));
+  };
+
+  test('a promise that broke before anything was drawn is said and told like that too, and only once', async () => {
+    const page = open({ kept: ofPlayer(note()) });
+    const asked = jest.fn(async () => ({ json: async () => ({ code: '7KQ2MX' }) }));
+    const app = jest.fn();
+    Object.assign(page.window, { fetch: asked });
+    // The app listens for the same, and tells what breaks once something stands.
+    page.window.addEventListener('unhandledrejection', app);
+    rejected(page);
+    await new Promise((done) => setTimeout(done));
+    expect(page.document.getElementById('first-screen')).toBeNull();
+    expect(rootOf(page).querySelector('[role="alert"] > h1')!.textContent).toBe('ChessBrain could not be loaded.');
+    expect(rootOf(page).querySelector('.report')!.textContent).toBe('If you report this, send the code 7KQ2MX.');
+    // The head of the page asks for what the app will want, too.
+    const reports = (asked.mock.calls as unknown as [string, { readonly body: string }][]).filter(([path]) => path === '/api/errors');
+    expect(reports.map(([, { body }]) => JSON.parse(body))).toEqual([{ kind: 'TypeError', page: '', build: null, at: [`${VERSION.split('/').pop()}:1:345`] }]);
+    expect(app).not.toHaveBeenCalled();
+  });
+
+  test('an app that comes after all takes the place of what was said', async () => {
+    const page = open({});
+    rejected(page);
+    expect(rootOf(page).querySelector('[role="alert"]')).not.toBeNull();
+    // It had begun with nothing, so it does not empty its place first.
+    rootOf(page).append(page.document.createElement('main'));
+    await Promise.resolve();
+    expect(rootOf(page).innerHTML).toBe('<main></main>');
+  });
+
+  test('a promise that the server refused, that was given up, or that is not of the app says nothing', async () => {
+    const page = open({ kept: ofPlayer(note()) });
+    rejected(page, 'ApiError');
+    rejected(page, 'AbortError');
+    rejected(page, 'TypeError', '/other.js');
+    await Promise.resolve();
+    expect([rootOf(page).children.length, page.app() !== null]).toEqual([0, true]);
+  });
+
   test('nothing is said of a script that is not the app, or once that stands', async () => {
     const page = open({ kept: ofPlayer(note()) });
     notFetched('/other.js')(page);
@@ -503,6 +559,7 @@ describe('when the app does not come', () => {
     rootOf(page).append(page.document.createElement('main'));
     await Promise.resolve();
     threw(page);
+    rejected(page);
     expect(rootOf(page).innerHTML).toBe('<main></main>');
   });
 });

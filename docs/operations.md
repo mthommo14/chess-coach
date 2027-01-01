@@ -45,12 +45,18 @@ Nothing in this repository does this by itself yet.
 | What | Where to look |
 |---|---|
 | Is the site up? | `/api/health` answers `"ok": true`. It says that the server runs, and nothing of the database |
-| Which version is live? | "The source code of this copy", at the top of `/notices.txt` |
-| What went wrong with a request? | `vercel logs <address>`. Vercel keeps them for a short time on the free plan |
+| Which version is live? | "The source code of this copy", at the top of `/notices.txt`. `build` in `/api/health` begins with the same commit |
+| Which version gave an answer? | The step "Made by the rules" in `chess-coach traces` and in what `chess-coach heard` opens under a question. On the hosted copy it begins with the commit |
+| What broke, for whom and when? | `chess-coach errors`, and `chess-coach errors <code>` for the code that a player sends you. It has the last 30 days, of the browser, the server and the worker |
+| What did the error say? | `vercel logs <address>`. Vercel keeps them for an hour on the free plan, and `chess-coach errors` leaves the words out, because they can have something of the player's in them |
 | Does the worker run? | `chess-coach accounts list` ends with when it was last heard of |
 | What did the worker do? | `engine/data-site/worker.log`, and `players/<id>/work.log` beside it |
 | Who uses how much? | `chess-coach accounts list` |
 | Why did the coach say that? | `chess-coach traces` for the copy on your own computer |
+
+A place in the browser's script, such as `index-0a1b2c.js:3:4567`, is a line and a column of a file that has been made small.
+To see what stands there, check out the commit that the version begins with, run `npm run build:web -- <folder>` in `app/`, and look at that column of the script with the same name.
+The names of variables are short in it, but those of properties and every word on the page are as in the source.
 
 Nobody is told by themselves when the worker stops.
 People who wait see that their games are waiting, and nothing is lost.

@@ -1131,11 +1131,12 @@ def _write_thread(con, thread_id: str, text: str | None, changed_at: float) -> i
 STATE_TABLES = ("puzzle_set_items", "puzzle_sets", "attempts", "chat_sessions", "chat_messages", "chat_history",
                 "model_spend_by", "model_spend", "board_events", "lesson_drills", "lessons", "coach_memory", "jobs",
                 "simulations", "puzzle_mistakes", "player_settings", "walks", "plans", "turn_traces",
-                "threads")  # fmt: skip
+                "threads", "errors")  # fmt: skip
 
 
-# What was said, what it cost, moves that `coach/walks.py` tells better, and what only the app can read.
-NOT_SHOWN = ("chat_messages", "chat_history", "turn_traces", "model_spend", "model_spend_by", "walks", "threads")
+# What was said, what it cost, moves that `coach/walks.py` tells better, what only the app can read, and what broke.
+NOT_SHOWN = ("chat_messages", "chat_history", "turn_traces", "model_spend", "model_spend_by", "walks", "threads",
+             "errors")  # fmt: skip
 Shown = dict[str, tuple[list[tuple[str, str]], str]]
 _TYPES = {"TEXT": "VARCHAR", "INTEGER": "BIGINT", "REAL": "DOUBLE"}
 

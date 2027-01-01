@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import config, server, web
+from chess_coach import build, config, server, web
 from tests import shell
 
 ROOT = config.ENGINE_ROOT.parent
@@ -126,6 +126,16 @@ def test_a_page_that_is_built_again_is_served_without_a_restart(site, built_app)
     assert site.get("/_expo/a.js").status_code == 404
     after = site.get("/api/games/nobody")
     assert after.status_code == 404 and after.headers["x-chess-build"] != before.headers["x-chess-build"]
+
+
+def test_the_version_of_the_hosted_copy_begins_with_its_commit(tmp_path, monkeypatch):
+    assert build._commit() == "" and re.fullmatch(r"[0-9a-f]{12}", build.current()), "nothing says it in the repository"
+    (tmp_path / "commit.txt").write_text("0123456789abcdef0123456789abcdef01234567\n")
+    monkeypatch.setattr(build, "__file__", str(tmp_path / "build.py"))
+    monkeypatch.setattr(build, "COMMIT", build._commit())
+    build._with_page.cache_clear()
+    assert re.fullmatch(r"0123456789ab-[0-9a-f]{12}", build.current())
+    build._with_page.cache_clear()
 
 
 @pytest.mark.parametrize(

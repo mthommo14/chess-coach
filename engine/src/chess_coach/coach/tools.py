@@ -31,6 +31,7 @@ from chess_coach import (
     config,
     db,
     endpoints,
+    errors,
     exchange,
     jobs,
     knowledge,
@@ -2320,8 +2321,10 @@ def _run(spec: Spec, args: dict, session_id: str | None) -> tuple[dict, bool]:
         message = str(err)
     except db.DatabaseMissingError:
         message = "There is no analysed data yet. Start a refresh to fetch and analyse the player's games."
-    except (Exception, SystemExit):  # a fault of ours costs one answer, not the turn; without Node it is a SystemExit
+    except (Exception, SystemExit) as err:  # without Node it is a SystemExit
+        # A fault of ours costs one answer, and not the turn.
         log.exception("%s failed", spec.name)
+        errors.keep(err, f"the coach's tool {spec.name}")
         broke = f"{spec.name} broke. The same call will not work either. Use another tool, or say you could not look."
         return {"error": broke, "summary": "That could not be looked up"}, False  # the player reads the summary
     finally:

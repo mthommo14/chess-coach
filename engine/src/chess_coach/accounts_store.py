@@ -112,6 +112,11 @@ def acting_as(who: Session) -> Iterator[None]:
         _acting.reset(before)
 
 
+def signed_in() -> Session | None:
+    """Who the work at hand is for, or None where no request of somebody who is signed in began it."""
+    return _acting.get()
+
+
 def current() -> Session:
     """Who the work at hand is for. The hosted copy never guesses, so without anyone it is an error."""
     who = _acting.get()
@@ -494,6 +499,7 @@ def _clear_away() -> None:
     with state.common() as con:
         linked = {row[0]: bool(row[1]) for row in con.execute("SELECT id, username FROM account_players").fetchall()}
         _count_as_gone(con)
+        con.execute("DELETE FROM errors WHERE account_id <> '' AND account_id NOT IN (SELECT id FROM accounts)")
     for player_id in sorted(there - set(linked)):
         _delete_everything(player_id)
     for player_id in sorted(stored & {one for one, has_name in linked.items() if not has_name}):
@@ -559,6 +565,8 @@ def delete_state(player_id: str) -> None:
 def finish() -> None:
     """Finish what was cut short, and clear away what came after it. It can be done at any time and as often as anyone
     likes. What somebody began a moment ago is left to them."""
+    from chess_coach import errors
+
     before = (time.time() - LEAVE_BE,)
     with state.common() as con:
         unlinked = con.execute("SELECT id FROM account_players WHERE unlinked_at <= ?", before).fetchall()
@@ -568,6 +576,7 @@ def finish() -> None:
     for (account_id,) in deleted:
         _finish_deleting(account_id)
     _clear_away()
+    errors.let_go()
 
 
 def after(seconds: float) -> str:
