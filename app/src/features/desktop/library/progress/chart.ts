@@ -97,9 +97,9 @@ interface Tick {
   readonly label: string;
 }
 
-/** Two of them need so much of the width on the narrowest phone, and more with a year. */
-const APART = 22;
-const APART_YEARS = 28;
+/** Two of the widest, such as "25 May", need so much of the width on the narrowest phone, and more with a year. */
+const APART = 23;
+const APART_YEARS = 32;
 /** The last one stands so far from the end, or it would run into the number there. */
 const FROM_END = 6;
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000;

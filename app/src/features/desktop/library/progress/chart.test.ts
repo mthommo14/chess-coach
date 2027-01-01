@@ -94,11 +94,12 @@ describe('the days under it', () => {
   });
 
   test('stand clear of each other on the narrowest phone', () => {
-    // The picture is 226 pixels wide there: "25 Nov" takes 44 of them and "Oct 2025" 58.
+    // The picture is 226 pixels wide there. The widest words take 46 of them ("25 May") and 64 ("May 2026"), and 6 stay free.
     const gaps = (ticks: ReturnType<typeof ticksOf>) => ticks.slice(1).map(({ left }, index) => ((left - ticks[index]!.left) / 100) * 226);
-    const every = (days: number) => Array.from({ length: 60 }, (_, index) => day(new Date(Date.UTC(2025, 9, 1, 4) + index * days * 86_400_000).toISOString()));
-    expect(Math.min(...gaps(ticksOf(every(1))))).toBeGreaterThan(48);
-    expect(Math.min(...gaps(ticksOf(every(4))))).toBeGreaterThan(62);
+    const every = (days: number, count: number) => Array.from({ length: count }, (_, index) => day(new Date(Date.UTC(2025, 9, 1, 4) + index * days * 86_400_000).toISOString()));
+    const least = (days: number) => Math.min(...Array.from({ length: 61 }, (_, index) => gaps(ticksOf(every(days, 20 + index)))).flat());
+    expect(least(1)).toBeGreaterThanOrEqual(46 + 6);
+    expect(least(7)).toBeGreaterThanOrEqual(64 + 6);
   });
 
   test('one game has one day, and none has none', () => {
