@@ -298,12 +298,19 @@ export function MenuList({ title, items, bare = false, start = false, id, spot, 
           if (!listRef.current?.contains(target as Node)) listRef.current?.hidePopover();
         };
         document.addEventListener('touchmove', onMove, { capture: true, passive: true });
+        const box = spot();
+        const { innerWidth: width, innerHeight: height } = window;
+        // A phone that is turned has its button somewhere else. The keyboard of a phone goes as the menu comes, and only
+        // changes the height.
+        const onResize = () => {
+          if (window.innerWidth !== width) listRef.current?.hidePopover();
+        };
+        window.addEventListener('resize', onResize);
         lift.current = () => {
           lower();
           document.removeEventListener('touchmove', onMove, true);
+          window.removeEventListener('resize', onResize);
         };
-        const box = spot();
-        const { innerWidth: width, innerHeight: height } = window;
         const fromRight = !start && (box.left + box.right) / 2 > width / 2;
         const across = fromRight ? { right: Math.max(8, width - box.right) } : { left: Math.max(8, box.left) };
         // It opens towards the longer side of the window.
