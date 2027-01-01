@@ -47,8 +47,7 @@ function useUnder() {
     if (!back && !at.closest(ON_BOARD)) return;
     const under = event.currentTarget.querySelector('.under-board')!;
     const rows = [...event.currentTarget.querySelectorAll<HTMLElement>(ON_BOARD)];
-    const last = row.current?.isConnected ? row.current : null;
-    const to = back ? (rows.find((one) => one === last) ?? rows[0] ?? last) : under.querySelector<HTMLElement>('button:not(:disabled)');
+    const to = back ? (rows.find((one) => one === row.current) ?? rows[0]) : under.querySelector<HTMLElement>('button:not(:disabled)');
     if (!to || getComputedStyle(under).display === 'none') return;
     event.preventDefault();
     if (!back) row.current = at;

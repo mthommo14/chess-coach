@@ -375,7 +375,7 @@
     display: none;
   }
 }
-.app[data-hold='side'][data-typing] > .sheet {
+.app[data-hold='side'][data-typing]:not(.first) > .sheet {
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
 }
 /* A keyboard leaves a phone on its side no room for the tabs, and nobody presses them while they type to the coach. */

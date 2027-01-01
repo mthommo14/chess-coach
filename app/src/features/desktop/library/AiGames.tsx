@@ -167,7 +167,7 @@ function All() {
   );
   const under = shown ? <Under row={shown} /> : null;
   return lead ? (
-    <Going key={lead.id} row={lead} onPoint={() => void point(lead.id)}>
+    <Going key={lead.id} row={lead} current={shown?.id === lead.id} onPoint={() => void point(lead.id)}>
       {under}
       {rest}
     </Going>
@@ -242,13 +242,13 @@ function useJudged(game: AiGameRow): { readonly now: Judged; readonly lately: nu
 }
 
 /** The page with a game that is not over at its top. */
-function Going({ row, onPoint, children }: { readonly row: AiGameRow; readonly onPoint: () => void; readonly children: ReactNode }) {
+function Going({ row, current, onPoint, children }: { readonly row: AiGameRow; readonly current: boolean; readonly onPoint: () => void; readonly children: ReactNode }) {
   const { game, fresh } = useNow(row);
   const judged = useJudged(game);
   const { lead, about } = leadOf(game, judged?.lately ?? null);
   return (
     <Page name="AI games" lead={lead} about={about} begin={<Acts game={game} />}>
-      {fresh ? <Live game={fresh} judged={judged?.now ?? null} onOpen={() => openAiGame(row.id, aiTitle(row))} onPoint={onPoint} /> : <Skeleton label="Loading the game" rows={2} />}
+      {fresh ? <Live game={fresh} judged={judged?.now ?? null} current={current} onOpen={() => openAiGame(row.id, aiTitle(row))} onPoint={onPoint} /> : <Skeleton label="Loading the game" rows={2} />}
       {children}
     </Page>
   );

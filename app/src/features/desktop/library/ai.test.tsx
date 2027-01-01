@@ -33,7 +33,7 @@ describe('the game that goes on', () => {
     thinking: { color: 'white', since: '2026-12-24T10:00:00Z' },
   } as unknown as AiGame;
   const live = (judged: Judged | null) => {
-    drawn = draw(<Live game={game} judged={judged} onOpen={() => undefined} onPoint={() => undefined} />);
+    drawn = draw(<Live game={game} judged={judged} current onOpen={() => undefined} onPoint={() => undefined} />);
   };
 
   test('counts the seconds of the side that thinks, and says what each played and why', () => {

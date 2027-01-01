@@ -14,11 +14,11 @@ export interface Judged {
   readonly cp: number | null;
 }
 
-/** `judged` is null while the engine is off. */
-export function Live({ game, judged, onOpen, onPoint }: { readonly game: AiGame; readonly judged: Judged | null; readonly onOpen: () => void; readonly onPoint: () => void }) {
+/** `judged` is null while the engine is off, and `current` says whether it is the game on the board of the page. */
+export function Live({ game, judged, current, onOpen, onPoint }: { readonly game: AiGame; readonly judged: Judged | null; readonly current: boolean; readonly onOpen: () => void; readonly onPoint: () => void }) {
   const [black, white] = sidesNow(game);
   return (
-    <button type="button" className="live" onClick={onOpen} onFocus={onPoint} onPointerMove={(event) => event.pointerType !== 'touch' && onPoint()}>
+    <button type="button" className="live" data-stop={0} aria-current={current || undefined} onClick={onOpen} onFocus={onPoint} onPointerMove={(event) => event.pointerType !== 'touch' && onPoint()}>
       <Side {...black} />
       {judged ? <Between {...judged} /> : null}
       <Side {...white} />

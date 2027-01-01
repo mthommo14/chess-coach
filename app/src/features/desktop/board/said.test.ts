@@ -10,7 +10,7 @@ import { move } from '../store/moves';
 import { hinted } from '../store/play';
 import { stripOf } from '../store/status';
 import { actOnPuzzle, noteBoards, setBoard, setLoaded } from '../store/subjects';
-import { walkBoard, walkMove, walkStep, walkTried } from '../store/walk';
+import { walkBoard, walkHelped, walkMove, walkStep, walkTried } from '../store/walk';
 import { piecesOf, saidOn } from './said';
 
 const FORK = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!; // Ne7+ Kh8 Nxc8
@@ -61,6 +61,14 @@ test('a lesson that begins to play says each move, and that it stands at the sta
   const played = walkMove(begins);
   expect([said(begins), said(played)]).toEqual(['', 'White, pawn e4.']);
   expect(said(step(played, -1))).toBe('Before the first move.');
+});
+
+test('a clue of a lesson names the piece that it marks, and with the second square where that goes', () => {
+  const board = { id: 'e', kind: 'find_move', fen: START_FEN, orientation: 'white', moves: [], arrows: [], highlights: [], answers: [{ uci: 'e2e4', san: 'e4' }], prompt: 'Move your pawn.' };
+  const lesson = { id: 'w', title: 'The pawn', how: 'together', part: '1', parts: [], step: 1, steps: 1, status: 'going', says: '', choices: null, board } as unknown as Walk;
+  const asked = walkStep(walkBoard('b', lesson), lesson, { plays: true });
+  const clue = (...highlights: readonly string[]) => walkHelped(asked, { result: 'clue', says: '', line: [], arrows: [], highlights, tries: 0, choices: null });
+  expect([said(clue('e2')), said(clue('e2', 'e4'))]).toEqual(['Hint: the pawn on e2.', 'Hint: the pawn on e2 to e4.']);
 });
 
 test('a hint on a board without a game names the piece as well', () => {

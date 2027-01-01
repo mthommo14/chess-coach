@@ -1,4 +1,4 @@
-/** A phone whose keyboard comes up in the whole page: what is there then, and what makes way for it. */
+/** A phone whose keyboard comes up: what of the page is there then, and what makes way for it. */
 import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 import { isShown, wear } from '../../../../dev/fake-styles';
 
@@ -9,6 +9,7 @@ import { START_FEN } from '../store/model';
 import { move } from '../store/moves';
 import { positionBoard } from '../store/play';
 import { workspace } from '../store/workspace';
+import { Alone } from './first/Alone';
 import { Workspace } from './Workspace';
 
 const seen = Object.assign(new EventTarget(), { scale: 1, height: 0, offsetTop: 0 });
@@ -23,7 +24,7 @@ beforeAll(() => {
   Object.assign(HTMLElement.prototype, { showPopover: () => undefined, hidePopover: () => undefined });
   window.visualViewport = seen as unknown as VisualViewport;
   globalThis.fetch = () => new Promise(() => undefined);
-  bare = wear('rail.css', 'pull.css');
+  bare = wear('page.css', 'rail.css', 'pull.css');
 });
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => {
@@ -80,4 +81,20 @@ test.each([
   expect(isShown(find(around))).toBe(false);
   sees(height);
   expect(isShown(find(around))).toBe(true);
+});
+
+test('on its side only a sheet that goes down to the keys loses its lower corners, and that of a first visit ends over them', async () => {
+  const corners = () => getComputedStyle(find('.sheet')!).borderRadius;
+  await hold(844, 390);
+  const round = corners();
+  typeToCoach();
+  sees(200);
+  expect(corners()).not.toBe(round);
+  page.end();
+  sees(390);
+  page = draw(<Alone board={() => null} under={null}>Who are you?</Alone>);
+  expect(corners()).toBe(round);
+  sees(200);
+  expect(find('.app')!.hasAttribute('data-typing')).toBe(true);
+  expect(corners()).toBe(round);
 });

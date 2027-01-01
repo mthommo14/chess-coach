@@ -1,14 +1,14 @@
 /** Shift Enter on a page: from a row to the buttons under the board that are about it, and back. */
-import { draw, press, type Drawn } from '../../../../dev/fake-page';
+import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 import { wear } from '../../../../dev/fake-styles';
 
 import { act } from 'react';
 
-import type { Encyclopedia, Path, PathStep, WalkSummary } from '@/api/types';
+import type { AiGame, Encyclopedia, Path, PathStep, WalkSummary } from '@/api/types';
 
 import { visit } from '../drive/actions';
 import { provide } from '../resource';
-import { START_FEN } from '../store/model';
+import { START_FEN, type LibraryView } from '../store/model';
 import { Leaf } from './Leaf';
 
 const picture = { fen: START_FEN, orientation: 'white', last_move: null } as const;
@@ -30,11 +30,11 @@ beforeAll(() => {
   globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
   HTMLCanvasElement.prototype.getContext = () => null;
   window.visualViewport = null;
-  globalThis.fetch = () => new Promise(() => undefined);
   bare = wear('library.css');
 });
 beforeEach(() => {
   jest.useFakeTimers();
+  globalThis.fetch = () => new Promise(() => undefined);
   provide('encyclopedia', book);
   provide('walks', [] as WalkSummary[]);
   provide('lessons', []);
@@ -50,11 +50,11 @@ afterEach(() => {
 afterAll(() => bare());
 
 const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
-async function open(at: string | null, hold: 'table' | 'phone' = 'table') {
-  visit('lessons', at);
+async function open(at: string | null, hold: 'table' | 'phone' = 'table', view: LibraryView = 'lessons') {
+  visit(view, at);
   page = draw(
     <div className="app" data-hold={hold}>
-      <Leaf view="lessons" title="Lessons" size={400} boarded banded={false} phone={hold === 'phone'} typing={false} under={false} />
+      <Leaf view={view} title="A page" size={400} boarded banded={false} phone={hold === 'phone'} typing={false} under={false} />
     </div>,
   );
   await pass(1000);
@@ -124,4 +124,49 @@ test('where the page has no room for the buttons under the board, a row keeps th
   await goTo('The rook');
   expect(row('The rook').getAttribute('aria-current')).toBe('true');
   expect(shiftEnter()).toEqual([row('The rook').textContent, true]);
+});
+
+describe('the game that is going on between two AIs', () => {
+  const side = { id: 'stockfish-3', name: 'Stockfish, step 3', accuracy: 90, labels: {}, refused: 0 };
+  const game = (id: string, status: AiGame['status'], result: string | null) =>
+    ({ id, white: side, black: side, status, result, started_at: '2026-12-24T09:50:00Z', plies: 0, board: null, graph: null, turning_move: null, reviewed: 0, start_fen: START_FEN, thinking: null, moves: [] }) as unknown as AiGame;
+  const live = () => page.box.querySelector<HTMLElement>('.live')!;
+  const over = () => page.box.querySelector<HTMLElement>('[aria-label="Finished"] [data-stop]')!;
+  const button = (name: string) => [...underBoard().querySelectorAll('button')].find((one) => one.textContent === name)!;
+  const isRunningOnBoard = () => button('Pause it') !== undefined;
+  /** The game that is over was on the board, and somebody went to its buttons and back. */
+  beforeEach(async () => {
+    const [runs, done] = [game('runs', 'playing', null), game('done', 'done', '1-0')];
+    // It can have gone on, so it is asked for before it is put on the board.
+    const answer = { ok: true, status: 200, headers: new Headers({ 'X-Chess-Build': 'b' }), json: async () => runs, text: async () => JSON.stringify(runs) } as unknown as Response;
+    globalThis.fetch = (url) => (String(url).endsWith('/ai-games/runs') ? Promise.resolve(answer) : new Promise(() => undefined));
+    for (const one of [runs, done]) provide(`ai-game:${one.id}`, one);
+    provide('ai-games', { games: [runs, done], running: runs.id });
+    provide('ai-players', { can_start: false, why_not: 'Not now.', efforts: [], players: [], defaults: { white: side.id, black: side.id, effort: 'medium' } });
+    await open(null, 'table', 'ai');
+    doing(() => over().focus());
+    await pass(200);
+    expect(shiftEnter()).toEqual(['Go through it', false]);
+    shiftEnter();
+    await pass(200);
+    expect(document.activeElement).toBe(over());
+  });
+
+  test('has its buttons and the way back as every row has', async () => {
+    doing(() => live().focus());
+    await pass(200);
+    expect(shiftEnter()).toEqual(['Watch', false]);
+    shiftEnter();
+    await pass(200);
+    expect([document.activeElement === live(), isRunningOnBoard()]).toEqual([true, true]);
+  });
+
+  test('stays on the board when it was pointed at and paused, and Shift Enter leads to it', async () => {
+    doing(() => live().dispatchEvent(Object.assign(new MouseEvent('pointermove', { bubbles: true }), { pointerType: 'mouse' })));
+    await pass(200);
+    doing(() => button('Pause it').click());
+    expect(shiftEnter()).toEqual([live().textContent, false]);
+    await pass(200);
+    expect(isRunningOnBoard()).toBe(true);
+  });
 });

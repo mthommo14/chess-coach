@@ -25,7 +25,7 @@ export function hintWords(fen: string, square: string, to?: string): string | nu
 /** The piece first, and its move as well when it was asked for again. */
 export function hintOf({ clue }: Board, fen: string): string | null {
   const square = clue?.fen === fen ? clue.squares[0] : undefined;
-  return clue && square ? hintWords(fen, square, clue.arrows[0]?.to) : null;
+  return clue && square ? hintWords(fen, square, clue.arrows[0]?.to ?? clue.squares[1]) : null;
 }
 
 /** "A game against Stockfish, step 3. You are White. Your move." Empty once a move was made. */
