@@ -192,7 +192,7 @@ function useGoing(board: Board, goes: boolean) {
   useEffect(() => {
     if (since.current.step !== at) since.current = { step: at, at: performance.now() };
     if (does === null) return undefined;
-    const next = () => (does === 'move' ? change(goOnOne, id) : void goWalk(id, { to: 'next' }));
+    const next = () => (does === 'move' ? change(goOnOne, id) : void goWalk(id, { to: 'next' }, true));
     const timer = setTimeout(next, Math.max(0, since.current.at + ms - performance.now()));
     return () => clearTimeout(timer);
   }, [at, ms, does, id]);

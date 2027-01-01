@@ -4,7 +4,7 @@ import { act } from 'react';
 import { doing, draw, type Drawn } from '../../../../dev/fake-page';
 
 import { api } from '@/api/client';
-import type { GameReview } from '@/api/types';
+import type { GameReview, Walk } from '@/api/types';
 
 import { clockFor } from '../board/play/clock';
 import { provide } from '../resource';
@@ -13,7 +13,8 @@ import { gameForTwo, playEnding } from '../store/play';
 import { gameBoard } from '../store/subjects';
 import { newId, workspace } from '../store/workspace';
 import { toastNow } from '../toast';
-import { leaveLibrary, lookAt, openGame, playAgain, playOnBoard, resign, startGame, takeBack, visit } from './actions';
+import { walkStep } from '../store/walk';
+import { leaveLibrary, lookAt, openGame, openWalk, pause, playAgain, playOnBoard, resign, startGame, takeBack, visit, write } from './actions';
 import { Drivers } from './Drivers';
 
 const REVIEW = {
@@ -108,4 +109,35 @@ test('a game in a thread is given its moves, and one beside a page is left to th
   expect(moves()).toBe(0);
   doing(leaveLibrary);
   expect(moves()).toBe(3);
+});
+
+describe('a lesson that plays by itself has asked for its next step', () => {
+  const step = (id: string) =>
+    ({
+      id: 'walk-1', title: 'The Italian Game', opening: null, note: null, side: 'white', how: 'watch', parts: [], part: '1', step: 1, steps: 9, status: 'going', says: 'Now this.', choices: null,
+      board: { id, kind: 'position', fen: START_FEN, orientation: 'white', caption: '', arrows: [], highlights: [], moves: [], prompt: null, answers: [], answer_kind: null, lead: null },
+    }) as unknown as Walk;
+  const asked = () => jest.mocked(api.goWalk).mock.calls.length;
+  let come: (walk: Walk) => void;
+
+  beforeEach(() => {
+    window.matchMedia = () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList;
+    jest.spyOn(api, 'goWalk').mockReset().mockImplementation(() => new Promise((resolve) => (come = resolve)));
+    doing(() => openWalk('walk-1', 'The Italian Game'));
+    doing(() => workspace.change((board) => walkStep(board, step('one'), { plays: true })));
+    doing(() => void jest.advanceTimersByTime(9000));
+    expect(asked()).toBe(1);
+  });
+  const comes = () => act(async () => come(step('two')));
+
+  test.each([
+    ['who pressed Pause', pause],
+    ['who began to write', () => write('Why')],
+  ])('%s meanwhile finds that step waiting', async (_, stops) => {
+    doing(stops);
+    await comes();
+    expect(workspace.onShow().subject).toMatchObject({ walk: { board: { id: 'two' } }, going: false });
+    doing(() => void jest.advanceTimersByTime(20_000));
+    expect(asked()).toBe(1);
+  });
 });

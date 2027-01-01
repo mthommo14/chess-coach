@@ -6,7 +6,7 @@ import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { localId } from '@/lib/ids';
 
 import { reducedMotion } from '../motion';
-import { fenAt, moveName } from '../store/line';
+import { fenAt, hold, moveName } from '../store/line';
 import type { Board, Thread, WalkSubject } from '../store/model';
 import { positionBoard } from '../store/play';
 import { homeOf, isLooking, putBoard } from '../store/threads';
@@ -45,13 +45,16 @@ export const tellWords = (thread: string, text: string, set: Partial<Thread> = {
 const choicesOf = ({ choices }: Pick<Walk | WalkReply, 'choices'>, board: string) => choices && asChoices(choices, board);
 const lessonOf = (board: Board | null) => (board?.subject.kind === 'walk' ? (board.subject as WalkSubject) : null);
 
-/** Puts a step on its board and into the talk. */
-export function showWalk(board: string, walk: Walk, again = false) {
+/** Puts a step on its board and into the talk. One that is not to go on by itself stands at its beginning. */
+export function showWalk(board: string, walk: Walk, { again = false, waits = false } = {}) {
   const home = homeOf(workspace.get(), board);
   if (!home) return;
   provide(`walk:${walk.id}`, walk);
   for (const kind of ['walks', 'path']) invalidate(kind);
-  workspace.change((now) => walkStep(now, walk, { plays: plays(board), again }), board);
+  workspace.change((now) => {
+    const next = walkStep(now, walk, { plays: plays(board), again });
+    return waits ? hold(next) : next;
+  }, board);
   const step = sayStep(home.chat.items, walk, localId('s'), new Date().toISOString());
   tell(home.id, step ? [step] : [], { choices: choicesOf(walk, board) });
 }
@@ -86,7 +89,8 @@ export async function startWalk(thread: string, request: WalkRequest): Promise<b
   }
 }
 
-export async function goWalk(id: string, go: WalkGo) {
+/** `byItself` is for a lesson that goes on without a press: whoever stopped it since then finds the next step waiting. */
+export async function goWalk(id: string, go: WalkGo, byItself = false) {
   const lesson = lessonOf(workspace.board(id));
   if (!lesson?.id || busy.has(lesson.id)) return;
   busy.add(lesson.id);
@@ -94,7 +98,8 @@ export async function goWalk(id: string, go: WalkGo) {
     let walk = await api.goWalk(lesson.id, go);
     // The first "next" after a pause that the server knows of only ends the pause.
     if (go.to === 'next' && lesson.walk?.status === 'paused' && walk.board.id === lesson.walk.board.id && walk.status === 'going') walk = await api.goWalk(lesson.id, go);
-    showWalk(id, walk, go.to === 'again' || go.to === 'start');
+    const stopped = byItself && !lessonOf(workspace.board(id))?.going;
+    showWalk(id, walk, { again: go.to === 'again' || go.to === 'start', waits: stopped || globalThis.document?.visibilityState === 'hidden' });
   } catch (error) {
     failed(error, lesson.id);
   } finally {
