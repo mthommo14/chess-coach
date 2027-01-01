@@ -23,7 +23,7 @@ With locked chains the two sides usually attack on opposite wings, and speed mat
 
 ## Boards
 
-- `start` | equal | 1.e4 e6 2.d4 d5 3.e5 c5! 4.c3 Nc6 5.Nf3 Qb6! | White's chain goes from d4 to e5, and all of Black's moves aim at d4.
+- `start` | equal | 1.e4 e6 2.d4 d5 3.e5 c5! 4.c3 Nc6 5.Nf3 Qb6! | 3...c5 attacks d4, the base of White's chain; c3 guards it, and Black's knight and queen add to the attack.
 
 ## Remember
 
