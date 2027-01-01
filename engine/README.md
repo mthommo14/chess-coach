@@ -594,7 +594,15 @@ Jobs of different players run side by side, so a review of one game does not wai
 
 `draft_opening_lesson` builds three to six lines from the opening book, the player's own games and Stockfish.
 For somebody at `strong` or `master` the lines part at the first position where they have more than one good move, with a line for each of up to three of those.
-The coach writes only the words.
+Other lines answer what the player's opponents have played most, and then the replies with the most named variations.
+Stockfish adds replies only where the book and the games have too few, and never one that gives away more than 10 points of win chance.
+Past the book the player keeps to the moves of the main line where they cost at most 2 points, so that there is less to remember.
+
+"Practise its lines from memory", at the end of a lesson about an opening, makes such a lesson without a model (`coach/from_memory.py`).
+The sentence on each move comes from the rules that the lesson on the board uses (`coach/ideas.py`).
+After 150 seconds, or 30 on the hosted copy, three lines are enough.
+About 40 to 75 positions are searched for a lesson of five lines, and what was searched once is kept.
+When the coach makes one, it writes only the words.
 `create_opening_lesson` refuses a note that names a move outside the lines, or that says something about who has more material or who is better that the board and Stockfish do not.
 `correct_opening_lesson` changes the words of a stored lesson, with the same checks.
 

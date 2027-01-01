@@ -6,10 +6,13 @@ such a lesson as well, in its own words, when somebody asks for one.
 
 import chess
 
-from chess_coach import lessons, openings, state
+from chess_coach import ceilings, lessons, openings, state
 from chess_coach.coach import facts, ideas, plan
+from chess_coach.config import hosted
+from chess_coach.stockfish import EngineFailedError
 
-SECONDS = 150  # then three lines are enough: an answer of the hosted copy may take 300 in all
+SECONDS = 150.0  # then three lines are enough
+HOSTED_SECONDS = ceilings.ONE_DAY_SECONDS / 2  # the same on the hosted copy: half of what an account has for a day
 
 
 def kept(name: str, side: str) -> dict | None:
@@ -18,30 +21,35 @@ def kept(name: str, side: str) -> dict | None:
 
 
 def lines_of(name: str, side: str, session_id: str) -> dict:
-    """Those there are, or else new ones. What a button gives back, which is only a sentence when the opening has too
-    few lines."""
-    found = kept(name, side)
-    if found is None:
-        try:
-            draft = lessons.draft(name, side, seconds=SECONDS)
-        except lessons.TooDeepError:
-            return _none(
-                f"{facts.capital(_the(name))} is a long line by itself, so there is no room for other answers after it."
-            )
-        draft["lines"] = [one for one in draft["lines"] if len(one["moves"]) >= lessons.MIN_PLIES]
-        if (n := len(draft["lines"])) < lessons.MIN_LINES:
-            lines = f"only {n} line{'' if n == 1 else 's'}" if n else "no line"
-            return _none(f"I found {lines} of {_the(name)} worth knowing by heart.")
-        found = kept(name, side) or lessons.store(_in_words(draft), session_id)  # it may have been pressed twice
+    """What the button gives back: the lines there are, or else new ones. It is only a sentence when there can be none
+    now, because a tool that fails hands the message to the coach."""
+    try:
+        found = kept(name, side) or _make(name, side, session_id)
+    except _TooFewError as err:
+        says = f"{err} That is too little to practise from memory. You know its moves now, so try them in a game."
+        return {"says": says, "summary": "Found too few lines"}
+    except (EngineFailedError, openings.BookMissingError, state.FullError) as err:  # their words are for the player
+        return {"says": f"I could not make its lines. {err}", "summary": "The lines could not be made"}
     says = "Here are its lines. Play each of them from memory, and it comes back to you after some days."
     return {"lesson": found, "says": says, "summary": f'Opened "{found["title"]}"'}
 
 
-def _none(why: str) -> dict:
-    return {
-        "says": f"{why} That is too little to practise from memory. You know its moves now, so try them in a game.",
-        "summary": "Found too few lines",
-    }
+class _TooFewError(Exception):
+    """An opening with too few lines for a lesson, in words for the player."""
+
+
+def _make(name: str, side: str, session_id: str) -> dict:
+    opening = _the(name)
+    try:
+        draft = lessons.draft(name, side, seconds=HOSTED_SECONDS if hosted() else SECONDS)
+    except lessons.TooDeepError:
+        why = "is a long line by itself, so there is no room for other answers after it."
+        raise _TooFewError(f"{facts.capital(opening)} {why}") from None
+    draft["lines"] = [one for one in draft["lines"] if len(one["moves"]) >= lessons.MIN_PLIES]
+    if (n := len(draft["lines"])) < lessons.MIN_LINES:
+        lines = f"only {n} line{'' if n == 1 else 's'}" if n else "no line"
+        raise _TooFewError(f"I found {lines} of {opening} worth knowing by heart.")
+    return kept(name, side) or lessons.store(_in_words(draft), session_id)  # it may have been pressed twice
 
 
 def _the(name: str) -> str:

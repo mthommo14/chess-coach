@@ -4,7 +4,7 @@ import chess
 import chess.engine
 import pytest
 
-from chess_coach import config, lessons, openings, pictures, state, training
+from chess_coach import config, lessons, openings, pictures, state, stockfish, training
 from chess_coach.coach import direct, tools
 from chess_coach.openings import Book, GameIndex, Opening, game_rows, key, parse_pgn_moves
 
@@ -437,6 +437,16 @@ def test_pressed_again_it_opens_the_same_lines(press):
     asked = press.engine.calls
     assert press()["lesson"]["id"] == first and press.engine.calls == asked
     assert len(state.list_lessons()) == 1
+
+
+def test_when_stockfish_rests_the_button_says_so_and_asks_no_model(press, monkeypatch):
+    def rests(*_, **__):
+        raise stockfish.EngineFailedError("Stockfish has thought long enough today.", "It is back at 8:00.")
+
+    monkeypatch.setattr(lessons, "draft", rests)
+    made = press()
+    assert made["says"].endswith("Stockfish has thought long enough today. It is back at 8:00.")
+    assert "lesson" not in made
 
 
 @pytest.mark.parametrize(
