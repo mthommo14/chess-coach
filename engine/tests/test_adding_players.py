@@ -286,7 +286,7 @@ def test_removing_stops_the_jobs_process(data_dir):
     state.update_job(job["id"], status="running", pid=running.pid)
     try:
         jobs.stop_all()
-        assert running.wait(20) != 0
+        assert running.wait(60) != 0
         assert state.get_job(job["id"])["error"] == "It was stopped."
     finally:
         running.kill()

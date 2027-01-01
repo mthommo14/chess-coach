@@ -77,6 +77,10 @@ def test_a_glob_reaches_as_far_as_it_says():
     assert not book.allowed("app/dev/a.ts", ("app/**", "!app/dev/**"))
 
 
+def test_no_loop_may_say_which_tests_of_the_app_run():
+    assert not [loop.name for loop in book.loops() if not book.forbidden("app/jest.config.js", False, loop)]
+
+
 def test_two_areas_overlap_when_one_is_inside_the_other():
     assert book.overlap("app/**", "app/src/features/**")
     assert not book.overlap("app/src/**", "engine/src/**")
