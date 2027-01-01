@@ -1,5 +1,6 @@
 // The two sides at a board: what they are called, what each of them has taken, and by how much one is ahead. Pure. What was
-// taken comes from the positions alone, so it is right for a game that was pasted and for one that began in the middle.
+// taken comes from the positions of the game one after the other, so it is right for a game that was pasted and for one that
+// began in the middle.
 import type { AiGame, Color, GameReview } from '@/api/types';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
@@ -66,19 +67,37 @@ function countOf(fen: string, side: Color): Record<string, number> {
   return count;
 }
 
-/** The pieces that this side has taken since `start`, the queen first. A pawn that became a queen was not taken. */
-export function takenBy(side: Color, start: string, now: string): readonly PieceCode[] {
+/**
+ * The pieces that this side has taken on the way through these positions, the queen first. A pawn that became a queen was
+ * not taken, and the queen that was taken before it is still gone.
+ */
+export function takenBy(side: Color, way: readonly string[]): readonly PieceCode[] {
   const them = other(side);
-  const [had, has] = [countOf(start, them), countOf(now, them)];
-  const became = ['Q', 'R', 'B', 'N'].reduce((sum, piece) => sum + Math.max(0, has[piece]! - had[piece]!), 0);
-  return [...ORDER].flatMap((piece) => {
-    const gone = Math.max(0, had[piece]! - has[piece]! - (piece === 'P' ? became : 0));
-    return Array.from({ length: gone }, () => `${them[0]}${piece}` as PieceCode);
-  });
+  const counts = way.map((fen) => countOf(fen, them));
+  const gone: Record<string, number> = { Q: 0, R: 0, B: 0, N: 0, P: 0 };
+  for (const [at, has] of counts.entries()) {
+    const had = counts[at - 1] ?? has;
+    const became = ['Q', 'R', 'B', 'N'].reduce((sum, piece) => sum + Math.max(0, has[piece]! - had[piece]!), 0);
+    for (const piece of ORDER) gone[piece]! += Math.max(0, had[piece]! - has[piece]! - (piece === 'P' ? became : 0));
+  }
+  return [...ORDER].flatMap((piece) => Array.from({ length: gone[piece]! }, () => `${them[0]}${piece}` as PieceCode));
 }
 
-/** Where the taking is counted from. A puzzle of the library begins in the middle of a game that nobody has seen, and so does a game that goes on from it. */
-export const takenSince = (board: Board): string => (setOf(board) ? START_FEN : board.line.start);
+/**
+ * The positions that led to the one on the board, from where the taking is counted. A puzzle of the library begins in the
+ * middle of a game that nobody has seen, and so does a game that goes on from it. What lies over the board goes on from
+ * where it was laid.
+ */
+export function wayHere(board: Board): readonly string[] {
+  const { line, trial, show } = board;
+  const lines = [line, ...(trial ? [trial.line] : []), ...(show ? [{ start: show.start, moves: show.steps, cursor: show.at }] : [])];
+  return lines.reduce<readonly string[]>((before, { start, moves, cursor }, index) => {
+    const at = before.lastIndexOf(start);
+    // Only what is on top is looked at somewhere. It can have been laid over any position of what is under it.
+    const end = index === lines.length - 1 ? cursor : moves.length;
+    return [...before.slice(0, at < 0 ? 1 : at), start, ...moves.slice(0, end).map(({ fen }) => fen)];
+  }, [setOf(board) ? START_FEN : line.start]);
+}
 
 /** Neither side has a queen, which is the first thing that is missed on a board nobody has seen before. */
 export const queensAreOff = (fen: string): boolean => !/q/i.test(fen.split(' ')[0]!);
