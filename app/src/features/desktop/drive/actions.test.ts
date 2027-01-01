@@ -535,6 +535,23 @@ describe('a game against Stockfish that is over', () => {
     expect(listed()).toEqual([3]);
   });
 
+  test.each([
+    ['is on show after Undo when it was looked at where it hung, and not the one that hangs beside it', 1, 1],
+    ['does not come before another one that is looked at when Undo is pressed', 0, 0],
+  ])('%s', (_, looksAt, onShow) => {
+    put(over());
+    again();
+    page.run(({ workspace }) => workspace.change((now) => resign(played(now, ['d2d4', 'd7d5']))));
+    const second = thread().active;
+    again();
+    expect(boards()).toEqual(['e4 e5 Nf3', 'd4 d5', '']);
+    page.run(({ showBoard }) => showBoard(thread().boards[looksAt]!.id));
+    page.run((app) => app.toast())!.action!.run();
+    expect(boards()).toEqual(['e4 e5 Nf3', 'd4 d5']);
+    expect(thread().boards[1]!.id).toBe(second);
+    expect(thread().active).toBe(thread().boards[onShow]!.id);
+  });
+
   test('can be played again where it hangs, and is kept once more', () => {
     put(over());
     again();

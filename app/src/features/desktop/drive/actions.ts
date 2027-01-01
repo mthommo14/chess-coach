@@ -581,9 +581,13 @@ export function playAgain(side?: Color) {
   showToast('A new game.', { of: thread.id, action: { label: 'Undo', run: () => backTo(before, thread.id, game, kept) } });
 }
 
-/** `how` brings a game back to its board, and where it was set aside it no longer hangs beside that. */
+/** `how` brings a game back to its board, and where it was set aside it no longer hangs beside that. Who looked at it there goes with it. */
 function putBackOn(board: string, kept: string | null, how: (board: Board) => Board) {
-  if (kept !== null) update((space) => threads.closeBoard(space, kept));
+  if (kept !== null)
+    update((space) => {
+      const closed = threads.closeBoard(space, kept);
+      return threads.homeOf(space, kept)?.active === kept ? threads.showBoard(closed, board) : closed;
+    });
   change(how, board);
 }
 
