@@ -750,6 +750,7 @@ That menu is at the head of the coach's sheet, on a phone too.
   If it was ended somewhere else, the sign-in takes the place of the app as soon as the server says so, and the first screen goes with it.
 - There the app looks for new games by itself when it is opened and the last look is over an hour ago, and says nothing of it.
 - Signing out sends what only this browser has, of every player who has used it and each as theirs, and clears all of this after it, also what is kept for the window alone (`signin/signOut.ts`).
+  How the app looks stays, and so does that a player needs no telling that accuracy is counted more strictly.
   When something does not go for a reason that may pass, such as no network, nobody is signed out.
   What the server does not take is named before it goes, and so is what is here of a player who was removed.
   When the session has ended already, what was not sent stays in the browser until somebody is in again.

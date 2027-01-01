@@ -132,6 +132,56 @@ def test_a_command_brings_them_up_before_it_begins(right):
     assert seen == [right]
 
 
+def no_bytes(_: bytes) -> bytes:
+    return b""
+
+
+def other_bytes(good: bytes) -> bytes:
+    return b"not a database " * (len(good) // 15)
+
+
+def first_half_of_the_header(good: bytes) -> bytes:
+    return good[:6000]
+
+
+def wrong_blocks(good: bytes) -> bytes:
+    """The header is as it was, so that the file opens, and nothing after it is."""
+    return good[:12288] + bytes(len(good) - 12288)
+
+
+DAMAGES = [no_bytes, other_bytes, first_half_of_the_header, wrong_blocks]
+
+
+@pytest.mark.parametrize("damage", DAMAGES)
+def test_the_command_that_makes_the_database_again_mends_a_damaged_one(right, damage):
+    config.coach_db().write_bytes(damage(config.coach_db().read_bytes()))
+    with pytest.raises(duckdb.Error):
+        reports()
+    cli.main(["build-db"])
+    assert reports() == right and stored() == right
+
+
+@pytest.mark.parametrize("damage", DAMAGES)
+def test_a_job_goes_on_after_a_damaged_one(right, damage):
+    config.coach_db().write_bytes(damage(config.coach_db().read_bytes()))
+    with jobs.alone():
+        assert reports() == right
+
+
+def test_one_that_another_program_has_open_is_not_taken_for_damaged(right):
+    path = config.coach_db()
+    before = path.read_bytes()
+    code = "import duckdb, sys; con = duckdb.connect(sys.argv[1]); print('open', flush=True); sys.stdin.read()"
+    asked = [sys.executable, "-c", code, str(path)]
+    with subprocess.Popen(asked, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as other:
+        assert other.stdout.readline().strip() == "open"
+        with pytest.raises(duckdb.IOException):
+            cli.main(["build-db"])
+        other.stdin.close()
+        other.wait()
+    assert path.read_bytes() == before
+
+
 def test_who_reads_while_a_job_has_the_tables_waits_for_it_and_then_does_without(right, monkeypatch, caplog):
     monkeypatch.setattr(db, "BRING_UP_SECONDS", 0.1)
     with lock.pipeline(), caplog.at_level(logging.WARNING):

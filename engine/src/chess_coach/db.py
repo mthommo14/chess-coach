@@ -188,14 +188,34 @@ def rescore(path: Path) -> None:
 def bring_up() -> None:
     """Make the player's tables again when an older version of the program made them, so that every accuracy in them
     goes by today's rule. For whoever holds the pipeline's lock, before a game is added to them. It takes a second or
-    two and asks Stockfish nothing."""
+    two and asks Stockfish nothing. A file that is damaged is made again as well, and stops nobody."""
     path = coach_db()
-    if not (path.exists() and config.moves_parquet().exists()) or _by_one_rule(path, path.stat().st_mtime_ns):
+    if not (path.exists() and config.moves_parquet().exists()):
         return
     made = path.stat().st_mtime_ns
+    try:
+        if _by_one_rule(path, made):
+            return
+    except duckdb.Error as err:
+        if not _is_damaged(err):
+            raise
+        log.warning("%s cannot be read and is made again: %s", path, err)
     build()
     # A file with another time is read anew, and one that is older than the moves was cut short (`newcomer.cut_short`).
     os.utime(path, ns=(made + 1_000_000, made + 1_000_000))
+
+
+# DuckDB raises these for a file that is damaged or that a newer version made. A checksum that is wrong has no class of
+# its own in Python and comes as the plain `Error`.
+UNREADABLE = (duckdb.Error, duckdb.IOException, duckdb.InvalidInputException, duckdb.SerializationException)
+# It also raises an `IOException` when it is not let at the file, as while another program has it open: the first on
+# Windows, the second everywhere else (its `local_file_system.cpp`).
+NOT_LET_IN = ("IO Error: Cannot open file", "IO Error: Could not set lock on file")
+
+
+def _is_damaged(err: duckdb.Error) -> bool:
+    """Whether DuckDB got to the file and could not make sense of it."""
+    return type(err) in UNREADABLE and not str(err).startswith(NOT_LET_IN)
 
 
 @lru_cache(maxsize=64)

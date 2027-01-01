@@ -13,7 +13,10 @@ const some = (count: number): readonly ProgressGame[] => Array.from({ length: co
 
 let drawn: Drawn;
 /** A day of another year is said with its year, so the games need a day that they are looked at. */
-beforeEach(() => jest.useFakeTimers({ now: new Date('2026-12-20T04:00:00Z') }));
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date('2026-12-20T04:00:00Z') });
+  window.localStorage.clear();
+});
 afterEach(() => {
   drawn.end();
   jest.useRealTimers();
@@ -94,6 +97,16 @@ test('that accuracy is counted more strictly is said until it is put away', () =
   doing(() => drawn.box.querySelector('button')!.click());
   expect(drawn.box.textContent).toBe('');
   drawn.end();
+  drawn = draw(<Stricter />);
+  expect(drawn.box.textContent).toBe('');
+});
+
+test('nobody is told that after the last day of March 2027, by the day where they are', () => {
+  jest.setSystemTime(new Date(2027, 2, 31, 23, 59));
+  drawn = draw(<Stricter />);
+  expect(drawn.box.textContent).toContain(STRICTER);
+  drawn.end();
+  jest.setSystemTime(new Date(2027, 3, 1));
   drawn = draw(<Stricter />);
   expect(drawn.box.textContent).toBe('');
 });

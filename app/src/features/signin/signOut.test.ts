@@ -5,6 +5,7 @@ import version1 from '../../../dev/fixtures/browser-version-1.json';
 
 import type * as PlayerModule from '@/api/player';
 import type { AttemptRequest } from '@/api/types';
+import type * as ToldModule from '@/features/desktop/library/progress/told';
 import type * as WorkspaceModule from '@/features/desktop/store/workspace';
 import type * as QueueModule from '@/features/puzzle/attemptQueue';
 
@@ -70,6 +71,7 @@ function visit() {
     ...jest.requireActual<typeof WorkspaceModule>('@/features/desktop/store/workspace'),
     ...jest.requireActual<typeof QueueModule>('@/features/puzzle/attemptQueue'),
     ...jest.requireActual<typeof PlayerModule>('@/api/player'),
+    ...jest.requireActual<typeof ToldModule>('@/features/desktop/library/progress/told'),
     ...jest.requireActual<typeof ForgetModule>('./forget'),
     ...jest.requireActual<typeof SignOutModule>('./signOut'),
   };
@@ -97,6 +99,7 @@ async function leaves(player: Whose = null, meant = false) {
 
 beforeAll(visit, 60_000);
 beforeEach(() => {
+  jest.useFakeTimers({ now: new Date('2027-01-15T04:00:00Z'), advanceTimers: true });
   server = new Server();
   globalThis.fetch = server.answer as unknown as typeof fetch;
   window.localStorage.clear();
@@ -106,6 +109,7 @@ beforeEach(() => {
 afterEach(() => {
   globalThis.fetch = before;
   jest.restoreAllMocks();
+  jest.useRealTimers();
 });
 
 test('what each of them has only here goes up as theirs, and then nothing of anybody is left', async () => {
@@ -237,6 +241,35 @@ test('a deleted account leaves nothing here, and the page after it says so once,
   expect(page.wasDeleted()).toBe(false);
   const next = visit();
   expect([next.wasDeleted(), next.wasDeleted()]).toEqual([true, false]);
+});
+
+/** Both players have put away that accuracy is counted more strictly, or were new here. */
+function bothAreTold() {
+  for (const player of ['friend', null]) {
+    const page = visit();
+    page.becomePlayer(player);
+    page.noteTold();
+  }
+}
+const isToldAs = (player: Whose): boolean => {
+  const page = visit();
+  page.becomePlayer(player);
+  return page.isTold();
+};
+
+test('who needs no telling that accuracy is counted more strictly is not told after a sign-out either', async () => {
+  bothAreTold();
+  await plays('friend', 'Evening', 'p1');
+  await leaves();
+  expect(server.isOut()).toBe(true);
+  expect(['friend', null, 'another'].map(isToldAs)).toEqual([true, true, false]);
+  expect(kept().filter((key) => /thread|attempts/.test(key))).toEqual([]);
+});
+
+test('with a deleted account that is forgotten too', async () => {
+  bothAreTold();
+  await visit().deleteAccount();
+  expect(kept()).toEqual([LOOKS]);
 });
 
 test('a second press while it is still going on asks for nothing more', async () => {

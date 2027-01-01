@@ -3,6 +3,7 @@
 import { KEY as PLAYER_KEY, NOBODY } from '@/api/player';
 import { forgetAnswers } from '@/features/desktop/answers';
 import { KEY as APPEARANCE_KEY } from '@/features/desktop/appearance';
+import { KEY as STRICTER_KEY } from '@/features/desktop/library/progress/told';
 import { KEY as TABLE_KEY } from '@/features/desktop/shell/table/kept';
 import { workspace } from '@/features/desktop/store/workspace';
 
@@ -41,13 +42,18 @@ export function forgetOthers(players: readonly (string | null)[], another: boole
   }
 }
 
-/** Forgets everybody, except how the app looks. The page is loaded again after this, and writes nothing more down. */
-export function forgetEverybody() {
+const isStricter = (name: string): boolean => name === STRICTER_KEY || name.startsWith(`${STRICTER_KEY}@`);
+
+/**
+ * Forgets everybody, except how the app looks and who needs no telling that accuracy is counted more strictly. With
+ * `deleted` the account is gone, and that goes too. The page is loaded again after this, and writes nothing more down.
+ */
+export function forgetEverybody(deleted = false) {
   // First of all, so that nothing that is still on its way is kept after this, or written down as the page goes.
   forgetAnswers();
   workspace.end();
   try {
-    drop(window.localStorage, (name) => name !== APPEARANCE_KEY);
+    drop(window.localStorage, (name) => name !== APPEARANCE_KEY && (deleted || !isStricter(name)));
     // Where they were in this window, and what they looked for there.
     window.sessionStorage.clear();
   } catch {

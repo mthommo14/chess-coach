@@ -48,9 +48,9 @@ async function endSession(meant: boolean, everywhere: boolean): Promise<Left> {
 let ending: Promise<Left> | null = null;
 
 /**
- * Ends the session and forgets what this browser kept of everybody, except how the app looks. What the server does not
- * take is given back, and then nothing has ended, unless that is `meant`. Fails when something cannot go up now. With
- * `everywhere` every other browser of the account is signed out as well.
+ * Ends the session and forgets what this browser kept of everybody (`forgetEverybody` says what stays). What the server
+ * does not take is given back, and then nothing has ended, unless that is `meant`. Fails when something cannot go up now.
+ * With `everywhere` every other browser of the account is signed out as well.
  */
 export function signOut(meant = false, everywhere = false): Promise<Left> {
   // A second press waits for the first.
@@ -73,7 +73,7 @@ export function leave(meant = false, everywhere = false) {
 /** Deletes the account with everything in it, for good, and begins again at the door. Fails when the server did not do it. */
 export async function deleteAccount() {
   await api.deleteAccount();
-  forgetEverybody();
+  forgetEverybody(true);
   noteDeleted();
   window.location.replace('/');
 }
