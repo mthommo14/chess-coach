@@ -57,10 +57,10 @@ def _to_the_end(b: chess.Board, depth: int) -> tuple:
 
 def told(fen: str, ucis: list[str], you: chess.Color | None, earlier: Iterable[tuple[str, str]] = ()) -> list[dict]:
     """The moves of a line, each with a sentence for the player (`you`, or None in a game of others) about what it does.
-    See `captions.py`. `earlier` are the moves that led to `fen`, for a trade that had begun: see `captions.led_up`."""
+    See `captions.py`. `earlier` are the moves that led to `fen`, for a trade that had begun: see `exchange.led_up`."""
     led = []
     if ucis:
-        fen, led = captions.led_up(fen, ucis[0], earlier)
+        fen, led = exchange.led_up(fen, ucis[0], earlier)
     return _told(fen, (*led, *ucis), you)[len(led) :]
 
 

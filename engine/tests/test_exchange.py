@@ -38,3 +38,17 @@ def test_what_could_be_taken_if_nothing_were_done():
     # White is to move and its pawn on d4 hangs. Protected by the other pawn, it does not.
     assert exchange.at_risk(chess.Board("4k3/8/3r4/8/3P4/8/8/4K3 w - - 0 1")) == 1
     assert exchange.at_risk(chess.Board("4k3/8/3r4/8/3P4/4P3/8/4K3 w - - 0 1")) == 0
+
+
+def test_what_is_taken_back_on_the_same_square_is_no_second_catch():
+    """A rook takes a queen that a pawn guards: that wins four, and nothing else can be taken."""
+    guarded = chess.Board("3r2k1/5ppp/8/3Q4/4P3/8/5PPP/3R2K1 b - - 0 1")
+    assert exchange.plain_capture(guarded, 400, 2) == chess.Move.from_uci("d8d5")
+    assert exchange.in_turn(guarded, chess.D5) == ["d8d5", "e4d5"]
+
+
+def test_a_capture_that_leaves_as_much_to_be_taken_somewhere_else_is_not_plain():
+    free = chess.Board("6k1/1b3ppp/8/q2R4/8/8/6PP/6K1 b - - 0 1")
+    assert exchange.plain_capture(free, 900, 2) == chess.Move.from_uci("b7d5")
+    free.set_piece_at(chess.B3, chess.Piece.from_symbol("N"))  # and now the queen on a5 can be taken
+    assert exchange.plain_capture(free, 900, 2) is None

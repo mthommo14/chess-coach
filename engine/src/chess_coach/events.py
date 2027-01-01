@@ -181,15 +181,15 @@ def line_ucis(fen: str, san_line: str | None) -> list[str]:
 def last_answer(board: chess.Board, move: chess.Move, cp: int) -> list[str]:
     """What answers the last move of a game, which is played on `board` and leaves its side with `cp`. Many games end by
     giving up right after the blunder, and Stockfish's line after a move is stored with the next one. So it is the
-    capture that anybody sees: one that wins more than a pawn in all, if the score agrees with it. A mate is said
-    without its moves."""
+    capture that anybody sees: one that wins more than a pawn in all, if the score agrees with it. What is taken back on
+    its square comes after it, so that the line ends where it can be counted. A mate is said without its moves."""
     if cp <= -MATE_THRESHOLD:
         return []
     after = board.copy(stack=False)
     after.push(move)
     took = exchange.balance(after, board.turn) - exchange.balance(board, board.turn)
     takes = exchange.plain_capture(after, -cp, max(0, took) + 2)
-    return [takes.uci()] if takes else []
+    return exchange.in_turn(after, takes.to_square) if takes else []
 
 
 def theme_line(line: list[str], mate: bool) -> list[str]:

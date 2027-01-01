@@ -169,3 +169,12 @@ def test_a_line_that_ends_with_a_new_piece_is_not_summed_up_without_it():
     assert says("7k/2P5/8/8/8/8/6r1/4K2B w - - 0 1", chess.WHITE, "Bxg2", "Kg7", "c8=N", "Kh6", "Kd2")[-1] == (
         "You play your king to d2."
     )
+
+
+def test_a_line_is_not_summed_up_while_a_new_piece_makes_up_for_one_that_was_traded():
+    """The queens or the knights were traded, and a pawn has become another: by the count none of them is missing."""
+    queens = "3qk3/1P4pp/8/8/8/8/5PPP/3Q2K1 w - - 0 1", "Qxd8+", "Kxd8", "b8=Q+", "Ke7", "h3"
+    knights = "4k3/2P2ppp/5n2/8/4N3/8/5PPP/6K1 w - - 0 1", "Nxf6+", "gxf6", "c8=N", "Kf8", "h3"
+    for fen, *sans in (queens, knights):
+        assert says(fen, chess.WHITE, *sans)[-1] == "You play your pawn to h3."
+        assert says(fen, None, *sans)[-1] == "White plays the pawn to h3."

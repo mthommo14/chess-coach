@@ -47,6 +47,7 @@ class _Move:
         while first and moves[first - 1].to_square == self.to and boards[first - 1].is_capture(moves[first - 1]):
             first -= 1
         self.trade = boards[first]  # the position before the first of the captures on this square
+        self.made = bool(self.after.promoted)  # a piece stands there that was a pawn when the line began
 
     def piece(self, square: str | chess.Square, color: chess.Color, name: str, board=None) -> bool:
         board = board or self.after
@@ -112,12 +113,13 @@ def _gets(m: _Move, found: re.Match) -> bool:
 
 def _has_won(m: _Move, found: re.Match) -> bool:
     """`They have won a queen for a knight`: counted from where the line is counted from, and nothing is about to
-    happen that would make the count worth nothing."""
+    happen that would make the count worth nothing. A piece that was a pawn can stand in for one that was lost."""
     side = found["side"]
     winner = m.you if side == "You" else not m.you if side == "They" else side == "White"
     won, paid = _gone(m.start, m.after, winner, (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT))
     return (
         exchange.balance(m.after, winner) - exchange.balance(m.start, winner) >= 2
+        and not m.made
         and (_counts(found["won"]), _counts(found["paid"]) if found["paid"] else Counter()) == (won, paid)
         and not m.after.is_check()
         and exchange.offered(m.after) == 0
@@ -340,3 +342,12 @@ def test_what_is_said_of_the_repositorys_own_lines_is_so():
         for i, (fen, ucis) in enumerate(lines):
             wrong += false_claims(fen, ucis, (chess.WHITE, chess.BLACK, None)[i % 3])
     assert not wrong, f"{len(wrong)} of them:\n" + "\n".join(wrong[:20])
+
+
+def test_a_sum_that_counts_a_new_queen_as_one_that_was_won_does_not_hold(monkeypatch):
+    """The queens come off and a pawn becomes another, so that only one queen seems to have gone."""
+    fen, ucis = "3qk3/1P4pp/8/8/8/8/5PPP/3Q2K1 w - - 0 1", ["d1d8", "e8d8", "b7b8q", "d8e7", "h2h3"]
+    assert false_claims(fen, ucis, chess.WHITE) == []
+    said = [*captions.captions(fen, ucis, chess.WHITE)[:-1], {"says": "You have won a queen.", "attacks": []}]
+    monkeypatch.setattr(captions, "captions", lambda *_: said)
+    assert false_claims(fen, ucis, chess.WHITE)[0].startswith("false: 'You have won a queen.'")

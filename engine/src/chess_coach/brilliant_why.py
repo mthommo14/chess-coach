@@ -8,7 +8,7 @@ from functools import partial
 import chess
 import chess.engine
 
-from chess_coach import brilliant, captions, exchange, verdict
+from chess_coach import brilliant, exchange, verdict
 from chess_coach.coach import board as practice
 from chess_coach.coach import engine
 from chess_coach.stockfish import MATE_CP, chance, score_cp, win_pct
@@ -94,7 +94,7 @@ def _answer(
     `lead`, took on the same square is part of the trade, in the comment and in the words of the line."""
     me, after = board.turn, board.copy(stack=False)
     after.push(move)
-    start, led = captions.led_up(board.fen(), move.uci(), [lead] if lead else ())
+    start, led = exchange.led_up(board.fen(), move.uci(), [lead] if lead else ())
     line = [m.uci() for m in info["pv"]]
     reply = info["pv"][0]
     taken = bool(found["gives"]) and chess.square_name(reply.to_square) == found["square"]

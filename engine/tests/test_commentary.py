@@ -3,7 +3,7 @@
 import chess
 import pytest
 
-from chess_coach import brilliant, commentary, exchange, words
+from chess_coach import brilliant, commentary, exchange, verdict, words
 from chess_coach.stockfish import MATE_CP, win_pct
 
 
@@ -201,6 +201,21 @@ def test_the_last_move_gives_nothing_away_that_the_score_does_not_know_of(now, w
     fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
     out = commentary.comment([row(fen, "h5h7", 300, now, "Nf3 Nf6 Qh4", ply=5)], 0)
     assert "queen" not in out["comment"] and out["reply_line"] == [], why
+
+
+@pytest.mark.parametrize(("fen", "uci", "best", "said", "answer"), [
+    # The pawn on e4 takes back, on the same square.
+    ("r2r2k1/4bppp/8/8/4P3/8/3Q1PPP/3R2K1 w - - 0 1", "d2d5", "Qe2 Rxd1+ Qxd1",
+     "Lets them win a queen for a rook: the rook on d8 guarded d5. ", ["Rxd5", "exd5"]),
+    ("r2r2k1/4bppp/8/3Q4/4P3/8/5PPP/3R2K1 w - - 0 1", "h2h3", "Qb3 Rxd1+ Qxd1",
+     "Lets them win a queen for a rook, starting with 1...Rxd5. ", ["Rxd5", "exd5"]),
+    ("r5k1/4bppp/1nn5/8/4P3/5N2/3Q1PPP/3RR1K1 w - - 0 1", "d2d5", "Qe2 Rd8 h3",
+     "Lets them win a queen for a knight: the knight on b6 guarded d5. ", ["Nxd5", "exd5"]),
+])  # fmt: skip
+def test_a_guarded_queen_that_the_last_move_leaves_to_be_taken_is_named(fen, uci, best, said, answer):
+    out = commentary.comment([row(fen, uci, 100, -300, best, ply=61)], 0)
+    assert out["comment"].startswith(said)
+    assert [m["san"] for m in out["reply_line"]] == answer
 
 
 def test_a_knight_that_cannot_be_taken_without_being_mated_is_not_given_away():
@@ -749,3 +764,74 @@ def test_all_of_the_material_is_not_some_of_it():
             row(fens[1], "g5f4", 607, 607, "gxf4", ply=44, mine=False),
             r, after(r, "Rb6 Rc5 Rd8 Rxc7 Rbd6 Nf3 Bg4")]  # fmt: skip
     assert commentary.comment(rows, 2)["comment"] == "Gets the material back."
+
+
+# ---------- a pawn that has just become a queen, and is taken ----------
+
+GUARDED_QUEEN = "r7/1P3ppk/7p/8/8/8/5PPP/1R4K1 w - - 0 1"  # b8=Q, and the rook on b1 takes back
+FREE_QUEEN = "r7/1P3ppk/7p/8/8/8/5PPP/3R2K1 w - - 0 1"
+
+
+def played(fen: str, *moves: tuple[str, int, int, str], white: bool = True) -> list[dict]:
+    """The rows of a game from `fen`: each move with the scores before and after it and Stockfish's line."""
+    board, rows = chess.Board(fen), []
+    for ply, (san, before, now, best) in enumerate(moves, 61):
+        move = board.parse_san(san)
+        rows.append(row(board.fen(), move.uci(), before, now, best, ply, board.turn == white))
+        board.push(move)
+    return rows
+
+
+def told(rows: list[dict], i: int, line: str) -> list[str]:
+    """The words of `best_line` or `reply_line`, as the review gives them."""
+    moves = [m["uci"] for m in commentary.comment(rows, i)[line]]
+    led = [rows[i]["uci"]] if line == "reply_line" else []
+    earlier = [(r["fen_before"], r["uci"]) for r in reversed(rows[:i])]
+    you = chess.Board(rows[i]["fen_before"]).turn == rows[i]["mine"]
+    return [m["says"] for m in verdict.told(rows[i]["fen_before"], [*led, *moves], you, earlier)[len(led) :]]
+
+
+def test_a_new_queen_that_is_taken_back_was_a_pawn_in_the_comment_and_in_its_line():
+    """White gives a pawn and wins a rook, and every move of the review counts that from the same place."""
+    rest = "Rxb8 h5 h3 g6 g3"
+    rows = played(GUARDED_QUEEN, ("b8=Q", 500, 500, f"b8=Q Rxb8 {rest}"), ("Rxb8", -500, -500, f"Rxb8 {rest}"),
+                  ("Rxb8", 500, 500, rest), ("h5", -500, -500, "h5 h3 g6 g3"))  # fmt: skip
+    assert [commentary.comment(rows, i)["comment"] for i in range(3)] == [
+        "The pawn becomes a queen, which wins a rook for a pawn.",
+        "Takes the new queen on b8.",
+        "Takes back, and comes out ahead.",
+    ]
+    assert told(rows, 0, "reply_line")[0] == "The rook takes your new queen on b8."
+    assert told(rows, 1, "reply_line")[0] == "Your rook takes their rook on b8."
+    assert [told(rows, i, "reply_line")[-1] for i in range(3)] == ["You have won a rook."] * 3
+
+
+def test_a_new_queen_that_nobody_guards_is_worth_the_pawn_that_it_was():
+    rows = played(FREE_QUEEN, ("b8=Q", 100, -20, "Rb1 Rb8"), ("Rxb8", 20, 20, "Rxb8 h3 h5 g3"),
+                  ("h3", -20, -20, "h3 h5 g3"), white=False)  # fmt: skip
+    assert commentary.comment(rows, 1)["comment"] == "Takes the new queen on b8, and comes out a pawn ahead."
+    assert told(rows, 1, "reply_line")[-1] == "They play the pawn to g3."
+
+
+@pytest.mark.parametrize(("fen", "best", "words"), [
+    (GUARDED_QUEEN, "Rxb8 Rxb8 h5 h3 g6", ["Your rook takes their new queen on b8.", "The rook takes your rook on b8.",
+                                           "They have won a rook."]),
+    (FREE_QUEEN, "Rxb8 h3 h5 g3", ["Your rook takes their new queen on b8.", "They play the pawn to h3.",
+                                   "They play the pawn to g3."]),
+])  # fmt: skip
+def test_a_new_queen_that_was_not_taken_is_not_a_queen_that_was_missed(fen, best, words):
+    rows = played(fen, ("b8=Q", 100, 100, "b8=Q"), ("h5", -100, -900, best), ("Qxa8", 900, 900, "Qxa8 g6 h3"),
+                  white=False)  # fmt: skip
+    said = commentary.comment(rows, 1)["comment"]
+    assert said.startswith("Your opponent made a queen on b8, and you did not take it. Your win chance went from ")
+    assert commentary.best_comment(rows, 1).startswith("Takes the new queen on b8")
+    line = told(rows, 1, "best_line")
+    assert [*line[:2], line[-1]] == words
+
+
+def test_a_wrong_answer_that_leaves_a_new_queen_is_not_told_of_a_piece_that_it_took():
+    rows = played(FREE_QUEEN, ("b8=Q", 100, 100, "b8=Q"), ("h5", -100, -900, "Rxb8 h3 h5 g3"),
+                  ("Qe5", 900, 900, "Qe5 Re8 Qf4"), white=False)  # fmt: skip
+    assert commentary.runs_into(rows, 1).why == "There was a piece to win."
+    rows[2] = after(rows[1], "Qxa8 g6 h3")
+    assert commentary.runs_into(rows, 1).why == "Lets them take your rook on a8 for nothing with 2.Qxa8."

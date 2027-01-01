@@ -232,6 +232,21 @@ def test_a_queen_given_away_with_the_last_move_is_filed_as_that():
     assert classify.pattern(found, *classify.gains(found)) == "hung_moved_piece"
 
 
+@pytest.mark.parametrize(("fen", "uci", "best", "kind"), [
+    ("3r2k1/5ppp/8/8/4P3/8/3Q1PPP/3R2K1 w - - 0 1", "d2d5", "Qe2 Rxd1+ Qxd1", "hung_moved_piece"),
+    ("r2r2k1/4bppp/8/8/4P3/8/3Q1PPP/3R2K1 w - - 0 1", "d2d5", "Qe2 Rxd1+ Qxd1", "hung_moved_piece"),
+    ("r2r2k1/4bppp/8/3Q4/4P3/8/5PPP/3R2K1 w - - 0 1", "h2h3", "Qb3 Rxd1+ Qxd1", "left_piece_hanging"),
+])  # fmt: skip
+def test_a_guarded_queen_left_to_a_rook_with_the_last_move_is_no_quiet_mistake(fen, uci, best, kind):
+    move = chess.Move.from_uci(uci)
+    last = _row(ply=61, move_no=31, color="w", mine=True, fen_before=fen, uci=uci, san=chess.Board(fen).san(move),
+                best_line=best, best_uci=ev.line_ucis(fen, best)[0], best_san=best.split()[0], loss=0.3, cls="Blunder",
+                mover_win_before=50.0, mover_win_after=20.0, eval_before_cp=0, eval_after_cp=-400)  # fmt: skip
+    found = ev.build_event(GAME, None, last, None)
+    assert classify.gains(found) == (0, -4)
+    assert classify.pattern(found, *classify.gains(found)) == kind
+
+
 def test_compute_skips_non_events_and_needs_his_moves():
     import polars as pl
 

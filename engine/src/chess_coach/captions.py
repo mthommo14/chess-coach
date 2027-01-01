@@ -5,7 +5,6 @@ position alone: nothing is searched, and nothing is claimed that cannot be seen 
 """
 
 from collections import Counter
-from collections.abc import Iterable
 
 import chess
 
@@ -17,11 +16,13 @@ WORTH_COUNTING = 2  # a line that ends this many pawns apart is summed up on its
 class _Step:
     """A move, the position it is played in, and the words for both sides. Without a `you` they are White and Black.
 
-    `made` are the squares of the pieces that a pawn has become earlier in the line."""
+    `made` are the squares of the pieces that a pawn has become earlier in the line, and then those after the move."""
 
     def __init__(self, board: chess.Board, move: chess.Move, you: chess.Color | None, made: set[chess.Square]):
         self.board, self.move = board, move
         self.new = move.to_square in made  # what it takes was a pawn a few moves ago
+        becomes = {move.to_square} if move.promotion or move.from_square in made else set()
+        self.made = made - {move.from_square, move.to_square} | becomes
         self.after = board.copy(stack=False)
         self.after.push(move)
         self.mine = board.turn == you
@@ -130,11 +131,13 @@ def _quiet(s: _Step) -> tuple[str, list[str]] | None:
 
 
 def _sum(start: chess.Board, s: _Step) -> str | None:
-    """What the line has cost by its end: "They have a queen for a knight." """
+    """What the line has cost by its end: "They have a queen for a knight." Nothing while a piece stands on the board
+    that a pawn has become in it: a count of what is gone would leave that out."""
     you = s.board.turn if s.mine else not s.board.turn
     net = exchange.balance(s.after, you) - exchange.balance(start, you)
     if (
-        abs(net) < WORTH_COUNTING
+        s.made
+        or abs(net) < WORTH_COUNTING
         or s.after.is_check()
         or exchange.offered(s.after) > 0
         or exchange.mate_at_hand(s.after)
@@ -152,13 +155,10 @@ def _sum(start: chess.Board, s: _Step) -> str | None:
 
 def _traded(start: chess.Board, end: chess.Board, color: chess.Color) -> tuple[list, list]:
     """The pieces `color` has won and has paid, dearest first, without the even trades, which are no news. Pawns are
-    left out: the board shows them, and pieces decide. Nothing when there is a piece that a pawn has become, which
-    this count would leave out."""
+    left out: the board shows them, and pieces decide."""
     won, paid = [], []
     for kind in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT):
         theirs, ours = (len(start.pieces(kind, c)) - len(end.pieces(kind, c)) for c in (not color, color))
-        if theirs < 0 or ours < 0:
-            return [], []
         net = theirs - ours
         won += [kind] * net
         paid += [kind] * -net
@@ -196,21 +196,6 @@ def _caption(start: chess.Board, s: _Step, trade: list[_Step], last: bool) -> tu
     return f"{s.do('play')} {s.own} {s.piece} to {s.to}.", []
 
 
-def led_up(fen: str, first: str, earlier: Iterable[tuple[str, str]]) -> tuple[str, list[str]]:
-    """Where to begin telling a line whose first move is `first`, played in `fen`, and the moves that come before it
-    from there: the captures on its square that led up to it. Told without them, a recapture counts as a piece that
-    was won, and the end of a trade as all of it.
-
-    `earlier` are the moves before, the latest first, each as the position it was played in and the move."""
-    square, led = chess.Move.from_uci(first).to_square, []
-    for before, uci in earlier:
-        move = chess.Move.from_uci(uci)
-        if move.to_square != square or not chess.Board(before).is_capture(move):
-            break
-        fen, led = before, [uci, *led]
-    return fen, led
-
-
 def captions(fen: str, ucis: list[str], you: chess.Color | None) -> list[dict]:
     """A sentence for each move of a line, and the squares the moved piece now attacks when that is its point. Without a
     `you` it is a game of others, told of White and Black.
@@ -229,8 +214,5 @@ def captions(fen: str, ucis: list[str], you: chess.Color | None) -> list[dict]:
         out.append({"says": says, "attacks": attacks})
         board.push(step.move)
         trade = [*trade, step] if step.taken else []
-        becomes = step.move.promotion or step.move.from_square in made
-        made -= {step.move.from_square, step.move.to_square}
-        if becomes:
-            made.add(step.move.to_square)
+        made = step.made
     return out

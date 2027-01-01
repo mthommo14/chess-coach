@@ -50,16 +50,26 @@ def gain(board: chess.Board, square: chess.Square) -> int:
         board.pop()
 
 
-def offered(board: chess.Board) -> int:
-    """The most the side to move can win by simply taking something, each side trading as it likes."""
+def in_turn(board: chess.Board, square: chess.Square) -> list[str]:
+    """The captures on `square` as `gain` counts them: each side takes for as long as that wins something."""
+    b, line = board.copy(stack=False), []
+    while (move := _capture(b, square)) and gain(b, square) > 0:
+        line.append(move.uci())
+        b.push(move)
+    return line
+
+
+def offered(board: chess.Board, but: chess.Square | None = None) -> int:
+    """The most the side to move can win by simply taking something, each side trading as it likes. What stands on
+    `but` is left out."""
     # The lines of a game run through the same positions again and again: four in five of these are repeats.
-    return _offered(board.fen())
+    return _offered(board.fen(), but)
 
 
 @lru_cache(maxsize=20_000)
-def _offered(fen: str) -> int:
+def _offered(fen: str, but: chess.Square | None) -> int:
     board = chess.Board(fen)
-    squares = {m.to_square for m in board.generate_legal_captures()}
+    squares = {m.to_square for m in board.generate_legal_captures()} - {but}
     return max((gain(board.copy(stack=False), s) for s in squares), default=0)
 
 
@@ -78,7 +88,26 @@ def plain_capture(board: chess.Board, cp: int, least: int) -> chess.Move | None:
     move = _capture(board, max(on, key=lambda s: (VALUES[board.piece_type_at(s) or chess.PAWN], s)))
     after = board.copy(stack=False)
     after.push(move)
-    return None if _mates(after) or most - offered(after) < least else move
+    return None if _mates(after) or most - offered(after, move.to_square) < least else move
+
+
+def led_up(
+    fen: str, first: str, earlier: Iterable[tuple[str, str]], *, anywhere: bool = False
+) -> tuple[str, list[str]]:
+    """Where the count of a line begins whose first move is `first`, played in `fen`, and the moves that come before it
+    from there: the captures on its square that led up to it, or the captures `anywhere`. Counted without them, a
+    recapture is a piece that was won, and the end of a trade is all of it. A pawn that became a piece where it is then
+    taken belongs to them as well: without that move the new queen counts as one that somebody had.
+
+    `earlier` are the moves before, the latest first, each as the position it was played in and the move."""
+    square, led = chess.Move.from_uci(first).to_square, []
+    for before, uci in earlier:
+        move = chess.Move.from_uci(uci)
+        same = move.to_square == square
+        if not (same and move.promotion) and not ((same or anywhere) and chess.Board(before).is_capture(move)):
+            break
+        fen, led, square = before, [uci, *led], move.to_square
+    return fen, led
 
 
 COUNT = {2: "two", 3: "three", 4: "four"}
