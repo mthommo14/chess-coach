@@ -7,7 +7,7 @@ themes: bishopEndgame
 related: endgames/rook-pawn, endgames/fortress, endgames/converting
 ---
 
-A bishop and an edge pawn win only if the bishop controls the square where the pawn becomes a queen.
+With a bishop and an edge pawn you need the bishop that controls the square where the pawn becomes a queen, unless their king is too far off to reach that corner.
 If it is the other bishop, the defending king sits in the corner and nothing can move it.
 So being a whole bishop and a pawn ahead can be a dead draw.
 Learn it from both sides: before you trade into it, check the colour of the last square, and when you are lost, look for a way to reach it.

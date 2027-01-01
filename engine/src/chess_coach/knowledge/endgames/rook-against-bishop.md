@@ -8,7 +8,7 @@ related: endgames/fortress, pieces/the-exchange
 ---
 
 A rook against a lone bishop or knight, with no pawns left, is normally a draw.
-With the bishop, run your king to a corner that is not of the bishop's colour: there the bishop can always step in between, and taking it is stalemate.
+With the bishop, run your king to a corner that is not of the bishop's colour: there the bishop can always step in between, and as long as they keep it pinned you are stalemated.
 In the other kind of corner it can lose.
 With the knight, keep king and knight together, and away from the corners.
 

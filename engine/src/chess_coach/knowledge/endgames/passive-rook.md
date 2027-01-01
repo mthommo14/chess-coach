@@ -8,8 +8,8 @@ related: endgames/philidor, endgames/short-side
 ---
 
 Sometimes a defender can only leave the rook on the last row and wait.
-Against a pawn on the b, g, a or h file that holds, because the attacker has no room to go round the other side.
-Against a pawn nearer the middle it loses, because the attacking rook swings to the other side with a mate threat.
+Against a pawn on the b, g, a or h file that holds when your king stands in front of it, because the attacker has no room to go round the other side.
+Against a pawn nearer the middle it usually loses once their king is on your third row, because the attacking rook swings to the other side with a mate threat.
 So wait only against pawns near the edge, and look for activity against the others.
 
 ## Boards
