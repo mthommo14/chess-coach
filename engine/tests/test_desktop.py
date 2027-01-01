@@ -176,6 +176,7 @@ def test_each_kind_of_mistake_has_its_newest_move(client):
             [(fen, uci)] = con.execute("SELECT fen_before, uci FROM moves WHERE game_id = ? AND ply = ?",
                                        [review["id"], kind["newest"]["ply"]]).fetchall()  # fmt: skip
         b = chess.Board(fen)
+        assert kind["newest"]["fen"] == fen and b.turn == (review["color"] == "white")
         b.push_uci(uci)
         assert kind["board"]["fen"] == b.fen() and kind["board"]["last_move"]["uci"] == uci
         assert kind["board"]["orientation"] == review["color"]

@@ -37,6 +37,7 @@ import { showToast } from '../toast';
 import { changeDrill } from './actions';
 import { useAiFollowing } from './aiGames';
 import { carryOn, comeIn } from './carry';
+import { useChapters } from './chapters';
 import { moreKey, readAhead, useLesson, useMorePuzzles, useReview, useSet, useSteps, useStrength, useWalk } from './data';
 import { looksFor } from './evaluation';
 import { useServerWatch } from './serverWatch';
@@ -70,6 +71,7 @@ export function Drivers({ beside }: { readonly beside: string | null }) {
 function OneBoard({ level, goes }: { readonly level: Level; readonly goes: boolean }) {
   const board = useBoard();
   useLoading(board);
+  useChapters(board);
   useGoing(board, goes);
   useBeginning(board);
   usePuzzle(board);

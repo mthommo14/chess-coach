@@ -12,6 +12,7 @@ export type ErrorCode =
   | 'too_many'
   | 'closed'
   | 'full'
+  | 'too_long'
   | 'unavailable'
   | 'signed_out'
   | 'internal';
@@ -1016,8 +1017,9 @@ export interface ProgressMistake extends TrainingPattern {
   readonly points_lost: number;
   readonly share_of_loss: number;
   readonly often: readonly { readonly context: string; readonly count: number }[];
-  /** The newest of them, and the position it was made in. */
-  readonly newest: { readonly game_id: string; readonly ply: number } | null;
+  /** The newest of them, with the position before it. A browser can still have an answer without that. */
+  readonly newest: { readonly game_id: string; readonly ply: number; readonly fen?: string } | null;
+  /** The position after it. */
   readonly board: Picture | null;
 }
 

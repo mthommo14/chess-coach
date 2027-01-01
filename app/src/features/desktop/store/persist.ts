@@ -232,11 +232,13 @@ export interface Heard {
   readonly gone: readonly string[];
   /** The name this browser signs with, once it has sent something. */
   readonly me: string | null;
+  /** Threads that are too long for the server, and the player has been told so. */
+  readonly long: readonly string[];
 }
 
 export function readHeard(value: unknown): Heard {
-  const { rev, gone, me } = fields(value);
-  return { rev: rev === null ? null : count(rev), gone: known(list(gone).map(text)), me: text(me) };
+  const { rev, gone, me, long } = fields(value);
+  return { rev: rev === null ? null : count(rev), gone: known(list(gone).map(text)), me: text(me), long: known(list(long).map(text)) };
 }
 
 /** A thread as it was, with how many questions the server had of it, or null when it cannot be read. */

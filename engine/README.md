@@ -49,8 +49,9 @@ The hosted copy keeps the state in Postgres, fetches `coach.duckdb` and its part
 
 Rebuilding `coach.duckdb` never touches `state.sqlite`, so puzzle sets, attempts, chat sessions and board events survive any pipeline run.
 A rebuild writes a complete new database next to the old one and renames it into place, so a reader sees the old or the new database, never a half-built one.
-On Windows an open file cannot be replaced: the rebuild retries for 15 seconds and then stops with a clear message, leaving the old database intact, and the command can be run again.
-The API only holds the file for the length of one request, so in practice the swap succeeds while the API is running.
+On Windows an open file cannot be replaced, so the rebuild tries again for 15 seconds, and whoever comes to read meanwhile lets it go first, for two seconds at most (`_let_a_swap_in` in `db.py`).
+The API only holds the file for the length of one request, so in practice the swap succeeds while the API is running, also when several pages read at once.
+If something still holds the file after that, the rebuild stops with a clear message and leaves the old database intact, and the command can be run again.
 A `coach.duckdb` that is damaged, or that a newer DuckDB made, is made again from `parquet/` by the next pipeline step or job (`db.bring_up`).
 One that another program has open for writing is not taken for damaged: the step stops and leaves the file as it is.
 
@@ -744,6 +745,7 @@ uv run pytest
 The tests keep the state in SQLite.
 With `CHESS_COACH_TEST_PG` set to a Postgres connection string, such as `host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres`, they also check that Postgres gives the same answers.
 Use a throwaway database, because the tests delete every schema in it whose name starts with `chess_coach`.
+All the tests together run in four processes, and each makes a database of its own beside it, such as `postgres_gw0`.
 
 ## The coach on OpenRouter
 

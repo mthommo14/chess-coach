@@ -118,6 +118,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set([
   'too_many',
   'closed',
   'full',
+  'too_long',
   'unavailable',
   'signed_out',
   'internal',

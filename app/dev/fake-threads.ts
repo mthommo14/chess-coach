@@ -18,6 +18,8 @@ export class FakeThreads {
   away = false;
   /** No thread of more characters than this. */
   largest = Number.POSITIVE_INFINITY;
+  /** The player keeps as much as they can, and what would add to it is refused. */
+  full = false;
   /** It fails on every thread with this in it. */
   trips: string | null = null;
   restored: string[] = [];
@@ -63,10 +65,11 @@ export class FakeThreads {
       keepThread: (id: string, { rev, age, thread }: { rev: number; age: number; thread: object }) => {
         const text = JSON.stringify(thread);
         return answer(`keep ${id}`, () => {
-          if (text.length > this.largest) throw new ApiError('bad_request', 'too large', 400);
+          if (text.length > this.largest) throw new ApiError('too_long', 'too long', 400);
           if (this.trips && text.includes(this.trips)) throw new ApiError('internal', 'Something went wrong.', 500);
           const row = this.rows.get(id);
           if (row && row.rev !== rev) return { rev: row.rev, theirs: this.told(id) };
+          if (this.full && text.length > (row?.text?.length ?? 0)) throw new ApiError('full', 'This cannot be kept.', 413);
           return { rev: this.write(id, text, Date.now() - age), theirs: null };
         });
       },

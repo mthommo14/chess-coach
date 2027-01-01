@@ -4,6 +4,7 @@ import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
 import { FakeThreads } from '../../../../dev/fake-threads';
 
 import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
+import type * as QueueModule from '@/features/puzzle/attemptQueue';
 
 import { goOnOne } from '../store/going';
 import type * as HandsModule from '../store/hands';
@@ -31,6 +32,7 @@ const load = () => ({
   subjects: jest.requireActual<typeof SubjectsModule>('../store/subjects'),
   move: jest.requireActual<typeof MovesModule>('../store/moves').move,
   actions: jest.requireActual<typeof ActionsModule>('./actions'),
+  onFull: jest.requireActual<typeof QueueModule>('@/features/puzzle/attemptQueue').onFull,
   hands: jest.requireActual<typeof HandsModule>('../store/hands'),
   toast: jest.requireActual<typeof ToastModule>('../toast'),
 });
@@ -251,6 +253,50 @@ describe('a thread from the laptop', () => {
     await comes(phone);
     expect(named(phone, 'Evening')!.boards[0]!.trial).toMatchObject({ lead: 2, line: { cursor: 2 } });
     expect(named(laptop, 'Evening')!.boards[0]!.trial).toMatchObject({ lead: 2, line: { cursor: 0 } });
+  });
+
+  test('that is too long is said once, also when the page is opened again, and once more after it was kept', async () => {
+    const says = expect.stringMatching(/"Long" has grown too long .* Begin a new thread/);
+    const laptop = await opens(atHome);
+    plays(laptop, 'e2e4');
+    names(laptop, 'Long');
+    await wait();
+    mockServer.largest = 100;
+    plays(laptop, 'e7e5');
+    await wait();
+    expect(told(laptop)).toEqual(says);
+    await wait(20_000);
+    plays(laptop, 'g1f3');
+    await wait();
+    expect(told(laptop)).toBeNull();
+    laptop.close();
+    const again = await opens(atHome);
+    await wait();
+    expect([told(again), sans(named(again, 'Long'))]).toEqual([null, ['e4', 'e5', 'Nf3']]);
+    mockServer.largest = Number.POSITIVE_INFINITY;
+    goes(again, 'Long');
+    plays(again, 'b8c6');
+    await wait();
+    expect(sent('Long').boards[0]!.line.moves).toHaveLength(4);
+    mockServer.largest = 100;
+    plays(again, 'f1b5');
+    await wait();
+    expect(told(again)).toEqual(says);
+  });
+
+  test('that is too long is said when somebody is there to hear it', async () => {
+    const laptop = await opens(atHome);
+    plays(laptop, 'e2e4');
+    names(laptop, 'Long');
+    await wait();
+    mockServer.largest = 100;
+    plays(laptop, 'e7e5');
+    laptop.show('hidden');
+    await wait(20_000);
+    expect(told(laptop)).toBeNull();
+    await comes(laptop);
+    await wait();
+    expect(told(laptop)).toMatch(/too long/);
   });
 
   test('that is too large stays here, and is not sent again until it changes', async () => {
@@ -909,6 +955,123 @@ describe('the threads of a player this page is not about, before the browser for
     expect([told(mine), list(mine)]).toEqual([null, []]);
     expect([...mockServer.rows.values()].map((row) => row.text)).toEqual([null]);
     expect([...atHome.kept.values()].some((text) => text.includes('Evening'))).toBe(false);
+  });
+});
+
+describe('a server with no room for more', () => {
+  const NO_ROOM = 'This cannot be kept.';
+  /** Past the next time that what did not go up is tried again. */
+  const NEXT_TRY = 70_000;
+  /** What the player is told from here on. */
+  const listens = (page: Page) =>
+    page.run(({ onFull }) => {
+      const heard: string[] = [];
+      onFull((says) => heard.push(says));
+      return heard;
+    });
+
+  test('is told of once, however often the thread is tried, and has the thread once there is room', async () => {
+    const laptop = await opens(atHome);
+    const heard = listens(laptop);
+    mockServer.full = true;
+    plays(laptop, 'e2e4');
+    names(laptop, 'Evening');
+    await wait();
+    expect(heard).toEqual([NO_ROOM]);
+    const before = kept().length;
+    for (let tries = 0; tries < 3; tries += 1) await wait(NEXT_TRY);
+    plays(laptop, 'e7e5');
+    await wait();
+    expect(kept().length).toBeGreaterThan(before + 2);
+    mockServer.full = false;
+    await wait(NEXT_TRY);
+    expect(sent('Evening').boards[0]!.line.moves).toHaveLength(2);
+    expect(heard).toEqual([NO_ROOM]);
+  });
+
+  test('is told of again when it had room in between', async () => {
+    const laptop = await opens(atHome);
+    const heard = listens(laptop);
+    for (const uci of ['e2e4', 'e7e5']) {
+      mockServer.full = true;
+      plays(laptop, uci);
+      await wait();
+      mockServer.full = false;
+      await wait(NEXT_TRY);
+    }
+    expect(heard).toEqual([NO_ROOM, NO_ROOM]);
+  });
+
+  test('is not told of again because a thread that got shorter was kept', async () => {
+    const laptop = await opens(atHome);
+    const heard = listens(laptop);
+    plays(laptop, 'e2e4');
+    names(laptop, 'A long name for an evening');
+    await wait();
+    const { id } = named(laptop, 'A long name for an evening')!;
+    mockServer.full = true;
+    starts(laptop);
+    plays(laptop, 'd2d4');
+    await wait();
+    hand(laptop);
+    laptop.run(({ actions }) => actions.renameThread(id, 'Short'));
+    await wait();
+    expect(sent('Short').id).toBe(id);
+    await wait(NEXT_TRY);
+    expect(heard).toEqual([NO_ROOM]);
+  });
+
+  test('is not told of again because the thread that it refused got shorter and was kept', async () => {
+    const laptop = await opens(atHome);
+    const heard = listens(laptop);
+    plays(laptop, 'e2e4');
+    names(laptop, 'A name for an evening');
+    await wait();
+    mockServer.full = true;
+    names(laptop, 'A name for an evening with friends');
+    await wait();
+    expect(heard).toEqual([NO_ROOM]);
+    names(laptop, 'Short');
+    await wait();
+    plays(laptop, 'e7e5');
+    await wait();
+    expect(sent('Short').boards[0]!.line.moves).toHaveLength(1);
+    expect(heard).toEqual([NO_ROOM]);
+  });
+
+  test('is told of again when it took a new thread in between', async () => {
+    const laptop = await opens(atHome);
+    const heard = listens(laptop);
+    plays(laptop, 'e2e4');
+    names(laptop, 'Evening');
+    await wait();
+    mockServer.full = true;
+    names(laptop, 'Evening with friends');
+    await wait();
+    names(laptop, 'Eve');
+    await wait();
+    mockServer.full = false;
+    starts(laptop);
+    plays(laptop, 'd2d4');
+    await wait();
+    mockServer.full = true;
+    plays(laptop, 'd7d5');
+    await wait();
+    expect(heard).toEqual([NO_ROOM, NO_ROOM]);
+  });
+
+  test('is told of when somebody is there to hear it', async () => {
+    const laptop = await opens(atHome);
+    const heard = listens(laptop);
+    mockServer.full = true;
+    plays(laptop, 'e2e4');
+    laptop.show('hidden');
+    await wait(20_000);
+    expect(kept().length).toBeGreaterThan(1);
+    expect(heard).toEqual([]);
+    await comes(laptop);
+    await wait();
+    expect(heard).toEqual([NO_ROOM]);
   });
 });
 

@@ -5,6 +5,7 @@
 import { api, ApiError } from '@/api/client';
 import { chosenPlayer, NOBODY } from '@/api/player';
 import type { KeptThread } from '@/api/types';
+import { hadRoom, isFull, sayFull } from '@/features/puzzle/attemptQueue';
 import { localId } from '@/lib/ids';
 
 import { restoreWords } from '../coach/turns';
@@ -45,11 +46,13 @@ interface Load {
   readonly held: Map<string, number>;
   /** Threads that the server does not take, by the change it did not take: too large, or too many. */
   readonly refused: Map<string, number>;
+  /** Threads that the server had no room for, by the size they had then. */
+  readonly cramped: Map<string, number>;
   /** Threads that are on their way, by the change that is. */
   readonly going: Map<string, number>;
 }
 
-const loadOf = (player: string | null, shelf: Shelf): Load => ({ player, shelf, since: shelf.heard().rev, unread: Number.POSITIVE_INFINITY, held: new Map(), refused: new Map(), going: new Map() });
+const loadOf = (player: string | null, shelf: Shelf): Load => ({ player, shelf, since: shelf.heard().rev, unread: Number.POSITIVE_INFINITY, held: new Map(), refused: new Map(), cramped: new Map(), going: new Map() });
 
 /** Of whoever the page is about. */
 let open: Load | null = null;
@@ -205,6 +208,8 @@ function tryAgain(error: unknown) {
 // ---------- what goes up ----------
 
 const isSame = (one: Parts, other: Parts): boolean => JSON.stringify(one) === JSON.stringify(other);
+/** In bytes. */
+const sizeOf = (sent: ReturnType<typeof sentOf>): number => new TextEncoder().encode(JSON.stringify(sent)).length;
 /** Whether it has to go up now. While the coach plays out a line it waits for the end of that, except when the page is left. */
 const isDue = (load: Load, thread: Thread, last: boolean): boolean => isToSend(thread) && (last || !isShowing(thread)) && load.refused.get(thread.id) !== thread.changed && !isHeld(load, thread.id);
 
@@ -217,9 +222,33 @@ function myName({ shelf }: Load): string {
   return by;
 }
 
+/**
+ * A thread that is too long for the server stays in this browser, and the player hears that once, also when the page is
+ * opened again. False when nobody is there to hear it.
+ */
+function sayTooLong({ shelf }: Load, thread: Thread): boolean {
+  if (shelf.heard().long.includes(thread.id)) return true;
+  if (document.visibilityState === 'hidden') return false;
+  shelf.hear((was) => ({ ...was, long: [...was.long.filter((id) => shelf.thread(id)), thread.id] }));
+  showToast(`"${cut(titleOf(thread))}" has grown too long to go to your other devices. What is new in it stays in this browser. Begin a new thread to have it everywhere.`, {
+    short: 'Too long to save. Begin a new thread.',
+    tone: 'error',
+  });
+  return true;
+}
+
+/**
+ * The server has kept a thread of this size. That says that it has room only when it did not have the thread before, or
+ * refused it when it was no longer than now: one that gets shorter is kept without room as well.
+ */
+function isKept({ cramped }: Load, { id, carried }: Thread, size: number) {
+  if (size >= (carried?.rev ? (cramped.get(id) ?? Number.POSITIVE_INFINITY) : 0)) hadRoom();
+  cramped.delete(id);
+}
+
 /** Sends a thread as it is now, put together with what another device has made of it when there is such a thing. */
 async function send(load: Load, id: string, last = false) {
-  const { player, shelf, refused, going } = load;
+  const { player, shelf, refused, cramped, going } = load;
   for (let tries = 0; tries < TRIES; tries += 1) {
     const thread = isPast(load) ? null : shelf.thread(id);
     if (!thread || !isDue(load, thread, last) || going.get(id) === thread.changed) return;
@@ -241,6 +270,8 @@ async function send(load: Load, id: string, last = false) {
       }
       if (theirs === null) {
         shelf.bring((space) => isKeptThere(space, id, rev, changed, parts));
+        isKept(load, thread, sizeOf(sent));
+        shelf.hear((was) => (was.long.includes(id) ? { ...was, long: was.long.filter((one) => one !== id) } : was));
         if (load.since === rev - 1) isHere(load, rev);
         if (shelf.thread(id)) return;
         // It was deleted here while it was on its way.
@@ -251,7 +282,10 @@ async function send(load: Load, id: string, last = false) {
       // What cannot be read here is not written over either.
       if (shelf.thread(id)?.carried?.rev !== theirs.rev) refused.set(id, changed);
     } catch (error) {
-      if (!(error instanceof ApiError && error.code === 'bad_request')) throw error;
+      if (isFull(error)) cramped.set(id, sizeOf(sent));
+      if (!(error instanceof ApiError && (error.code === 'bad_request' || error.code === 'too_long'))) throw error;
+      // Signing out has words of its own for what did not go, and is the only one to send what is not open on the page.
+      if (error.code === 'too_long' && isOpen(load) && !sayTooLong(load, thread)) return;
       refused.set(id, changed);
       return;
     } finally {
@@ -275,7 +309,10 @@ async function drop(load: Load, id: string, last = false) {
   if (rev !== null) shelf.bring((space) => isDeletedThere(space, id, rev));
 }
 
-/** One that the server trips over does not hold up the others. It fails afterwards, with the first trouble there was. */
+/**
+ * One that the server trips over does not hold up the others. It fails afterwards, with the first trouble there was. A
+ * thread that the server has no room for is tried again like any other, and the player hears once what makes room.
+ */
 async function sendAll(load: Load) {
   let trouble: unknown = null;
   const all = [...load.shelf.heard().gone.map((id) => () => drop(load, id)), ...load.shelf.get().threads.map(({ id }) => () => send(load, id))];
@@ -284,6 +321,7 @@ async function sendAll(load: Load) {
       // Away, or closed to everything that is asked.
       if (!(error instanceof ApiError) || error.status === null || error.code === 'unauthorized') throw error;
       trouble ??= error;
+      if (isFull(error)) sayFull(error);
     });
   }
   if (trouble !== null) throw trouble;
@@ -338,7 +376,7 @@ function goUpNow() {
   let room = LAST_WORDS;
   for (const id of workspace.heard().gone) drop(load, id, true).catch(() => undefined);
   for (const thread of workspace.get().threads.filter((one) => isDue(load, one, true))) {
-    room -= new TextEncoder().encode(JSON.stringify(sentOf(thread))).length;
+    room -= sizeOf(sentOf(thread));
     send(load, thread.id, room > 0).catch(() => undefined);
   }
 }

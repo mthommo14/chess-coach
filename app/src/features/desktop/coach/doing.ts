@@ -9,7 +9,7 @@ import { choose, drillLine, endAiGame, goOn, goTo, keepPlaying, leaveIt, noWarni
 import { keepPasted } from '../drive/keep';
 import { begin } from '../drive/path';
 import { isComing } from '../drive/results';
-import { openWhenMade } from '../drive/sets';
+import { openWhenMade, putWhenHere } from '../drive/sets';
 import { messageOf, tell } from '../drive/walks';
 import { engine } from '../engine/engine';
 import { startJob } from '../jobs';
@@ -20,7 +20,6 @@ import { shownFen } from '../store/line';
 import type { Board, Thread } from '../store/model';
 import { titleOf } from '../store/names';
 import { setBoard } from '../store/subjects';
-import { putBoard, touch } from '../store/threads';
 import { newId, workspace } from '../store/workspace';
 import { showToast } from '../toast';
 import { afterSet, type Act, type Offer, type Sacrifice } from './offers';
@@ -43,9 +42,10 @@ async function alone(thread: string, work: () => Promise<void>) {
 /** Puzzles that follow from what is on the board, on a board beside it. */
 const puzzlesOf = (thread: string, request: TrainingSetRequest) =>
   alone(thread, async () => {
+    const before = workspace.onShow();
     const { id, title } = await api.makeTrainingSet(request);
     invalidate('sets');
-    workspace.update((space) => touch(putBoard(space, thread, setBoard(newId(), id, title)), thread, Date.now()));
+    putWhenHere(thread, before, setBoard(newId(), id, title), title);
   });
 
 /** Puzzles that come back begin in a thread of their own: in this one the coach can have said how they go. */

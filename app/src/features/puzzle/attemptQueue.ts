@@ -33,19 +33,19 @@ interface Sent {
 const unkept = new Map<Whose, readonly QueuedAttempt[]>();
 const flushing = new Map<Whose, Promise<Sent>>();
 
-/** The player keeps as much as the hosted copy lets them, so a result is not kept there. */
-const isFull = (error: unknown): error is ApiError => error instanceof ApiError && error.code === 'full';
+/** The player keeps as much as the hosted copy lets them, so there is no room there for this. */
+export const isFull = (error: unknown): error is ApiError => error instanceof ApiError && error.code === 'full';
 
 function isPermanent(error: unknown): boolean {
   return isFull(error) || (error instanceof ApiError && (error.code === 'not_found' || error.code === 'bad_request'));
 }
 
-/** Who tells the player that their results are not kept, in the words of the server. */
+/** Who tells the player that nothing more is kept, in the words of the server. */
 let tellFull: ((says: string) => void) | null = null;
-/** They have been told, and nothing was kept since. Each puzzle after it would only say the same. */
+/** They have been told, and nothing was kept since. Each puzzle and each thread after it would only say the same. */
 let isTold = false;
 
-/** Runs the first time that a result is refused because there is no room, and again only after there was room. */
+/** Runs the first time that a result or a thread is refused because there is no room, and again only after there was room. */
 export function onFull(tell: (says: string) => void): () => void {
   tellFull = tell;
   return () => {
@@ -53,10 +53,18 @@ export function onFull(tell: (says: string) => void): () => void {
   };
 }
 
-function sayFull({ message }: ApiError) {
-  if (isTold || !tellFull) return;
+/** The phone app has no document. */
+const isHidden = (): boolean => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
+export function sayFull({ message }: ApiError) {
+  if (isTold || !tellFull || isHidden()) return;
   isTold = true;
   tellFull(message);
+}
+
+/** Something was kept that needed room, so the player is told again when there is no room the next time. */
+export function hadRoom() {
+  isTold = false;
 }
 
 /** Who reads again what the results change. */
@@ -159,7 +167,7 @@ async function send(player: Whose): Promise<Sent> {
       if (queued.attempt) await api.postAttempt({ ...queued.attempt, id: queued.id }, player);
       if (queued.drill) await api.postLessonProgress({ ...queued.drill, id: queued.id }, player);
       done.add(queued.id);
-      isTold = false;
+      hadRoom();
     } catch (error) {
       // The backend refused it for good (its set is gone, the puzzle is not in it, or there is no room): sending it
       // again and again cannot help. Anything else, such as being unreachable, waits for next time.

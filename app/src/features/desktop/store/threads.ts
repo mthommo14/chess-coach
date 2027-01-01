@@ -275,11 +275,24 @@ export function putBoard(space: Workspace, thread: string, board: Board): Worksp
   return same ? showBoard(space, same.id) : addBoard(space, thread, board);
 }
 
-/** The same for a board that took a while to come: it is only shown if `after` is still the board on show in its thread. */
-export function putBoardAfter(space: Workspace, thread: string, after: string, board: Board): Workspace {
-  const active = threadOf(space, thread)?.active;
-  if (active === undefined || active === after) return putBoard(space, thread, board);
-  return showBoard(putBoard(showBoard(space, after), thread, board), active);
+const myMoves = ({ line }: Board): number => line.moves.filter(({ by }) => by === 'me').length;
+
+/** The board is about the same as `before`, and the player has not gone on with the game on it. */
+const isStill = (board: Board, before: Board): boolean =>
+  board.subject.kind === 'play' && before.subject.kind === 'play' ? board.subject.game === before.subject.game && myMoves(board) === myMoves(before) : sameSubject(board.subject, before.subject);
+
+/**
+ * The same for a board that took a while to come. It is only shown if the thread still shows `after` as it was: whoever
+ * has gone on in the meantime, such as with another game on the same board, is not taken away from that. It hangs beside
+ * the others then, and what plays on them plays on.
+ */
+export function putBoardAfter(space: Workspace, thread: string, after: Board, board: Board): Workspace {
+  const home = threadOf(space, thread);
+  if (!home) return space;
+  const shown = boardOf(home);
+  if (shown.id === after.id && isStill(shown, after)) return putBoard(space, thread, board);
+  if (home.boards.some((one) => sameSubject(one.subject, board.subject))) return space;
+  return changeThread(space, thread, (now) => ({ ...now, boards: [...now.boards, pause(board)] }));
 }
 
 /**

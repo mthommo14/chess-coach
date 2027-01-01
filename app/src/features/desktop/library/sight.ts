@@ -21,6 +21,8 @@ export interface Sight {
   readonly of?: string;
   /** None when there is nothing to show; it fails when the server cannot be asked. */
   readonly boards: () => readonly Board[] | Promise<readonly Board[]>;
+  /** What is known of it already, for a page that is opened at its own address: no page before it left a board there. */
+  readonly meanwhile?: () => Board;
 }
 
 /**
@@ -29,7 +31,8 @@ export interface Sight {
  * also on the same page, is dropped. `still` says whether nothing else was pointed at since.
  */
 export async function showSight(view: LibraryView, sight: Sight, still: () => boolean): Promise<boolean> {
-  const { at } = workspace.get();
+  const { at, look } = workspace.get();
+  if (sight.meanwhile && look === null) lookAt([sight.meanwhile()]);
   let boards: readonly Board[] = [];
   try {
     boards = await sight.boards();

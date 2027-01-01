@@ -142,6 +142,24 @@ describe('attempt queue', () => {
     expect(told).toHaveLength(2);
     leave();
   });
+
+  it('tells that there is no room when somebody is there to hear it', async () => {
+    const page = { visibilityState: 'hidden' };
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    Object.defineProperty(globalThis, 'document', { value: page, configurable: true });
+    const told: string[] = [];
+    const leave = onFull((says) => told.push(says));
+    postAttempt.mockResolvedValueOnce({ ok: true }).mockRejectedValue(new ApiError('full', 'This cannot be kept.', 413));
+    await submitAttempt(attempt('p1'));
+    await submitAttempt(attempt('p2'));
+    const whileHidden = [...told];
+    page.visibilityState = 'visible';
+    await submitAttempt(attempt('p3'));
+    leave();
+    if (before) Object.defineProperty(globalThis, 'document', before);
+    else Reflect.deleteProperty(globalThis, 'document');
+    expect([whileHidden, told]).toEqual([[], ['This cannot be kept.']]);
+  });
 });
 
 describe('several results that wait', () => {

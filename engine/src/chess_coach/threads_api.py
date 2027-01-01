@@ -63,7 +63,7 @@ def router() -> APIRouter:
         except ValueError as err:
             raise ApiError(400, "bad_request", "This thread has a number that is none.") from err
         if len(text) > LARGEST:
-            raise ApiError(400, "bad_request", "This thread is too large to be kept on the server.")
+            raise ApiError(400, "too_long", "This thread is too long to be kept on the server. Begin a new one.")
         rev, theirs = state.keep_thread(name, body.rev, text, time.time() - body.age / 1000, MOST)
         if rev is None:
             raise ApiError(400, "bad_request", f"There are {MOST} threads here already. Delete one first.")

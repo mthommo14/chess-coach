@@ -286,6 +286,19 @@ export function answerWhole(board: Board, now: number): Board {
   return next === board ? board : { ...next, line: { ...next.line, cursor: board.line.cursor } };
 }
 
+/**
+ * The move that plays by itself before it is the player's turn is there at once: the one that leads to a puzzle, or the
+ * other side's answer. For a press on help that does not wait for it, which would find nothing to help with.
+ */
+export function yourTurn(board: Board, now: number): Board {
+  if (board.show || board.trial) return board;
+  switch (sessionOf(board)?.puzzle?.phase) {
+    case 'intro': return actOnPuzzle(board, { type: 'lead_in_played', now });
+    case 'replying': return actOnPuzzle(board, { type: 'auto_move_played', now });
+    default: return drillAnswer(board);
+  }
+}
+
 export function attemptSaved(board: Board): Board {
   const session = sessionOf(board);
   return session?.pendingAttempt ? withSet(board, withSession({ ...session, pendingAttempt: null })) : board;

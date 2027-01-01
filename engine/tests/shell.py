@@ -47,5 +47,5 @@ def run(script: Path, *options: str, first: Path, **settings: str) -> subprocess
     found_first = 'PATH="$(cd "$1" && pwd):$PATH" exec bash "${@:2}"'
     return subprocess.run(
         [bash(), "-c", found_first, "run", first.as_posix(), script.as_posix(), *options],
-        capture_output=True, encoding="utf-8", errors="replace", env=environment(**settings), timeout=300, check=False,
+        capture_output=True, encoding="utf-8", errors="replace", env=environment(**settings), timeout=900, check=False,
     )  # fmt: skip

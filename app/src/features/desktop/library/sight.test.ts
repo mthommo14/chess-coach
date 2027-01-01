@@ -1,7 +1,13 @@
-import { visit } from '../drive/actions';
+import { api } from '@/api/client';
+import type { ProgressMistake } from '@/api/types';
+
+import { bestOn } from '../board/onShow';
+import { lookAt, visit } from '../drive/actions';
 import { freeBoard, type Board } from '../store/model';
+import { move } from '../store/moves';
 import { workspace } from '../store/workspace';
 import { hideToast } from '../toast';
+import { newestSight } from './progress/sights';
 import { showSight, type Sight } from './sight';
 
 /** Something to show whose boards come when the test says so. */
@@ -65,6 +71,44 @@ test('nor does it come when something else was pointed at, or the page was left'
   two.come();
   expect(await left).toBe(false);
   expect(onShow()).toEqual(before);
+});
+
+describe('a page that is opened at its own address', () => {
+  const opens = () => {
+    visit('puzzles');
+    lookAt([]);
+    visit('progress', 'missed_mate');
+  };
+  const BEFORE = '7k/8/6K1/8/8/8/8/2Q5 w - - 0 1';
+  const mistake = { pattern: 'missed_mate', title: 'Missed a forced mate', newest: { game_id: 'g1', ply: 3, fen: BEFORE } } as unknown as ProgressMistake;
+  const position = () => workspace.get().look?.boards[0]?.line.start;
+
+  test('shows the position of the mistake until the game is here', async () => {
+    opens();
+    const game = late('the game');
+    const shown = showSight('progress', { ...newestSight(mistake)!, boards: game.sight.boards }, always);
+    expect(position()).toBe(BEFORE);
+    game.come();
+    await shown;
+    expect(onShow()).toEqual(['board of the game']);
+  });
+
+  test.each(['progress', 'puzzles'] as const)('draws no arrow of the best move on it, which is still to be found, beside the page of %s', (view) => {
+    opens();
+    visit(view);
+    void showSight(view, { ...newestSight(mistake)!, boards: late('the game').sight.boards }, always);
+    const board = workspace.onShow();
+    const lines = [{ cp: 10_000, moves: [{ uci: 'c1c8', san: 'Qc8#' }] }];
+    expect(bestOn(board, workspace.get().library, lines)).toEqual([]);
+    expect(bestOn(move(board, 'c1h1', 0), workspace.get().library, lines)).toEqual(['c1c8']);
+  });
+
+  test('and keeps it when the game cannot be had', async () => {
+    opens();
+    jest.spyOn(api, 'game').mockRejectedValue(new Error('busy'));
+    expect(await showSight('progress', newestSight(mistake)!, always)).toBe(false);
+    expect(position()).toBe(BEFORE);
+  });
 });
 
 test('the board of the page before stays until the new one is here, and goes when there is none', async () => {
