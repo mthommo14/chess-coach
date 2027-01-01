@@ -2,12 +2,14 @@
 told that the worker works."""
 
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
 from chess_coach import alive, postgres, worker
+from tests import postgres_fake
 
 SECRET = "/only-the-owner-knows"
 
@@ -15,6 +17,7 @@ SECRET = "/only-the-owner-knows"
 @pytest.fixture(autouse=True)
 def nothing_is_known(monkeypatch):
     monkeypatch.setattr(alive, "_said", None)
+    monkeypatch.setattr(alive, "_question", None)
     monkeypatch.setattr(alive, "_unheard", set())
 
 
@@ -72,6 +75,45 @@ def test_a_stranger_hears_that_the_database_is_away_and_no_more(site, monkeypatc
     reply = site.get("/api/health?database=true")
     assert reply.status_code == 503 and "127.0.0.1" not in reply.text
     assert site.get("/api/health").json()["ok"] is True, "the site itself is up"
+
+
+@pytest.fixture
+def freezes(chat_client, monkeypatch):
+    """A database that can freeze, behind the health page."""
+    with postgres_fake.Postgres() as database:
+        threading.Thread(target=database.serve_forever, daemon=True).start()
+        monkeypatch.setenv("CHESS_COACH_STATE", "postgres")
+        monkeypatch.setattr(postgres, "settings", lambda: database.settings)
+        postgres.close()
+        yield database
+        database.awake.set()
+        postgres.close()
+        database.shutdown()
+
+
+def test_a_database_that_freezes_is_away_until_it_answers_again(chat_client, freezes, monkeypatch):
+    """The site still has a connection to it then, and a question on that one waits for as long as the database does."""
+
+    def ask() -> int:
+        return chat_client.get("/api/health?database=true").status_code
+
+    assert ask() == 200
+    monkeypatch.setattr(alive, "KEEP", 0.0)
+    monkeypatch.setattr(alive, "LONGEST", 0.5)
+    freezes.awake.clear()
+    with ThreadPoolExecutor(4) as pool:
+        asked = [pool.submit(ask) for _ in range(4)]
+        try:
+            assert [one.result(timeout=30) for one in asked] == [503] * 4
+            assert len(freezes.waiting) == 1, "each question that waits keeps a connection from everybody else"
+        finally:
+            freezes.awake.set()
+
+    monkeypatch.setattr(alive, "LONGEST", 30.0)
+    until = time.monotonic() + 30
+    while ask() != 200:  # the question from before gets its answer first
+        assert time.monotonic() < until
+        time.sleep(0.05)
 
 
 # ---------- telling an address ----------

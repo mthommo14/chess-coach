@@ -11,6 +11,7 @@ import logging
 import os
 import threading
 import time
+from concurrent.futures import Future
 
 import httpx
 
@@ -21,11 +22,12 @@ log = logging.getLogger("chess_coach.alive")
 WORKER = "CHESS_COACH_WORKER_ALIVE_URL"
 BACKUP = "CHESS_COACH_BACKUP_ALIVE_URL"
 KEEP = 10.0  # seconds that an answer about the database holds
-LONGEST = 20.0  # that somebody waits while another asks. The database has 15 for a free connection
+LONGEST = 18.0  # seconds that a question may take. A free connection has 15, and then the log says what went wrong
 
 _unheard: set[str] = set()  # the settings whose address did not answer the last time
 _asking = threading.Lock()
 _said: tuple[float, bool] | None = None  # when the database was asked, and whether it answered
+_question: Future[bool] | None = None  # the last one, which a database that froze may still have
 
 
 def tell(setting: str) -> None:
@@ -45,15 +47,34 @@ def tell(setting: str) -> None:
 
 def database_answers() -> bool:
     global _said
-    if not _asking.acquire(timeout=LONGEST):
-        return False
-    try:
+    with _asking:
         if _said is None or time.monotonic() - _said[0] > KEEP:
-            answers = _ask()
+            answers = _ask_in_time()
             _said = time.monotonic(), answers
         return _said[1]
-    finally:
-        _asking.release()
+
+
+def _ask_in_time() -> bool:
+    """A question on a connection whose database has frozen waits for as long as that lasts: psycopg has no limit for
+    it. So it waits in a thread of its own. Until it has ended there is no other one, because each keeps one of the few
+    connections that everybody needs."""
+    global _question
+    if _question is not None and not _question.done():
+        return False
+    _question = Future()
+    threading.Thread(target=_answer, args=(_question,), name="asking the database", daemon=True).start()
+    try:
+        return _question.result(LONGEST)
+    except TimeoutError:
+        log.warning("the state database did not answer in %d seconds", LONGEST)
+        return False
+
+
+def _answer(question: Future[bool]) -> None:
+    try:
+        question.set_result(_ask())
+    except Exception as err:
+        question.set_exception(err)
 
 
 def _ask() -> bool:
