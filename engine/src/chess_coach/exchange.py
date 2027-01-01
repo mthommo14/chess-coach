@@ -341,4 +341,7 @@ def saves(board: chess.Board, move: chess.Move) -> chess.Square | None:
     if after.is_check():
         return None
     stood = [m.to_square for m in in_danger(board)]
+    if board.is_castling(move):  # the rook goes too: it has not protected the corner that it has left
+        rank = chess.square_rank(move.to_square)
+        stood = [s for s in stood if s != chess.square(7 if board.is_kingside_castling(move) else 0, rank)]
     return next((s for s in stood if gain(after, move.to_square if s == move.from_square else s) == 0), None)

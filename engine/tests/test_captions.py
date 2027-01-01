@@ -158,3 +158,7 @@ def test_a_queen_is_not_counted_as_won_by_a_side_that_can_be_mated_at_once():
     fen = "4r1k1/5ppp/8/8/8/8/1q3PPP/1Q4K1 w - - 0 1"
     assert says(fen, chess.WHITE, "Qxb2", "h6", "h3")[-1] == "You have won a queen."
     assert says(fen, chess.WHITE, "Qxb2", "h6", "Qb7")[-1] == "You play your queen to b7."
+
+
+def test_a_rook_that_castling_takes_away_is_not_called_protected():
+    assert says("4k2r/8/8/8/8/8/1B6/4K3 b k - 0 1", chess.WHITE, "O-O") == ["They castle."]
