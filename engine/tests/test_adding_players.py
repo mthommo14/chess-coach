@@ -321,7 +321,7 @@ def no_puzzles(monkeypatch):
     monkeypatch.setattr(puzzles, "run", lambda workers, on_progress: None)
 
 
-def run_first(player: dict) -> tuple[dict, list[int]]:
+def run_first(player: dict) -> list[int]:
     """The body of the job, and what `ready` was told on the way."""
     ready, update = [], state.update_job
 
@@ -337,7 +337,7 @@ def run_first(player: dict) -> tuple[dict, list[int]]:
             jobs.run(player["job"]["id"])
         finally:
             config.play_all_along(None)
-    return player, ready
+    return ready
 
 
 def test_the_first_games_are_there_after_the_first_part(client, sites, quick_engine, no_puzzles, monkeypatch):
@@ -347,7 +347,7 @@ def test_the_first_games_are_there_after_the_first_part(client, sites, quick_eng
         for i in range(12)
     ]
     friend = add(client, site="chess.com", username="example_friend")
-    _, ready = run_first(friend)
+    ready = run_first(friend)
     assert ready == [2, 5, 5]
     now = client.get("/api/player", headers=as_(friend)).json()
     assert (now["time_class"], now["games"], now["analysed_games"], now["job"]) == ("blitz", 12, 5, None)

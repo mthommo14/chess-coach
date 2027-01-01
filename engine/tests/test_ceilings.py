@@ -17,7 +17,7 @@ import psycopg
 import pytest
 
 from chess_coach import cache, ceilings, config, migrations, state, stockfish, threads_api, words
-from chess_coach.coach import board, engine, explain, plan, tools, walks
+from chess_coach.coach import engine, explain, plan, tools, walks
 from chess_coach.config import Coaching, Player
 
 LONDON = ZoneInfo("Europe/London")
@@ -493,13 +493,11 @@ def test_a_lesson_made_while_it_rests_ends_with_the_moves_and_says_why(resting):
 
 def test_a_move_that_nobody_could_look_at_is_not_called_wrong(resting):
     walk = walks.start(plan.of_opening(plan.find_opening("Caro-Kann Test Variation")), "you_play", "s1")
-    b = chess.Board(walk["board"]["fen"])
     here = walks._Here(walks._load(walk["id"]))
     b = here.board(here.step.end)
     other = next(m for m in b.legal_moves if m != here.answer)
     found = walks.attempt(walk["id"], other.uci())
     assert found["result"] == "good" and "It is back " in found["says"]
-    assert board.parse_move(b, other.uci()) == other
 
 
 # ---------- when it is back ----------

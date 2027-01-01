@@ -312,15 +312,6 @@ def test_a_strong_player_starts_at_the_move_that_matters(stockfish):
 # ---------- notes and lines ----------
 
 
-def test_a_note_with_positions_can_be_walked_through(stockfish):
-    walk = walks.start(plan.of_note(knowledge.notes()["endgames/lucena"]), "together", "s1")
-    assert walk["note"] == "endgames/lucena" and walk["opening"] is None
-    last = through(walk)[-1]
-    play = last["choices"]["options"][-1]
-    assert play["label"] == "Let me play it out"
-    assert play["do"]["args"]["goal"] == "win"
-
-
 def ending(name: str, how: str = "together") -> dict:
     return walks.start(plan.of_note(knowledge.notes()[f"endgames/{name}"]), how, "s1")
 
@@ -334,7 +325,9 @@ def ending(name: str, how: str = "together") -> dict:
     ],
 )
 def test_an_ending_is_tried_and_then_shown_to_its_end(stockfish, name, side, stands, goal):
-    steps = through(ending(name))
+    walk = ending(name)
+    assert walk["note"] == f"endgames/{name}" and walk["opening"] is None
+    steps = through(walk)
     assert steps[0]["says"].startswith(stands) and steps[0]["board"]["orientation"] == side
     assert sum(s["board"]["kind"] == "find_move" for s in steps) >= 3
     assert sum(len(played(s)) for s in steps) >= 8
