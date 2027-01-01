@@ -55,3 +55,7 @@ A single day can move a rating a long way, so look at the trend over many games.
   In December 2026 the twenty best in the world stood between 2720 and 2804, with Magnus Carlsen first.
   His 2882 of May 2014 is the highest ever.
   The title stays for life, so older grandmasters can be well below 2500.
+- I had an old English grade with three digits. What is that as a rating now?
+  Multiply it by seven and a half and add 700, so an old 142 is about 1765.
+  England changed to four digits in 2020.
+  It is only an estimate, and after many years away your first results will tell you more.
