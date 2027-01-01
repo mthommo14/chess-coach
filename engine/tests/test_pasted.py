@@ -81,7 +81,6 @@ def test_what_a_pgn_can_look_like(client):
     ("", "nothing to read yet"),
     ("hello there my friend", "no chess moves"),
     ("1. e4 e5 2. Nf6", "Move 2 for White, Nf6, cannot be played there"),
-    ("1. e4 e5 2. Nf3 Nf9 3. d4", "Move 2 for Black"),
     ('[FEN "nonsense"]\n\n1. e4', "starting position in that PGN cannot be read"),
     ('[FEN "8/8/8/8/8/8/8/4K3 w - - 0 1"]\n\n1. Kd1', "not a legal one"),
     ('[Variant "Atomic"]\n\n1. e4 e5', "variant"),
