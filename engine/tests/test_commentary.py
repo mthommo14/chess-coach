@@ -326,6 +326,28 @@ def test_a_pawn_that_becomes_a_queen_has_not_taken_one():
     assert say(best, None, after(best, "h6 h3 Kh7"))["comment"] == "Wins a rook and a new queen."
 
 
+@pytest.mark.parametrize(("fen", "uci", "line", "said"), [
+    # Nothing is set up: the pawn is a queen, and there is no other that could become one.
+    ("8/1P3pkp/6p1/8/8/2r5/2p3PP/2R3K1 w - - 0 2", "b7b8q", "b8=Q Kh6 Qf4+ Kg7 Kf2 g5", "The pawn becomes a queen."),
+    # She is taken at once, and takes a rook with her.
+    ("8/8/7p/7P/8/8/3pk3/1K5R b - - 0 53", "d2d1q", "d1=Q+ Rxd1 Kxd1 Ka2 Kd2 Kb3",
+     "The pawn becomes a queen, which wins a rook for a pawn."),
+])  # fmt: skip
+def test_a_promotion_is_told_as_one(fen, uci, line, said):
+    led = row("8/1P3p1p/5kp1/8/8/2r5/2p3PP/2R3K1 b - - 0 1", "f6g7", 0, 0, mine=False)
+    r = row(fen, uci, 900, 900, line)
+    assert say(r, led, after(r, line.split(" ", 1)[1]))["comment"] == said
+
+
+def test_a_move_that_is_the_tactic_does_not_set_it_up():
+    board = chess.Board("1k6/4r3/8/4N3/8/8/8/4R1K1 b - - 0 1")
+    led = row(board.fen(), "e7e8", 0, -500, mine=False)
+    board.push_uci("e7e8")
+    r = row(board.fen(), "e5d7", 500, 500, "Nd7+ Kc7 Rxe8 Kxd7 Re3", ply=22)
+    said = say(r, led, after(r, "Kc7 Rxe8 Kxd7 Re3"))["comment"]
+    assert said == "Wins a rook for a knight with a discovered attack."
+
+
 def test_a_pawn_of_theirs_that_gets_through_is_a_new_queen_and_not_one_they_won():
     """The player had no queen, and heard that a move lets them win a queen."""
     r = row("8/8/8/8/1p6/1k6/8/7K w - - 0 1", "h1g1", 0, -900, "Kg2 Kc2")

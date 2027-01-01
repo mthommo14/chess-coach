@@ -355,9 +355,11 @@ def _won(m: _Move) -> str | None:
         return f"Forks {_join([f'the {PIECES[p]}' for p in forked])}{wins}."
     if net < 1:
         return None
-    idea = _idea(m.prev, line, m.cp_after)
-    if idea:
-        return f"Sets up {idea}{wins}."
+    if m.move.promotion:
+        stays = exchange.new_pieces(m.board, line[: m.soon.ply], m.me)
+        return f"The pawn becomes a {PIECES[m.move.promotion]}{'' if stays else wins}."
+    if idea := _idea(m.prev, line, m.cp_after):
+        return f"Wins {haul}{_with(idea)}."  # the move itself can be the fork or the pin
     if m.prev is not None and m.prev["loss"] >= 0.10:
         return f"Makes the most of {m.sides.their} last move and wins {haul}."
     return None
