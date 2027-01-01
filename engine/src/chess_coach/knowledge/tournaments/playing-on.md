@@ -24,7 +24,7 @@ In a position that nobody can win, seconds added for each move protect you, and 
 - He only gives check after check while my time runs down. Is that allowed?
   Yes, that is fair: checks are moves like any others, and for the one who is losing they are the right try.
   Look for a square where they end, often close to your own pieces.
-  When the same position comes for the third time, either of you can claim a draw.
+  When the same position comes for the third time, the player to move can claim a draw.
 - The position is a dead draw. Is it rude to play on until the other one runs out of time?
   It is allowed, and many players find it rude when nobody could ever win.
   If it is done to you, offer a draw once, keep everything guarded, and claim the draw when a position comes for the third time or after fifty moves without a capture or a pawn move.

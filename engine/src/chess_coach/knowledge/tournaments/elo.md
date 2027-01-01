@@ -37,7 +37,7 @@ A single day can move a rating a long way, so look at the trend over many games.
   A loss there would have cost you a lot.
 - What is a rating floor?
   A number that your rating cannot fall below, however badly you play.
-  US Chess has them: roughly your best rating minus 200, rounded down to the hundred.
+  US Chess has them for players who have reached 1400: roughly your best rating minus 200, rounded down to the hundred.
   They also make it harder to lose on purpose to get into a weaker section.
 - What is sandbagging?
   Losing games on purpose to push your rating down, and then winning prizes in a section that is too weak for you.
@@ -51,7 +51,7 @@ A single day can move a rating a long way, so look at the trend over many games.
   Among the rapid players of one week on Lichess in December 2026, half were below about 1350, 1200 was better than about 37 percent, and 1700 better than about 80 percent.
   On Chess.com your Stats page says it for each kind of game, once you have played 20 of that kind.
 - What Elo does a grandmaster have?
-  At least 2500 at some point, because the title asks for it.
+  Normally at least 2500 at some point, because the title asks for it.
   In December 2026 the twenty best in the world stood between 2720 and 2804, with Magnus Carlsen first.
   His 2882 of May 2014 is the highest ever.
   The title stays for life, so older grandmasters can be well below 2500.
