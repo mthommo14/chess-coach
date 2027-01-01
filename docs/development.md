@@ -40,7 +40,8 @@ Two things are missing until you add them:
 
 ## Change something
 
-- **The web app:** leave `serve.py` running, set `CHESS_COACH_API_TARGET=http://127.0.0.1:8031`, and run `npm run web` in `app/`.
+- **The web app:** leave `serve.py` running, and run `CHESS_COACH_API_TARGET=http://127.0.0.1:8031 npm run web` in `app/`.
+  In PowerShell that is `$env:CHESS_COACH_API_TARGET = 'http://127.0.0.1:8031'; npm.cmd run web`.
   That page has the server behind it and reloads as you save.
   [app/README.md](../app/README.md) has the other commands.
 - **The engine:** start `serve.py` again.
@@ -49,7 +50,7 @@ Two things are missing until you add them:
   It is the contract, and where the code disagrees with it the code is wrong.
 
 Look at it as a player would before you call it done.
-[The `verify` skill](../.claude/skills/verify/SKILL.md) opens every page at six sizes, in light and dark.
+[The `verify` skill](../.claude/skills/verify/SKILL.md) opens every page at six sizes, in light and dark, in the Google Chrome that is installed.
 
 ## Check it
 
