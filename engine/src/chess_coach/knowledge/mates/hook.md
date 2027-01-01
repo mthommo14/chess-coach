@@ -9,7 +9,7 @@ related: mates/arabian
 
 A rook, a knight and a pawn hold one another up around the king.
 The rook gives check from the square next to the king, the knight protects the rook, and the pawn protects the knight.
-The knight and the king's own pawn take the squares that are left.
+Your pawn, the knight and the king's own pawn take the squares that are left.
 
 ## Boards
 
@@ -18,4 +18,4 @@ The knight and the king's own pawn take the squares that are left.
 ## Remember
 
 Look for it when a pawn guards your knight and the knight guards a square next to their king.
-It is no mate as soon as one of the three can be taken or the king has a square left.
+It is no mate when the rook can be taken or the king has a square left.
