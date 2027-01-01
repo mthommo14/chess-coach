@@ -6,7 +6,7 @@ related: strategy/defending, tournaments/draw-offers
 ---
 
 A player can give up at any time, and the opponent wins.
-Say "I resign", or stop the clock and offer your hand.
+Say "I resign", then stop the clock and offer your hand.
 Below about 1500 it is seldom right: opponents let won games slip often, and playing on teaches you how such positions are won.
 Resign when you are sure you would win from the other side even while half asleep, and nothing tricky is left.
 Do not resign in the first shock after a blunder.
@@ -16,7 +16,7 @@ Look at the position for a minute first.
 
 - How do I give up a game? Am I allowed to resign?
   You may resign at any time, and the opponent wins.
-  Online there is a button, often a flag; over the board say "I resign" or offer your hand.
+  Online there is a button, often a flag; over the board say "I resign", and then offer your hand.
   While you are learning, play on: opponents let won games slip often.
 - Is it rude to resign?
   Resigning is not rude.

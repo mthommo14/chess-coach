@@ -22,7 +22,7 @@ Whoever runs out of time loses, unless the other side has no way at all to give 
   Without a clock you can agree on a limit before you start.
   When you are stuck, pick your two best moves, check each for a danger, and play one.
 - How long does a game of chess take?
-  Your clock decides: with ten minutes each it is over in twenty at most, and a tournament game with ninety minutes each can take four hours.
+  Your clock decides: with ten minutes each it is over in twenty at most, and a tournament game with ninety minutes each and thirty seconds added a move can take four hours.
   Without a clock there is no limit, so agree on one.
   A usual game has about 40 moves by each side.
 - What is the difference between increment and delay?

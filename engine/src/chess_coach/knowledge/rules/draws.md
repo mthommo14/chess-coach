@@ -22,7 +22,7 @@ A perpetual check is not a rule of its own: it ends in a draw because the positi
   By stalemate, by agreement, when neither side can ever mate, when the same position comes up three times, and after fifty moves each without a capture or a pawn move.
   Running out of time against a lone king is one too.
 - Is perpetual check a draw?
-  It ends as a draw because the same position comes up three times, and then either player can claim it.
+  It ends as a draw because the same position comes up three times, and then the player to move can claim it.
   There is no separate rule for it.
   It is the best rescue when you are losing and their king has no shelter.
 - Can a game be a draw when one side has far more pieces?
