@@ -220,6 +220,7 @@ export function SignIn({ onIn }: { readonly onIn: () => Promise<boolean> }) {
             <p className="help">
               {known?.over ? 'Your games and our talks are as you left them.' : 'New here or coming back, it is the same. No password, and you stay signed in for 30 days.'} <a href="/privacy.html">What I keep about you</a>
             </p>
+            <p className="help">ChessBrain is not connected with Chess.com or Lichess, and neither of them has approved it.</p>
             {inside ? <OpenedIn app={inside} /> : null}
           </>
         ) : view === 'code' ? (
