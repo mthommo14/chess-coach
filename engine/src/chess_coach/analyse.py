@@ -141,6 +141,18 @@ def fetch_games(quickly: bool = False) -> pl.DataFrame:
     """The games from the player's site, and the table of them. `quickly` is that of `collect.run`."""
     _whole().unlink(missing_ok=True)
     collect.run(quickly=quickly)
+    return _made_whole()
+
+
+def fetch_older(wanted: int, kind: str) -> str | None:
+    """The same with older games, as far back as `collect.look_back` goes. Returns what that does."""
+    _whole().unlink(missing_ok=True)
+    since = collect.look_back(wanted, kind)
+    _made_whole()
+    return since
+
+
+def _made_whole() -> pl.DataFrame:
     parquet_dir().mkdir(parents=True, exist_ok=True)
     games = build_games()
     _whole().parent.mkdir(parents=True, exist_ok=True)

@@ -811,7 +811,12 @@ What anyone changes in the app about themselves is in `player.json` in their dat
 ### A new player's first games
 
 Adding an account starts the job `first` (`newcomer.py`).
-It fetches their games from the day they chose (`since`), the newest 5,000 at the most, and analyses the newest one in full, then 39 more in parts of 3, 10, 10 and 16.
+It analyses their newest game in full, and then the next ones in parts of 3, 10, 10 and 16, and of 16 again, until as many are ready as they asked for (`games_asked`: 20, 40 or 100).
+The first part fetches only the newest games, so that nobody waits for old ones.
+The second goes further back until there are enough of the kind they play most, also over a long break, or until the site has no older ones (`collect.look_back`).
+The day of the oldest game that is here then becomes their `since`, and every later fetch brings what there is from that day on.
+A player from before there was a number to choose has a `since` and no `games_asked`: for them it is the newest 40 since that day.
+Asking for more later (`PATCH /api/player`) starts the job again, and it analyses only what is missing.
 After each part the mistakes and puzzles are there.
 For an account on the hosted copy the worker does the same parts (see "The hosted copy").
 Nothing is done twice when it is stopped and started again.

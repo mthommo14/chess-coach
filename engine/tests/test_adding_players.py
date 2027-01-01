@@ -372,6 +372,28 @@ def test_the_first_games_are_there_after_the_first_part(client, sites, quick_eng
     assert client.get("/api/games").json()["total"] == 0  # none of it at the usual player's
 
 
+def test_as_many_games_as_they_asked_for_and_more_later(client, sites, quick_engine, no_puzzles, monkeypatch):
+    from chess_coach import cluster
+
+    monkeypatch.setattr(cluster, "MIN_GAMES", 99)  # looking for patterns takes minutes, and this is not about them
+    monkeypatch.setattr(newcomer, "PARTS", (1, 1, 18))
+    sites.chess_com["example_friend"] = [
+        chess_com_game(100 + i, "Example_Friend", "opp", NOW - i * 20 * 24 * HOUR, "rapid", MOVES) for i in range(24)
+    ] + [chess_com_game(200, "Example_Friend", "opp", NOW - HOUR, "blitz", MOVES, "180")]
+    friend = add(client, site="chess.com", username="example_friend", games_asked=20)
+    _, ready = run_first(friend)
+    assert ready == [1, 2, 20, 20]
+    now = client.get("/api/player", headers=as_(friend)).json()
+    assert (now["games_asked"], now["analysed_of_kind"], now["analysed_games"]) == (20, 20, 20)
+    assert now["games"] == now["games_of_kind"] + 1 and now["since"] > "2007-01-01"
+    more = client.patch("/api/player", headers=as_(friend), json={"games_asked": 40}).json()
+    _, ready = run_first(more)
+    assert ready[-1] == 24  # which are all there are
+    now = client.get("/api/player", headers=as_(friend)).json()
+    assert (now["games_asked"], now["analysed_of_kind"]) == (40, 24)
+    assert now["since"] == "2007-01-01" and now["job"] is None
+
+
 @pytest.mark.parametrize("step", ["analysis", "puzzles"])
 def test_a_first_job_outlasts_a_minute_without_stockfish(client, sites, quick_engine, no_puzzles, monkeypatch, step):
     from chess_coach import one_game, puzzles

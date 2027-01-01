@@ -791,6 +791,135 @@ def test_the_first_part_waits_only_for_the_newest_games_of_lichess(one, over_mon
     assert [len(games) for games in games_after_each_look(one, over_months, on_the_site)] == [3, 25, 25]
 
 
+# ---------- as many games as they asked for ----------
+
+
+@pytest.fixture(params=["chess.com", "lichess"])
+def playing(request, one, sites, monkeypatch):
+    """Gives `example_friend` games on a site, each so many days before the last, with the kind it is, and a player who
+    asks for so many of them. The first fetch brings only the newest few."""
+    monkeypatch.setattr(collect, "ENOUGH", 5)
+    monkeypatch.setattr(collect, "MOST_MONTHS", 1)
+
+    def have(*games: tuple[int, str], asked: int | None, since: str | None = None) -> str:
+        ended = [(n, worker_child.NOW - days * 86_400, kind) for n, (days, kind) in enumerate(games)]
+        if request.param == "lichess":
+            sites.lichess["example_friend"] = [
+                lichess_game(f"{100 + n:08}", "Example_Friend", "opp", at, speed=kind) for n, at, kind in ended
+            ]
+        else:
+            sites.chess_com["example_friend"] = [
+                chess_com_game(100 + n, "Example_Friend", "opp", at, kind, worker_child.MOVES) for n, at, kind in ended
+            ]
+        return world.add("acct_00000000p1", site=request.param, since=since, games_asked=asked)
+
+    return have
+
+
+def numbers(player_id: str) -> list[int]:
+    """Which of those games are analysed: 0 is the newest."""
+    return [int(game_id) - 100 for game_id in looked_at(player_id)]
+
+
+def since_of(player_id: str) -> str:
+    return world.rows("SELECT since FROM account_players WHERE id = ?", player_id)[0][0]
+
+
+@pytest.mark.parametrize(("asked", "parts"), [
+    (None, [1, 3, 6]), (5, [1, 3, 5]), (11, [1, 3, 6, 9, 11]),
+])  # fmt: skip
+def test_as_many_of_the_newest_games_as_they_asked_for_in_parts(one, fetched, sites, monkeypatch, asked, parts):
+    monkeypatch.setattr(newcomer, "PARTS", (1, 2, 3))
+    sites.chess_com["example_friend"] = worker_child.games_of("Example_Friend", 14)
+    q.first(world.add("acct_00000000p1", games_asked=asked))
+    ready = []
+    while q.active("acct_00000000p1"):
+        one.look()
+        ready.append(q.latest("acct_00000000p1", 1)[0]["result"]["ready"])
+    assert ready == parts
+    assert numbers("acct_00000000p1") == list(range(parts[-1]))
+
+
+BREAK = [(n * 2, "rapid") for n in range(4)] + [(400 + n * 20, "blitz" if n % 3 == 0 else "rapid") for n in range(16)]
+RAPID = [n for n, (_, kind) in enumerate(BREAK) if kind == "rapid"]
+
+
+def test_games_from_before_a_long_break_count_too(one, playing):
+    """Of the kind they play most, also when others come between, and no more are fetched than that takes."""
+    who = playing(*BREAK, asked=8)
+    q.first(who)
+    work(one)
+    assert numbers(who) == RAPID[:8]
+    with as_the_site(who), db.connect() as con:
+        oldest, here = con.execute("SELECT min(end_time), count(*) FROM games").fetchone()
+    assert RAPID[7] < here < len(BREAK) - 5
+    assert since_of(who) <= f"{oldest:%Y-%m-%d}" < "2026-01-01"
+
+
+def test_the_first_game_does_not_wait_for_those_from_long_ago(one, playing, sites):
+    who = playing(*BREAK, asked=8)
+    q.first(who)
+    one.look()
+    first = q.latest(who, 1)[0]
+    assert (first["status"], first["result"], numbers(who)) == ("queued", {"ready": 1}, [0])
+    assert not any("until" in url or "2024" in url for url in map(str, sites.asked))
+
+
+def test_an_account_with_fewer_games_than_they_asked_for(one, playing):
+    who = playing(*((n * 40, "rapid") for n in range(6)), asked=8)
+    q.first(who)
+    work(one)
+    done = q.latest(who, 1)[0]
+    assert (done["status"], done["error"], done["result"]) == ("done", None, {"ready": 6})
+    assert numbers(who) == list(range(6))
+    assert since_of(who) == config.FIRST_DAY.isoformat()  # which says that there is nothing older
+
+
+def test_another_computer_goes_on_with_the_same_number(one, playing, on_the_site):
+    who = playing(*BREAK, asked=8)
+    q.first(who)
+    for _ in range(3):
+        one.look()
+    before = on_the_site(who)
+    assert 1 < len(before.looked_at) < 8
+    shutil.rmtree(worker.folder_of(who))
+    work(worker.Worker())
+    after = on_the_site(who)
+    assert numbers(who) == RAPID[:8] and before.games <= after.games
+
+
+@pytest.mark.parametrize("since", [None, "2026-11-01"])
+def test_more_games_later_are_only_the_missing_ones(one, playing, monkeypatch, since):
+    """Also for somebody who chose a day when they came, and has fewer games since then."""
+    who = playing(*((n * 40, "rapid") for n in range(20)), asked=None if since else 5, since=since)
+    q.first(who)
+    work(one)
+    before = numbers(who)
+    assert len(before) < 6
+    looked = []
+    run = analyse.run
+    monkeypatch.setattr(analyse, "run", lambda **how: looked.extend(how["game_ids"]) or run(**how))
+    accounts_store.change_player(who, games_asked=11)
+    work(one)
+    assert numbers(who) == list(range(11))
+    assert sorted(int(game_id) - 100 for game_id in looked) == list(range(len(before), 11))
+    assert q.latest(who, 1)[0]["result"] == {"ready": 11}
+    assert since_of(who) < "2026-01-01"
+
+
+def test_whoever_asks_for_more_waits_behind_a_new_player(one, fetched, monkeypatch):
+    fetched("friend_two")
+    old, new = world.add("acct_00000000p1", games_asked=3), world.add("acct_00000000p2", "friend_two")
+    q.first(old)
+    work(one)
+    accounts_store.change_player(old, games_asked=6)
+    q.first(new)
+    order = []
+    monkeypatch.setattr(worker, "_start", lambda job: order.append(job["player_id"]) or Here(job))
+    work(one)
+    assert order[0] == new and old in order
+
+
 def test_what_was_found_in_a_part_that_was_cut_short_is_not_looked_for_again(one, fetched, monkeypatch):
     q.first(world.add("acct_00000000p1"))
     one.look()

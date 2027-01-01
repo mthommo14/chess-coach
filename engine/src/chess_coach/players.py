@@ -38,7 +38,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from chess_coach import accounts, accounts_store, config, files, state, words
-from chess_coach.config import ENGINE_ROOT, Coaching, Player
+from chess_coach.config import ENGINE_ROOT, FIRST_DAY, Coaching, Player
 
 log = logging.getLogger("chess_coach.players")
 
@@ -46,7 +46,6 @@ USUAL = "main"
 HEADER = "x-chess-player"
 MOST = 50  # added in the app: far more than a household, and few enough to read at each request
 LONGEST_NAME = 40
-FIRST_DAY = date(2007, 1, 1)  # Chess.com began in that year and Lichess later, so neither has a game from before
 _ID = re.compile(r"[a-z][a-z0-9_]{0,30}")  # it becomes part of a folder's and a database schema's name
 _LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"
 _REMOVED = "player.removed.json"
@@ -117,7 +116,8 @@ def added() -> list[Player]:
             if "added_at" not in one:  # what was changed in the app for a player from the settings
                 continue
             player = Player(path.parent.name, one["username"], one["name"], path.parent, Coaching.read(one),
-                            one["site"], added_here=True, since=one.get("since"))  # fmt: skip
+                            one["site"], added_here=True, since=one.get("since"),
+                            games_asked=one.get("games_asked"))  # fmt: skip
             found.append((one["added_at"], player.id, player))
         except (ValueError, TypeError, KeyError, OSError) as err:  # one bad file must not shut the others out
             log.warning("%s cannot be read: %s", path, type(err).__name__)
@@ -171,7 +171,8 @@ def card() -> dict:
     return {
         "id": chosen.id if chosen else USUAL, "site": config.site(), "username": config.username(),
         "name": config.player_name(), "time_zone": config.time_zone().key, "time_class": config.time_class(),
-        "since": chosen.since if chosen else None, "added_here": bool(chosen and chosen.added_here),
+        "since": chosen.since if chosen else None, "games_asked": chosen.games_asked if chosen else None,
+        "added_here": bool(chosen and chosen.added_here),
     }  # fmt: skip
 
 
@@ -225,6 +226,17 @@ def _since(text: str | None, zone: ZoneInfo) -> str:
         none = f"Neither Chess.com nor Lichess has games from before {named}."
         raise PlayerError(f"{none} Choose that day or a later one.")
     return day.isoformat()
+
+
+def _first_since(text: str | None, games_asked: int | None, zone: ZoneInfo) -> str | None:
+    """The same for a new account. With a number of games it is found out while they are fetched (`reach_back`)."""
+    return _since(text, zone) if text or not games_asked else None
+
+
+def reach_back(since: str) -> None:
+    """The chosen player's games are all here from this day on, which was found out while they were fetched."""
+    with _changing:
+        _write(config.app_file(), config.set_in_app() | {"since": since})
 
 
 def with_account(site: str, username: str) -> str | None:
@@ -282,14 +294,16 @@ def may_link() -> None:
 
 
 def add(account: accounts.Account | None, name: str | None = None, level: str | None = None,
-        time_zone: str | None = None, since: str | None = None) -> Player:  # fmt: skip
+        time_zone: str | None = None, since: str | None = None,
+        games_asked: int | None = None) -> Player:  # fmt: skip
     """Somebody new, with an account to fetch games from, with only a level, or with nothing said yet. Every screen can
     be read for them at once, and is empty until there are games."""
     from chess_coach import db
     from chess_coach import level as levels
 
-    if since and not account:
-        raise PlayerError("A day to bring games in from goes with an account on Chess.com or Lichess.")
+    if (since or games_asked) and not account:
+        what = "A day to bring games in from" if since else "A number of games"
+        raise PlayerError(f"{what} goes with an account on Chess.com or Lichess.")
     may_add(bool(account))
     name = _name(name)
     settings = {
@@ -298,12 +312,13 @@ def add(account: accounts.Account | None, name: str | None = None, level: str | 
     } | ({"time_zone": _time_zone(time_zone)} if time_zone else {})  # fmt: skip
     coaching = Coaching.read(settings)
     if account:
-        settings["since"] = _since(since, coaching.time_zone)
+        settings["since"] = _first_since(since, games_asked, coaching.time_zone)
+        settings["games_asked"] = games_asked
     # An id is never used twice: the browser keeps things under it.
     here = "p" + "".join(secrets.choice(_LETTERS) for _ in range(10))
     path = _folder(accounts_store.new_player_id() if config.hosted() else here) / "player.json"
     player = Player(path.parent.name, settings["username"], name, path.parent, coaching, settings["site"],
-                    added_here=True, since=settings.get("since"))  # fmt: skip
+                    added_here=True, since=settings.get("since"), games_asked=games_asked)  # fmt: skip
     if config.hosted():
         accounts_store.add_player(accounts_store.current().account.id, player)
         with config.playing_as(player):  # after that, so that nothing is ever kept for a player who is nobody's
@@ -324,8 +339,9 @@ def add(account: accounts.Account | None, name: str | None = None, level: str | 
 
 
 def change(account: accounts.Account | None = None, **changes) -> Player | None:
-    """Change the chosen player's `name`, `time_zone` or `time_class`, give them an account when they had none, or bring
-    their games in from an earlier day, `since`. Returns them as they are now."""
+    """Change the chosen player's `name`, `time_zone` or `time_class`, give them an account when they had none, bring
+    their games in from an earlier day, `since`, or have more of them analysed, `games_asked`. Returns them as they are
+    now."""
     chosen = config.player()
     if changes or account:
         may_change()
@@ -338,9 +354,12 @@ def change(account: accounts.Account | None = None, **changes) -> Player | None:
         if account:
             may_link()
             _free(account)
-            changes["since"] = _since(changes.get("since"), zone)
-        elif "since" in changes:
-            changes["since"] = _earlier(changes["since"], zone)
+            changes["since"] = _first_since(changes.get("since"), changes.get("games_asked"), zone)
+        else:
+            if "since" in changes:
+                changes["since"] = _earlier(changes["since"], zone)
+            if "games_asked" in changes:
+                _may_ask_for(changes["games_asked"])
         if config.hosted():
             return _change_in_account(chosen, account, changes)
         if account:
@@ -375,12 +394,27 @@ def _earlier(text: str | None, zone: ZoneInfo) -> str:
     return day
 
 
+def _may_ask_for(count: int) -> None:
+    """Raise when the chosen player cannot have so many games analysed: it can only become more, and not before those
+    they asked for first are ready."""
+    from chess_coach import jobs
+
+    chosen = config.player()
+    if chosen is None or not chosen.added_here or not chosen.username:
+        raise PlayerError("There is no account to read more games from.")
+    if count <= (chosen.games_asked or 0):
+        raise PlayerError(f"You have asked for {chosen.games_asked} games already. Choose more than that.")
+    if any(job["kind"] == "first" for job in jobs.active()):
+        raise PlayerConflictError("I am still reading your games. Ask for more when they are ready.")
+
+
 def _change_in_account(chosen: Player | None, account: accounts.Account | None, changes: dict) -> Player | None:
     """The same in the database. What the account was before is of no use after it."""
     if chosen is None or not (account or changes):
         return chosen
     if account:
-        accounts_store.link(chosen.id, account.site, account.username, changes.pop("since"))
+        since, asked = changes.pop("since"), changes.pop("games_asked", None)
+        accounts_store.link(chosen.id, account.site, account.username, since, asked)
     accounts_store.change_player(chosen.id, **changes)
     return _as_now(chosen)
 
