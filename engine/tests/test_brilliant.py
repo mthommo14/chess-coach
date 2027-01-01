@@ -343,6 +343,27 @@ def test_a_bad_label_takes_the_brilliant_mark_away(played):
     assert tools.review_game({"game": "1"})["game"].endswith("11.Qxh7+?")
 
 
+def test_a_close_call_is_not_told_of_a_move_with_a_mark(played):
+    mated = (pl.col("game_id") == "1") & (pl.col("ply") == 20)
+    moves = pl.read_parquet(config.moves_parquet()).with_columns(
+        eval_after_cp=pl.when(mated).then(MATE_CP - 5).otherwise(pl.col("eval_after_cp")),
+        non_pawn=58,
+        depth=18,
+        accuracy=100.0,
+    )
+    moves.write_parquet(config.moves_parquet())
+    classify.run()
+    labels = [
+        {"game_id": "1", "ply": ply, "label": label, "reason": "", "sure": 0.5, "other": "Best", "rules": 1}
+        for ply, label in ((20, "Good"), (21, "Great"))
+    ]
+    pl.DataFrame(labels, schema=schemas.MOVE_LABELS).write_parquet(config.parquet_dir() / "move_labels.parquet")
+    db.build()
+    shown = review.review("1")["moves"]
+    assert [(m["mark"], m["close_call"]) for m in shown] == [("allowed_mate", None), ("brilliant", None)]
+    assert review.labels_shown("1") == {20: ("Good", None), 21: ("Great", None)}
+
+
 def test_a_game_of_other_people_is_not_the_players_own(played):
     games = pl.read_parquet(config.games_parquet()).with_columns(rules=pl.lit(config.STUDY))
     games.write_parquet(config.games_parquet())

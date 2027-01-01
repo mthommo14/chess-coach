@@ -162,6 +162,15 @@ def test_book_moves_are_named_until_the_game_leaves_it(monkeypatch):
     book = openings.Book([openings.Opening("C25", "Vienna Game", tuple(ucis), tuple(sans))])
     monkeypatch.setattr(openings, "book", lambda: book)
     assert commentary.book_names(["e2e4", "e7e5", "b1c3", "a7a6"]) == [None, None, "Vienna Game", None]
+    rows = [row(chess.STARTING_FEN, "e2e4", 20, 20, "e4 e5", ply=1)]
+    for best in ("e5 Nc3", "Nc3 a6", "a6 Nf3"):
+        rows.append(after(rows[-1], best))
+    close = [r | {"sure": 0.5, "other": "Excellent"} for r in rows]
+    told = commentary.comments(close)
+    assert [t["mark"] for t in told] == [None, None, "book", None]
+    sentence = "A close call between Best and Excellent."
+    assert commentary.close_calls(close) == [t["close_call"] for t in told] == [sentence, sentence, None, sentence]
+    assert commentary.close_calls(rows) == [None] * 4 and commentary.close_calls([]) == []
 
 
 TRADE = "4k3/8/8/3p4/4n3/2N5/1P6/4K3 b - - 0 1"  # Black takes the knight on c3, and White can take back

@@ -328,6 +328,27 @@ describe('how often it is asked', () => {
       expect(server.job).toHaveBeenCalledTimes(1);
     }));
 
+  test.each(['the player', 'the coach'])('is a second after %s started a game, also while the labels of others are waited for', (who) =>
+    onPage(async ({ jobs, server }) => {
+      const labels = job({ id: 'job_l', kind: 'labels' });
+      const started = job({ id: 'job_g', kind: 'game', game_id: '6' });
+      server.jobs.mockResolvedValue([labels]);
+      server.job.mockImplementation((id: string) => Promise.resolve(id === 'job_l' ? labels : started));
+      jobs.resumeJobs();
+      await jest.advanceTimersByTimeAsync(2000);
+      server.startJob.mockResolvedValue(started);
+      server.jobs.mockResolvedValue([labels, started]);
+      if (who === 'the player') await jobs.startJob({ kind: 'game', game: '6' });
+      else jobs.resumeJobs();
+      await jest.advanceTimersByTimeAsync(500);
+      // The page asks what goes on after each answer of the coach, and waits no longer for that.
+      jobs.resumeJobs();
+      await jest.advanceTimersByTimeAsync(499);
+      expect(server.job).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(server.job).toHaveBeenCalledWith('job_g');
+    }));
+
   const look = job({ status: 'done' });
   const game = job({ kind: 'game', game_id: '5', ready: 1 });
   test.each([

@@ -232,6 +232,15 @@ def test_the_best_move_of_a_position_is_not_told_as_the_mistake_that_the_game_ma
     assert ready.answer("who is better here?", [out]) == out["who_is_better"]
 
 
+def test_nor_as_the_great_move_that_the_game_made_of_it(built):
+    world.a_miss_and_a_great_move()
+    where = {"game_id": "1", "ply": 2, "ahead": 1}
+    assert explain.explain_move(where | {"move": "e5"}, "s1")["label"] == "Great"
+    out = explain.explain_move(where | {"move": explain.BEST}, "s1")
+    assert out["label"] == "Best" and out["verdict"].startswith("Best. ")
+    assert ready.answer("what is the best move here?", [out]).startswith("1...e5 is their best move")
+
+
 def test_a_move_with_nothing_to_say_about_it_has_its_label(built):
     world.a_miss_and_a_great_move()
     you = facts.Voice(chess.WHITE)

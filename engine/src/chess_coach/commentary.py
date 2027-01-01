@@ -827,15 +827,31 @@ def book_names(ucis: list[str]) -> list[str | None]:
     return out + [None] * (len(ucis) - len(out))
 
 
+def _opening(rows: list[dict]) -> tuple[list[str | None], bool]:
+    """What the book calls each move of a game, None for one that is not in it or has a bad label, and whether the game
+    began from another position than the usual one."""
+    whole = bool(rows) and rows[0]["ply"] == 1
+    set_up = whole and events.is_set_up(rows)
+    names = book_names([r["uci"] for r in rows]) if whole and not set_up else [None] * len(rows)
+    return [None if r["cls"] in BAD else name for r, name in zip(rows, names, strict=True)], set_up
+
+
+def close_calls(rows: list[dict]) -> list[str | None]:
+    """The `close_call` that `comments` gives each move, without writing them all: only the few that may have one are
+    looked at, for a mark in its place."""
+    names, set_up = _opening(rows)
+    return [
+        comment(rows, i, names[i], set_up=set_up)["close_call"] if close_call(row) else None
+        for i, row in enumerate(rows)
+    ]
+
+
 def comments(rows: list[dict], ending: str | None = None, *, others: bool = False) -> list[dict]:
     """For a whole game, in order. `ending` says how it ended when the last move does not show it.
 
     A game that did not start from the usual position has no book and no opening."""
-    whole = bool(rows) and rows[0]["ply"] == 1
-    set_up = whole and events.is_set_up(rows)
-    names = book_names([r["uci"] for r in rows]) if whole and not set_up else [None] * len(rows)
-    out = [comment(rows, i, names[i] if r["cls"] not in BAD else None, ending, others=others, set_up=set_up)
-           for i, r in enumerate(rows)]  # fmt: skip
+    names, set_up = _opening(rows)
+    out = [comment(rows, i, names[i], ending, others=others, set_up=set_up) for i in range(len(rows))]
     for i, o in enumerate(out):
         o["best_comment"] = best_comment(rows, i, others=others, set_up=set_up)
     # The answer to a mistake is where the mistake shows, so a review that stops at one stops at the other. Not when all

@@ -287,13 +287,8 @@ def _label(m: dict) -> str:
 def labels_shown(game_id: str) -> dict[int, tuple[str, str | None]]:
     """By ply, the label that the board shows for each move of a stored game, and the sentence that says when it was a
     close call. For what needs no more of a review than that."""
-    with db.connect() as con:
-        moves = queries.fetch_dicts(
-            con.execute("SELECT ply, san, uci, best_uci, cls FROM moves WHERE game_id = ?", [game_id])
-        )
-    shown = labelled_games.in_game(game_id, moves)
-    rows = [m | shown.get(m["ply"], {}) for m in moves]
-    return {row["ply"]: (_label(row), commentary.close_call(row)) for row in rows}
+    rows, _ = _rows(game_id)
+    return {row["ply"]: (_label(row), close) for row, close in zip(rows, commentary.close_calls(rows), strict=True)}
 
 
 def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict, by: str = "bands") -> dict:
@@ -341,13 +336,21 @@ def _review(game_id: str, _file: str, _built: int) -> dict:
     if game["story"] is None:
         return not_looked_at(game)
     with db.connect() as con:
-        moves = queries.fetch_dicts(con.execute("SELECT * FROM moves WHERE game_id = ? ORDER BY ply", [game_id]))
         labels = {
             r["ply"]: r for r in queries.fetch_dicts(con.execute("SELECT * FROM mistakes WHERE game_id = ?", [game_id]))
         }
+    rows, by = _rows(game_id)
+    return build(game, rows, labels, game, by=by)
+
+
+def _rows(game_id: str) -> tuple[list[dict], str]:
+    """The stored moves of a game as its review shows them, and what gave them their `cls`: the "bands" or the
+    "rules"."""
+    with db.connect() as con:
+        moves = queries.fetch_dicts(con.execute("SELECT * FROM moves WHERE game_id = ? ORDER BY ply", [game_id]))
     brilliants, shown = brilliant_games.in_game(game_id), labelled_games.in_game(game_id, moves)
     rows = [_merged(m, brilliants.get(m["ply"], {}), shown.get(m["ply"], {})) for m in moves]
-    return build(game, rows, labels, game, by="rules" if shown else "bands")
+    return rows, "rules" if shown else "bands"
 
 
 def _merged(move: dict, brilliant: dict, label: dict) -> dict:

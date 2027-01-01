@@ -47,8 +47,10 @@ const going = (job: Job) => job.status === 'queued' || job.status === 'running';
 /** Another try at it, or a newer one. Two looks for games can go on at once, for new ones and for older ones. */
 const replaces = (job: Job, other: Job) => job.kind === other.kind && job.game_id === other.game_id && !(other.kind === 'refresh' && going(other));
 
+/** It may be worth asking about sooner than all that were waited for. */
 function put(job: Job) {
   set([...jobs.filter((other) => other.id !== job.id && !replaces(job, other)), job]);
+  reschedule();
 }
 
 const renew = (job: Job) => set(jobs.map((other) => (other.id === job.id ? job : other)));
@@ -131,11 +133,15 @@ function schedule(after?: number) {
   timer = setTimeout(() => void poll(), after ?? Math.max(misses > 2 ? SLOW_POLL_MS : 0, Math.min(...active.map(pollAfter))));
 }
 
-/** The page is hidden, or somebody looks at it again and sees at once how far it is. */
-function watch() {
+function reschedule(after?: number) {
   if (timer) clearTimeout(timer);
   timer = null;
-  schedule(0);
+  schedule(after);
+}
+
+/** The page is hidden, or somebody looks at it again and sees at once how far it is. */
+function watch() {
+  reschedule(0);
 }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', watch);
 
@@ -159,7 +165,6 @@ export function followJob(job: Job, name?: string) {
   put(job);
   // It was done a moment ago, and is not done again so soon.
   if (job.status === 'done') finished(job, job);
-  schedule();
 }
 
 /** Looks for new games without anybody having asked for it, and says nothing of it. */
