@@ -2,11 +2,12 @@
 import type { LessonLine } from '@/api/types';
 
 import { startDrill } from '../drill';
+import { sentOf } from './carry';
 import { boardForCoach } from './forCoach';
 import { lineFrom } from './line';
-import { newBoard, START_FEN } from './model';
+import { newBoard, START_FEN, type Board } from './model';
 import { keptThread, readThread } from './persist';
-import { positionBoard } from './play';
+import { gameFrom, positionBoard } from './play';
 import { readDrawn, readDrill, readMarks, readShow } from './stored';
 import { makeThread } from './threads';
 
@@ -30,6 +31,28 @@ test('a board on which a king was taken is left out, and the others of its threa
   const thread = keptThread(makeThread('t', 'teal', [positionBoard('mine', START_FEN)]));
   expect(readThread({ ...thread, boards: [taken, ...thread.boards], active: 'taken' })!.thread).toMatchObject({ active: 'mine', boards: [{ id: 'mine' }] });
   expect(readShow({ start: taken.line.start, kind: 'line', steps: [{ uci: 'e2e8' }] })).toBeNull();
+});
+
+describe('a game that was played here', () => {
+  const { moves: played, start } = lineFrom(START_FEN, ['e2e4', 'd7d5', 'e4d5', 'g8f6'].map((uci) => ({ uci })), (at) => (['me', 'engine', 'coach', 'puzzle'] as const)[at]!);
+  const board: Board = { ...gameFrom('p', { level: 3, color: 'white' }), line: { start, moves: played.map((move, at) => (at === 2 ? { ...move, note: 'It takes the pawn.' } : move)), cursor: 3 } };
+  const thread = makeThread('t', 'teal', [board]);
+  const again = (stored: unknown) => readThread(JSON.parse(JSON.stringify(stored)))!.thread.boards;
+
+  test('is on the server as its moves alone, and comes back with who played them and what was noted', () => {
+    const sent = sentOf(thread);
+    expect(JSON.stringify(sent)).not.toContain(played[0]!.fen);
+    expect(again(sent)).toEqual([board]);
+  });
+
+  test('is read as well where an earlier version wrote it, move by move', () => {
+    for (const version of [3, 4]) expect(again({ ...keptThread(thread), version })).toEqual([board]);
+  });
+
+  test('ends where its moves cannot be read', () => {
+    const [read] = again({ ...sentOf(thread), boards: [{ ...board, line: { start, moves: 'e2e4 e2e4 d7d5', by: '?', notes: 'x', cursor: 3 } }] });
+    expect(read!.line).toEqual({ start, moves: [{ ...played[0]!, by: 'me' }], cursor: 1 });
+  });
 });
 
 test('a drill goes on where it was', () => {

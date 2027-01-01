@@ -1,4 +1,6 @@
 /** The same threads on a laptop and on a phone, with one server between them. Each device is a browser of its own. */
+import { Chess } from 'chess.js';
+
 import type * as ClientModule from '@/api/client';
 import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
 import { FakeThreads } from '../../../../dev/fake-threads';
@@ -9,8 +11,9 @@ import { goOnOne } from '../store/going';
 import type * as HandsModule from '../store/hands';
 import { makeShow, startShow } from '../store/layers';
 import { lineFrom } from '../store/line';
-import type { Thread } from '../store/model';
+import type { PlaySubject, Thread } from '../store/model';
 import type * as MovesModule from '../store/moves';
+import { readThread } from '../store/persist';
 import type * as SubjectsModule from '../store/subjects';
 import type * as ThreadsModule from '../store/threads';
 import type * as WorkspaceModule from '../store/workspace';
@@ -99,7 +102,19 @@ const sans = (thread: Thread | null, board = 0) => thread?.boards[board]?.line.m
 const list = (page: Page) => all(page).flatMap((one) => one.name ?? []);
 const kept = () => mockServer.asked.filter((what) => what.startsWith('keep'));
 
-const sent = (name: string) => [...mockServer.rows.values()].map(({ text }) => JSON.parse(text!) as Thread).find((one) => one.name === name)!;
+/** What the server has of a thread, as any device reads it. */
+const sent = (name: string) => [...mockServer.rows.values()].map(({ text }) => readThread(JSON.parse(text!))?.thread).find((one) => one?.name === name)!;
+/** A game of 70 half-moves, another one for each number. */
+function longGame(number: number) {
+  const chess = new Chess();
+  const start = chess.fen();
+  for (let at = 0; at < 70; at += 1) {
+    const moves = chess.moves();
+    chess.move(moves[(number * 31 + at * 17) % moves.length]!);
+  }
+  const line = lineFrom(start, chess.history({ verbose: true }).map(({ lan }) => ({ uci: lan })), (at) => (at % 2 === 0 ? 'me' : 'engine'));
+  return { ...line, cursor: line.moves.length };
+}
 /** Two moves that the coach plays out over the board. */
 const answer = (start: string) => {
   const step = { says: null, attacks: [], cp: 0 };
@@ -251,6 +266,28 @@ describe('a thread from the laptop', () => {
     await comes(phone);
     expect(named(phone, 'Evening')!.boards[0]!.trial).toMatchObject({ lead: 2, line: { cursor: 2 } });
     expect(named(laptop, 'Evening')!.boards[0]!.trial).toMatchObject({ lead: 2, line: { cursor: 0 } });
+  });
+
+  test('has room for hundreds of games that were played one after another, and the phone has each of them as it was', async () => {
+    mockServer.largest = 256_000;
+    const games = [1, 2, 3, 4, 5].map(longGame);
+    const laptop = await opens(atHome);
+    hand(laptop);
+    for (let at = 0; at < 100; at += 1) {
+      laptop.run(({ workspace, actions }) => {
+        workspace.change((board) => ({ ...board, opponent: 4, subject: { ...(board.subject as PlaySubject), resigned: true }, line: games[at % games.length]! }));
+        actions.playAgain();
+      });
+    }
+    names(laptop, 'Rematches');
+    await wait();
+    expect(mockServer.rows.size).toBe(1);
+    // As many again have room.
+    expect([...mockServer.rows.values()][0]!.text!.length).toBeLessThan(128_000);
+    const phone = await opens(onPhone);
+    const { boards } = named(laptop, 'Rematches')!;
+    expect(boards.map(({ line }) => line.moves.length)).toEqual([...Array<number>(100).fill(70), 0]);
+    expect(named(phone, 'Rematches')!.boards).toEqual(boards);
   });
 
   test('that is too large stays here, and is not sent again until it changes', async () => {

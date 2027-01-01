@@ -34,7 +34,7 @@ import { endFen, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type PlaySubject, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
-import { clockOff, gameFrom, gameId, hasMoved, isAgainst, hinted, isGame, isPlaying, isTwo, leadOf, letStand, playAgain as again, playEnding, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
+import { clockOff, gameFrom, gameId, hasMoved, isAgainst, hinted, isGame, isPlaying, isTwo, leadOf, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
 import { isBeforeQuestion } from '../store/soFar';
 import { leftAfter } from '../store/standing';
 import { actOnPuzzle, aiBoard, aiTitle, answerWhole, backToGame, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playOn, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
@@ -488,12 +488,12 @@ function toPuzzle(how: (board: Board) => Board) {
   if (isPlaying(before) && !isPlaying(workspace.onShow())) gameLeft(before);
   workspace.changeThread(withoutLateClue);
 }
-/** The game that went on from a puzzle has given way to another puzzle. It is kept like any that is left, and one that is over stays in the thread. */
+/** The game that went on from a puzzle has given way to another puzzle. It is kept like any that is left, and stays in the thread, over or not. */
 function gameLeft(game: Board) {
   keep(game);
-  if (playEnding(game) !== null) return void setAside(game);
-  if (!isGame(game) || !hasMoved(game)) return;
-  showToast('You left your game.', { short: 'Left your game', of: workspace.active().id, action: { label: 'Undo', run: () => change((board) => backToGame(board, game), game.id) } });
+  const kept = setAside(game);
+  if (kept === null && (!isGame(game) || !hasMoved(game))) return;
+  showToast('You left your game.', { short: 'Left your game', of: workspace.active().id, action: { label: 'Undo', run: () => putBackOn(game.id, kept, (board) => backToGame(board, game)) } });
 }
 export const openPuzzleAt = (index: number) => toPuzzle((board) => openPuzzle(board, index, now()));
 export function nextPuzzle() {
@@ -581,10 +581,15 @@ export function playAgain(side?: Color) {
   showToast('A new game.', { of: thread.id, action: { label: 'Undo', run: () => backTo(before, thread.id, game, kept) } });
 }
 
+/** `how` brings a game back to its board, and where it was set aside it no longer hangs beside that. */
+function putBackOn(board: string, kept: string | null, how: (board: Board) => Board) {
+  if (kept !== null) update((space) => threads.closeBoard(space, kept));
+  change(how, board);
+}
+
 /** The game before is on its board again, and nothing in the talk says that another one began. */
 function backTo(before: Board, thread: string, game: string, kept: string | null) {
-  if (kept !== null) update((space) => threads.closeBoard(space, kept));
-  change(() => before, before.id);
+  putBackOn(before.id, kept, () => before);
   workspace.changeThread((now) => ({ ...now, chat: { ...now.chat, items: now.chat.items.filter(({ id }) => id !== game) } }), thread);
 }
 

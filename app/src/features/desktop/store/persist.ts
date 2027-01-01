@@ -23,7 +23,7 @@ const VERSION = 2;
  * Raised with every new thing that a thread can hold. A page from before that can still be open on another device for
  * days: it leaves such a thread on the server as it is, instead of sending it again without what it does not know.
  */
-export const FORMAT = 4;
+export const FORMAT = 5;
 
 /** What there is besides the threads. */
 export interface Index {

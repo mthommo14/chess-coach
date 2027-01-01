@@ -142,7 +142,7 @@ test('what a thread can hold has a number', () => {
   const { boards, ...thread } = written(keptThread(readThread({ ...keptThread(holding(game())), boards: all })!.thread)) as Record<string, unknown> & { boards: readonly { subject: { kind: string } }[] };
   const names = (one: object) => Object.keys(one).toSorted().join(' ');
   expect([FORMAT, names(thread), ...new Set(boards.map(names)), ...boards.map(({ subject }) => `${subject.kind}: ${names(subject)}`)]).toEqual([
-    4,
+    5,
     'acted active asked carried changed choices color cut draft error hangs id items name pair session turns unread unshared used version watch',
     'clue drawn id line name opponent orientation retry revealed runs show side subject trial',
     'play: after clock game goal kind label lead looked pasted people resigned takenTo warned warning',

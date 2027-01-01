@@ -171,6 +171,9 @@ A board is a base line and at most one layer over it.
   What is read back is checked first (`store/persist.ts`), and anything that does not fit is left out.
 - The server keeps the threads as well, so that the player finds the same ones on every device (`drive/carry.ts`, `store/carry.ts`).
   The browser comes first and never waits for it.
+  A game that was played here goes up as its moves alone, with who played them and any notes (`shortLine` in `store/stored.ts`), and the positions are worked out again where it is read.
+  So a thread has room for more than two hundred games of 35 moves each, where the server takes no more than 256,000 characters of it.
+  In the browser every move is written down whole, because a window of the version before can still be open there and could not read the short form.
   A change goes up two seconds after the last one, and at once when the page is left.
   What another device has changed comes in when the page opens, comes back into sight or is online again, and when somebody moves the mouse after a minute without any sign of them.
 - Two devices that have both gone on with a thread are put together: each board, the order they hang in and each other thing is as on the device that changed it.
@@ -349,7 +352,7 @@ In a puzzle a move that is not the answer is no mistake as long as it keeps what
 - "Find the better one" takes the move back, and that is no mistake.
 - "Keep playing" ends the puzzle with the good move and goes on from there against Stockfish near the player's strength, on the same board and in the same thread.
   The set waits under the game (`after` in `store/model.ts`), so the thread keeps its name and "Next puzzle" is in the bar all the time.
-  To leave the game for that can be undone.
+  To leave the game for that can be undone, and it stays in the thread as a board of its own after the puzzles, over or not.
   The good move is the first of the game, so one can step back to it, and "Take back" and "Again" leave it where it is.
   It has been judged already, so "Go through it" begins after it (`lookedThrough` in `board/play/kept.ts`), and neither the graph nor the words about what the moves were worth hold it against the player.
   All of them ask `leadOf` in `store/play.ts`, and a game goes on knowing it where it hangs beside its board.
@@ -505,7 +508,10 @@ While the games are on their way there is something to do: five puzzles stand on
   Where the scoresheet is low, what could be played next makes way for it, and on a phone it stands under the last moves.
 - The pill has "Again" as its light button, "Go through it", and against Stockfish "Other colour".
   The next game begins on the same board, and the one before it hangs beside it with all its moves, and stays under Games (`drive/aside.ts`).
-  It is kept in the same way when the coach puts something else on its board, or when the next puzzle comes, and "Undo" puts it back on its board.
+  "Undo" puts that one back on its board.
+  It is kept in the same way when the next puzzle comes, and the message "You left your game" has "Undo" as well.
+  When the coach puts something else on its board it stays in the thread too.
+  A game that is not over is kept like one that is, as soon as it has more than one move after its beginning.
   A game knows its review by name (`looked`), so it does not matter where the two hang.
 - What the player's moves were worth is said under the sentence about the end, once this browser's Stockfish has looked at every position (`coach/cost.ts`).
   It names up to three moves that cost 10 points of win chance or more, or says that none gave much away.

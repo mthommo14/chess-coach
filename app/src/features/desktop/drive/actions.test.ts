@@ -33,6 +33,7 @@ const mockApi = {
   makeTrainingSet: jest.fn(),
   startWalk: jest.fn(),
   keepGame: jest.fn(),
+  keepPracticeGame: jest.fn(),
 };
 jest.mock('@/api/client', () => ({ ...jest.requireActual<object>('@/api/client'), streamChat: (...args: unknown[]) => mockStream(...args) as unknown, api: mockApi }));
 jest.mock('../engine/engine', () => ({ engine: { play: jest.fn(), look: jest.fn(), rest: jest.fn() }, useEngine: jest.fn() }));
@@ -58,7 +59,7 @@ let page: Page;
 beforeEach(() => {
   jest.useFakeTimers({ now: Date.parse(NOW) });
   jest.resetAllMocks();
-  for (const one of [mockApi.changeChat, mockApi.interrupt, mockApi.deleteChat, mockApi.restoreChat]) one.mockResolvedValue({});
+  for (const one of [mockApi.changeChat, mockApi.interrupt, mockApi.deleteChat, mockApi.restoreChat, mockApi.keepPracticeGame]) one.mockResolvedValue({});
   mockApi.jobs.mockResolvedValue([]);
   mockApi.chats.mockResolvedValue({ chats: [] });
   mockStream.mockImplementation(async (_: unknown, tell: Tell) => {
@@ -405,13 +406,14 @@ test('a question marks what is drawn as asked about, and the next drawing is not
 });
 
 describe('a game that goes on from a good move in a puzzle', () => {
-  const puzzle = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!;
-  const set = { id: 's1', title: '', count: 1, attempted: 0, puzzles: [puzzle] } as unknown as PuzzleSet;
+  const [puzzle, next] = ['mine:143211223344:21:missed_chance', 'lichess:01K7p'].map((id) => (fixtures as unknown as Puzzle[]).find((one) => one.id === id)!) as [Puzzle, Puzzle];
+  const set = { id: 's1', title: '', count: 2, attempted: 0, puzzles: [puzzle, next] } as unknown as PuzzleSet;
   const tried = move(actOnPuzzle(setLoaded(setBoard('p', 's1'), set, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 }), 'd5f6', 0);
   const good = actOnPuzzle(actOnPuzzle(tried, { type: 'weighed', chances: { before: 50, best: 85, after: 60 }, reply: 'g7f6', now: 1 }), { type: 'keep', now: 2 });
   const began = playOn(good, 'game1');
   const after = playFen(began);
-  const over = resign(move(engineMove(began, after, 'g7f6', 3), 'f3h4', 5));
+  const going = move(engineMove(began, after, 'g7f6', 3), 'f3h4', 5);
+  const over = resign(going);
   const show = (board: Board) => page.run(({ workspace }) => workspace.change((now) => ({ ...board, id: now.id })));
   const sent = () => (mockApi.keepGame.mock.calls[0] as [KeepGame])[0].pgn;
   const moves = () => thread().boards.map(({ line }) => line.moves.map(({ san }) => san).join(' '));
@@ -458,6 +460,33 @@ describe('a game that goes on from a good move in a puzzle', () => {
       takeBack();
     });
     expect(moves()).toEqual(['Nxf6+', 'Nxf6+ gxf6', 'Nxf6+']);
+  });
+
+  test.each([
+    ['before its end', going, []],
+    ['when it is over', over, [3]],
+  ] as const)('stays in its thread when the next puzzle takes its board, %s, and Undo puts it back there', (_, game, listed) => {
+    const inGames = () => gamesHere(page.run(({ workspace }) => workspace.get().threads)).map(({ board }) => board.line.moves.length);
+    show(game);
+    page.run(({ nextPuzzle }) => nextPuzzle());
+    const [first, kept] = thread().boards;
+    expect(thread().boards).toHaveLength(2);
+    expect([first!.subject.kind, moves()[1], thread().active]).toEqual(['puzzles', 'Nxf6+ gxf6 Nh4', first!.id]);
+    expect(kept!.subject).toMatchObject({ kind: 'play', game: 'game1', resigned: game === over });
+    expect(inGames()).toEqual(listed);
+    expect(toast()).toMatchObject({ text: 'You left your game.', action: { label: 'Undo' } });
+
+    toast().action!.run();
+    expect(moves()).toEqual(['Nxf6+ gxf6 Nh4']);
+    expect(thread().boards[0]).toMatchObject({ id: first!.id, subject: { kind: 'play', game: 'game1', resigned: game === over, after: { id: 's1' } } });
+    expect(inGames()).toEqual(listed);
+  });
+
+  test('leaves nothing behind when nothing was played in it', () => {
+    show(began);
+    page.run(({ nextPuzzle }) => nextPuzzle());
+    expect(thread().boards.map(({ subject }) => subject.kind)).toEqual(['puzzles']);
+    expect(page.run((app) => app.toast())).toBeNull();
   });
 
   test('has no mark on its graph for that move, on its own board and where it hangs', () => {
