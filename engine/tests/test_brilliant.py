@@ -535,8 +535,9 @@ def test_a_sacrifice_that_takes_long_to_see_through_is_not_called_as_good_as_ano
     assert out["if_refused"]["comment"] == "If they leave the knight alone, you mate in 12."
 
 
-def explained(client, monkeypatch, fen: str, move: str, cp: int, line: str) -> dict:
-    """The explanation of a move, when Stockfish answers it with `line` and scores that `cp` for the side that gives."""
+def explained(client, monkeypatch, fen: str, move: str, cp: int, line: str, **lead: str) -> dict:
+    """The explanation of a move, when Stockfish answers it with `line` and scores that `cp` for the side that gives.
+    `lead` is the other side's last move, as the route takes it."""
 
     def analyse(board, limit, multipv=None, root_moves=None):
         if root_moves is None:
@@ -549,7 +550,19 @@ def explained(client, monkeypatch, fen: str, move: str, cp: int, line: str) -> d
         return [{"pv": pv, "score": chess.engine.PovScore(chess.engine.Cp(-cp), board.turn)}]
 
     monkeypatch.setattr(brilliant_why.engine, "analyse", analyse)
-    return client.post("/api/brilliant/why", json={"fen": fen, "move": move}).json()
+    return client.post("/api/brilliant/why", json={"fen": fen, "move": move} | lead).json()
+
+
+def test_the_words_of_its_line_count_the_trade_from_the_capture_before_it(client, monkeypatch):
+    """The bishop has just taken a knight on c3, and the brilliant move takes it back with the queen."""
+    before = "2r3k1/5ppp/8/8/1b6/2N5/1P3PPP/2R1Q1K1 b - - 0 1"
+    fen = led(before, "b4c3").fen()
+    lead = {"lead_in": "b4c3", "fen_before_lead_in": before}
+    [taken] = explained(client, monkeypatch, fen, "Qxc3", 300, "Rxc3 Rxc3 h6 h3", **lead)["if_taken"]
+    assert [(m["san"], m["says"]) for m in taken["line"][:2]] == [
+        ("Rxc3", "They get a queen and a knight for their bishop."),
+        ("Rxc3", "You get a rook and a bishop for a queen and a knight."),
+    ]
 
 
 def test_what_is_given_up_is_not_called_being_behind(client, monkeypatch):

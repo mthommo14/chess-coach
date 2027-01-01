@@ -67,8 +67,8 @@ def why(fen: str, text: str, lead_in: str | None = None, fen_before: str | None 
     return out | {
         "brilliant": found,
         "comment": _in_short(board, move, found, bool(others)),
-        "if_taken": [_answer(board, move, found, info) for info in taken],
-        "if_refused": _answer(board, move, found, refused[0]) if refused else None,
+        "if_taken": [_answer(board, move, found, info, lead) for info in taken],
+        "if_refused": _answer(board, move, found, refused[0], lead) if refused else None,
     }
 
 
@@ -87,8 +87,11 @@ def _in_short(board: chess.Board, move: chess.Move, found: dict, can_refuse: boo
     return f"{san} makes a {piece}, because with a queen your win chance would be {win}%."
 
 
-def _answer(board: chess.Board, move: chess.Move, found: dict, info: chess.engine.InfoDict) -> dict:
-    """One reply to the brilliant move, and what it leads to for the side that played it."""
+def _answer(
+    board: chess.Board, move: chess.Move, found: dict, info: chess.engine.InfoDict, lead: brilliant.Lead
+) -> dict:
+    """One reply to the brilliant move, and what it leads to for the side that played it. What the move before it, the
+    `lead`, took on the same square is part of the trade."""
     me, after = board.turn, board.copy(stack=False)
     after.push(move)
     line = [m.uci() for m in info["pv"]]
@@ -103,7 +106,7 @@ def _answer(board: chess.Board, move: chess.Move, found: dict, info: chess.engin
         when = "Against the best answer"
     then, plies = _outcome(board, move, line, info["score"].pov(me), taken)
     return {"uci": line[0], "san": after.san(reply), "comment": f"{when}, {then}.",
-            "line": verdict.told(board.fen(), [move.uci(), *line[:plies]], me)[1:]}  # fmt: skip
+            "line": verdict.told(board.fen(), [move.uci(), *line[:plies]], me, [lead] if lead else ())[1:]}  # fmt: skip
 
 
 def _outcome(
