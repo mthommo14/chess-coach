@@ -4,6 +4,7 @@ The label, the sentence and the words for each move of a line come from the same
 coach's explanations, and searches are shared with the coach, so all of them say the same about the same position.
 """
 
+from collections.abc import Iterable
 from functools import lru_cache
 
 import chess
@@ -54,18 +55,20 @@ def _to_the_end(b: chess.Board, depth: int) -> tuple:
     return cp, mate, line
 
 
-def told(fen: str, ucis: list[str], you: chess.Color | None, start: str | None = None) -> list[dict]:
+def told(fen: str, ucis: list[str], you: chess.Color | None, earlier: Iterable[tuple[str, str]] = ()) -> list[dict]:
     """The moves of a line, each with a sentence for the player (`you`, or None in a game of others) about what it does.
-    See `captions.py`.
-
-    Kept, because a review has hundreds of lines. The caller gets the kept list, so it must not change it."""
-    return _told(fen, tuple(ucis), you, start)
+    See `captions.py`. `earlier` are the moves that led to `fen`, for a trade that had begun: see `captions.led_up`."""
+    led = []
+    if ucis:
+        fen, led = captions.led_up(fen, ucis[0], earlier)
+    return _told(fen, (*led, *ucis), you)[len(led) :]
 
 
 @lru_cache(maxsize=4096)
-def _told(fen: str, ucis: tuple[str, ...], you: chess.Color | None, start: str | None) -> list[dict]:
+def _told(fen: str, ucis: tuple[str, ...], you: chess.Color | None) -> list[dict]:
+    """Kept, because a review has hundreds of lines."""
     b = chess.Board(fen)
-    said = captions.captions(fen, list(ucis), you, start)
+    said = captions.captions(fen, list(ucis), you)
     sans = [b.san_and_push(chess.Move.from_uci(uci)) for uci in ucis]
     return [{"uci": uci, "san": san} | one for uci, san, one in zip(ucis, sans, said, strict=True)]
 
@@ -135,7 +138,8 @@ def runs_into(fen: str, text: str, lead_in: str | None = None, fen_before: str |
     return {
         "uci": row["uci"], "san": row["san"], "fen": b.fen(), "label": row["cls"] if bad else None,
         "win_before": round(row["mover_win_before"], 1), "win_after": round(row["mover_win_after"], 1),
-        "comment": said.comment, "why": said.why, "line": told(fen, line, not b.turn),
+        "comment": said.comment, "why": said.why,
+        "line": told(fen, line, not b.turn, [(m["fen_before"], m["uci"]) for m in lead]),
     }  # fmt: skip
 
 
@@ -213,10 +217,11 @@ def _told_of(rows: list[dict], i: int, color: str, game_id: str | None) -> dict:
     after.push_uci(row["uci"])
     reply = [m.uci() for m in evaluate(after, DEPTH, game_id)[2]]
     best = [m.uci() for m in evaluate(before, DEPTH, game_id)[2]]
+    earlier = [(r["fen_before"], r["uci"]) for r in reversed(rows[:i])]
     return {
         "index": i, "move": words.numbered(row["fen_before"], [row["uci"]]), "uci": row["uci"], "san": row["san"],
         "fen": row["fen_before"], "label": row["cls"], "win_before": round(row["mover_win_before"], 1),
         "win_after": round(row["mover_win_after"], 1), "comment": said["comment"],
-        "line": told(row["fen_before"], [row["uci"], *reply][:SHOWN], color == "white"),
-        "best_line": told(row["fen_before"], best[:SHOWN], color == "white"),
+        "line": told(row["fen_before"], [row["uci"], *reply][:SHOWN], color == "white", earlier),
+        "best_line": told(row["fen_before"], best[:SHOWN], color == "white", earlier),
     }  # fmt: skip

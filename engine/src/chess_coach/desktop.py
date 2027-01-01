@@ -7,7 +7,6 @@ same thing about the same game. The shapes are in docs/api.md.
 import contextlib
 from typing import Annotated, Literal
 
-import chess
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -135,12 +134,6 @@ def _puzzles_by_ply(game_id: str) -> dict[int, list[str]]:
     return out
 
 
-def _after(fen: str, uci: str) -> str:
-    b = chess.Board(fen)
-    b.push_uci(uci)
-    return b.fen()
-
-
 def _trend(pattern: str, title: str) -> dict:
     """How many of the last GROUP games had this mistake, next to the GROUP before them, once both exist."""
     with db.connect() as con:
@@ -262,17 +255,20 @@ def router() -> APIRouter:
         found = attempt(review.review, game_id)
         by_ply, you = _puzzles_by_ply(game_id), found["color"] == "white" if found["players"] is None else None
 
-        def told(fen: str, line: list[dict], start: str) -> list[dict]:
-            return verdict.told(fen, [x["uci"] for x in line], you, start)
+        def told(i: int, line: list[dict], *led: str) -> list[dict]:
+            """A line from the position of move `i`, or with that move in `led` the reply to it."""
+            ucis = [*led, *(x["uci"] for x in line)]
+            earlier = ((m["fen_before"], m["uci"]) for m in reversed(found["moves"][:i]))
+            return verdict.told(found["moves"][i]["fen_before"], ucis, you, earlier)[len(led) :]
 
         moves = [
             m
             | {
                 "puzzles": by_ply.get(m["ply"], []),
-                "best_line": told(m["fen_before"], m["best_line"], m["fen_before"]),
-                "reply_line": told(_after(m["fen_before"], m["uci"]), m["reply_line"], m["fen_before"]),
+                "best_line": told(i, m["best_line"]),
+                "reply_line": told(i, m["reply_line"], m["uci"]),
             }
-            for m in found["moves"]
+            for i, m in enumerate(found["moves"])
         ]
         played = found["line"] or moves
         turned = found["report"] and found["report"]["turning_ply"]
@@ -285,7 +281,11 @@ def router() -> APIRouter:
         found = attempt(retry.try_move, game_id, body.ply, body.move)
         # It is the other side's turn now: the player made the move, unless the game is one of others.
         you = None if review.of_others(game_id) else found["fen"].split()[1] == "b"
-        return found | {"reply_line": verdict.told(found["fen"], [m["uci"] for m in found["reply_line"]], you)}
+        moves = review.review(game_id)["moves"]
+        at = next(i for i, m in enumerate(moves) if m["ply"] == body.ply)
+        line = [found["uci"], *(m["uci"] for m in found["reply_line"])]
+        earlier = ((m["fen_before"], m["uci"]) for m in reversed(moves[:at]))
+        return found | {"reply_line": verdict.told(moves[at]["fen_before"], line, you, earlier)[1:]}
 
     @r.post("/wrong-move")
     def wrong_move(body: AskedMoveIn) -> dict:

@@ -5,6 +5,7 @@ position alone: nothing is searched, and nothing is claimed that cannot be seen 
 """
 
 from collections import Counter
+from collections.abc import Iterable
 
 import chess
 
@@ -94,7 +95,8 @@ def _takes(s: _Step, trade: list[_Step]) -> str:
         got, paid = got - paid, paid - got  # a queen for a queen is no news
         if paid:
             kinds = sorted(paid.elements(), reverse=True)
-            price = f"{'your' if s.mine else 'their'} {commentary.PIECES[kinds[0]]}" if len(kinds) == 1 else _list(kinds)
+            one = f"{'your' if s.mine else 'their'} {commentary.PIECES[kinds[0]]}"
+            price = one if len(kinds) == 1 else _list(kinds)
             return f"{s.do('get')} {_list(sorted(got.elements(), reverse=True))} for {price}{check}."
     return f"{s.mover} takes {s.their} {taken} on {s.to}{check}."
 
@@ -190,13 +192,29 @@ def _caption(start: chess.Board, s: _Step, trade: list[_Step], last: bool) -> tu
     return f"{s.do('play')} {s.own} {s.piece} to {s.to}.", []
 
 
-def captions(fen: str, ucis: list[str], you: chess.Color | None, start: str | None = None) -> list[dict]:
+def led_up(fen: str, first: str, earlier: Iterable[tuple[str, str]]) -> tuple[str, list[str]]:
+    """Where to begin telling a line whose first move is `first`, played in `fen`, and the moves that come before it
+    from there: the captures on its square that led up to it. Told without them, a recapture counts as a piece that
+    was won, and the end of a trade as all of it.
+
+    `earlier` are the moves before, the latest first, each as the position it was played in and the move."""
+    square, led = chess.Move.from_uci(first).to_square, []
+    for before, uci in earlier:
+        move = chess.Move.from_uci(uci)
+        if move.to_square != square or not chess.Board(before).is_capture(move):
+            break
+        fen, led = before, [uci, *led]
+    return fen, led
+
+
+def captions(fen: str, ucis: list[str], you: chess.Color | None) -> list[dict]:
     """A sentence for each move of a line, and the squares the moved piece now attacks when that is its point. Without a
     `you` it is a game of others, told of White and Black.
 
-    `start` is where the line is counted from, when it is not `fen`: a mistake's line begins before the mistake."""
+    What the line has cost is counted from `fen`. So a line that follows a move is given with that move, and its
+    sentence is left out."""
     board, out = chess.Board(fen), []
-    counted = chess.Board(start or fen)
+    counted = chess.Board(fen)
     made: set[chess.Square] = set()
     trade: list[_Step] = []
     for i, uci in enumerate(ucis):

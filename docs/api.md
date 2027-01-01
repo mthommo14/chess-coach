@@ -948,6 +948,7 @@ A `GameSummary` plus everything the review screen shows.
   After a bad move that ended the game nothing was searched, so there it is the capture that wins something at once, and empty when there is none.
   Either is longer, up to the 8 plies that are stored, when the sentence about it is about something later in the line.
   `says` is one short sentence about what a move of a line does on the board, said to the player: `you` is their side and `they` the opponent.
+  What a line has cost, and what a trade has come to, are counted from before the move that the line follows, and from before the captures on that square that led up to it.
   Every move has one, by fixed rules from the position, never written by a model.
   `attacks` are the squares of the pieces the moved piece now attacks, when that is the point of the move, for arrows: two or more for a fork, and usually none.
   `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, a piece given for less by the best move, the best answer to a mistake or blunder unless it only takes the piece that has just moved, and the last move.

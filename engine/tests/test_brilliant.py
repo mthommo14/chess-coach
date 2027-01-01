@@ -476,6 +476,26 @@ def test_the_explanation_says_what_happens_when_it_is_taken_and_when_it_is_not(c
     assert client.post("/api/brilliant/why", json={"fen": legal.fen(), "move": "f3e5"}).json()["uci"] == "f3e5"
 
 
+def test_the_words_of_its_line_count_what_the_brilliant_move_took(client, monkeypatch):
+    """A library puzzle. 25.exf6 takes a knight and leaves the queen, and a line that is counted from the position after
+    it says that White has lost a rook for a bishop, when White is ahead."""
+
+    def analyse(board, limit, multipv=None, root_moves=None):
+        if board.turn == chess.WHITE:
+            return searched(e5f6=300, h2h3=0)(board, multipv)
+        taken = chess.Move.from_uci("d8d2") in root_moves
+        sans = "Rxd2 fxe7 Rxd1 e8=Q+ Kh7 Qxf7 Qd8 Qg6+ Kh8 Kh3" if taken else "Bxf6 Qc2"
+        b = board.copy()
+        score = chess.engine.PovScore(chess.engine.Cp(-300), chess.BLACK)
+        return [{"pv": [b.push_san(san) for san in sans.split()], "score": score}]
+
+    monkeypatch.setattr(brilliant_why.engine, "analyse", analyse)
+    fen = "3r2k1/1p2bpp1/1qp1pn1p/4P2P/p4B2/P1P2PN1/1P1Q2PK/3R4 w - - 1 25"
+    [taken] = client.post("/api/brilliant/why", json={"fen": fen, "move": "exf6"}).json()["if_taken"]
+    assert taken["comment"] == "If their rook takes the queen, you win material."
+    assert taken["line"][-1]["san"] == "Kh3" and taken["line"][-1]["says"] == "You play your king to h3."
+
+
 def test_a_move_that_is_not_brilliant_is_told_why(client, legal):
     out = client.post("/api/brilliant/why", json={"fen": legal.fen(), "move": "h3"}).json()
     assert out["comment"] == "h3 is not brilliant: it gives nothing up."

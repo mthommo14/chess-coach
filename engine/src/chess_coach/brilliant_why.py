@@ -103,7 +103,7 @@ def _answer(board: chess.Board, move: chess.Move, found: dict, info: chess.engin
         when = "Against the best answer"
     then, plies = _outcome(board, move, line, info["score"].pov(me), taken)
     return {"uci": line[0], "san": after.san(reply), "comment": f"{when}, {then}.",
-            "line": verdict.told(after.fen(), line[:plies], me)}  # fmt: skip
+            "line": verdict.told(board.fen(), [move.uci(), *line[:plies]], me)[1:]}  # fmt: skip
 
 
 def _outcome(

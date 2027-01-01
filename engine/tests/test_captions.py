@@ -1,5 +1,6 @@
 import chess
 
+from chess_coach import verdict
 from chess_coach.captions import captions
 
 FORK = "r1b1r1k1/ppq2ppp/2p5/4n3/3p4/1B4P1/PPP1NP1P/R2QR1K1 w - - 0 19"
@@ -72,7 +73,8 @@ def test_two_knights_for_one_are_one_knight_and_not_an_error():
     whole game from opening."""
     start = "r2qkb1r/pp1N1ppp/2p1b3/3n4/2B5/5Q2/PPPP1PPP/RNB2RK1 b kq - 0 8"
     line = ["b1c3", "f8c5", "c3d5", "c6d5", "c4b3"]
-    told = captions("r3kb1r/pp1q1ppp/2p1b3/3n4/2B5/5Q2/PPPP1PPP/RNB2RK1 w kq - 0 9", line, chess.BLACK, start)
+    led = "d8d7"  # the queen takes the knight, and the line is what follows that mistake
+    told = captions(start, [led, *line], chess.BLACK)
     assert told[-1]["says"] == "You have won a knight."
 
 
@@ -86,7 +88,6 @@ def test_the_check_of_a_castling_is_the_rooks():
     assert says(discovered, chess.WHITE, "Nc3+") == ["Your knight moves, and your rook gives check."]
     assert says(discovered, chess.BLACK, "Nc3+") == ["The knight moves, and the rook gives check."]
     assert says(discovered, chess.WHITE, "Nd4+") == ["Your knight moves, and your rook gives check."]
-
 
 
 def test_a_pawn_that_becomes_a_knight_attacks_as_a_knight():
@@ -107,13 +108,11 @@ def test_a_pawn_that_becomes_a_queen_with_check_says_so():
     assert says("7k/P7/8/8/8/8/8/K7 w - - 0 1", chess.WHITE, "a8=Q+") == ["Your pawn becomes a queen, with check."]
 
 
-
 def test_a_new_queen_that_is_taken_was_a_pawn():
     fen = "4r1k1/5ppp/2rPN3/8/5q2/Q7/PP3PPP/4R1K1 w - - 0 1"
     sans = ("d7", "Rcxe6", "dxe8=Q+", "Rxe8")
     assert says(fen, chess.WHITE, *sans)[-1] == "The rook takes your new queen on e8."
     assert says(fen, chess.BLACK, *sans)[-1] == "Your rook takes their new queen on e8."
-
 
 
 def test_a_trade_is_counted_from_where_it_began():
@@ -135,3 +134,14 @@ def test_a_trade_is_counted_from_where_it_began():
         "Your rook takes their rook on d8, with check.",
         "They take back on d8.",
     ]
+
+
+def test_a_line_that_begins_in_the_middle_of_a_trade_counts_all_of_it():
+    """Their bishop has just taken a knight. Taking it back wins nothing, whoever counts from after the first half."""
+    before = "rnbqk1nr/pppp1ppp/4p3/8/1bPP4/P1N5/1P2PPPP/R1BQKBNR b KQkq - 0 3"
+    after = "rnbqk1nr/pppp1ppp/4p3/8/2PP4/P1b5/1P2PPPP/R1BQKBNR w KQkq - 0 4"
+    reply = line(after, "bxc3", "Nf6")
+    assert captions(after, reply, chess.WHITE)[-1]["says"] == "You have won a bishop."
+    told = verdict.told(after, reply, chess.WHITE, [(before, "b4c3")])
+    assert [m["san"] for m in told] == ["bxc3", "Nf6"]
+    assert told[-1]["says"] == "They play the knight to f6."
