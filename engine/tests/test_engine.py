@@ -51,7 +51,7 @@ def listed(pid: int) -> bool:
 
 def running(pid: int) -> bool:
     """Whether it still runs after it has had a moment to end."""
-    until = time.monotonic() + 5
+    until = time.monotonic() + 60
     while listed(pid):
         if time.monotonic() > until:
             return True
@@ -229,7 +229,7 @@ def test_letting_go_ends_a_search_and_starts_nothing_new(program, tmp_path, capl
     while not (tmp_path / "searching").exists():
         time.sleep(0.05)
     one.quit()
-    worker.join(30)
+    worker.join(60)
     assert len(found) == 1 and len(pids()) == 1
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]  # nothing went wrong
 

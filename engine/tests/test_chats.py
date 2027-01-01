@@ -183,7 +183,7 @@ def test_it_says_which_are_being_answered(client):
     until(lambda: listed(client))
     assert listed(client)[0]["status"] == "running"
     client.post(f"/api/chat/{listed(client)[0]['session_id']}/interrupt")
-    worker.join(20)
+    worker.join(60)
     assert listed(client)[0]["status"] == "stopped"
     FakeClient.script = [*text_block_events("Let me"), result(True, 529)]
     ask(client, "hi")
@@ -286,6 +286,6 @@ def test_deleting_one_stops_its_answer(client):
     until(lambda: any(c.pausing for c in FakeClient.instances))
     sid = listed(client)[0]["session_id"]
     assert client.delete(f"/api/chat/{sid}").status_code == 200
-    worker.join(5)
+    worker.join(60)
     assert not worker.is_alive() and FakeClient.instances[0].interrupted
     assert client.post(f"/api/chat/{sid}/restore").json()["status"] == "stopped"

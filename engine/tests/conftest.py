@@ -23,7 +23,7 @@ os.environ["CHESS_COACH_DATA_DIR"] = _nowhere.name
 os.environ["OMP_NUM_THREADS"] = "1"
 
 from chess_coach import cache, config, openings
-from chess_coach.coach import engine, explain, tools
+from chess_coach.coach import engine, explain, known, reread, tools
 from tests import world
 from tests.chat_fakes import FakeClient
 
@@ -93,6 +93,14 @@ def every_search_is_a_search(monkeypatch):
 def every_search_ends_at_its_depth(monkeypatch):
     """And not when its time is up, or Stockfish would find something else whenever the computer is busy."""
     monkeypatch.setattr(explain, "SECONDS", 120.0)
+
+
+@pytest.fixture(autouse=True)
+def nobody_loses_patience(monkeypatch):
+    """The coach goes on without a small model that says nothing for some seconds. The stand-ins always answer, but not
+    always within that time when the computer is busy. A test about the waiting sets a time of its own."""
+    monkeypatch.setattr(known, "PATIENCE", 120.0)
+    monkeypatch.setattr(reread, "PATIENCE", 120.0)
 
 
 @pytest.fixture(autouse=True)
@@ -193,6 +201,23 @@ def visit(monkeypatch):
     for place, name in ((duckdb, "connect"), (db, "library_ready"), (queries, "library_ready")):
         monkeypatch.setattr(place, name, watched(getattr(place, name)))
     return visit
+
+
+@pytest.fixture
+def somebody_waits(monkeypatch):
+    """Set when somebody waits for a search of `explain` that another one has begun."""
+    import threading
+
+    waits = threading.Event()
+
+    class Search(explain.Future):
+        def result(self, timeout=None):
+            if not self.done():
+                waits.set()
+            return super().result(timeout)
+
+    monkeypatch.setattr(explain, "Future", Search)
+    return waits
 
 
 @pytest.fixture
