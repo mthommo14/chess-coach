@@ -4,9 +4,8 @@ import { api } from '@/api/client';
 import { invalidate, provide } from '../resource';
 import { waitingBegun, waitingFailed, waitingOf } from '../store/waiting';
 import { workspace } from '../store/workspace';
-import { showToast } from '../toast';
 import { todayBegun } from './today';
-import { messageOf } from './walks';
+import { showFailure } from './walks';
 
 /** The boards whose sets are being made. */
 const beginning = new Set<string>();
@@ -25,7 +24,7 @@ export async function beginWaiting(id: string) {
     workspace.change((now) => waitingBegun(now, set, Date.now()), id);
   } catch (error) {
     workspace.change(waitingFailed, id);
-    showToast(messageOf(error), { tone: 'error' });
+    showFailure(error);
   } finally {
     beginning.delete(id);
   }

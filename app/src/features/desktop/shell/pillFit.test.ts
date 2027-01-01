@@ -1,5 +1,10 @@
+import { api } from '@/api/client';
+
 import type { Control } from '../board/controlTable';
+import { showFailure } from '../drive/walks';
+import { hideToast, toastNow } from '../toast';
 import { givesFor, labelOf, lengthOf, partsOf, type Bar } from './pillFit';
+import { sayingOf } from './sayings';
 
 /** A letter is 8 wide, so that the sums can be checked by hand. */
 const eight = (text: string) => text.length * 8;
@@ -34,6 +39,17 @@ test('what was just done has the room first, and the round button stays, because
   expect(lengthOf(parts, new Set(['middle']))).toBeGreaterThan(lengthOf(partsOf(BAR, 500, eight), new Set()));
   // How the board stands never pushes away the buttons that belong to it.
   expect(gives({ ...plays, saying: says('A name that is much too long to be read here at all') }, 300)).not.toContain('middle');
+});
+
+test.each([undefined, 'Not deleted.', 'Not brought back.', 'Its conversation was not brought back.'])('what to do when ChessBrain does not answer can be read to its end on the smallest phone, after "%s"', async (before) => {
+  globalThis.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
+  showFailure(await api.path().catch((error: unknown) => error), before);
+  const saying = sayingOf({ refused: null, toast: toastNow(), loss: null, words: null, near: false });
+  hideToast();
+  const bar = { ...BAR, left: [hint, back], ask: true, keys: false, saying };
+  expect(lengthOf(partsOf(bar, 300, eight), givesFor(bar, 300, eight))).toBeLessThanOrEqual(300);
+  const both = new RegExp(`^${before ?? 'ChessBrain does not answer.'} .*try again\\.$`, 'i');
+  expect(saying!.words).toMatchObject({ text: expect.stringMatching(both), short: expect.stringMatching(both) });
 });
 
 test('a message about the game that was left leaves the next puzzle its buttons, on a phone as well', () => {
@@ -126,6 +142,14 @@ test.each([300, 370, 440, 516, 560, 640])('at %i nothing is longer than its plac
     const least = lengthOf(partsOf(all, room, eight), givesFor(all, room, eight));
     expect(least).toBeLessThanOrEqual(room);
   }
+});
+
+test('the eraser comes, and the pencil stays beside it before the steps to both ends do', () => {
+  const plays = { left: [step(true), step(), pause, step(), step(true)], pencil: 'off' as const };
+  const room = lengthOf(partsOf({ ...BAR, ...plays }, 640, eight), new Set());
+  expect(gives(plays, room)).toEqual([]);
+  expect(gives({ ...plays, rubs: true }, room)).toEqual(['far']);
+  expect(gives(plays, room - 10)).toEqual(['pencil']);
 });
 
 test('while something is drawn there is what takes it back, on the smallest phone too', () => {

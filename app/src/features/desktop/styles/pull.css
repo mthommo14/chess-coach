@@ -211,6 +211,22 @@
     background: none;
     box-shadow: none;
   }
+  /* It says in one line what is the matter, and over the text box what to do about it. A low phone needs
+     that line for the coach's own words. */
+  & > .foot .heed.server {
+    padding: 2px 8px 6px;
+    border: 0;
+    & .more,
+    & .how {
+      display: none;
+    }
+    @media (min-width: 700px) {
+      padding-left: 16px;
+    }
+    @media (max-height: 700px) {
+      display: none;
+    }
+  }
   /* There are few lines to be seen, and the last of them is one to be read. */
   & > .middle::after {
     content: '';

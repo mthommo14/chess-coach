@@ -82,6 +82,7 @@ export interface GameSubject {
   readonly outcome: GameOutcome;
   /** Null until it is known, for a game opened by its id alone. */
   readonly opponent: string | null;
+  /** As well as it is known: `playedAt` in format.ts. */
   readonly endedAt: string | null;
   /** "Morphy against Duke Karl", when it is a game of others. */
   readonly players: string | null;
@@ -171,6 +172,8 @@ export interface NoteSubject {
   readonly at: number;
   /** The move to find first, until it is found. */
   readonly answer: Move | null;
+  /** The other moves that are right too, in UCI. */
+  readonly asGood: readonly string[];
   /** What is asked, when it is not simply the best move. */
   readonly question: string | null;
   /** How often another move was tried. */

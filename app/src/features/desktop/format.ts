@@ -84,8 +84,19 @@ const MONTHS: Record<string, string> = {
   Jul: 'July', Aug: 'August', Sep: 'September', Oct: 'October', Nov: 'November', Dec: 'December',
 };
 
+/** When a game was played, as well as it is known: a moment, or "1858-03" or "1858" for an old one that says no more. */
+export const playedAt = ({ ended_at: at, dated }: Pick<GameSummary, 'ended_at' | 'dated'>): string => dated ?? at;
+
+/** "Mar 1858" or "1858" where no more is known. Null for a moment. */
+export function partOfDay(at: string): string | null {
+  const [, year, month] = /^(\d{4})(?:-(\d\d))?$/.exec(at) ?? [];
+  return year ? [month && Object.keys(MONTHS)[Number(month) - 1], year].filter(Boolean).join(' ') : null;
+}
+
 /** "Today", "Yesterday" or "21 Dec", with the year when it is not this one, in the player's time zone. */
 function shortDay(iso: string, now: Date): string {
+  const part = partOfDay(iso);
+  if (part) return part;
   const day = formatDate(iso);
   const today = formatDate(now.toISOString());
   if (day === today) return 'Today';
@@ -98,9 +109,10 @@ export function dayText(iso: string, now: Date = new Date()): string {
   return shortDay(iso, now).replace(/[A-Z][a-z]{2}(?= |$)/, (month) => MONTHS[month] ?? month);
 }
 
-/** "today", "yesterday" or "on 21 December", in the middle of a sentence. */
+/** "today", "yesterday", "on 21 December" or "in 1858", in the middle of a sentence. */
 export function onDay(iso: string, now?: Date): string {
   const day = dayText(iso, now);
+  if (partOfDay(iso)) return `in ${day}`;
   return /^\d/.test(day) ? `on ${day}` : lowerFirst(day);
 }
 

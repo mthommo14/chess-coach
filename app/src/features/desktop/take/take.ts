@@ -6,7 +6,7 @@ import type { AiGame, Color } from '@/api/types';
 import { formatDay } from '@/lib/time';
 
 import { lineOn } from '../board/onShow';
-import { upperFirst } from '../format';
+import { partOfDay, upperFirst } from '../format';
 import { endingOf, nameAt, shownFen } from '../store/line';
 import { colorName, other, turnOf, type Board } from '../store/model';
 import { isAgainst, opponentStep, winnerOf } from '../store/play';
@@ -31,6 +31,9 @@ function between(title: string | null): Header {
   return names.length === 2 ? { White: names[0], Black: names[1] } : {};
 }
 
+/** "2026.12.20", with question marks for what is not known. */
+const dateOf = (at: string): string => (partOfDay(at) ? `${at}-??-??`.slice(0, 10) : formatDay(at)).replaceAll('-', '.');
+
 /** Who played, when and how it ended, as far as the board knows. What is left out is a question mark in the PGN. */
 function headerOf(board: Board, me: string): Header {
   const { subject, side } = board;
@@ -45,7 +48,7 @@ function headerOf(board: Board, me: string): Header {
       const winner = outcome === 'drew' ? 'nobody' : outcome === 'won' ? side : other(side);
       return {
         ...(players ? between(players) : opponent ? sides(side, me, opponent) : {}),
-        ...(endedAt ? { Date: formatDay(endedAt).replaceAll('-', '.') } : {}),
+        ...(endedAt ? { Date: dateOf(endedAt) } : {}),
         Result: RESULTS[winner],
       };
     }

@@ -16,7 +16,7 @@ export function Back({ view, at = null, children }: { readonly view: LibraryView
     <nav className="way-back" aria-label="Back">
       <button type="button" className="filter" onClick={back}>
         <Icon name="arrow-left" size={14} />
-        {children}
+        <span className="clip">{children}</span>
       </button>
     </nav>
   );

@@ -7,7 +7,7 @@ import { boardNames } from './names';
 import { contextOf, stripOf } from './status';
 import { noteBoards } from './subjects';
 
-const board = (set: Partial<NoteBoard>): NoteBoard => ({ start_fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', moves: [], orientation: 'white', verdict: null, answer: null, name: null, question: null, text: '', ...set });
+const board = (set: Partial<NoteBoard>): NoteBoard => ({ start_fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', moves: [], orientation: 'white', verdict: null, answer: null, as_good: [], name: null, question: null, text: '', ...set });
 const boards = (...all: readonly Partial<NoteBoard>[]) => {
   let id = 0;
   return noteBoards(() => `b${(id += 1)}`, { id: 'tactics/back-rank', title: 'Back-rank mates', boards: all.map(board) } as Pick<Note, 'id' | 'title' | 'boards'>);
@@ -41,6 +41,15 @@ test('with the answer come the moves that follow it, to step through', () => {
   expect(stripOf(found).left).toBe('That is the move');
   expect(stripOf(go(found, 3)).left).toBe('Black to move');
   expect(contextOf(found)).toBe('Back-rank mates, 1.Nc7+');
+});
+
+test('another mate is as right as the one of the note, and the words are not about a move that was not played', () => {
+  const double = { start_fen: '3qkb2/3p1p2/8/8/4N3/8/8/4R1K1 w - - 0 1', answer: { uci: 'e4f6', san: 'Nf6#' }, as_good: [{ uci: 'e4d6', san: 'Nd6#' }], text: 'The knight gives check from f6.' };
+  const found = move(boards(double)[0]!, 'e4d6', 0);
+  expect(found.line.moves.map((one) => one.san)).toEqual(['Nd6#']);
+  expect(stripOf(found)).toMatchObject({ left: 'Checkmate' });
+  expect(sentenceFor(found)).toBe('Nd6# is just as good. This note has Nf6#.');
+  expect(move(boards(double)[0]!, 'e4c5', 0).line.moves).toHaveLength(0);
 });
 
 test('a tab says what tells its board from the others, and never the answer', () => {

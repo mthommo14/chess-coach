@@ -527,15 +527,20 @@ def query_summary(sql: str) -> str:
 SYMBOLS = {"Inaccuracy": "?!", "Mistake": "?", "Blunder": "??"}
 
 
+def _played(game: dict) -> dict:
+    """When it ended, or the year or the month alone where an old game says no more."""
+    return {"ended_at": game.get("dated") or game["ended_at"]}
+
+
 def list_games(args: dict) -> dict:
     found, total = review.list_games(
         limit=args.get("limit", 10), time_class=args.get("time_class"), analysed=args.get("analysed"),
         outcome=args.get("outcome"),
     )  # fmt: skip
-    keep = ("id", "ended_at", "time_class", "color", "outcome", "how", "opponent", "opponent_rating", "opening",
+    keep = ("id", "time_class", "color", "outcome", "how", "opponent", "opponent_rating", "opening",
             "analysed", "verdict", "accuracy")  # fmt: skip
-    return {"games": [{k: g[k] for k in keep} for g in found], "matches": total, "freshness": review.freshness(),
-            "summary": f"Looked at {len(found)} of your games"}  # fmt: skip
+    return {"games": [{k: g[k] for k in keep} | _played(g) for g in found], "matches": total,
+            "freshness": review.freshness(), "summary": f"Looked at {len(found)} of your games"}  # fmt: skip
 
 
 def _numbered(m: dict) -> tuple[str, bool]:
@@ -608,7 +613,7 @@ def _others_review(found: dict) -> dict:
     return {
         "whose_game": f"A game of others, {found['players']}. The player is in neither seat: say White and Black or "
                       "the names, never you or your opponent.",
-        "players": found["players"], "id": found["id"], "url": found["url"], "ended_at": found["ended_at"],
+        "players": found["players"], "id": found["id"], "url": found["url"], **_played(found),
         "result": "a draw" if won is None else f"{'White' if won else 'Black'} won", "how": found["how"],
         "opening": found["opening"], "analysed": found["analysed"], "verdict": found["verdict"],
         "accuracy": {"white": ours if white else theirs, "black": theirs if white else ours},
@@ -667,7 +672,7 @@ def review_game(args: dict, session_id: str | None = None) -> dict:
         raise ToolError(str(err)) from err
     if not found["analysed"]:
         return {
-            "analysed": False, "game_id": game_id, "ended_at": found["ended_at"],
+            "analysed": False, "game_id": game_id, **_played(found),
             **({"players": found["players"]} if found["players"] else {"opponent": found["opponent"]}),
             "next": "Call analyse_game with this game_id. A first look is ready in about a minute.",
             "summary": "That game is not analysed yet",
@@ -1223,8 +1228,8 @@ def start_session(args: dict) -> dict:
         newest, _ = review.list_games(limit=1)
         if newest:
             out["last_game"] = {
-                k: newest[0][k] for k in ("id", "ended_at", "opponent", "outcome", "analysed", "verdict")
-            }
+                k: newest[0][k] for k in ("id", "opponent", "outcome", "analysed", "verdict")
+            } | _played(newest[0])
     except db.DatabaseMissingError:
         out["player"] = None
         out["next"] = "No games are analysed yet. Call refresh_games, then talk about goals while it runs."

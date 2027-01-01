@@ -42,6 +42,22 @@ test('a finger that scrolls the page beside it closes it, and one that scrolls t
   expect(hide).toHaveBeenCalledTimes(1);
 });
 
+test('a phone that is turned closes it, and a keyboard that goes away does not', () => {
+  const hide = jest.fn();
+  Object.assign(HTMLElement.prototype, { hidePopover: hide });
+  opens(false);
+  const { innerWidth, innerHeight } = window;
+  const sized = (width: number, height: number) => {
+    Object.assign(window, { innerWidth: width, innerHeight: height });
+    doing(() => window.dispatchEvent(new Event('resize')));
+  };
+  sized(innerWidth, innerHeight - 300);
+  expect(hide).not.toHaveBeenCalled();
+  sized(innerHeight, innerWidth);
+  expect(hide).toHaveBeenCalledTimes(1);
+  Object.assign(window, { innerWidth, innerHeight });
+});
+
 test('one that is opened with a finger has no line chosen, and the arrow keys still go into it from either end', () => {
   opens(false);
   expect(on()).toBe('the menu');

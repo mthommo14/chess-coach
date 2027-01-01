@@ -5,9 +5,8 @@ import { api } from '@/api/client';
 import { choosePlayer } from '@/api/player';
 import { choiceOf } from '@/features/players/usePlayers';
 
-import { messageOf } from '../../drive/walks';
+import { showFailure } from '../../drive/walks';
 import { useResource } from '../../resource';
-import { showToast } from '../../toast';
 import { Btn, Dots } from '../../ui';
 import { Rows, Section } from '../Page';
 import { detailOf } from './words';
@@ -27,7 +26,7 @@ export function Removed() {
       (player) => choosePlayer(choiceOf(player.id)),
       (error: unknown) => {
         setBusy(null);
-        showToast(messageOf(error), { tone: 'error' });
+        showFailure(error);
       },
     );
   };

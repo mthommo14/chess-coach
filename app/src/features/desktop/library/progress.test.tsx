@@ -1,8 +1,12 @@
 /** The chart of accuracy, in a document: a pointer, a finger and the keys go from game to game. */
 import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 
-import type { ProgressGame } from '@/api/types';
+import { api } from '@/api/client';
+import type { Job, ProgressGame, ProgressReport } from '@/api/types';
 
+import { followJob } from '../jobs';
+import { provide } from '../resource';
+import { Progress } from './Progress';
 import { AccuracyChart, Legend } from './progress/AccuracyChart';
 import { Stricter } from './progress/Stricter';
 import { isTold } from './progress/told';
@@ -49,7 +53,8 @@ test('the arrow keys go from game to game, say each, and open it', () => {
   press('ArrowLeft');
   rest();
   expect(pointed).toEqual(['g21']);
-  expect(plot.getAttribute('aria-valuetext')).toBe('Won, 22 November, accuracy 81');
+  // A day of another year is said with its year.
+  expect(plot.getAttribute('aria-valuetext')).toMatch(/^Won, 22 November(?: 2026)?, accuracy 81$/);
   press('Enter');
   expect(opened).toEqual(['g21']);
 });
@@ -114,4 +119,18 @@ test('nobody is told that after the last day of March 2027, by the day where the
 test('one game is a dot in the middle', () => {
   chart(1);
   expect(drawn.box.querySelector('.plot .won')?.getAttribute('cx')).toBe('50%');
+});
+
+test('when the first look at their games has failed, trying again and looking for new ones ask for the first games once more', () => {
+  jest.spyOn(api, 'trainingStarts').mockReturnValue(new Promise<never>(() => undefined));
+  const start = jest.spyOn(api, 'startJob').mockReturnValue(new Promise<never>(() => undefined));
+  const report = { analysed_games: 0, games_needed: 20, time_class: 'rapid', mistakes: [], games: [], beginnings: [], over_time: { games_each: 20, blocks: [], change: null }, lost_in: { games: 0, parts: [] }, puzzles: { tried: 0, themes: [] }, trend: null };
+  provide('progress', report as unknown as ProgressReport);
+  provide('player', { name: 'Alex', site: 'chess.com', username: 'example_player', games: 0, analysed_games: 0, level: { name: 'new' } });
+  provide('games:newest', { games: [], total: 0 });
+  drawn = draw(<div className="scroll"><Progress /></div>);
+  doing(() => followJob({ id: 'j1', kind: 'first', status: 'failed', error: 'Chess.com does not answer.', step: null, done: 0, total: 0 } as unknown as Job));
+  expect(drawn.box.textContent).toContain('Chess.com does not answer.');
+  for (const words of ['Try again', 'Look for new games']) doing(() => [...drawn.box.querySelectorAll<HTMLElement>('button')].find((one) => one.textContent === words)!.click());
+  expect(start.mock.calls).toEqual([[{ kind: 'first' }], [{ kind: 'first' }]]);
 });

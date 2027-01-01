@@ -2,7 +2,7 @@
 import type { GameReview, GameSummary, Job } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
-import { firstSentences, gameTitle, plural, upperFirst } from '../../format';
+import { firstSentences, gameTitle, partOfDay, plural, upperFirst } from '../../format';
 import { colorName, other } from '../../store/model';
 import { shortOpening } from '../../store/names';
 
@@ -75,7 +75,6 @@ export function turnWords(verdict: string | null): string {
 // ---------- by time ----------
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 interface Day {
@@ -96,47 +95,16 @@ function dayOf(iso: string): Day {
 /** Monday is 0. The first day that is counted was a Thursday. */
 const weekday = ({ number }: Day) => (number + 3) % 7;
 
-interface Dated<Game> {
-  readonly game: Game;
-  /** The day, as short as it can be said there. */
-  readonly end: string;
-}
-
-export interface Section<Game> {
-  readonly title: string;
-  readonly games: readonly Dated<Game>[];
-}
-
-/** Where a day stands: this week, last week, or its month. */
-function placeOf(day: Day, today: Day): { readonly title: string; readonly end: string } {
-  if (day.number >= today.number) return { title: 'This week', end: 'Today' };
-  const monday = today.number - weekday(today);
-  const yesterday = day.number === today.number - 1;
-  const end = yesterday ? 'Yesterday' : `${day.day} ${MONTHS[day.month]}`;
-  if (day.number >= monday) return { title: 'This week', end: yesterday ? end : WEEKDAYS[weekday(day)]! };
-  if (day.number >= monday - 7) return { title: 'Last week', end };
-  if (day.year !== today.year) return { title: `${NAMES[day.month]} ${day.year}`, end };
-  return { title: day.month === today.month ? `Earlier in ${NAMES[day.month]}` : NAMES[day.month]!, end };
-}
-
 /** The day of a game as short as it can be said: "Today", "Tue", "20 Dec", and the year with it when that is another. */
 export function dayWord(iso: string, now: Date): string {
+  const part = partOfDay(iso);
+  if (part) return part;
   const [day, today] = [dayOf(iso), dayOf(now.toISOString())];
-  const { end } = placeOf(day, today);
-  return day.year === today.year || !/\d/.test(end) ? end : `${end} ${day.year}`;
-}
-
-/** Games by the time they ended, the newest first. */
-export function sectionsOf<Game extends Pick<GameSummary, 'ended_at'>>(games: readonly Game[], now: Date): readonly Section<Game>[] {
-  const today = dayOf(now.toISOString());
-  const sections: { readonly title: string; readonly games: Dated<Game>[] }[] = [];
-  for (const game of games) {
-    const { title, end } = placeOf(dayOf(game.ended_at), today);
-    const last = sections.at(-1);
-    if (last?.title === title) last.games.push({ game, end });
-    else sections.push({ title, games: [{ game, end }] });
-  }
-  return sections;
+  if (day.number >= today.number) return 'Today';
+  if (day.number === today.number - 1) return 'Yesterday';
+  if (day.number >= today.number - weekday(today)) return WEEKDAYS[weekday(day)]!;
+  const short = `${day.day} ${MONTHS[day.month]}`;
+  return day.year === today.year ? short : `${short} ${day.year}`;
 }
 
 // ---------- a row ----------

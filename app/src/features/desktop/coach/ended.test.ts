@@ -50,6 +50,10 @@ test('the first queen', () => {
   expect(endOfPlay(last, null)).toBe('You got the first queen at move 20, so you won.');
   expect(endOfPlay({ ...last, side: 'black' }, null)).toBe('Stockfish got the first queen at move 20, so it won.');
   expect(endOfPlay(set(played(two(), ['a7a8q'], '7k/P7/8/8/8/8/8/K7 w - - 0 20'), { goal: 'queen' }), null)).toBe('White got the first queen at move 20, so White won.');
+  // Any pawn on the last row ends it, and it may have become something else.
+  const knight = played(set(against(), { goal: 'queen' }), ['a7a8n'], '7k/P7/8/8/8/8/8/K7 w - - 0 20');
+  expect(endOfPlay(knight, null)).toBe('Your pawn was the first on the last row at move 20, so you won.');
+  expect(endOfPlay({ ...knight, side: 'black' }, null)).toBe("Stockfish's pawn was the first on the last row at move 20, so it won.");
 });
 
 test('a draw says why it is one', () => {

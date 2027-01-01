@@ -137,12 +137,12 @@ test('a note without a board is not taught on one, and says what goes with it', 
   // The first sentence says what it is, and stands out.
   expect(plain).toMatch(/class="opens"><div class="words"><p>One\.<\/p><\/div><\/div><div class="words"><p>Two\.<\/p>/);
   for (const words of ['Goes with it', '10 puzzles: Fork', '798,143']) expect(plain).toContain(words);
-  provide(`note:${FORKS.id}`, whole({ boards: [{ start_fen: START_FEN, moves: [], orientation: 'white', verdict: null, answer: null, name: null, question: null, text: '' }] }));
+  provide(`note:${FORKS.id}`, whole({ boards: [{ start_fen: START_FEN, moves: [], orientation: 'white', verdict: null, answer: null, as_good: [], name: null, question: null, text: '' }] }));
   expect(page('encyclopedia', FORKS.id)).toContain('Teach me this');
 });
 
 test('a figure of a note has its moves, and never the move that is to be found on it', () => {
-  const board = { start_fen: START_FEN, moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }], orientation: 'white', verdict: 'About equal', answer: null, name: null, question: null, text: 'Both take a share of the centre.' };
+  const board = { start_fen: START_FEN, moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }], orientation: 'white', verdict: 'About equal', answer: null, as_good: [], name: null, question: null, text: 'Both take a share of the centre.' };
   const whole = { ...FORKS, text: 'One.', practise: null, game: null, opening: null, related: [], puzzles: [], lessons: [] };
   provide(`note:${FORKS.id}`, { ...whole, boards: [board, { ...board, answer: board.moves[0], question: 'Take the centre.' }] });
   const html = page('encyclopedia', FORKS.id);

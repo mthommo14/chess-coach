@@ -10,7 +10,7 @@ import { drillTurn } from '../drill';
 import { isAsked, isLeading, pointOf } from './layers';
 import { endingOf, fenAt, moveName, nameAt, showName, shownFen, shownLine } from './line';
 import { colorName, other, START_FEN, turnOf, type AiSubject, type Board, type LibraryView, type Show } from './model';
-import { AGAINST, isAgainst, isGame, isTwo, opponentStep, owesMove, playEnding, playFen, winnerOf } from './play';
+import { AGAINST, isAgainst, isGame, isTwo, opponentStep, madeQueen, owesMove, playEnding, playFen, winnerOf } from './play';
 import { drillOf, isMyAiGame, isMyAiMove, isUnsolved, missOf } from './subjects';
 import { phaseOf, walkQuestion } from './walk';
 
@@ -165,10 +165,11 @@ export function howItEnded(board: Board): string | null {
   const ending = playEnding(board);
   if (ending === null) return null;
   const winner = winnerOf(board);
-  if (winner === null || winner === 'nobody') return ENDINGS[ending];
-  if (!isAgainst(board)) return `${ending === 'resigned' ? `${colorName(other(winner))} gave up` : ENDINGS[ending]}. ${colorName(winner)} won`;
+  const how = ending === 'queen' && !madeQueen(board) ? 'The first pawn on the last row' : ENDINGS[ending];
+  if (winner === null || winner === 'nobody') return how;
+  if (!isAgainst(board)) return `${ending === 'resigned' ? `${colorName(other(winner))} gave up` : how}. ${colorName(winner)} won`;
   if (ending === 'resigned') return ENDINGS.resigned;
-  return `${ENDINGS[ending]}. ${winner === board.side ? 'You' : 'Stockfish'} won`;
+  return `${how}. ${winner === board.side ? 'You' : 'Stockfish'} won`;
 }
 
 function aboutPlay(board: Board, down: boolean): Pick<Strip, 'side' | 'left' | 'right'> {

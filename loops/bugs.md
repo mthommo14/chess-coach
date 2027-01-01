@@ -58,20 +58,12 @@ Write its script as `proof.py` in your work folder, in the same shape, and it is
 ## What to try first
 
 The list says it, the worst first.
-What was seen about where they come from while the finders were built, on 26 December 2026:
+What was seen about where one of them comes from while the finders were built, on 26 December 2026:
 
-1. **The talk keeps what belongs to the step before.**
-   A puzzle that is solved after it was shown is explained twice.
-   That comes from what the talk does with words that were there already.
-   (`solved-puzzle-is-explained-twice`)
-2. **The notice that the coach is not signed in takes the room of the words on a small phone.**
-   It lies on the hint of a new board, and it stands where a lesson should ask its question.
-   Both have one cause, so mend the notice and not the two places.
-   Players of the live site see it too, when its login has ended.
-   (`hint-and-notice-lie-on-each-other`, `words-of-a-lesson-are-out-of-sight`)
-3. **What gives way first when the room is small.**
-   `pillFit.ts` lets the pencil go before the buttons to both ends, and a tablet has it nowhere else.
-   (`pencil-is-gone-where-something-is-drawn`)
+- **The talk keeps what belongs to the step before.**
+  A puzzle that is solved after it was shown is explained twice.
+  That comes from what the talk does with words that were there already.
+  (`solved-puzzle-is-explained-twice`)
 
 The kinds that were mended most often before there was this loop, from `git log`: two places that say different numbers or words about the same move, a thing that has no room at one size, and a press or an Enter that goes to something else than what the player looks at.
 

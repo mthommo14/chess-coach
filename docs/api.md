@@ -816,6 +816,7 @@ One of the player's games in a list.
   "id": "143211223344",
   "url": "https://www.chess.com/game/live/143211223344",
   "ended_at": "2026-12-20T03:15:00Z",
+  "dated": null,
   "time_class": "rapid",
   "time_control": "600",
   "color": "white",
@@ -840,6 +841,8 @@ One of the player's games in a list.
 ```
 
 - `url` is `null` for a game that was pasted without an address.
+- `dated` is `null` when the day is known.
+  For a pasted game whose PGN says only the month or the year it is that, such as `1858-03` or `1858`; `ended_at` is then the first day of it, to sort by, and the app shows `dated`.
 - `board` is the position after the move that turned the game (`turning_ply` in the review), and the last position when no move did or the game is not analysed.
   `last_move` can be `null` in a game that is not analysed.
 - `yours` is `false` for a game of others that was pasted for a review, which counts in nothing that is said about the player.
@@ -2673,6 +2676,7 @@ A `NoteBoard` is a position, or a line of moves to play through:
   "orientation": "white",
   "verdict": "White wins",
   "answer": null,
+  "as_good": [],
   "name": null,
   "question": null,
   "text": "White plays the rook to the fourth rank and hides the king behind it."
@@ -2684,6 +2688,7 @@ A `NoteBoard` is a position, or a line of moves to play through:
   It is `null` for a game, for an opening's own moves, and for a board with an `answer`.
 - `answer` is the best move from `start_fen` as a `Move`, when the board is one to solve, and otherwise `null`.
   Ask before showing it or the `text`.
+- `as_good` has the other moves that are right too: every other mate when the answer is one, and the moves that the note names.
 - `name` and `question` are set in the first lessons (below) and `null` elsewhere: what the board is about ("How it takes"), and the words that ask for the move.
 
 ## Running the backend

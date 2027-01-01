@@ -93,7 +93,7 @@ export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
   const at = left.findIndex(({ act }) => act === 'on');
   const [before, after] = at < 0 ? [left, []] : [left.slice(0, at), left.slice(at)];
 
-  // A finger has no right button to draw with, so there is a pencil where there is room for it. A phone has it in the menu of its sheet too.
+  // A finger has no right button to draw with, so there is a pencil where there is room for it. The menu of the coach's sheet has it too.
   const pencil = row === null ? null : pen ? 'on' : isFinger() ? 'off' : null;
   // A mouse wipes with a press beside the pieces, and has the keyboard beside it.
   const rubs = pencil !== null && drawnNow(board) !== null;

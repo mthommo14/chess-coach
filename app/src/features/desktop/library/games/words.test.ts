@@ -2,7 +2,7 @@ import type { GameSummary } from '@/api/types';
 import { setTimeZone } from '@/lib/time';
 
 import { START_FEN } from '../../store/model';
-import { dayWord, endedOf, endWords, jobWords, rowOf, sectionsOf, timeLeft, turnWords } from './words';
+import { dayWord, endedOf, endWords, jobWords, rowOf, timeLeft, turnWords } from './words';
 
 const game = (changes: Partial<GameSummary> = {}) =>
   ({ id: '1', outcome: 'lost', opponent: 'example_friend', opening: 'Sicilian Defense: Najdorf Variation', verdict: null, ended_at: '2026-12-22T02:53:47Z', ...changes }) as GameSummary;
@@ -43,40 +43,18 @@ test('a day is said as short as it can be, with the year when that is another', 
   expect(['2026-12-24', '2026-12-23', '2026-12-21', '2026-12-20', '2026-01-02', '2025-12-31'].map(said)).toEqual(['Today', 'Yesterday', 'Mon', '20 Dec', '2 Jan', '31 Dec 2025']);
   // In the first days of a year the last ones of the year before are still near.
   expect(['2026-12-31', '2026-12-28', '2026-12-27'].map((day) => dayWord(`${day}T04:00:00Z`, new Date('2027-01-01T04:00:00Z')))).toEqual(['Yesterday', 'Mon', '27 Dec 2026']);
+  expect(['1858', '1858-03'].map((at) => dayWord(at, new Date('2027-01-01T04:00:00Z')))).toEqual(['1858', 'Mar 1858']);
 });
 
-describe('the sections', () => {
-  const ended = (...days: string[]) => days.map((day) => ({ ended_at: `2026-${day}T04:00:00Z` }));
-  // A Thursday.
-  const NOW = new Date('2026-12-24T04:00:00Z');
-  const said = (games: readonly { readonly ended_at: string }[], now = NOW) => sectionsOf(games, now).map(({ title, games: found }) => [title, ...found.map(({ end }) => end)]);
-
-  test('are this week from Monday, last week, and then the months', () => {
-    expect(said(ended('12-24', '12-23', '12-22', '12-21', '12-20', '12-14', '12-13', '12-01', '11-30'))).toEqual([
-      ['This week', 'Today', 'Yesterday', 'Tue', 'Mon'],
-      ['Last week', '20 Dec', '14 Dec'],
-      ['Earlier in December', '13 Dec', '1 Dec'],
-      ['November', '30 Nov'],
-    ]);
-  });
-
-  test('call yesterday so in the week before too, and name the year when it is another', () => {
-    expect(said([...ended('12-20'), { ended_at: '2025-12-24T04:00:00Z' }], new Date('2026-12-21T04:00:00Z'))).toEqual([
-      ['Last week', 'Yesterday'],
-      ['December 2025', '24 Dec'],
-    ]);
-  });
-
-  test('go by the day where the player lives', () => {
-    // Nine in the evening in Perth, and already the next day in Auckland.
-    const late = [{ ended_at: '2026-12-23T13:00:00Z' }];
-    expect(said(late)).toEqual([['This week', 'Yesterday']]);
-    setTimeZone('Pacific/Auckland');
-    expect(said(late)).toEqual([['This week', 'Today']]);
-    setTimeZone('Australia/Perth');
-  });
-
-  test('a clock that is behind does not make a game of tomorrow', () => expect(said(ended('12-25'))).toEqual([['This week', 'Today']]));
+test('a day is the one where the player lives', () => {
+  const said = (at: string) => dayWord(at, new Date('2026-12-24T04:00:00Z'));
+  // Nine in the evening in Perth, and already the next day in Auckland.
+  expect(said('2026-12-23T13:00:00Z')).toBe('Yesterday');
+  setTimeZone('Pacific/Auckland');
+  expect(said('2026-12-23T13:00:00Z')).toBe('Today');
+  setTimeZone('Australia/Perth');
+  // A clock that is behind does not make a game of tomorrow.
+  expect(said('2026-12-25T04:00:00Z')).toBe('Today');
 });
 
 test('a row says who, what was played and how it went', () => {

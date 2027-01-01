@@ -2,7 +2,7 @@
 import { api } from '@/api/client';
 import type { GameOutcome, GameSort, GamesPage, TimeClass } from '@/api/types';
 
-import { startJob } from './jobs';
+import { hasFailed, startJob } from './jobs';
 import { peek, prefetch, useResource } from './resource';
 import type { LibraryView } from './store/model';
 
@@ -68,5 +68,8 @@ export function aheadOfGames(view: LibraryView) {
 /** Days of games a look for new ones goes back over. */
 const LOOK_DAYS = 7;
 
-/** Fetches the newest games and analyses those of the last `days`. */
-export const refreshGames = (days: number = LOOK_DAYS) => startJob({ kind: 'refresh', days });
+/**
+ * Fetches the newest games and analyses those of the last `days`. Somebody new whose first look has failed still waits for
+ * their first games, and not for those of a week.
+ */
+export const refreshGames = (days: number = LOOK_DAYS) => startJob(hasFailed('first') ? { kind: 'first' } : { kind: 'refresh', days });

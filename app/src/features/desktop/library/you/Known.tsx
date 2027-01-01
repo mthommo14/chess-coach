@@ -6,11 +6,10 @@ import { canFetch, useSite } from '@/api/site';
 import type { PlayerDetails } from '@/api/types';
 import { changePlayer } from '@/features/players/change';
 
-import { messageOf } from '../../drive/walks';
+import { showFailure } from '../../drive/walks';
 import { refreshGames } from '../../games';
 import { Icon } from '../../Icon';
 import { isGoing, useJobs } from '../../jobs';
-import { showToast } from '../../toast';
 import { Btn, Field, pickByKey, Segment } from '../../ui';
 import { Section, Setting } from '../Page';
 import { AskAccount } from './Account';
@@ -20,7 +19,7 @@ type Change = Parameters<typeof changePlayer>[0];
 
 /** What goes wrong is said, and nothing has changed then. */
 async function change(what: Change) {
-  await changePlayer(what).catch((error: unknown) => showToast(messageOf(error), { tone: 'error' }));
+  await changePlayer(what).catch(showFailure);
 }
 
 /**

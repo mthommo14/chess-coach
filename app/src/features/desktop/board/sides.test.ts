@@ -1,7 +1,8 @@
 import type { AiGame, GameReview } from '@/api/types';
 
+import { lineFrom } from '../store/line';
 import { freeBoard, PLAY, START_FEN, type Board, type GameSubject, type PuzzlesSubject } from '../store/model';
-import { aheadBy, hasSides, namesOf, queensAreOff, takenBy, takenSince, takenWords } from './sides';
+import { aheadBy, hasSides, namesOf, queensAreOff, takenBy, takenWords, wayHere } from './sides';
 
 const GAME: GameSubject = { kind: 'game', id: 'g_1', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: null };
 const board = (set: Partial<Board> = {}): Board => freeBoard('b_1', { opponent: null, ...set });
@@ -60,8 +61,8 @@ describe('a puzzle', () => {
   });
 
   test('says what is gone from the board, though it begins in the middle of a game', () => {
-    expect(takenBy('white', takenSince(own('white')), NOW)).toEqual(['bQ', 'bP']);
-    expect(takenBy('black', takenSince(own('white')), NOW)).toEqual(['wQ', 'wP']);
+    expect(takenBy('white', wayHere(own('white')))).toEqual(['bQ', 'bP']);
+    expect(takenBy('black', wayHere(own('white')))).toEqual(['wQ', 'wP']);
     expect(queensAreOff(NOW)).toBe(true);
     // A queen on one side is enough, and the letters of castling are none.
     expect(queensAreOff('4k3/8/8/8/8/8/8/3QK2R w K - 0 1')).toBe(false);
@@ -73,7 +74,7 @@ test('a game that goes on from a puzzle has the taken pieces that stood beside t
   const start = '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 30';
   const line = { start, moves: [], cursor: 0 };
   const after = { kind: 'puzzles', id: 's1' } as unknown as PuzzlesSubject;
-  expect([takenSince(board({ subject: after, line })), takenSince(board({ subject: { ...PLAY, after }, line })), takenSince(board({ line }))]).toEqual([START_FEN, START_FEN, start]);
+  expect([board({ subject: after, line }), board({ subject: { ...PLAY, after }, line }), board({ line })].map((one) => wayHere(one)[0])).toEqual([START_FEN, START_FEN, start]);
 });
 
 test('two AIs have their names once the game is here', () => {
@@ -85,16 +86,27 @@ test('two AIs have their names once the game is here', () => {
 test('what was taken comes from the two positions', () => {
   // After 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qxg2 4.Bxg2.
   const now = 'rnb1kbnr/ppp1pppp/8/8/8/2N5/PPPP1PBP/R1BQK1NR b KQkq - 0 4';
-  expect(takenBy('white', START_FEN, now)).toEqual(['bQ', 'bP']);
-  expect(takenBy('black', START_FEN, now)).toEqual(['wP', 'wP']);
+  expect(takenBy('white', [START_FEN, now])).toEqual(['bQ', 'bP']);
+  expect(takenBy('black', [START_FEN, now])).toEqual(['wP', 'wP']);
   expect(aheadBy('white', now)).toBe(8);
   expect(aheadBy('black', now)).toBe(0);
-  expect(takenBy('white', now, now)).toEqual([]);
+  expect(takenBy('white', [now, now])).toEqual([]);
 });
 
 test('a pawn that became a queen was not taken', () => {
-  expect(takenBy('black', '4k3/P7/8/8/8/8/P7/4K3 w - - 0 1', 'Q3k3/8/8/8/8/8/P7/4K3 b - - 0 1')).toEqual([]);
-  expect(takenBy('white', '4k3/P7/8/8/8/8/p7/4K3 w - - 0 1', 'Q3k3/8/8/8/8/8/8/4K3 b - - 0 1')).toEqual(['bP']);
+  expect(takenBy('black', ['4k3/P7/8/8/8/8/P7/4K3 w - - 0 1', 'Q3k3/8/8/8/8/8/P7/4K3 b - - 0 1'])).toEqual([]);
+  expect(takenBy('white', ['4k3/P7/8/8/8/8/p7/4K3 w - - 0 1', 'Q3k3/8/8/8/8/8/8/4K3 b - - 0 1'])).toEqual(['bP']);
+});
+
+test('a queen that was taken stays taken when a pawn becomes a new one', () => {
+  const played = (start: string, ...moves: string[]) => ({ ...lineFrom(start, moves.map((uci) => ({ uci })), 'me'), cursor: moves.length });
+  const line = played(START_FEN, 'd2d4', 'e7e5', 'd4e5', 'd7d6', 'e5d6', 'b8c6', 'd6c7', 'd8d1', 'e1d1', 'c8d7', 'c7c8q');
+  expect(takenBy('black', wayHere(board({ line })))).toEqual(['wQ']);
+  expect(takenBy('white', wayHere(board({ line })))).toEqual(['bQ', 'bP', 'bP', 'bP']);
+  // It goes by the position that is looked at, and by what is tried from there.
+  expect(takenBy('black', wayHere(board({ line: { ...line, cursor: 7 } })))).toEqual([]);
+  const trial = { line: played(line.moves[6]!.fen, 'd8c7') } as Board['trial'];
+  expect(takenBy('black', wayHere(board({ line, trial })))).toEqual(['wP']);
 });
 
 test('the same in words', () => {

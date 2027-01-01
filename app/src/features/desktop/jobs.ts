@@ -168,7 +168,7 @@ export function startJob(request: JobRequest, name?: string) {
       followJob(job, name);
     },
     (error: unknown) => {
-      showToast(error instanceof ApiError ? error.message : 'That could not be started.', { tone: 'error' });
+      showToast(error instanceof ApiError ? error.message : 'That could not be started.', { tone: 'error', short: error instanceof ApiError ? error.short : null });
     },
   );
 }
@@ -185,3 +185,6 @@ export function useJobs(): readonly Job[] {
 }
 
 export const isGoing = going;
+
+/** It went wrong here and was not started again since. */
+export const hasFailed = (kind: Job['kind']): boolean => jobs.some((job) => job.kind === kind && job.status === 'failed');

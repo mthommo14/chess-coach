@@ -233,7 +233,7 @@ function Here({ games, few, shown, onPoint }: { readonly games: readonly GameHer
 function Fetching({ job }: { readonly job: Job }) {
   const mark: Mark = { at: Date.parse(job.updated_at), done: job.done };
   const [first] = useState(mark);
-  if (job.status === 'failed') return <Failed onRetry={() => void startJob(job.kind === 'first' ? { kind: 'first' } : { kind: 'refresh', days: 7 })}>{job.error ?? 'New games could not be fetched.'}</Failed>;
+  if (job.status === 'failed') return <Failed onRetry={() => void refreshGames()}>{job.error ?? 'New games could not be fetched.'}</Failed>;
   // A look for new games has words of its own, unless somebody or something is waited for.
   const waits = job.kind === 'first' || job.asleep || Boolean(job.ahead);
   return <Notice>{[waits ? doingWords(job) : jobWords(job), timeLeft(first, mark, job.total)].filter(Boolean).join(', ')}</Notice>;

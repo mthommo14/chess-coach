@@ -73,10 +73,10 @@ function Article({ note, topic }: { readonly note: Note; readonly topic: Encyclo
   const show = (at: number, moves: number) => {
     const here = boards.find(({ subject }) => subject.at === at)?.board;
     const { start_fen: start, moves: all } = note.boards[at]!;
-    if (here && here.line.moves.length >= moves) {
-      showBoard(here.id);
-      goTo(moves);
-    } else showMoves(start, all.slice(0, moves), moves);
+    const line = all.slice(0, moves);
+    if (here) showBoard(here.id);
+    if (here && line.every(({ uci }, half) => here.line.moves[half]?.uci === uci)) goTo(moves);
+    else showMoves(start, line, moves);
   };
   // A move in the words is told by the lines that are no secret.
   const lines: readonly KnownLine[] = note.boards.map(({ start_fen: start, moves }) => ({ start, moves }));
@@ -143,9 +143,11 @@ function OnTheBoard({ note, at, asks, children }: { readonly note: Note; readonl
   const { head, says } = captionOf(note.boards[at]!, note, asks);
   const { subject } = useBoard();
   const tried = subject.kind === 'note' && subject.tries > 0;
+  // The words for another move that is as good as the note's own. The figure keeps those about its own.
+  const other = !asks && subject.kind === 'note' && subject.text !== note.boards[at]!.text ? subject.text : null;
   return (
     <UnderBoard title={head ?? note.title} acts={children}>
-      {asks && tried ? 'Not that one. Try another move.' : (says ?? (asks ? 'Play it on the board.' : null))}
+      {asks && tried ? 'Not that one. Try another move.' : (other ?? says ?? (asks ? 'Play it on the board.' : null))}
     </UnderBoard>
   );
 }

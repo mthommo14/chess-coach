@@ -79,11 +79,11 @@ _MOST_WORDS = 60  # in an answer: the most the coach says without being asked fo
 
 # What a board can claim. `win`, `draw` and `loss` are for the side to move at the start, and must still be true after
 # the moves. `best` and `mate in` are about the start, `legal` and `illegal` name a move there, and the rest is about
-# the end.
+# the end. After `best` comes the move of the note, and with `or` each other move that is as good.
 _STANDING = {"white winning": "White is winning", "white better": "White is better", "equal": "About equal",
              "black better": "Black is better", "black winning": "Black is winning"}  # fmt: skip
 _CLAIM = re.compile(
-    r"best \S+|win|draw|loss|mate in \d+|mate|stalemate|dead|legal \S+|illegal \S+|" + "|".join(_STANDING)
+    r"best \S+(?: or \S+)*|win|draw|loss|mate in \d+|mate|stalemate|dead|legal \S+|illegal \S+|" + "|".join(_STANDING)
 )
 
 _PIECE = "|".join(chess.PIECE_NAMES[1:])
@@ -149,7 +149,21 @@ class Board:
         """The move to find, when the board asks for one or claims a best move."""
         if self.ask:
             return self.line[0]
-        return _move(self.positions[0], self._named) if self.claim and self.claim.startswith("best ") else None
+        return _move(self.positions[0], self._best[0]) if self._best else None
+
+    @property
+    def as_good(self) -> list[dict]:
+        """The other moves that are right too: those that the claim names after `or`, and every other mate."""
+        if not self.answer:
+            return []
+        first, out = self.positions[0], [_move(self.positions[0], san) for san in self._best[1:]]
+        if _mates(first, chess.Move.from_uci(self.answer["uci"])):
+            out += [_move(first, first.san(m)) for m in first.legal_moves if _mates(first, m)]
+        return [m for at, m in enumerate(out) if m != self.answer and m not in out[:at]]
+
+    @property
+    def _best(self) -> list[str]:
+        return self.claim.removeprefix("best ").split(" or ") if self.claim and self.claim.startswith("best ") else []
 
     @property
     def _named(self) -> str:
@@ -176,6 +190,12 @@ class Board:
 def _move(board: chess.Board, san: str) -> dict:
     move = board.parse_san(san)
     return {"uci": move.uci(), "san": board.san(move)}
+
+
+def _mates(board: chess.Board, move: chess.Move) -> bool:
+    after = board.copy(stack=False)
+    after.push(move)
+    return after.is_checkmate()
 
 
 @dataclass(frozen=True)
@@ -399,8 +419,10 @@ def _wrong(board: Board) -> list[str]:
             ok = False
         except chess.IllegalMoveError:
             pass
-    elif board.claim.startswith(("legal ", "best ")):
+    elif board.claim.startswith("legal "):
         first.parse_san(board._named)
+    for san in board._best:
+        first.parse_san(san)
     if board.claim.startswith("best ") and board.moves and board.line[0] != board.answer:
         ok = False
     for at in board.finds:
@@ -494,11 +516,12 @@ def _disagrees(engine: chess.engine.SimpleEngine, board: Board, depth: int) -> s
         return look(at, **only)["score"].pov(pov).score(mate_score=10_000)
 
     if board.claim.startswith("best "):
-        found, want = look(first), first.parse_san(board._named)
+        found = look(first)
         best = found["score"].pov(first.turn).score(mate_score=10_000)
-        if found["pv"][0] == want or score(first, first.turn, root_moves=[want]) >= best - SAME_CP:
-            return None
-        return f"the best move is {first.san(found['pv'][0])}"
+        for want in map(first.parse_san, board._best):
+            if found["pv"][0] != want and score(first, first.turn, root_moves=[want]) < best - SAME_CP:
+                return f"the best move is {first.san(found['pv'][0])}"
+        return None
     if board.claim.startswith("mate in "):
         mate = look(first)["score"].pov(first.turn).mate()
         return None if mate == int(board._named) else f"Stockfish says mate in {mate}"

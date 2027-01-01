@@ -10,7 +10,7 @@ import { keepPasted } from '../drive/keep';
 import { begin } from '../drive/path';
 import { isComing } from '../drive/results';
 import { openWhenMade } from '../drive/sets';
-import { messageOf, tell } from '../drive/walks';
+import { messageOf, showFailure, tell } from '../drive/walks';
 import { engine } from '../engine/engine';
 import { startJob } from '../jobs';
 import { teachPress } from '../library/teach';
@@ -22,7 +22,6 @@ import { titleOf } from '../store/names';
 import { setBoard } from '../store/subjects';
 import { putBoard, touch } from '../store/threads';
 import { newId, workspace } from '../store/workspace';
-import { showToast } from '../toast';
 import { afterSet, type Act, type Offer, type Sacrifice } from './offers';
 
 /** Presses that wait for the server, by their thread: a second one waits for the first. */
@@ -34,7 +33,7 @@ async function alone(thread: string, work: () => Promise<void>) {
   try {
     await work();
   } catch (error) {
-    showToast(messageOf(error), { tone: 'error' });
+    showFailure(error);
   } finally {
     busy.delete(thread);
   }

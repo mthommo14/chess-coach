@@ -4,7 +4,8 @@ import contextlib
 import io
 import re
 import unicodedata
-from datetime import datetime
+from collections.abc import Mapping, Sequence
+from datetime import date, datetime
 from functools import lru_cache
 
 import chess.pgn
@@ -13,6 +14,7 @@ from chess_coach import brilliant_games, classify, commentary, config, db, jobs,
 from chess_coach.config import STUDY, coach_db
 from chess_coach.lazy import pl
 from chess_coach.stockfish import whole
+from chess_coach.words import one_name
 
 GAME_URL = re.compile(r"chess\.com/(?:[a-z]{2}/)?(?:game/|analysis/game/)?(?:live|daily)?/?(?:game/)?(\d{6,})", re.I)
 LICHESS_GAME = re.compile(
@@ -60,12 +62,44 @@ def games_against(opponent: str) -> list[str]:
 _OPEN = dict.fromkeys(("story", "verdict", "accuracy", "opponent_accuracy", "mistakes", "blunders", "report", "depth"))
 
 
+_DAY_HEADER = re.compile(r'^\[((?:UTC)?Date) "([^"\n]*)"', re.M)
+_DAY = re.compile(r"(\d{4})(?:[./-](\d\d?|\?+))?(?:[./-](\d\d?|\?+))?|(\d{4})(\d\d)(\d\d)")
+
+
+def day_named(headers: Mapping[str, str]) -> str | None:
+    """As much of its day as a PGN says and as there is: "1858-03-21", "1858-03" or "1858"."""
+    for name in ("UTCDate", "Date"):
+        found = _DAY.fullmatch(one_name(headers.get(name, "")))
+        parts = [part.zfill(2) for part in found.groups() if part] if found else []
+        while parts:
+            with contextlib.suppress(ValueError):
+                first_day(parts)
+                return "-".join(parts)
+            parts.pop()
+    return None
+
+
+def first_day(parts: Sequence[str]) -> date:
+    """The first day of a year, of a month in it, or that day itself."""
+    year, month, day = (*map(int, parts), 1, 1)[:3]
+    return date(year, month, day)
+
+
+def _dated(r: dict) -> str | None:
+    """As much as is known of the day of a game that was pasted, when that is not the whole day: "1858" or "1858-03"."""
+    if not r["game_id"].startswith("pgn"):
+        return None
+    known = day_named(dict(_DAY_HEADER.findall(r["pgn"] or "")))
+    return known if known and len(known) < len("1858-03-21") else None
+
+
 def _summary(r: dict) -> dict:
     yours = r["rules"] != STUDY
     return {
-        "id": r["game_id"], "url": r["url"], "ended_at": queries.iso(r["end_time"]), "time_class": r["time_class"],
-        "time_control": r["time_control"], "color": "white" if r["my_color"] == "w" else "black",
-        "outcome": OUTCOMES[r["outcome"]], "how": r["my_result"] if r["outcome"] == "L" else r["opp_result"],
+        "id": r["game_id"], "url": r["url"], "ended_at": queries.iso(r["end_time"]), "dated": _dated(r),
+        "time_class": r["time_class"], "time_control": r["time_control"],
+        "color": "white" if r["my_color"] == "w" else "black", "outcome": OUTCOMES[r["outcome"]],
+        "how": r["my_result"] if r["outcome"] == "L" else r["opp_result"],
         "rating": r["my_rating"], "opponent": r["opp_username"], "opponent_rating": r["opp_rating"],
         "opening": queries.readable_opening(r["opening"]), "analysed": r["story"] is not None,
         "story": r["story"], "verdict": r["verdict"],

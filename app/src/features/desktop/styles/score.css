@@ -14,6 +14,8 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  /* Where the parts of a lesson leave the moves no room, none of them looks out under the sheet. */
+  overflow-y: clip;
   container: score / size;
 }
 .score-in > * {

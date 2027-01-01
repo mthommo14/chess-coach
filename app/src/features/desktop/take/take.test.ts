@@ -32,6 +32,11 @@ test('a game of the player says who they are, when it was and how it came out, w
   });
 });
 
+test('what is not known of the day of an old game is a question mark', () => {
+  const dateOf = (dated: string) => read(pgnOf(others(line('e4', 'e5'), { ended_at: '1858-01-01T12:00:00Z', dated }), who)).headers.Date;
+  expect([dateOf('1858'), dateOf('1858-03')]).toEqual(['1858.??.??', '1858.03.??']);
+});
+
 describe('the day of a game is the one the player reads in the app,', () => {
   afterEach(() => setTimeZone('Australia/Perth'));
   const dayOf = (ended_at: string) => read(pgnOf(others(line('e4', 'e5'), { ended_at }), who)).headers.Date;

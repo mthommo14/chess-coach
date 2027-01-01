@@ -6,7 +6,7 @@ import { outOfTime } from '../board/play/clock';
 import { upperFirst } from '../format';
 import { drawnBy, fenAt } from '../store/line';
 import { colorName, other, turnOf, type Board } from '../store/model';
-import { isAgainst, isTwo, playEnding, playFen, winnerOf } from '../store/play';
+import { isAgainst, isTwo, madeQueen, playEnding, playFen, winnerOf } from '../store/play';
 import { mateWords } from './mate';
 
 /** Which move of the game a position asks for. */
@@ -46,7 +46,7 @@ export function endOfPlay(board: Board, level: LevelName | null): string | null 
     case 'time':
       return `${whose(other(winner))} time was up ${now}, so ${name(winner)} won.`;
     case 'queen':
-      return `${upperFirst(name(winner))} got the first queen ${last}, so ${name(winner) === 'Stockfish' ? 'it' : name(winner)} won.`;
+      return `${madeQueen(board) ? `${upperFirst(name(winner))} got the first queen` : `${whose(winner)} pawn was the first on the last row`} ${last}, so ${name(winner) === 'Stockfish' ? 'it' : name(winner)} won.`;
     default: {
       const why = isYou(winner) ? mateWords(fen, level) : null;
       const how = why && level === 'new' ? `Checkmate ${last}, and the game is yours.` : `${upperFirst(name(winner))} won by checkmate ${last}.`;
