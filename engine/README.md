@@ -305,6 +305,7 @@ Verification uses the same Stockfish build:
 
 Every puzzle gets Lichess themes from the tagger (for tactics, the lead-in plus solution, tagged again with up to four plies of the engine's line after it so a one-move solution still gets its idea, such as the fork that follows; for safe moves, the refutation), plus its phase as a theme the way Lichess does, its opening, cluster and game details.
 Its `explanation` is a few short sentences built only from engine numbers and moves, in the words a club coach would use (`explain` in `puzzles.py`, with helpers in `words.py`): what the first move does, the idea, the engine's line after the solution or the best move, and what he played.
+What a line wins is said only when its score bears it out (`exchange.borne_out`): far along a line, much can still be taken back.
 It never repeats the solution or the accepted moves, which the app shows next to it.
 Library puzzles get the same kind of explanation when they are served (`catalog.library_explanation`).
 Ids are `mine:<game_id>:<ply>:<flavour>`, where `ply` is the ply of the player's move, so they are stable across re-runs.

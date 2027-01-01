@@ -303,13 +303,17 @@ def _can_be_undone(fen: str, lead: tuple[str, str]) -> bool:
     return back > 0 and took - back < A_PIECE
 
 
-def _gain(fen: str, line: list[str], color: chess.Color, lead: Lead) -> str | None:
-    """What `color` wins over a line, as a player would say it ("a rook"), or None when nothing is counted.
+def _gain(fen: str, line: list[str], color: chess.Color, lead: Lead, cp: int | None = None) -> str | None:
+    """What `color` wins over a line, as a player would say it ("a rook"), or None when nothing is counted, or when
+    `cp`, the score for `color`, does not bear it out (`exchange.borne_out`): far along a line, much can still be taken
+    back.
 
     When the move before it, `lead`, already took something, the count starts before that, so that half a trade is
     never called a gain. For the side that made that move it only does while the other side can take back: what was
     gone by then is not what the next move lets them win. Once a piece is won, that is what the puzzle is about: what
     the line takes later is often what a player would have taken back at once."""
+    if cp is not None and not exchange.borne_out(chess.Board(fen), line, color, cp):
+        return None
     taken = lead is not None and _takes(lead) and (chess.Board(fen).turn == color or _can_be_undone(fen, lead))
     if lead is not None and taken:
         fen, line = lead[0], [lead[1], *line]
@@ -346,8 +350,8 @@ def _purpose(fen: str, line: list[str], lead: Lead, cp: int | None = None) -> st
     board, best = chess.Board(fen), chess.Move.from_uci(line[0])
     if board.is_capture(best) and lead is not None and _takes(lead) and lead[1][2:4] == line[0][2:4]:
         return f"takes back on {chess.square_name(best.to_square)}"
-    won = _gain(fen, line, board.turn, lead)
-    if won and won != "material" and (cp is None or exchange.borne_out(board, line, board.turn, cp)):
+    won = _gain(fen, line, board.turn, lead, cp)
+    if won and won != "material":
         # A pawn alone seldom explains a winning score: an opened king often does.
         file = _opened(fen, line) if won == "a pawn" else None
         return f"wins {won}" + (f" and opens the {file}-file in front of their king" if file else "")
@@ -378,7 +382,7 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
         more = numbered(board.fen(), res.get("continuation") or [])
         if flavour == "missed_chance":
             n = MATE_CP - cp
-            won = _gain(fen, [*res["line"], *(res.get("continuation") or [])], solver, lead)
+            won = _gain(fen, [*res["line"], *(res.get("continuation") or [])], solver, lead, cp)
             if cp >= MATE_CP - 1000:
                 wins = "mates" if n == 1 else f"mates in {n}"
             else:
@@ -392,7 +396,7 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
             return " ".join(out)
         opp = "Black" if chess.Board(fen).turn == chess.BLACK else "White"  # the solver is his opponent
         mate = cp >= MATE_CP - 1000
-        won = _gain(fen, [*res["line"], *(res.get("continuation") or [])], solver, lead)
+        won = _gain(fen, [*res["line"], *(res.get("continuation") or [])], solver, lead, cp)
         out = [f"Your {numbered(lead_fen, [lead_uci])} was a {severity(event['loss'])}."]
         if mate:
             n = MATE_CP - cp
@@ -430,7 +434,8 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
     played = numbered(fen, [event["uci"]])
     played_cp = res.get("played_cp")
     reply = res.get("played_pv") or []
-    lost = _gain(fen, [event["uci"], *reply], not solver, lead) if reply else None
+    theirs = None if played_cp is None else -played_cp
+    lost = _gain(fen, [event["uci"], *reply], not solver, lead, theirs) if reply else None
     if played_cp is not None and played_cp <= -(MATE_CP - 1000):
         out.append(_went(played, played_cp))
     elif lost and lost != "material":

@@ -581,3 +581,31 @@ def test_half_a_trade_is_not_said_to_win_a_pawn():
     fen = "1r6/1pkPR3/7p/1P2P1p1/8/7P/5KP1/3r4 w - - 3 42"
     line = ["e7e8", "b8d8", "e5e6", "d1d7", "e6d7", "c7d7"]
     assert puzzles._purpose(fen, line, None, -30) == "wins a rook for two pawns"
+
+
+def test_a_loss_that_the_score_does_not_bear_out_is_not_told():
+    # 4...Bg4: far along Stockfish's line a rook goes, and it puts the move at less than two pawns behind.
+    fen = "rnbqkb1r/ppp2ppp/5n2/3Pp3/5P2/2N5/PPPP2PP/R1BQKBNR b KQkq - 0 4"
+    event = _event(fen_before=fen, uci="c8g4", san="Bg4", my_color="black")
+    line = "f1e2 g4e2 d1e2 f6d5 e2b5 c7c6 b5b7 f8c5 b7a8 d5c3 b2c3 d8b6 g1f3 e5e4 f3d4"
+    res = {"acceptable": [["f6d5", 53.13], ["e5e4", 51.47], ["e5f4", 51.47]], "best_cp": 34, "played_cp": -168,
+           "best_line": ["f6d5", "g1f3", "e5f4", "c3d5", "d8d5", "d2d4"],
+           "played_pv": line.split()}  # fmt: skip
+    text = puzzles.explain("safe_move", fen=fen, lead_fen=None, lead_uci=None, event=event, res=res, themes=[])
+    assert text.endswith("You played 4...Bg4, and you were worse.")
+    # The same line with a score that agrees is told as it goes.
+    assert "which let them win a rook" in puzzles.explain(
+        "safe_move", fen=fen, lead_fen=None, lead_uci=None, event=event, res=res | {"played_cp": -500}, themes=[]
+    )
+
+
+def test_a_tactic_is_not_said_to_win_more_than_its_score_has():
+    # The same long line as an answer to 4...Bg4: a rook in the count, and a score of two pawns.
+    fen = "rn1qkb1r/ppp2ppp/5n2/3Pp3/5Pb1/2N5/PPPP2PP/R1BQKBNR w KQkq - 1 5"
+    before = "rnbqkb1r/ppp2ppp/5n2/3Pp3/5P2/2N5/PPPP2PP/R1BQKBNR b KQkq - 0 4"
+    event = _event(fen_before=before, uci="c8g4", san="Bg4", my_color="black", best_uci="f6d5", loss=0.15)
+    line = "f1e2 g4e2 d1e2 f6d5 e2b5 c7c6 b5b7 f8c5 b7a8 d5c3 b2c3 d8b6 g1f3 e5e4 f3d4"
+    moves = line.split()
+    res = {"ok": True, "cp": 220, "line": moves[:1], "continuation": moves[1:]}
+    text = puzzles.explain("refute_mine", fen=fen, lead_fen=before, lead_uci="c8g4", event=event, res=res, themes=[])
+    assert "White wins with 5.Be2." in text and "rook" not in text
