@@ -1170,7 +1170,8 @@ class SharedStateError(RuntimeError):
 def _only_here() -> None:
     if shared_state():
         raise SharedStateError(
-            "The app state is in Supabase. Back it up or empty it there; this works on state.sqlite."
+            "The app state is in Supabase. `chess-coach backup` saves it, and it can only be emptied there; "
+            "this works on state.sqlite."
         )
 
 
