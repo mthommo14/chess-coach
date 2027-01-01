@@ -5,13 +5,14 @@ A kept game goes into <data>/raw/pasted.json in the shape of Chess.com's archive
 keeps it out of their list, their mistakes, their puzzles and their numbers.
 """
 
+import contextlib
 import hashlib
 import io
 import json
 import re
 import threading
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from pathlib import Path
 
 import chess
@@ -402,7 +403,7 @@ def keep(pgn: str, side: str, yours: bool, result: str | None = None) -> str:
         path = pasted_file()
         path.parent.mkdir(parents=True, exist_ok=True)
         kept = {g["id"]: g for g in stored()}
-        if _header(game.headers, "Date") is None and entry["id"] in kept:
+        if review.day_named(game.headers) is None and entry["id"] in kept:
             entry["end_time"] = kept[entry["id"]]["end_time"]
         collect.save(path, {"games": list((kept | {entry["id"]: entry}).values())})
     return entry["id"]
@@ -488,19 +489,17 @@ def _ended(headers: chess.pgn.Headers, shown: str) -> str:
 
 
 def _when(headers: chess.pgn.Headers) -> datetime:
-    """The day the PGN names, as much of it as it does, or now."""
-    date = _header(headers, "UTCDate") or _header(headers, "Date") or ""
-    clock = _header(headers, "UTCTime") or "12:00:00"
+    """The day the PGN names, or the first one of the month or the year that it does, at noon unless it says more. Now
+    when it names none."""
     now = datetime.now(UTC)
-    found = re.fullmatch(r"(\d{4})(?:[./-](\d\d|\?\?))?(?:[./-](\d\d|\?\?))?", date)
-    if not found:
+    known = review.day_named(headers)
+    if known is None:
         return now
-    year, month, day = (int(part) if part and part.isdigit() else 1 for part in found.groups())
-    try:
-        hour, minute, second = (int(part) for part in clock.split(":"))
-        return min(now, datetime(year, month, day, hour, minute, second, tzinfo=UTC))
-    except ValueError:
-        return now
+    at = datetime.combine(review.first_day(known.split("-")), time(12), UTC)
+    with contextlib.suppress(ValueError):
+        hour, minute, second = (int(part) for part in headers.get("UTCTime", "").split(":"))
+        at = at.replace(hour=hour, minute=minute, second=second)
+    return min(now, at)
 
 
 def named_again(entry: dict) -> dict:

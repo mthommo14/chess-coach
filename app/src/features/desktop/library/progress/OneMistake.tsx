@@ -2,13 +2,14 @@
 import type { GameSummary, PlayerSite, ProgressMistake, ProgressReport } from '@/api/types';
 
 import { visit } from '../../drive/actions';
+import { playedAt } from '../../format';
 import { useNewestGames } from '../../games';
 import { reload } from '../../resource';
 import { speedName } from '../../shell/first/link';
 import { useBoard, useWorkspace } from '../../store/workspace';
 import { Btn, Failed, Notice, Skeleton } from '../../ui';
 import { Back } from '../Back';
-import { sectionsOf, rowOf } from '../games/words';
+import { dayWord, rowOf } from '../games/words';
 import { Page, Rows, Section, UnderBoard } from '../Page';
 import { useSight } from '../sight';
 import { gameSight, newestSight, openThere } from './sights';
@@ -60,12 +61,12 @@ function Games({ games, shown, onPoint, onOpen }: {
   readonly onPoint: (game: GameSummary) => void;
   readonly onOpen: (game: GameSummary) => void;
 }) {
-  const dated = sectionsOf(games, new Date()).flatMap((part) => part.games);
-  if (dated.length === 0) return null;
+  if (games.length === 0) return null;
+  const now = new Date();
   return (
     <Rows
       label="Where it happened"
-      rows={dated.map(({ game, end }) => ({ id: game.id, fen: game.board?.fen, flip: game.board?.orientation === 'black', ...rowOf(game), end, current: shown === game.id, onClick: () => onOpen(game) }))}
+      rows={games.map((game) => ({ id: game.id, fen: game.board?.fen, flip: game.board?.orientation === 'black', ...rowOf(game), end: dayWord(playedAt(game), now), current: shown === game.id, onClick: () => onOpen(game) }))}
       onPoint={(id) => {
         const game = games.find((one) => one.id === id);
         if (game) onPoint(game);

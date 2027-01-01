@@ -46,6 +46,17 @@ test('one mistake asks on the board for a better move, and is worked on from the
   expect(onMistake).toHaveBeenCalledTimes(1);
 });
 
+test('each game in which a mistake happened says its day, and no more of it than is known', async () => {
+  jest.setSystemTime(new Date('2026-12-24T04:00:00Z'));
+  const mistake = { pattern: 'fork', title: 'Missed a fork', meaning: 'You played something else.', newest: null, board: null, games: 4, count: 4, share_of_loss: 0.2, often: [] } as unknown as ProgressMistake;
+  const report = { analysed_games: 40, time_class: 'rapid', mistakes: [mistake], over_time: { blocks: [] } } as unknown as ProgressReport;
+  const game = (ended_at: string, dated: string | null = null) => ({ id: ended_at, ended_at, dated, outcome: 'lost', opponent: 'Sam', players: null, opening: null, verdict: null, board: null, patterns: ['fork'] });
+  provide('games:newest', { games: [game('2026-12-23T04:00:00Z'), game('2025-12-24T04:00:00Z'), game('2025-03-01T12:00:00Z', '2025-03'), game('2025-01-01T12:00:00Z', '2025')] });
+  doing(() => visit('progress', 'fork'));
+  await show(<OneMistake mistake={mistake} report={report} site={null} practice={{ making: null, error: null, onMistake: jest.fn(), onIdea: jest.fn() }} />);
+  expect([...drawn.box.querySelectorAll('[aria-label="Where it happened"] .end')].map((one) => one.textContent)).toEqual(['Yesterday', '24 Dec 2025', 'Mar 2025', '2025']);
+});
+
 test('the board beside the page about the player leads to its looks, and there it shows them all', async () => {
   provide('player', { id: 'main', site: null, username: '', name: 'Alex', time_class: 'rapid', added_here: false, level: { name: 'club', source: 'player', rating: null, by_rating: null }, rating: null, games: 0, analysed_games: 0, fetched_at: null, saved: {}, job: null });
   provide('kept', { plan: null, notes: [] });

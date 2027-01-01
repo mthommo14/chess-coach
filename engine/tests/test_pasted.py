@@ -291,17 +291,44 @@ def test_an_older_game_of_their_own_account_is_kept_until_the_site_hands_it_out(
     assert [row["rated"] for row in rows] == [True]
 
 
-@pytest.mark.parametrize(
-    ("date", "dated"),
-    [("1858.??.??", "1858"), ("1858", "1858"), ("1858.03.??", "1858-03"), ("1858.03.21", None), ("????.??.??", None)],
-)
-def test_a_day_that_is_only_half_known_is_not_made_up(client, date, dated):
-    """The list said of a game from 1858 that it was played on 1 January."""
-    pgn = f'[White "Alex"]\n[Black "Sam"]\n[Date "{date}"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 1-0'
-    made = client.post("/api/games", json={"pgn": pgn, "side": "white", "yours": False, "result": None})
-    found = client.get(f"/api/games/{made.json()['id']}").json()
-    assert found["dated"] == dated
-    assert found["ended_at"].startswith("1858") == date.startswith("1858")
+def dated_game(**headers: str) -> str:
+    return pgn("1. e4 e5 2. Nf3", "Alex", "Sam", "1-0", **headers)
+
+
+@pytest.mark.parametrize(("date", "dated", "day"), [
+    ("1858.??.??", "1858", "1858-01-01"),
+    ("1858", "1858", "1858-01-01"),
+    ("1858.00.00", "1858", "1858-01-01"),
+    ("1858.??.21", "1858", "1858-01-01"),
+    ("1858.03.??", "1858-03", "1858-03-01"),
+    ("1858.3.?", "1858-03", "1858-03-01"),
+    ("1858.02.31", "1858-02", "1858-02-01"),  # there is no such day
+    ("1858.03.21", None, "1858-03-21"),
+    ("1858.3.5", None, "1858-03-05"),
+    ("1858/3/5", None, "1858-03-05"),
+    ("18580305", None, "1858-03-05"),
+])  # fmt: skip
+def test_a_game_has_as_much_of_its_day_as_the_pgn_says(client, date, dated, day):
+    """The list said of a game from 1858 that it was played on 1 January, and had one of 1858.3.5 as the newest."""
+    found = client.get(f"/api/games/{keep(client, dated_game(Date=date), yours=False)}").json()
+    assert (found["dated"], found["ended_at"]) == (dated, f"{day}T12:00:00Z")
+
+
+@pytest.mark.parametrize("date", ["????.??.??", "0000.00.00", "in spring"])
+def test_a_game_without_a_day_keeps_the_moment_it_was_first_pasted(client, date):
+    game_id = keep(client, dated_game(Date=date), yours=False)
+    found = client.get(f"/api/games/{game_id}").json()
+    assert found["dated"] is None and found["ended_at"] > "2026"
+    first = pasted.stored()[0] | {"end_time": NOW}
+    pasted.pasted_file().write_text(json.dumps({"games": [first]}), encoding="utf-8")
+    assert keep(client, dated_game(Date=date), yours=False) == game_id
+    assert [g["end_time"] for g in pasted.stored()] == [NOW]
+
+
+def test_a_clock_that_is_not_known_leaves_the_day_as_it_is(client):
+    game_id = keep(client, dated_game(UTCDate="1858.03.??", UTCTime="??:??:??"), yours=False)
+    found = client.get(f"/api/games/{game_id}").json()
+    assert (found["dated"], found["ended_at"]) == ("1858-03", "1858-03-01T12:00:00Z")
 
 
 def test_a_game_of_others_is_reviewed_and_counts_for_nothing(client, quick_engine):

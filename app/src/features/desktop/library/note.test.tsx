@@ -61,6 +61,31 @@ test('another mate is as good, and under the board the words are about the move 
   expect(under.textContent).not.toContain('escape square');
 });
 
+test('a move of the note is the one that is shown after another as good was played, from the figure and from the words', async () => {
+  const two = 'games/two-mates';
+  const [board] = NOTE.boards;
+  const mate = { ...board!, start_fen: '6k1/5ppp/8/8/8/8/5PPP/3RR1K1 w - - 0 1', as_good: [{ uci: 'e1e8', san: 'Re8#' }] };
+  const queen = { ...board!, start_fen: '7k/8/6K1/8/8/8/8/Q7 w - - 0 1', text: 'The queen comes down.', moves: [{ uci: 'a1a8', san: 'Qa8#' }], answer: null };
+  provide(`note:${two}`, { ...NOTE, id: two, text: 'It ends with 1.Rd8#.', boards: [mate, queen] });
+  doing(() => visit('encyclopedia', two));
+  await act(async () => drawn.again(<UnderPlace value={under}><OneNote key={two} id={two} /></UnderPlace>));
+  const placed = () => shownFen(workspace.onShow()).split(' ')[0];
+  const figures = () => [...drawn.box.querySelectorAll<HTMLElement>('.figure')];
+  const press = (place: Element, move: string) => doing(() => [...place.querySelectorAll('button')].find((one) => one.textContent?.endsWith(move))!.click());
+
+  doing(() => playOnBoard('e1e8'));
+  expect(placed()).toBe('4R1k1/5ppp/8/8/8/8/5PPP/3R2K1');
+  press(figures()[0]!, 'Rd8#');
+  expect(placed()).toBe('3R2k1/5ppp/8/8/8/8/5PPP/4R1K1');
+
+  // It is shown on its own board, also when another one of the note is in front.
+  press(figures()[1]!, 'Qa8#');
+  expect(placed()).toBe('Q6k/8/6K1/8/8/8/8/8');
+  press(drawn.box.querySelector('.opens')!, 'Rd8#');
+  expect(placed()).toBe('3R2k1/5ppp/8/8/8/8/5PPP/4R1K1');
+  expect(figures().map((one) => one.classList.contains('now'))).toEqual([true, false]);
+});
+
 test('a lesson about it asks on the page how it should go, and only then begins a thread, with its position on the board', () => {
   // jsdom has no popovers, so the menu is always in the page here.
   Object.assign(HTMLElement.prototype, { showPopover: () => undefined, hidePopover: () => undefined });

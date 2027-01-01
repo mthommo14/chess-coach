@@ -2687,8 +2687,8 @@ A `NoteBoard` is a position, or a line of moves to play through:
 - `verdict` is what the board shows in a few words, checked by Stockfish ("White is better", "Draw", "Checkmate", "White mates in 2").
   It is `null` for a game, for an opening's own moves, and for a board with an `answer`.
 - `answer` is the best move from `start_fen` as a `Move`, when the board is one to solve, and otherwise `null`.
-- `as_good` has the other moves that are right too: every other mate when the answer is one, and the moves that the note names.
   Ask before showing it or the `text`.
+- `as_good` has the other moves that are right too: every other mate when the answer is one, and the moves that the note names.
 - `name` and `question` are set in the first lessons (below) and `null` elsewhere: what the board is about ("How it takes"), and the words that ask for the move.
 
 ## Running the backend

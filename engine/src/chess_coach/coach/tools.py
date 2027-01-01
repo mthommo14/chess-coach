@@ -529,7 +529,7 @@ SYMBOLS = {"Inaccuracy": "?!", "Mistake": "?", "Blunder": "??"}
 
 def _played(game: dict) -> dict:
     """When it ended, or the year or the month alone where an old game says no more."""
-    return {"ended_at": game["dated"] or game["ended_at"]}
+    return {"ended_at": game.get("dated") or game["ended_at"]}
 
 
 def list_games(args: dict) -> dict:

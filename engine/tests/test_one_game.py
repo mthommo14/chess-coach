@@ -28,6 +28,7 @@ from chess_coach import (  # fmt: skip
     stockfish,
     triage,
 )
+from chess_coach.coach import tools
 from chess_coach.lazy import pl, schemas
 from tests import games
 from tests.sites_fake import pgn
@@ -221,6 +222,25 @@ def test_the_review_can_be_read_while_it_grows(client, no_later_steps, monkeypat
     job = client.get(f"/api/jobs/{job_id}").json()
     assert (job["status"], job["ready"], job["error"]) == ("done", 1, None)
     assert no_later_steps == ["brilliant"]
+
+
+def test_the_coach_reads_a_review_that_the_version_before_has_stored(client, no_later_steps, monkeypatch):
+    """A job goes on over an update, and what it had stored by then has no `dated`."""
+    told, show = [], jobs._show
+
+    def spy(*args):
+        show(*args)
+        result = state.get_job(job_id)["result"]
+        del result["quick_review"]["dated"]
+        state.update_job(job_id, result=result)
+        told.append(tools.review_game({"game": game_id}))
+
+    monkeypatch.setattr(jobs, "_show", spy)
+    monkeypatch.setattr(jobs, "workers", lambda: 1)
+    game_id, job_id = job_of(client, OPERA, yours=False)
+    jobs.run(job_id)
+    assert {one["analysed"] for one in told} == {False, True}
+    assert {one["ended_at"] for one in told} == {"1858-01-01T12:00:00Z"}
 
 
 def test_a_move_can_be_tried_again_before_the_game_is_among_the_others(client, no_later_steps, monkeypatch):
