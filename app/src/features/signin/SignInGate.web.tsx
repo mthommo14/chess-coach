@@ -6,7 +6,7 @@ import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState, typ
 import { api } from '@/api/client';
 import { choosePlayer, chosenPlayer, isNewcomer, KEY as PLAYER_KEY, NOBODY } from '@/api/player';
 import { setSite, useSite } from '@/api/site';
-import type { Health } from '@/api/types';
+import type { Health, PlayerDetails } from '@/api/types';
 import { forgetAnswers, keepAnswers, keepOnlyOf, keptAnswer } from '@/features/desktop/answers';
 import { serverText } from '@/features/desktop/coach/trouble';
 import { useOnline } from '@/features/desktop/online';
@@ -16,7 +16,7 @@ import { workspace } from '@/features/desktop/store/workspace';
 import { Btn } from '@/features/desktop/ui';
 import { offerThemBack } from '@/features/players/removed';
 import { choiceOf, rightChoice } from '@/features/players/usePlayers';
-import { timeZone } from '@/lib/time';
+import { setTimeZone, timeZone } from '@/lib/time';
 
 import { forgetOthers } from './forget';
 import { endSession, keepSession, lastEmail, sessionHolds } from './session';
@@ -61,10 +61,17 @@ function loadAfresh({ players }: Health) {
   if (right === undefined || !choosePlayer(right)) window.location.replace('/');
 }
 
+/** The zone to begin with, which is that of the player as this browser last knew them. */
+function zoneAtFirst(): string {
+  const player = keptAnswer('player')?.data as PlayerDetails | undefined;
+  if (player?.time_zone) setTimeZone(player.time_zone);
+  return timeZone();
+}
+
 export function SignInGate({ children }: { readonly children: ReactNode }) {
   const { access, players, hosted } = useSite();
   const [failed, setFailed] = useState(false);
-  const [zone, setZone] = useState(timeZone);
+  const [zone, setZone] = useState(zoneAtFirst);
   /**
    * Somebody who was here before is shown what this browser has kept, before the server has said who is here. On the hosted
    * copy that is for as long as the session holds by its own date. If it was ended somewhere else, the sign-in takes the
