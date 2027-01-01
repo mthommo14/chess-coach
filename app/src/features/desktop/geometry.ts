@@ -667,7 +667,7 @@ function alonePlan(frame: Frame, typing: number | null): Plan {
   }
   const H = typing ?? full;
   const line = typing !== null || full <= FIRST_LOW ? 8 : FIRST_UNDER;
-  const low = typing !== null ? H - FIRST_TYPED : full <= FIRST_LOW ? Math.max(224, full - 440) : full - 416;
+  const low = typing !== null ? H - FIRST_TYPED : full <= FIRST_LOW ? Math.max(208, full - 440) : full - 416;
   const b = Math.max(96, squares(Math.min(W, low)));
   const y = typing !== null ? 8 : FIRST_NAME;
   const under = y + b + EDGE + line;
