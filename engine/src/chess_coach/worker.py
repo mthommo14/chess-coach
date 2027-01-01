@@ -33,6 +33,7 @@ from chess_coach import (
     build,
     config,
     endpoints,
+    errors,
     fullspeed,
     jobs,
     lock,
@@ -322,6 +323,8 @@ def work_on(job: dict) -> None:
     except Exception as err:
         log.exception("it failed")
         why, again = _why(err)
+        if why in (STOPPED, NO_ENGINE):  # not a refusal, and not somebody else's site
+            errors.keep(err, f"the worker, {job['kind']}")
         with contextlib.suppress(work_queue.LostError):
             work_queue.fail(job, why, again)
 

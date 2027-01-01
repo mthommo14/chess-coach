@@ -75,7 +75,7 @@ def test_an_answer_that_claude_code_could_not_be_started_for_costs_nothing(on_a_
         raise OSError("Claude Code is not here")
 
     monkeypatch.setattr(FakeClient, "connect", not_there)
-    assert dict(ask(on_a_key))["error"]["message"] == "The coach is not available right now."
+    assert dict(ask(on_a_key))["error"]["message"].startswith("The coach is not available right now.")
     assert state.spent_today() == 0
 
 

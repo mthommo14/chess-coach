@@ -51,7 +51,7 @@ On the player's own computer nobody signs in, so the server looks at where a req
 - If the variable is unset, no auth is required.
 - On the hosted copy (`CHESS_COACH_HOSTED=1`) everyone has an account of their own, and signs in with a code that is sent to their email address.
   Signing up and signing in are the same thing: the first right code makes the account.
-  Every address under `/api` answers `401` with `unauthorized` until the browser has signed in, except `GET /api/health` and the `sign-in` endpoints below.
+  Every address under `/api` answers `401` with `unauthorized` until the browser has signed in, except `GET /api/health`, `POST /api/errors` and the `sign-in` endpoints below.
   The session is a cookie that scripts cannot read, so the app sends nothing itself; it lasts 30 days from the code, however often it is used.
   It holds in the one browser that entered the code.
   A `401` while the app is in use means the session is over: the app shows its sign-in screen.
@@ -76,7 +76,7 @@ An id that nobody has gets `404` with `not_found`.
 - On the hosted copy a request can only be about a player of the account that is signed in.
   An id that belongs to somebody else gets the same `404` as one that nobody has, and so does `main`, or no header, from anyone but the owner.
   An account has one player, and none before it has answered the first visit.
-- `GET /api/health`, `GET /api/steps`, `/api/account`, everything under `/api/players`, the `sign-in` endpoints and `POST /api/sign-out` are not about a player, and ignore the header.
+- `GET /api/health`, `GET /api/steps`, `/api/account`, everything under `/api/players`, the `sign-in` endpoints, `POST /api/sign-out` and `POST /api/errors` are not about a player, and ignore the header.
   `/api/player`, without the s, is about the one the header names.
 - A new installation has nobody: `players` is empty, a request about a player gets `404` with `not_found`, and the app shows its first visit.
   The usual player is only there when they are set up in `.local/player.json` or the environment.
@@ -113,6 +113,10 @@ The app also reads the `Date` of every answer, so that a phone whose clock is wr
 - On the hosted copy the same `503` means the data or the saved work could not be fetched from Supabase, or that its storage did not answer when something had to be deleted there.
   What was asked is not done then: nobody is added or linked, and the same request can be sent again.
 - When the backend cannot be reached, the dev server's `/api` proxy answers `502` with `unavailable`.
+- What breaks on the server gets `500` with `internal`, and is kept for whoever runs ChessBrain.
+  The message then ends with a short code to find it by: "Something went wrong on the server. If you report this, send the code 7KQ2MX."
+  An answer of the coach that breaks says it the same way in its `error` event.
+  There is no code when it could not be kept.
 
 ## Types
 
@@ -1067,6 +1071,33 @@ It is empty when nobody has been set up yet, and then the app shows its first vi
 `time_zone` is the IANA name of the zone their days and times are shown in.
 `counts` is about the usual player, and `null` unless it was asked for with `?counts=true` by a browser that is signed in, on the hosted copy as the owner.
 Counting takes longer than everything else here together, and a first visit waits for this answer.
+
+### POST /api/errors
+
+Keeps an error of the app in the browser, so that whoever runs ChessBrain can read it later.
+It needs no session, because the page that signs in can break too.
+
+```json
+{ "kind": "TypeError", "page": "games", "build": "4f1c09a2be77", "at": ["index-0a1b2c.js:3:4567"] }
+```
+
+- `kind` is the name of the error.
+  What it says is not sent, because it can have something of the player's in it.
+- `page` is the first part of the address.
+  What is none of the pages in [shared.json](shared.json) is kept as `board`.
+- `build` is the version that the page came from, or `null` when the page does not know it yet.
+  Then it is the version that answers.
+- `at` is where in the app's script it was, the innermost place first: the file, the line and the column.
+  The first 8 are kept.
+- Anything that does not look like this is left out, and the rest is kept.
+
+Returns `{ "code": "7KQ2MX" }`, which the app shows to the player.
+The same error again, of the same account in the same version, has the same code.
+`code` is `null` when it was not kept: one account can have 20 different ones in a day, all who are not signed in have 20 together, and everybody together 200.
+
+With it are kept the time and the number of the account.
+They go after 30 days, and with the account.
+No route reads them: `chess-coach errors` lists them, on the computer of whoever runs ChessBrain.
 
 ### POST /api/sign-in/code
 

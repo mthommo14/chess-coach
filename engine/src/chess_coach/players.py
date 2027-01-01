@@ -459,11 +459,13 @@ def restore(player_id: str) -> Player:
 
 _ABOUT_NOBODY = {
     "/api/health", "/api/steps", "/api/account", "/api/players", "/api/sign-in", "/api/sign-in/code", "/api/sign-out",
+    "/api/errors",
 }  # fmt: skip
 
 
 def _about_nobody(path: str) -> bool:
-    """These are about the browser, the account, who is here or Stockfish, and some are answered before a sign-in."""
+    """These are about the browser, the account, who is here, Stockfish or what broke, and some are answered before a
+    sign-in."""
     return path in _ABOUT_NOBODY or path.startswith("/api/players/")
 
 

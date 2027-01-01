@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 import duckdb
 import httpx
 from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
@@ -26,6 +27,7 @@ from chess_coach import (
     desktop,
     encyclopedia,
     endpoints,
+    errors,
     heard_api,
     lessons,
     notes_api,
@@ -196,9 +198,11 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
             return JSONResponse(error_body("unavailable", "Your saved work cannot be reached. Try again soon."), 503)
 
     @app.exception_handler(Exception)
-    async def internal(_: Request, err: Exception) -> JSONResponse:
+    async def internal(request: Request, err: Exception) -> JSONResponse:
         log.exception("unhandled error", exc_info=err)
-        return JSONResponse(error_body("internal", "Something went wrong on the server."), status_code=500)
+        code = await run_in_threadpool(errors.keep_of, request, err)
+        said = errors.with_code("Something went wrong on the server.", code)
+        return JSONResponse(error_body("internal", said), status_code=500)
 
     players.more()  # a list that cannot be read stops the start, not each request
     app.add_middleware(players.Choose)
@@ -291,6 +295,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
     api.include_router(encyclopedia.router())
     api.include_router(notes_api.router())
     api.include_router(heard_api.router())
+    api.include_router(errors.router())
     api.include_router(path_api.router())
     api.include_router(threads_api.router())
     if chat_router is not None:

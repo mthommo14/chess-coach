@@ -28,7 +28,7 @@ from pathlib import Path
 
 import chess
 
-from chess_coach import harness, level, state, turns
+from chess_coach import errors, harness, level, state, turns
 from chess_coach.coach import (
     again,
     board,
@@ -574,8 +574,9 @@ class ChatManager:
         except Exception as err:
             log.exception("chat turn failed", exc_info=err)
             self.status = "unavailable"
+            code = await asyncio.to_thread(errors.keep, err, "an answer of the coach")
             if not turn.stopped.is_set():
-                await end(UNAVAILABLE)
+                await end(UNAVAILABLE | {"message": errors.with_code(UNAVAILABLE["message"], code)})
         finally:
             try:
                 await end()

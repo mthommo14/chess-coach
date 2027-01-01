@@ -23,7 +23,7 @@ LAST = [("DELETE", "/api/player/account"), ("POST", "/api/sign-out"), ("DELETE",
 # Everyone's, and changed by anybody who comes: who is signed in, what is counted, and the queue of work.
 COMMON = {
     "accounts", "account_players", "account_sessions", "account_links", "sign_in_codes", "sign_in_tries",
-    "model_spend", "model_spend_by", "engine_use", "work", "shelves", "workers",
+    "model_spend", "model_spend_by", "engine_use", "work", "shelves", "workers", "errors",
 }  # fmt: skip
 
 

@@ -196,6 +196,13 @@ def _heard(args: argparse.Namespace) -> None:
     print(f"Wrote {path}\nIt repeats what players wrote, so keep it on this computer.")
 
 
+def _errors(args: argparse.Namespace) -> None:
+    from chess_coach import errors
+
+    found = errors.read(args.code, args.days)
+    print("\n\n".join(map(errors.in_words, found)) or "Nothing like that is kept.")
+
+
 def _mcp(args: argparse.Namespace) -> None:
     from chess_coach import mcp_server
 
@@ -336,6 +343,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("heard", help="write a private page of what players ask and where the coach fails them")
     p.add_argument("--days", type=int, metavar="N", help="only the questions of the last N days")
     p.set_defaults(func=_heard)
+
+    p = sub.add_parser("errors", help="what broke in the browser and on the server in the last 30 days, newest first")
+    p.add_argument("code", nargs="?", help="only the one with this code, which a player was shown")
+    p.add_argument("--days", type=int, metavar="N", help="only those of the last N days")
+    p.set_defaults(func=_errors)
 
     p = sub.add_parser("job", help="run one background job (started by the app and the MCP server)")
     p.add_argument("id")
