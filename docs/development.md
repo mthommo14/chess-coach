@@ -61,6 +61,10 @@ Look at it as a player would before you call it done.
 The engine's tests take some minutes.
 `uv run pytest tests/test_puzzles.py` runs one file.
 
+On Windows a program without a window gets the slow cores until it asks for the fast ones.
+All of these ask, for themselves and for what they start, and so does the build of the web app.
+For another program, `uv run python -m chess_coach.fullspeed <its process number>` in `engine/` does it.
+
 ## Bring it into `main`
 
 1. Make a branch, and commit in plain words what a player notices.
