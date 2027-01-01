@@ -604,8 +604,9 @@ export async function goThroughIt() {
     followJob(job, isTwo(board) ? 'your game' : `your game against ${opponent}`);
     const { start, moves } = lookedThrough(board);
     const review = playedBoard(newId(), { id, outcome, color: board.side, opponent }, start, moves);
-    update((space) => threads.putBoardAfter(space, thread, board.id, { ...review, name: 'The game again' }));
-    focusBoard();
+    const shown = workspace.onShow().id;
+    update((space) => threads.putBoardAfter(space, thread, board, { ...review, name: 'The game again' }));
+    if (workspace.onShow().id !== shown) focusBoard();
   } catch {
     // The hosted copy looks at no games. The moves are on the board, and that is said nowhere to be missing.
   }

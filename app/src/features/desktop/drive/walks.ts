@@ -9,12 +9,13 @@ import { reducedMotion } from '../motion';
 import { fenAt, moveName } from '../store/line';
 import type { Board, Thread, WalkSubject } from '../store/model';
 import { positionBoard } from '../store/play';
-import { homeOf, isLooking, putBoard } from '../store/threads';
+import { boardOf, homeOf, isLooking } from '../store/threads';
 import { isToCome, openStep, phaseOf, untried, walkBoard, walkCame, walkGoing, walkHelped, walkStep, walkTried } from '../store/walk';
 import { asChoices, say, sayStep, sayWords } from '../store/words';
 import { newId, workspace } from '../store/workspace';
 import { invalidate, provide, reload } from '../resource';
 import { showToast } from '../toast';
+import { putWhenHere } from './sets';
 
 /** Lessons whose next step is being asked for: a second press waits for the first. */
 const busy = new Set<string>();
@@ -58,15 +59,16 @@ export function showWalk(board: string, walk: Walk, again = false) {
 
 /** Begins a lesson in a thread, on the board that waits for it when there is one. */
 export async function beginWalk(thread: string, request: WalkRequest) {
-  const waits = workspace.thread(thread)?.boards.find(isToCome)?.id;
+  const home = workspace.thread(thread);
+  const waits = home?.boards.find(isToCome)?.id;
   try {
-    const walk = await api.startWalk({ ...request, session_id: workspace.thread(thread)?.chat.sessionId ?? null });
+    const walk = await api.startWalk({ ...request, session_id: home?.chat.sessionId ?? null });
     if (waits !== undefined) {
       workspace.change((board) => walkCame(board, walk), waits);
       return showWalk(waits, walk);
     }
     const board = walkBoard(newId(), walk);
-    workspace.update((space) => putBoard(space, thread, board));
+    if (home) putWhenHere(thread, boardOf(home), board, 'Your lesson');
     showWalk(board.id, walk);
   } catch (error) {
     // Nothing comes there now, and the player can go on with the position.

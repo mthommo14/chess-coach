@@ -188,8 +188,9 @@ describe('several boards in one thread', () => {
   test('the same set is there once', () => {
     // One that comes late does not take the place of what somebody has gone to meanwhile, not even of an empty board.
     const played = addBoard(three(), 'c', positionBoard('c2', '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1'));
-    expect(boardOnShow(putBoardAfter(played, 'c', 'c2', game('1'))).id).toBe('b-1');
-    const late = putBoardAfter(addBoard(played, 'c', freeBoard('c3')), 'c', 'c2', game('1'));
+    const before = boardOnShow(played);
+    expect(boardOnShow(putBoardAfter(played, 'c', before, game('1'))).id).toBe('b-1');
+    const late = putBoardAfter(addBoard(played, 'c', freeBoard('c3')), 'c', before, game('1'));
     expect(boardOnShow(late).id).toBe('c3');
     expect(threadOf(late, 'c')!.boards.map((board) => board.id)).toContain('b-1');
     const space = putBoard(putBoard(two(), 'c', setBoard('s', 'set')), 'c', setBoard('s2', 'set'));
