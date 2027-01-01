@@ -6,7 +6,7 @@ from then on, and a new one takes its place here.
 
 import re
 
-from chess_coach import state, training
+from chess_coach import config, state, training
 from evals import truth
 from evals.cases import CASES, NOTHING_UNASKED, Ask, Case, _newest_set, _san, _word
 from evals.checks import at_most, calls, never_calls, never_says, says, short, that
@@ -26,9 +26,10 @@ def held(job: str):
 def the_cleanest_game() -> Ask:
     best = truth.rows("SELECT g.opp_username, g.end_time FROM game_reports r JOIN games g USING (game_id) "
                       "ORDER BY r.accuracy DESC LIMIT 3")  # fmt: skip
+    days = [b["end_time"].astimezone(config.time_zone()) for b in best]  # as the coach says them
+    named = [rf"{b['opp_username']}\b|\b0?{day.day} {day:%B}" for b, day in zip(best, days, strict=True)]
     return Ask(["which of my games was the most accurate?"], {
-        "names one of the most accurate": says(
-            "|".join(rf"{b['opp_username']}\b|\b{b['end_time'].day} {b['end_time']:%B}" for b in best), "names another game"),
+        "names one of the most accurate": says("|".join(named), "names another game"),
         "makes nothing unasked": NOTHING_UNASKED,
         "short": short(110),
         "direct": at_most(6),

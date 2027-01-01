@@ -487,10 +487,13 @@ def removed(job: dict) -> None:
 
 
 def set_time_class(player_id: str, kind: str, instead_of: str) -> None:
-    """The kind of game they play most, unless they have chosen one meanwhile."""
+    """The kind of game they play most, unless they have chosen one. `instead_of` is the one a new player has: any
+    other was chosen, also before a choice was marked."""
     with state.common() as con:
-        con.execute("UPDATE account_players SET time_class = ? WHERE id = ? AND time_class = ?",
-                    (kind, player_id, instead_of))  # fmt: skip
+        sql = (
+            "UPDATE account_players SET time_class = ? WHERE id = ? AND time_class = ? AND time_class_chosen_at IS NULL"
+        )
+        con.execute(sql, (kind, player_id, instead_of))
 
 
 def nightly() -> int:

@@ -13,7 +13,18 @@ from chess_coach.coach import first
 
 MOST = 2
 LABEL = 40  # characters that go on a button (docs/api.md)
-_PIECES = {"pawn": 1, "rook": 2, "castle": 2, "bishop": 3, "queen": 4, "knight": 5, "horse": 5, "horsey": 5, "king": 6}
+_PIECES = {
+    "pawn": 1,
+    "rook": 2,
+    "castle": 2,
+    "bishop": 3,
+    "queen": 4,
+    "knight": 5,
+    "horse": 5,
+    "horsey": 5,
+    "horsie": 5,
+    "king": 6,
+}
 _HOW_IT_MOVES = re.compile(
     rf"\bhow (?:does|do|can|may|should) (?:a |an |the |my |your )?({'|'.join(_PIECES)})s?"
     r" (?:move|go|jump|walk|take|capture)\b",

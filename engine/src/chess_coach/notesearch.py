@@ -16,7 +16,7 @@ import itertools
 import re
 import sqlite3
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from functools import lru_cache
 
 import chess
@@ -48,7 +48,7 @@ _STOP = frozenset(_WORD.findall(
 
 # What people say, as the notes say it. A phrase is replaced whole, so the longer ones come first.
 _SAID = [
-    (r"horse(y|ie|s)?", "knight"),
+    (r"hors(es?|ey|ie)", "knight"),
     (r"(the|a|my|his|her) castles?( worth)?", r"rook\2"),
     (r"(two|2|both) castles", "two rooks"),
     (r"pointy (one|piece|hat)", "bishop"),
@@ -261,7 +261,8 @@ def openings_named(text: str, limit: int) -> list[Opening]:
     wanted = list(dict.fromkeys(w for w in map(_singular, words(text)) if w not in _AROUND))
     if not wanted or (len(wanted) == 1 and wanted[0] in _COMMON):
         return []
-    found = _names(book).first_reading([_name_words_like(w) for w in wanted])
+    names = _names(book)
+    found = names.first_reading([_name_words_like(w, names.with_word.keys()) for w in wanted])
     if found is None:
         return []
     meant, named = found
@@ -334,18 +335,12 @@ def _name_words(name: str) -> list[str]:
     return [_singular(w) for w in plain(name).replace("defense", "defence").split()]
 
 
-def _name_words_like(word: str) -> list[str]:
-    """The words of opening names that a word may be, the likeliest first."""
-    known = _opening_words()
+def _name_words_like(word: str, known: Collection[str]) -> list[str]:
+    """The words of opening names that a word may be, of those `known`, the likeliest first."""
     close = difflib.get_close_matches(
         word, known, n=4, cutoff=_LIKE if len(word) > 4 else 0.85
     )  # a fork is not New York
     return list(dict.fromkeys([word] * (word in known) + close))
-
-
-@lru_cache(maxsize=1)
-def _opening_words() -> frozenset[str]:
-    return frozenset(w for o in openings.book().unique_names() for w in _name_words(o.name))
 
 
 def fitting(topic: str | None, pattern: str | None, level: str | None) -> Callable[[Note], bool]:

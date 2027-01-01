@@ -533,14 +533,13 @@ From the app to the coach:
   For the last wrong try in a puzzle it adds what the move runs into, for a game played on the move that cost the most, and for an answer to a find-the-move what Stockfish says after it (depth 14).
 - An answer is graded by the backend against the answers stored with the event, never by the app's word.
 
-From the coach to the board, three tools, each checked before the app sees anything:
+From the coach to the board, four tools, each checked before the app sees anything:
 
 | Tool | What it does | Checks |
 |---|---|---|
 | `show_position` | A position, with up to 6 arrows (`good`, `bad` or `neutral`), up to 8 highlighted squares and a caption of at most 120 characters. | Legal position; arrows and squares real. Returns White's chance and Stockfish's line at depth 16 to the coach. |
 | `show_line` | A line of 1 to 16 moves from a position, with an optional note of at most 80 characters per move. | Every move legal. Returns each move's Chess.com label from Stockfish at depth 12, so a bad move in the line is never described as good. |
 | `set_find_move` | A move for him to find, with a prompt of at most 100 characters. | The answers come from Stockfish by the puzzle rules: every mate in one if there is one; otherwise, at depth 18, one clearly best move (+2.00 or a mate and 35 points of win chance above the second best); otherwise every move within 5 points of the best (depth-12 scan, then depth 18 on the 16 nearest), refused when more than a quarter of the legal moves count. A position from a puzzle keeps the puzzle's answers. |
-
 | `explain_move` | One move the player asks about, from any position the board accepts, with the 5 moves by each side that Stockfish expects after it (1 to 7). | The move is legal there. Depth 18 before and after the move, or 22 with few pieces left and 26 with pawns only, at most 2.5 seconds each and both at once. Returns the verdict, the review's own sentence on why, what each move of the line does, what it costs each side, and the same for the better move, which is held back while the player is still solving. The line is told only as far as it makes its point, and stops where a count of the pieces means something. The notes on the board are the same words. |
 
 The coach names a position by `game_id` and `ply` (the position before that move, from the `moves` table), by `puzzle_id`, or by FEN, and can play `moves` from it first.
@@ -744,6 +743,7 @@ uv run pytest
 The tests keep the state in SQLite.
 With `CHESS_COACH_TEST_PG` set to a Postgres connection string, such as `host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres`, they also check that Postgres gives the same answers.
 Use a throwaway database, because the tests delete every schema in it whose name starts with `chess_coach`.
+All the tests together run in four processes, and each makes a database of its own beside it, such as `postgres_gw0`.
 
 ## The coach on OpenRouter
 
@@ -815,7 +815,7 @@ It fetches their games from the day they chose (`since`), the newest 5,000 at th
 After each part the mistakes and puzzles are there.
 For an account on the hosted copy the worker does the same parts (see "The hosted copy").
 Nothing is done twice when it is stopped and started again.
-The player's `time_class` becomes the kind they played most in their newest 100 games.
+The player's `time_class` becomes the kind they played most in their newest 100 games, unless they have chosen one.
 
 A game takes one worker about 80 seconds of processor time, so the first part takes as long as its longest game, and much longer when the computer is busy.
 

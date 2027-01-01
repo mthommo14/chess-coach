@@ -2,7 +2,7 @@
 
 An account is a proven email address. The one for `ALLOWED_EMAIL` is the owner's, and to it belong the players from
 the settings (`main` and CHESS_COACH_MORE_PLAYERS), who are not in these tables. Everyone else has one player here.
-The tables are step 15 of `migrations.py`, in the usual player's schema.
+The tables are step 15 of `migrations.py` and what later steps add to them, in the usual player's schema.
 
 Everything that needs to know whose a player is asks here. `signin.Gate` has `acting_as` carry who a request is from,
 and `players.find` looks only among the players of that account.
@@ -211,10 +211,11 @@ def change_player(player_id: str, **changes: str | None) -> None:
     if unknown := set(changes) - CHANGEABLE:
         raise ValueError(f"{', '.join(sorted(unknown))} cannot be changed like this.")
     if changes:
-        named = ", ".join(f"{key} = ?" for key in changes)
+        written = changes | ({"time_class_chosen_at": time.time()} if "time_class" in changes else {})
+        named = ", ".join(f"{key} = ?" for key in written)
         with state.common() as con:
             sql = f"UPDATE account_players SET {named} WHERE id = ?"
-            if con.execute(sql, (*changes.values(), player_id)).rowcount and changes.get("since"):
+            if con.execute(sql, (*written.values(), player_id)).rowcount and changes.get("since"):
                 work_queue.older_games(player_id, changes["since"], con)
 
 
@@ -433,8 +434,8 @@ def unlink(player_id: str) -> None:
     with state.common() as con:
         con.begin_exclusive()
         sql = (
-            "UPDATE account_players SET site = NULL, username = '', since = NULL, time_class = ?, unlinked_at = ? "
-            "WHERE id = ? AND username <> ''"
+            "UPDATE account_players SET site = NULL, username = '', since = NULL, time_class = ?, unlinked_at = ?, "
+            "time_class_chosen_at = NULL WHERE id = ? AND username <> ''"
         )
         if not con.execute(sql, (config.TIME_CLASSES[0], time.time(), player_id)).rowcount:
             raise AccountConflictError("This player has no account to unlink.")

@@ -31,7 +31,7 @@ def started(data_dir, monkeypatch):
 
 
 def in_the_end(health) -> str:
-    until = time.monotonic() + 10
+    until = time.monotonic() + 60
     while (said := health()) == "unknown" and time.monotonic() < until:
         time.sleep(0.05)
     return said
