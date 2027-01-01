@@ -185,6 +185,25 @@ def test_only_tests_that_have_to_do_with_a_change_are_run_again(tmp_path):
     assert tidy_runs.again(old, tmp_path, files | {"engine/tests/conftest.py": "2"}) == (None, set())
 
 
+@pytest.mark.parametrize("name", ["app/jest.config.js", "app/jest.web.js", "app/jest.setup.js"])
+def test_every_test_of_the_app_runs_again_when_jest_is_set_up_in_another_way(tmp_path, monkeypatch, name):
+    test = "app/src/a.test.ts"
+    (tmp_path / test).parent.mkdir(parents=True)
+    (tmp_path / test).write_text("test('a', () => {});\n", encoding="utf-8")
+    was, now = {test: "1", name: "1"}, {test: "1", name: "2"}
+    monkeypatch.setattr(tidy_runs, "files", lambda folder, part: now)
+    old = tidy_runs.Record("app", was, {f"{test}::a": tidy_runs.Test("passed", 1.0, {})})
+    assert tidy_runs.again(old, tmp_path, now) == (None, set())
+
+
+def test_asking_for_the_fast_cores_is_in_no_test_of_the_engine(tmp_path, monkeypatch):
+    monkeypatch.setattr(places, "STATE", tmp_path / "state")
+    test = "tests/test_classify.py::test_contexts_say_when_it_happened"
+    lines = tidy_runs.only(places.BASE, "engine", {test}, tmp_path, "one")[test].lines
+    assert "engine/src/chess_coach/classify.py" in lines
+    assert "engine/src/chess_coach/fullspeed.py" not in lines
+
+
 def test_lots_take_about_as_long_as_each_other():
     lots = tidy_runs.shares({"a": 10, "b": 6, "c": 5, "d": 1}, 2)
     assert sorted(map(sorted, lots)) == [["a", "d"], ["b", "c"]]

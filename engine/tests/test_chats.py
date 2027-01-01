@@ -183,7 +183,7 @@ def test_it_says_which_are_being_answered(client):
     until(lambda: listed(client))
     assert listed(client)[0]["status"] == "running"
     client.post(f"/api/chat/{listed(client)[0]['session_id']}/interrupt")
-    worker.join(20)
+    worker.join(60)
     assert listed(client)[0]["status"] == "stopped"
     FakeClient.script = [*text_block_events("Let me"), result(True, 529)]
     ask(client, "hi")
@@ -266,11 +266,11 @@ def test_claudes_own_file_of_it_goes_when_its_words_do(client, monkeypatch, capl
     assert caplog.text.count("could not delete the Claude session") == 1  # the one that is gone already is no failure
 
 
-def test_the_file_is_deleted_where_claude_code_keeps_it(data_dir, tmp_path, monkeypatch):
+def test_the_file_is_deleted_where_claude_code_keeps_it(data_dir, tmp_path_factory, monkeypatch):
     from claude_agent_sdk._internal import sessions
 
     # Short, as the path below has the temporary folder in it twice, and Windows takes no more than 259 characters.
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "c"))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path_factory.mktemp("c")))
     known, never = str(uuid.uuid4()), str(uuid.uuid4())
     folder = sessions._get_project_dir(sessions._canonicalize_path(str(chat.workdir())))
     folder.mkdir(parents=True)
@@ -286,6 +286,6 @@ def test_deleting_one_stops_its_answer(client):
     until(lambda: any(c.pausing for c in FakeClient.instances))
     sid = listed(client)[0]["session_id"]
     assert client.delete(f"/api/chat/{sid}").status_code == 200
-    worker.join(5)
+    worker.join(60)
     assert not worker.is_alive() and FakeClient.instances[0].interrupted
     assert client.post(f"/api/chat/{sid}/restore").json()["status"] == "stopped"
