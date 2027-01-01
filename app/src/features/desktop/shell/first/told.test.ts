@@ -126,7 +126,16 @@ describe('what costs somebody most', () => {
   it('is not made up where no mistake was costly', () => {
     const news = whatCosts(report(20, []), many, null, true)!;
     expect(textOf(news.item)).toBe('I have looked at 20 of your rapid games and found no costly mistake in them. Shall we solve a few puzzles?');
-    expect(news.options.map(({ begins }) => begins!.kind)).toEqual(['practise', 'analysis']);
+    expect(pressed(news)).toEqual([
+      ['Give me puzzles', { kind: 'practise', request: { count: 5, source: 'library' } }],
+      ['Show me the analysis', { kind: 'analysis' }],
+    ]);
+  });
+
+  it('has no second line on its two buttons, so that both are whole on a phone', () => {
+    for (const mistakes of [undefined, []]) {
+      expect(whatCosts(report(20, mistakes), many, null, true)!.options.map(({ detail }) => detail)).toEqual([null, null]);
+    }
   });
 
   it('waits for the twentieth game while more are on their way', () => {

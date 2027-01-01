@@ -135,6 +135,8 @@ export function foundIn(review: Pick<GameReview, 'id' | 'moments' | 'moves' | 'o
 
 const ANALYSIS = begins('Show me the analysis', null, { kind: 'analysis' });
 const PUZZLES_ANYWAY = begins(...FEW_PUZZLES, { kind: 'practise', request: FIVE });
+/** The same in few words and with no second line, so that it and the analysis are both whole on a phone. */
+const PUZZLES_BESIDE = begins('Give me puzzles', null, { kind: 'practise', request: FIVE });
 
 /** "14 times, in 9 of the 24 rapid games I have looked at" */
 function howOften({ count, games }: ProgressReport['mistakes'][number], seen: number, kind: string): string {
@@ -158,7 +160,7 @@ export function whatCosts(report: Pick<ProgressReport, 'analysed_games' | 'games
   const kind = speedName(report.time_class, site);
   if (seen >= needed) {
     const most = mistakes[0];
-    if (!most) return { item: said(COSTS, `I have looked at ${seen} of your ${kind} games and found no costly mistake in them. Shall we solve a few puzzles?`), options: [PUZZLES_ANYWAY, ANALYSIS] };
+    if (!most) return { item: said(COSTS, `I have looked at ${seen} of your ${kind} games and found no costly mistake in them. Shall we solve a few puzzles?`), options: [PUZZLES_BESIDE, ANALYSIS] };
     return {
       item: said(COSTS, `What costs you most is ${most.plain}: ${howOften(most, seen, kind)}. Shall we work on it?`),
       options: [begins('Give me puzzles on it', null, { kind: 'practise', request: mistakeSet(most.pattern) }), ANALYSIS],
