@@ -21,6 +21,10 @@ Then check what the moving piece was defending, because leaving a job is as cost
   After every move of the other side, go over all pieces, yours and theirs, and ask who guards each one.
   A piece with no guard is loose and a target.
   Doing it on every move matters more than doing it fast.
+- Something stands there for free. Should I always take it, or is it a trap?
+  First look what they can do after you took.
+  Look for a check, for a piece of yours that left its job, and whether your piece can get out again.
+  If you see nothing, take it: below 1000 people leave pieces hanging far more often than they set traps.
 
 ## Practise
 

@@ -26,6 +26,11 @@ When two pieces are attacked at once, look for a move that saves one of them wit
   Look first whether you can take the attacker, or block its line with something that is protected.
   You can also give check, but remember that she is still attacked afterwards.
   Protecting her helps only against another queen.
+- They attacked my piece and I attacked one of theirs. Who wins that?
+  It is their move now, so they take first and you take second.
+  If the two pieces are worth the same and nobody guards them, it is a trade.
+  If yours is worth more, you lose by it.
+  Look also whether their capture gives check, because then you may not get to take at all.
 
 ## Boards
 
