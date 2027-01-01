@@ -3,7 +3,7 @@ import { doing, draw, type Drawn } from '../../../../dev/fake-page';
 
 import { act, type ReactNode } from 'react';
 
-import type { Path, PlayerSite, ProgressMistake, ProgressReport } from '@/api/types';
+import type { GameReview, GameSummary, Path, PlayerSite, ProgressMistake, ProgressReport } from '@/api/types';
 
 import { lookAt, visit } from '../drive/actions';
 import { provide } from '../resource';
@@ -44,6 +44,26 @@ test('one mistake asks on the board for a better move, and is worked on from the
   expect(under.textContent).toBe('White to playAgainst Alex, move 8. What would you play here instead?Work on it');
   doing(() => under.querySelector('button')!.click());
   expect(onMistake).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ['one that no move turned', null, 'No one move turned this game. Here is where it ended.', 4],
+  ['one that turned', 2, 'This is where the game turned.', 2],
+])('under a game with that mistake, %s, is said what the board shows', async (_, turned, said, cursor) => {
+  const mistake = { pattern: 'quiet_mistake', title: 'Slipped in the middlegame', meaning: 'A costly mistake.', newest: null, board: null, games: 1, count: 1, share_of_loss: 0.2, often: [] } as unknown as ProgressMistake;
+  const report = { analysed_games: 40, time_class: 'rapid', mistakes: [mistake], over_time: { blocks: [] } } as unknown as ProgressReport;
+  const moves = [['e2e4', 'e4'], ['e7e5', 'e5'], ['g1f3', 'Nf3'], ['b8c6', 'Nc6']].map(([uci, san], index) => ({ ply: index + 1, uci, san, win: 50, eval_cp: 30, label: 'Best', mark: null, stop: false }));
+  // The slip itself is none of the moments of the game: the one there is is a move of the other side.
+  const review = { id: 'g9', opponent: 'example_friend', color: 'white', outcome: 'won', ended_at: '2026-12-19T10:00:00Z', analysed: true, start_fen: START_FEN, line: [], moves, moments: [{ ply: 2, by: 'opponent', pattern: null }], report: { turning_ply: turned } } as unknown as GameReview;
+  const game = { id: 'g9', opponent: 'example_friend', outcome: 'won', ended_at: '2026-12-19T10:00:00Z', patterns: ['quiet_mistake'], yours: true, players: null, opening: null, verdict: 'Never in trouble.', board: null } as unknown as GameSummary;
+  provide('games:newest', { games: [game] });
+  provide('game:g9', review);
+  doing(() => visit('progress', 'quiet_mistake'));
+  await show(<OneMistake mistake={mistake} report={report} site={null as PlayerSite | null} practice={{ making: null, error: null, onMistake: jest.fn(), onIdea: jest.fn() }} />);
+  await act(async () => drawn.box.querySelector<HTMLElement>('[data-stop] button, button[data-stop]')!.focus());
+  await act(async () => void jest.advanceTimersByTime(1000));
+  expect(workspace.get().look?.boards[0]?.line.cursor).toBe(cursor);
+  expect(under.textContent).toContain(said);
 });
 
 test('the board beside the page about the player leads to its looks, and there it shows them all', async () => {
