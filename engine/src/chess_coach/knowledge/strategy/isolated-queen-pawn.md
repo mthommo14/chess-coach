@@ -18,6 +18,11 @@ The opponent trades pieces, puts a knight in front of the pawn, and wins it in t
 - I have the isolated queen's pawn. What do I do with it?
   Play actively and keep the pieces on: use the open lines, aim at the king, and look for the moment to push the pawn.
   In an ending it is just weak, so avoid trades that lead there.
+- How do I play against an isolated queen's pawn? I block it and then nothing happens.
+  Blocking it is only the first half.
+  Trade knights and bishops next, because they give the pawn its strength, and keep the queen and a rook.
+  Line those up against the pawn, so that its guards are tied to it.
+  Then attack it once more, often with a pawn of your own.
 
 ## Boards
 
