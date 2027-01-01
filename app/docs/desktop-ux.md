@@ -87,7 +87,7 @@ The one board of a thread has the name of the thread on its edge, and names of t
   A middle press closes a board of the thread, and puts another thread away from the edge without deleting it: it is still among all the boards, and hangs there again when it is used.
   So does the small x that a tab shows at its end while the pointer is on it.
   Both can be undone.
-  A game against Stockfish that is over is listed under Games from its board, so closing that board says that it is gone from there too.
+  A game against Stockfish that is over, and that nobody has gone through yet, is listed under Games from its board, so closing that board says that it is gone from there too.
 - The "+" after the last one is for something new, and a dot on "All boards" says that something waits which has no room at the edge.
 - On a phone two are in sight and a finger pulls the rest along, up to twelve threads.
 
@@ -513,10 +513,11 @@ While the games are on their way there is something to do: five puzzles stand on
   When the coach puts something else on its board it stays in the thread too.
   A game that is not over is kept like one that is, as soon as it has more than one move after its beginning.
   A game knows its review by name (`looked`), so it does not matter where the two hang.
-- What the player's moves were worth is said under the sentence about the end, once this browser's Stockfish has looked at every position (`coach/cost.ts`).
+- What the player's moves against Stockfish were worth is said under the sentence about the end, once this browser's Stockfish has looked at every position (`coach/cost.ts`).
   It names up to three moves that cost 10 points of win chance or more, or says that none gave much away.
   It is a quick look, so it has no labels and no stories, and somebody who is new to chess gets no numbers.
   A game that began in the middle of another is weighed from its first move on.
+  A game with fewer than ten moves of both sides together is too short for that, and nothing is said.
 - The hosted copy analyses no game that was played here, so "Go through it" goes to the first move there and says in one line that practice games are not analysed on this site.
   Under Games such a game says how long it was and never "Not gone through yet".
 

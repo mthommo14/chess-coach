@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from chess_coach import state
 
-LARGEST = 256_000  # characters of one thread: a long one has about 20,000
+LARGEST = 256_000  # characters of one thread: a long one has about 20,000, and more with many practice games
 MOST = 1000  # threads of one player, as many as the list of conversations shows
 PART = 1_000_000  # characters in one answer, unless a single thread has more
 _NUMBERS = 2**31  # what the database can count to
