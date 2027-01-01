@@ -581,6 +581,22 @@
 .heed > span {
   flex: 1;
 }
+.heed > .how {
+  display: none;
+}
+@media (max-height: 700px) {
+  .heed.folds {
+    gap: 0;
+    padding-block: 2px;
+    & .more {
+      display: none;
+    }
+    & > .how {
+      display: inline-flex;
+      margin-right: calc(0px - var(--s-3));
+    }
+  }
+}
 .answers {
   display: grid;
   grid-template-rows: 1fr;

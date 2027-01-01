@@ -216,7 +216,8 @@
   & > .foot .heed.server {
     padding: 2px 8px 6px;
     border: 0;
-    & .more {
+    & .more,
+    & .how {
       display: none;
     }
     @media (min-width: 700px) {
