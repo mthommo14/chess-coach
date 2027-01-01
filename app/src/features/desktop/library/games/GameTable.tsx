@@ -295,7 +295,7 @@ const OneGame = memo(function OneGame({ index, top, game, on, stop, doing, onOpe
 }) {
   const played = game && dayWord(game.ended_at, new Date());
   const accuracy = game?.accuracy == null ? null : Math.round(game.accuracy);
-  const label = game ? [gameTitle(game), endWords(game), game.opening, accuracy === null ? 'not looked at yet' : `accuracy ${accuracy}`, played].filter(Boolean).join(', ') : 'This game is still loading';
+  const label = game ? [gameTitle(game), endWords(game), game.opening, game.analysed ? accuracy !== null && `accuracy ${accuracy}` : 'not looked at yet', played].filter(Boolean).join(', ') : 'This game is still loading';
   const { letter, word } = game ? RESULTS[game.outcome] : { letter: '', word: '' };
   const button = useRef<HTMLButtonElement>(null);
   /** The name of the opening lies over the button, and a press on it is one on the button. */
@@ -320,7 +320,7 @@ const OneGame = memo(function OneGame({ index, top, game, on, stop, doing, onOpe
       </span>
       <span role="cell" className="opening" {...over}>{game?.opening ? <OpeningName>{game.opening}</OpeningName> : null}</span>
       <span role="cell" className="how">
-        {doing ? <small className="clip">{doing}</small> : game?.graph ? <Went graph={game.graph} side={game.color} /> : <><i aria-hidden />{game ? <span className="sr-only">Not looked at yet</span> : null}</>}
+        {doing ? <small className="clip">{doing}</small> : game?.graph ? <Went graph={game.graph} side={game.color} /> : <><i aria-hidden />{game && !game.analysed ? <span className="sr-only">Not looked at yet</span> : null}</>}
       </span>
       <span role="cell" className="accuracy">{accuracy}</span>
       <span role="cell" className="played">{played}</span>

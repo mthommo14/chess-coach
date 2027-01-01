@@ -163,6 +163,15 @@ test('somebody who has only a pasted game of others is told whose win it was, an
   expect(today()).toBe('1 game of others.');
 });
 
+test('a game that was looked at says so, also when the player made no move in it and has no accuracy', () => {
+  provide(pageKey(EVERY, 0), { games: [{ ...game(0), analysed: true, graph: { win: [48], turned: null } }, ...Array.from({ length: AT_ONCE - 1 }, (_, at) => game(at + 1))], total: TOTAL });
+  table();
+  const [looked, waits] = ['0', '1'].map((at) => drawn.box.querySelector(`[data-row="${at}"]`)!);
+  const says = (row: Element) => `${row.querySelector('button')!.getAttribute('aria-label')} ${row.textContent}`;
+  expect(says(looked!)).not.toMatch(/not looked at yet/i);
+  expect(says(waits!)).toMatch(/not looked at yet/i);
+});
+
 test('a head sorts, and a row opens its game', () => {
   const { opened, sorted } = table();
   const click = (what: Element) => doing(() => what.dispatchEvent(new MouseEvent('click', { bubbles: true })));
