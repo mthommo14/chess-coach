@@ -865,7 +865,7 @@ The scale is in [docs/api.md](../docs/api.md), under `Level`.
 ## The hosted copy
 
 [README.md](../README.md#put-a-private-copy-online) says how to set one up.
-It is the same API with these switched on, and the local copy uses none of it.
+It is the same API with these switched on, and the local copy uses none of them but `CHESS_COACH_CONTACT` and `CHESS_COACH_DAILY_USD`.
 
 | Variable | What it does |
 |---|---|

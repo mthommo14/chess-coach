@@ -468,6 +468,8 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 - Each answer to the first question has a small board of what it leads to.
   A phone has a piece there instead, so that all four answers are in sight without scrolling.
 - The name of the app stands at the head of the sheet, where a thread will have its own, and on a phone over the board.
+- Where the email address is asked for, the last line says that ChessBrain is not connected with Chess.com or Lichess.
+  The smallest phone has a smaller board for it, so that it is in sight there without scrolling.
 - No step is a dead end: each has a way back that keeps what was typed, and every trouble has words and a way on (`shell/first/visit.ts`).
 - Most people come by a link in a chat, on a phone, in the browser of that chat app.
   So signing in needs one tab and nothing else: the step with the code is still there after a reload or a look at the email (`signin/pending.ts`), the keyboard can offer the code, and the eighth digit sends it.
