@@ -533,7 +533,7 @@ From the app to the coach:
   For the last wrong try in a puzzle it adds what the move runs into, for a game played on the move that cost the most, and for an answer to a find-the-move what Stockfish says after it (depth 14).
 - An answer is graded by the backend against the answers stored with the event, never by the app's word.
 
-From the coach to the board, three tools, each checked before the app sees anything:
+From the coach to the board, four tools, each checked before the app sees anything:
 
 | Tool | What it does | Checks |
 |---|---|---|
@@ -815,7 +815,7 @@ It fetches their games from the day they chose (`since`), the newest 5,000 at th
 After each part the mistakes and puzzles are there.
 For an account on the hosted copy the worker does the same parts (see "The hosted copy").
 Nothing is done twice when it is stopped and started again.
-The player's `time_class` becomes the kind they played most in their newest 100 games.
+The player's `time_class` becomes the kind they played most in their newest 100 games, unless they have chosen one.
 
 A game takes one worker about 80 seconds of processor time, so the first part takes as long as its longest game, and much longer when the computer is busy.
 

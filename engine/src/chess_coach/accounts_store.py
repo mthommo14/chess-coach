@@ -2,7 +2,7 @@
 
 An account is a proven email address. The one for `ALLOWED_EMAIL` is the owner's, and to it belong the players from
 the settings (`main` and CHESS_COACH_MORE_PLAYERS), who are not in these tables. Everyone else has one player here.
-The tables are step 15 of `migrations.py`, in the usual player's schema.
+The tables are step 15 of `migrations.py` and what later steps add to them, in the usual player's schema.
 
 Everything that needs to know whose a player is asks here. `signin.Gate` has `acting_as` carry who a request is from,
 and `players.find` looks only among the players of that account.
