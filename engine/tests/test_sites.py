@@ -28,8 +28,28 @@ def slept(monkeypatch):
 def test_a_request_says_what_it_is_and_nothing_about_anybody(sites):
     sites.chess_com["example_friend"] = []
     accounts.look_up(config.CHESS_COM, "example_friend")
-    assert {h["User-agent"] for h in sites.headers} == {"chess-coach (personal use)"}
+    assert {h["User-agent"] for h in sites.headers} == {"ChessBrain (personal use)"}
     assert not {"Authorization", "Cookie", "From", "Referer"} & {k for h in sites.headers for k in h}
+
+
+@pytest.mark.parametrize(
+    ("settings", "says"),
+    [
+        ({"CHESS_COACH_CONTACT": "hello@chess.example"}, "ChessBrain (personal use; hello@chess.example)"),
+        ({"CHESS_COACH_CONTACT": "none"}, "ChessBrain (personal use)"),
+        ({"CHESS_COACH_CONTACT": "me@chess.example\nCookie: a"}, "ChessBrain (personal use)"),
+        ({"CHESS_COACH_STATE": "postgres"}, "ChessBrain"),
+        ({"CHESS_COACH_STATE": "postgres", "CHESS_COACH_CONTACT": "https://chess.example"},
+         "ChessBrain (https://chess.example)"),
+        ({"CHESS_COACH_HOSTED": "1", "VERCEL_PROJECT_PRODUCTION_URL": "chess.example",
+          "CHESS_COACH_CONTACT": "hello@chess.example"}, "ChessBrain (https://chess.example; hello@chess.example)"),
+    ],
+)  # fmt: skip
+def test_what_it_calls_itself_is_true_of_each_copy(monkeypatch, settings, says):
+    """The site and its worker are not for personal use, and only who says so can be written to."""
+    for name, value in settings.items():
+        monkeypatch.setenv(name, value)
+    assert config.user_agent() == says
 
 
 def test_one_request_at_a_time_to_a_site_and_the_other_site_does_not_wait(sites, monkeypatch):

@@ -874,6 +874,7 @@ It is the same API with these switched on, and the local copy uses none of it.
 | `RESEND_API_KEY` | Sends the email with the code. |
 | `CHESS_COACH_MAIL_FROM` | Who that email is from, such as `ChessBrain <code@chess.example.com>`. Without it, Resend's shared sender, which reaches only the address of the Resend account. |
 | `CHESS_COACH_MAIL_REPLY_TO` | Where an answer to that email goes, which is how the privacy page says the owner can be reached. Everyone who asks for a code can see it. Without it an answer goes nowhere. |
+| `CHESS_COACH_CONTACT` | An email address, or the address of a page that starts with `https://`, where Chess.com and Lichess can reach whoever runs this copy. Every request to them carries it (`config.user_agent`), and so do the downloads of the openings and the puzzles. No page of the site shows it. Set it for the worker too, because it asks them most. Without it a request says `ChessBrain`, and from the site also the site's address. A copy at home can have it as well, and says that it is for personal use. |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | The project, and the key for its file storage. The codes in the database are hashed with that key too. |
 | `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD` | The transaction pooler and the database password. |
 | `CHESS_COACH_BUCKET` | The private storage bucket, `chess-coach` unless set. |

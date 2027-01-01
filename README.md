@@ -281,6 +281,7 @@ Until you say otherwise, only you can sign in, and anyone else is told that the 
 
    The last one is where an answer to the email goes, and everyone who asks for a code can see it.
    The script does not open the site while one of the two is missing.
+   `CHESS_COACH_CONTACT=<an email address or a web address>` may be added: it tells Chess.com and Lichess whom to write to, and no page of the site shows it.
 3. Run `publish` again, so that the site has puzzles for every level and not only for yours.
 4. Start [the worker](docs/worker.md): without it nobody but you gets any games.
 

@@ -39,7 +39,7 @@ import chess
 import chess.engine
 
 from chess_coach import exchange
-from chess_coach.config import USER_AGENT
+from chess_coach.config import user_agent
 
 ROOT = Path(__file__).with_name("knowledge")
 ENDINGS = ROOT / "endings.json"
@@ -453,7 +453,9 @@ def _tablebase(fen: str) -> dict:
 
     An engine sees no win in some won endgames, and a plus in some drawn ones.
     """
-    asked = urllib.request.Request(TABLEBASE + urllib.parse.urlencode({"fen": fen}), headers={"User-Agent": USER_AGENT})
+    asked = urllib.request.Request(
+        TABLEBASE + urllib.parse.urlencode({"fen": fen}), headers={"User-Agent": user_agent()}
+    )
     with urllib.request.urlopen(asked, timeout=30) as answer:
         return json.load(answer)
 

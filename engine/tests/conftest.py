@@ -26,6 +26,7 @@ def player(monkeypatch):
     monkeypatch.setenv("CHESS_COACH_USERNAME", "example_player")
     monkeypatch.setenv("CHESS_COACH_PLAYER_NAME", "Alex")
     monkeypatch.setenv("CHESS_COACH_MORE_PLAYERS", "[]")
+    monkeypatch.delenv(config.CONTACT, raising=False)
     for name in config.COACHING_VARIABLES.values():
         monkeypatch.delenv(name, raising=False)
 

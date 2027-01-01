@@ -7,6 +7,7 @@ The owner's own games are not its business: those still go to the site with `che
 ## Start it, stop it, look at it
 
 It needs what the engine needs (`uv sync` and `npm ci` in `engine/`), and these settings, from the environment or from the same settings file as `publish`: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD`, and `CHESS_COACH_BUCKET` if the site has it.
+With `CHESS_COACH_CONTACT` as well, Chess.com and Lichess know whom to write to when something is wrong with its requests.
 
 On Windows, in PowerShell:
 

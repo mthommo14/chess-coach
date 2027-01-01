@@ -21,7 +21,7 @@ import chess
 import duckdb
 
 from chess_coach import brilliant, db
-from chess_coach.config import USER_AGENT, hosted, library_db, lichess_dir
+from chess_coach.config import hosted, library_db, lichess_dir, user_agent
 
 URL = "https://database.lichess.org/lichess_db_puzzle.csv.zst"
 FILE_NAME = "lichess_db_puzzle.csv.zst"
@@ -40,7 +40,7 @@ def download() -> bool:
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_suffix(path.suffix + ".part")
-    req = urllib.request.Request(URL, headers={"User-Agent": USER_AGENT})
+    req = urllib.request.Request(URL, headers={"User-Agent": user_agent()})
     t0 = time.time()
     with urllib.request.urlopen(req, timeout=60) as resp, open(part, "wb") as out:
         total = int(resp.headers.get("Content-Length") or 0)

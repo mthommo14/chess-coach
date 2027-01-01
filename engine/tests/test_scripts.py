@@ -420,7 +420,7 @@ def test_who_may_sign_up_and_who_the_email_is_from_are_sent_also_when_nobody_sai
     assert site.deploy("--settings-only").returncode == 0
     assert site.setting("CHESS_COACH_SIGN_UP") == "owner"
     assert site.setting("CHESS_COACH_MAIL_FROM") == mail.SENDER
-    assert site.setting(mail.ANSWERS) == "none"
+    assert site.setting(mail.ANSWERS) == site.setting(config.CONTACT) == "none"
     env = site.tree / ".env"
     env.write_text(
         f'{env.read_text()}CHESS_COACH_SIGN_UP=open\nCHESS_COACH_MAIL_FROM="Chess <code@chess.example>"\n'
