@@ -356,6 +356,7 @@ def fetching() -> str:
 
 
 def _plain(err: BaseException) -> str:
+    from chess_coach.db import DatabaseBusyError
     from chess_coach.review import UnknownGameError
     from chess_coach.stockfish import EngineFailedError
 
@@ -363,6 +364,8 @@ def _plain(err: BaseException) -> str:
         return str(err)
     if isinstance(err, urllib.error.URLError | ConnectionError | TimeoutError):
         return "Chess.com could not be reached. Try again in a minute."
+    if isinstance(err, DatabaseBusyError):
+        return "What is new could not be put on the screens, because something went on reading your games. Try again."
     if isinstance(err, OSError):
         return "A file could not be read or written on this computer. The details are in the job log."
     return f"It stopped with an error ({type(err).__name__}). The details are in the job log."

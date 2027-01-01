@@ -1,6 +1,9 @@
 import json
 import os
+import random
 import sqlite3
+import threading
+import time
 from datetime import UTC, datetime
 
 import duckdb
@@ -98,6 +101,51 @@ def test_rebuild_while_reader_holds_file_fails_clearly_and_keeps_old_db(data_dir
     with db.connect() as con:
         assert con.execute("SELECT count(*) FROM games").fetchone()[0] == 2
     assert db.build()["games"] == 7
+
+
+def test_a_rebuild_gets_its_turn_while_pages_go_on_reading(data_dir):
+    """Each reader begins before the one before it is done, so that on Windows the file is never free by itself."""
+    _write_games(2)
+    db.build()
+    _write_games(7)
+    over, open_now = threading.Event(), threading.Barrier(4)
+
+    def read() -> None:
+        first = True
+        while not over.is_set():
+            with db.connect() as con:
+                if first:
+                    open_now.wait(10)
+                    first = False
+                con.execute("SELECT count(*) FROM games").fetchone()
+                time.sleep(0.1 + random.random() / 5)
+                with db.connect() as again:  # as a page does that puts several answers together
+                    again.execute("SELECT count(*) FROM games").fetchone()
+
+    readers = [threading.Thread(target=read) for _ in range(3)]
+    for one in readers:
+        one.start()
+    try:
+        open_now.wait(10)
+        db.build(retry_seconds=5)
+    finally:
+        over.set()
+        for one in readers:
+            one.join()
+    with db.connect() as con:
+        assert con.execute("SELECT count(*) FROM games").fetchone()[0] == 7
+    assert [f.name for f in config.coach_db().parent.glob("coach.duckdb*")] == ["coach.duckdb"]
+
+
+def test_a_rebuild_that_was_ended_while_it_waited_keeps_no_page(data_dir):
+    db.build()
+    sign = db._sign(config.coach_db())
+    sign.touch()
+    old = time.time() - 60
+    os.utime(sign, (old, old))
+    began = time.monotonic()
+    with db.connect():
+        assert time.monotonic() - began < db.STANDS_BACK / 2
 
 
 def test_connect_before_build_is_a_clear_error(data_dir):

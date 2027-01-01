@@ -4,8 +4,9 @@ The pipeline writes a complete new database to a temporary file and then swaps i
 rename, so a reader sees either the old database or the new one, never a half-built one.
 
 The API opens short-lived read-only connections (one per request or tool call). On Windows an open file cannot be
-replaced, so the swap retries for a while; if a reader still holds the file, the rebuild stops with a clear message,
-leaves the old database untouched, and the command can simply be run again.
+replaced, so the swap retries for a while, and who comes to read meanwhile lets it go first (`_let_a_swap_in`). If a
+reader still holds the file, the rebuild stops with a clear message, leaves the old database untouched, and the command
+can simply be run again.
 """
 
 import contextlib
@@ -139,17 +140,49 @@ def _write_back(con: duckdb.DuckDBPyConnection, name: str) -> None:
 
 def _swap(tmp: Path, target: Path, retry_seconds: float) -> None:
     deadline = time.monotonic() + retry_seconds
-    while True:
+    try:
+        while True:
+            try:
+                os.replace(tmp, target)
+                return
+            except PermissionError as err:
+                if time.monotonic() >= deadline:
+                    raise DatabaseBusyError(
+                        f"Could not replace {target}: another process has it open (most likely the API in the middle "
+                        "of a query). Nothing was changed; run the command again."
+                    ) from err
+                with contextlib.suppress(OSError):
+                    _sign(target).touch()
+                time.sleep(SWAP_AGAIN)
+    finally:
+        with contextlib.suppress(OSError):
+            _sign(target).unlink(missing_ok=True)
+
+
+SWAP_AGAIN = 0.1  # seconds until a swap that found the file open tries again
+STANDS_BACK = 2.0  # seconds that a reader lets a waiting swap go first. Hardly anything is read for longer
+_reads = threading.local()  # how many connections this thread has open
+
+
+def _sign(target: Path) -> Path:
+    """The file that is there while a swap waits for its turn. The one who waits touches it again and again, so that one
+    that was left behind by a process that was ended keeps nobody."""
+    return target.with_name(f"{target.name}.swap")
+
+
+def _let_a_swap_in(target: Path) -> None:
+    """Three pages that read at once are enough to have the file open all the time, and a job would never come to put
+    the new one in its place. So who has nothing open yet waits until it has, which takes as long as the others read."""
+    if getattr(_reads, "open", 0):
+        return  # the swap waits for this very thread
+    until = time.monotonic() + STANDS_BACK
+    while time.monotonic() < until:
         try:
-            os.replace(tmp, target)
+            if time.time() - _sign(target).stat().st_mtime > STANDS_BACK:
+                return
+        except OSError:
             return
-        except PermissionError as err:
-            if time.monotonic() >= deadline:
-                raise DatabaseBusyError(
-                    f"Could not replace {target}: another process has it open (most likely the API in the middle of "
-                    "a query). Nothing was changed; run the command again."
-                ) from err
-            time.sleep(0.2)
+        time.sleep(SWAP_AGAIN / 4)
 
 
 EMPTY = config.ENGINE_ROOT.parent / "empty.duckdb"  # what a hosted copy brings along, put there by scripts/deploy.sh
@@ -243,6 +276,7 @@ def _looked_at(path: Path, made: int) -> None:
 def ready() -> Path:
     """The file to read from, with every accuracy in it by today's rule."""
     path = coach_db()
+    _let_a_swap_in(path)
     if not path.exists():
         raise DatabaseMissingError("The analytics database has not been built yet: run `chess-coach refresh`.")
     _looked_at(path, path.stat().st_mtime_ns)
@@ -253,9 +287,11 @@ def ready() -> Path:
 def connect() -> Iterator[duckdb.DuckDBPyConnection]:
     """A short-lived read-only connection to coach.duckdb. Close it quickly so a rebuild can swap the file."""
     con = duckdb.connect(str(ready()), read_only=True)
+    _reads.open = getattr(_reads, "open", 0) + 1
     try:
         yield con
     finally:
+        _reads.open -= 1
         con.close()
 
 
