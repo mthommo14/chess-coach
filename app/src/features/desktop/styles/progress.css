@@ -20,13 +20,13 @@
 .legend svg {
   overflow: visible;
 }
-.progress :is(circle, rect).won {
+.progress :is(circle, rect, path).won {
   fill: var(--pen);
 }
-.progress :is(circle, rect).drew {
+.progress :is(circle, rect, path).drew {
   fill: var(--ink-3);
 }
-.progress circle.lost {
+.progress :is(circle, path).lost {
   fill: var(--sheet);
   stroke: var(--red);
   stroke-width: 1.75;
@@ -42,6 +42,10 @@
   position: relative;
   height: 236px;
   margin: 0 30px 42px 32px;
+}
+/* The number of the top line needs its room under what is said there once. */
+.notice + .chart {
+  margin-top: 24px;
 }
 .chart > .across {
   position: absolute;
@@ -99,7 +103,7 @@
   stroke: var(--sheet);
   stroke-width: 1;
 }
-.plot > .many circle.lost {
+.plot > .many :is(circle, path).lost {
   stroke-width: 1.4;
 }
 .plot > .many :is(.won, .drew) {

@@ -20,9 +20,24 @@ const HIGHEST = 100;
 const LEAST_SPAN = 20;
 const MOST_LEVELS = 6;
 
+/** Every game down to here has its true height. */
+const ALL_FROM = 40;
+/** One game in so many may be left under the picture, and one of fewer. */
+const ONE_IN = 20;
+/** Too few to leave one out. */
+const FEW = 5;
+
+/** The worst game that the picture makes room for. For a very bad one now and then it does not, or all the others would be pressed together at the top. */
+function worstOf(games: readonly Pick<ProgressGame, 'accuracy'>[]): number {
+  const rising = games.map(({ accuracy }) => accuracy).sort((a, b) => a - b);
+  const [worst = HIGHEST] = rising;
+  if (worst >= ALL_FROM || rising.length < FEW) return worst;
+  return Math.min(ALL_FROM, rising[Math.max(1, Math.floor(rising.length / ONE_IN))]!);
+}
+
 /** The lowest accuracy that the picture shows, and the lines across it from there up to 100. */
 export function levelsOf(games: readonly Pick<ProgressGame, 'accuracy'>[]): readonly Level[] {
-  const worst = Math.min(HIGHEST, ...games.map(({ accuracy }) => accuracy));
+  const worst = worstOf(games);
   const lowest = Math.max(0, Math.min(HIGHEST - LEAST_SPAN, Math.floor(worst / 10) * 10));
   const step = (HIGHEST - lowest) / 10 < MOST_LEVELS ? 10 : 20;
   const levels = [];
@@ -35,7 +50,7 @@ export function levelsOf(games: readonly Pick<ProgressGame, 'accuracy'>[]): read
 
 const heightIn = (levels: readonly Level[]) => {
   const bottom = levels.at(-1)!.value;
-  return (accuracy: number) => ((HIGHEST - Math.min(HIGHEST, accuracy)) / (HIGHEST - bottom)) * 100;
+  return (accuracy: number) => ((HIGHEST - Math.max(bottom, Math.min(HIGHEST, accuracy))) / (HIGHEST - bottom)) * 100;
 };
 /** Games stand as far apart as each other: a week without one is no gap. */
 const across = (index: number, count: number) => ((index + 0.5) / count) * 100;
@@ -43,6 +58,12 @@ const across = (index: number, count: number) => ((index + 0.5) / count) * 100;
 export function spotsOf(games: readonly Pick<ProgressGame, 'accuracy'>[], levels: readonly Level[]): readonly Spot[] {
   const down = heightIn(levels);
   return games.map(({ accuracy }, index) => ({ left: across(index, games.length), top: down(accuracy) }));
+}
+
+/** The lowest line when a game lies under it, for what its arrow means. */
+export function underOf(games: readonly Pick<ProgressGame, 'accuracy'>[]): number | null {
+  const bottom = levelsOf(games).at(-1)!.value;
+  return games.some(({ accuracy }) => accuracy < bottom) ? bottom : null;
 }
 
 // ---------- the average ----------
@@ -65,7 +86,7 @@ export function averageOf(games: readonly Pick<ProgressGame, 'accuracy'>[], each
     const value = some.reduce((sum, one) => sum + one, 0) / each;
     const spread = some.reduce((sum, one) => sum + (one - value) ** 2, 0) / (each - 1);
     const margin = T_OF_TWENTY * Math.sqrt(spread / each);
-    return { value, left: across(index + each - 1, games.length), top: down(value), over: Math.max(0, down(value + margin)), under: Math.min(100, down(value - margin)) };
+    return { value, left: across(index + each - 1, games.length), top: down(value), over: down(value + margin), under: down(value - margin) };
   });
 }
 
@@ -76,8 +97,11 @@ interface Tick {
   readonly label: string;
 }
 
-/** Two of them need so much of the width, on a phone as well. */
-const APART = 17;
+/** Two of the widest, such as "25 May", need so much of the width on the narrowest phone, and more with a year. */
+const APART = 23;
+const APART_YEARS = 32;
+/** The last one stands so far from the end, or it would run into the number there. */
+const FROM_END = 6;
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** The months where they begin, or a few days when there are not three of them. */
@@ -86,12 +110,13 @@ export function ticksOf(games: readonly Pick<ProgressGame, 'ended_at'>[]): reado
   const parts = games.map(({ ended_at }) => formatDate(ended_at).split(' '));
   const years = new Set(parts.map(([, , year]) => year)).size > 1;
   const long = Date.parse(games.at(-1)!.ended_at) - Date.parse(games[0]!.ended_at) > 3 * MONTH_MS;
+  const apart = long && years ? APART_YEARS : APART;
   const ticks: Tick[] = [];
   parts.forEach(([day, month, year], index) => {
     const before = parts[index - 1];
     const begins = long ? before !== undefined && before[1] !== month : before?.[0] !== day || before?.[1] !== month;
     const left = across(index, games.length);
-    if (!begins || (ticks.length > 0 && left - ticks.at(-1)!.left < APART) || left > 100 - APART / 3) return;
+    if (!begins || (ticks.length > 0 && left - ticks.at(-1)!.left < apart) || left > 100 - FROM_END) return;
     ticks.push({ left, label: long ? (years ? `${month} ${year}` : month!) : `${day} ${month}` });
   });
   return ticks;

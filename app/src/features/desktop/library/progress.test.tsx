@@ -3,13 +3,20 @@ import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 
 import type { ProgressGame } from '@/api/types';
 
-import { AccuracyChart } from './progress/AccuracyChart';
+import { AccuracyChart, Legend } from './progress/AccuracyChart';
+import { Stricter } from './progress/Stricter';
+import { isTold } from './progress/told';
+import { STRICTER } from './progress/words';
 
 const outcomes = ['won', 'lost', 'drew'] as const;
 const some = (count: number): readonly ProgressGame[] => Array.from({ length: count }, (_, at) => ({ id: `g${at}`, ended_at: `2026-11-${String((at % 28) + 1).padStart(2, '0')}T04:00:00Z`, accuracy: 80 + (at % 10), outcome: outcomes[at % 3]! }));
 
 let drawn: Drawn;
-beforeEach(() => jest.useFakeTimers());
+/** A day of another year is said with its year, so the games need a day that they are looked at. */
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date('2026-12-20T04:00:00Z') });
+  window.localStorage.clear();
+});
 afterEach(() => {
   drawn.end();
   jest.useRealTimers();
@@ -72,6 +79,36 @@ test('a mouse opens the game it points at, and a finger only looks at it', () =>
   // What opens it is under the picture.
   doing(() => drawn.box.querySelector<HTMLElement>('.of-phone button')!.click());
   expect(opened).toEqual(['g9', 'g0']);
+});
+
+test('a game that lies under the picture is an arrow at its edge, and still says its number', () => {
+  const games = [...some(9), { id: 'bad', ended_at: '2026-11-20T04:00:00Z', accuracy: 12, outcome: 'lost' as const }];
+  drawn = draw(<><Legend outcomes={new Set(outcomes)} under={40} /><AccuracyChart games={games} each={20} shown="bad" onPoint={() => {}} onOpen={() => {}} /></>);
+  expect(drawn.box.querySelectorAll('.plot path.lost')).toHaveLength(1);
+  expect(drawn.box.querySelector('.plot path.lost')!.parentElement!.getAttribute('y')).toBe('100%');
+  expect(drawn.box.querySelector('.plot')!.getAttribute('aria-valuetext')).toBe('Lost, 20 November, accuracy 12');
+  expect(drawn.box.querySelector('.legend')!.textContent).toContain('Under 40');
+});
+
+test('that accuracy is counted more strictly is said until it is put away', () => {
+  drawn = draw(<Stricter />);
+  expect(drawn.box.textContent).toContain(STRICTER);
+  expect(isTold()).toBe(false);
+  doing(() => drawn.box.querySelector('button')!.click());
+  expect(drawn.box.textContent).toBe('');
+  drawn.end();
+  drawn = draw(<Stricter />);
+  expect(drawn.box.textContent).toBe('');
+});
+
+test('nobody is told that after the last day of March 2027, by the day where they are', () => {
+  jest.setSystemTime(new Date(2027, 2, 31, 23, 59));
+  drawn = draw(<Stricter />);
+  expect(drawn.box.textContent).toContain(STRICTER);
+  drawn.end();
+  jest.setSystemTime(new Date(2027, 3, 1));
+  drawn = draw(<Stricter />);
+  expect(drawn.box.textContent).toBe('');
 });
 
 test('one game is a dot in the middle', () => {

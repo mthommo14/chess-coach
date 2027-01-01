@@ -80,6 +80,9 @@ export function accuracyWords({ blocks, says, games_each: each }: ProgressReport
   return says ?? `Your last ${each} games were ${one.accuracy.toFixed(0)} accurate on average, give or take ${one.margin.toFixed(0)}. There are no ${each} before them yet to compare with.`;
 }
 
+/** Said until it is put away, to who knew the numbers from before (`told.ts`). */
+export const STRICTER = 'Accuracy is now counted more strictly, for all your games. You did not get worse.';
+
 // ---------- mistakes ----------
 
 /** "In 31 of 230 games" */
@@ -123,7 +126,8 @@ export function factsOf({ count, games, share_of_loss: share, often }: Pick<Prog
 
 /** How a mistake is counted, and what accuracy is (engine/README.md, "Error events" and the formulas). */
 export const COUNTED = 'Stockfish looks at every move you played. A move counts when it takes 10 points or more off your win chance, or 5 right after a mistake of theirs. In a game that is already won or lost nothing counts.';
-export const ACCURACY = 'In a game with an accuracy of 100 no move gave anything away. The band around the line of the average is the range that the true one lies in, nineteen times in twenty.';
+/** The two numbers were counted over the rapid games of club players: about three in four lie between them. */
+export const ACCURACY = 'An accuracy of 100 means that every move was the one Stockfish would have played, and most games between club players land between 60 and 85. The number comes close to the one on Chess.com and will not be the same. It can be further off in games with many mistakes. It is little tested in bullet games and for players rated over 1200. The band around the line of the average is the range that the true one lies in, nineteen times in twenty.';
 
 // ---------- openings and phases ----------
 

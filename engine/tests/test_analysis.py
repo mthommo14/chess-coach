@@ -5,8 +5,9 @@ from types import SimpleNamespace
 import chess
 import pytest
 
-from chess_coach import analyse, config, kpis, queries
+from chess_coach import analyse, classify, config, kpis, queries
 from chess_coach.stockfish import MATE_CP, chance, told_from, whole, win_pct
+from tests import games
 
 
 def test_data_dir_override(data_dir):
@@ -94,8 +95,9 @@ def test_game_row():
 
 def _move(ply, mine, loss, cls, san="e4", uci="e2e4", best_san="e4", best_uci="e2e4", clock=500.0):
     return {
-        "game_id": "g1", "ply": ply, "mine": mine, "loss": loss, "cls": cls, "accuracy": 90.0,
+        "game_id": "g1", "ply": ply, "color": "w" if ply % 2 else "b", "mine": mine, "loss": loss, "cls": cls,
         "san": san, "uci": uci, "best_san": best_san, "best_uci": best_uci, "clock_s": clock, "spent_s": 5.0,
+        "eval_before_cp": 0, "eval_after_cp": 0,
     }  # fmt: skip
 
 
@@ -114,6 +116,13 @@ def test_kpis_per_game():
     assert row["chances"] == 1 and row["punished"] == 1
     assert row["hung"] == 1
     assert row["err_rate"] == pytest.approx(1 / 3)
+
+
+@pytest.mark.parametrize("color", ["w", "b"])
+def test_the_numbers_of_coaching_give_a_game_the_accuracy_of_its_report(color):
+    rows = games.rows(games.game(color=color))
+    ours = kpis.per_game(rows)["900001"]["accuracy"]
+    assert 0 < ours < 100 and round(ours, 1) == classify.accuracies(rows)["accuracy"]
 
 
 def test_kpis_without_a_benchmark_still_prints(built, monkeypatch, capsys):

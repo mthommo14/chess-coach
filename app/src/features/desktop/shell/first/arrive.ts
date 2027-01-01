@@ -13,6 +13,7 @@ import { askIn } from '../../coach/turns';
 import { isVacant } from '../../drive/begins';
 import { startWalk, tell, tellWords } from '../../drive/walks';
 import { followJob } from '../../jobs';
+import { noteTold } from '../../library/progress/told';
 import { invalidate, provide } from '../../resource';
 import { AGAINST } from '../../store/play';
 import { setBoard } from '../../store/subjects';
@@ -59,6 +60,7 @@ export async function arrive(arrival: Arrival): Promise<void> {
   const player = await api.addPlayer(playerOf(arrival, zoneHere()));
   setLinkAsked();
   workspace.handTo(choiceOf(player.id));
+  noteTold();
   invalidate('');
   provide('player', player);
   if (player.job) followJob(player.job);

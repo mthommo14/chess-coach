@@ -21,9 +21,10 @@ import { endWords, jobWords, turnWords } from './games/words';
 import { OpeningName } from './OpeningName';
 import { Page, Rows, Section } from './Page';
 import { AccuracyChart, Legend } from './progress/AccuracyChart';
-import { resultWords } from './progress/chart';
+import { resultWords, underOf } from './progress/chart';
 import { OneMistake } from './progress/OneMistake';
 import { newestSight, openById, turnSight } from './progress/sights';
+import { Stricter } from './progress/Stricter';
 import { ideaSight, usePractice, type Practice } from './progress/usePractice';
 import { accuracyWords, costWords, countedOnly, daysWords, ideasOf, leadOf, lookWords, lostWords, PHASES, ratesWords, scoreWords, wonShare } from './progress/words';
 import { pictureSight } from './sight';
@@ -141,7 +142,8 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
       <Going />
       {practice.error ? <Notice tone="error">{practice.error}</Notice> : null}
       {games.length > 0 ? (
-        <Section title="Accuracy" filter={<Legend outcomes={new Set(games.map(({ outcome }) => outcome))} line={over.blocks.length > 0 ? `Average of ${over.games_each}` : undefined} />} about={accuracyWords(over, games.length)}>
+        <Section title="Accuracy" filter={<Legend outcomes={new Set(games.map(({ outcome }) => outcome))} line={over.blocks.length > 0 ? `Average of ${over.games_each}` : undefined} under={underOf(games)} />} about={accuracyWords(over, games.length)}>
+          <Stricter />
           <AccuracyChart games={games} each={over.games_each} shown={shown?.replace(/^game:/, '') ?? null} onPoint={(id) => see(`game:${id}`)} onOpen={openById} />
         </Section>
       ) : null}

@@ -47,7 +47,7 @@
 /* ---------- the table ---------- */
 
 .games {
-  --cols: 26px minmax(0, 1fr) minmax(0, 1.2fr) 104px 74px 78px;
+  --cols: 26px minmax(0, 1fr) minmax(0, 1.2fr) 104px 74px 84px;
   margin: var(--s-3) calc(-1 * var(--s-3)) 0;
 }
 .games > .heads {

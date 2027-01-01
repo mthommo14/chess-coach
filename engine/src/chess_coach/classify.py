@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from itertools import pairwise
+from itertools import groupby, pairwise
 
 import chess
+import duckdb
 
-from chess_coach import db, exchange, words
+from chess_coach import db, exchange, game_accuracy, words
 from chess_coach.analyse import write_parquet
 from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir
 from chess_coach.events import is_set_up, line_ucis, phase
@@ -353,9 +354,25 @@ def verdict(name: str, outcome: str, moves: list[dict], *, neutral: bool = False
     return f"{text}. The turn came when {who} played {numbered(turn)}: {change}."
 
 
-def _mean(values) -> float | None:
-    values = [v for v in values if v is not None]
-    return round(sum(values) / len(values), 1) if values else None
+def _by_phase(mine: list[dict], set_up: bool) -> dict[str, list[dict]]:
+    return {p: [m for m in mine if phase(m["move_no"], m["non_pawn"], set_up) == p]
+            for p in ("opening", "middlegame", "endgame")}  # fmt: skip
+
+
+def accuracies(moves: list[dict]) -> dict:
+    """What a report says about how accurate the game was: the player, their opponent, and the player in each phase.
+    It needs every move of the game, of both sides and in their order."""
+    cost = dict(zip((m["ply"] for m in moves), game_accuracy.costs_of(moves), strict=True))
+
+    def of(some: list[dict]) -> float | None:
+        found = game_accuracy.accuracy(cost[m["ply"]] for m in some)
+        return None if found is None else round(found, 1)
+
+    mine = [m for m in moves if m["mine"]]
+    phases = _by_phase(mine, is_set_up(moves))
+    return {"accuracy": of(mine), "opp_accuracy": of([m for m in moves if not m["mine"]])} | {
+        f"accuracy_{name}": of(part) for name, part in phases.items()
+    }
 
 
 def game_report(game: dict, moves: list[dict], mistakes: list[dict]) -> dict:
@@ -363,10 +380,7 @@ def game_report(game: dict, moves: list[dict], mistakes: list[dict]) -> dict:
     name = story(game["outcome"], game["my_result"], game["opp_result"], moves, set_up)
     turn = turning_point(game["outcome"], moves)
     mine = [m for m in moves if m["mine"]]
-    theirs = [m for m in moves if not m["mine"]]
-    by_phase = {p: [m for m in mine if phase(m["move_no"], m["non_pawn"], set_up) == p]
-                for p in ("opening", "middlegame", "endgame")}  # fmt: skip
-    lost = {p: round(sum(m["loss"] for m in ms), 3) for p, ms in by_phase.items()}
+    lost = {p: round(sum(m["loss"] for m in ms), 3) for p, ms in _by_phase(mine, set_up).items()}
     chances = punished = 0
     for before, reply in pairwise(moves):
         if not before["mine"] and reply["mine"] and before["loss"] >= 0.10:
@@ -381,11 +395,8 @@ def game_report(game: dict, moves: list[dict], mistakes: list[dict]) -> dict:
         "story": name,
         "verdict": verdict(name, game["outcome"], moves, neutral=others(game) is not None),
         "turning_ply": turn["ply"] if turn else None,
-        "accuracy": _mean(m["accuracy"] for m in mine),
-        "opp_accuracy": _mean(m["accuracy"] for m in theirs),
-        "accuracy_opening": _mean(m["accuracy"] for m in by_phase["opening"]),
-        "accuracy_middlegame": _mean(m["accuracy"] for m in by_phase["middlegame"]),
-        "accuracy_endgame": _mean(m["accuracy"] for m in by_phase["endgame"]),
+        **accuracies(moves),
+        "accuracy_rule": game_accuracy.ACCURACY_RULE,
         "worst_phase": max(lost, key=lambda p: lost[p]) if sum(lost.values()) > 0 else None,
         "mistakes": sum(m["cls"] == "Mistake" for m in mine),
         "blunders": sum(m["cls"] == "Blunder" for m in mine),
@@ -409,6 +420,52 @@ def key_moments(moves: list[dict], limit: int = KEY_MOMENTS) -> list[int]:
     live = [m for m in moves if m["loss"] >= 0.10 and m["mover_win_before"] >= 15 and m["mover_win_after"] <= 85]
     top = sorted(live, key=lambda m: (-m["loss"], m["ply"]))[:limit]
     return sorted(m["ply"] for m in top)
+
+
+# ---------- one rule for all games ----------
+
+# What `accuracies` reads of a move.
+SCORED = ("ply", "mine", "move_no", "non_pawn", "fen_before", "color", "uci", "best_uci", "eval_before_cp",
+          "eval_after_cp")  # fmt: skip
+
+
+def by_one_rule(con: duckdb.DuckDBPyConnection) -> bool:
+    """Whether every report in this database has its accuracies by today's rule. One whose moves are not there, or are
+    from before one of the columns that the rule reads, cannot be made again and is not counted."""
+    columns = con.execute("SELECT column_name FROM information_schema.columns WHERE table_name = 'moves'").fetchall()
+    if not {name for (name,) in columns}.issuperset(SCORED):
+        return True
+    old = "SELECT count(*) FROM game_reports WHERE {} game_id IN (SELECT game_id FROM moves)"
+    try:
+        found = con.execute(old.format("accuracy_rule IS DISTINCT FROM ? AND"), [game_accuracy.ACCURACY_RULE])
+    except duckdb.BinderException:  # the table is from before the rule was kept
+        found = con.execute(old.format(""))
+    except duckdb.CatalogException:  # and this database from before there were reports
+        return True
+    return found.fetchone()[0] == 0
+
+
+def rescore(con: duckdb.DuckDBPyConnection) -> bool:
+    """Work the accuracies of every report out again from the moves when some go by an older rule, and change nothing
+    else. Two rules side by side would look like a player who got worse. Returns whether there was anything to do.
+
+    It needs none of the pipeline's packages, because the hosted copy does this to what was published before."""
+    if by_one_rule(con):
+        return False
+    moves = db.fetch_dicts(con.execute(
+        f"SELECT game_id, {', '.join(SCORED)} FROM moves "
+        "WHERE game_id IN (SELECT game_id FROM game_reports) ORDER BY game_id, ply"
+    ))  # fmt: skip
+    found = {game_id: accuracies(list(rows)) for game_id, rows in groupby(moves, key=lambda m: m["game_id"])}
+    names = list(next(iter(found.values())))
+    con.execute("ALTER TABLE game_reports ADD COLUMN IF NOT EXISTS accuracy_rule INTEGER")
+    con.execute(
+        f"UPDATE game_reports r SET accuracy_rule = ?, {', '.join(f'{name} = new.{name}' for name in names)} "
+        f"FROM (SELECT unnest(?::VARCHAR[]) AS game_id, "
+        f"{', '.join(f'unnest(?::DOUBLE[]) AS {name}' for name in names)}) new WHERE r.game_id = new.game_id",
+        [game_accuracy.ACCURACY_RULE, list(found), *([one[name] for one in found.values()] for name in names)],
+    )
+    return True
 
 
 # ---------- across games ----------

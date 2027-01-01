@@ -17,7 +17,7 @@ import signal
 import subprocess
 import sys
 import urllib.error
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -339,11 +339,15 @@ def _tell_here(job_id: str, **values) -> None:
     state.update_job(job_id, **values)
 
 
-def alone():
-    """Held while the player's tables change."""
-    from chess_coach import lock
+@contextlib.contextmanager
+def alone() -> Iterator[None]:
+    """Held while the player's tables change. Nothing is added to tables that an older version of the program made
+    before they are made again, so that a game that comes in is never on another scale than those beside it."""
+    from chess_coach import db, lock
 
-    return lock.pipeline(wait_seconds=WAIT_FOR_LOCK)
+    with lock.pipeline(wait_seconds=WAIT_FOR_LOCK):
+        db.bring_up()
+        yield
 
 
 def fetching() -> str:

@@ -10,6 +10,7 @@ leaves the old database untouched, and the command can simply be run again.
 
 import contextlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -20,13 +21,17 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 
 import duckdb
 
-from chess_coach import config, state
+from chess_coach import config, lock, state
 from chess_coach.config import coach_db, hosted, library_db, parquet_dir
+from chess_coach.files import replace
 from chess_coach.lazy import pl
+
+log = logging.getLogger("chess_coach.db")
 
 
 class DatabaseBusyError(RuntimeError):
@@ -91,6 +96,8 @@ def files() -> dict[str, str]:
 
 def build(retry_seconds: float = 15.0) -> dict[str, int]:
     """Rebuild coach.duckdb from the parquet files and swap it into place. Returns the row count per table."""
+    from chess_coach import classify  # which reads this module
+
     target = coach_db()
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(f"{target.name}.build-{os.getpid()}-{threading.get_ident()}")
@@ -109,6 +116,8 @@ def build(retry_seconds: float = 15.0) -> dict[str, int]:
                     con.execute(f"CREATE TABLE {table.name} AS SELECT * FROM empty")
                 con.execute(f"COMMENT ON TABLE {table.name} IS '{_sql_quote(table.description)}'")
                 counts[table.name] = con.execute(f"SELECT count(*) FROM {table.name}").fetchone()[0]
+            if classify.rescore(con):
+                _write_back(con, "game_reports")
             con.execute("CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR)")
             con.execute("INSERT INTO meta VALUES ('built_at', ?)", [datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")])
             con.execute("CHECKPOINT")
@@ -118,6 +127,14 @@ def build(retry_seconds: float = 15.0) -> dict[str, int]:
     finally:
         tmp.unlink(missing_ok=True)
     return counts
+
+
+def _write_back(con: duckdb.DuckDBPyConnection, name: str) -> None:
+    """The table as it is in this database into the parquet file it was made from."""
+    path = parquet_dir() / files()[name]
+    tmp = path.with_suffix(".tmp")
+    con.execute(f"COPY {name} TO '{_sql_path(tmp)}' (FORMAT parquet)")
+    replace(tmp, path)
 
 
 def _swap(tmp: Path, target: Path, retry_seconds: float) -> None:
@@ -155,13 +172,87 @@ def _build_empty(folder: Path) -> Path:
         return coach_db()
 
 
-@contextlib.contextmanager
-def connect() -> Iterator[duckdb.DuckDBPyConnection]:
-    """A short-lived read-only connection to coach.duckdb. Close it quickly so a rebuild can swap the file."""
+# ---------- one rule for every accuracy ----------
+
+BRING_UP_SECONDS = 20.0  # that a reader waits for another one, or for a job, that has the tables
+
+
+def rescore(path: Path) -> None:
+    """Have the accuracies in a database that was made elsewhere by today's rule."""
+    from chess_coach import classify
+
+    with contextlib.closing(duckdb.connect(str(path))) as con:
+        classify.rescore(con)
+
+
+def bring_up() -> None:
+    """Make the player's tables again when an older version of the program made them, so that every accuracy in them
+    goes by today's rule. For whoever holds the pipeline's lock, before a game is added to them. It takes a second or
+    two and asks Stockfish nothing. A file that is damaged is made again as well, and stops nobody."""
+    path = coach_db()
+    if not (path.exists() and config.moves_parquet().exists()):
+        return
+    made = path.stat().st_mtime_ns
+    try:
+        if _by_one_rule(path, made):
+            return
+    except duckdb.Error as err:
+        if not _is_damaged(err):
+            raise
+        log.warning("%s cannot be read and is made again: %s", path, err)
+    build()
+    # A file with another time is read anew, and one that is older than the moves was cut short (`newcomer.cut_short`).
+    os.utime(path, ns=(made + 1_000_000, made + 1_000_000))
+
+
+# DuckDB raises these for a file that is damaged or that a newer version made. A checksum that is wrong has no class of
+# its own in Python and comes as the plain `Error`.
+UNREADABLE = (duckdb.Error, duckdb.IOException, duckdb.InvalidInputException, duckdb.SerializationException)
+# It also raises an `IOException` when it is not let at the file, as while another program has it open: the first on
+# Windows, the second everywhere else (its `local_file_system.cpp`).
+NOT_LET_IN = ("IO Error: Cannot open file", "IO Error: Could not set lock on file")
+
+
+def _is_damaged(err: duckdb.Error) -> bool:
+    """Whether DuckDB got to the file and could not make sense of it."""
+    return type(err) in UNREADABLE and not str(err).startswith(NOT_LET_IN)
+
+
+@lru_cache(maxsize=64)
+def _by_one_rule(path: Path, _made: int) -> bool:
+    from chess_coach import classify
+
+    with contextlib.closing(duckdb.connect(str(path), read_only=True)) as con:
+        return classify.by_one_rule(con)
+
+
+@lru_cache(maxsize=64)
+def _looked_at(path: Path, made: int) -> None:
+    """Once for each version of the file, before anything is read from it. A page with the older numbers is better than
+    none, so nothing that goes wrong here stops a reader. The hosted copy has nothing to make the tables from, and puts
+    a file right when it fetches it (`published`)."""
+    if hosted() or _by_one_rule(path, made):
+        return
+    try:
+        with lock.pipeline(wait_seconds=BRING_UP_SECONDS):
+            bring_up()
+    except (lock.PipelineBusyError, DatabaseBusyError, OSError, duckdb.Error) as err:
+        log.warning("%s keeps accuracies by an older rule for now: %s", path, err)
+
+
+def ready() -> Path:
+    """The file to read from, with every accuracy in it by today's rule."""
     path = coach_db()
     if not path.exists():
         raise DatabaseMissingError("The analytics database has not been built yet: run `chess-coach refresh`.")
-    con = duckdb.connect(str(path), read_only=True)
+    _looked_at(path, path.stat().st_mtime_ns)
+    return path
+
+
+@contextlib.contextmanager
+def connect() -> Iterator[duckdb.DuckDBPyConnection]:
+    """A short-lived read-only connection to coach.duckdb. Close it quickly so a rebuild can swap the file."""
+    con = duckdb.connect(str(ready()), read_only=True)
     try:
         yield con
     finally:
@@ -208,9 +299,7 @@ def sandbox(timeout_s: float = 10.0, sql: str = "") -> Iterator[duckdb.DuckDBPyC
     - A watchdog interrupts the query after `timeout_s` seconds.
     - `sql` is what will be asked, so that the state, and on a hosted copy the library, are fetched only when named.
     """
-    path = coach_db()
-    if not path.exists():
-        raise DatabaseMissingError("The analytics database has not been built yet: run `chess-coach refresh`.")
+    path = ready()
     con = duckdb.connect(
         ":memory:",
         config={

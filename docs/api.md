@@ -828,8 +828,8 @@ One of the player's games in a list.
   "analysed": true,
   "story": "lost_from_winning",
   "verdict": "Winning, then lost it. The turn came when you played 7.Bxg8: your win chance went from 97% to 38%.",
-  "accuracy": 74.2,
-  "opponent_accuracy": 81.0,
+  "accuracy": 58.1,
+  "opponent_accuracy": 71.0,
   "mistakes": 1,
   "blunders": 2,
   "patterns": ["missed_mate"],
@@ -849,6 +849,12 @@ One of the player's games in a list.
 - `rating` and `opponent_rating` are `null` when a pasted game does not say them.
 - `how` is Chess.com's word for how the game ended, for example `resigned`, `checkmated`, `timeout` or `repetition`, and `lose` when nobody said more.
 - `story`, `verdict`, `accuracy`, `opponent_accuracy`, `mistakes` and `blunders` are `null` and `patterns` is empty until the game is analysed.
+- `accuracy` is how accurate the player was in the whole game and `opponent_accuracy` how accurate their opponent was, from 0 to 100.
+  It is worked out from Stockfish's scores of the whole game: Stockfish's first choice costs nothing, and any other move costs what it gave away, and at least a little (`engine/README.md`, "Conventions").
+  So 100 means that every move was a first choice.
+  It comes close to the accuracy that Chess.com shows and will not match it.
+  It can be further off in games with many mistakes, and it is little tested in bullet games and for players rated over 1200.
+  What the API says about several games is an average of these numbers.
 - `story` and `patterns` are fixed labels worked out by rule from Stockfish's evaluations, never by a language model; `engine/README.md` lists them.
 - `verdict` is one or two sentences built only from stored numbers.
 
@@ -859,8 +865,8 @@ A `GameSummary` plus everything the review screen shows.
 ```json
 {
   "report": {
-    "accuracy_opening": 88.0,
-    "accuracy_middlegame": 61.5,
+    "accuracy_opening": 74.4,
+    "accuracy_middlegame": 44.6,
     "accuracy_endgame": null,
     "worst_phase": "middlegame",
     "chances": 3,
@@ -1805,8 +1811,8 @@ An `AiGame`:
 {
   "id": "2026-12-22-opus-5-5-vs-opus-5-6",
   "status": "done",
-  "white": { "id": "claude-opus-5-5", "name": "Opus 5.5", "accuracy": 95.6, "labels": { "Best": 29, "Blunder": 1 }, "refused": 0 },
-  "black": { "id": "claude-opus-5-6", "name": "Opus 5.6", "accuracy": 97.3, "labels": { "Best": 37, "Mistake": 1 }, "refused": 0 },
+  "white": { "id": "claude-opus-5-5", "name": "Opus 5.5", "accuracy": 88.7, "labels": { "Best": 29, "Blunder": 1 }, "refused": 0 },
+  "black": { "id": "claude-opus-5-6", "name": "Opus 5.6", "accuracy": 94.1, "labels": { "Best": 37, "Mistake": 1 }, "refused": 0 },
   "effort": "medium",
   "max_moves": 120,
   "max_minutes": 60,
@@ -1837,7 +1843,8 @@ An `AiGame`:
   - `reviewing`: the game is over and Stockfish is looking at the moves; `reviewed` counts the ones it has done.
   - `done`: every move has its label.
 - A side's `id` is one from `GET /api/ai-players`, and its `name` is what to show.
-  `accuracy` is `null` and `labels` is empty until the game is `done`, and `refused` counts the illegal moves it tried.
+  `accuracy` goes by the same rule as that of a [`GameSummary`](#gamesummary), also in a game that was reviewed before there was that rule.
+  It is `null` and `labels` is empty until the game is `done`, and `refused` counts the illegal moves it tried.
 - `said` is the side's own reason in one sentence, written before Stockfish saw the move, so it can be wrong.
   It is empty for Stockfish and for the player.
 - `label`, `eval_cp` (White's view), `best` and `comment` are Stockfish's and are there only when the game is `done`.
@@ -2345,16 +2352,16 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
   "over_time": {
     "games_each": 20,
     "blocks": [
-      { "from": "2026-11-02T10:00:00Z", "to": "2026-11-20T10:00:00Z", "games": 20, "accuracy": 71.4, "margin": 3.1,
+      { "from": "2026-11-02T10:00:00Z", "to": "2026-11-20T10:00:00Z", "games": 20, "accuracy": 72.6, "margin": 3.8,
         "mistakes_per_game": 3.2, "affected": 9 },
-      { "from": "2026-11-21T10:00:00Z", "to": "2026-12-19T10:00:00Z", "games": 20, "accuracy": 74.0, "margin": 2.8,
+      { "from": "2026-11-21T10:00:00Z", "to": "2026-12-19T10:00:00Z", "games": 20, "accuracy": 75.2, "margin": 3.4,
         "mistakes_per_game": 2.7, "affected": 6 }
     ],
     "change": "unclear",
     "says": "Your last 20 games were 2.6 points more accurate than the 20 before. That is within what chance does."
   },
   "games": [
-    { "id": "143211223344", "ended_at": "2026-12-19T10:00:00Z", "accuracy": 74.0, "outcome": "won" }
+    { "id": "143211223344", "ended_at": "2026-12-19T10:00:00Z", "accuracy": 77.8, "outcome": "won" }
   ],
   "beginnings": [
     { "color": "white", "moves": "1.e4 e5 2.Nf3", "name": "King's Knight Opening", "games": 120,
@@ -2388,7 +2395,7 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
 ```
 
 - `over_time` cuts the analysed games into groups of `games_each`, counted back from the newest, at most six, oldest first; games that do not fill a group are left out, so `blocks` is empty below 20 games.
-  `accuracy` is the average of the games and `margin` is half of its 95% range.
+  `accuracy` is the average of the accuracy of these games, each by the rule of a [`GameSummary`](#gamesummary), and `margin` is half of its 95% range.
   `affected` is how many of the games have the mistake named in `trend`.
   `change` is `better`, `worse` or `unclear`, from the accuracy of the last two groups, and `null` with fewer than two.
   It is `better` or `worse` only when the difference is more than chance would explain nineteen times in twenty; `says` puts it in one or two sentences, and the app claims no more than that.
