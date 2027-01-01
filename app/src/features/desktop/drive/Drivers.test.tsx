@@ -140,4 +140,10 @@ describe('a lesson that plays by itself has asked for its next step', () => {
     doing(() => void jest.advanceTimersByTime(20_000));
     expect(asked()).toBe(1);
   });
+
+  test('and it goes on with it when nobody stopped it', async () => {
+    await comes();
+    doing(() => void jest.advanceTimersByTime(9000));
+    expect(asked()).toBe(2);
+  });
 });
