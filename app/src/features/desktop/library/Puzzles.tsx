@@ -13,7 +13,7 @@ import { useGames } from '../games';
 import { reload, useResource } from '../resource';
 import { colorName } from '../store/model';
 import { useWorkspace } from '../store/workspace';
-import { Blank, Btn, Failed, Notice } from '../ui';
+import { Blank, Btn, Failed, Notice, showing } from '../ui';
 import { useArrival } from './arrive';
 import { Boards, Coming, Entries, Filter, Page, Section } from './Page';
 import { useSetMaker } from './practise';
@@ -229,7 +229,7 @@ function SetOf({ puzzles, at, label, onPoint }: { readonly puzzles: Parameters<t
   return (
     <div className="at-hand">
       <Boards label={label} boards={puzzles.slice(from, to)} onPoint={onPoint} />
-      {to - from < puzzles.length ? <Btn className="all" onClick={() => setAll(true)}>{`Show all ${puzzles.length}`}</Btn> : null}
+      {to - from < puzzles.length ? <Btn className="all" onClick={showing(() => setAll(true))}>{`Show all ${puzzles.length}`}</Btn> : null}
     </div>
   );
 }
@@ -275,7 +275,7 @@ function Sets({ sets, onPoint }: { readonly sets: Parameters<typeof Entries>[0][
   return (
     <Section title="Your sets">
       <Entries label="Your sets" entries={sets.slice(0, all ? undefined : FEW)} onPoint={onPoint} />
-      {sets.length > FEW && !all ? <Btn className="all" onClick={() => setAll(true)}>{`Show all ${sets.length}`}</Btn> : null}
+      {sets.length > FEW && !all ? <Btn className="all" onClick={showing(() => setAll(true))}>{`Show all ${sets.length}`}</Btn> : null}
     </Section>
   );
 }

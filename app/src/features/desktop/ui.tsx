@@ -1,5 +1,6 @@
 // The small shared parts of the web app, in plain DOM. styles/parts.css draws them.
-import { Fragment, useEffect, useId, useImperativeHandle, useRef, useState, type ButtonHTMLAttributes, type FocusEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
+import { Fragment, useEffect, useId, useImperativeHandle, useRef, useState, type ButtonHTMLAttributes, type FocusEvent, type InputHTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 
 import { useServer } from '@/api/server';
 
@@ -20,16 +21,19 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & {
   /** As high as an icon's button, where it stands beside one or in a line. */
   readonly low?: boolean;
   readonly icon?: IconName;
-  /** It keeps its width and shows three dots. */
+  /** It keeps its width, shows three dots and takes no press. It keeps the focus too, as one that is `aria-disabled` does. */
   readonly busy?: boolean;
   /** The key that does the same, shown in the button. */
   readonly hotkey?: string;
   readonly ref?: Ref<HTMLButtonElement>;
 };
 
-export function Btn({ look = 'bare', low = false, icon, busy = false, hotkey, className = '', children, disabled, ...rest }: ButtonProps) {
+export function Btn({ look = 'bare', low = false, icon, busy = false, hotkey, className = '', children, onClick, 'aria-disabled': still, ...rest }: ButtonProps) {
+  const off = busy || still === true;
+  // A form would be sent again, and a menu would open.
+  const press = off ? (event: MouseEvent) => event.preventDefault() : onClick;
   return (
-    <button type="button" className={`btn ${look}${low ? ' low' : ''} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+    <button type="button" className={`btn ${look}${low ? ' low' : ''} ${className}`} aria-disabled={off || undefined} aria-busy={busy || undefined} onClick={press} {...rest}>
       {busy && !icon ? <Dots /> : null}
       {icon ? busy ? <span className="in-place"><Dots /></span> : <Icon name={icon} /> : null}
       <span>{children}</span>
@@ -59,6 +63,8 @@ export function IconBtn(props: {
   readonly on?: boolean;
   /** The round one in ink: play and pause. */
   readonly main?: boolean;
+  /** The id of what it is about, where several have the same label. */
+  readonly about?: string;
   readonly className?: string;
   readonly onClick: () => void;
 }) {
@@ -68,6 +74,7 @@ export function IconBtn(props: {
       type="button"
       className={`ib${main ? ' main' : ''}${on ? ' on' : ''} ${props.className ?? ''}`}
       aria-label={label}
+      aria-describedby={props.about}
       aria-pressed={on}
       data-tip={label}
       data-key={props.hotkey}
@@ -90,6 +97,18 @@ export const pressed = ({ opens, run }: Press) => ({
   'aria-haspopup': opens ? ('menu' as const) : undefined,
   onClick: (event: { readonly currentTarget: Element }) => run(event.currentTarget),
 });
+
+/**
+ * For "Show all", which goes with its press: `show` brings the rest. Whoever pressed it with a key goes on at the first row
+ * that was not there. A screen reader presses like a key.
+ */
+export const showing = (show: () => void) => ({ currentTarget, detail }: MouseEvent<HTMLElement>) => {
+  const around = currentTarget.parentElement!.closest<HTMLElement>('.section, .at-hand');
+  const rows = () => [...(around?.querySelectorAll<HTMLElement>('[data-stop]') ?? [])];
+  const before = new Set(rows());
+  flushSync(show);
+  if (detail === 0) rows().find((one) => !before.has(one))?.focus();
+};
 
 // ---------- the keyboard in a list ----------
 
@@ -422,8 +441,10 @@ export function Row({ stop, ...props }: RowProps & { readonly stop?: { readonly 
   );
 }
 
-/** A square of a side's colour. */
-export const SideSquare = ({ color }: { readonly color: 'white' | 'black' }) => <i className={`square-of ${color}`} aria-hidden />;
+/** A square of a side's colour. `named` where no word beside it says which side it is. */
+export const SideSquare = ({ color, named = false }: { readonly color: 'white' | 'black'; readonly named?: boolean }) => (
+  <i className={`square-of ${color}`} {...(named ? { role: 'img', 'aria-label': color === 'white' ? 'White' : 'Black' } : { 'aria-hidden': true })} />
+);
 
 // ---------- nothing there, loading, or gone wrong ----------
 
@@ -439,10 +460,17 @@ export function Blank(props: { readonly title: string; readonly detail?: ReactNo
 }
 
 /** A line about what is around it. `error` is read out at once. */
-export function Notice({ tone = 'plain', action, children }: { readonly tone?: 'plain' | 'error'; readonly action?: ReactNode; readonly children: ReactNode }) {
+export function Notice({ tone = 'plain', action, aloud, children }: {
+  readonly tone?: 'plain' | 'error';
+  readonly action?: ReactNode;
+  /** What is read out in its place, for a line that counts: each number would be read. */
+  readonly aloud?: string;
+  readonly children: ReactNode;
+}) {
   return (
-    <div className="notice" role={tone === 'error' ? 'alert' : 'status'}>
+    <div className="notice" role={aloud !== undefined ? undefined : tone === 'error' ? 'alert' : 'status'}>
       <div className="grow">{children}</div>
+      {aloud === undefined ? null : <span className="sr-only" role="status">{aloud}</span>}
       {action}
     </div>
   );

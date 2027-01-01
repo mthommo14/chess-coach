@@ -71,10 +71,10 @@ export function SetUp() {
       <Page lead="Set up a position" about={<span role="status">{says}</span>} acts={settingGoal() === 'game' ? [toGame('ink'), toBoard('quiet')] : [toBoard('ink'), toGame('quiet')]}>
         <Section title="Begin with">
           <div className="fills">
-            <Btn look="quiet" disabled={blank} onClick={() => lay(EMPTY)}>An empty board</Btn>
+            <Btn look="quiet" aria-disabled={blank} onClick={() => lay(EMPTY)}>An empty board</Btn>
             <Btn look="quiet" onClick={() => lay(FULL)}>All the pieces</Btn>
             {there.split(' ')[0] === fenOf(FULL).split(' ')[0] ? null : <Btn look="quiet" onClick={() => lay(setupFrom(there))}>The board as it was</Btn>}
-            <Btn icon="undo-2" disabled={past.length === 0} onClick={() => setSetting(undone)}>Undo</Btn>
+            <Btn icon="undo-2" aria-disabled={past.length === 0} onClick={() => setSetting(undone)}>Undo</Btn>
           </div>
         </Section>
         <Section title="The next move">
