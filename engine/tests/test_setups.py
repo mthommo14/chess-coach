@@ -3,6 +3,7 @@
 import random
 
 import chess
+import chess.engine
 import pytest
 
 from chess_coach import path, queries
@@ -70,7 +71,9 @@ def test_two_bishops_stand_on_both_colours():
     assert not setups._fair(same, squares, (chess.BISHOP, chess.BISHOP))
 
 
-def test_stockfish_has_the_last_word_on_a_position():
+def test_stockfish_has_the_last_word_on_a_position(monkeypatch):
+    # By depth alone: in a second and a half a full computer may not get far enough to see that the rook wins.
+    monkeypatch.setattr(setups, "LIMIT", chess.engine.Limit(depth=setups.LIMIT.depth))
     assert setups._holds(chess.Board("8/8/8/4k3/8/8/8/R3K3 w - - 0 1"), "win")
     assert not setups._holds(chess.Board("8/8/8/4k3/8/8/8/R3K3 w - - 0 1"), "draw")
     # Winning, but because a rook is taken at once: that is a puzzle, and not an endgame to play out.
