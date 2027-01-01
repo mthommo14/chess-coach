@@ -53,13 +53,16 @@ export function onFull(tell: (says: string) => void): () => void {
   };
 }
 
+/** The phone app has no document. */
+const isHidden = (): boolean => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
 export function sayFull({ message }: ApiError) {
-  if (isTold || !tellFull) return;
+  if (isTold || !tellFull || isHidden()) return;
   isTold = true;
   tellFull(message);
 }
 
-/** Something was kept, so the player is told again when there is no room the next time. */
+/** Something was kept that needed room, so the player is told again when there is no room the next time. */
 export function hadRoom() {
   isTold = false;
 }

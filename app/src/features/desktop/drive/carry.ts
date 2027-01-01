@@ -46,11 +46,13 @@ interface Load {
   readonly held: Map<string, number>;
   /** Threads that the server does not take, by the change it did not take: too large, or too many. */
   readonly refused: Map<string, number>;
+  /** Threads that the server had no room for, by the size they had then. */
+  readonly cramped: Map<string, number>;
   /** Threads that are on their way, by the change that is. */
   readonly going: Map<string, number>;
 }
 
-const loadOf = (player: string | null, shelf: Shelf): Load => ({ player, shelf, since: shelf.heard().rev, unread: Number.POSITIVE_INFINITY, held: new Map(), refused: new Map(), going: new Map() });
+const loadOf = (player: string | null, shelf: Shelf): Load => ({ player, shelf, since: shelf.heard().rev, unread: Number.POSITIVE_INFINITY, held: new Map(), refused: new Map(), cramped: new Map(), going: new Map() });
 
 /** Of whoever the page is about. */
 let open: Load | null = null;
@@ -206,6 +208,8 @@ function tryAgain(error: unknown) {
 // ---------- what goes up ----------
 
 const isSame = (one: Parts, other: Parts): boolean => JSON.stringify(one) === JSON.stringify(other);
+/** In bytes. */
+const sizeOf = (sent: ReturnType<typeof sentOf>): number => new TextEncoder().encode(JSON.stringify(sent)).length;
 /** Whether it has to go up now. While the coach plays out a line it waits for the end of that, except when the page is left. */
 const isDue = (load: Load, thread: Thread, last: boolean): boolean => isToSend(thread) && (last || !isShowing(thread)) && load.refused.get(thread.id) !== thread.changed && !isHeld(load, thread.id);
 
@@ -233,9 +237,18 @@ function sayTooLong({ shelf }: Load, thread: Thread): boolean {
   return true;
 }
 
+/**
+ * The server has kept a thread of this size. That says that it has room only when it did not have the thread before, or
+ * refused it when it was no longer than now: one that gets shorter is kept without room as well.
+ */
+function isKept({ cramped }: Load, { id, carried }: Thread, size: number) {
+  if (size >= (carried?.rev ? (cramped.get(id) ?? Number.POSITIVE_INFINITY) : 0)) hadRoom();
+  cramped.delete(id);
+}
+
 /** Sends a thread as it is now, put together with what another device has made of it when there is such a thing. */
 async function send(load: Load, id: string, last = false) {
-  const { player, shelf, refused, going } = load;
+  const { player, shelf, refused, cramped, going } = load;
   for (let tries = 0; tries < TRIES; tries += 1) {
     const thread = isPast(load) ? null : shelf.thread(id);
     if (!thread || !isDue(load, thread, last) || going.get(id) === thread.changed) return;
@@ -257,6 +270,7 @@ async function send(load: Load, id: string, last = false) {
       }
       if (theirs === null) {
         shelf.bring((space) => isKeptThere(space, id, rev, changed, parts));
+        isKept(load, thread, sizeOf(sent));
         shelf.hear((was) => (was.long.includes(id) ? { ...was, long: was.long.filter((one) => one !== id) } : was));
         if (load.since === rev - 1) isHere(load, rev);
         if (shelf.thread(id)) return;
@@ -268,6 +282,7 @@ async function send(load: Load, id: string, last = false) {
       // What cannot be read here is not written over either.
       if (shelf.thread(id)?.carried?.rev !== theirs.rev) refused.set(id, changed);
     } catch (error) {
+      if (isFull(error)) cramped.set(id, sizeOf(sent));
       if (!(error instanceof ApiError && (error.code === 'bad_request' || error.code === 'too_long'))) throw error;
       // Signing out has words of its own for what did not go, and is the only one to send what is not open on the page.
       if (error.code === 'too_long' && isOpen(load) && !sayTooLong(load, thread)) return;
@@ -300,22 +315,15 @@ async function drop(load: Load, id: string, last = false) {
  */
 async function sendAll(load: Load) {
   let trouble: unknown = null;
-  let full = false;
-  const unsent = () => load.shelf.get().threads.filter(isToSend).length;
-  const before = unsent();
   const all = [...load.shelf.heard().gone.map((id) => () => drop(load, id)), ...load.shelf.get().threads.map(({ id }) => () => send(load, id))];
   for (const one of all) {
     await one().catch((error: unknown) => {
       // Away, or closed to everything that is asked.
       if (!(error instanceof ApiError) || error.status === null || error.code === 'unauthorized') throw error;
       trouble ??= error;
-      if (!isFull(error)) return;
-      full = true;
-      sayFull(error);
+      if (isFull(error)) sayFull(error);
     });
   }
-  // A thread that got shorter is kept even without room, which is no sign that there is room for the others.
-  if (!full && unsent() < before) hadRoom();
   if (trouble !== null) throw trouble;
 }
 
@@ -368,7 +376,7 @@ function goUpNow() {
   let room = LAST_WORDS;
   for (const id of workspace.heard().gone) drop(load, id, true).catch(() => undefined);
   for (const thread of workspace.get().threads.filter((one) => isDue(load, one, true))) {
-    room -= new TextEncoder().encode(JSON.stringify(sentOf(thread))).length;
+    room -= sizeOf(sentOf(thread));
     send(load, thread.id, room > 0).catch(() => undefined);
   }
 }

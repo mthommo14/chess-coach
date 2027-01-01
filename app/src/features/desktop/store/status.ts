@@ -330,11 +330,11 @@ export const conceals = (board: Board): boolean =>
   !board.revealed && (isUnsolved(board) || (!board.show && (isFinding(board) || (!board.trial && (isMyAiGame(board) || isGame(board))))));
 
 /**
- * A position beside the page of lessons, with nothing played on it yet. It can be one to find something in, so the best move
- * is told as little as in the lesson itself.
+ * A position beside the page of lessons, or that of a mistake beside any page, with nothing played on it yet. It can be one
+ * to find something in, so the best move is told as little as in the lesson or the game itself.
  */
 export const isPicture = (board: Board, library: LibraryView | null): boolean =>
-  library === 'lessons' && board.subject.kind === 'play' && !board.trial && !board.show && board.line.moves.length === 0;
+  (library === 'lessons' || (library !== null && board.from === 'progress')) && board.subject.kind === 'play' && !board.trial && !board.show && board.line.moves.length === 0;
 
 /** "Why is 19.Qxd4 bad?" */
 export const whyAsked = (fen: string, san: string): string => `Why is ${moveName(fen, san)} bad?`;

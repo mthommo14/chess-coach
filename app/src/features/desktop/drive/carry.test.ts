@@ -1020,6 +1020,59 @@ describe('a server with no room for more', () => {
     await wait(NEXT_TRY);
     expect(heard).toEqual([NO_ROOM]);
   });
+
+  test('is not told of again because the thread that it refused got shorter and was kept', async () => {
+    const laptop = await opens(atHome);
+    const heard = listens(laptop);
+    plays(laptop, 'e2e4');
+    names(laptop, 'A name for an evening');
+    await wait();
+    mockServer.full = true;
+    names(laptop, 'A name for an evening with friends');
+    await wait();
+    expect(heard).toEqual([NO_ROOM]);
+    names(laptop, 'Short');
+    await wait();
+    plays(laptop, 'e7e5');
+    await wait();
+    expect(sent('Short').boards[0]!.line.moves).toHaveLength(1);
+    expect(heard).toEqual([NO_ROOM]);
+  });
+
+  test('is told of again when it took a new thread in between', async () => {
+    const laptop = await opens(atHome);
+    const heard = listens(laptop);
+    plays(laptop, 'e2e4');
+    names(laptop, 'Evening');
+    await wait();
+    mockServer.full = true;
+    names(laptop, 'Evening with friends');
+    await wait();
+    names(laptop, 'Eve');
+    await wait();
+    mockServer.full = false;
+    starts(laptop);
+    plays(laptop, 'd2d4');
+    await wait();
+    mockServer.full = true;
+    plays(laptop, 'd7d5');
+    await wait();
+    expect(heard).toEqual([NO_ROOM, NO_ROOM]);
+  });
+
+  test('is told of when somebody is there to hear it', async () => {
+    const laptop = await opens(atHome);
+    const heard = listens(laptop);
+    mockServer.full = true;
+    plays(laptop, 'e2e4');
+    laptop.show('hidden');
+    await wait(20_000);
+    expect(kept().length).toBeGreaterThan(1);
+    expect(heard).toEqual([]);
+    await comes(laptop);
+    await wait();
+    expect(heard).toEqual([NO_ROOM]);
+  });
 });
 
 test('words that a full browser had to let go of stay on the server', async () => {

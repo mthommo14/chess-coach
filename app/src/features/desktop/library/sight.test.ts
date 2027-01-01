@@ -1,8 +1,10 @@
 import { api } from '@/api/client';
 import type { ProgressMistake } from '@/api/types';
 
+import { bestOn } from '../board/onShow';
 import { lookAt, visit } from '../drive/actions';
 import { freeBoard, type Board } from '../store/model';
+import { move } from '../store/moves';
 import { workspace } from '../store/workspace';
 import { hideToast } from '../toast';
 import { newestSight } from './progress/sights';
@@ -89,6 +91,16 @@ describe('a page that is opened at its own address', () => {
     game.come();
     await shown;
     expect(onShow()).toEqual(['board of the game']);
+  });
+
+  test.each(['progress', 'puzzles'] as const)('draws no arrow of the best move on it, which is still to be found, beside the page of %s', (view) => {
+    opens();
+    visit(view);
+    void showSight(view, { ...newestSight(mistake)!, boards: late('the game').sight.boards }, always);
+    const board = workspace.onShow();
+    const lines = [{ cp: 10_000, moves: [{ uci: 'c1c8', san: 'Qc8#' }] }];
+    expect(bestOn(board, workspace.get().library, lines)).toEqual([]);
+    expect(bestOn(move(board, 'c1h1', 0), workspace.get().library, lines)).toEqual(['c1c8']);
   });
 
   test('and keeps it when the game cannot be had', async () => {

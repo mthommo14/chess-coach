@@ -197,6 +197,16 @@ describe('several boards in one thread', () => {
     expect(activeThread(space).boards.map((board) => board.id)).toEqual(['b-1', 'c2', 's']);
   });
 
+  test('one that comes late hangs beside what somebody has gone to, and a lesson that plays there plays on', () => {
+    const lesson = newBoard('w', { kind: 'walk', id: 'walk-1', title: 'The Italian Game', walk: null, from: 0, going: true, trying: null, reply: null });
+    const playing = addBoard(two(), 'c', lesson);
+    const late = putBoardAfter(playing, 'c', boardOnShow(two()), setBoard('s', 'set'));
+    expect(activeThread(late).boards.map((board) => board.id)).toEqual(['b-1', 'c2', 'w', 's']);
+    expect(boardOnShow(late)).toMatchObject({ id: 'w', subject: { going: true } });
+    const again = putBoardAfter(late, 'c', boardOnShow(two()), setBoard('s2', 'set'));
+    expect(activeThread(again)).toEqual(activeThread(late));
+  });
+
   test('closing one goes to the board beside it, and the last one stays', () => {
     const space = closeBoard(two(), 'c2');
     expect(boardOnShow(space).id).toBe('b-1');

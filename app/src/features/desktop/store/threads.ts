@@ -283,14 +283,16 @@ const isStill = (board: Board, before: Board): boolean =>
 
 /**
  * The same for a board that took a while to come. It is only shown if the thread still shows `after` as it was: whoever
- * has gone on in the meantime, such as with another game on the same board, is not taken away from that.
+ * has gone on in the meantime, such as with another game on the same board, is not taken away from that. It hangs beside
+ * the others then, and what plays on them plays on.
  */
 export function putBoardAfter(space: Workspace, thread: string, after: Board, board: Board): Workspace {
   const home = threadOf(space, thread);
   if (!home) return space;
   const shown = boardOf(home);
   if (shown.id === after.id && isStill(shown, after)) return putBoard(space, thread, board);
-  return showBoard(putBoard(showBoard(space, after.id), thread, board), shown.id);
+  if (home.boards.some((one) => sameSubject(one.subject, board.subject))) return space;
+  return changeThread(space, thread, (now) => ({ ...now, boards: [...now.boards, pause(board)] }));
 }
 
 /**
