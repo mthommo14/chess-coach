@@ -406,6 +406,8 @@ At most one thing at a time, and only on the board on show, or on the one of two
 - A message in the pill that is about one thread, such as "You gave up" with its Undo, is only seen in that thread, and Ctrl Z does nothing for it elsewhere (`toast.ts`).
 - A result that the hosted copy does not keep, because the player's room there is full, is sent once and not again (`onFull` in `features/puzzle/attemptQueue.ts`).
   The pill says so the first time that the page is in sight, and again only after there was room; a question to the coach is answered with the server's own sentence.
+  The same message serves for a thread that finds no room there, so the two never say it one after the other (`sayFull`).
+  What becomes of such a thread, and of one that is too long, is under `PUT /api/threads/{id}` in `docs/api.md`.
 - When Stockfish on the server has searched long enough for the day, the words under a wrong try say so and until when, in the place of the reason.
   The arrow and the chances still come from Stockfish in the browser.
 - How strong Stockfish plays is said by how often it blunders, as measured in `engine/README.md`, and never by the number of a step alone.

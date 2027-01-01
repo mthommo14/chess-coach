@@ -137,8 +137,10 @@ def test_a_rebuild_gets_its_turn_while_pages_go_on_reading(data_dir):
     assert [f.name for f in config.coach_db().parent.glob("coach.duckdb*")] == ["coach.duckdb"]
 
 
-def test_a_rebuild_that_was_ended_while_it_waited_keeps_no_page(data_dir):
+def test_a_rebuild_that_was_ended_while_it_waited_keeps_no_page(data_dir, monkeypatch):
     db.build()
+    # The first read of a new file can take more than a second by itself when the computer is busy.
+    monkeypatch.setattr(db, "STANDS_BACK", 20.0)
     sign = db._sign(config.coach_db())
     sign.touch()
     old = time.time() - 60

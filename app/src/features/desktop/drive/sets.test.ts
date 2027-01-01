@@ -2,6 +2,7 @@
 import { api, ApiError } from '@/api/client';
 import type { GameReview, Job, PuzzleSet, PuzzleSetSummary } from '@/api/types';
 
+import { focusBoard } from '../board/play/open';
 import { START_FEN } from '../store/model';
 import { engineMove, playFen } from '../store/play';
 import { workspace } from '../store/workspace';
@@ -12,6 +13,8 @@ import { beginIn } from './begins';
 import { openWhenMade } from './sets';
 
 jest.mock('../motion', () => ({ reducedMotion: () => true }));
+// It waits for a frame and then looks at the page, and there is none here.
+jest.mock('../board/play/open', () => ({ ...jest.requireActual<object>('../board/play/open'), focusBoard: jest.fn() }));
 
 const FORKS = { label: 'Puzzles', message: 'Puzzles', detail: null, start: null, begins: { kind: 'puzzles', request: { count: 5, source: 'mix' } } } as const;
 const settled = async () => {
@@ -113,6 +116,7 @@ test('a game that is over and comes late to be gone through does not take the pl
   comes.at(-1)!();
   await settled();
   expect(workspace.onShow().subject.kind).toBe('game');
+  expect(focusBoard).toHaveBeenCalledTimes(1);
 
   over();
   playAgain();
@@ -121,6 +125,7 @@ test('a game that is over and comes late to be gone through does not take the pl
   await settled();
   expect(workspace.onShow()).toMatchObject({ id, subject: { kind: 'play' }, line: { moves: [] } });
   expect(workspace.active().boards.map(({ subject }) => subject.kind)).toEqual(['play', 'game']);
+  expect(focusBoard).toHaveBeenCalledTimes(1);
 });
 
 test('a game that the server is slow to give pulls nobody back either', async () => {
