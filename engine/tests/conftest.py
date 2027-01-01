@@ -83,6 +83,15 @@ def no_stockfish_is_left_behind():
     engine.close()
 
 
+@pytest.fixture(autouse=True, scope="session")
+def stockfish_may_be_silent_for_longer():
+    """With several whole runs at once it has said nothing for a minute, and was ended as if it were broken."""
+    with pytest.MonkeyPatch.context() as here:
+        here.setattr(engine, "SILENCE", 600.0)
+        engine.close()  # the next processes take it from there
+        yield
+
+
 @pytest.fixture(autouse=True)
 def every_search_is_a_search(monkeypatch):
     """Nothing Stockfish found in one test answers the next. Turning the cache on in a test ends with it."""
