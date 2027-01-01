@@ -379,6 +379,7 @@ At most one thing at a time, and only on the board on show, or on the one of two
 - It pauses when the page is hidden or another thread is opened.
 - With reduced motion it starts paused, and changes at once.
 - In a lesson that is only watched the next step comes after the time its words need, except where there is something to choose.
+  A lesson that is stopped while that step is on its way puts it on the board at its beginning and waits there, because the server has gone on already (`goWalk` in `drive/walks.ts`).
 
 ## The coach
 

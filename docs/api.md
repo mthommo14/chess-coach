@@ -2440,6 +2440,7 @@ No model has a part in it, and the coach's tool `whats_next` reads the same, so 
 
 - `level` is the level the path is for.
   It is the player's own, or the next one up when they know or have skipped every step of theirs.
+  Somebody who has played a whole game against Stockfish and finished no lesson on a piece knows how the pieces move: those steps are never `now` and do not hold them back.
 - `kind` is `path`, or `desk` for a `master`: ways of working with no order, where `now` is `null` and every step is `open`.
 - `says` is one true sentence about where they stand, for the head of the page.
 - `now` is the id of the step to offer, with its button, or `null` when there is nothing to do before tomorrow; `says` then says so.
