@@ -65,7 +65,7 @@ export class FakeThreads {
       keepThread: (id: string, { rev, age, thread }: { rev: number; age: number; thread: object }) => {
         const text = JSON.stringify(thread);
         return answer(`keep ${id}`, () => {
-          if (text.length > this.largest) throw new ApiError('bad_request', 'too large', 400);
+          if (text.length > this.largest) throw new ApiError('too_long', 'too long', 400);
           if (this.trips && text.includes(this.trips)) throw new ApiError('internal', 'Something went wrong.', 500);
           const row = this.rows.get(id);
           if (row && row.rev !== rev) return { rev: row.rev, theirs: this.told(id) };

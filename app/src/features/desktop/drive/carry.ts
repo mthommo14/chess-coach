@@ -218,6 +218,21 @@ function myName({ shelf }: Load): string {
   return by;
 }
 
+/**
+ * A thread that is too long for the server stays in this browser, and the player hears that once, also when the page is
+ * opened again. False when nobody is there to hear it.
+ */
+function sayTooLong({ shelf }: Load, thread: Thread): boolean {
+  if (shelf.heard().long.includes(thread.id)) return true;
+  if (document.visibilityState === 'hidden') return false;
+  shelf.hear((was) => ({ ...was, long: [...was.long.filter((id) => shelf.thread(id)), thread.id] }));
+  showToast(`"${cut(titleOf(thread))}" has grown too long to go to your other devices. What is new in it stays in this browser. Begin a new thread to have it everywhere.`, {
+    short: 'Too long to save. Begin a new thread.',
+    tone: 'error',
+  });
+  return true;
+}
+
 /** Sends a thread as it is now, put together with what another device has made of it when there is such a thing. */
 async function send(load: Load, id: string, last = false) {
   const { player, shelf, refused, going } = load;
@@ -242,6 +257,7 @@ async function send(load: Load, id: string, last = false) {
       }
       if (theirs === null) {
         shelf.bring((space) => isKeptThere(space, id, rev, changed, parts));
+        shelf.hear((was) => (was.long.includes(id) ? { ...was, long: was.long.filter((one) => one !== id) } : was));
         if (load.since === rev - 1) isHere(load, rev);
         if (shelf.thread(id)) return;
         // It was deleted here while it was on its way.
@@ -252,7 +268,9 @@ async function send(load: Load, id: string, last = false) {
       // What cannot be read here is not written over either.
       if (shelf.thread(id)?.carried?.rev !== theirs.rev) refused.set(id, changed);
     } catch (error) {
-      if (!(error instanceof ApiError && error.code === 'bad_request')) throw error;
+      if (!(error instanceof ApiError && (error.code === 'bad_request' || error.code === 'too_long'))) throw error;
+      // Signing out has words of its own for what did not go, and is the only one to send what is not open on the page.
+      if (error.code === 'too_long' && isOpen(load) && !sayTooLong(load, thread)) return;
       refused.set(id, changed);
       return;
     } finally {

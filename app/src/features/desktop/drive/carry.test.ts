@@ -255,6 +255,50 @@ describe('a thread from the laptop', () => {
     expect(named(laptop, 'Evening')!.boards[0]!.trial).toMatchObject({ lead: 2, line: { cursor: 0 } });
   });
 
+  test('that is too long is said once, also when the page is opened again, and once more after it was kept', async () => {
+    const says = expect.stringMatching(/"Long" has grown too long .* Begin a new thread/);
+    const laptop = await opens(atHome);
+    plays(laptop, 'e2e4');
+    names(laptop, 'Long');
+    await wait();
+    mockServer.largest = 100;
+    plays(laptop, 'e7e5');
+    await wait();
+    expect(told(laptop)).toEqual(says);
+    await wait(20_000);
+    plays(laptop, 'g1f3');
+    await wait();
+    expect(told(laptop)).toBeNull();
+    laptop.close();
+    const again = await opens(atHome);
+    await wait();
+    expect([told(again), sans(named(again, 'Long'))]).toEqual([null, ['e4', 'e5', 'Nf3']]);
+    mockServer.largest = Number.POSITIVE_INFINITY;
+    goes(again, 'Long');
+    plays(again, 'b8c6');
+    await wait();
+    expect(sent('Long').boards[0]!.line.moves).toHaveLength(4);
+    mockServer.largest = 100;
+    plays(again, 'f1b5');
+    await wait();
+    expect(told(again)).toEqual(says);
+  });
+
+  test('that is too long is said when somebody is there to hear it', async () => {
+    const laptop = await opens(atHome);
+    plays(laptop, 'e2e4');
+    names(laptop, 'Long');
+    await wait();
+    mockServer.largest = 100;
+    plays(laptop, 'e7e5');
+    laptop.show('hidden');
+    await wait(20_000);
+    expect(told(laptop)).toBeNull();
+    await comes(laptop);
+    await wait();
+    expect(told(laptop)).toMatch(/too long/);
+  });
+
   test('that is too large stays here, and is not sent again until it changes', async () => {
     mockServer.largest = 100;
     const laptop = await opens(atHome);

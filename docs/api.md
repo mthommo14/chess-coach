@@ -92,7 +92,7 @@ Every non-2xx response has this body:
 { "error": { "code": "not_found", "message": "Puzzle set 42 does not exist." } }
 ```
 
-`code` is one of `unauthorized`, `not_found`, `bad_request`, `expired`, `conflict`, `moved_on`, `too_many`, `closed`, `full`, `unavailable`, `internal`.
+`code` is one of `unauthorized`, `not_found`, `bad_request`, `expired`, `conflict`, `moved_on`, `too_many`, `closed`, `full`, `too_long`, `unavailable`, `internal`.
 `message` is a full sentence that is safe to show to the user.
 Where waiting helps, as with `too_many`, the error also has `retry_at`, the time from which it is worth trying again.
 The `message` then says why, and may end with a sentence that says when ("Try again in 40 minutes.").
@@ -1599,7 +1599,9 @@ Keeps a thread as it is on this device now.
 - An answer with a `rev` that is no higher than the one that was sent comes only from a server that has lost its threads and has been filled again by another device.
   The browser then sends all of its own again, and asks for all that are there.
 - A deleted thread comes back when `rev` is that of its deletion, which is what Undo does.
-- `400` with `bad_request` when the thread has more than 256,000 characters, or when it would be one more than the 1,000 that a player can have.
+- `400` with `too_long` when the thread has more than 256,000 characters.
+  The app then keeps it in the browser only, and tells the player once to begin a new one.
+- `400` with `bad_request` when it would be one more than the 1,000 that a player can have.
   The app then keeps it in the browser only.
 - `413` with `full` when the thread would add to what the player keeps and there is no room for that.
   The app keeps it in the browser, tells the player once what makes room, and sends it again every minute until it is kept.

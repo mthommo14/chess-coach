@@ -12,6 +12,7 @@ export type ErrorCode =
   | 'too_many'
   | 'closed'
   | 'full'
+  | 'too_long'
   | 'unavailable'
   | 'signed_out'
   | 'internal';

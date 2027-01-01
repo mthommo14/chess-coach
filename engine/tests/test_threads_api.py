@@ -107,7 +107,7 @@ def test_many_threads_come_in_parts(client, monkeypatch):
 
 def test_there_is_a_limit_to_the_size_and_the_number(client, monkeypatch):
     refused = keep(client, "t_1", thread={"text": "x" * threads_api.LARGEST}, status=400)
-    assert "too large" in refused["error"]["message"]
+    assert refused["error"]["code"] == "too_long" and "Begin a new one" in refused["error"]["message"]
     monkeypatch.setattr(threads_api, "MOST", 2)
     for name in ("t_1", "t_2"):
         keep(client, name)
