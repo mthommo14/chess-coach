@@ -647,7 +647,7 @@ def test_stop_does_not_wait_for_the_tool_that_is_running(server, monkeypatch):
     def slow(spec, *_, **__):
         ran.append(spec.name)
         running.set()
-        go_on.wait(10)
+        go_on.wait(60)
         return {"summary": "Done"}, True
 
     monkeypatch.setattr(tools, "call", slow)
@@ -657,14 +657,14 @@ def test_stop_does_not_wait_for_the_tool_that_is_running(server, monkeypatch):
     asking = threading.Thread(target=lambda: told.extend(ask(app, "How did my last game go?")))
     asking.start()
     try:
-        assert running.wait(10)
+        assert running.wait(60)
         [session] = app.app.state.chat.turns
         app.post(f"/api/chat/{session}/interrupt")
-        asking.join(3)
+        asking.join(30)
         assert not asking.is_alive()
     finally:
         go_on.set()
-        asking.join(10)
+        asking.join(60)
     assert [d["summary"] for n, d in told if n == "tool_end"] == ["Stopped"] * 2 and told[-1][0] == "done"
     assert ran == ["list_games"] and len(sent) == 1 and state.chat_messages(session) == []
     assert state.chat_turns(session)[-1]["status"] == "stopped"

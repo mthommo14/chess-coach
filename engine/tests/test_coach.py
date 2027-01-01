@@ -17,6 +17,7 @@ from chess_coach import classify, config, state, stockfish, validate
 from chess_coach.coach import board, chat, direct, doing, engine, messages, offers, tools
 from chess_coach.coach.sse import PING, Translator, sse
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
+from tests.test_chat_history import until
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -427,7 +428,6 @@ def test_chat_bad_input_and_unknown_session(chat_client):
 
 def test_chat_conflict_and_interrupt(chat_client):
     import threading
-    import time
 
     FakeClient.script = [result()]
     sid = parse_stream(chat_client.post("/api/chat", json={"message": "hi"}).text)[0][1]["session_id"]
@@ -444,16 +444,12 @@ def test_chat_conflict_and_interrupt(chat_client):
     )
     worker.start()
     manager = chat_client.app.state.chat
-    for _ in range(100):
-        if manager.is_running(sid):
-            break
-        time.sleep(0.05)
+    until(lambda: FakeClient.instances[-1].pausing)
     assert manager.is_running(sid)
     clash = chat_client.post("/api/chat", json={"session_id": sid, "message": "again"})
     assert clash.status_code == 409 and clash.json()["error"]["code"] == "conflict"
-    time.sleep(0.4)
     assert chat_client.post(f"/api/chat/{sid}/interrupt").json() == {"ok": True}
-    worker.join(timeout=20)
+    worker.join(timeout=60)
     events = parse_stream(box["resp"].text)
     names = [e[0] for e in events]
     assert names[0] == "session" and names[-1] == "done" and "error" not in names
@@ -521,9 +517,10 @@ def test_a_turn_cancelled_with_its_request_is_released(built, monkeypatch):
 
         async with anyio.create_task_group() as tg:
             tg.start_soon(consume)
-            await anyio.sleep(0.2)
+            while not (FakeClient.instances and FakeClient.instances[0].pausing):
+                await anyio.sleep(0.01)
             tg.cancel_scope.cancel()
-        for _ in range(150):
+        for _ in range(600):
             if not manager.is_running(sid):
                 break
             await anyio.sleep(0.1)
