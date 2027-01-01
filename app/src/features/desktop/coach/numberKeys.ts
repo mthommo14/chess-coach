@@ -1,6 +1,8 @@
 // The keys 1 to 9 for what can be pressed in the sheet, such as the answers on the text box.
 import { useEffect, useEffectEvent, useState } from 'react';
 
+import { back } from '../shell/boards/back';
+import { menu } from '../shell/fold/menu';
 import { isComposing } from '../shell/keymap';
 
 /** How long a number in an empty text box waits for more of it: "10 puzzles", "1.e4", "2100". After that it is an answer. */
@@ -30,6 +32,9 @@ export function aimOf(event: Pick<KeyboardEvent, 'code' | 'altKey' | 'ctrlKey' |
   return field && field.value !== '' ? null : { index: number - 1, field };
 }
 
+/** Whether something lies over the answers: a window, the menu with the search, all the boards, or a page of the library. */
+const isCovered = () => menu.now() !== null || back.now() !== null || document.querySelector(':popover-open, dialog[open], [data-sheet="talk"][inert]') !== null;
+
 /**
  * Calls `onPress` with the place of the one a number key is for, while there are any and nothing lies over the page. `typed`
  * says that the number stands in the text box and has to go from there. Returns the one that a number waits for, so that it
@@ -38,7 +43,7 @@ export function aimOf(event: Pick<KeyboardEvent, 'code' | 'altKey' | 'ctrlKey' |
 export function useNumberKeys(labels: readonly string[], onPress: (index: number, typed: boolean) => void): number | null {
   const [aim, setAim] = useState<(Aim & { readonly label: string }) | null>(null);
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.repeat || document.querySelector(':popover-open, dialog[open]')) return;
+    if (event.defaultPrevented || event.repeat || isCovered()) return;
     const found = aimOf(event, labels.length);
     if (!found) return;
     if (found.field) return setAim({ ...found, label: labels[found.index]! });
