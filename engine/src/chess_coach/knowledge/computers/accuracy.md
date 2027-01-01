@@ -12,6 +12,7 @@ So do not compare two games by it.
 Two sites can also give different numbers for the same game, because their formulas differ.
 In this app the engine's first choice costs nothing, and any other move costs what it gave away, and at least a little.
 Its number comes close to the one on Chess.com, and will not be the same.
+It can be further off in games with many mistakes.
 It is little tested in bullet games and for players rated over 1200, so trust it less there.
 To see whether you improve, count serious mistakes over many games.
 

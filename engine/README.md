@@ -707,7 +707,10 @@ A new push puts everything in place of the old, and who searches meanwhile finds
     A side without a move has no accuracy, which is not a 0.
   - A number about several games is an average of the games' own accuracies, and in the KPI report their median.
   - It comes close to Chess.com's and will not match it.
-    In 25 rapid and blitz games that its numbers were not chosen from, it was 1.8 points off on average and 6.5 at the most.
+    It was tested twice on rapid and blitz games that its numbers were not chosen from.
+    In 25 games of one player and their opponents, all rated between about 700 and 1200, it was 1.8 points off on average and 6.5 at the most.
+    In 38 public games of other players, rated from under 300 to over 1200, it was 3.7 points off on average (95% range 2.7 to 4.9) and 21.0 at the most.
+    It can be further off in games with many mistakes: for the nine scores in the second test that Chess.com put under 40, it was 7.6 points off on average, and too low for six of them.
     It is little tested in bullet games and for players rated over 1200, and may be further off there.
 - Move labels use Chess.com's published expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
 - Benchmark: the games that ended in the 30 days before the player's coaching began, of the kind their numbers are about, which is rapid unless set.

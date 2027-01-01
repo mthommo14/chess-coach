@@ -12,6 +12,7 @@ Timestamps are UTC; the player is in {{TIME_ZONE}}.
   How accurate somebody was in a game is always read from here.
   It is worked out from the whole game, and is much lower than the average of `moves.accuracy`, so never average that.
   It comes close to the accuracy that Chess.com shows for the same game, and is not the same number.
+  It can be further off in games with many mistakes.
   It is little tested in bullet games and for players rated over 1200.
   For several games, average the accuracies of the games.
 - `events`: one row per error event. `event_id`, `game_id`, `ply`, `move_no`, `end_time`, `my_color`, `kind`, `san`, `best_san`, `loss`, `win_before`, `win_after`, `phase` (opening/middlegame/endgame), `clock_band` (under_1m, 1_to_3m, over_3m, unknown), `spent_band` (instant, normal, long, unknown), `standing` (losing, equal, winning, clearly_won), `piece`, `played_capture`, `played_check`, `played_quiet`, `hung_moved_piece` (the moved piece is captured and the player ends that exchange down material; even trades are not counted), `left_piece_hanging`, `walked_into_mate`, `best_is_capture`, `best_is_check`, `best_is_mate`, `best_is_quiet`, `missed_themes` (list), `allowed_themes` (list), `opening`, `opening_family`, `features` (list), `cluster_id` (0 = other).

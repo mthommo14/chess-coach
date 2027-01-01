@@ -852,7 +852,8 @@ One of the player's games in a list.
 - `accuracy` is how accurate the player was in the whole game and `opponent_accuracy` how accurate their opponent was, from 0 to 100.
   It is worked out from Stockfish's scores of the whole game: Stockfish's first choice costs nothing, and any other move costs what it gave away, and at least a little (`engine/README.md`, "Conventions").
   So 100 means that every move was a first choice.
-  It comes close to the accuracy that Chess.com shows and will not match it, and it is little tested in bullet games and for players rated over 1200.
+  It comes close to the accuracy that Chess.com shows and will not match it.
+  It can be further off in games with many mistakes, and it is little tested in bullet games and for players rated over 1200.
   What the API says about several games is an average of these numbers.
 - `story` and `patterns` are fixed labels worked out by rule from Stockfish's evaluations, never by a language model; `engine/README.md` lists them.
 - `verdict` is one or two sentences built only from stored numbers.

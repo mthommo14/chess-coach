@@ -49,7 +49,8 @@ These come from the original analysis the project grew out of and must stay the 
 - Per-move accuracy uses Lichess's formula: `103.1668 * exp(-0.04354 * (win_before - win_after)) - 3.1669`, clamped to 0-100, from the mover's side.
   This is the accuracy of one move, as `moves` keeps it.
 - A game's accuracy (`game_accuracy.py`) is worked out from Stockfish's scores of the whole game, and is not an average of its moves' accuracy.
-  It comes close to Chess.com's accuracy and will not match it, and it is little tested in bullet games and for players rated over 1200.
+  It comes close to Chess.com's accuracy and will not match it.
+  It can be further off in games with many mistakes, and it is little tested in bullet games and for players rated over 1200.
   [engine/README.md](engine/README.md#conventions) has the rule and how it was tested.
 - Move labels use Chess.com's expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
 - When coaching began, the coaching focus and the time zone are settings of each player (`config.coaching()`), never constants.
