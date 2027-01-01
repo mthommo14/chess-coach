@@ -1163,13 +1163,15 @@ def counts(tables: Collection[str] = STATE_TABLES) -> dict[str, int]:
 
 
 class SharedStateError(RuntimeError):
-    """Asked to back up or empty the hosted state, which is done in Supabase and not from here."""
+    """Asked to back up or empty the hosted state, which is not done here: `backup.py` saves it, and only Supabase
+    empties it."""
 
 
 def _only_here() -> None:
     if shared_state():
         raise SharedStateError(
-            "The app state is in Supabase. Back it up or empty it there; this works on state.sqlite."
+            "The app state is in Supabase. `chess-coach backup` saves it, and it can only be emptied there; "
+            "this works on state.sqlite."
         )
 
 

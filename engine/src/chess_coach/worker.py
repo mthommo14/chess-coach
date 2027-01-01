@@ -30,6 +30,7 @@ import httpx
 
 from chess_coach import (
     accounts_store,
+    alive,
     build,
     config,
     endpoints,
@@ -52,6 +53,7 @@ PROGRAM = "chess_coach.cli"
 TOKEN = "CHESS_COACH_WORK_TOKEN"  # by which the process of a job shows that the job is still its own
 LOOK = 3.0  # seconds between two questions whether there is something to do
 SIGN = 30.0  # and between two signs of life
+ALIVE = 60.0  # and between two for whoever watches from outside
 HOLD = 10.0  # and between two times that a job is held for another minute
 NIGHT = 600.0  # and between two looks for whom it is night
 TIDY = 3600.0  # and between two times that what is left of people who are gone is cleared away
@@ -166,6 +168,8 @@ class Worker:
             if self._away:
                 log.warning("the database is back")
             self._away = False
+            if self._is_time("alive", ALIVE):  # not while the database is away, because then no games are looked at
+                alive.tell(alive.WORKER)
         except postgres.UnavailableError as err:
             if not self._away:
                 log.warning("the database cannot be reached: %s", type(err).__name__)

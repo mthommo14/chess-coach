@@ -32,7 +32,7 @@ from chess_coach.config import player
 SCHEMA_NAME = "chess_coach"  # the usual player's; any other has their id after it
 PORT = 6543
 LOCK = 7_221_904_118  # any fixed number: the advisory lock of the usual player's schema (`lock_of`)
-MAX_CONNECTIONS = 4  # for each copy of the program
+MAX_CONNECTIONS = 4  # for each copy of the program, and `alive.py` asks on one of its own
 MAKING = 2  # of them at most make tables for new players, so that whoever is here already finds one free
 ROW_BYTES = 200  # what a row takes besides its values: its header and its entries in the indexes, near enough
 WAIT_SECONDS = 15  # for a free connection
@@ -128,7 +128,7 @@ def settings() -> dict:
     """How to reach Supabase's pooler, from the same variables the rest of the hosted copy uses."""
     missing = [k for k in ("SUPABASE_URL", "SUPABASE_DB_HOST", "SUPABASE_DB_PASSWORD") if not os.environ.get(k)]
     if missing:
-        raise RuntimeError(f"CHESS_COACH_STATE=postgres also needs {', '.join(missing)}.")
+        raise RuntimeError(f"The database of the hosted copy needs {', '.join(missing)}.")
     project = urlsplit(os.environ["SUPABASE_URL"]).hostname.split(".")[0]
     return {
         "host": os.environ["SUPABASE_DB_HOST"],
@@ -196,15 +196,16 @@ def close() -> None:
         _ready.clear()
 
 
-def migrate(con: psycopg.Connection, schema: str) -> None:
-    """Take the steps this schema has not had, all in one transaction. It is made if it is not there.
+def migrate(con: psycopg.Connection, schema: str, only: set[int] | None = None) -> None:
+    """Take the steps this schema has not had, or only those with these numbers, all in one transaction. It is made if
+    it is not there.
 
     One transaction and few questions, because a new player waits for it, and so does whoever needs their connection."""
     try:
         had = _steps_had(con, schema)
     except psycopg.errors.UndefinedTable:
         had = set()
-    if not _missing(had):
+    if not _missing(had, only):
         return
     with con.transaction():
         con.execute("SELECT pg_advisory_xact_lock(%s)", (lock_of(schema),))  # two copies may start together
@@ -214,7 +215,7 @@ def migrate(con: psycopg.Connection, schema: str) -> None:
             con.execute(f"CREATE SCHEMA {schema}")
         con.execute(f"SET LOCAL search_path TO {schema}")
         con.execute(from_sqlite(migrations.TABLE))
-        steps = _missing(_steps_had(con, schema))  # another copy may have taken some meanwhile
+        steps = _missing(_steps_had(con, schema), only)  # another copy may have taken some meanwhile
         if not steps:
             return
         usual = schema == SCHEMA_NAME
@@ -228,8 +229,9 @@ def _steps_had(con: psycopg.Connection, schema: str) -> set[int]:
     return {row[0] for row in con.execute(f"SELECT number FROM {schema}.migrations")}
 
 
-def _missing(had: set[int]) -> list[migrations.Migration]:
-    return [step for step in migrations.MIGRATIONS if step.number not in had]
+def _missing(had: set[int], only: set[int] | None) -> list[migrations.Migration]:
+    wanted = (step for step in migrations.MIGRATIONS if only is None or step.number in only)
+    return [step for step in wanted if step.number not in had]
 
 
 def private(schema: str) -> str:

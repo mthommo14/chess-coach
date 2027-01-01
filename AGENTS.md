@@ -66,6 +66,7 @@ These come from the original analysis the project grew out of and must stay the 
 - `coach.duckdb` is rebuilt whole by the pipeline and swapped in atomically; `state.sqlite` holds puzzle sets, attempts and chat sessions and is never touched by a rebuild.
 - `state.py` is the only way to the state, because the hosted copy keeps it in Postgres.
   SQL there must work in both, and `tests/test_shared_state.py` compares them.
+  Only `backup.py` goes past it, because it copies the tables in Postgres as they are.
 - A change to the state's tables is a new step at the end of `migrations.py`.
   Never edit a step that has gone out, and only add: the version before it still runs while a new one goes live.
 - There is one hosted copy, and anyone can open an account on it with an email address and a code (`CHESS_COACH_SIGN_UP`).

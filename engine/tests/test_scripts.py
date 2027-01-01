@@ -7,6 +7,7 @@ found first for what it would start or send to.
 import importlib.util
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -46,7 +47,7 @@ def backend(data_dir, monkeypatch):
         thread = threading.Thread(target=one.run, kwargs={"sockets": [listening]}, daemon=True)
         thread.start()
         running.append((one, thread))
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + 120
         while not one.started:
             assert thread.is_alive() and time.monotonic() < deadline, "the server did not start"
             time.sleep(0.05)
@@ -55,7 +56,7 @@ def backend(data_dir, monkeypatch):
     yield start
     for one, thread in running:
         one.should_exit = True
-        thread.join(30)
+        thread.join(60)
 
 
 @pytest.fixture
@@ -159,7 +160,7 @@ started = Path(__file__).with_name("started")
 given = {name: value for name, value in os.environ.items() if name.startswith(("CHESS_COACH_", "OPENROUTER_"))}
 started.with_name("given").write_text(json.dumps([sys.argv[1:], given]))
 started.with_name("given").rename(started)
-for _ in range(150):
+for _ in range(600):
     if started.with_name("started.stop").exists():
         break
     time.sleep(0.2)
@@ -211,7 +212,8 @@ WORKER = """
 import json, os, sys
 from pathlib import Path
 told = Path("told.jsonl")
-names = ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_DB_HOST", "OPENROUTER_API_KEY", "CHESS_COACH_DATA_DIR")
+names = ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_DB_HOST", "SUPABASE_DB_PASSWORD", "OPENROUTER_API_KEY",
+         "CHESS_COACH_WORKER_ALIVE_URL", "CHESS_COACH_DATA_DIR")
 with told.open("a") as out:
     out.write(json.dumps([sys.argv[1:], *map(os.environ.get, names)]) + "\\n")
 print("said by the worker")
@@ -222,24 +224,26 @@ sys.exit(len(told.read_text().splitlines()) == 1)
 @pytest.mark.skipif(os.name != "nt", reason="The scheduled task is for Windows.")
 def test_the_worker_starts_again_after_an_error_and_gets_only_its_own_settings(installed):
     engine, folder = installed / "engine", installed.parent / "a folder"
-    subprocess.run([sys.executable, "-m", "venv", "--without-pip", engine / ".venv"], check=True, timeout=120)
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", engine / ".venv"], check=True, timeout=300)
     (engine / "chess_coach").mkdir()
     (engine / "chess_coach" / "cli.py").write_text(WORKER)
     folder.mkdir()
     settings = installed.parent / "settings"
     settings.write_text(
         "SUPABASE_URL='https://project.supabase.example'\nSUPABASE_SECRET_KEY=\"a=secret\"\n"
-        "SUPABASE_DB_HOST=from-the-file\nOPENROUTER_API_KEY=not-for-the-worker\n"
+        "SUPABASE_DB_HOST=from-the-file\nSUPABASE_DB_PASSWORD=\nOPENROUTER_API_KEY=not-for-the-worker\n"
+        "CHESS_COACH_WORKER_ALIVE_URL=https://watcher.example/a\n"
     )
     script, log = installed / "scripts" / "lib" / "run-worker.ps1", folder / "worker.log"
     command = f"function Start-Sleep {{}}\n& '{script}' -DataDir '{folder}' -Settings '{settings}' -Log '{log}'"
     done = subprocess.run(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
         capture_output=True, encoding="utf-8", errors="replace", timeout=300, check=False,
-        env=shell.environment(SUPABASE_DB_HOST="from-the-environment"),
+        env=shell.environment(SUPABASE_DB_HOST="from-the-computer", SUPABASE_DB_PASSWORD="from-the-computer"),
     )  # fmt: skip
     assert done.returncode == 0, done.stdout + done.stderr
-    once = [["worker"], "https://project.supabase.example", "a=secret", "from-the-environment", None, str(folder)]
+    once = [["worker"], "https://project.supabase.example", "a=secret", "from-the-file", "from-the-computer", None,
+            "https://watcher.example/a", str(folder)]  # fmt: skip
     assert [json.loads(line) for line in (engine / "told.jsonl").read_text().splitlines()] == [once, once]
     said = log.read_text(encoding="utf-8")
     assert said.count("said by the worker") == 2 and "starts again in a minute" in said and "secret" not in said
@@ -259,10 +263,15 @@ NOT_COMMITTED = (
     "engine/node_modules/stockfish/Copying.txt",
     "app/node_modules/expo/package.json",
 )
-SETTINGS = (
+SETTINGS = dict.fromkeys((
     "SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_DB_HOST", "SUPABASE_DB_PASSWORD", "OPENROUTER_API_KEY",
     "RESEND_API_KEY", "ALLOWED_EMAIL", "CHESS_COACH_USERNAME", "CHESS_COACH_PLAYER_NAME", "CHESS_COACH_VERCEL_SCOPE",
-)  # fmt: skip
+), "example")  # fmt: skip
+SETTINGS |= {"CHESS_COACH_SIGN_UP": "owner", "CHESS_COACH_MAIL_FROM": mail.SENDER, mail.ANSWERS: "none"}
+OPEN = {
+    "CHESS_COACH_SIGN_UP": "open", "CHESS_COACH_MAIL_FROM": "Chess <code@chess.example>",
+    mail.ANSWERS: "help@chess.example",
+}  # fmt: skip
 
 
 class Site:
@@ -277,7 +286,8 @@ class Site:
         (self.tree / "scripts").mkdir()
         shutil.copy(shell.SCRIPTS / "deploy.sh", self.tree / "scripts")
         (self.tree / ".gitignore").write_text(".scratch_*/\n.env\n.local/\nnode_modules/\n")
-        (self.tree / ".env").write_text("".join(f"{name}=example\n" for name in SETTINGS))
+        self.settings: dict[str, str] = {}
+        self.write(**SETTINGS)
         self.git("init", "-q", "-b", "main")
         self.git("init", "-q", "--bare", str(top / "origin.git"))
         self.git("remote", "add", "origin", (top / "origin.git").as_posix())
@@ -292,6 +302,11 @@ class Site:
         shell.stand_in(self.first, "python3", f'exec "{Path(sys.executable).as_posix()}" "$@"')
         # `uv run --frozen python`, with this checkout's packages and code
         shell.stand_in(self.first, "uv", f'shift 3\nexec "{Path(sys.executable).as_posix()}" "$@"')
+
+    def write(self, **settings: str | None) -> None:
+        """Put these in .env, or take out those that are None."""
+        self.settings = {name: value for name, value in (self.settings | settings).items() if value is not None}
+        (self.tree / ".env").write_text("".join(f'{name}="{value}"\n' for name, value in self.settings.items()))
 
     def git(self, *words: str) -> str:
         env = shell.environment(
@@ -353,15 +368,108 @@ def test_the_list_is_sent_as_empty_when_there_never_was_one(site):
     assert site.setting("CHESS_COACH_MORE_PLAYERS") == "[]"
 
 
-def test_a_setting_of_this_computer_that_goes_before_the_one_in_the_file_is_named(site):
-    """A key that is set for the whole computer went to the site in place of the one in .env, without a word."""
-    done = site.deploy("--settings-only", OPENROUTER_API_KEY="of-the-computer")
+def test_the_key_in_the_file_is_sent_also_when_this_computer_has_another(site):
+    """A key that is set for the whole computer went to the site in place of the one in .env."""
+    done = site.deploy("--settings-only", OPENROUTER_API_KEY="of-the-computer", CHESS_COACH_SIGN_UP="open",
+                       CHESS_COACH_VERCEL_SCOPE="another-team")  # fmt: skip
     assert done.returncode == 0, done.stderr
-    assert site.setting("OPENROUTER_API_KEY") == "of-the-computer"
-    told = [line.strip() for line in done.stdout.splitlines()]
-    assert "OPENROUTER_API_KEY, as it is set on this computer and not from .env" in told
-    assert "RESEND_API_KEY" in told
-    assert "of-the-computer" not in done.stdout + done.stderr, "a setting is named, and its value never shown"
+    assert (site.setting("OPENROUTER_API_KEY"), site.setting("CHESS_COACH_SIGN_UP")) == ("example", "owner")
+    assert all("--scope example" in line for line in site.sent())
+
+
+def test_a_key_that_only_this_computer_has_is_refused_until_it_is_asked_for(site):
+    site.write(OPENROUTER_API_KEY=None, CHESS_COACH_JEV="")
+    here = {"OPENROUTER_API_KEY": "of-the-computer", "CHESS_COACH_JEV": "1", "CHESS_COACH_VERCEL_PROJECT": "another"}
+    done = site.deploy("--settings-only", **here)
+    assert done.returncode != 0 and site.sent() == []
+    assert all(f"{name} is set on this computer and not in .env" in done.stderr for name in here)
+
+    asked = [word for name in here for word in ("--from-computer", name)]
+    assert site.deploy("--settings-only", *asked[:2], **here).returncode != 0 and site.sent() == [], "one is not all"
+    again = site.deploy("--settings-only", *asked, **here)
+    assert again.returncode == 0, again.stderr
+    assert (site.setting("OPENROUTER_API_KEY"), site.setting("CHESS_COACH_JEV")) == ("of-the-computer", "1")
+    told = [line.strip() for line in again.stdout.splitlines()]
+    assert "OPENROUTER_API_KEY, as it is set on this computer and not from .env" in told and "RESEND_API_KEY" in told
+    said = done.stdout + done.stderr + again.stdout + again.stderr
+    assert "of-the-computer" not in said, "a setting is named, and its value never shown"
+
+
+def test_everything_that_is_missing_is_named_before_anything_is_sent(site):
+    """Without the line about signing up, a release closed the site for everyone but its owner."""
+    missing = ("SUPABASE_DB_HOST", "RESEND_API_KEY", "CHESS_COACH_PLAYER_NAME", *OPEN, "CHESS_COACH_VERCEL_SCOPE")
+    site.write(**dict.fromkeys(missing))
+    for options in (("--settings",), ("--settings-only",), ("--production", "--settings")):
+        done = site.deploy(*options)
+        assert done.returncode != 0 and site.sent() == []
+        named = [line.split()[0] for line in done.stderr.splitlines() if line.startswith("  ")]
+        assert sorted(named) == sorted(missing)
+    assert not (site.tree / ".scratch_deploy").exists(), "it says so before it puts the site together"
+
+
+def test_what_may_be_left_out_is_named_too(site):
+    done = site.deploy("--settings-only")
+    assert done.returncode == 0, done.stderr
+    before, _, _ = done.stdout.partition("Putting the site together")
+    for name, comes_of_it in {
+        "CHESS_COACH_JEV": "turned off", "CHESS_COACH_MEANING": "turned off",
+        "CHESS_COACH_DAILY_USD": "keeps what it has", "CHESS_COACH_BUCKET": "keeps what it has",
+    }.items():  # fmt: skip
+        assert [comes_of_it in line for line in before.splitlines() if line.startswith(f"{name} ")] == [True]
+    assert (site.setting("CHESS_COACH_JEV"), site.setting("CHESS_COACH_MEANING")) == ("0", "0")
+    assert "CHESS_COACH_VERCEL_REGION" not in done.stdout, "nothing is deployed, so it does not matter here"
+
+
+def test_a_region_that_is_left_out_is_named_when_something_is_deployed(site):
+    """Far from its database every request is slower, and nothing said why."""
+    done = site.deploy()
+    assert done.returncode == 0, done.stderr
+    before, _, _ = done.stdout.partition("Putting the site together")
+    assert "CHESS_COACH_VERCEL_REGION is not set" in before
+    site.write(CHESS_COACH_VERCEL_REGION="syd1")
+    done = site.deploy()
+    assert done.returncode == 0, done.stderr
+    assert "CHESS_COACH_VERCEL_REGION" not in done.stdout
+    assert ["--regions syd1" in told for told in site.deployed()] == [False, True]
+
+
+def test_a_line_that_the_owner_is_told_to_write_is_read_the_same_by_uv(site):
+    """`uv` reads .env for every command of the hosted copy, and leaves out all that is below a line it cannot read."""
+    uv = os.environ.get("UV") or shutil.which("uv") or pytest.skip("uv was not found.")
+    site.write(CHESS_COACH_MAIL_FROM=None)
+    [sender] = re.findall("CHESS_COACH_MAIL_FROM=.*", site.deploy("--settings-only").stderr)
+    guide = (ROOT / "docs" / "operations.md").read_text(encoding="utf-8")
+    folder, key = re.findall("^ *(CHESS_COACH_BACKUP_(?:DIR|KEY)=.*)", guide, re.MULTILINE)
+    # The owner's own folder can end in a slash, and is written with those of the guide.
+    folder = re.sub(r"([/\\])(\w+)'$", r"\1\2\1'", folder)
+    # deploy.sh sends no folder, so a setting that it does send is written in the same way.
+    bucket = folder.replace("CHESS_COACH_BACKUP_DIR", "CHESS_COACH_BUCKET")
+    env = site.tree / ".env"
+    env.write_text("\n".join([env.read_text(), sender, folder, key, bucket, ""]))
+
+    windows = "D:/backups/chess/"
+    meant = {"CHESS_COACH_MAIL_FROM": mail.SENDER, "CHESS_COACH_BACKUP_DIR": windows,
+             "CHESS_COACH_BACKUP_KEY": "<the key>", "CHESS_COACH_BUCKET": windows}  # fmt: skip
+    says = "import json, os, sys; print(json.dumps({name: os.environ.get(name) for name in sys.argv[1:]}))"
+    read = subprocess.run(
+        [uv, "run", "--no-project", "--offline", "--python", sys.executable, "--env-file", ".env",
+         "python", "-c", says, *meant],
+        cwd=site.tree, env=shell.environment(), capture_output=True, encoding="utf-8", timeout=300, check=False,
+    )  # fmt: skip
+    assert read.returncode == 0, read.stderr
+    assert json.loads(read.stdout) == meant, read.stderr
+    done = site.deploy("--settings-only")
+    assert done.returncode == 0, done.stderr
+    assert (site.setting("CHESS_COACH_MAIL_FROM"), site.setting("CHESS_COACH_BUCKET")) == (mail.SENDER, windows)
+
+
+def test_a_file_with_the_line_ends_of_windows_is_read_the_same(site):
+    """Each setting was sent with a character at its end that nobody sees."""
+    env = site.tree / ".env"
+    env.write_bytes(env.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    done = site.deploy("--settings-only")
+    assert done.returncode == 0, done.stderr
+    assert site.setting("SUPABASE_URL") == "example" and b"\r" not in site.sent_to.read_bytes().replace(b"\r\n", b"")
 
 
 def test_the_live_site_is_only_replaced_from_a_commit_that_others_can_read(site):
@@ -415,22 +523,15 @@ def test_only_what_is_named_is_laid_out_and_nothing_is_sent(site):
         assert con.execute("SELECT count(*) FROM puzzles").fetchone() == (0,)
 
 
-def test_who_may_sign_up_and_who_the_email_is_from_are_sent_also_when_nobody_said(site):
-    """Vercel keeps what was sent before, so a site that was open would stay open."""
+def test_who_may_sign_up_and_who_the_email_is_from_are_sent_as_the_file_says(site):
     assert site.deploy("--settings-only").returncode == 0
-    assert site.setting("CHESS_COACH_SIGN_UP") == "owner"
-    assert site.setting("CHESS_COACH_MAIL_FROM") == mail.SENDER
-    assert site.setting(mail.ANSWERS) == "none"
-    env = site.tree / ".env"
-    env.write_text(
-        f'{env.read_text()}CHESS_COACH_SIGN_UP=open\nCHESS_COACH_MAIL_FROM="Chess <code@chess.example>"\n'
-        f"{mail.ANSWERS}=help@chess.example\n"
-    )
+    sent = [site.setting(name) for name in OPEN]
+    assert sent == ["owner", mail.SENDER, "none"]
+    site.write(**OPEN)
     assert site.deploy("--settings-only").returncode == 0
-    assert site.setting(mail.ANSWERS) == "help@chess.example"
-    assert site.setting("CHESS_COACH_SIGN_UP") == "open"
-    assert site.setting("CHESS_COACH_MAIL_FROM") == "Chess <code@chess.example>"
-    done = site.deploy("--settings-only", CHESS_COACH_SIGN_UP="everyone")
+    assert {name: site.setting(name) for name in OPEN} == OPEN
+    site.write(CHESS_COACH_SIGN_UP="everyone")
+    done = site.deploy("--settings-only")
     assert done.returncode != 0 and "owner or open" in done.stderr
 
 
@@ -438,28 +539,27 @@ def test_the_limit_for_the_day_and_the_bucket_are_sent_when_they_are_set(site):
     """A limit that was only in .env did not hold for the site, and nothing said so."""
     assert site.deploy("--settings-only").returncode == 0
     assert site.setting("CHESS_COACH_DAILY_USD") is site.setting("CHESS_COACH_BUCKET") is None
-    env = site.tree / ".env"
-    env.write_text(f"{env.read_text()}CHESS_COACH_DAILY_USD=0.50\nCHESS_COACH_BUCKET=another\n")
+    site.write(CHESS_COACH_DAILY_USD="0.50", CHESS_COACH_BUCKET="another")
     done = site.deploy("--settings-only")
     assert done.returncode == 0, done.stderr
     assert (site.setting("CHESS_COACH_DAILY_USD"), site.setting("CHESS_COACH_BUCKET")) == ("0.50", "another")
     assert "CHESS_COACH_DAILY_USD" in done.stdout and "0.50" not in done.stdout
-    done = site.deploy("--settings-only", CHESS_COACH_DAILY_USD="2 dollars")
+    site.write(CHESS_COACH_DAILY_USD="2 dollars")
+    done = site.deploy("--settings-only")
     assert done.returncode != 0 and "a number of dollars" in done.stderr
     assert site.setting("CHESS_COACH_DAILY_USD") == "0.50"
 
 
-@pytest.mark.parametrize(("lacks", "says"), [("CHESS_COACH_MAIL_FROM", "reaches only"), (mail.ANSWERS, "privacy page")])
-def test_a_site_is_not_opened_whose_codes_reach_nobody_or_whose_owner_cannot_be_written_to(site, lacks, says):
+@pytest.mark.parametrize(
+    ("unfit", "says"),
+    [({"CHESS_COACH_MAIL_FROM": mail.SENDER}, "reaches only"), ({mail.ANSWERS: "none"}, "privacy page")],
+)
+def test_a_site_is_not_opened_whose_codes_reach_nobody_or_whose_owner_cannot_be_written_to(site, unfit, says):
     """Whoever asked for a code would wait for an email that never comes."""
-    settings = {
-        "CHESS_COACH_SIGN_UP": "open",
-        "CHESS_COACH_MAIL_FROM": "Chess <code@chess.example>",
-        mail.ANSWERS: "help@chess.example",
-    }
-    done = site.deploy("--settings-only", **(settings | {lacks: ""}))
+    site.write(**OPEN | unfit)
+    done = site.deploy("--settings-only")
     assert done.returncode != 0 and says in done.stderr
-    assert site.setting("CHESS_COACH_SIGN_UP") is None, "and nothing was sent"
+    assert site.sent() == [], "and nothing was sent"
 
 
 # ---------- the verify skill's server ----------

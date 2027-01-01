@@ -132,6 +132,8 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `accounts browsers <address>`, `accounts sign-out <address> [<id>]` | Lists where an account is signed in, or signs it out everywhere or in one browser, such as when a phone is lost. Your own account too. |
 | `accounts stop <address>`, `accounts let-in <address>` | Shuts an account out and keeps everything of theirs, or lets it back in. |
 | `accounts delete <address>` | Deletes an account with everything of theirs, for good, after asking. |
+| `backup` | Saves the database of the hosted copy, encrypted, to the folder in `CHESS_COACH_BACKUP_DIR`, and deletes the backups there that are older than 30 days (see [docs/operations.md](../docs/operations.md#back-up)). |
+| `restore <file> [--to DATABASE]` | Brings a backup back into a database that has nothing of ChessBrain in it: the one of the settings, or another that `--to` describes, such as `"host=127.0.0.1 user=postgres dbname=try"`. Everybody has to sign in once more afterwards. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
 | `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs, practice games, settings, the web app's threads and what the paid models have cost, so the ceiling of the day starts again), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
 
@@ -744,6 +746,7 @@ uv run pytest
 The tests keep the state in SQLite.
 With `CHESS_COACH_TEST_PG` set to a Postgres connection string, such as `host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres`, they also check that Postgres gives the same answers.
 Use a throwaway database, because the tests delete every schema in it whose name starts with `chess_coach`.
+All the tests together run in four processes, and each makes a database of its own beside it, such as `postgres_gw0`.
 
 ## The coach on OpenRouter
 
@@ -878,6 +881,15 @@ It is the same API with these switched on, and the local copy uses none of it.
 | `CHESS_COACH_DAILY_USD` | The most that the coach may cost in a day, for everyone together, 1 dollar unless set. |
 
 `hosting/app.py` sets the first two, and `scripts/deploy.sh --settings` sends the others to the site, the last two only when they are set.
+It takes them from `.env`, refuses one that only this computer's environment has, and wants the three about signing up and the email written down.
+
+These stay on the owner's computer, and [docs/operations.md](../docs/operations.md) says how to set them up.
+
+| Variable | What it does |
+|---|---|
+| `CHESS_COACH_BACKUP_DIR`, `CHESS_COACH_BACKUP_KEY` | Where `chess-coach backup` puts a backup, and the key that it is encrypted with. |
+| `CHESS_COACH_WORKER_ALIVE_URL` | An address that the worker calls once a minute while it works and can reach the database. |
+| `CHESS_COACH_BACKUP_ALIVE_URL` | An address that `chess-coach backup` calls when it has made one. |
 
 - **State** (`postgres.py`): the tables are in a schema of their own, `chess_coach`, and `chess_coach_<id>` for each further player, which Supabase's REST API does not serve, with row level security on and no policies.
   `migrate` brings a schema up to date on the first connection, by the same steps as `state.sqlite`, all that are missing in one transaction, under a lock of that schema's own.
@@ -920,6 +932,7 @@ It is the same API with these switched on, and the local copy uses none of it.
   So after each sign-in, and with each `accounts delete`, `accounts_store.finish` finishes what was cut short and clears away every schema and file of a player who is in no account.
   It knows them by their id, `acct_` and ten letters, which nobody else can have, so it never touches the players of the owner, whatever the settings say.
   Another copy of the program that runs at that moment can still have fetched files on its disk: no request reaches them, and they go with that copy.
+  A backup from before still has what was deleted from the database, until it is deleted itself ([docs/operations.md](../docs/operations.md#back-up)).
 - **The owner's commands** need the hosted copy's settings: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach accounts list`.
 - **What an instance remembers**: a conversation's current position and an unfinished lesson draft are held in memory, as they are locally, so they are lost when Vercel starts another instance.
 - **A slow answer**: Vercel ends a request after 300 seconds, so an answer that is not done after 240 is given up (`HOSTED_SECONDS` in `coach/chat.py`).

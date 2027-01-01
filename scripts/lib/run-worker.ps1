@@ -17,17 +17,17 @@ function Write-Log([string]$Text) {
     [IO.File]::AppendAllText($Log, "$stamp $Text`r`n", (New-Object Text.UTF8Encoding($false)))
 }
 
-# Only what the worker needs, from the environment or else from the file, as scripts/deploy.sh does. Nothing in the
-# file is run, and no value is written anywhere.
+# Only what the worker needs, from the file or else from the environment. The file goes first, as in scripts/deploy.sh,
+# so that the worker and the site have the same settings. Nothing in the file is run, and no value is written anywhere.
 $lines = @()
 if (Test-Path $Settings) { $lines = @(Get-Content -Encoding UTF8 $Settings) }
-foreach ($name in 'SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'SUPABASE_DB_HOST', 'SUPABASE_DB_PASSWORD', 'CHESS_COACH_BUCKET') {
-    if ([Environment]::GetEnvironmentVariable($name)) { continue }
+foreach ($name in 'SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'SUPABASE_DB_HOST', 'SUPABASE_DB_PASSWORD', 'CHESS_COACH_BUCKET',
+    'CHESS_COACH_WORKER_ALIVE_URL') {
     $line = $lines | Where-Object { $_.StartsWith("$name=") } | Select-Object -Last 1
     if ($null -eq $line) { continue }
     $value = $line.Substring($name.Length + 1).Trim()
     if ($value -match '^"(.*)"$' -or $value -match "^'(.*)'$") { $value = $Matches[1] }
-    [Environment]::SetEnvironmentVariable($name, $value)
+    if ($value) { [Environment]::SetEnvironmentVariable($name, $value) }
 }
 $env:CHESS_COACH_DATA_DIR = $DataDir
 
