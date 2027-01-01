@@ -2317,6 +2317,7 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
 - `if_refused` is their best move that does not take it, and `null` when every legal move takes it.
 - `line` starts with their move, from the `fen` of the answer, and goes on until the point is made.
   `says` and `attacks` mean what they do on a `ReviewMove`, said to the side that played the move.
+- `comment` counts what is won or given up from the same place as `says`: from before the move, and from before `lead_in` when that was a capture on the same square.
 - When the move is not brilliant, `brilliant` is `null`, `comment` says which part of the rule it fails, `if_taken` is empty and `if_refused` is `null`.
 - Stockfish looks to depth 18, and to depth 26 before the answer says no, because some sacrifices look like a draw, or lost, until then.
   It also looks to depth 26 at a reply that seems to leave the player much less than the move is worth.

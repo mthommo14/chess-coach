@@ -8,7 +8,7 @@ from functools import partial
 import chess
 import chess.engine
 
-from chess_coach import brilliant, exchange, verdict
+from chess_coach import brilliant, captions, exchange, verdict
 from chess_coach.coach import board as practice
 from chess_coach.coach import engine
 from chess_coach.stockfish import MATE_CP, chance, score_cp, win_pct
@@ -91,9 +91,10 @@ def _answer(
     board: chess.Board, move: chess.Move, found: dict, info: chess.engine.InfoDict, lead: brilliant.Lead
 ) -> dict:
     """One reply to the brilliant move, and what it leads to for the side that played it. What the move before it, the
-    `lead`, took on the same square is part of the trade."""
+    `lead`, took on the same square is part of the trade, in the comment and in the words of the line."""
     me, after = board.turn, board.copy(stack=False)
     after.push(move)
+    start, led = captions.led_up(board.fen(), move.uci(), [lead] if lead else ())
     line = [m.uci() for m in info["pv"]]
     reply = info["pv"][0]
     taken = bool(found["gives"]) and chess.square_name(reply.to_square) == found["square"]
@@ -104,16 +105,17 @@ def _answer(
         when = f"If they leave the {found['gives']} alone"
     else:
         when = "Against the best answer"
-    then, plies = _outcome(board, move, line, info["score"].pov(me), taken)
+    then, plies = _outcome(board, move, line, info["score"].pov(me), taken, chess.Board(start), led)
     return {"uci": line[0], "san": after.san(reply), "comment": f"{when}, {then}.",
-            "line": verdict.told(board.fen(), [move.uci(), *line[:plies]], me, [lead] if lead else ())[1:]}  # fmt: skip
+            "line": verdict.told(start, [*led, move.uci(), *line[:plies]], me)[len(led) + 1 :]}  # fmt: skip
 
 
 def _outcome(
-    board: chess.Board, move: chess.Move, line: list[str], score: chess.engine.Score, taken: bool
-) -> tuple[str, int]:
+    board: chess.Board, move: chess.Move, line: list[str], score: chess.engine.Score, taken: bool,
+    start: chess.Board, led: list[str],
+) -> tuple[str, int]:  # fmt: skip
     """What the line comes to, as the end of a sentence, and how many moves of it show that. What was not `taken` does
-    not come back."""
+    not come back. The count begins at `start`, from where the moves in `led` come to `board`."""
     me, win = board.turn, chance(score.score(mate_score=MATE_CP))
     mate = score.mate()
     if mate is not None and mate > 0:
@@ -121,13 +123,14 @@ def _outcome(
     whole = [move.uci(), *line]
     if drawn := _drawn(board, whole):
         return f"{drawn}, and the game is drawn", len(line)
-    counted = exchange.swing(board, whole, me)
+    trade = [*led, *whole]
+    counted = exchange.swing(start, trade, me)
     settled = counted.ply > 0
     if not settled:
-        counted = _on_my_turn(board, whole)
-    plies = max(2, counted.ply - 1) if counted.ply else SHOWN
+        counted = _on_my_turn(start, trade, me, len(led) + 2)
+    plies = max(2, counted.ply - len(led) - 1) if counted.ply else SHOWN
     if counted.ply and counted.last > 0:
-        return f"you win {exchange.won(board, whole[: counted.ply], me)}", plies
+        return f"you win {exchange.won(start, trade[: counted.ply], me)}", plies
     if counted.ply and counted.last == 0:
         return f"you {'get it all back' if taken else 'have lost nothing'}, with a win chance of {win}%", plies
     if settled:
@@ -149,15 +152,15 @@ def _drawn(board: chess.Board, line: list[str]) -> str | None:
     return "neither side has the pieces to mate" if end.is_insufficient_material() else None
 
 
-def _on_my_turn(board: chess.Board, line: list[str]) -> exchange.Swing:
+def _on_my_turn(board: chess.Board, line: list[str], me: chess.Color, taken: int) -> exchange.Swing:
     """What a line wins that never settles, because one capture follows another to its end. Where the side that gave
     the piece is to move, the other side has just taken what it could, so the count there promises too little if
-    anything. What can be taken at that point is not lost either."""
-    me, start, b = board.turn, exchange.balance(board, board.turn), board.copy(stack=False)
+    anything. What can be taken at that point is not lost either. Up to the move `taken` the piece has only gone."""
+    start, b = exchange.balance(board, me), board.copy(stack=False)
     counts = {}
     for ply, uci in enumerate(line, 1):
         b.push_uci(uci)
-        if b.turn == me and ply > 2:  # before that the piece has only been taken
+        if b.turn == me and ply > taken:
             won = exchange.balance(b, me) - start
             counts[ply] = won if won > 0 else min(0, won + exchange.offered(b))
     if not counts:

@@ -98,6 +98,24 @@ test('"look at it once more" goes once the puzzle was tried again and solved, an
   expect(withoutAnswered(answered)).toBe(answered);
 });
 
+test('the clue that came before "look at it once more" stays when that goes', () => {
+  const fresh = act(at(0), { type: 'lead_in_played', now: 0 });
+  const thread = makeThread('t', 'teal', [fresh], { chat: { ...INITIAL_CHAT_STATE, items: [] } });
+  const words = { clue: 'Look at the pawn in front of your king.', remark: 'Why a works. Look at it once more before you go on.' };
+  const clued: Thread = { ...thread, chat: say(thread, [{ ...sayWords('c', words.clue, ''), board: boardForCoach(fresh, thread) }]) };
+  const said = [{ set: 's', puzzle: 'a', reason: 'second_miss', text: words.clue }, { set: 's', puzzle: 'a', reason: 'missed', text: words.remark }] as const;
+  const solved: Thread = {
+    ...clued,
+    boards: [act(fresh, { type: 'move', uci: 'e2e4', now: 1 })],
+    chat: say(clued, [{ ...sayWords('q', words.remark, ''), board: boardForCoach(fresh, clued) }]),
+    watch: { ...thread.watch, said },
+  };
+  const left = withoutAnswered(solved);
+  expect(left.chat.items).toEqual(clued.chat.items);
+  // The page looks again after every change of the thread.
+  expect(withoutAnswered(left)).toBe(left);
+});
+
 test('practice without an end has no end to speak about', () => {
   const endless = { ...set, endless: true } as PuzzleSet;
   const waits = newBoard('b', { kind: 'puzzles', id: 's', title: null, count: 0, done: 0, resume: null, waits: null, session: sessionAt({ set: endless, progress: { version: 1, results: {} } as never }, 2, 0) });
