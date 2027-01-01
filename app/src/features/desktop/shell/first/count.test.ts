@@ -1,5 +1,5 @@
 import shared from '../../../../../../docs/shared.json';
-import { COUNTS, countedWords, countNewest, forgetCounted, offersFor, UNCOUNTED, waitWords } from './count';
+import { COUNTS, countedWords, countNewest, forgetCounted, furtherFor, offersFor, UNCOUNTED, waitWords } from './count';
 
 const game = (time: string, time_class = 'rapid', rules = 'chess') => ({ end_time: Date.parse(time) / 1000, time_class, rules });
 const url = (month: string) => `https://api.chess.com/pub/player/example_player/games/${month}`;
@@ -89,5 +89,22 @@ describe('in words', () => {
 describe('what is offered', () => {
   it('takes no longer than the games that there are', () => {
     expect(offersFor(30)).toEqual([{ count: 20, looks: 20, all: false }, { count: 40, looks: 30, all: true }, { count: 100, looks: 30, all: true }]);
+  });
+
+  const player = { games_asked: 20, analysed_of_kind: 20, games_of_kind: 60, since: '2026-09-27' };
+  const counts = (now: object) => furtherFor({ ...player, ...now }).map(({ count, looks }) => [count, looks]);
+
+  it('later is only more than they have, and takes as long as what is missing', () => {
+    expect(counts({})).toEqual([[40, 20], [100, 80]]);
+    expect(counts({ analysed_of_kind: 45 })).toEqual([[100, 55]]);
+    expect(counts({ games_asked: 100, analysed_of_kind: 100 })).toEqual([]);
+    // Who was never asked has the newest 40.
+    expect(counts({ games_asked: null, analysed_of_kind: 40 })).toEqual([[100, 60]]);
+  });
+
+  it('later is nothing where all of them are here and were looked at', () => {
+    expect(counts({ since: '2007-01-01', games_of_kind: 20 })).toEqual([]);
+    expect(counts({ since: '2007-01-01', games_of_kind: 30 })).toEqual([[40, 10]]);
+    expect(counts({ since: '2007-01-01', games_of_kind: 60 })).toEqual([[40, 20], [100, 40]]);
   });
 });

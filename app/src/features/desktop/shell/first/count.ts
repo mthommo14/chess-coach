@@ -1,7 +1,7 @@
 // How many of somebody's newest games are looked at: the numbers to choose from, how long each takes, and how many there
 // are. The page counts them itself. Chess.com has no way to ask that, only for the games of a month, so they are fetched
 // month by month, the newest first and one at a time as it wants it, and each only once.
-import type { TimeClass } from '@/api/types';
+import type { PlayerDetails, TimeClass } from '@/api/types';
 
 import { EARLIEST } from './from';
 
@@ -132,3 +132,12 @@ export interface Offer {
   readonly all: boolean;
 }
 export const offersFor = (there: number = Infinity): readonly Offer[] => COUNTS.map((count) => ({ count, looks: Math.min(count, there), all: there < count }));
+
+/** What somebody can still ask for: more than they did, and more than were looked at, as far as there are any. */
+export function furtherFor({ games_asked: asked, analysed_of_kind: seen, games_of_kind: here, since }: Pick<PlayerDetails, 'games_asked' | 'analysed_of_kind' | 'games_of_kind' | 'since'>): readonly Offer[] {
+  // From the earliest day on they are all here.
+  const there = since === EARLIEST ? here : Infinity;
+  const offers = offersFor(there).filter(({ count, looks }) => count > (asked ?? 0) && looks > seen);
+  // Beyond the first that stands for all of them there is nothing more.
+  return offers.slice(0, offers.findIndex(({ all }) => all) + 1 || undefined).map((offer) => ({ ...offer, looks: offer.looks - seen }));
+}

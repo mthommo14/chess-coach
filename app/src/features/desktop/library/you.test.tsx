@@ -79,6 +79,14 @@ describe('on the hosted copy', () => {
     expect(page('account')).not.toContain('Bring in older ones');
   });
 
+  it('has the way to more games while there are any', () => {
+    for (const words of ['20 rapid games looked at', 'Look at more']) expect(page('account')).toContain(words);
+    for (const done of [{ games_asked: 100, analysed_of_kind: 100 }, { since: '2007-01-01', games_of_kind: 12, analysed_of_kind: 12 }]) {
+      provide('player', { ...linked, ...done });
+      expect(page('account')).not.toContain('Look at more');
+    }
+  });
+
   it('says when another account can be linked', () => {
     provide('account', { ...account, sessions: 1, link_from: '2099-01-14T03:15:00Z' });
     expect(page('account')).toContain('You can link one on 14 January');

@@ -37,6 +37,12 @@ export async function bringOlder(since: string): Promise<void> {
   if (job) followJob(job, 'Your older games are here');
 }
 
+/** More of their newest games are looked at. */
+export async function lookAtMore(count: number): Promise<void> {
+  const { job } = await changePlayer({ games_asked: count });
+  if (job) followJob(job);
+}
+
 /** One of the player's games in a thread of its own, at a move of it. */
 function openReview(thread: string, review: GameReview, ply: number) {
   provide(`game:${review.id}`, review);

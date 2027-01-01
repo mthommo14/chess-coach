@@ -86,6 +86,9 @@ export function fetchingAt(job: Job | null, at: string | null, zone: string, now
 /** From which day on their games are here. */
 export const sinceWords = (since: string | null): string => (since === null ? 'All that were fetched' : since > EARLIEST ? `From ${dateOf(since)} on` : 'All there are');
 
+/** How many of those that count were looked at. */
+export const seenWords = ({ analysed_of_kind: seen, time_class: kind }: Pick<PlayerDetails, 'analysed_of_kind' | 'time_class'>): string => `${seen.toLocaleString('en')} ${kind} ${seen === 1 ? 'game' : 'games'} looked at`;
+
 /** `sessions` counts this browser too. */
 export const devicesWords = (sessions: number): string => `You are signed in on ${sessions === 2 ? 'one' : sessions - 1}`;
 
