@@ -144,6 +144,7 @@ The backup does not know which accounts were shut out or deleted after it was ma
   Unlinking an account on Chess.com or Lichess writes the same line, so check each one.
   When the log has other work for that id further down, the account was not deleted.
   When it has none, ask them before you delete it: somebody who only unlinked has to do that once more themselves.
+  The list can be incomplete: an account that was deleted while the worker was stopped, and that it had not got to when the database was lost, is not in the log.
 
 A backup of an older version of ChessBrain can be brought back with a newer one, and not the other way round.
 
