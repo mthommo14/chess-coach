@@ -21,8 +21,8 @@ want = [
 never = [[3, "Says no"]]
 
 [[turn.fact]]
-fact = "At the start the knight on g1 can go to f3 and h3 over its own pawns, and no other piece can move out."
-proof = { how = "python-chess", holds = "legal('Nf3') and legal('Nh3') and not legal('Bc4') and not legal('Qh5')" }
+fact = "At the start the knights on b1 and g1 can jump over their own pawns, to a3, c3, f3 and h3, and no other piece can move out."
+proof = { how = "python-chess", holds = "sorted(b.san(m) for m in b.legal_moves if b.piece_type_at(m.from_square) != chess.PAWN) == ['Na3', 'Nc3', 'Nf3', 'Nh3']" }
 
 [[turn]]
 says = "and take? also jump?"
