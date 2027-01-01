@@ -210,6 +210,19 @@ def test_a_quiet_mistake_is_explained_by_the_reply_it_allows():
     assert out[1]["stop"]  # the review stops at the move that shows the mistake
 
 
+def test_what_the_reply_takes_is_said_before_what_it_attacks():
+    """A rook attacks the queen, and the player moves a rook. Stockfish's choice loses as much, so nothing is said to be
+    lost by it."""
+    fen = "6k1/2N5/2nq1pp1/Pp1p1n2/1P1P3p/2P2p1P/3QrPP1/1K2R3 w - - 1 33"
+    r = row(fen, "e1c1", -505, -1200, "Rxe2 fxe2 Qxe2 Qxc7 Qxb5 Nfe7 a6 Qa7", ply=65)
+    text = say(r, None, after(r, "Rxd2 Ne8 Qe7 Nxf6+ Kf7 Nxd5 Qe4+"))["comment"]
+    assert text.startswith("Does nothing about 33...Rxd2, which takes the queen on d2 and attacks the pawn on f2.")
+    # Once the rook has taken on d5, taking it is a new move, though the bishop could go there before.
+    r = row("r2r2k1/5ppp/8/3R4/8/1B6/5PPP/6K1 b - - 0 1", "d8d5", 0, -120, "Rdb8 Bc4", cls="Mistake")
+    text = say(r, None, after(r, "Bxd5 Rb8 Kf1"))["comment"]
+    assert text.startswith("Allows 2.Bxd5, which takes the rook on d5 and attacks the rook on a8.")
+
+
 def test_a_threat_counts_only_when_it_is_new_and_the_piece_is_safe():
     board = chess.Board(FORKS)
     board.push_uci("b7b6")

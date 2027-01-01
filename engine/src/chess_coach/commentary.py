@@ -608,7 +608,8 @@ def _allowed(m: _Move) -> tuple[str, int] | None:
         reply = chess.Move.from_uci(m.reply[0])
         there = m.after.copy(stack=False)
         there.push(reply)
-        serious = threat.endswith("threatens mate.") or (" and " in threat and "pawn" not in threat)
+        does = what_it_does(m.after, reply) or ""
+        serious = does == "threatens mate" or (" and " in does and "pawn" not in does)
         if not serious or exchange.gain(there, reply.to_square) > 0:
             return None
     return threat, 2
@@ -710,7 +711,8 @@ def _left_behind(m: _Move, reply: chess.Move) -> str | None:
 
 
 def _new_threat(m: _Move) -> str | None:
-    """The reply the move allows, when the reply attacks something and would not have done so without the move."""
+    """The reply the move allows, when the reply attacks something and would not have done so without the move. What it
+    takes on the way is the greater part of it."""
     reply = chess.Move.from_uci(m.reply[0])
     does = what_it_does(m.after, reply)
     if does is None or not does.startswith(("attacks", "threatens")) or m.board.is_check():
@@ -720,6 +722,9 @@ def _new_threat(m: _Move) -> str | None:
     without.ep_square = None
     name = words.numbered(m.after.fen(), m.reply[:1])
     allowed = reply not in without.legal_moves or what_it_does(without, reply) != does
+    if taken := m.after.piece_at(reply.to_square):
+        allowed = allowed or without.piece_at(reply.to_square) != taken
+        does = f"takes {_piece_on(m.after, reply.to_square)} and {does}"
     return f"{'Allows' if allowed else 'Does nothing about'} {name}, which {does}."
 
 
