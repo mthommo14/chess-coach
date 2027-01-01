@@ -308,7 +308,7 @@ Nobody has to know what a pawn is worth: a score is said as how likely each side
   A game begins at 50 and 50, whatever the first move is worth.
 - White has White's part of the bar and Black has Black's, each with its number at its own end, and the side at the bottom of the board is at the bottom of the bar.
   It turns with the board.
-- Where a phone is held upright, and where two boards lie beside each other, nothing has room at the left of a board, so the bar lies in its front edge, which is 20 high then, and the letters stand in the squares (`bar` in `geometry.ts`).
+- Where a phone is held upright, or on its side with the keyboard up, and where two boards lie beside each other, nothing has room at the left of a board, so the bar lies in its front edge, which is 20 high then, and the letters stand in the squares (`bar` in `geometry.ts`).
 - While Stockfish looks at a new position there is no number: the bar stays where it was, pales, and has the three dots of something that is on its way.
 - It is there wherever the player has a board, in a puzzle that is not solved, in a question of a lesson and in a game against Stockfish as well.
   The best line and the arrows are kept back there, and the scoresheet says so (`conceals` in `store/status.ts`).
@@ -869,7 +869,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
   Where they are higher or lower once the sheet is up or down, or a keyboard comes or goes, their upper edge goes there from where it was seen.
   It comes down by the handle, by a press on the small board, by Escape, by the browser's Back, and by itself when something is put on the board.
 - Where the page scrolls, "All boards" stands at the end of the row of boards, and a row that goes along with the board never moves the page (`showInArea.ts`).
-- While it is low, the answers to press are one row that is pushed sideways.
+- While it is low, and up to 700 high also while it is up, the answers to press are one row that is pushed sideways.
   Over 700 high the question over them may have two lines, because what is asked stands at its end.
   Where they do not fit, the words of each go in two lines before the row has to be pushed (`--half` in `coach/Choices.tsx`).
   Under 700 high the small diagram beside them waits until the sheet is up, and so it does wherever there is room for four lines and no more.
@@ -877,7 +877,8 @@ In a low window the pill is wider than the board, and goes aside for the talk an
   It is one rule for a review, a puzzle, a lesson and a game, so the board does not change its size when answers come or go.
   A board that is smaller for it than the phone is wide has the two names beside it, where over and under it they would make it smaller still.
   At 390 by 844 nothing gives way, at 390 by 664 the board is 264, and at 320 by 568 it is 192.
-- On its side a phone has its answers in one row as well.
+- On its side a phone has its answers in one row as well, and up to 700 wide they share its width, so that three of them fit.
+  Where the words have a column of 340 or less, and while somebody types, the small diagram beside them is not there.
   Where the sheet would be too low over the pill, which is under 374 high, the pill goes under the board and the sheet has all of the height.
   Where the sheet has less than 170 between its head and its foot, a new thread has its main button beside its words, and the small board there waits as well, so that the button is always in sight.
   That goes by the sheet and not by the window (`hand` in `styles/pull.css`), because a notch and a wide board take room from it as a low window does.
@@ -929,6 +930,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | Alt N | A new thread, but not from a field with something in it |
 | F | Turns the board round |
 | V | Turns the engine off and on, and with it the chances beside the board |
+| Arrow keys, Enter, P | With the focus on a square: from square to square, picks a piece up and puts it down, and says where the pieces are |
 | Ctrl or Cmd B | The list, and away with it |
 | T | The coach's sheet, and away with it |
 | M | The scoresheet, and away with it |
@@ -941,18 +943,24 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 
 What a key does to the table is there at once, and what a pointer does travels.
 A press with the mouse on a button of the bar leaves the keyboard where it was, so a move can be typed right after "Take back".
-Back from a page, the menu or all the boards the keyboard is where it was before, and whoever was nowhere is at the whole board without a ring, where the arrow keys go along the moves (`backTo` in `shell/Skips.tsx`).
+Back from a page, the menu, all the boards or the list of a phone the keyboard is where it was before, and whoever was nowhere is at the whole board without a ring, where the arrow keys go along the moves (`backTo` in `shell/Skips.tsx`).
 Only for somebody who goes with Tab does it go on at a square, when what had it is gone.
+Whoever was in a sheet is at the board while that is alone, and in the sheet again after it (`toggleBoth` in `shell/table/sheets.ts`).
 A button that is busy is `aria-disabled` and keeps the focus, and after one that goes with its press, such as "Show all", a key goes on at the first row that is new (`showing` in `ui.tsx`).
 The list of threads, the boards on the rail, the moves on the scoresheet, the talk and each tray of pieces are one stop each, with arrow keys inside.
 A small menu that was opened with a key has its first line lit, and one that was opened with a press has none until something points at it.
 The edge of a sheet is a stop too: the arrow keys move it by 16, and Enter gives the best size.
 Every page and every thread has one title of the first rank, also while the coach's sheet with it is put away, and among all boards each thread has one of the second.
 The first two stops lead to the text box and to the board, and are not there among all boards, where neither is.
+The one to the board is there only where its squares can be reached: not while the list or the sheet of a phone is up, and not on a page that has no board, or only a picture of it to press.
 What the coach says is read out once it is whole.
 Of work that counts on, only the step is read out, and not each number (`aloud` of `Notice`).
 A board that is turned says which side is at the bottom now (`board/Turned.tsx`).
 The board says its moves by itself, but not while somebody goes along the scoresheet or a page: what has the focus there has said what it is.
+With a move of a game it says the mark that the move has on the board, and with a hint which piece is meant, and where it goes once that is shown too (`board/said.ts`).
+It says once that a player has less than 20 seconds on the clock, and of Stockfish's time it says nothing (`ShortOfTime` in `board/play/Clocks.tsx`).
+Where a position is set up, an undo says what is on the one or two squares that it changed (`board/play/setting.ts`).
+A square of a side's colour says which side it is where no word beside it does (`SideSquare` in `ui.tsx`).
 
 ## Where things are
 

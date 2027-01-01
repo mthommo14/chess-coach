@@ -80,7 +80,7 @@ export interface Lying {
   readonly finding?: number | null;
 }
 
-/** `side` is a phone that lies on its side: the board at the left, and the sheet and the pill beside it. */
+/** `side` is a phone that lies on its side: the board at the left, the sheet beside it, and the pill under the one or the other. */
 export type Hold = 'table' | 'phone' | 'side';
 
 /** A grip lies between two things and is pulled; a tongue looks out from under the edge where a sheet was put away. */

@@ -1,4 +1,5 @@
-// Putting a sheet away and bringing it back, by a button or a key. Only on a table: a phone has no room for sheets of its own.
+// Putting a sheet away and bringing it back, by a button or a key. Only on a table: a phone has no room for sheets of its own,
+// but for the list, which lies over everything there.
 import { flushSync } from 'react-dom';
 
 import type { Moved, SheetName } from '../../geometry';
