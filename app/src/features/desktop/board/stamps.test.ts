@@ -72,6 +72,7 @@ test('a set that did not come is asked for again by the next board, and this one
   stamp(without, 176, 'celtic', [KING]);
   asked[0]!.onerror!();
   await settle();
+  expect(asked).toHaveLength(24);
   expect(asked.slice(12).every(({ src }) => src.startsWith('data:'))).toBe(true);
   await come();
   expect(puts.get(without)).toEqual([[0, 88, 154, 22]]);
