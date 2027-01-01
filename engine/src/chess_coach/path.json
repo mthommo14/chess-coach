@@ -589,7 +589,7 @@
         "teach": [],
         "notes": ["training/reviewing-games", "training/tilt", "time/clock-budget"],
         "own": {"count": 8, "right": 6},
-        "shows": {"said": "a costly quiet move in the middlegame", "patterns": ["quiet_mistake"], "themes": []}
+        "shows": {"said": "a costly slip in the middlegame", "patterns": ["quiet_mistake"], "themes": []}
       }
     ]
   },
@@ -681,7 +681,7 @@
           "strategy/pawn-structure"
         ],
         "puzzles": [{"theme": "quietMove", "level": "club", "count": 8, "right": 5}],
-        "shows": {"said": "a costly quiet move in the middlegame", "patterns": ["quiet_mistake"], "themes": []}
+        "shows": {"said": "a costly slip in the middlegame", "patterns": ["quiet_mistake"], "themes": []}
       },
       {
         "id": "pawn-endings",
@@ -869,7 +869,7 @@
             "times": 1
           }
         ],
-        "shows": {"said": "a costly quiet move in the middlegame", "patterns": ["quiet_mistake"], "themes": []}
+        "shows": {"said": "a costly slip in the middlegame", "patterns": ["quiet_mistake"], "themes": []}
       },
       {
         "id": "rook-technique",
