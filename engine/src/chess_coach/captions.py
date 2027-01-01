@@ -44,11 +44,6 @@ class _Step:
         return f"{'new ' if self.new else ''}{commentary.PIECES[self.taken or chess.PAWN]}"
 
     @property
-    def cost(self) -> chess.PieceType:
-        """What its capture takes off the board in material: a pawn that has become a queen was only a pawn."""
-        return chess.PAWN if self.new else self.taken or chess.PAWN
-
-    @property
     def mover(self) -> str:
         return f"{'Your' if self.mine else 'The'} {self.piece}"
 
@@ -80,16 +75,17 @@ def _fork(s: _Step) -> tuple[str, list[str]] | None:
 
 def _takes(s: _Step, trade: list[_Step]) -> str:
     """`trade` are the captures on the same square that led up to this one, one after the other. What the side has got
-    and paid is counted over all of them: the last two alone can make a good trade look like a bad one."""
+    and paid is counted over all of them: the last two alone can make a good trade look like a bad one. Once a new
+    queen has gone in it, nothing is counted: "a bishop for your pawn" would be true and would not be understood."""
     taken = commentary.PIECES[s.taken or chess.PAWN]
     check = ", with check" if s.after.is_check() else ""
     if s.move.promotion:
         return f"{s.mover} takes {s.their} {s.prey} and becomes a {commentary.PIECES[s.move.promotion]}{check}."
     if s.new:  # a pawn is all that it has cost, so this is no trade of a rook for a queen
         return f"{s.mover} takes {s.their} {s.prey} on {s.to}{check}."
-    if trade:
-        got = Counter(t.cost for t in [s, *trade] if t.board.turn == s.board.turn)
-        paid = Counter(t.cost for t in trade if t.board.turn != s.board.turn)
+    if trade and not any(t.new for t in trade):
+        got = Counter(t.taken for t in [s, *trade] if t.board.turn == s.board.turn)
+        paid = Counter(t.taken for t in trade if t.board.turn != s.board.turn)
         if _worth(got) == _worth(paid):
             return f"{s.do('take')} back on {s.to}{check}."
         got, paid = got - paid, paid - got  # a queen for a queen is no news
@@ -156,11 +152,14 @@ def _sum(start: chess.Board, s: _Step) -> str | None:
 
 def _traded(start: chess.Board, end: chess.Board, color: chess.Color) -> tuple[list, list]:
     """The pieces `color` has won and has paid, dearest first, without the even trades, which are no news. Pawns are
-    left out: the board shows them, and pieces decide."""
+    left out: the board shows them, and pieces decide. Nothing when there is a piece that a pawn has become, which
+    this count would leave out."""
     won, paid = [], []
     for kind in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT):
         theirs, ours = (len(start.pieces(kind, c)) - len(end.pieces(kind, c)) for c in (not color, color))
-        net = max(0, theirs) - max(0, ours)  # below 0 when a pawn became one
+        if theirs < 0 or ours < 0:
+            return [], []
+        net = theirs - ours
         won += [kind] * net
         paid += [kind] * -net
     return won, paid

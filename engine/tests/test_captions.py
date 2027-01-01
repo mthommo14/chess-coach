@@ -162,3 +162,10 @@ def test_a_queen_is_not_counted_as_won_by_a_side_that_can_be_mated_at_once():
 
 def test_a_rook_that_castling_takes_away_is_not_called_protected():
     assert says("4k2r/8/8/8/8/8/1B6/4K3 b k - 0 1", chess.WHITE, "O-O") == ["They castle."]
+
+
+def test_a_line_that_ends_with_a_new_piece_is_not_summed_up_without_it():
+    """The count is of the pieces that are gone. With a new knight on the board that is half of the news."""
+    assert says("7k/2P5/8/8/8/8/6r1/4K2B w - - 0 1", chess.WHITE, "Bxg2", "Kg7", "c8=N", "Kh6", "Kd2")[-1] == (
+        "You play your king to d2."
+    )
