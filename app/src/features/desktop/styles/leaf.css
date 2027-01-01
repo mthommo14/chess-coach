@@ -96,6 +96,10 @@
     order: -1;
     padding: 4px 0 10px;
   }
+  /* A long name ends before the board. */
+  & .filter {
+    max-width: calc(100% + 16px);
+  }
   & > .lead {
     display: -webkit-box;
     overflow: hidden;
