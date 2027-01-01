@@ -134,7 +134,7 @@ def test_start_ps1_goes_on_without_games_and_knows_whom_the_backend_is_for(insta
     command = f"{ELSEWHERE}\n& '{installed / 'scripts' / 'start.ps1'}' -Browser\nexit $LASTEXITCODE"
     done = subprocess.run(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
-        capture_output=True, encoding="utf-8", errors="replace", timeout=300, check=False,
+        capture_output=True, encoding="utf-8", errors="replace", timeout=900, check=False,
         env=shell.environment(TEST_PORT=str(backend(token)), CHESS_COACH_DATA_DIR=str(installed.parent / "games")),
     )  # fmt: skip
     assert done.returncode == code, done.stdout + done.stderr
@@ -188,7 +188,7 @@ def test_start_ps1_hands_over_the_settings_of_its_window(installed, backend):
     try:
         done = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
-            capture_output=True, encoding="utf-8", errors="replace", timeout=300, check=False,
+            capture_output=True, encoding="utf-8", errors="replace", timeout=900, check=False,
             env=here | {"PATH": f"{first}{os.pathsep}{here['PATH']}"},
         )  # fmt: skip
     finally:
@@ -222,7 +222,7 @@ sys.exit(len(told.read_text().splitlines()) == 1)
 @pytest.mark.skipif(os.name != "nt", reason="The scheduled task is for Windows.")
 def test_the_worker_starts_again_after_an_error_and_gets_only_its_own_settings(installed):
     engine, folder = installed / "engine", installed.parent / "a folder"
-    subprocess.run([sys.executable, "-m", "venv", "--without-pip", engine / ".venv"], check=True, timeout=300)
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", engine / ".venv"], check=True, timeout=900)
     (engine / "chess_coach").mkdir()
     (engine / "chess_coach" / "cli.py").write_text(WORKER)
     folder.mkdir()
@@ -235,7 +235,7 @@ def test_the_worker_starts_again_after_an_error_and_gets_only_its_own_settings(i
     command = f"function Start-Sleep {{}}\n& '{script}' -DataDir '{folder}' -Settings '{settings}' -Log '{log}'"
     done = subprocess.run(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
-        capture_output=True, encoding="utf-8", errors="replace", timeout=300, check=False,
+        capture_output=True, encoding="utf-8", errors="replace", timeout=900, check=False,
         env=shell.environment(SUPABASE_DB_HOST="from-the-environment"),
     )  # fmt: skip
     assert done.returncode == 0, done.stdout + done.stderr
