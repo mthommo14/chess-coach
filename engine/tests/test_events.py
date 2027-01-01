@@ -232,18 +232,24 @@ def test_a_queen_given_away_with_the_last_move_is_filed_as_that():
     assert classify.pattern(found, *classify.gains(found)) == "hung_moved_piece"
 
 
-@pytest.mark.parametrize(("fen", "uci", "best", "kind"), [
-    ("3r2k1/5ppp/8/8/4P3/8/3Q1PPP/3R2K1 w - - 0 1", "d2d5", "Qe2 Rxd1+ Qxd1", "hung_moved_piece"),
-    ("r2r2k1/4bppp/8/8/4P3/8/3Q1PPP/3R2K1 w - - 0 1", "d2d5", "Qe2 Rxd1+ Qxd1", "hung_moved_piece"),
-    ("r2r2k1/4bppp/8/3Q4/4P3/8/5PPP/3R2K1 w - - 0 1", "h2h3", "Qb3 Rxd1+ Qxd1", "left_piece_hanging"),
+@pytest.mark.parametrize(("fen", "uci", "best", "lost", "kind"), [
+    ("3r2k1/5ppp/8/8/4P3/8/3Q1PPP/3R2K1 w - - 0 1", "d2d5", "Qe2 Rxd1+ Qxd1", 4, "hung_moved_piece"),
+    ("r2r2k1/4bppp/8/8/4P3/8/3Q1PPP/3R2K1 w - - 0 1", "d2d5", "Qe2 Rxd1+ Qxd1", 4, "hung_moved_piece"),
+    ("r2r2k1/4bppp/8/3Q4/4P3/8/5PPP/3R2K1 w - - 0 1", "h2h3", "Qb3 Rxd1+ Qxd1", 4, "left_piece_hanging"),
+    # Something else can be taken after it: the pawn on a2, the pawn on b7, the knight on b4.
+    ("r2r2k1/4bppp/8/3Q4/4P3/8/P4PPP/3R2K1 w - - 0 1", "h2h3", "Qb3 Rxd1+ Qxd1", 4, "left_piece_hanging"),
+    ("3r1rk1/1p3ppp/2p5/3Q4/8/8/1R3PPP/1R4K1 w - - 0 1", "h2h3", "Qb3 b5 h3", 9, "left_piece_hanging"),
+    ("3r1rk1/5ppp/2p5/3Q4/1n6/8/1R3PPP/4R1K1 w - - 0 1", "h2h3", "Qb3 Nd5 h3", 9, "left_piece_hanging"),
+    # The bishop takes back with check.
+    ("1r2r3/2n2ppk/8/8/8/5B2/4QPPP/6K1 w - - 0 1", "e2e4", "Qd2 Ne6 h3", 4, "hung_moved_piece"),
 ])  # fmt: skip
-def test_a_guarded_queen_left_to_a_rook_with_the_last_move_is_no_quiet_mistake(fen, uci, best, kind):
+def test_a_queen_left_to_be_taken_with_the_last_move_is_no_quiet_mistake(fen, uci, best, lost, kind):
     move = chess.Move.from_uci(uci)
     last = _row(ply=61, move_no=31, color="w", mine=True, fen_before=fen, uci=uci, san=chess.Board(fen).san(move),
                 best_line=best, best_uci=ev.line_ucis(fen, best)[0], best_san=best.split()[0], loss=0.3, cls="Blunder",
                 mover_win_before=50.0, mover_win_after=20.0, eval_before_cp=0, eval_after_cp=-400)  # fmt: skip
     found = ev.build_event(GAME, None, last, None)
-    assert classify.gains(found) == (0, -4)
+    assert classify.gains(found) == (0, -lost)
     assert classify.pattern(found, *classify.gains(found)) == kind
 
 

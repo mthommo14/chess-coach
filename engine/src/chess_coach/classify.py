@@ -151,9 +151,11 @@ def gains(event: dict) -> tuple[int, int]:
     best = line_ucis(event["fen_before"], event["best_line"])
     move, after = chess.Move.from_uci(event["uci"]), board.copy(stack=False)
     after.push(move)
-    punish = line_ucis(after.fen(), event["punish_line"]) or last_answer(board, move, event["cp_after"])
-    played = [event["uci"], *punish]
-    return exchange.swing(board, best, board.turn).last, exchange.swing(board, played, board.turn).last
+    punish = line_ucis(after.fen(), event["punish_line"])
+    answer = [] if punish else last_answer(board, move, event["cp_after"])
+    count = exchange.played_out if answer else exchange.swing
+    played = count(board, [event["uci"], *(punish or answer)], board.turn)
+    return exchange.swing(board, best, board.turn).last, played.last
 
 
 def pattern(event: dict, best_gain: int, played_gain: int) -> str:

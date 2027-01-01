@@ -161,6 +161,16 @@ def swing(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
     return Swing(points[0][1], last, next(ply for ply, gained in points if gained == last), balance(b, color) - start)
 
 
+def played_out(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
+    """`swing` for a line that ends with a whole exchange (`in_turn`), which is counted to its end. What else could be
+    taken there, or a check, does not undo it: `plain_capture` has looked at the rest of the board."""
+    end = board.copy(stack=False)
+    for uci in line:
+        end.push_uci(uci)
+    gained = balance(end, color) - balance(board, color)
+    return Swing(gained, gained, len(line), gained)
+
+
 def borne_out(board: chess.Board, line: list[str], color: chess.Color, cp: int) -> bool:
     """Whether `cp`, the score for `color`, agrees with the material it has at the end of a line. When it is far lower
     and not winning, the piece is not kept or is paid for later, and saying that it is won would oversell the move.

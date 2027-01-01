@@ -211,8 +211,20 @@ def test_the_last_move_gives_nothing_away_that_the_score_does_not_know_of(now, w
      "Lets them win a queen for a rook, starting with 1...Rxd5. ", ["Rxd5", "exd5"]),
     ("r5k1/4bppp/1nn5/8/4P3/5N2/3Q1PPP/3RR1K1 w - - 0 1", "d2d5", "Qe2 Rd8 h3",
      "Lets them win a queen for a knight: the knight on b6 guarded d5. ", ["Nxd5", "exd5"]),
+    # The rook can take the pawn on a2 after that.
+    ("r2r2k1/4bppp/8/3Q4/4P3/8/P4PPP/3R2K1 w - - 0 1", "h2h3", "Qb3 Rxd1+ Qxd1",
+     "Lets them win a queen for a rook, starting with 1...Rxd5. ", ["Rxd5", "exd5"]),
+    # The bishop takes back with check.
+    ("1r2r3/2n2ppk/8/8/8/5B2/4QPPP/6K1 w - - 0 1", "e2e4", "Qd2 Ne6 h3",
+     "Lets them win a queen for a rook: the rook on e8 guarded e4. ", ["Rxe4", "Bxe4+"]),
+    # Nothing takes back on d5, and a pawn can be taken on b7.
+    ("3r1rk1/1p3ppp/2p5/3Q4/8/8/1R3PPP/1R4K1 w - - 0 1", "h2h3", "Qb3 b5 h3",
+     "Lets them take your queen on d5 for nothing with 1...cxd5. ", ["cxd5"]),
+    # A knight can be taken on b4, so it is not for nothing.
+    ("3r1rk1/5ppp/2p5/3Q4/1n6/8/1R3PPP/4R1K1 w - - 0 1", "h2h3", "Qb3 Nd5 h3",
+     "Lets them take your queen on d5 with 1...cxd5. ", ["cxd5"]),
 ])  # fmt: skip
-def test_a_guarded_queen_that_the_last_move_leaves_to_be_taken_is_named(fen, uci, best, said, answer):
+def test_a_queen_that_the_last_move_leaves_to_be_taken_is_named(fen, uci, best, said, answer):
     out = commentary.comment([row(fen, uci, 100, -300, best, ply=61)], 0)
     assert out["comment"].startswith(said)
     assert [m["san"] for m in out["reply_line"]] == answer

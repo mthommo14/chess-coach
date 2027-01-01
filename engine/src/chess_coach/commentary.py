@@ -155,6 +155,7 @@ class _Move:
         self.cp_before, self.cp_after = sign * row["eval_before_cp"], sign * row["eval_after_cp"]
         if nxt is None and row["cls"] in BAD:
             self.reply = events.last_answer(self.board, self.move, self.cp_after)
+        self.unsearched = nxt is None and bool(self.reply)
         self.capture = self.board.is_capture(self.move)
         made, best = self.made_on(), row["best_uci"]
         takes = best if best and made == chess.Move.from_uci(best).to_square else row["uci"]
@@ -167,7 +168,8 @@ class _Move:
     # Counting along a line is most of the work of a review, so each count waits until a sentence needs it.
     @cached_property
     def played(self) -> exchange.Swing:
-        return exchange.swing(self.board, [self.row["uci"], *self.reply], self.me)
+        count = exchange.played_out if self.unsearched else exchange.swing
+        return count(self.board, [self.row["uci"], *self.reply], self.me)
 
     @cached_property
     def soon(self) -> exchange.Swing:
@@ -673,6 +675,7 @@ def _seen(m: _Move, them: str, verb: str, ply: int) -> str | None:
         # Without a difference `_lets` says it, and what guarded the square as well.
         return f"{first}, but {by} takes {piece}" if m.capture and less and not same and verb.istitle() else None
     answered = len(m.reply) > 1 and taken.is_capture(chess.Move.from_uci(m.reply[1]))
+    answered = answered or (m.unsearched and exchange.offered(taken) >= A_PIECE)
     free = f"{piece} on {chess.square_name(to)}{'' if answered else ' for nothing'}"
     because = f": {why}" if (why := _left_behind(m, reply)) else ""
     if m.capture and verb.istitle():
