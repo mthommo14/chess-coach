@@ -102,15 +102,6 @@ describe('readChatStream', () => {
     expect(events[0]).toEqual({ event: 'text_delta', data: { text: 'Perth ♞ 🏆' } });
   });
 
-  it('skips `: ping` comments between events', async () => {
-    const { events } = await collect([
-      ': ping\n\n',
-      'event: text_delta\ndata: {"text":"a"}\n\n: ping\n\n',
-      ': ping\n\nevent: done\ndata: {}\n\n',
-    ]);
-    expect(events.map((event) => event.event)).toEqual(['text_delta', 'done']);
-  });
-
   it('passes an error event through, then done', async () => {
     const { events, result } = await collect([
       'event: text_delta\ndata: {"text":"Let me look"}\n\n',

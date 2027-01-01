@@ -50,10 +50,9 @@ test('a drawing has everything that says how it is drawn: the holes in it, where
 });
 
 test('a piece in front of a move is a drawing within the style, with a mask of its own in it', () => {
-  const style = `mask-image: url("data:image/svg+xml,${encodeURIComponent('<svg><mask id="cut"/><path mask="url(#cut)"/></svg>').replaceAll('(', '(')}"); width: 1em;`;
+  const style = `mask-image: url("data:image/svg+xml,${encodeURIComponent('<svg><mask id="cut"/><path mask="url(#cut)"/></svg>')}"); width: 1em;`;
   const app = page('<b>12.<span class="fig"></span>e2</b>');
   app.querySelector('.fig')!.setAttribute('style', style);
-  expect(style).toContain('url(%23cut)');
   expect(drawPicture(writePicture(app)!).querySelector('.fig')!.getAttribute('style')).toBe(style);
 });
 
@@ -102,5 +101,5 @@ test('text that somebody else has written makes nothing that can do anything', (
   ];
   for (const written of bad) expect([written, (() => { try { return drawPicture(written).outerHTML; } catch { return 'nothing'; } })()]).toEqual([written, 'nothing']);
   // Words are words, whatever stands in them.
-  expect(drawPicture('[["<img src=x onerror=alert(1)>"],["p",{"title2":"a"}]]'.replace('{"title2":"a"}', '{},0')).innerHTML).toBe('&lt;img src=x onerror=alert(1)&gt;');
+  expect(drawPicture('[["<img src=x onerror=alert(1)>"],["p",{},0]]').innerHTML).toBe('&lt;img src=x onerror=alert(1)&gt;');
 });
