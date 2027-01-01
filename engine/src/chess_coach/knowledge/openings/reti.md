@@ -16,4 +16,4 @@ It is sound and flexible, and named after Richard Reti, who taught that the cent
 
 ## Boards
 
-- `start` | equal | 1.Nf3 d5 2.c4 e6 3.g3 Nf6 4.Bg2 Be7 5.O-O O-O 6.b3 | A typical set-up with the bishops on the long diagonals.
+- `start` | equal | 1.Nf3 d5 2.c4 e6 3.g3 Nf6 4.Bg2 Be7 5.O-O O-O 6.b3 | A typical set-up: one bishop is on the long diagonal, and the other comes to b2 next.

@@ -23,11 +23,11 @@ Be careful in the first moves, because the diagonal to e8 is open.
   The f-pawn takes the square e4, but leaves your king a little open.
   Take care in the first moves, because the diagonal to e8 is open.
 - How do I play against the Dutch as White?
-  Put the bishop on g2, play c4 and castle: then the bishop looks at the light squares that the f-pawn has left.
+  Put the bishop on g2, play c4 and castle: then the bishop looks along the long diagonal at e4 and d5.
   Aim for the push to e4, which opens the game against a loosened king.
   A sharper way is the knight to c3 and the bishop to g5.
 
 ## Boards
 
 - `start` | equal | 1.d4 f5 2.g3 Nf6 3.Bg2 g6 4.Nf3 Bg7 5.O-O O-O 6.c4 d6 | The Leningrad.
-- `start` | mate | 1.d4 f5 2.Bg5 h6 3.Bh4 g5 4.e4 gxh4 5.Qh5# | An early disaster: Black took the bishop and opened the diagonal.
+- `start` | mate | 1.d4 f5 2.Bg5 h6 3.Bh4 g5 4.e4 gxh4 5.Qh5# | An early disaster: the diagonal to the king was open, and Black took the bishop and missed the mate on h5.

@@ -22,5 +22,5 @@ Black gets a sound game, without the wild fights of the open lines.
 
 ## Boards
 
-- `start` | equal | 1.e4 c5 2.Nf3 Nc6 3.Bb5 g6 4.O-O Bg7 5.Re1 e5 | The Rossolimo: Black holds d4 with the pawn and the bishop.
+- `start` | equal | 1.e4 c5 2.Nf3 Nc6 3.Bb5 g6 4.O-O Bg7 5.Re1 e5 | The Rossolimo: Black holds d4 with two pawns and the knight.
 - `start` | equal | 1.e4 c5 2.Nf3 d6 3.Bb5+ Bd7 4.Bxd7+ Qxd7 5.O-O Nc6 6.c3 Nf6 | The Moscow: one pair of bishops is gone, and both sides develop.

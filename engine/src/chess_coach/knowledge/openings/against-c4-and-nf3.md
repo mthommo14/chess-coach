@@ -9,7 +9,7 @@ After 1.c4 or 1.Nf3 nothing is attacked yet, so you may set up the way you like.
 Against 1.c4 the direct answer is 1...e5, which takes the centre that White has left alone.
 Against 1.Nf3 that pawn would simply be taken, so play 1...d5 there, or 1...Nf6 if you want to wait.
 Look out for d4 on the next moves, because both openings often turn into a Queen's Gambit or an Indian defence.
-So the least work is to play what you play against 1.d4: the same pawns and the same places for the pieces.
+So the least work is to play what you play against 1.d4, with the same pawns and the same places for the pieces; but against 1.c4 play ...e6 or ...c6 before ...d5.
 
 ## Asked
 

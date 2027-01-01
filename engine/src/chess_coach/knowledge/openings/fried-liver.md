@@ -28,4 +28,4 @@ As White, learn it, but have a plan for 5...Na5, because opponents who know the 
 ## Boards
 
 - `start` | white better | 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 d5 5.exd5 Nxd5 6.Nxf7 Kxf7 7.Qf3+ Ke6 8.Nc3 | The king has to protect the knight on d5, and White brings everything.
-- `start` | equal | 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 d5 5.exd5 Na5 | The cure: attack the bishop before taking back.
+- `start` | equal | 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 d5 5.exd5 Na5 | The cure: attack the bishop instead of taking back.
