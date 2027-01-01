@@ -970,13 +970,21 @@ def test_more_games_later_are_only_the_missing_ones(one, playing, monkeypatch, s
     assert since_of(who) < "2026-01-01"
 
 
-def test_older_games_are_on_the_screens_also_when_none_is_of_the_kind_that_counts(one, playing, on_the_site):
+def test_older_games_are_on_the_screens_also_when_none_is_of_the_kind_that_counts(
+    one, playing, on_the_site, monkeypatch
+):
+    """Also when the work stopped after they were fetched and before they were shown: the next try shows them."""
     who = playing(*((n * 40, "rapid") for n in range(20)), asked=5)
     q.first(who)
     work(one)
     assert len(on_the_site(who).games) < 20
     world.change("UPDATE account_players SET time_class = 'bullet'")
     accounts_store.change_player(who, games_asked=11)
+    with monkeypatch.context() as patch:
+        patch.setattr(jobs, "show_games", lambda: (_ for _ in ()).throw(ZeroDivisionError))
+        one.look()
+    assert q.active(who)[0]["status"] == "queued" and len(on_the_site(who).games) < 20
+    world.change("UPDATE work SET not_before = 0")
     work(one)
     done = q.latest(who, 1)[0]
     assert (done["status"], done["result"], done["step"]) == (

@@ -84,9 +84,10 @@ def _go_back(doing: jobs.Doing, set_since: Callable[[str], None], kind: str | No
     """Fetch older games, until there are as many of this kind as the player asked for, and have them on the screens.
     Without a kind any of them counts: while there is none to look at, nobody knows which kind is theirs."""
     doing.tell(step=jobs.fetching(), done=0, total=0)
-    if since := analyse.fetch_older(asked(), kind):
-        set_since(since)
+    since = analyse.fetch_older(asked(), kind)
     jobs.show_games()
+    if since:  # last: once the day is known, another try may not come here again to show what was fetched
+        set_since(since)
 
 
 def _why_none() -> str:
