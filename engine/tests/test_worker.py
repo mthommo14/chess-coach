@@ -988,21 +988,24 @@ def test_the_owners_folder_is_refused(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def processes(folder, tmp_path, monkeypatch, supabase):
-    """The real processes, with stand-ins in them. Returns where each says at which game it is."""
+def processes(folder, tmp_path, monkeypatch, supabase, request):
+    """The real processes, with stand-ins in them. Returns where each says that it begins to look at a game. They
+    stay at the first look, or after as many as the parameter says, until the file `hold` is taken away. So a test finds
+    them in the middle of their work, however slow the computer is."""
     (tmp_path / "bucket").mkdir()
     noted = tmp_path / "noted.txt"
     noted.touch()
+    (tmp_path / "hold").touch()
     supabase.objects = worker_child.OnDisk(tmp_path / "bucket")
     told = {"bucket": str(tmp_path / "bucket"), "noted": str(noted), "names": ["example_friend", "other_friend"],
-            "parts": [1, 2], "seconds": 0.3}  # fmt: skip
+            "parts": [1, 2], "hold": str(tmp_path / "hold"), "let_through": getattr(request, "param", 0)}  # fmt: skip
     monkeypatch.setenv("CHESS_COACH_TEST_CHILD", json.dumps(told))
     monkeypatch.setattr(worker, "PROGRAM", "tests.worker_child")
     monkeypatch.setattr(worker, "LOOK", 0.1)
     return noted
 
 
-def until(what, seconds: float = 90.0):
+def until(what, seconds: float = 300.0):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         if found := what():
@@ -1024,7 +1027,8 @@ def test_a_worker_that_is_killed_and_the_next_one(processes, monkeypatch):
     until(lambda: processes.read_text())
     token = going.job["token"]
     going.process.stdin.close()  # which is what happens when the worker is killed
-    assert going.process.wait(20) == 1
+    assert going.process.wait(300) == 1
+    processes.with_name("hold").unlink()
     # Another one, on this computer, begins by giving back what the one before it had.
     second = worker.Worker()
     second.look()
@@ -1053,6 +1057,7 @@ def test_what_is_stopped_ends_within_seconds_and_puts_nothing_out(processes, sup
     assert not alive(pid) and not worker.folder_of("acct_00000000p1").exists() and len(supabase.objects) == 0
 
 
+@pytest.mark.parametrize("processes", [2], indirect=True)  # the two looks at the first part's one game
 def test_a_later_part_steps_aside_for_somebody_who_has_no_game_yet(processes):
     world.add("acct_00000000p1")
     world.add("acct_00000000p2", "other_friend")
@@ -1065,6 +1070,7 @@ def test_a_later_part_steps_aside_for_somebody_who_has_no_game_yet(processes):
     assert process.poll() is not None
     waiting = q.active("acct_00000000p1")[0]
     assert (waiting["status"], waiting["ahead"], waiting["result"]) == ("queued", 1, {"ready": 1})
+    processes.with_name("hold").unlink()
     until(lambda: one.look() or not (q.active("acct_00000000p1") or q.active("acct_00000000p2")))
     assert [q.latest(p, 1)[0]["result"] for p in ("acct_00000000p1", "acct_00000000p2")] == [{"ready": 3}, {"ready": 3}]
 
@@ -1082,7 +1088,7 @@ def test_starting_and_stopping_the_command(processes, folder, monkeypatch):
         with pytest.raises(SystemExit, match="running in this folder already"):
             worker.run()
         assert worker.stop()
-        assert running.wait(20) == 0, log.read_text()
+        assert running.wait(300) == 0, log.read_text()
     finally:
         running.kill()
     assert not worker.stop() and not worker.stop_file().exists()
