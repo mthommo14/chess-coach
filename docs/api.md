@@ -1601,6 +1601,8 @@ Keeps a thread as it is on this device now.
 - A deleted thread comes back when `rev` is that of its deletion, which is what Undo does.
 - `400` with `bad_request` when the thread has more than 256,000 characters, or when it would be one more than the 1,000 that a player can have.
   The app then keeps it in the browser only.
+- `413` with `full` when the thread would add to what the player keeps and there is no room for that.
+  The app keeps it in the browser, tells the player once what makes room, and sends it again every minute until it is kept.
 
 ### DELETE /api/threads/{id}
 

@@ -5,6 +5,7 @@
 import { api, ApiError } from '@/api/client';
 import { chosenPlayer, NOBODY } from '@/api/player';
 import type { KeptThread } from '@/api/types';
+import { hadRoom, isFull, sayFull } from '@/features/puzzle/attemptQueue';
 import { localId } from '@/lib/ids';
 
 import { restoreWords } from '../coach/turns';
@@ -275,17 +276,28 @@ async function drop(load: Load, id: string, last = false) {
   if (rev !== null) shelf.bring((space) => isDeletedThere(space, id, rev));
 }
 
-/** One that the server trips over does not hold up the others. It fails afterwards, with the first trouble there was. */
+/**
+ * One that the server trips over does not hold up the others. It fails afterwards, with the first trouble there was. A
+ * thread that the server has no room for is tried again like any other, and the player hears once what makes room.
+ */
 async function sendAll(load: Load) {
   let trouble: unknown = null;
+  let full = false;
+  const unsent = () => load.shelf.get().threads.filter(isToSend).length;
+  const before = unsent();
   const all = [...load.shelf.heard().gone.map((id) => () => drop(load, id)), ...load.shelf.get().threads.map(({ id }) => () => send(load, id))];
   for (const one of all) {
     await one().catch((error: unknown) => {
       // Away, or closed to everything that is asked.
       if (!(error instanceof ApiError) || error.status === null || error.code === 'unauthorized') throw error;
       trouble ??= error;
+      if (!isFull(error)) return;
+      full = true;
+      sayFull(error);
     });
   }
+  // A thread that got shorter is kept even without room, which is no sign that there is room for the others.
+  if (!full && unsent() < before) hadRoom();
   if (trouble !== null) throw trouble;
 }
 

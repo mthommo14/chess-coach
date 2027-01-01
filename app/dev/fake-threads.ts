@@ -18,6 +18,8 @@ export class FakeThreads {
   away = false;
   /** No thread of more characters than this. */
   largest = Number.POSITIVE_INFINITY;
+  /** The player keeps as much as they can, and what would add to it is refused. */
+  full = false;
   /** It fails on every thread with this in it. */
   trips: string | null = null;
   restored: string[] = [];
@@ -67,6 +69,7 @@ export class FakeThreads {
           if (this.trips && text.includes(this.trips)) throw new ApiError('internal', 'Something went wrong.', 500);
           const row = this.rows.get(id);
           if (row && row.rev !== rev) return { rev: row.rev, theirs: this.told(id) };
+          if (this.full && text.length > (row?.text?.length ?? 0)) throw new ApiError('full', 'This cannot be kept.', 413);
           return { rev: this.write(id, text, Date.now() - age), theirs: null };
         });
       },
