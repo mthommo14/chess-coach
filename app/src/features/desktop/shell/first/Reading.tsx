@@ -1,7 +1,7 @@
 // While a new player's games are being read: how far it is, in the words that stand in their first thread; what the newest
-// game turned on, as soon as it is known; what costs them most, once there are enough games to see it; and another try at an account whose site did not answer. It shows nothing, and
-// has the first words of the coach read out.
-import { useEffect } from 'react';
+// game turned on, as soon as it is known; what costs them most, once there are enough games to see it; and another try at
+// an account whose site did not answer. It shows nothing, and has the first words of the coach read out.
+import { useEffect, useState } from 'react';
 
 import { api, ApiError } from '@/api/client';
 import { canFetch, useSite } from '@/api/site';
@@ -11,7 +11,7 @@ import { usePlayer } from '../../drive/data';
 import { openThread } from '../../drive/actions';
 import { tell, tellWords } from '../../drive/walks';
 import { isGoing, lookQuietly, useJobs } from '../../jobs';
-import { invalidate } from '../../resource';
+import { invalidate, reload } from '../../resource';
 import type { Thread } from '../../store/model';
 import { besideStanding } from '../../store/standing';
 import { boardOf } from '../../store/threads';
@@ -26,6 +26,9 @@ import { AGAIN, COSTS, doingWords, fetchedOf, FEW, FOUND, foundIn, isYours, look
 const said = (thread: Thread, id: string) => thread.chat.items.find((item) => item.id === id);
 /** The thread in which the games are being read, until it says what costs the player most. */
 const waitingIn = (threads: readonly Thread[]) => threads.find((thread) => said(thread, READING) && !said(thread, COSTS)) ?? null;
+
+/** What could not be read is read again after this, because after the last part no other comes that would do it. */
+const READ_AGAIN_MS = 10_000;
 
 const sameWords = (item: TranscriptItem | undefined, next: TranscriptItem) =>
   item?.kind === 'assistant' && next.kind === 'assistant' && item.status === next.status && JSON.stringify(item.parts) === JSON.stringify(next.parts);
@@ -48,8 +51,9 @@ function announce(id: string, words: string) {
 function useReading() {
   const thread = waitingIn(useWorkspace().threads);
   const job = useJobs().find(({ kind }) => kind === 'first') ?? null;
-  const { data: player, kept } = usePlayer();
+  const { data: player, kept, error } = usePlayer();
   const { hosted } = useSite();
+  const [tries, setTries] = useState(0);
   const id = thread?.id ?? null;
   const going = job !== null && isGoing(job);
 
@@ -79,6 +83,13 @@ function useReading() {
   useEffect(() => {
     if (id !== null && why !== null) invalidate('player');
   }, [id, why]);
+  // The work is over, but what is known of the player is from before its end, because reading it once more failed.
+  const behind = id !== null && !going && why === null && (error !== null || (player !== null && player.job !== null));
+  useEffect(() => {
+    if (!behind) return undefined;
+    const timer = setInterval(() => reload('player'), READ_AGAIN_MS);
+    return () => clearInterval(timer);
+  }, [behind]);
   const here = player?.games ?? 0;
   useEffect(() => {
     if (id !== null && why !== null) tell(id, [stoppedItem(why, here, hosted)], { choices: AGAIN });
@@ -92,6 +103,7 @@ function useReading() {
   useEffect(() => {
     if (id === null || !found || why !== null) return undefined;
     let left = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const has = (item: string) => said(workspace.thread(id)!, item) !== undefined;
     const isGone = () => left || workspace.thread(id) === null;
     const look = async () => {
@@ -112,12 +124,16 @@ function useReading() {
       tell(id, [more ? lookingItem(report) : readItem(), ...news.map(({ item }) => item)], options.length > 0 ? { choices: besideStanding(last ? null : choices, { prompt: null, options }) } : {});
       if (last) announce(id, 'I have looked at your last game');
     };
-    // It is tried again with the next part.
-    void look().catch(() => undefined);
+    look().catch(() => {
+      if (!left) timer = setTimeout(() => setTries((before) => before + 1), READ_AGAIN_MS);
+    });
     return () => {
       left = true;
+      clearTimeout(timer);
     };
-  }, [id, found, seen, over, why]);
+    // A game counts for the player a while before its mistakes are named. `ready` says when they are, so it is looked at
+    // again then, although the player has as many games as before.
+  }, [id, found, seen, ready, over, why, tries]);
   useEffect(() => {
     if (id !== null && none) tell(id, [readItem(none), noGamesItem()], { choices: PLAY_FIRST });
   }, [id, none]);
