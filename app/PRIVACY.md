@@ -27,7 +27,7 @@ Signing out clears your games and our talks from it.
   It only uses providers that agree to keep nothing and to learn nothing from it.
 - **Chess.com or Lichess** is asked for your public games by your username.
 
-Your games are looked at on a computer that belongs to whoever runs ChessBrain.
+Your games are looked at on a computer that belongs to whoever runs ChessBrain, and a copy of them stays there until you unlink them or delete your account.
 That person is able to read what is stored here.
 
 ## How long I keep it
@@ -38,7 +38,7 @@ That person is able to read what is stored here.
   It is only there to stop somebody who tries too often.
 - **The email with the code** stays at Resend for 30 days.
 - **You stay signed in** on a device for 30 days, or until you sign out.
-- **A talk you delete** can be brought back for 10 minutes, and is then gone.
+- **A talk you delete** can be brought back for 10 minutes, and is erased the next time you use ChessBrain after that.
 - **Everything else** stays until you delete it.
 
 ## How to delete it
