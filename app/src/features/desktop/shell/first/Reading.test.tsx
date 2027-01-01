@@ -45,7 +45,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   drawn.end();
-  for (const kind of ['first', 'refresh'] as const) followJob(jobOf({ kind, status: 'done' }));
+  for (const id of ['j1', 'j2']) for (const kind of ['first', 'refresh'] as const) followJob(jobOf({ id, kind, status: 'done' }));
+  // The next time somebody asks how far a job is would otherwise be on a clock that no longer goes.
+  jest.runOnlyPendingTimers();
   seen('visible');
   jest.restoreAllMocks();
   jest.useRealTimers();
@@ -175,6 +177,88 @@ describe('what was told of their games', () => {
     press('Try again now');
     await pass(1);
     expect(offered()).toEqual(ALL);
+  });
+});
+
+describe('work that stopped with an error', () => {
+  const STOPPED = 'Chess.com did not answer.';
+  const failed = (ready: number | null) => jobOf({ status: 'failed', error: STOPPED, ready });
+  const COSTLY = ['Give me puzzles on it', 'Show me the analysis'];
+  const stoppedAt = (games: number) => ({ status: 'done', parts: [{ text: `${STOPPED} The ${games} games that came are here already.` }] });
+
+  test('does not keep back what costs them most once older games have made up the twenty', async () => {
+    const refresh = jobOf({ id: 'j2', kind: 'refresh' });
+    const progress = jest.spyOn(api, 'progress').mockResolvedValue({ ...PROGRESS, analysed_games: 6 });
+    const player = jest.spyOn(api, 'player').mockResolvedValue(FEW_GAMES);
+    jest.spyOn(api, 'games').mockResolvedValue({ games: [LAST_GAME] } as never);
+    jest.spyOn(api, 'game').mockResolvedValue(LAST_GAME as never);
+    provide('player', FEW_GAMES);
+    goesOn(jobOf({ ready: 4 }));
+    drawn = draw(<Reading />);
+    await pass(1);
+    goesOn(failed(4));
+    await pass(1);
+    jest.spyOn(api, 'changePlayer').mockResolvedValue({ ...FEW_GAMES, since: '2026-01-01', job: refresh });
+    const job = jest.spyOn(api, 'job').mockResolvedValue(refresh);
+    press('Bring in the last 12 months');
+    await pass(5);
+    expect(told()).toBe(false);
+    expect(itemOf(READING)).toMatchObject(stoppedAt(6));
+    progress.mockResolvedValue(PROGRESS);
+    player.mockResolvedValue({ ...PLAYER, since: '2026-01-01' });
+    job.mockResolvedValue({ ...refresh, status: 'done' });
+    await pass(5);
+    expect(told()).toBe(true);
+    expect(offered()).toEqual(COSTLY);
+    expect(itemOf(READING)).toMatchObject(stoppedAt(24));
+  });
+
+  test('does not keep back what costs them most where the twenty were ready before it', async () => {
+    const progress = jest.spyOn(api, 'progress').mockResolvedValue({ ...PROGRESS, analysed_games: 14 });
+    const player = jest.spyOn(api, 'player').mockResolvedValue({ ...PLAYER, analysed_games: 14, job: jobOf({ ready: 14 }) });
+    jest.spyOn(api, 'games').mockResolvedValue({ games: [LAST_GAME] } as never);
+    jest.spyOn(api, 'game').mockResolvedValue(LAST_GAME as never);
+    provide('player', { ...PLAYER, analysed_games: 14, job: jobOf({ ready: 14 }) });
+    goesOn(jobOf({ ready: 14 }));
+    drawn = draw(<Reading />);
+    await pass(1);
+    expect(told()).toBe(false);
+    progress.mockResolvedValue(PROGRESS);
+    player.mockResolvedValue(PLAYER);
+    goesOn(failed(24));
+    await pass(1);
+    expect(told()).toBe(true);
+    expect(offered()).toEqual(COSTLY);
+    expect(itemOf(READING)).toMatchObject(stoppedAt(24));
+  });
+
+  test('has the last game told all the same, with another try after what is offered', async () => {
+    jest.spyOn(api, 'progress').mockResolvedValue({ ...PROGRESS, analysed_games: 1 });
+    jest.spyOn(api, 'player').mockResolvedValue({ ...FEW_GAMES, analysed_games: 1 });
+    jest.spyOn(api, 'games').mockResolvedValue({ games: [LAST_GAME] } as never);
+    jest.spyOn(api, 'game').mockResolvedValue(LAST_GAME as never);
+    provide('player', { ...FEW_GAMES, analysed_games: 0, job: jobOf({}) });
+    goesOn(failed(1));
+    drawn = draw(<Reading />);
+    await pass(1);
+    expect(itemOf(FOUND)).toBeDefined();
+    expect(itemOf(READING)).toMatchObject(stoppedAt(6));
+    expect(offered()).toEqual(['Show me that game', 'Give me a few puzzles', 'Bring in the last 12 months', 'Try again now']);
+  });
+
+  test('has the player read again where that failed at its end', async () => {
+    jest.spyOn(api, 'progress').mockResolvedValue(PROGRESS);
+    const player = jest.spyOn(api, 'player').mockRejectedValueOnce(BUSY).mockResolvedValue(PLAYER);
+    provide('player', { ...PLAYER, analysed_games: 0, job: jobOf({}) });
+    goesOn(failed(null));
+    drawn = draw(<Reading />);
+    await pass(1);
+    expect(told()).toBe(false);
+    await pass(11);
+    expect(told()).toBe(true);
+    const asked = player.mock.calls.length;
+    await pass(60);
+    expect(player).toHaveBeenCalledTimes(asked);
   });
 });
 

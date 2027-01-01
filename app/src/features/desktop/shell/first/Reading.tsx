@@ -93,7 +93,7 @@ function useReading() {
     if (id !== null && why !== null) invalidate('player');
   }, [id, why]);
   // The work is over, but what is known of the player is from before its end, because reading it once more failed.
-  const behind = id !== null && !going && why === null && (error !== null || (player !== null && player.job !== null && !jobs.some(isGoing)));
+  const behind = id !== null && !going && (error !== null || (player !== null && player.job !== null && !jobs.some(isGoing)));
   useEffect(() => (behind ? readAgain(() => reload('player')) : undefined), [behind]);
   const here = player?.games ?? 0;
   useEffect(() => {
@@ -101,14 +101,13 @@ function useReading() {
   }, [id, why, here, hosted]);
 
   // Read before, or in the time this page was closed.
-  const over = !going && why === null && !kept && player !== null && player.job === null;
-  const found = ready > 0 || (over && player.analysed_games > 0);
+  const over = !going && !kept && player !== null && player.job === null;
   // While the work goes on, a game is here a while before its mistakes are named, and what costs most is wrong until then.
   // `ready` counts those of which everything is known.
   const seen = over ? player.analysed_games : ready;
-  const none = over && player.games === 0;
+  const none = over && why === null && player.games === 0;
   useEffect(() => {
-    if (id === null || !found || why !== null) return undefined;
+    if (id === null || seen === 0) return undefined;
     let left = false;
     let stop: (() => void) | undefined;
     const has = (item: string) => said(workspace.thread(id)!, item) !== undefined;
@@ -121,9 +120,10 @@ function useReading() {
       if (unnamed && seen >= progress.games_needed) return;
       const report = unnamed ? { ...progress, analysed_games: seen } : progress;
       const costs = whatCosts(report, fetchedOf(known, null, todayOf(known)), known.site, over);
+      const stopped = why === null ? null : stoppedItem(why, known.games, hosted);
       if (costs?.item.id === COSTS) {
         // It takes the place of all that was offered before.
-        tell(id, [readItem(), costs.item], { choices: { prompt: null, options: costs.options } });
+        tell(id, [stopped ?? readItem(), costs.item], { choices: { prompt: null, options: costs.options } });
         return announce(id, 'I know what costs you most');
       }
       const last = has(FOUND) ? null : await lastGame();
@@ -132,7 +132,12 @@ function useReading() {
       const more = costs === null && !over && report.analysed_games > 0;
       const { choices } = workspace.thread(id)!;
       const options = news.flatMap((one) => one.options);
-      tell(id, [more ? lookingItem(report) : readItem(), ...news.map(({ item }) => item)], options.length > 0 ? { choices: besideStanding(last ? null : choices, { prompt: null, options }) } : {});
+      const again = stopped && choices?.options.some(({ begins }) => begins?.kind === 'reading') ? AGAIN : null;
+      tell(
+        id,
+        [stopped ?? (more ? lookingItem(report) : readItem()), ...news.map(({ item }) => item)],
+        options.length > 0 ? { choices: besideStanding(besideStanding(last ? null : choices, { prompt: null, options }), again) } : {},
+      );
       if (last) announce(id, 'I have looked at your last game');
     };
     look().catch(() => {
@@ -142,7 +147,7 @@ function useReading() {
       left = true;
       stop?.();
     };
-  }, [id, found, seen, over, why, tries]);
+  }, [id, seen, over, why, hosted, tries]);
   useEffect(() => {
     if (id === null || !none) return;
     const now = workspace.thread(id)!;

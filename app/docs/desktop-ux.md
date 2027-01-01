@@ -497,6 +497,7 @@ While the games are on their way there is something to do: five puzzles stand on
   Whoever has taken the puzzles is not led to the analysis any more.
   Whoever is somewhere else when it comes gets one message with the way to it.
   Where the reading stops with an error, "Try again now" stands after those buttons and takes none of them away.
+  What can be told of the games that came is told all the same.
 - It is asked how far it is every 1.5 seconds until the first game is ready, then every 10, every 6 in a queue and every 30 while the computer that does it is off (`jobs.ts`).
   Nothing is asked while the page is hidden, and at once when it is looked at again.
 
