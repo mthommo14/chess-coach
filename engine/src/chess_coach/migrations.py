@@ -464,4 +464,12 @@ CREATE TABLE engine_use (                 -- how long Stockfish has searched on 
 CREATE INDEX model_spend_day ON model_spend(created_at);
 """,
     ),
+    Migration(
+        18,
+        "whether a player chose the games that count",
+        "",
+        hosted_once="""
+ALTER TABLE account_players ADD COLUMN time_class_chosen_at REAL;  -- null while it is ours to fill in
+""",
+    ),
 )

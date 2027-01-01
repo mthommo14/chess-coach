@@ -9,7 +9,7 @@ def make_tables() -> None:
     """In SQLite only a test has these: an ordinary copy of ChessBrain has no accounts."""
     with state.common() as con:
         for step in migrations.MIGRATIONS:
-            if "accounts" in step.hosted_once or "CREATE TABLE work" in step.hosted_once:
+            if any(name in step.hosted_once for name in ("accounts", "account_players", "CREATE TABLE work")):
                 for statement in migrations.statements(step.hosted_once):
                     con.execute(statement)
 

@@ -191,6 +191,24 @@ def test_the_kind_they_play_most_is_theirs_unless_they_chose_one(one, fetched, s
         "done", {"ready": 0}, "There are no bullet games on this account yet.")  # fmt: skip
 
 
+def test_rapid_chosen_while_the_first_games_wait_stays_chosen(one, fetched, sites):
+    """A new player's row says "rapid" already, so the row alone does not tell that somebody chose it."""
+    sites.chess_com["example_friend"] = [
+        chess_com_game(100 + i, "Example_Friend", "opp", worker_child.NOW - i * 3600, "blitz", worker_child.MOVES)
+        for i in range(4)
+    ]
+    world.add("acct_00000000p1")
+    world.add("acct_00000000p2")
+    q.first("acct_00000000p1")
+    q.first("acct_00000000p2")
+    accounts_store.change_player("acct_00000000p1", time_class="rapid")  # "The games that count", before the worker
+    work(one)
+    assert world.rows("SELECT id, time_class FROM account_players ORDER BY id") == [
+        ("acct_00000000p1", "rapid"),  # which they chose
+        ("acct_00000000p2", "blitz"),  # which is what they play
+    ]
+
+
 def test_an_account_without_games(one, fetched, sites):
     sites.chess_com["example_friend"] = []
     world.add("acct_00000000p1")
