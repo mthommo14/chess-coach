@@ -816,7 +816,7 @@ export interface ReviewMove extends Move {
   readonly best_comment: string | null;
   /** Stockfish's line from the position before the move; empty when the move was its choice. */
   readonly best_line: readonly ToldMove[];
-  /** Stockfish's line after the move. */
+  /** Stockfish's line after the move. After the last move of the game it is a capture read from the board, and not Stockfish's. */
   readonly reply_line: readonly ToldMove[];
   /** A move the review stops at. */
   readonly stop: boolean;

@@ -20,7 +20,7 @@ import duckdb
 from chess_coach import db, exchange, game_accuracy, words
 from chess_coach.analyse import write_parquet
 from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir
-from chess_coach.events import is_set_up, line_ucis, phase
+from chess_coach.events import is_set_up, last_answer, line_ucis, phase
 from chess_coach.kpis import MIN_GAMES
 from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import whole
@@ -55,9 +55,11 @@ PATTERNS: dict[str, tuple[str, str, list[str]]] = {
     "lost_material": ("Gave away material", "Your move let the opponent win a piece or a pawn soon after.",
                       ["defensiveMove", "hangingPiece"]),
     "missed_check": ("Missed a strong check", "The best move was a check.", ["exposedKing"]),
-    "opening_slip": ("Slipped in the opening", "A costly quiet mistake in the first ten moves.", ["opening"]),
+    "opening_slip": ("Slipped in the opening",
+                     "A costly mistake in the first ten moves that no mate, tactic or lost material explains.",
+                     ["opening"]),
     "endgame_slip": ("Slipped in the endgame", "A costly mistake with few pieces left.", ["endgame"]),
-    "quiet_mistake": ("Slipped in the middlegame", "A costly mistake with no capture, check or tactic behind it.",
+    "quiet_mistake": ("Slipped in the middlegame", "A costly mistake that no mate, tactic or lost material explains.",
                       ["quietMove"]),
 }  # fmt: skip
 
@@ -93,7 +95,7 @@ HABITS: dict[str, str] = {
     "quiet_mistake": "When nothing is forced, ask what they want to do next before you move.",
 }
 
-# The kinds with no check, capture or tactic in them. One look at every check and capture would stop all the others.
+# The kinds that no mate, tactic or lost material explains. A look at every check and capture would stop all the others.
 QUIET = ("opening_slip", "endgame_slip", "quiet_mistake")
 
 STORIES: dict[str, str] = {
@@ -147,10 +149,13 @@ def gains(event: dict) -> tuple[int, int]:
     """Material the player would have won with Stockfish's line, and what the line after the move played wins them."""
     board = chess.Board(event["fen_before"])
     best = line_ucis(event["fen_before"], event["best_line"])
-    after = board.copy(stack=False)
-    after.push_uci(event["uci"])
-    played = [event["uci"], *line_ucis(after.fen(), event["punish_line"])]
-    return exchange.swing(board, best, board.turn).last, exchange.swing(board, played, board.turn).last
+    move, after = chess.Move.from_uci(event["uci"]), board.copy(stack=False)
+    after.push(move)
+    punish = line_ucis(after.fen(), event["punish_line"])
+    answer = [] if punish else last_answer(board, move, event["cp_after"])
+    count = exchange.played_out if answer else exchange.swing
+    played = count(board, [event["uci"], *(punish or answer)], board.turn)
+    return exchange.swing(board, best, board.turn).last, played.last
 
 
 def pattern(event: dict, best_gain: int, played_gain: int) -> str:

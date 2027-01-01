@@ -6,7 +6,8 @@ openings played through, or puzzles from their own games (`own`, `thrown`). Noth
 step: everything else is worked out at each request from the attempts, lessons and games there are.
 
 From `beginner` up the steps that cost the player most in their own games come first (`shows`: the patterns of
-`classify.py` and the themes of the mistakes that belong to a step). Each mistake belongs to one step.
+`classify.py` and the themes of the mistakes that belong to a step). In that order each mistake belongs to one step, so
+that none counts twice. What a step says of the games counts every mistake that has what its words name.
 """
 
 import contextlib
@@ -137,6 +138,13 @@ class Record:
         with contextlib.suppress(db.DatabaseMissingError):
             return review.thrown_away(MOST_THROWN)
         return []
+
+    @cached_property
+    def winning_not_won(self) -> int:
+        """All of them, also those that no single move gave away (`thrown` holds the others)."""
+        with contextlib.suppress(db.DatabaseMissingError):
+            return review.winning_not_won()
+        return 0
 
     @cached_property
     def level_to_play(self) -> int:
@@ -401,6 +409,7 @@ class Step:
     tasks: list[Task]
     any_will_do: bool
     hits: list[dict] = field(default_factory=list)  # the player's mistakes that belong to it, the newest first
+    named: list[dict] = field(default_factory=list)  # all that have what its words name, also those of another step
     back: str | None = None  # what says that the mistake is back in their games
 
     @property
@@ -480,24 +489,27 @@ def _steps(level: str, record: Record) -> list[Step]:
 
 
 def _hand_out(steps: list[Step], mistakes: list[dict]) -> None:
-    """Each mistake to one step: the one about its theme, or else the one about its pattern."""
+    """Each mistake to one step: the one about its theme, or else the one about its pattern. Every step that names it
+    takes note of it too, for what is said of the games."""
     shows = [(one, one.data["shows"]) for one in steps if "shows" in one.data]
     for m in mistakes:
         themes = {*(m["missed_themes"] or ()), *(m["allowed_themes"] or ())}
-        by_theme = (one for one, s in shows if themes.intersection(s["themes"]))
-        by_pattern = (one for one, s in shows if m["pattern"] in s["patterns"])
-        if belongs := next(by_theme, None) or next(by_pattern, None):
-            belongs.hits.append(m)
+        by_theme = [one for one, s in shows if themes.intersection(s["themes"])]
+        by_pattern = [one for one, s in shows if m["pattern"] in s["patterns"]]
+        if fits := by_theme or by_pattern:
+            fits[0].hits.append(m)
+        for one in {id(one): one for one in by_theme + by_pattern}.values():
+            one.named.append(m)
 
 
-def _games_with(one: Step, games: list[tuple[str, date]]) -> int:
-    return len({m["game_id"] for m in one.hits} & {game_id for game_id, _ in games})
+def _games_with(mistakes: list[dict], games: list[tuple[str, date]]) -> int:
+    return len({m["game_id"] for m in mistakes} & {game_id for game_id, _ in games})
 
 
 def _cost(one: Step, record: Record) -> float:
     """The win chance these mistakes gave away in the newest games. A mistake in one or two games moves nothing."""
     newest = record.analysed[:RECENT]
-    if _games_with(one, newest) < A_FEW:
+    if _games_with(one.hits, newest) < A_FEW:
         return 0.0
     ids = {game_id for game_id, _ in newest}
     return sum(m["loss"] for m in one.hits if m["game_id"] in ids)
@@ -511,7 +523,7 @@ def _is_back(one: Step, record: Record) -> str | None:
     before = [g for g in record.analysed if g[1] <= one.last][:MIN_GAMES]
     if len(since) < MIN_GAMES or len(before) < MIN_GAMES:
         return None
-    now, then = _games_with(one, since), _games_with(one, before)
+    now, then = _games_with(one.named, since), _games_with(one.named, before)
     share = (now + then) / (2 * MIN_GAMES)
     if now - then <= CHANCE * sqrt(share * (1 - share) * 2 * MIN_GAMES):
         return None
@@ -527,7 +539,7 @@ def _why(one: Step, steps: list[Step], record: Record) -> str:
     if one.state == "shaky":
         return one.back or "You knew this, and the last two went wrong."
     newest = record.analysed[:RECENT]
-    if hits := _games_with(one, newest):
+    if hits := _games_with(one.named, newest):
         said = one.data["shows"]["said"]
         had = f"{hits} of your last {len(newest)} analysed games had {said}."
         if len(newest) == 1:
@@ -535,8 +547,9 @@ def _why(one: Step, steps: list[Step], record: Record) -> str:
         return had if len(newest) >= MIN_GAMES else f"{had} That is a first hint and not a pattern yet."
     if "own" in one.data:
         return f"There are {record.own_puzzles} puzzles made from your own games."
-    if "thrown" in one.data:
-        return f"There are {len(record.thrown)} games that you were winning and did not win."
+    if "thrown" in one.data and (games := record.winning_not_won):
+        are = "is one game" if games == 1 else f"are {games} games"
+        return f"There {are} that you were winning and did not win."
     if "why" in one.data:
         return one.data["why"]
     at = steps.index(one)

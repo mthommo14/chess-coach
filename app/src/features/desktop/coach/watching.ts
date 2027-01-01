@@ -46,19 +46,24 @@ export const sayable = (say: WatchAnswer['say'], puzzle: PuzzleState | null, ope
   say?.reason === 'stuck' && (standing(open) !== null || !(puzzle && wantsClue(puzzle))) ? null : say;
 
 /**
- * A thread without the question whether a clue is wanted, once a move has answered it, or a clue that came by another way. It
- * goes with its buttons, and only while nothing was said after it: from then on it is part of the talk.
+ * A thread without what the coach said by itself that the player has since done: the question whether a clue is wanted, once a
+ * move has answered it or a clue came by another way, and "Look at it once more", once the puzzle was tried again and solved.
+ * Only while nothing was said after it: from then on it is part of the talk. What the coach said before it stays. The question
+ * goes with its buttons. Those under the other ask about a puzzle that is still there, and stay.
  */
-export function withoutQuestion(thread: Thread): Thread {
+export function withoutAnswered(thread: Thread): Thread {
   const { boards, chat, choices, watch } = thread;
   const asked = watch.said.at(-1);
   const last = chat.items.at(-1);
-  if (asked?.reason !== 'stuck' || last?.kind !== 'assistant' || last.local === undefined || last.board?.puzzle?.puzzle_id !== asked.puzzle) return thread;
+  if ((asked?.reason !== 'stuck' && asked?.reason !== 'missed') || last?.kind !== 'assistant' || last.local === undefined || last.board?.puzzle?.puzzle_id !== asked.puzzle) return thread;
+  if (!last.parts.some((part) => part.kind === 'text' && part.text === asked.text)) return thread;
   const board = boards.find((one) => sessionOf(one)?.set.id === asked.set);
   if (!board) return thread;
   const { puzzle } = sessionOf(board)!;
+  const without = { ...thread, chat: { ...chat, items: chat.items.slice(0, -1) } };
+  if (asked.reason === 'missed') return puzzle?.puzzle.id === asked.puzzle && puzzle.phase === 'solved' ? without : thread;
   if (puzzle?.puzzle.id === asked.puzzle && wantsClue(puzzle) && puzzle.wrongMoves.length === last.board.puzzle.wrong_moves.length) return thread;
-  return { ...thread, chat: { ...chat, items: chat.items.slice(0, -1) }, choices: choices?.at === board.id ? standing(choices) : choices };
+  return { ...without, choices: choices?.at === board.id ? standing(choices) : choices };
 }
 
 /** Puts a remark into the talk, and notes that it was made: nothing is said twice. */
@@ -83,7 +88,7 @@ export function useWatching() {
   const { id: boardId } = board;
   const last = useRef<{ readonly thread: string; readonly at: string } | null>(null);
   useEffect(() => {
-    if (withoutQuestion(thread) !== thread) workspace.changeThread(withoutQuestion, id);
+    if (withoutAnswered(thread) !== thread) workspace.changeThread(withoutAnswered, id);
   }, [thread, id]);
   useEffect(() => {
     if (at === null) return undefined;

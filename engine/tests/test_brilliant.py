@@ -476,6 +476,26 @@ def test_the_explanation_says_what_happens_when_it_is_taken_and_when_it_is_not(c
     assert client.post("/api/brilliant/why", json={"fen": legal.fen(), "move": "f3e5"}).json()["uci"] == "f3e5"
 
 
+def test_the_words_of_its_line_count_what_the_brilliant_move_took(client, monkeypatch):
+    """A library puzzle. 25.exf6 takes a knight and leaves the queen, and a line that is counted from the position after
+    it says that White has lost a rook for a bishop, when White is ahead."""
+
+    def analyse(board, limit, multipv=None, root_moves=None):
+        if board.turn == chess.WHITE:
+            return searched(e5f6=300, h2h3=0)(board, multipv)
+        taken = chess.Move.from_uci("d8d2") in root_moves
+        sans = "Rxd2 fxe7 Rxd1 e8=Q+ Kh7 Qxf7 Qd8 Qg6+ Kh8 Kh3" if taken else "Bxf6 Qc2"
+        b = board.copy()
+        score = chess.engine.PovScore(chess.engine.Cp(-300), chess.BLACK)
+        return [{"pv": [b.push_san(san) for san in sans.split()], "score": score}]
+
+    monkeypatch.setattr(brilliant_why.engine, "analyse", analyse)
+    fen = "3r2k1/1p2bpp1/1qp1pn1p/4P2P/p4B2/P1P2PN1/1P1Q2PK/3R4 w - - 1 25"
+    [taken] = client.post("/api/brilliant/why", json={"fen": fen, "move": "exf6"}).json()["if_taken"]
+    assert taken["comment"] == "If their rook takes the queen, you win material."
+    assert taken["line"][-1]["san"] == "Kh3" and taken["line"][-1]["says"] == "You play your king to h3."
+
+
 def test_a_move_that_is_not_brilliant_is_told_why(client, legal):
     out = client.post("/api/brilliant/why", json={"fen": legal.fen(), "move": "h3"}).json()
     assert out["comment"] == "h3 is not brilliant: it gives nothing up."
@@ -513,6 +533,131 @@ def test_a_sacrifice_that_takes_long_to_see_through_is_not_called_as_good_as_ano
     [taken] = out["if_taken"]
     assert taken["comment"] == "If their king takes the knight, you win two rooks for a knight."
     assert out["if_refused"]["comment"] == "If they leave the knight alone, you mate in 12."
+
+
+def explained(client, monkeypatch, fen: str, move: str, cp: int, line: str, **lead: str) -> dict:
+    """The explanation of a move, when Stockfish answers it with `line` and scores that `cp` for the side that gives.
+    `lead` is the other side's last move, as the route takes it."""
+
+    def analyse(board, limit, multipv=None, root_moves=None):
+        if root_moves is None:
+            uci = board.parse_san(move).uci()
+            other = next(m.uci() for m in board.legal_moves if m.uci() != uci)
+            return searched(**{uci: cp, other: cp - 800})(board, multipv)
+        b = board.copy()
+        first = b.parse_san(line.split()[0])
+        pv = [b.push_san(san) for san in line.split()] if first in root_moves else [root_moves[0]]
+        return [{"pv": pv, "score": chess.engine.PovScore(chess.engine.Cp(-cp), board.turn)}]
+
+    monkeypatch.setattr(brilliant_why.engine, "analyse", analyse)
+    return client.post("/api/brilliant/why", json={"fen": fen, "move": move} | lead).json()
+
+
+def takes_back(client, monkeypatch, before: str, lead: str, move: str, line: str) -> dict:
+    """The explanation of a move that follows the capture `lead`."""
+    last = {"lead_in": lead, "fen_before_lead_in": before}
+    return explained(client, monkeypatch, led(before, lead).fen(), move, 300, line, **last)
+
+
+def test_an_answer_counts_the_trade_from_the_capture_before_the_move(client, monkeypatch):
+    """The bishop has just taken a knight on c3, and the brilliant move takes it back with the queen."""
+    before = "2r3k1/5ppp/8/8/1b6/2N5/1P3PPP/2R1Q1K1 b - - 0 1"
+    out = takes_back(client, monkeypatch, before, "b4c3", "Qxc3", "Rxc3 Rxc3 h6 h3")
+    [taken] = out["if_taken"]
+    assert out["brilliant"]["cost"] == 4
+    assert taken["comment"] == (
+        "If their rook takes the queen, you give up 4 points in all, but your win chance is 75%."
+    )
+    assert [(m["san"], m["says"]) for m in taken["line"]] == [
+        ("Rxc3", "They get a queen and a knight for their bishop."),
+        ("Rxc3", "You get a rook and a bishop for a queen and a knight."),
+        ("h6", "They play the pawn to h6."),
+        ("h3", "They have won a queen and a knight for a rook and a bishop."),
+    ]
+
+
+FORKED = "Rxc3 Qd4+ Kg8 Qxc3 h5"  # the rook comes back
+
+
+@pytest.mark.parametrize(
+    "before, move, line, told",
+    [
+        ("2r5/5pkp/6p1/8/1b6/2N5/5PPP/2RQ2K1 b - - 0 1", "Rxc3", FORKED,
+         "If their rook takes yours, you get it all back, with a win chance of 75%."),
+        ("2r5/5pkp/6p1/8/1b6/2N5/5PPP/2RQ2K1 b - - 0 1", "Rxc3", "Rd8 Rd3",
+         "If they leave the rook alone, you have lost nothing, with a win chance of 75%."),
+        # Each side can take a pawn at every point of this one, so it never settles.
+        ("2r3k1/5ppp/8/1p6/Pb6/2N5/1P3PPP/2R1Q1K1 b - - 0 1", "Qxc3", "Rxc3 Rxc3 h6 h3",
+         "If their rook takes the queen, not all of it is won back at once, but your win chance is 75%."),
+    ],
+)  # fmt: skip
+def test_a_bishop_that_has_just_taken_a_knight_is_not_won_by_taking_it_back(
+    client, monkeypatch, before, move, line, told
+):
+    out = takes_back(client, monkeypatch, before, "b4c3", move, line)
+    answer = out["if_refused"] if "leave" in told else out["if_taken"][0]
+    assert answer["comment"] == told
+    assert not any("You have won" in m["says"] for m in answer["line"])
+
+
+def test_a_capture_on_another_square_is_no_part_of_the_trade(client, monkeypatch):
+    before = "2r5/5pkp/6p1/8/1p6/N1b5/5PPP/2RQ2K1 b - - 0 1"
+    answer = takes_back(client, monkeypatch, before, "b4a3", "Rxc3", FORKED)["if_taken"]
+    assert answer == explained(client, monkeypatch, led(before, "b4a3").fen(), "Rxc3", 300, FORKED)["if_taken"]
+    assert answer[0]["comment"] == "If their rook takes yours, you win a bishop."
+
+
+def test_what_is_given_up_is_not_called_being_behind(client, monkeypatch):
+    """White is ahead before the sacrifice and after it, and the line ends in a perpetual check."""
+    fen = "3n2k1/5pp1/8/4r3/N4N2/6QR/q4PPP/6K1 w - - 0 1"
+    taken = explained(client, monkeypatch, fen, "Rh8+", 0, "Kxh8 Qh4+ Kg8 Qxd8+ Kh7 Qh4+ Kg8")["if_taken"][0]
+    told = "If their king takes the rook, you give up 2 points in all, but your win chance is 50%."
+    assert taken["comment"] == told
+
+
+@pytest.mark.parametrize(
+    "line, told",
+    [
+        # The bishop comes back at once and the queen a move later, but there is a capture to come at every point.
+        ("Bxc6 dxc6+ Kh8 Qxd6 Rxc6 Nxe5", "you win material"),
+        ("Bxc6 dxc6+ Kh8 Qxd6", "you get it all back, with a win chance of 97%"),
+        ("Bxc6 dxc6+ Kh8 Ng5 Qxd1", "not all of it is won back at once, but your win chance is 97%"),
+        ("Bxc6", "nothing is won back at once, but your win chance is 97%"),
+    ],
+)
+def test_what_is_won_back_in_a_line_that_never_settles(client, monkeypatch, line, told):
+    fen = "2r3k1/pbr3bp/1p1q2p1/3Pp3/P3Pp2/5N2/BP4PP/2RQ1RK1 w - - 3 25"  # a library puzzle
+    taken = explained(client, monkeypatch, fen, "Rc6", 950, line)["if_taken"][0]
+    assert taken["comment"] == f"If their bishop takes the rook, {told}."
+
+
+@pytest.mark.parametrize(
+    "fen, move, line, told",
+    [
+        ("7k/8/8/8/8/7p/5q2/6RK w - - 0 1", "Rg8+", "Kxg8", "king takes the rook, it is stalemate"),
+        ("8/8/8/8/8/5N2/6kp/4K3 w - - 0 1", "Nxh2", "Kxh2",
+         "king takes the knight, neither side has the pieces to mate"),
+    ],
+)  # fmt: skip
+def test_a_sacrifice_that_draws_the_game_says_so(client, monkeypatch, fen, move, line, told):
+    taken = explained(client, monkeypatch, fen, move, 0, line)["if_taken"][0]
+    assert taken["comment"] == f"If their {told}, and the game is drawn."
+
+
+def test_a_piece_that_is_left_alone_is_not_won_back(client, monkeypatch):
+    """The rooks are traded, and nobody took the one that was offered."""
+    fen = "2r3k1/pbr3bp/1p1q2p1/3Pp3/P3Pp2/5N2/BP4PP/2RQ1RK1 w - - 3 25"
+    refused = explained(client, monkeypatch, fen, "Rc6", 950, "Qf8 Rxc7 Rxc7")["if_refused"]
+    told = "If they leave the rook alone, you have lost nothing, with a win chance of 97%."
+    assert refused["comment"] == told
+
+
+def test_a_stalemate_that_takes_a_few_more_moves_is_where_it_ends(client, monkeypatch):
+    """The rook goes on giving itself until the king takes it."""
+    line = "Kh7 Rg7+ Kh6 Rg6+ Kh5 Rg5+ Kh4 Rg4+ Kxg4"
+    refused = explained(client, monkeypatch, "7k/8/8/8/8/7p/5q2/6RK w - - 0 1", "Rg8+", 0, line)["if_refused"]
+    assert refused["comment"] == "If they leave the rook alone, it ends in stalemate, and the game is drawn."
+    assert refused["line"][-1]["san"] == "Kxg4"
 
 
 def test_an_underpromotion_says_what_a_queen_would_do(client, monkeypatch):

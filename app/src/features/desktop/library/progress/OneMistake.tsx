@@ -1,9 +1,9 @@
 // How it is known: what the mistake is, how it is counted, and the games it happened in.
-import type { GameSummary, PlayerSite, ProgressMistake, ProgressReport } from '@/api/types';
+import type { GameReview, GameSummary, PlayerSite, ProgressMistake, ProgressReport } from '@/api/types';
 
 import { visit } from '../../drive/actions';
 import { useNewestGames } from '../../games';
-import { reload } from '../../resource';
+import { peek, reload } from '../../resource';
 import { speedName } from '../../shell/first/link';
 import { useBoard, useWorkspace } from '../../store/workspace';
 import { Btn, Failed, Notice, Skeleton } from '../../ui';
@@ -11,7 +11,7 @@ import { Back } from '../Back';
 import { sectionsOf, rowOf } from '../games/words';
 import { Page, Rows, Section, UnderBoard } from '../Page';
 import { useSight } from '../sight';
-import { gameSight, newestSight, openThere } from './sights';
+import { gameSight, newestSight, openThere, turnOf } from './sights';
 import type { Practice } from './usePractice';
 import { ACCURACY, COUNTED, factsOf, oftenWords } from './words';
 
@@ -25,13 +25,16 @@ export function OneMistake({ mistake, report, site, practice }: { readonly mista
   const { caption } = useBoard();
   const asked = look ? caption : undefined;
   const pointed = games.find(({ id }) => id === shown);
+  // A row that was pointed at has its game here. Only where a move turned it does the board stand at such a move.
+  const there = pointed && peek<GameReview>(`game:${pointed.id}`);
+  const saysThere = there && turnOf(there) === null ? 'No one move turned this game. Here is where it ended.' : 'This is where the game turned.';
   const work = <Btn look="ink" busy={practice.making === mistake.pattern} onClick={() => practice.onMistake(mistake)}>Work on it</Btn>;
   return (
     <>
       <Back view="progress">Progress</Back>
       <Page lead={mistake.title} about={mistake.meaning} begin={work}>
         <UnderBoard title={asked?.left ?? (pointed ? rowOf(pointed).title : mistake.title)} acts={<>{work}{pointed ? <Btn onClick={() => openThere(pointed, mistake)}>Go through it</Btn> : null}</>}>
-          {asked ? `${asked.right}. ${asked.under}` : pointed ? 'This is where the game turned.' : mistake.meaning}
+          {asked ? `${asked.right}. ${asked.under}` : pointed ? saysThere : mistake.meaning}
         </UnderBoard>
         {practice.error ? <Notice tone="error">{practice.error}</Notice> : null}
         <Section title="How often">

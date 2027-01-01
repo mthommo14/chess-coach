@@ -38,3 +38,36 @@ def test_what_could_be_taken_if_nothing_were_done():
     # White is to move and its pawn on d4 hangs. Protected by the other pawn, it does not.
     assert exchange.at_risk(chess.Board("4k3/8/3r4/8/3P4/8/8/4K3 w - - 0 1")) == 1
     assert exchange.at_risk(chess.Board("4k3/8/3r4/8/3P4/4P3/8/4K3 w - - 0 1")) == 0
+
+
+def test_what_is_taken_back_on_the_same_square_is_no_second_catch():
+    """A rook takes a queen that a pawn guards: that wins four, and nothing else can be taken."""
+    guarded = chess.Board("3r2k1/5ppp/8/3Q4/4P3/8/5PPP/3R2K1 b - - 0 1")
+    assert exchange.plain_capture(guarded, 400, 2) == chess.Move.from_uci("d8d5")
+    assert exchange.in_turn(guarded, chess.D5) == ["d8d5", "e4d5"]
+
+
+def test_a_capture_that_leaves_as_much_to_be_taken_somewhere_else_is_not_plain():
+    free = chess.Board("6k1/1b3ppp/8/q2R4/8/8/6PP/6K1 b - - 0 1")
+    assert exchange.plain_capture(free, 900, 2) == chess.Move.from_uci("b7d5")
+    free.set_piece_at(chess.B3, chess.Piece.from_symbol("N"))  # and now the queen on a5 can be taken
+    assert exchange.plain_capture(free, 900, 2) is None
+
+
+def test_a_capture_that_lets_a_pawn_become_a_queen_is_not_plain():
+    b = chess.Board("6k1/1P3pp1/7p/p7/8/7P/1r2BPP1/6K1 b - - 0 1")
+    assert exchange.plain_capture(b, 320, 2) is None  # the rook leaves the b-file, and b8=Q comes with check
+    b.set_piece_at(chess.E5, chess.Piece.from_symbol("b"))  # now the new queen would only be taken
+    assert exchange.plain_capture(b, 620, 2) == chess.Move.from_uci("b2e2")
+    b.remove_piece_at(chess.E5)
+    b.remove_piece_at(chess.B7)
+    assert exchange.plain_capture(b, 420, 2) == chess.Move.from_uci("b2e2")
+
+
+def test_a_trade_whose_end_lets_a_pawn_become_a_queen_is_not_plain():
+    """Rxd5, exd5, Rxd5: only then has the last rook left the rank where the pawn on a7 would be taken."""
+    b = chess.Board("3r2k1/P2r1ppp/8/3Q4/4P3/8/5PPP/6K1 b - - 0 1")
+    assert exchange.in_turn(b, chess.D5) == ["d7d5", "e4d5", "d8d5"]
+    assert exchange.plain_capture(b, 400, 2) is None
+    b.remove_piece_at(chess.A7)
+    assert exchange.plain_capture(b, 400, 2) == chess.Move.from_uci("d7d5")

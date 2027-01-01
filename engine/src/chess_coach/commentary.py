@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 import chess
 
-from chess_coach import events, exchange, passed, tagger, words
+from chess_coach import events, exchange, motifs, passed, tagger, words
 from chess_coach.classify import LOSING, WINNING
 from chess_coach.stockfish import MATE_CP, MATE_FROM, chance, told_from
 
@@ -69,13 +69,14 @@ def _moves(fen: str, ucis: list[str]) -> list[dict]:
 
 
 def _idea(lead: dict | None, line: list[str], cp: int) -> str | None:
-    """The tactic in a line that was set up by `lead`, the move before it."""
+    """The tactic that wins the material in a line, which was set up by `lead`, the move before it."""
     if lead is None:
         return None
     themes = tagger.tag_line(lead["fen_before"], lead["uci"], events.theme_line(line, cp >= MATE_FROM),
                              tagger.MATE_CP if cp >= MATE_FROM else cp, drop_length_tags=True)  # fmt: skip
-    found = words.ideas(themes, limit=1, motifs_only=True)
-    return found if found != "a loose piece" else None
+    board = chess.Board(lead["fen_before"])
+    board.push_uci(lead["uci"])
+    return words.ideas(motifs.winning(board, line, themes), limit=1)
 
 
 def _amount(points: int) -> str:
@@ -88,13 +89,6 @@ def _with(idea: str | None) -> str:
 
 def _join(names: list[str]) -> str:
     return " and ".join(names)
-
-
-def _run_start(rows: list[dict], i: int) -> int:
-    """Where the unbroken run of captures that led to move `i` began."""
-    while i > 0 and "x" in rows[i - 1]["san"]:
-        i -= 1
-    return i
 
 
 def comment(
@@ -159,17 +153,23 @@ class _Move:
         self.reply = events.line_ucis(nxt["fen_before"], nxt["best_line"]) if nxt else []
         sign = 1 if self.me == chess.WHITE else -1
         self.cp_before, self.cp_after = sign * row["eval_before_cp"], sign * row["eval_after_cp"]
+        if nxt is None and row["cls"] in BAD:
+            self.reply = events.last_answer(self.board, self.move, self.cp_after)
+        self.unsearched = nxt is None and bool(self.reply)
         self.capture = self.board.is_capture(self.move)
-        trade = rows[_run_start(rows, i) : i]
-        self.trade = [r["uci"] for r in trade]
-        self.before_run = chess.Board((trade[0] if trade else row)["fen_before"])
+        made, best = self.made_on(), row["best_uci"]
+        takes = best if best and made == chess.Move.from_uci(best).to_square else row["uci"]
+        earlier = ((r["fen_before"], r["uci"]) for r in reversed(rows[:i]))
+        began, self.trade = exchange.led_up(row["fen_before"], takes, earlier, anywhere=True)
+        self.before_run = chess.Board(began)
         # What the trade had already cost or won when this move was made.
         self.run = exchange.balance(self.board, self.me) - exchange.balance(self.before_run, self.me)
 
     # Counting along a line is most of the work of a review, so each count waits until a sentence needs it.
     @cached_property
     def played(self) -> exchange.Swing:
-        return exchange.swing(self.board, [self.row["uci"], *self.reply], self.me)
+        count = exchange.played_out if self.unsearched else exchange.swing
+        return count(self.board, [self.row["uci"], *self.reply], self.me)
 
     @cached_property
     def soon(self) -> exchange.Swing:
@@ -210,8 +210,10 @@ class _Move:
 
     @property
     def taken(self) -> str:
-        """What a capture takes: the piece that stood there, or a pawn in passing."""
-        return PIECES[self.board.piece_type_at(self.move.to_square) or chess.PAWN]
+        """What a capture takes: the piece that stood there, or a pawn in passing. A queen that was a pawn a move ago is
+        a new one."""
+        piece = PIECES[self.board.piece_type_at(self.move.to_square) or chess.PAWN]
+        return f"new {piece}" if self.made_on() == self.move.to_square else piece
 
     def develops(self, move: chess.Move) -> bool:
         """Whether `move`, played here, brings out a piece in the opening."""
@@ -221,6 +223,11 @@ class _Move:
     def took_on(self) -> chess.Square | None:
         """The square the other side has just captured on."""
         return chess.parse_square(self.prev["uci"][2:4]) if self.prev and "x" in self.prev["san"] else None
+
+    def made_on(self) -> chess.Square | None:
+        """The square where a pawn of the other side has just become a piece, without taking anything."""
+        last = chess.Move.from_uci(self.prev["uci"]) if self.prev else None
+        return last.to_square if last and last.promotion and self.took_on() is None else None
 
 
 def _text(m: _Move, book: str | None, brilliant: dict | None) -> tuple[str, str | None]:
@@ -322,35 +329,49 @@ def _brilliant(m: _Move, found: dict) -> str:
 def _won(m: _Move) -> str | None:
     """What the move wins, counted from before the trade it belongs to, or None when it wins nothing."""
     net = m.soon.sure + m.run if m.soon.ply else 0
+    # One capture follows another on any square: only on the same one is it taking back.
+    recapture = m.took_on() == m.move.to_square
+    there = "" if m.board.is_en_passant(m.move) else f" on {chess.square_name(m.move.to_square)}"
+    takes = "Takes back" if recapture else f"Takes the {m.taken}{there}"
+    only = f"{takes}." if recapture or m.made_on() == m.move.to_square else None
     if m.capture and net >= 1 and m.row["uci"] == m.row["best_uci"] and m.missed.ply and m.missed.sure + m.run < 1:
         # Stockfish's line from before the move already shows the material going back.
-        return "Takes back." if m.took_on() == m.move.to_square else None
+        return only
     line = [m.row["uci"], *m.reply]
     haul = m.haul(line, m.soon.ply, m.me, True) if m.soon.first == m.soon.last else _amount(net)
     if m.capture:
-        recapture = m.took_on() == m.move.to_square
         if not m.soon.ply:
-            return "Takes back." if recapture else None
-        if net >= 2:
-            if recapture or m.run:
-                return "Takes back, and comes out ahead."
-            return f"Wins {haul}."
-        if net == 1:
-            return "Takes back, and comes out a pawn ahead." if recapture or m.run else "Wins a pawn."
-        if recapture:
-            return "Takes back."
+            return only
+        if net >= 1 and not (recapture or m.run):
+            return f"Wins {haul if net >= 2 else 'a pawn'}."
+        if net >= 1:
+            return f"{takes}, and comes out {'ahead' if net >= 2 else 'a pawn ahead'}."
+        if only:
+            return only
+        if m.soon.first * m.soon.last < 0:
+            # No trade: what it costs comes back with more, or what it takes is paid for later.
+            pays = m.soon.last > 0 and exchange.borne_out(m.board, line, m.me, m.cp_after)
+            return f"Wins {m.haul(line, m.soon.ply, m.me, True)}." if pays and not m.run else None
+        if net == 0 and m.soon.first + m.run > 0:
+            # Nothing was traded: it is taken for nothing, and as much goes back somewhere else.
+            alone = not m.run and m.soon.first == exchange.VALUES[m.board.piece_type_at(m.move.to_square) or chess.PAWN]
+            return f"Takes a {m.taken}, which is won back later." if alone and m.soon.last == 0 else None
         if net == 0:
             return "Completes an even trade." if m.run else "An even trade."
-        return "Gets some of the material back." if m.soon.sure > 0 else None
+        if m.soon.sure <= 0:
+            return None
+        return f"Gets {'the' if m.soon.last + m.run >= 0 else 'some of the'} material back."
     forked = exchange.forks(m.board, m.move) if m.row["cls"] in ("Best", "Excellent") else []
     wins = f", which wins {haul}" if net >= 1 else ""
     if forked:
         return f"Forks {_join([f'the {PIECES[p]}' for p in forked])}{wins}."
     if net < 1:
         return None
-    idea = _idea(m.prev, line, m.cp_after)
-    if idea:
-        return f"Sets up {idea}{wins}."
+    if m.move.promotion:
+        stays = exchange.new_pieces(m.board, line[: m.soon.ply], m.me)
+        return f"The pawn becomes a {PIECES[m.move.promotion]}{'' if stays else wins}."
+    if idea := _idea(m.prev, line, m.cp_after):
+        return f"Wins {haul}{_with(idea)}."  # the move itself can be the fork or the pin
     if m.prev is not None and m.prev["loss"] >= 0.10:
         return f"Makes the most of {m.sides.their} last move and wins {haul}."
     return None
@@ -393,10 +414,14 @@ def _bad(m: _Move) -> str:
     if m.cp_after <= -MATE_FROM:
         return f"Allows mate in {MATE_CP + m.cp_after}. {change}"
     best = chess.Move.from_uci(row["best_uci"]) if row["best_uci"] else None
-    square = m.took_on()
+    made = m.made_on()
+    square = m.took_on() if made is None else made
     if best and square is not None and best.to_square == square != m.move.to_square and m.missed.last > m.played.last:
         name = chess.square_name(square)
-        return f"{sides.other} took on {name}, and {sides.they} did not take back. {change}"
+        if made is None:
+            return f"{sides.other} took on {name}, and {sides.they} did not take back. {change}"
+        piece = PIECES[board.piece_type_at(square)]
+        return f"{sides.other} made a {piece} on {name}, and {sides.they} did not take it. {change}"
     if then >= 1 and then > now and then > -now:
         idea = _idea(m.prev, m.best, m.cp_before)
         return f"Misses a way to win {m.haul(m.best, m.missed.ply, m.me, m.run < 0)}{_with(idea)}. {change}"
@@ -417,7 +442,7 @@ def _bad(m: _Move) -> str:
         return f"{threat} {change}"
     if (idea := what_it_does(board, best)) and not idea.startswith("moves"):
         verb, rest = idea.split(" ", 1)
-        return f"There was a move that {PAST[verb]} {rest}. {change}"
+        return f"There was a {'capture' if board.is_capture(best) else 'move'} that {PAST[verb]} {rest}. {change}"
     traits = events.move_traits(board, best)
     if m.develops(best):
         return f"There was a piece still to develop. {change}"
@@ -492,7 +517,8 @@ def _damage(m: _Move, least: int = 1) -> tuple[str, int] | None:
     lost = lost if lost.ply else _taken_at_once(m)
     loses, wins = -lost.last, max(m.missed.last, 0)
     # Where the right move wins back what they just took, or gives something up, only what goes beyond that is lost.
-    more = loses > max(min(wins, -m.run), -m.missed.last)
+    back = min(wins, -m.run) if m.took_on() is not None else 0
+    more = loses > max(back, -m.missed.last)
     # What a good move gives up is not lost, so all that this one loses counts.
     points = wins + loses if m.cp_before > 0 else m.missed.last + loses
     a_reason = _explains(m, points) or (loses >= FOR_LESS and _loses_a_piece(m, lost.ply))
@@ -561,7 +587,7 @@ def _left_undone(m: _Move, tried: exchange.Swing) -> tuple[str, int] | None:
 def _still_behind(m: _Move, line: list[str]) -> str | None:
     """`Leaves you a knight down.` or `Does not get your knight back.` at the end of a line, when the other side's last
     move took something that the right move wins back."""
-    if -m.run < min(A_PIECE, m.missed.last):
+    if m.took_on() is None or -m.run < min(A_PIECE, m.missed.last):
         return None  # that is not what the right move is about
     end = m.board.copy(stack=False)
     for uci in line:
@@ -602,7 +628,8 @@ def _allowed(m: _Move) -> tuple[str, int] | None:
         reply = chess.Move.from_uci(m.reply[0])
         there = m.after.copy(stack=False)
         there.push(reply)
-        serious = threat.endswith("threatens mate.") or (" and " in threat and "pawn" not in threat)
+        does = what_it_does(m.after, reply) or ""
+        serious = does == "threatens mate" or (" and " in does and "pawn" not in does)
         if not serious or exchange.gain(there, reply.to_square) > 0:
             return None
     return threat, 2
@@ -648,6 +675,7 @@ def _seen(m: _Move, them: str, verb: str, ply: int) -> str | None:
         # Without a difference `_lets` says it, and what guarded the square as well.
         return f"{first}, but {by} takes {piece}" if m.capture and less and not same and verb.istitle() else None
     answered = len(m.reply) > 1 and taken.is_capture(chess.Move.from_uci(m.reply[1]))
+    answered = answered or (m.unsearched and exchange.offered(taken) >= A_PIECE)
     free = f"{piece} on {chess.square_name(to)}{'' if answered else ' for nothing'}"
     because = f": {why}" if (why := _left_behind(m, reply)) else ""
     if m.capture and verb.istitle():
@@ -696,15 +724,49 @@ def _left_behind(m: _Move, reply: chess.Move) -> str | None:
                 return None
             if i == 0 and left in chess.SquareSet.between(taking.from_square, taking.to_square):
                 return f"{_piece_on(m.board, left)} was in its way"
-            if taking.to_square in m.board.attacks(left) and taking.to_square not in m.after.attacks(m.move.to_square):
+            guards = _could_take_back(m.board, left, taking, b.piece_at(taking.from_square))
+            if guards and taking.to_square not in m.after.attacks(m.move.to_square) and _missed_there(m, b, taking):
                 return f"{_piece_on(m.board, left)} was guarding {chess.square_name(taking.to_square)}"
             return None
         b.push(taking)
     return None
 
 
+def _missed_there(m: _Move, board: chess.Board, taking: chess.Move) -> bool:
+    """Whether the guard that left makes a difference to what `taking` wins. Where something else can still take back,
+    one more guard may not."""
+    after = board.copy(stack=False)
+    after.push(taking)
+    if not any(after.generate_legal_captures(to_mask=chess.BB_SQUARES[taking.to_square])):
+        return True
+    left, now = m.move.from_square, m.move.to_square
+    stayed = board.copy(stack=False)
+    if stayed.piece_at(now) == m.after.piece_at(now):
+        stayed.remove_piece_at(now)
+    stayed.set_piece_at(left, m.board.piece_at(left))
+    return exchange.gain(stayed, taking.to_square) < exchange.gain(board.copy(stack=False), taking.to_square)
+
+
+def _could_take_back(board: chess.Board, guard: chess.Square, taking: chess.Move, taker: chess.Piece) -> bool:
+    """Whether the piece on `guard` could take back after `taking`. It looks at the square from there, and that is not
+    enough: a pinned piece may not go, and a king may not take what something else guards. A king may not even take
+    what is only looked at."""
+    if taking.to_square not in board.attacks(guard):
+        return False
+    if taker.piece_type == chess.KING:
+        return True
+    there = board.copy(stack=False)
+    there.remove_piece_at(taking.from_square)
+    there.set_piece_at(taking.to_square, taker)
+    mine = board.color_at(guard)
+    if board.piece_type_at(guard) == chess.KING:
+        return not there.is_attacked_by(not mine, taking.to_square)
+    return taking.to_square in there.pin(mine, guard)
+
+
 def _new_threat(m: _Move) -> str | None:
-    """The reply the move allows, when the reply attacks something and would not have done so without the move."""
+    """The reply the move allows, when the reply attacks something and would not have done so without the move. What it
+    takes on the way is the greater part of it."""
     reply = chess.Move.from_uci(m.reply[0])
     does = what_it_does(m.after, reply)
     if does is None or not does.startswith(("attacks", "threatens")) or m.board.is_check():
@@ -714,6 +776,9 @@ def _new_threat(m: _Move) -> str | None:
     without.ep_square = None
     name = words.numbered(m.after.fen(), m.reply[:1])
     allowed = reply not in without.legal_moves or what_it_does(without, reply) != does
+    if taken := m.after.piece_at(reply.to_square):
+        allowed = allowed or without.piece_at(reply.to_square) != taken
+        does = f"takes {_piece_on(m.after, reply.to_square)} and {does}"
     return f"{'Allows' if allowed else 'Does nothing about'} {name}, which {does}."
 
 
@@ -762,7 +827,8 @@ def best_comment(rows: list[dict], i: int, *, others: bool = False, set_up: bool
         return f"A brilliant move: {said[0].lower()}{said[1:]}"
     if said.endswith(NOTHING_BETTER):  # what a piece was given for does not show in the move
         return None
-    if here.then >= 1 and here.cp_before < MATE_FROM and not said.startswith("Forks"):
+    takes_new = here.made_on() == best.to_square
+    if here.then >= 1 and here.cp_before < MATE_FROM and not said.startswith("Forks") and not takes_new:
         # The same count, in the same words, as the sentence that says the player missed it.
         haul = here.haul(here.best, here.missed.ply, here.me, here.run < 0)
         return f"Wins {haul}{_with(_idea(here.prev, here.best, here.cp_before))}."

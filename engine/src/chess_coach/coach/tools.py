@@ -688,7 +688,7 @@ def find_thrown_games(args: dict, session_id: str | None, *, show: bool = False)
     """The games that got away, and the worst of them explained on the board, because that is what comes next."""
     found = review.thrown_away(args.get("limit", 3), args.get("time_class"))
     if not found:
-        return {"games": [], "summary": "No game was lost from a winning position"}
+        return {"games": [], "summary": "No game was thrown away from a winning position by one move"}
 
     def said(r: dict) -> dict:
         spent = f"{r['spent_s']:.0f} seconds" if r["spent_s"] is not None else "an unknown time"
@@ -1704,7 +1704,7 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "find_thrown_games",
-        "The games the player was winning and did not win, the worst first, with the move that threw each one away. "
+        "The games in which one move of the player's threw away a winning position, the worst first, with that move. "
         "The worst is explained, and played out on the Practice board.",
         {
             "type": "object",
@@ -1719,7 +1719,7 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "find_thrown_games",
-        "The games the player was winning and did not win, the worst first, with the move that threw each one away. "
+        "The games in which one move of the player's threw away a winning position, the worst first, with that move. "
         "The worst is explained.",
         {
             "type": "object",

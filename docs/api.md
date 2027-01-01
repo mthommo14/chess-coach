@@ -945,8 +945,14 @@ A `GameSummary` plus everything the review screen shows.
   `best_comment` is one sentence on what Stockfish's move would have done, and `null` when it was played or there is nothing particular to say.
   It says so when that move was a brilliant one that the player missed.
   `best_line` is up to 5 plies from the position before the move and is empty when the move was Stockfish's choice; `reply_line` is up to 5 plies from the position after it.
-  Either is longer, up to the 8 plies that are stored, when the sentence about it is about something later in the line.
+  After a bad move that ended the game nothing was searched, so there it is the capture that wins more than a pawn in all, with what is taken back on the same square, and empty when there is none.
+  It is empty as well where the move allowed a mate, where the score does not agree with the capture, and where the capture has a catch: it lets the other side mate, take as much somewhere else or make a new queen.
+  That capture is read from the board and is not Stockfish's line, so the app never shows it as Stockfish's best line or arrow, and lets the browser's Stockfish look at the last position.
+  Either line is longer, up to the 8 plies that are stored, when the sentence about it is about something later in the line.
   `says` is one short sentence about what a move of a line does on the board, said to the player: `you` is their side and `they` the opponent.
+  What a line has cost, and what a trade has come to, are counted from before the move that the line follows, and from before the captures on that square that led up to it.
+  A pawn that became a piece there and is taken at once belongs to them: a new queen that is taken was a pawn, in `comment` as well.
+  While a piece that a pawn has become in the line is on the board, no move says what the line has won.
   Every move has one, by fixed rules from the position, never written by a model.
   `attacks` are the squares of the pieces the moved piece now attacks, when that is the point of the move, for arrows: two or more for a fork, and usually none.
   `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, a piece given for less by the best move, the best answer to a mistake or blunder unless it only takes the piece that has just moved, and the last move.
@@ -2150,6 +2156,7 @@ Request, every field optional:
 ```
 
 - `pattern` is a kind of mistake from `GET /api/training-options`, and `theme` a Lichess theme name.
+  A set on `quiet_mistake`, which is called "Better quiet moves", has no position that a capture or a check solves, other than a `first` that was asked for.
 - `mixed` is `true` for a set in which only half of the puzzles have the `theme` and the others turn on something else of the same level, so that finding out what to look for is part of each.
   The set is then called "Mixed puzzles" unless it gets a `title`, and its `rationale` says that half of it is on one idea and not on which.
 - `opening` is an opening of the puzzle library, as `puzzles` in `GET /api/encyclopedia/{topic}/{note}` gives it, for puzzles from that opening.
@@ -2303,7 +2310,7 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
     "san": "dxe5",
     "comment": "If they leave the queen alone, you win a bishop and a pawn for a knight.",
     "line": [
-      { "uci": "d6e5", "san": "dxe5", "says": "The pawn takes your knight on e5.", "attacks": [] },
+      { "uci": "d6e5", "san": "dxe5", "says": "They get a knight for their pawn.", "attacks": [] },
       { "uci": "d1g4", "san": "Qxg4", "says": "Your queen takes their bishop on g4.", "attacks": [] }
     ]
   }
@@ -2314,6 +2321,7 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
 - `if_refused` is their best move that does not take it, and `null` when every legal move takes it.
 - `line` starts with their move, from the `fen` of the answer, and goes on until the point is made.
   `says` and `attacks` mean what they do on a `ReviewMove`, said to the side that played the move.
+- `comment` counts what is won or given up from the same place as `says`: from before the move, and from before `lead_in` when that was a capture on the same square or made a new piece there.
 - When the move is not brilliant, `brilliant` is `null`, `comment` says which part of the rule it fails, `if_taken` is empty and `if_refused` is `null`.
 - Stockfish looks to depth 18, and to depth 26 before the answer says no, because some sacrifices look like a draw, or lost, until then.
   It also looks to depth 26 at a reply that seems to leave the player much less than the move is worth.

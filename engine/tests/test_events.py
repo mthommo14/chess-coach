@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import chess
 import pytest
 
+from chess_coach import classify
 from chess_coach import events as ev
 
 
@@ -219,6 +220,47 @@ def test_build_event_walked_into_mate():
     assert "mateIn1" in e["allowed_themes"]
     assert e["missed_themes"] == []  # no previous move to use as the lead-in
     assert e["standing"] == "equal" and e["piece"] == "pawn"
+
+
+def test_a_queen_given_away_with_the_last_move_is_filed_as_that():
+    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    last = _row(ply=5, move_no=3, color="w", mine=True, fen_before=fen, uci="h5h7", san="Qxh7", best_uci="g1f3",
+                best_san="Nf3", best_line="Nf3 Nf6 Qh4", loss=0.44, cls="Blunder", mover_win_before=48.0,
+                mover_win_after=4.0, eval_before_cp=-20, eval_after_cp=-850)  # fmt: skip
+    found = ev.build_event(GAME, None, last, None)
+    assert found["hung_moved_piece"] and found["punish_line"] is None  # nobody has searched it
+    assert classify.pattern(found, *classify.gains(found)) == "hung_moved_piece"
+
+
+@pytest.mark.parametrize(("fen", "uci", "best", "lost", "kind"), [
+    ("3r2k1/5ppp/8/8/4P3/8/3Q1PPP/3R2K1 w - - 0 1", "d2d5", "Qe2 Rxd1+ Qxd1", 4, "hung_moved_piece"),
+    ("r2r2k1/4bppp/8/8/4P3/8/3Q1PPP/3R2K1 w - - 0 1", "d2d5", "Qe2 Rxd1+ Qxd1", 4, "hung_moved_piece"),
+    ("r2r2k1/4bppp/8/3Q4/4P3/8/5PPP/3R2K1 w - - 0 1", "h2h3", "Qb3 Rxd1+ Qxd1", 4, "left_piece_hanging"),
+    # Something else can be taken after it: the pawn on a2, the pawn on b7, the knight on b4.
+    ("r2r2k1/4bppp/8/3Q4/4P3/8/P4PPP/3R2K1 w - - 0 1", "h2h3", "Qb3 Rxd1+ Qxd1", 4, "left_piece_hanging"),
+    ("3r1rk1/1p3ppp/2p5/3Q4/8/8/1R3PPP/1R4K1 w - - 0 1", "h2h3", "Qb3 b5 h3", 9, "left_piece_hanging"),
+    ("3r1rk1/5ppp/2p5/3Q4/1n6/8/1R3PPP/4R1K1 w - - 0 1", "h2h3", "Qb3 Nd5 h3", 9, "left_piece_hanging"),
+    # The bishop takes back with check.
+    ("1r2r3/2n2ppk/8/8/8/5B2/4QPPP/6K1 w - - 0 1", "e2e4", "Qd2 Ne6 h3", 4, "hung_moved_piece"),
+])  # fmt: skip
+def test_a_queen_left_to_be_taken_with_the_last_move_is_no_quiet_mistake(fen, uci, best, lost, kind):
+    move = chess.Move.from_uci(uci)
+    last = _row(ply=61, move_no=31, color="w", mine=True, fen_before=fen, uci=uci, san=chess.Board(fen).san(move),
+                best_line=best, best_uci=ev.line_ucis(fen, best)[0], best_san=best.split()[0], loss=0.3, cls="Blunder",
+                mover_win_before=50.0, mover_win_after=20.0, eval_before_cp=0, eval_after_cp=-400)  # fmt: skip
+    found = ev.build_event(GAME, None, last, None)
+    assert classify.gains(found) == (0, -lost)
+    assert classify.pattern(found, *classify.gains(found)) == kind
+
+
+def test_a_bishop_that_cannot_be_taken_without_letting_a_pawn_become_a_queen_was_not_left_hanging():
+    fen = "6k1/1P3pp1/7p/p7/8/8/1r2BPPP/6K1 w - - 0 1"  # after h3 Rxe2 comes b8=Q+
+    last = _row(ply=61, move_no=31, color="w", mine=True, fen_before=fen, uci="h2h3", san="h3", best_line="Bf3 a4 h3",
+                best_uci="e2f3", best_san="Bf3", loss=0.26, cls="Blunder", mover_win_before=50.0, mover_win_after=24.0,
+                eval_before_cp=0, eval_after_cp=-320)  # fmt: skip
+    found = ev.build_event(GAME, None, last, None)
+    assert not found["left_piece_hanging"] and classify.gains(found) == (0, 0)
+    assert classify.pattern(found, *classify.gains(found)) == "quiet_mistake"
 
 
 def test_compute_skips_non_events_and_needs_his_moves():

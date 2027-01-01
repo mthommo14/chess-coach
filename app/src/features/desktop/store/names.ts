@@ -136,27 +136,31 @@ export function boardNames(boards: readonly Board[]): readonly string[] {
   });
 }
 
-/**
- * The board a thread is named after: the first with something of its own on it. A lesson that is done leads to the next one
- * in the same thread, and then the thread is about that one.
- */
+/** What a board is about. A game that goes on from a puzzle is still about the set. */
+const kindOf = (board: Board) => (setOf(board) ?? board.subject).kind;
+
+/** A lesson or a set of puzzles that is done leads to the next one in the same thread, which is then what it is about. */
+const isFollowed = (kind: Board['subject']['kind']): boolean => kind === 'walk' || kind === 'puzzles';
+
+/** The board a thread is named after: the first with something of its own on it, or the last that followed on from it. */
 function mainOf(thread: Thread): Board {
   const first = thread.boards.find((board) => nameOf(board) !== null) ?? boardOf(thread);
-  return first.subject.kind === 'walk' ? thread.boards.findLast(({ subject }) => subject.kind === 'walk')! : first;
+  const kind = kindOf(first);
+  return isFollowed(kind) ? thread.boards.findLast((board) => kindOf(board) === kind)! : first;
 }
 
 const PLAINLY = { game: 'The game', ai: 'The game', puzzles: 'The puzzle', lesson: 'The lesson', walk: 'The lesson', note: 'The note' } as const;
 
 /**
  * The same in a thread. Its title is right beside them, so the board it is named after does not say it again. Beside a
- * second lesson "The lesson" would say nothing, and each has its own name.
+ * second lesson "The lesson" would say nothing, and each has its own name. So has each of two sets of puzzles.
  */
 export function tabNames(thread: Thread): readonly string[] {
   const { id, ...main } = mainOf(thread);
   const subject = setOf(main) ?? main.subject;
   const title = titleOf(thread);
-  const lessons = thread.boards.filter((board) => board.subject.kind === 'walk').length;
-  const plain = subject.kind !== 'play' ? (lessons > 1 ? null : PLAINLY[subject.kind]) : subject.label !== null || isAgainst(mainOf(thread)) ? 'The game' : null;
+  const followed = isFollowed(subject.kind) && thread.boards.filter((board) => kindOf(board) === subject.kind).length > 1;
+  const plain = subject.kind !== 'play' ? (followed ? null : PLAINLY[subject.kind]) : subject.label !== null || isAgainst(mainOf(thread)) ? 'The game' : null;
   return boardNames(thread.boards).map((name, index) => (plain !== null && thread.boards[index]!.id === id && name === title ? plain : name));
 }
 

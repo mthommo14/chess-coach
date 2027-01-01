@@ -36,13 +36,16 @@ const read = (id: string) => readOnce(`game:${id}`, () => api.game(id));
 export const newestSight = ({ pattern, newest }: ProgressMistake): Sight | null =>
   newest && { id: pattern, of: `${newest.game_id} ${newest.ply}`, boards: async () => [mistakeBoard(newId(), await read(newest.game_id), newest.ply)] };
 
-/** Where it happened in one game, or where that game turned when it is none of its moments. */
+/** Where that game turned, as a ply. Null when no one move turned it. */
+export const turnOf = ({ report }: Pick<GameReview, 'report'>): number | null => report?.turning_ply ?? null;
+
+/** Where it happened in one game. When it is none of its moments: where that game turned, or else where it ended. */
 export const gameSight = ({ id }: Pick<GameSummary, 'id'>, kind: Kind): Sight => ({
   id,
   boards: async () => {
     const review = await read(id);
     const ply = plyOf(review, kind);
-    return [ply === null ? gameLoaded(gameBoard(newId(), review), review, review.report?.turning_ply ?? undefined) : mistakeBoard(newId(), review, ply)];
+    return [ply === null ? gameLoaded(gameBoard(newId(), review), review, turnOf(review) ?? review.moves.length) : mistakeBoard(newId(), review, ply)];
   },
 });
 

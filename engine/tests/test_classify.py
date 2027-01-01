@@ -54,6 +54,14 @@ def test_a_name_needs_material_behind_it(changes, gains, expected):
     assert classify.pattern(event(**changes), *gains) == expected
 
 
+@pytest.mark.parametrize("where", ["opening", "middlegame", "endgame"])
+def test_a_capture_that_fits_no_other_kind_is_not_told_that_there_was_none(where):
+    # 24...Bxf2, which takes a pawn and loses the game: what Progress says of its kind has to be true of a capture.
+    name = classify.pattern(event(phase=where, uci="c5f2"), 0, 0)
+    meaning = classify.PATTERNS[name][1]
+    assert "capture" not in meaning and "quiet" not in meaning
+
+
 def test_contexts_say_when_it_happened():
     found = classify.contexts(event(clock_band="under_1m", spent_band="instant", standing="clearly_won"))
     assert found == ["middlegame", "under_a_minute", "played_instantly", "while_ahead"]

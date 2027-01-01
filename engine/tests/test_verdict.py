@@ -129,6 +129,21 @@ def test_a_mistake_the_scan_misses_is_still_found(monkeypatch):
     assert verdict.costliest(b, "white")["move"] == "1.f3"
 
 
+@pytest.mark.parametrize("fen, san, before, after, said", [
+    # The queen could take the rook as well, and Bc4 would then pin it.
+    ("6k1/3q1p1p/8/6p1/8/1P3RP1/PN4K1/5B2 w - - 0 32", "Rxf7", (100, ["Bc4", "Kg7", "Nd3"]),
+     (-200, ["Kxf7", "Bc4+", "Kg6"]), "Lets them win a rook for a pawn: the king on g8 guarded f7. "),
+    # A pawn can take the bishop on h6, and another one the knight on e5.
+    ("6k1/6p1/3p3B/4N3/8/8/5PPP/6K1 w - - 0 32", "h3", (700, ["Bxg7", "dxe5", "Bxe5"]),
+     (300, ["dxe5", "Be3", "Kf7"]), "Lets them take your knight on e5 for nothing with 32...dxe5. "),
+])  # fmt: skip
+def test_the_last_move_is_told_by_the_reply_that_stockfish_found(monkeypatch, fen, san, before, after, said):
+    _fixed(monkeypatch, fen, before, after)
+    worst = verdict.costliest(played_from(fen, san), "white")
+    assert [m["san"] for m in worst["line"][:2]] == [san, after[1][0]]
+    assert worst["comment"].startswith(said)
+
+
 def test_a_mate_that_was_there_a_move_sooner_is_counted(monkeypatch):
     """Queen against king: every move kept the win, and the coach said it was as good as Stockfish's."""
     b = chess.Board("7k/8/5K2/8/8/8/8/Q7 w - - 0 1")

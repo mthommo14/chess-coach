@@ -57,7 +57,7 @@ function storedFor(board: Board, review: GameReview | null): { readonly cp: numb
   // Before it is analysed, not every move was searched deeply enough for that.
   const move = review.analysed ? review.moves[at] : undefined;
   if (!move || typeof move.eval_cp !== 'number') return null;
-  return { cp: move.eval_cp, line: move.reply_line };
+  return { cp: move.eval_cp, line: at === review.moves.length - 1 ? [] : move.reply_line };
 }
 
 /** White's score when the game is over: whoever is to move has been mated, or it is level. */

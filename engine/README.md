@@ -199,6 +199,10 @@ Features (all from the stored engine analysis and the position, no new engine wo
 | `allowed_themes` | Lichess tagger themes of the engine's punishing line after his move, with his move as the lead-in |
 | `eco`, `opening`, `opening_family` | from Chess.com; the family is the name up to its first Opening, Defense, Game, Gambit, Countergambit, Attack or System |
 
+The engine's line after a move is stored with the next move, so there is none after the last move of a game.
+There `hung_moved_piece` and `left_piece_hanging` go by a capture that is read from the board (`last_answer` in `events.py`), as do the name of the mistake and its sentence in the review, and `allowed_themes` stays empty.
+[docs/api.md](../docs/api.md) says under `reply_line` which capture that is and when there is none.
+
 Lines given to the tagger are the whole engine line when it mates, otherwise its first three plies (move, reply, follow-up), because the stored lines carry no second-best move to say where the forcing part ends.
 The tagger's length tags (`oneMove`, `short`, `long`, `veryLong`) are dropped for events.
 The flat `features` column lists every true yes/no feature by name (for example `phase_endgame`, `best_is_capture`, `missed_fork`, `allowed_mateIn2`); it feeds the clustering, which leaves out the tagger's `equality`, `advantage` and `crushing` tags because they only restate the size of the swing.
@@ -305,6 +309,7 @@ Verification uses the same Stockfish build:
 
 Every puzzle gets Lichess themes from the tagger (for tactics, the lead-in plus solution, tagged again with up to four plies of the engine's line after it so a one-move solution still gets its idea, such as the fork that follows; for safe moves, the refutation), plus its phase as a theme the way Lichess does, its opening, cluster and game details.
 Its `explanation` is a few short sentences built only from engine numbers and moves, in the words a club coach would use (`explain` in `puzzles.py`, with helpers in `words.py`): what the first move does, the idea, the engine's line after the solution or the best move, and what he played.
+What a line wins is said only when its score bears it out (`exchange.borne_out`): far along a line, much can still be taken back.
 It never repeats the solution or the accepted moves, which the app shows next to it.
 Library puzzles get the same kind of explanation when they are served (`catalog.library_explanation`).
 Ids are `mine:<game_id>:<ply>:<flavour>`, where `ply` is the ply of the player's move, so they are stable across re-runs.
@@ -365,7 +370,7 @@ A review marks a brilliant move that was played, and says of a mistake when the 
 
 **Why it works** (`brilliant_why.py`, `POST /api/brilliant/why`) asks Stockfish what happens when the piece is taken and when it is left alone.
 It looks to depth 18 like the lists, and to depth 26 before it says that a move is not brilliant, or that a reply leaves the player much less than the move is worth.
-The sentences are made by code from its lines: what is won, how soon it is mate, or how the player stands when nothing is won back at once.
+The sentences are made by code from its lines: what is won, how soon it is mate, that the game is drawn, or what is given up and how the player stands then.
 
 `brilliant_section.py` puts the section together: the kinds and levels with their counts, the player's own moves, and the move of the day.
 The move of the day is one of the hardest to see among 20 drawn by the date at the player's level, so it is the same all day.
@@ -385,6 +390,8 @@ Its set is found again by its title.
   A good move that is not the answer is not wrong: it brings nothing back, and one that was due waits as long again.
   Up to one puzzle in five of a set is one that is due.
   It is worked out from `attempts`, so there is no table for it.
+- **The name**: a set on `quiet_mistake` is called "Better quiet moves", so no position in it is solved by a capture or a check.
+  The kind of a mistake is told by what the player did, and says nothing about what the answer is.
 - **Different ideas**: at most a third of the library puzzles turn on the same idea, when there are enough others.
 - **Order**: from easier to harder, with the player's own spread among the others, and not two from one game or with one idea in a row when one of the next few is different.
   In a set of brilliant moves the score counts beside the rating.
@@ -744,6 +751,7 @@ uv run pytest
 The tests keep the state in SQLite.
 With `CHESS_COACH_TEST_PG` set to a Postgres connection string, such as `host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres`, they also check that Postgres gives the same answers.
 Use a throwaway database, because the tests delete every schema in it whose name starts with `chess_coach`.
+All the tests together run in four processes, and each makes a database of its own beside it, such as `postgres_gw0`.
 
 ## The coach on OpenRouter
 
@@ -855,6 +863,8 @@ The scale is in [docs/api.md](../docs/api.md), under `Level`.
 - Only what the player did without help counts, and only a skipped step is stored.
   The rest is worked out from the attempts, the finished lessons, the games against Stockfish and the analysed games.
 - Each mistake in the player's games belongs to one step, by `shows`: its theme first, and then its pattern.
+  That sets the order of the steps.
+  What a step says of the games counts every mistake with a pattern or a theme that it shows.
   A new pattern in `classify.py` therefore needs a step at each level from `beginner` to `strong`, which `tests/test_path.py` checks.
 - How many right answers a step takes is a judgement and was not measured.
 

@@ -50,17 +50,80 @@ def gain(board: chess.Board, square: chess.Square) -> int:
         board.pop()
 
 
-def offered(board: chess.Board) -> int:
-    """The most the side to move can win by simply taking something, each side trading as it likes."""
+def in_turn(board: chess.Board, square: chess.Square) -> list[str]:
+    """The captures on `square` as `gain` counts them: each side takes for as long as that wins something."""
+    b, line = board.copy(stack=False), []
+    while (move := _capture(b, square)) and gain(b, square) > 0:
+        line.append(move.uci())
+        b.push(move)
+    return line
+
+
+def offered(board: chess.Board, but: chess.Square | None = None) -> int:
+    """The most the side to move can win by simply taking something, each side trading as it likes. What stands on
+    `but` is left out."""
     # The lines of a game run through the same positions again and again: four in five of these are repeats.
-    return _offered(board.fen())
+    return _offered(board.fen(), but)
 
 
 @lru_cache(maxsize=20_000)
-def _offered(fen: str) -> int:
+def _offered(fen: str, but: chess.Square | None) -> int:
     board = chess.Board(fen)
-    squares = {m.to_square for m in board.generate_legal_captures()}
+    squares = {m.to_square for m in board.generate_legal_captures()} - {but}
     return max((gain(board.copy(stack=False), s) for s in squares), default=0)
+
+
+ENOUGH = 8  # pawns ahead: beyond that a score does not grow with what is won
+
+
+def _new_queen(board: chess.Board) -> int:
+    """The most the side to move can win with a pawn that steps onto the last rank, less what is taken there."""
+    most = 0
+    for move in board.generate_legal_moves(board.pawns, chess.BB_BACKRANKS):
+        if move.promotion == chess.QUEEN and not board.is_capture(move):
+            made = board.copy(stack=False)
+            made.push(move)
+            most = max(most, VALUES[chess.QUEEN] - VALUES[chess.PAWN] - gain(made, move.to_square))
+    return most
+
+
+def plain_capture(board: chess.Board, cp: int, least: int) -> chess.Move | None:
+    """The capture that wins the side to move the most, where nobody has searched and `cp` is all there is: its score
+    for that side. None when it wins less than `least`, or when there is a catch: a much lower score says so, or an
+    answer to it or to a later capture on its square mates, takes as much somewhere else or makes a new queen."""
+    takes = [(gain(board.copy(stack=False), m.to_square), m) for m in board.generate_legal_captures()]
+    most = max((won for won, _ in takes), default=0)
+    if most < least or min(balance(board, board.turn) + most, ENOUGH) - cp / 100 >= 2:
+        return None
+    on = {m.to_square for won, m in takes if won == most}
+    move = _capture(board, max(on, key=lambda s: (VALUES[board.piece_type_at(s) or chess.PAWN], s)))
+    after = board.copy(stack=False)
+    for uci in in_turn(board, move.to_square):
+        after.push_uci(uci)
+        if after.turn == board.turn:
+            continue
+        if _mates(after) or most - max(offered(after, move.to_square), _new_queen(after)) < least:
+            return None
+    return move
+
+
+def led_up(
+    fen: str, first: str, earlier: Iterable[tuple[str, str]], *, anywhere: bool = False
+) -> tuple[str, list[str]]:
+    """Where the count of a line begins whose first move is `first`, played in `fen`, and the moves that come before it
+    from there: the captures on its square that led up to it, or the captures `anywhere`. Counted without them, a
+    recapture is a piece that was won, and the end of a trade is all of it. A pawn that became a piece where it is then
+    taken belongs to them as well: without that move the new queen counts as one that somebody had.
+
+    `earlier` are the moves before, the latest first, each as the position it was played in and the move."""
+    square, led = chess.Move.from_uci(first).to_square, []
+    for before, uci in earlier:
+        move = chess.Move.from_uci(uci)
+        same = move.to_square == square
+        if not (same and move.promotion) and not ((same or anywhere) and chess.Board(before).is_capture(move)):
+            break
+        fen, led, square = before, [uci, *led], move.to_square
+    return fen, led
 
 
 COUNT = {2: "two", 3: "three", 4: "four"}
@@ -112,6 +175,16 @@ def swing(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
         return Swing()
     last = points[-1][1]
     return Swing(points[0][1], last, next(ply for ply, gained in points if gained == last), balance(b, color) - start)
+
+
+def played_out(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
+    """`swing` for a line that ends with a whole exchange (`in_turn`), which is counted to its end. What else could be
+    taken there, or a check, does not undo it: `plain_capture` has looked at the rest of the board."""
+    end = board.copy(stack=False)
+    for uci in line:
+        end.push_uci(uci)
+    gained = balance(end, color) - balance(board, color)
+    return Swing(gained, gained, len(line), gained)
 
 
 def borne_out(board: chess.Board, line: list[str], color: chess.Color, cp: int) -> bool:
@@ -239,6 +312,10 @@ def forks(board: chess.Board, move: chess.Move) -> list[chess.PieceType]:
             out.append(chess.KING)
             continue
         value = VALUES[target.piece_type]
+        if value <= VALUES[mover] and any(
+            after.generate_legal_moves(chess.BB_SQUARES[square], chess.BB_SQUARES[move.to_square])
+        ):
+            continue  # it takes the attacker off: that is a trade
         worth = value > VALUES[mover] or not after.attackers(not me, square)
         if value >= 3 and worth and not after.is_pinned(me, move.to_square):
             out.append(target.piece_type)
@@ -267,6 +344,12 @@ def _mates(board: chess.Board) -> bool:
         if mate:
             return True
     return False
+
+
+def mate_at_hand(board: chess.Board) -> bool:
+    """Whether either side can mate with its next move: the one to move, which is not in check, or the other one if it
+    is left to it. With that on the board a count of the pieces says nothing."""
+    return _mates(board.copy(stack=False)) or _mates(_other_to_move(board))
 
 
 def threatens_mate(board: chess.Board, move: chess.Move) -> bool:
@@ -313,4 +396,7 @@ def saves(board: chess.Board, move: chess.Move) -> chess.Square | None:
     if after.is_check():
         return None
     stood = [m.to_square for m in in_danger(board)]
+    if board.is_castling(move):  # the rook goes too: it has not protected the corner that it has left
+        rank = chess.square_rank(move.to_square)
+        stood = [s for s in stood if s != chess.square(7 if board.is_kingside_castling(move) else 0, rank)]
     return next((s for s in stood if gain(after, move.to_square if s == move.from_square else s) == 0), None)

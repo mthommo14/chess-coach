@@ -333,9 +333,31 @@ def test_safe_move_explanation_by_how_the_game_stood():
            "best_line": ["d2d3", "f6g4", "h5g4"], "played_cp": 210}  # fmt: skip
     text = puzzles.explain("safe_move", fen=c.fen, lead_fen=BEFORE, lead_uci="g8f6", event=c.event, res=two, themes=[])
     assert text == (
-        "After 3...Nf6, 2 moves keep your advantage, and 4.Qxf7# is the best. The engine goes on 4...Ng4 "
+        "After 3...Nf6, 2 moves stand out, and 4.Qxf7# is the best. The engine goes on 4...Ng4 "
         "5.Qxg4. You played 4.Qf3, still winning, but well short of 4.Qxf7#."
     )
+
+
+@pytest.mark.parametrize(
+    ("best_win", "played_cp", "said"),
+    [
+        # They were better after their own move, so the best one is not the only one to keep an advantage.
+        (79.0, 140, "4.Qxf7# is clearly the best move. You played 4.Qf3, still better, but well short of 4.Qxf7#."),
+        (
+            58.0,
+            -20,
+            "4.Qxf7# is clearly the best move. You played 4.Qf3, still about level, but well short of 4.Qxf7#.",
+        ),
+        # Here their move did give it away.
+        (79.0, 20, "Only 4.Qxf7# keeps your advantage. You played 4.Qf3, and the game was about level."),
+        (55.0, -150, "Only 4.Qxf7# keeps the balance. You played 4.Qf3, and you were worse."),
+    ],
+)
+def test_a_move_is_not_the_only_one_to_keep_what_the_players_move_kept(best_win, played_cp, said):
+    c = puzzles.candidates(__import__("polars").DataFrame([_event()]))[2]
+    res = {"acceptable": [["h5f7", best_win]], "legal": 40, "played_cp": played_cp}
+    assert puzzles.explain("safe_move", fen=c.fen, lead_fen=None, lead_uci=None, event=c.event, res=res,
+                           themes=[]).replace(" It takes the pawn on f7.", "") == said  # fmt: skip
 
 
 class FakeEngine:
@@ -490,7 +512,8 @@ def test_what_was_gone_before_the_move_is_not_what_it_let_them_win():
     res = {"acceptable": [["e5c3", 70.3], ["f7e6", 70.22]], "best_cp": 234, "best_line": ["e5c3", "b2c3", "f7e6"],
            "played_cp": 70, "played_pv": ["e6f7", "e8f7", "d1f3", "e5c3", "b2c3", "h8d8", "e1e2", "d8d3"]}  # fmt: skip
     text = puzzles.explain("safe_move", fen=fen, lead_fen=before, lead_uci="e2d1", event=event, res=res, themes=[])
-    assert text.endswith("It takes the knight on c3. You played 18...Rb8, and you were better.")
+    assert text.endswith("It takes the knight on c3. You played 18...Rb8, still better, but well short of 18...Bxc3+.")
+    assert "let them win" not in text
 
     def lost(before: str, lead: str, *line: str) -> str | None:
         board = chess.Board(before)
@@ -581,3 +604,31 @@ def test_half_a_trade_is_not_said_to_win_a_pawn():
     fen = "1r6/1pkPR3/7p/1P2P1p1/8/7P/5KP1/3r4 w - - 3 42"
     line = ["e7e8", "b8d8", "e5e6", "d1d7", "e6d7", "c7d7"]
     assert puzzles._purpose(fen, line, None, -30) == "wins a rook for two pawns"
+
+
+def test_a_loss_that_the_score_does_not_bear_out_is_not_told():
+    # 4...Bg4: far along Stockfish's line a rook goes, and it puts the move at less than two pawns behind.
+    fen = "rnbqkb1r/ppp2ppp/5n2/3Pp3/5P2/2N5/PPPP2PP/R1BQKBNR b KQkq - 0 4"
+    event = _event(fen_before=fen, uci="c8g4", san="Bg4", my_color="black")
+    line = "f1e2 g4e2 d1e2 f6d5 e2b5 c7c6 b5b7 f8c5 b7a8 d5c3 b2c3 d8b6 g1f3 e5e4 f3d4"
+    res = {"acceptable": [["f6d5", 53.13], ["e5e4", 51.47], ["e5f4", 51.47]], "best_cp": 34, "played_cp": -168,
+           "best_line": ["f6d5", "g1f3", "e5f4", "c3d5", "d8d5", "d2d4"],
+           "played_pv": line.split()}  # fmt: skip
+    text = puzzles.explain("safe_move", fen=fen, lead_fen=None, lead_uci=None, event=event, res=res, themes=[])
+    assert text.endswith("You played 4...Bg4, and you were worse.")
+    # The same line with a score that agrees is told as it goes.
+    assert "which let them win a rook" in puzzles.explain(
+        "safe_move", fen=fen, lead_fen=None, lead_uci=None, event=event, res=res | {"played_cp": -500}, themes=[]
+    )
+
+
+def test_a_tactic_is_not_said_to_win_more_than_its_score_has():
+    # The same long line as an answer to 4...Bg4: a rook in the count, and a score of two pawns.
+    fen = "rn1qkb1r/ppp2ppp/5n2/3Pp3/5Pb1/2N5/PPPP2PP/R1BQKBNR w KQkq - 1 5"
+    before = "rnbqkb1r/ppp2ppp/5n2/3Pp3/5P2/2N5/PPPP2PP/R1BQKBNR b KQkq - 0 4"
+    event = _event(fen_before=before, uci="c8g4", san="Bg4", my_color="black", best_uci="f6d5", loss=0.15)
+    line = "f1e2 g4e2 d1e2 f6d5 e2b5 c7c6 b5b7 f8c5 b7a8 d5c3 b2c3 d8b6 g1f3 e5e4 f3d4"
+    moves = line.split()
+    res = {"ok": True, "cp": 220, "line": moves[:1], "continuation": moves[1:]}
+    text = puzzles.explain("refute_mine", fen=fen, lead_fen=before, lead_uci="c8g4", event=event, res=res, themes=[])
+    assert "White wins with 5.Be2." in text and "rook" not in text
