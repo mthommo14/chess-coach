@@ -556,6 +556,19 @@ def test_what_is_won_back_in_a_line_that_never_settles(client, monkeypatch, line
     assert taken["comment"] == f"If their bishop takes the rook, {told}."
 
 
+@pytest.mark.parametrize(
+    "fen, move, line, told",
+    [
+        ("7k/8/8/8/8/7p/5q2/6RK w - - 0 1", "Rg8+", "Kxg8", "king takes the rook, it is stalemate"),
+        ("8/8/8/8/8/5N2/6kp/4K3 w - - 0 1", "Nxh2", "Kxh2",
+         "king takes the knight, neither side has the pieces to mate"),
+    ],
+)  # fmt: skip
+def test_a_sacrifice_that_draws_the_game_says_so(client, monkeypatch, fen, move, line, told):
+    taken = if_taken(client, monkeypatch, fen, move, 0, line)
+    assert taken["comment"] == f"If their {told}, and the game is drawn."
+
+
 def test_an_underpromotion_says_what_a_queen_would_do(client, monkeypatch):
     fen = "8/2P5/8/8/3r4/8/2K5/k7 w - - 0 6"  # Saavedra again
 

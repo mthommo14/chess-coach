@@ -112,6 +112,8 @@ def _outcome(board: chess.Board, move: chess.Move, line: list[str], score: chess
     if mate is not None and mate > 0:
         return f"you mate in {mate}", 2 * mate
     whole = [move.uci(), *line]
+    if drawn := _drawn(board, whole):
+        return f"{drawn}, and the game is drawn", len(line)
     counted = exchange.swing(board, whole, me)
     settled = counted.ply > 0
     if not settled:
@@ -126,6 +128,16 @@ def _outcome(board: chess.Board, move: chess.Move, line: list[str], score: chess
     else:
         cost = f"{'not all of it' if _takes(board, whole[: SHOWN + 1]) else 'nothing'} is won back at once"
     return f"{cost}, but your win chance is {win}%", SHOWN
+
+
+def _drawn(board: chess.Board, line: list[str]) -> str | None:
+    """Why the game is over at the end of a line that nobody wins. What was given up no longer matters then."""
+    end = board.copy(stack=False)
+    for uci in line:
+        end.push_uci(uci)
+    if end.is_stalemate():
+        return "it is stalemate"
+    return "neither side has the pieces to mate" if end.is_insufficient_material() else None
 
 
 def _on_my_turn(board: chess.Board, line: list[str]) -> exchange.Swing:
