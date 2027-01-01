@@ -14,14 +14,18 @@ import { riskWords } from './risk';
 
 const sentences = (parts: readonly (string | null)[]) => parts.flatMap((part) => (part ? [`${part}.`] : [])).join(' ');
 
-/** "Hint: the pawn on e2.", and "Hint: the pawn on e2 to e4." when it was asked for again. */
+/** "Hint: the pawn on e2", or "Hint: the pawn on e2 to e4". Null where nothing stands. */
+export function hintWords(fen: string, square: string, to?: string): string | null {
+  const piece = new Chess(fen).get(square as Square);
+  if (!piece) return null;
+  const [, name] = pieceName(`${piece.color}${piece.type.toUpperCase()}` as PieceCode).split(' ');
+  return `Hint: the ${name} on ${square}${to ? ` to ${to}` : ''}`;
+}
+
+/** The piece first, and its move as well when it was asked for again. */
 export function hintOf({ clue }: Board, fen: string): string | null {
   const square = clue?.fen === fen ? clue.squares[0] : undefined;
-  const piece = square && new Chess(fen).get(square as Square);
-  if (!clue || !piece) return null;
-  const [, name] = pieceName(`${piece.color}${piece.type.toUpperCase()}` as PieceCode).split(' ');
-  const [arrow] = clue.arrows;
-  return `Hint: the ${name} on ${square}${arrow ? ` to ${arrow.to}` : ''}`;
+  return clue && square ? hintWords(fen, square, clue.arrows[0]?.to) : null;
 }
 
 /** "A game against Stockfish, step 3. You are White. Your move." Empty once a move was made. */

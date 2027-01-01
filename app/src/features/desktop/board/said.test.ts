@@ -85,3 +85,12 @@ test('where the pieces are, side by side', () => {
   expect(piecesOf('k7/8/8/3p4/4P3/8/8/6RK w - - 0 1')).toBe('White: king h1, rook g1, pawn e4. Black: king a8, pawn d5.');
   expect(piecesOf(START_FEN)).toMatch(/rooks a1 and h1, bishops c1 and f1, knights b1 and g1, pawns a2, b2, c2, .+ and h2\. Black: king e8/);
 });
+
+test('a move of a game is said with its mark, and a hint on a move that is tried again names the piece', () => {
+  const game = { ...freeBoard('b'), subject: { kind: 'game', id: 'g1' } } as unknown as Board;
+  const played = { ...game, line: move(freeBoard('b'), 'e2e4', 0).line };
+  expect(saidOn(played, stripOf(played), 'mistake').news).toMatch(/pawn e4, mistake\.$/);
+  expect(saidOn(played, stripOf(played)).news).toMatch(/pawn e4\.$/);
+  const again = { ...game, retry: 1, clue: { fen: START_FEN, squares: ['g1'], arrows: [] } } as unknown as Board;
+  expect(saidOn(again, { left: 'Find a better move.' } as never).asks).toBe('Find a better move. Hint: the knight on g1.');
+});

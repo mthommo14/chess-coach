@@ -34,9 +34,19 @@ export const settingFrom = (setup: Setup): Setting => ({ ...NOTHING, setup });
 export const changed = (now: Setting, setup: Setup, says = ''): Setting =>
   setup === now.setup ? { ...now, picked: null, says } : { ...now, setup, says, picked: null, past: [...now.past.slice(1 - MOST_PAST), now.setup] };
 
+/** Whose squares are otherwise: "e4 is empty". A whole board that comes back is not read out square by square. */
+function backTo(before: Setup, { pieces }: Setup): string {
+  const squares = [...new Set([...Object.keys(before.pieces), ...Object.keys(pieces)])].filter((square) => before.pieces[square] !== pieces[square]);
+  if (squares.length === 0 || squares.length > 2) return 'Taken back';
+  return `Taken back: ${squares.map((square) => (before.pieces[square] ? `${pieceName(before.pieces[square])} on ${square}` : `${square} is empty`)).join(', ')}`;
+}
+
 export function undone(now: Setting): Setting {
   const before = now.past.at(-1);
-  return before ? { ...now, setup: before, past: now.past.slice(0, -1), picked: null, says: 'Taken back' } : now;
+  if (!before) return now;
+  const says = backTo(before, now.setup);
+  // The same words a second time are read again.
+  return { ...now, setup: before, past: now.past.slice(0, -1), picked: null, says: says === now.says ? `${says}\u00a0` : says };
 }
 
 export const putOn = (now: Setting, square: string, code: PieceCode | null): Setting =>

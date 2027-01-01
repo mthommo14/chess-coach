@@ -23,6 +23,7 @@ import { useGlimpse } from './glimpse';
 import { aheadOf, bestOn, courseOn, frameOf, labelOn, refusedOf, solvedOf } from './onShow';
 import { overlayOf } from './overlay';
 import { usePen } from './pen';
+import { ShortOfTime } from './play/Clocks';
 import { isSettingUp } from './play/open';
 import { SetBoard } from './play/SetBoard';
 import { refuse } from './refusal';
@@ -150,13 +151,17 @@ export function Heard() {
   const board = useBoard();
   const review = useReview(board).data;
   const ai = useAiGame(board).data;
-  const said = saidOn(board, stripOf(board, { review, ai, gone: useGone(board), failed: useFailed(board) }));
+  const graded = board.subject.kind === 'game' || board.subject.kind === 'ai' ? overlayOf(board, { fen: shownFen(board), review, label: labelOn(board, ai), engine: [] }).grade : null;
+  const said = saidOn(board, stripOf(board, { review, ai, gone: useGone(board), failed: useFailed(board) }), graded);
   const reading = useSyncExternalStore(onFocus, isReading, () => false);
   return (
-    <span className="sr-only" aria-live={reading ? 'off' : 'polite'}>
-      {/* Each of the two is of its own, so that only what is new is read out. The same words about another move, or about
-          another wrong one, are said again. */}
-      <span>{isLoading(board) ? '' : again(said.news, board.line.cursor)}</span> <span>{isLoading(board) ? '' : again(said.asks, refusedOf(board))}</span>
-    </span>
+    <>
+      <span className="sr-only" aria-live={reading ? 'off' : 'polite'}>
+        {/* Each of the two is of its own, so that only what is new is read out. The same words about another move, or about
+            another wrong one, are said again. */}
+        <span>{isLoading(board) ? '' : again(said.news, board.line.cursor)}</span> <span>{isLoading(board) ? '' : again(said.asks, refusedOf(board))}</span>
+      </span>
+      <ShortOfTime board={board} />
+    </>
   );
 }

@@ -4,7 +4,8 @@ import { placementFromFen } from '@/features/board/pieces';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { sayMoves } from '../coach/moves';
-import { drillTurn } from '../drill';
+import { drillHint, drillTurn } from '../drill';
+import { gradeName } from '../reviewModel';
 import { isAsked } from '../store/layers';
 import { shownFen } from '../store/line';
 import { colorName, type Board } from '../store/model';
@@ -12,9 +13,10 @@ import { isGame } from '../store/play';
 import type { Strip } from '../store/status';
 import { drillOf, missOf, sessionOf } from '../store/subjects';
 import { phaseOf } from '../store/walk';
+import type { Marked } from './GradeMark';
 import { lineOn, saidOf } from './onShow';
 import { pieceName } from './pieces';
-import { hintOf, saidInGame } from './play/said';
+import { hintOf, hintWords, saidInGame } from './play/said';
 
 const sentences = (parts: readonly string[]) => parts.flatMap((part) => (part ? [/[.?!]$/.test(part) ? part : `${part}.`] : [])).join(' ');
 
@@ -47,11 +49,15 @@ function isSaidOver(board: Board): boolean {
   }
 }
 
-/** The piece that a clue points at, in a puzzle. */
+/** What a clue points at: the piece in a puzzle, and the move as well where the arrow of it is on the board. */
 function clueOf(board: Board): string {
   const puzzle = sessionOf(board)?.puzzle;
   const piece = puzzle?.hintSquare && placementFromFen(puzzle.fen).find(({ square }) => square === puzzle.hintSquare);
-  return piece ? `Hint: the ${pieceName(piece.code)} on ${piece.square}` : '';
+  if (piece) return `Hint: the ${pieceName(piece.code)} on ${piece.square}`;
+  const fen = shownFen(board);
+  const drill = drillOf(board);
+  const move = drill && drillHint(drill);
+  return hintOf(board, fen) ?? (move ? hintWords(fen, move.from, move.to) : null) ?? '';
 }
 
 /** What is said when something changes on the board: what has happened, and what is asked now or how it came out. */
@@ -60,7 +66,8 @@ export interface Said {
   readonly asks: string;
 }
 
-export function saidOn(board: Board, strip: Pick<Strip, 'left'>): Said {
+/** `grade` is what the last move is marked with on the board. The words of a puzzle say that themselves. */
+export function saidOn(board: Board, strip: Pick<Strip, 'left'>, grade: Marked | null = null): Said {
   const game = saidInGame(board);
   if (game !== null) return { news: game, asks: '' };
   const line = lineOn(board);
@@ -72,8 +79,9 @@ export function saidOn(board: Board, strip: Pick<Strip, 'left'>): Said {
   }
   if (!isSaidOver(board)) {
     // A game says its own hint, also before its first move.
-    const hint = board.subject.kind === 'play' && !isGame(board) ? hintOf(board, shownFen(board)) : null;
-    return { news: sentences([hint ?? move]), asks: '' };
+    const hint = isGame(board) ? null : hintOf(board, shownFen(board));
+    const named = move && grade && grade !== 'good-move' && grade !== 'not-it' ? `, ${gradeName(grade).toLowerCase()}` : '';
+    return { news: sentences([hint ?? `${move}${named}`]), asks: '' };
   }
   const session = sessionOf(board);
   const missed = missOf(board) !== null;

@@ -54,3 +54,9 @@ test('every change can be taken back, and one that changes nothing is none', () 
   expect(moved(begun, 'd2', 'd2').past).toEqual([]);
   expect(moved(begun, 'd2', null).setup.pieces.d2).toBeUndefined();
 });
+
+test('what is taken back is said, also a second time', () => {
+  const two = putOn(putOn(settingFrom(EMPTY), 'e4', 'wN'), 'd5', 'bP');
+  const once = undone(two);
+  expect([once.says, undone(once).says]).toEqual(['Taken back: d5 is empty', 'Taken back: e4 is empty']);
+});
