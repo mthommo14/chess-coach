@@ -6,7 +6,6 @@ import pytest
 from chess_coach.coach import board, first, typed
 from tests.world import HANGS
 
-# White's queen can take a pawn that a knight guards.
 MOVES = "1. e4 e5 2. Qh5 Nc6 3. Qxe5+ Nxe5 4. d4 Ng6 5. Nf3 Nf6 6. Bd3 d5 7. e5 Ne4 8. O-O Be7"
 GAME = f"""[Event "Casual"]
 [Date "2021-01-05"]

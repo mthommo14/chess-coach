@@ -8,8 +8,6 @@ from chess_coach import commentary, exchange, level, play, state, triage, verdic
 from tests import games
 from tests.world import HANGS
 
-# White's queen can take a pawn that a knight guards.
-
 
 @pytest.fixture
 def practice(data_dir):

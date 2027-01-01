@@ -14,8 +14,6 @@ from tests import world
 from tests.chat_fakes import tool_call
 from tests.world import HANGS
 
-# White's queen can take a pawn that a knight guards.
-
 
 def known(fen: str) -> str:
     board.remember("s1", [chess.Board(fen)])

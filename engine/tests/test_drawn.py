@@ -12,7 +12,6 @@ from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
 from tests.world import HANGS, board_json
 
-# White's queen can take a pawn that a knight guards.
 PINNED = "4k3/8/8/8/4r3/8/4N3/4K3 w - - 0 1"
 ITALIAN = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
 # Every reply is forced: two checks, a queen given up, and mate by the knight.
