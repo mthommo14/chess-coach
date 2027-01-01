@@ -1,3 +1,5 @@
+import { api, type ApiError } from '@/api/client';
+
 import type { Control } from '../board/controlTable';
 import { givesFor, labelOf, lengthOf, partsOf, type Bar } from './pillFit';
 
@@ -34,6 +36,15 @@ test('what was just done has the room first, and the round button stays, because
   expect(lengthOf(parts, new Set(['middle']))).toBeGreaterThan(lengthOf(partsOf(BAR, 500, eight), new Set()));
   // How the board stands never pushes away the buttons that belong to it.
   expect(gives({ ...plays, saying: says('A name that is much too long to be read here at all') }, 300)).not.toContain('middle');
+});
+
+test('what to do when ChessBrain does not answer can be read to its end on the smallest phone', async () => {
+  globalThis.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
+  const { message, short } = (await api.path().catch((error: unknown) => error)) as ApiError;
+  const saying = { what: 'toast', words: { kind: 'words', text: message, ...(short ? { short } : {}) }, button: null } as const;
+  const bar = { ...BAR, left: [hint, back], ask: true, keys: false, saying };
+  expect(lengthOf(partsOf(bar, 300, eight), givesFor(bar, 300, eight))).toBeLessThanOrEqual(300);
+  expect(short).toMatch(/try again\.$/);
 });
 
 test('a message about the game that was left leaves the next puzzle its buttons, on a phone as well', () => {

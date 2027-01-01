@@ -45,12 +45,11 @@ import { putAiGame } from './aiGames';
 import { beginIn } from './begins';
 import { missKey, moreKey } from './data';
 import { bestShow, missShow, replyShow, solutionShow, triedShow } from './shows';
-import { goWalk, helpInWalk, messageOf, nextInWalk, showWalk, tell, tryInWalk } from './walks';
+import { goWalk, helpInWalk, nextInWalk, showFailure, showWalk, tell, tryInWalk } from './walks';
 
 const { change, update } = workspace;
 const newThreadId = () => localId('t');
 const now = () => Date.now();
-const failed = (error: unknown) => showToast(messageOf(error), { tone: 'error' });
 
 /** A demonstration starts by itself, unless the player wants less movement: then each step waits for a press. */
 const plays = () => !reducedMotion();
@@ -613,7 +612,7 @@ export async function tellAiGame(id: string, what: 'pause' | 'resume' | 'stop'):
     putAiGame(await api.tellAiGame(id, what));
     return true;
   } catch (error) {
-    failed(error);
+    showFailure(error);
     return false;
   }
 }
@@ -632,7 +631,7 @@ export async function startAiGame(request: AiGameRequest): Promise<boolean> {
     openAiGame(game.id, aiTitle(game));
     return true;
   } catch (error) {
-    failed(error);
+    showFailure(error);
     return false;
   }
 }
@@ -651,7 +650,7 @@ function playInAiGame(id: string, uci: string) {
   api.moveInAiGame(subject.id, uci, line.moves.length - 1).then(
     (game) => putAiGame(game),
     (error: unknown) => {
-      failed(error);
+      showFailure(error);
       const before = line.moves.slice(0, -1);
       // It was not taken, so the board goes back to what it was, and then to what the server has.
       change((board) => ({ ...board, line: { ...line, moves: before, cursor: before.length }, subject: { ...subject, status: 'your_move' } }), id);
@@ -670,7 +669,7 @@ export async function takeSide(color: Color) {
     if (game.status === 'playing' && !(await tellAiGame(game.id, 'pause'))) return;
     await startAiGame({ white: color === 'white' ? 'you' : game.white.id, black: color === 'black' ? 'you' : game.black.id, effort: game.effort, from: { id: game.id, ply: line.cursor } });
   } catch (error) {
-    failed(error);
+    showFailure(error);
   }
 }
 

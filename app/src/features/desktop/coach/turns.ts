@@ -10,7 +10,7 @@ import { localId } from '@/lib/ids';
 
 import { setAppearance } from '../appearance';
 import { clockOf } from '../board/play/clock';
-import { messageOf, plays } from '../drive/walks';
+import { messageOf, plays, showFailure } from '../drive/walks';
 import { resumeJobs } from '../jobs';
 import { invalidate } from '../resource';
 import { isThreadColor } from '../threads';
@@ -594,7 +594,7 @@ export function hearIn(id: string, turn: number, heard: Heard | null) {
   reduce(id, { type: 'heard', turn, heard });
   api.hear(chat.sessionId, turn, heard).catch((error) => {
     reduce(id, { type: 'heard', turn, heard: answer.heard ?? null });
-    showToast(messageOf(error), { tone: 'error' });
+    showFailure(error);
   });
 }
 
@@ -623,7 +623,7 @@ export function renameAway(id: string, name: string | null) {
   show(name);
   api.changeChat(id, { name }).catch((error) => {
     show(before);
-    showToast(messageOf(error), { tone: 'error' });
+    showFailure(error);
   });
 }
 

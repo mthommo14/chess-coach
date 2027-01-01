@@ -12,7 +12,7 @@ import { focusBoard, newGame, newGameForTwo, setUp } from '../board/play/open';
 import { ask, flip, newThread, openGame, openLesson, openSet, openThread, openWalk, playStockfish, visit } from '../drive/actions';
 import { readAhead, useCanFetch, useEncyclopedia, useLessons, usePlayer, useRows, useSets, useWalks } from '../drive/data';
 import { openWhenMade } from '../drive/sets';
-import { messageOf } from '../drive/walks';
+import { showFailure } from '../drive/walks';
 import { refreshGames, useGames } from '../games';
 import { teachPress } from '../library/teach';
 import { useScheme } from '../scheme';
@@ -22,7 +22,6 @@ import { usePick } from '../store/pick';
 import { useBoard, workspace } from '../store/workspace';
 import { copyGame, copyPosition, savePicture } from '../take/away';
 import { hasGame } from '../take/take';
-import { showToast } from '../toast';
 import { Foot, Picture } from './AtRest';
 import { back } from './boards/back';
 import { endOf, openingName, type Found, type Goal } from './find';
@@ -52,7 +51,7 @@ function playOpening(moves: readonly Move[], title: string) {
 const PUZZLES = 10;
 
 const practise = (theme: string) =>
-  openWhenMade(() => api.makeTrainingSet({ count: PUZZLES, source: 'mix', theme }), openSet).catch((error: unknown) => showToast(messageOf(error), { tone: 'error' }));
+  openWhenMade(() => api.makeTrainingSet({ count: PUZZLES, source: 'mix', theme }), openSet).catch(showFailure);
 
 const WAYS: Omit<Ways, 'paste'> = {
   newThread,

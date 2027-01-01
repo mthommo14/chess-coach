@@ -9,8 +9,7 @@ import { useEncyclopedia, usePath } from '../../drive/data';
 import { begin, lessonName } from '../../drive/path';
 import type { IconName } from '../../Icon';
 import { provide, reload } from '../../resource';
-import { showToast } from '../../toast';
-import { messageOf } from '../../drive/walks';
+import { showFailure } from '../../drive/walks';
 import { Btn, Failed, Skeleton } from '../../ui';
 import { Back } from '../Back';
 import { Entries, Page, Section } from '../Page';
@@ -76,7 +75,7 @@ function Step({ path, step }: { readonly path: Path; readonly step: PathStep }) 
     try {
       provide('path', await api.skipStep(step.id, !step.skipped));
     } catch (caught) {
-      showToast(messageOf(caught), { tone: 'error' });
+      showFailure(caught);
     } finally {
       setChanging(false);
     }

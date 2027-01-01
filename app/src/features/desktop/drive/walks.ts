@@ -21,6 +21,11 @@ const busy = new Set<string>();
 
 export const messageOf = (error: unknown) => (error instanceof ApiError ? error.message : 'That did not work. Try it again.');
 
+/** Says what went wrong. The bar of a phone has two small lines for it, and what to do comes last in it. */
+export function showFailure(error: unknown) {
+  showToast(messageOf(error), { tone: 'error', short: error instanceof ApiError ? error.short : null });
+}
+
 /** Whether something put on this board plays by itself: it is what the player looks at, and movement is welcome. */
 export function plays(board: string): boolean {
   const space = workspace.get();
@@ -29,7 +34,7 @@ export function plays(board: string): boolean {
 
 /** Says what went wrong. A lesson that the server no longer has is asked for again, so that its board says so. */
 function failed(error: unknown, lesson: string) {
-  showToast(messageOf(error), { tone: 'error' });
+  showFailure(error);
   if (error instanceof ApiError && error.code === 'not_found') reload(`walk:${lesson}`);
 }
 
@@ -81,7 +86,7 @@ export async function startWalk(thread: string, request: WalkRequest): Promise<b
     await beginWalk(thread, request);
     return true;
   } catch (error) {
-    showToast(messageOf(error), { tone: 'error' });
+    showFailure(error);
     return false;
   }
 }

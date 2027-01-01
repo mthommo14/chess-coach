@@ -168,7 +168,7 @@ export function startJob(request: JobRequest, name?: string) {
       followJob(job, name);
     },
     (error: unknown) => {
-      showToast(error instanceof ApiError ? error.message : 'That could not be started.', { tone: 'error' });
+      showToast(error instanceof ApiError ? error.message : 'That could not be started.', { tone: 'error', short: error instanceof ApiError ? error.short : null });
     },
   );
 }

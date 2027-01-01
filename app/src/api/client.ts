@@ -87,16 +87,19 @@ export class ApiError extends Error {
     readonly status: number | null,
     /** From when on it is worth trying again, by the server's clock. Null where it did not say. */
     readonly retryAt: string | null = null,
+    /** The same in a few words, for where there is little room. */
+    readonly short: string | null = null,
   ) {
     super(message);
     this.name = 'ApiError';
   }
 }
 
-const unreachableMessage = () =>
-  isHosted()
-    ? 'ChessBrain does not answer. Check your internet connection, then try again.'
-    : 'ChessBrain does not answer. Check that it is running on your PC, then try again.';
+function unreachable(status: number | null = null): ApiError {
+  const say = (what: string) => `ChessBrain does not answer. ${what} try again.`;
+  const [long, short] = isHosted() ? ['Check your internet connection, then', 'Go online, then'] : ['Check that it is running on your PC, then', 'Start it, then'];
+  return new ApiError('unavailable', say(long), status, null, say(short));
+}
 
 function apiUrl(path: string): string {
   return `${apiOrigin()}/api${path}`;
@@ -157,13 +160,8 @@ async function errorFromResponse(response: {
           : response.status === 502 || response.status === 503 || response.status === 504
             ? 'unavailable'
             : 'internal';
-  return new ApiError(
-    code,
-    code === 'unavailable'
-      ? unreachableMessage()
-      : `The coach answered with an unexpected error (HTTP ${response.status}).`,
-    response.status,
-  );
+  if (code === 'unavailable') return unreachable(response.status);
+  return new ApiError(code, `The coach answered with an unexpected error (HTTP ${response.status}).`, response.status);
 }
 
 function isAbort(error: unknown): boolean {
@@ -238,7 +236,7 @@ async function answerTo<T>(path: string, init: { method?: string; body?: unknown
   } catch (error) {
     if (isAbort(error)) throw error;
     missed();
-    throw new ApiError('unavailable', unreachableMessage(), null);
+    throw unreachable();
   }
   noteAnswer(response);
   if (!response.ok) throw await errorFromResponse(response);
@@ -396,7 +394,7 @@ export async function streamChat(
   } catch (error) {
     if (isAbort(error)) throw error;
     missed();
-    throw new ApiError('unavailable', unreachableMessage(), null);
+    throw unreachable();
   }
   noteAnswer(response);
   if (!response.ok) throw await errorFromResponse(response);

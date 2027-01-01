@@ -6,7 +6,7 @@ import { keyFor } from '@/api/player';
 import { changePlayer } from '@/features/players/change';
 import { usePlayers } from '@/features/players/usePlayers';
 
-import { messageOf } from '../../drive/walks';
+import { showFailure } from '../../drive/walks';
 import type { Board } from '../../store/model';
 import { resultOf } from '../../store/play';
 import { showToast } from '../../toast';
@@ -46,7 +46,7 @@ export function AskName({ board }: { readonly board: Board }) {
       () => showToast(`Hello, ${given}`),
       (error: unknown) => {
         setBusy(false);
-        showToast(messageOf(error), { tone: 'error' });
+        showFailure(error);
       },
     );
   };
