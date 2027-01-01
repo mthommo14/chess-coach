@@ -68,32 +68,38 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
     press(offer, at);
     backToText();
   };
-  const send = () => {
+  /** A move for the game on the board is played there, and the coach is not asked. Neither is it about a position that cannot be: what was typed can be put right. */
+  const isForBoard = (): boolean => {
     const uci = library === null ? playTyped(board, draft) : null;
+    const refused = uci === null ? ((library === null ? whyNotTyped(board, draft) : null) ?? problemIn(draft)) : null;
+    if (refused) showToast(refused);
+    if (uci === null) return refused !== null;
+    write('');
+    playOnBoard(uci);
+    backToText();
+    return true;
+  };
+  const send = () => {
     const offer = offerTyped(offers?.options ?? [], draft);
-    // A move for the game on the board stays there, and so does a position that cannot be: what was typed can be put right,
-    // and the coach is not asked.
-    const refused = uci === null && !offer ? ((library === null ? whyNotTyped(board, draft) : null) ?? problemIn(draft)) : null;
-    if (refused) return showToast(refused);
-    if (uci === null && !offer) {
-      if (!ask(draft)) {
-        // Another question is on its way in the thread this one is about, so it waits in the box there.
-        write(draft);
-        return later();
-      }
-    } else {
+    if (offer) {
       write('');
       // Its own button is pressed for it, because one can open a small menu there.
-      if (offer) return document.querySelectorAll<HTMLElement>('.answers .opt')[offers!.options.indexOf(offer)]?.click();
-      playOnBoard(uci!);
+      return document.querySelectorAll<HTMLElement>('.answers .opt')[offers!.options.indexOf(offer)]?.click();
     }
-    backToText();
+    if (isForBoard()) return;
+    if (ask(draft)) return backToText();
+    // Another question is on its way in the thread this one is about, so it waits in the box there.
+    write(draft);
+    wait();
   };
-  const later = () => {
+  const wait = () => {
     // On a page of the library a question begins a talk of its own, which cannot wait for this one.
     if (library !== null) return showToast('The coach is still answering. What you wrote stays here.');
     askNext();
     backToText();
+  };
+  const later = () => {
+    if (!isForBoard()) wait();
   };
   const menu: MenuItem[] = [
     { id: 'game', label: 'A new game', icon: 'swords', run: () => newGame() },
