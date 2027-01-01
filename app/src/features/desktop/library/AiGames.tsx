@@ -198,21 +198,28 @@ function Under({ row }: { readonly row: AiGameRow }) {
 /** Watch it, go on with it, end it, go through it. */
 function Acts({ game }: { readonly game: AiGameRow }) {
   const { id, status } = game;
+  const first = useRef<HTMLButtonElement>(null);
   const main = { playing: aiSide(game) ? 'Play on' : 'Watch', your_move: 'Play on', paused: 'Go on', reviewing: 'Look at it', done: 'Go through it' }[status];
   const goOn = async () => {
     if (status !== 'paused' || (await tellAiGame(id, 'resume'))) openAiGame(id, aiTitle(game));
   };
+  // "End it" takes the place of "Pause it", and a game that was ended does not come back. So a second press is not meant for
+  // it, and whoever paused with a key is at the button that goes on.
+  const pause = () => {
+    first.current?.focus();
+    void tellAiGame(id, 'pause');
+  };
   return (
     <>
-      <Btn look="ink" onClick={() => void goOn()}>
+      <Btn ref={first} look="ink" onClick={() => void goOn()}>
         {main}
       </Btn>
       {status === 'playing' ? (
-        <Btn icon="pause" onClick={() => void tellAiGame(id, 'pause')}>
+        <Btn key="pause" icon="pause" onClick={pause}>
           Pause it
         </Btn>
       ) : status === 'paused' || status === 'your_move' ? (
-        <Btn icon="flag" onClick={() => void tellAiGame(id, 'stop')}>
+        <Btn key="end" icon="flag" onClick={({ detail }) => void (detail < 2 && tellAiGame(id, 'stop'))}>
           End it
         </Btn>
       ) : null}
