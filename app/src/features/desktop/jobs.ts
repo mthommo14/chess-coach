@@ -51,8 +51,8 @@ const renew = (job: Job) => set(jobs.map((other) => (other.id === job.id ? job :
 
 /** What it changed is read again. */
 function changed(job: Job) {
-  for (const prefix of ['games', 'player', 'progress', 'brilliant', 'sets:training', 'path', 'strength']) invalidate(prefix);
-  // A refresh can analyse any game, so none that is kept can be trusted.
+  for (const prefix of ['games', 'player', 'progress', 'brilliant', 'sets:training', 'path', 'strength', 'starts', 'lesson']) invalidate(prefix);
+  // A look for games can analyse any of them, so none that is kept can be trusted.
   invalidate(job.game_id ? `game:${job.game_id}` : 'game:');
 }
 
@@ -71,7 +71,7 @@ function finished(job: Job, before: Job) {
 
 /** News of a job that goes on, or that failed. The review of a game grows while it is looked at, and is whole before its puzzles are. */
 function went(job: Job, before: Job) {
-  if (job.kind === 'refresh' && job.ready !== null && job.ready !== before.ready) changed(job);
+  if (job.kind !== 'game' && job.ready !== null && job.ready !== before.ready) changed(job);
   if (job.status === 'failed' && quiet.delete(job.id)) return set(jobs.filter((other) => other.id !== job.id));
   renew(job);
   if (job.kind !== 'game') return;

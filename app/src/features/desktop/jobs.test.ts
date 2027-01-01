@@ -73,7 +73,14 @@ describe('a look for new games in turns', () => {
     await jest.advanceTimersByTimeAsync(after);
     return dropped();
   };
-  const PAGES = ['games', 'player', 'progress', 'game:'];
+  const PAGES = ['games', 'player', 'progress', 'starts', 'lesson', 'game:'];
+
+  test("has the reviews read again with each part of a new player's first games", async () => {
+    followJob(looking({ id: 'job_first', kind: 'first' }));
+    expect(await next({ id: 'job_first', kind: 'first', status: 'running', done: 1, total: 40 }, 1500)).toEqual([]);
+    expect(await next({ id: 'job_first', kind: 'first', ready: 1 }, 1500)).toEqual(expect.arrayContaining(PAGES));
+    expect(await next({ id: 'job_first', kind: 'first', status: 'done', ready: 40 }, 10_000)).toEqual(expect.arrayContaining(PAGES));
+  });
 
   test('has the pages read again after each of them, and says once that it is done', async () => {
     start.mockResolvedValue(looking({}));
