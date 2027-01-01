@@ -24,6 +24,8 @@ def _backup(_: argparse.Namespace) -> None:
     print(f"Backed up {found.rows:,} rows of {found.schemas} schemas, {size:.1f} MB: {found.file}")
     if found.deleted:
         print(f"Deleted {found.deleted} older than {backup.KEEP_DAYS} days.")
+    if found.stuck:
+        print(f"Could not delete {', '.join(found.stuck)}. The next backup tries again.")
     alive.tell(alive.BACKUP)
 
 

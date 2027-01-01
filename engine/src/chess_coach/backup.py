@@ -51,6 +51,7 @@ class Found:
     schemas: int
     rows: int
     deleted: int = 0  # older backups that made way
+    stuck: tuple[str, ...] = ()  # and those that could not be deleted
 
 
 def make() -> Found:
@@ -72,7 +73,7 @@ def make() -> Found:
     finally:
         with contextlib.suppress(OSError):
             unfinished.unlink(missing_ok=True)
-    return Found(file, len(about["schemas"]), _rows(about), _delete_old(folder, now))
+    return Found(file, len(about["schemas"]), _rows(about), *_delete_old(folder, now))
 
 
 def restore(file: Path, to: str | None = None) -> Found:
@@ -119,15 +120,19 @@ def _rows(about: dict) -> int:
     return sum(table["rows"] for one in about["schemas"] for table in one["tables"])
 
 
-def _delete_old(folder: Path, now: datetime) -> int:
-    """By the day in the name, which stays as it is when a file is copied. Nothing else in the folder is touched."""
-    count = 0
+def _delete_old(folder: Path, now: datetime) -> tuple[int, tuple[str, ...]]:
+    """By the day in the name, which stays as it is when a file is copied. Nothing else in the folder is touched.
+    Returns how many went, and the names of those that another program held on to."""
+    count, stuck = 0, []
     for file in folder.iterdir():
         made = _NAME.fullmatch(file.name)
         if made and datetime.strptime(made[1], _STAMP).replace(tzinfo=UTC) < now - timedelta(days=KEEP_DAYS):
-            file.unlink()
-            count += 1
-    return count
+            try:
+                file.unlink()
+                count += 1
+            except OSError:
+                stuck.append(file.name)
+    return count, tuple(stuck)
 
 
 # ---------- the database ----------

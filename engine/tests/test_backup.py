@@ -1,9 +1,12 @@
 """The backup of the hosted copy's database: what comes back is what was there, nobody can read the file without the
 key, and nothing that is there already is touched."""
 
+import io
 import os
 import time
+import zipfile
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -221,6 +224,35 @@ def test_a_key_that_is_none_is_refused_without_showing_it(folder, monkeypatch):
     with pytest.raises(SystemExit) as refused:
         cli.main(["backup"])
     assert backup.KEY in str(refused.value) and "my-password" not in str(refused.value)
+
+
+def test_an_old_backup_that_cannot_be_deleted_does_not_hide_the_new_one(folder, monkeypatch, capsys):
+    """A program that copies the folder can have a file open, and Windows then refuses to delete it."""
+    held, old = "chessbrain-20260101-000000.backup", "chessbrain-20260102-000000.backup"
+    for name in (held, old):
+        (folder / name).write_text("x")
+    unlink, told = Path.unlink, []
+
+    def unless_held(file, **how):
+        if file.name == held:
+            raise PermissionError(13, "It is being used by another process")
+        unlink(file, **how)
+
+    def nobody(_):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as pack:
+            pack.writestr(backup.ABOUT, '{"schemas": []}')
+        return out.getvalue()
+
+    monkeypatch.setattr(Path, "unlink", unless_held)
+    monkeypatch.setattr(backup, "_read", nobody)
+    monkeypatch.setattr(alive, "tell", told.append)
+    cli.main(["backup"])
+    said = capsys.readouterr().out
+    [new] = {file.name for file in folder.iterdir()} - {held}
+    assert new != old and f"{folder / new}" in said
+    assert "Deleted 1 older" in said and f"Could not delete {held}" in said
+    assert told == [alive.BACKUP]
 
 
 def test_only_a_backup_that_was_made_gives_a_sign_of_life(tmp_path, monkeypatch, capsys):

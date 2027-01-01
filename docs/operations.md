@@ -50,12 +50,14 @@ Supabase makes daily backups of its own on its paid plans, and none on the free 
 2. Make a folder for the backups, outside of this repository.
    Any folder will do that this computer can write to, such as one on another disk, or one that a program copies to storage somewhere else.
    A backup that is only on this computer is gone when the computer is.
-3. Put both in `.env`:
+3. Put both in `.env`, with your own folder between the single quotes:
 
    ```
-   CHESS_COACH_BACKUP_DIR=<the folder>
-   CHESS_COACH_BACKUP_KEY=<the key>
+   CHESS_COACH_BACKUP_DIR='D:\backups\chess'
+   CHESS_COACH_BACKUP_KEY='<the key>'
    ```
+
+   Without single quotes `uv` takes the `\` of a Windows path for something else, and can then leave out that line and every line below it.
 
 4. Make the first one:
 

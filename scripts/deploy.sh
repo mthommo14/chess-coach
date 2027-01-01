@@ -121,7 +121,7 @@ collect_settings() {
         ;;
       CHESS_COACH_MAIL_FROM)
         if [ -z "$value" ]; then
-          problem "$name is not set. Without a domain of your own, write ChessBrain <onboarding@resend.dev>, which reaches only you."
+          problem "$name is not set. Without a domain of your own, add this line, which reaches only you: $name=\"ChessBrain <onboarding@resend.dev>\""
         elif [ $open = yes ] && [[ "$value" == *resend.dev* ]]; then
           problem "Resend's shared sender reaches only you. Set $name to an address on your own domain before you open the site."
         fi
@@ -179,10 +179,12 @@ if [ "$only_stage" = no ]; then
   scope="$(setting CHESS_COACH_VERCEL_SCOPE)"
   ! may_use CHESS_COACH_VERCEL_SCOPE || [ -n "$scope" ] || problem "CHESS_COACH_VERCEL_SCOPE is not set. It is your Vercel team."
   may_use CHESS_COACH_VERCEL_PROJECT || true
-  may_use CHESS_COACH_VERCEL_REGION || true
   project="$(setting CHESS_COACH_VERCEL_PROJECT)"
   project="${project:-chessbrain}"
   region="$(setting CHESS_COACH_VERCEL_REGION)"
+  if may_use CHESS_COACH_VERCEL_REGION && [ -z "$region" ] && [ "$only_settings $dry" = "no no" ]; then
+    echo "CHESS_COACH_VERCEL_REGION is not set, so Vercel chooses where the site runs, which can be far from its database."
+  fi
   [ "$send" = no ] || collect_settings
   [ -z "$wrong" ] || fail "Nothing was sent. Put this right in $root/.env first:"$'\n'"${wrong%$'\n'}"
 fi

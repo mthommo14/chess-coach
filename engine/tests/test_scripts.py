@@ -7,6 +7,7 @@ found first for what it would start or send to.
 import importlib.util
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -416,6 +417,48 @@ def test_what_may_be_left_out_is_named_too(site):
     }.items():  # fmt: skip
         assert [comes_of_it in line for line in before.splitlines() if line.startswith(f"{name} ")] == [True]
     assert (site.setting("CHESS_COACH_JEV"), site.setting("CHESS_COACH_MEANING")) == ("0", "0")
+    assert "CHESS_COACH_VERCEL_REGION" not in done.stdout, "nothing is deployed, so it does not matter here"
+
+
+def test_a_region_that_is_left_out_is_named_when_something_is_deployed(site):
+    """Far from its database every request is slower, and nothing said why."""
+    done = site.deploy()
+    assert done.returncode == 0, done.stderr
+    before, _, _ = done.stdout.partition("Putting the site together")
+    assert "CHESS_COACH_VERCEL_REGION is not set" in before
+    site.write(CHESS_COACH_VERCEL_REGION="syd1")
+    done = site.deploy()
+    assert done.returncode == 0, done.stderr
+    assert "CHESS_COACH_VERCEL_REGION" not in done.stdout
+    assert ["--regions syd1" in told for told in site.deployed()] == [False, True]
+
+
+def test_a_line_that_the_owner_is_told_to_write_is_read_the_same_by_uv(site):
+    """`uv` reads .env for every command of the hosted copy, and leaves out all that is below a line it cannot read."""
+    uv = os.environ.get("UV") or shutil.which("uv") or pytest.skip("uv was not found.")
+    site.write(CHESS_COACH_MAIL_FROM=None)
+    [sender] = re.findall("CHESS_COACH_MAIL_FROM=.*", site.deploy("--settings-only").stderr)
+    guide = (ROOT / "docs" / "operations.md").read_text(encoding="utf-8")
+    folder, key = re.findall("^ *(CHESS_COACH_BACKUP_(?:DIR|KEY)=.*)", guide, re.MULTILINE)
+    # deploy.sh sends no folder, so a setting that it does send is written in the same way.
+    bucket = folder.replace("CHESS_COACH_BACKUP_DIR", "CHESS_COACH_BUCKET")
+    env = site.tree / ".env"
+    env.write_text("\n".join([env.read_text(), sender, folder, key, bucket, ""]))
+
+    windows = r"D:\backups\chess"
+    meant = {"CHESS_COACH_MAIL_FROM": mail.SENDER, "CHESS_COACH_BACKUP_DIR": windows,
+             "CHESS_COACH_BACKUP_KEY": "<the key>", "CHESS_COACH_BUCKET": windows}  # fmt: skip
+    says = "import json, os, sys; print(json.dumps({name: os.environ.get(name) for name in sys.argv[1:]}))"
+    read = subprocess.run(
+        [uv, "run", "--no-project", "--offline", "--python", sys.executable, "--env-file", ".env",
+         "python", "-c", says, *meant],
+        cwd=site.tree, env=shell.environment(), capture_output=True, encoding="utf-8", timeout=300, check=False,
+    )  # fmt: skip
+    assert read.returncode == 0, read.stderr
+    assert json.loads(read.stdout) == meant, read.stderr
+    done = site.deploy("--settings-only")
+    assert done.returncode == 0, done.stderr
+    assert (site.setting("CHESS_COACH_MAIL_FROM"), site.setting("CHESS_COACH_BUCKET")) == (mail.SENDER, windows)
 
 
 def test_a_file_with_the_line_ends_of_windows_is_read_the_same(site):
