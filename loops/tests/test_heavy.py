@@ -24,7 +24,9 @@ def until(what) -> None:
         time.sleep(0.01)
 
 
-def ask(name: str, how_many: int, had: list[str], go_on: threading.Event) -> threading.Thread:
+def ask(name: str, how_many: int, had: list[str], go_on: threading.Event, queues: bool = False) -> threading.Thread:
+    """Comes back when this one has its slots, or with `queues` when it stands in the queue for them."""
+
     def hold() -> None:
         with heavy.slots(how_many):
             had.append(name)
@@ -33,14 +35,13 @@ def ask(name: str, how_many: int, had: list[str], go_on: threading.Event) -> thr
     thread = threading.Thread(target=hold, daemon=True)
     waiting = set(places.STATE.glob("heavy-wait-*"))
     thread.start()
-    until(lambda: name in had or set(places.STATE.glob("heavy-wait-*")) - waiting)  # before the next one asks
+    until(lambda: name in had or (queues and set(places.STATE.glob("heavy-wait-*")) - waiting))
     return thread
 
 
 def test_two_at_once_and_no_more():
     had, end = [], threading.Event()
-    threads = [ask(name, 1, had, end) for name in ("one", "two", "three")]
-    until(lambda: had[:2] == ["one", "two"])
+    threads = [ask("one", 1, had, end), ask("two", 1, had, end), ask("three", 1, had, end, queues=True)]
     time.sleep(0.1)
     assert had == ["one", "two"]
     end.set()
@@ -52,8 +53,8 @@ def test_two_at_once_and_no_more():
 
 def test_whoever_wants_both_is_not_passed_by_those_who_came_later():
     had, first, second, end = [], threading.Event(), threading.Event(), threading.Event()
-    threads = [ask("one", 1, had, first), ask("two", 1, had, second), ask("both", 2, had, end)]
-    threads.append(ask("later", 1, had, end))
+    threads = [ask("one", 1, had, first), ask("two", 1, had, second)]
+    threads += [ask("both", 2, had, end, queues=True), ask("later", 1, had, end, queues=True)]
     first.set()
     threads[0].join(60)
     time.sleep(0.1)

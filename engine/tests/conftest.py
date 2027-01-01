@@ -63,7 +63,11 @@ def fetching_is_allowed(monkeypatch):
 
 @pytest.fixture(autouse=True, scope="session")
 def at_full_speed():
-    """What a test starts, such as a script or the server, runs on the fast cores as well."""
+    """What a test starts, such as a script or the server, runs on the fast cores as well. With AT_FULL_SPEED somebody
+    outside asks for all of it."""
+    if os.environ.get("AT_FULL_SPEED"):
+        yield
+        return
     over = threading.Event()
     asking = threading.Thread(target=fullspeed.ask_for_all, args=(os.getpid(), over))
     asking.start()
