@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import chess
 import pytest
 
+from chess_coach import classify
 from chess_coach import events as ev
 
 
@@ -219,6 +220,16 @@ def test_build_event_walked_into_mate():
     assert "mateIn1" in e["allowed_themes"]
     assert e["missed_themes"] == []  # no previous move to use as the lead-in
     assert e["standing"] == "equal" and e["piece"] == "pawn"
+
+
+def test_a_queen_given_away_with_the_last_move_is_filed_as_that():
+    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    last = _row(ply=5, move_no=3, color="w", mine=True, fen_before=fen, uci="h5h7", san="Qxh7", best_uci="g1f3",
+                best_san="Nf3", best_line="Nf3 Nf6 Qh4", loss=0.44, cls="Blunder", mover_win_before=48.0,
+                mover_win_after=4.0, eval_before_cp=-20, eval_after_cp=-850)  # fmt: skip
+    found = ev.build_event(GAME, None, last, None)
+    assert found["hung_moved_piece"] and found["punish_line"] is None  # nobody has searched it
+    assert classify.pattern(found, *classify.gains(found)) == "hung_moved_piece"
 
 
 def test_compute_skips_non_events_and_needs_his_moves():

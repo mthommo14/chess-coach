@@ -945,6 +945,7 @@ A `GameSummary` plus everything the review screen shows.
   `best_comment` is one sentence on what Stockfish's move would have done, and `null` when it was played or there is nothing particular to say.
   It says so when that move was a brilliant one that the player missed.
   `best_line` is up to 5 plies from the position before the move and is empty when the move was Stockfish's choice; `reply_line` is up to 5 plies from the position after it.
+  After a bad move that ended the game nothing was searched, so there it is the capture that wins something at once, and empty when there is none.
   Either is longer, up to the 8 plies that are stored, when the sentence about it is about something later in the line.
   `says` is one short sentence about what a move of a line does on the board, said to the player: `you` is their side and `they` the opponent.
   Every move has one, by fixed rules from the position, never written by a model.

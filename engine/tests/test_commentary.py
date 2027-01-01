@@ -166,6 +166,29 @@ def test_the_last_move_says_how_the_game_ended():
 FORKS = "2kr1r2/ppp2p2/3p4/N6p/4Pp1q/2QP4/P5P1/5RK1 b - - 3 24"
 
 
+def test_what_the_last_move_gives_away_is_named_though_no_move_came_after_it():
+    """3.Qxh7 and White gives up: the rook takes the queen. Nothing is stored about the position after it."""
+    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    out = commentary.comment([row(fen, "h5h7", -20, -850, "Nf3 Nf6 Qh4", ply=5)], 0, ending="You resigned here.")
+    assert out["comment"].startswith("Lets them win a queen for a pawn: the rook on h8 guarded h7. Your win chance")
+    assert [m["san"] for m in out["reply_line"]] == ["Rxh7"]
+
+
+@pytest.mark.parametrize(("now", "why"), [
+    (-50, "the score says that there is a catch in taking it"), (-MATE_CP + 3, "the mate is what matters"),
+])  # fmt: skip
+def test_the_last_move_gives_nothing_away_that_the_score_does_not_know_of(now, why):
+    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    out = commentary.comment([row(fen, "h5h7", 300, now, "Nf3 Nf6 Qh4", ply=5)], 0)
+    assert "queen" not in out["comment"] and out["reply_line"] == [], why
+
+
+def test_a_knight_that_cannot_be_taken_without_being_mated_is_not_given_away():
+    fen = "4r1k1/5ppp/5n2/8/8/8/5PPP/3Q2K1 b - - 0 20"  # after 20...Nd5 21.Qxd5 Re1 is mate
+    out = commentary.comment([row(fen, "f6d5", 0, -250, "h6 Qd2", ply=40)], 0)
+    assert "knight" not in out["comment"] and out["reply_line"] == []
+
+
 def test_a_quiet_mistake_is_explained_by_the_reply_it_allows():
     slip = row(FORKS, "b7b6", 580, 340, "Qg5 d4", mine=True)
     nxt = after(slip, "Nc6 Qg5 d4 Rg8")

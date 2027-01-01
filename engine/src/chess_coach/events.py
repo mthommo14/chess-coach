@@ -178,6 +178,20 @@ def line_ucis(fen: str, san_line: str | None) -> list[str]:
     return out
 
 
+def last_answer(board: chess.Board, move: chess.Move, cp: int) -> list[str]:
+    """What answers the last move of a game, which is played on `board` and leaves its side with `cp`. Many games end by
+    giving up right after the blunder, and Stockfish's line after a move is stored with the next one. So it is the
+    capture that anybody sees: one that wins more than a pawn in all, if the score agrees with it. A mate is said
+    without its moves."""
+    if cp <= -MATE_THRESHOLD:
+        return []
+    after = board.copy(stack=False)
+    after.push(move)
+    took = exchange.balance(after, board.turn) - exchange.balance(board, board.turn)
+    takes = exchange.plain_capture(after, -cp, max(0, took) + 2)
+    return [takes.uci()] if takes else []
+
+
 def theme_line(line: list[str], mate: bool) -> list[str]:
     """The part of an engine line worth tagging: the whole line when it mates, else the first few plies."""
     return line if mate else line[:THEME_PLIES]
@@ -223,7 +237,8 @@ def build_event(game: dict, prev: dict | None, row: dict, nxt: dict | None, set_
 
     board_after = board.copy()
     board_after.push(move)
-    reply = chess.Move.from_uci(nxt["best_uci"]) if nxt and nxt["best_uci"] else None
+    answers = [nxt["best_uci"]] if nxt else last_answer(board, move, my_cp_after)
+    reply = chess.Move.from_uci(answers[0]) if answers and answers[0] else None
 
     missed_themes: list[str] = []
     if prev:

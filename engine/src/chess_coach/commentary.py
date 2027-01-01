@@ -159,6 +159,8 @@ class _Move:
         self.reply = events.line_ucis(nxt["fen_before"], nxt["best_line"]) if nxt else []
         sign = 1 if self.me == chess.WHITE else -1
         self.cp_before, self.cp_after = sign * row["eval_before_cp"], sign * row["eval_after_cp"]
+        if nxt is None and row["cls"] in BAD:
+            self.reply = events.last_answer(self.board, self.move, self.cp_after)
         self.capture = self.board.is_capture(self.move)
         trade = rows[_run_start(rows, i) : i]
         self.trade = [r["uci"] for r in trade]

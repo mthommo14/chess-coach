@@ -63,6 +63,24 @@ def _offered(fen: str) -> int:
     return max((gain(board.copy(stack=False), s) for s in squares), default=0)
 
 
+ENOUGH = 8  # pawns ahead: beyond that a score does not grow with what is won
+
+
+def plain_capture(board: chess.Board, cp: int, least: int) -> chess.Move | None:
+    """The capture that wins the side to move the most, where nobody has searched and `cp` is all there is: its score
+    for that side. None when it wins less than `least`, or when there is a catch: a much lower score says so, or the
+    answer mates or takes as much somewhere else."""
+    takes = [(gain(board.copy(stack=False), m.to_square), m) for m in board.generate_legal_captures()]
+    most = max((won for won, _ in takes), default=0)
+    if most < least or min(balance(board, board.turn) + most, ENOUGH) - cp / 100 >= 2:
+        return None
+    on = {m.to_square for won, m in takes if won == most}
+    move = _capture(board, max(on, key=lambda s: (VALUES[board.piece_type_at(s) or chess.PAWN], s)))
+    after = board.copy(stack=False)
+    after.push(move)
+    return None if _mates(after) or most - offered(after) < least else move
+
+
 COUNT = {2: "two", 3: "three", 4: "four"}
 
 

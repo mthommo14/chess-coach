@@ -20,7 +20,7 @@ import duckdb
 from chess_coach import db, exchange, game_accuracy, words
 from chess_coach.analyse import write_parquet
 from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir
-from chess_coach.events import is_set_up, line_ucis, phase
+from chess_coach.events import is_set_up, last_answer, line_ucis, phase
 from chess_coach.kpis import MIN_GAMES
 from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import whole
@@ -147,9 +147,10 @@ def gains(event: dict) -> tuple[int, int]:
     """Material the player would have won with Stockfish's line, and what the line after the move played wins them."""
     board = chess.Board(event["fen_before"])
     best = line_ucis(event["fen_before"], event["best_line"])
-    after = board.copy(stack=False)
-    after.push_uci(event["uci"])
-    played = [event["uci"], *line_ucis(after.fen(), event["punish_line"])]
+    move, after = chess.Move.from_uci(event["uci"]), board.copy(stack=False)
+    after.push(move)
+    punish = line_ucis(after.fen(), event["punish_line"]) or last_answer(board, move, event["cp_after"])
+    played = [event["uci"], *punish]
     return exchange.swing(board, best, board.turn).last, exchange.swing(board, played, board.turn).last
 
 
