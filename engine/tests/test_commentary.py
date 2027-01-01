@@ -365,6 +365,24 @@ def test_a_win_the_score_does_not_bear_out_is_not_said_to_be_missed(before, miss
     assert commentary.best_comment(rows, 0) == better
 
 
+@pytest.mark.parametrize(("fen", "lead", "uci", "best", "said"), [
+    # The rook on h4 stands free. The pin is on the other side of the board, and was there all along.
+    ("4k2r/ppp2pp1/2n5/1B6/3P4/6B1/PPP2PPP/4K3 b k - 0 1", "h8h4", "e1d2", "Bxh4 a6 Bxc6+ bxc6",
+     "Misses a way to win a rook."),
+    # Here the pin is the reason: the pawn on e6 looks at the knight and may not take it back.
+    ("4k3/p7/4p3/3b4/8/2N5/8/4R1K1 b - - 0 1", "a7a5", "g1f2", "Nxd5 Kd7 Nc3", "Misses a way to win a bishop with a pin."),
+    # A fork: the king goes, and the knight takes the rook.
+    ("r3k3/8/p7/3N4/8/8/8/6K1 b - - 0 1", "a6a5", "g1f1", "Nc7+ Kd7 Nxa8 a4", "Misses a way to win a rook with a fork."),
+])  # fmt: skip
+def test_a_tactic_is_named_only_where_it_wins_something(fen, lead, uci, best, said):
+    board = chess.Board(fen)
+    led = row(fen, lead, 0, -400, mine=False)
+    board.push_uci(lead)
+    r = row(board.fen(), uci, 500, 0, best, ply=22)
+    board.push_uci(uci)
+    assert say(r, led, after(r, board.san(next(iter(board.legal_moves)))))["comment"].startswith(said)
+
+
 @pytest.mark.parametrize("cp", [0, 480])
 def test_what_they_let_go_and_what_was_missed_are_held_to_the_same_score(cp):
     """By the line 19.Qc3 lets Black win a rook and a bishop for a knight, and by the score the game is level."""

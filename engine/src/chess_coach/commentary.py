@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 import chess
 
-from chess_coach import events, exchange, passed, tagger, words
+from chess_coach import events, exchange, motifs, passed, tagger, words
 from chess_coach.classify import LOSING, WINNING
 from chess_coach.stockfish import MATE_CP, MATE_FROM, chance, told_from
 
@@ -69,13 +69,14 @@ def _moves(fen: str, ucis: list[str]) -> list[dict]:
 
 
 def _idea(lead: dict | None, line: list[str], cp: int) -> str | None:
-    """The tactic in a line that was set up by `lead`, the move before it."""
+    """The tactic that wins the material in a line, which was set up by `lead`, the move before it."""
     if lead is None:
         return None
     themes = tagger.tag_line(lead["fen_before"], lead["uci"], events.theme_line(line, cp >= MATE_FROM),
                              tagger.MATE_CP if cp >= MATE_FROM else cp, drop_length_tags=True)  # fmt: skip
-    found = words.ideas(themes, limit=1, motifs_only=True)
-    return found if found != "a loose piece" else None
+    board = chess.Board(lead["fen_before"])
+    board.push_uci(lead["uci"])
+    return words.ideas(motifs.winning(board, line, themes), limit=1)
 
 
 def _amount(points: int) -> str:
