@@ -361,7 +361,9 @@ In a puzzle a move that is not the answer is no mistake as long as it keeps what
   The reply that punishes it is an arrow, which stays with the player's own move until they try another, and "Show me why" plays it out.
   It is the first button also where the coach has offered a clue, with three at most (`withWhy` in `coach/offers.ts`).
 - Whether a clue is wanted is asked once in a puzzle, and not after a clue was given in it.
-  The question goes with the next move, and its buttons with it (`withoutQuestion` in `coach/watching.ts`).
+  The question goes with the next move, and its buttons with it (`withoutAnswered` in `coach/watching.ts`).
+- "Look at it once more before you go on", said of a puzzle that was shown, goes once the puzzle is tried again and solved, and the buttons under it stay.
+  A reason that the coach has given in its own words is not said once more beside "Yes" (`saysOfPuzzle` in `coach/messages.ts`).
 - The bar tells the number that the words told, whatever a longer look or another device comes to (`toldOf` in `drive/weigh.ts`).
 
 ## What goes on by itself
