@@ -481,6 +481,8 @@ class OpenRouterClient:
                 usage = {"cost": 0}  # refused before it ran
                 raise
             finally:
+                if usage is None and ended is None:  # the player pressed Stop, it took too long, or the line broke
+                    usage = {"cost": _broken_off(body)}
                 call.cost = self._count(usage, provider, what, time.monotonic() - began)
         reply: dict = {"role": "assistant", "content": text or None}
         if calls:
@@ -544,6 +546,14 @@ def _most(body: dict) -> float:
     size = len(json.dumps(body, ensure_ascii=False).encode())
     dollars = (size * terms().prompt + MAX_TOKENS * terms().completion) / 1e6
     return max(paid.UNPRICED_USD, dollars)
+
+
+def _broken_off(body: dict) -> float:
+    """What a call costs that ended before it told its price, at the most: some providers write the answer to its end
+    all the same. A day of somebody's questions is only a few cents, so this is nearer to the truth than `_most`: three
+    bytes are a token at the least in what is sent, which is mostly English."""
+    size = len(json.dumps(body, ensure_ascii=False).encode())
+    return (size / 3 * terms().prompt + body["max_tokens"] * terms().completion) / 1e6
 
 
 def _add_call(calls: dict[int, dict], part: dict) -> None:
