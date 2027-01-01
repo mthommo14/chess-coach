@@ -451,8 +451,10 @@ def search_my_puzzles(
     limit: int = 10,
     order: str = "recent",
     pattern: str | None = None,
+    without: frozenset[str] = frozenset(),
 ) -> list[dict]:
-    """His puzzles matching the filters, each as {"puzzle": Puzzle, "safe_moves": n, "legal_moves": n}.
+    """His puzzles matching the filters, each as {"puzzle": Puzzle, "safe_moves": n, "legal_moves": n}. Those whose ids
+    are in `without` are left out.
 
     `order` is "recent" (newest game first) or "fewest_safe_moves" (hardest safe-move puzzles first: fewest
     acceptable moves, then the smallest share of legal moves; tactics, which have no count, come last).
@@ -479,11 +481,10 @@ def search_my_puzzles(
     if pattern:
         where.append("event_id IN (SELECT event_id FROM mistakes WHERE pattern = ?)")
         params.append(pattern)
-    if exclude_solved:
-        solved = sorted(state.solved_ids())
-        if solved:
-            where.append(NONE_OF.format("id"))
-            params.append(solved)
+    left_out = without | state.solved_ids() if exclude_solved else without
+    if left_out:
+        where.append(NONE_OF.format("id"))
+        params.append(sorted(left_out))
     params.append(max(1, min(limit, 100)))
     with db.connect() as con:
         titles = dict(con.execute("SELECT cluster_id, title FROM clusters").fetchall())

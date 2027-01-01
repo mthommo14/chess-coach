@@ -14,7 +14,7 @@ import { gameBoard } from '../store/subjects';
 import { newId, workspace } from '../store/workspace';
 import { toastNow } from '../toast';
 import { walkStep } from '../store/walk';
-import { leaveLibrary, lookAt, openGame, openWalk, pause, playAgain, playOnBoard, resign, startGame, takeBack, visit, write } from './actions';
+import { goOn, leaveLibrary, lookAt, openGame, openWalk, pause, playAgain, playOnBoard, resign, startGame, takeBack, visit, write } from './actions';
 import { useBrilliant } from './data';
 import { Drivers } from './Drivers';
 
@@ -142,10 +142,16 @@ describe('a lesson that plays by itself has asked for its next step', () => {
     expect(asked()).toBe(1);
   });
 
-  test('and it goes on with it when nobody stopped it', async () => {
+  test.each([
+    ['nobody stopped it', []],
+    ['Go on was pressed after Pause', [pause, goOn]],
+  ])('and it goes on with it when %s', async (_, presses) => {
+    for (const press of presses) doing(press);
+    expect(asked()).toBe(1);
     await comes();
     doing(() => void jest.advanceTimersByTime(9000));
     expect(asked()).toBe(2);
+    await comes();
   });
 });
 

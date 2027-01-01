@@ -202,14 +202,15 @@ def _own(wish: Wish, waiting: set[str]) -> tuple[list[dict], list[dict]]:
     """Puzzles from the player's games, one from each of the newest games before a second. Then the ones to fall
     back on: from the move they have just looked at, and those that wait to come back."""
     if wish.brilliant:
-        solved = state.solved_ids()
-        found = _puzzles([i for i in brilliant_games.puzzle_ids(wish.brilliant) if i not in solved])
+        left_out = wish.without | state.solved_ids()
+        found = _puzzles([i for i in brilliant_games.puzzle_ids(wish.brilliant) if i not in left_out])
     else:
-        rows = queries.search_my_puzzles(themes=wish.themes, opening=wish.opening, pattern=wish.pattern, limit=100)
+        rows = queries.search_my_puzzles(
+            themes=wish.themes, opening=wish.opening, pattern=wish.pattern, without=wish.without, limit=100
+        )
         found = [row["puzzle"] for row in rows if validate.is_valid(row["puzzle"])]
     just_seen = "mine:{}:{}:".format(*wish.seen_move) if wish.seen_move else None
     own, aside = [], []
-    found = [p for p in found if p["id"] not in wish.without]
     had = {(p["game"]["id"], p["game"]["move_no"]) for p in found if _has(p, wish.beside)}  # for the other half
     for p in found:
         mistake = (p["game"]["id"], p["game"]["move_no"])

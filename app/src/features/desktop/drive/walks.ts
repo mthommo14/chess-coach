@@ -92,7 +92,11 @@ export async function startWalk(thread: string, request: WalkRequest): Promise<b
 /** `byItself` is for a lesson that goes on without a press: whoever stopped it since then finds the next step waiting. */
 export async function goWalk(id: string, go: WalkGo, byItself = false) {
   const lesson = lessonOf(workspace.board(id));
-  if (!lesson?.id || busy.has(lesson.id)) return;
+  if (!lesson?.id) return;
+  if (busy.has(lesson.id)) {
+    if (go.to === 'next' && !byItself) workspace.change(walkGoing, id);
+    return;
+  }
   busy.add(lesson.id);
   try {
     let walk = await api.goWalk(lesson.id, go);
