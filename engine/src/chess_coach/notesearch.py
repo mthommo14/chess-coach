@@ -48,7 +48,7 @@ _STOP = frozenset(_WORD.findall(
 
 # What people say, as the notes say it. A phrase is replaced whole, so the longer ones come first.
 _SAID = [
-    (r"horse(y|ie|s)?", "knight"),
+    (r"hors(es?|ey|ie)", "knight"),
     (r"(the|a|my|his|her) castles?( worth)?", r"rook\2"),
     (r"(two|2|both) castles", "two rooks"),
     (r"pointy (one|piece|hat)", "bishop"),

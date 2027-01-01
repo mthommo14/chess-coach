@@ -19,6 +19,7 @@ def labels(found: dict | None) -> list[str]:
     [
         ("How does the pawn move?", "Teach me the pawn", "first-steps/1-pawn"),
         ("how do horses move", "Teach me the knight", "first-steps/5-knight"),
+        ("how does the horsie move", "Teach me the knight", "first-steps/5-knight"),
         ("can you tell me how the king moves. how does a king move", "Teach me the king", "first-steps/6-king"),
     ],
 )
