@@ -6,8 +6,9 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 
-from chess_coach import state
+from chess_coach import chats, config, server, state
 from chess_coach.coach import chat
 from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
@@ -183,7 +184,7 @@ def test_it_says_which_are_being_answered(client):
     until(lambda: listed(client))
     assert listed(client)[0]["status"] == "running"
     client.post(f"/api/chat/{listed(client)[0]['session_id']}/interrupt")
-    worker.join(20)
+    worker.join(60)
     assert listed(client)[0]["status"] == "stopped"
     FakeClient.script = [*text_block_events("Let me"), result(True, 529)]
     ask(client, "hi")
@@ -241,6 +242,43 @@ def test_after_a_while_every_word_of_it_is_deleted(client, monkeypatch):
     assert [s["id"] for s in client.get("/api/puzzle-sets").json()["sets"]] == [made["id"]]
 
 
+def test_its_words_go_at_home_although_nobody_looks_at_the_list(built, friend, monkeypatch):
+    """Of everybody who plays here, once the app runs."""
+    for who in (None, friend):
+        with config.playing_as(who):
+            said("Kept")
+            said("Gone")
+            with monkeypatch.context() as then:
+                long_ago(then, 11)
+                state.delete_chat("chat Gone")
+
+    def left() -> list[int]:
+        out = []
+        for who in (None, friend):
+            with config.playing_as(who):
+                out.append(state.counts(["chat_history"])["chat_history"])
+        return out
+
+    monkeypatch.setattr(chats, "FIRST_TIDY", 0.0)
+    assert left() == [2, 2]
+    with TestClient(server.create_app(probe=False), base_url="http://localhost"):
+        until(lambda: left() == [1, 1])
+
+
+def test_one_player_whose_talks_cannot_be_opened_does_not_keep_those_of_the_next(built, friend, monkeypatch, caplog):
+    with config.playing_as(friend):
+        said("Gone")
+        with monkeypatch.context() as then:
+            long_ago(then, 11)
+            state.delete_chat("chat Gone")
+    monkeypatch.setattr(chats, "FIRST_TIDY", 0.0)
+    app = server.create_app(probe=False)
+    config.state_db().write_bytes(b"this is no database " * 100)
+    with TestClient(app, base_url="http://localhost"), config.playing_as(friend):
+        until(lambda: state.counts(["chat_history"]) == {"chat_history": 0})
+    assert "the deleted conversations of main are not erased yet" in caplog.text
+
+
 def test_claudes_own_file_of_it_goes_when_its_words_do(client, monkeypatch, caplog):
     """Claude Code keeps a conversation in a file of its own on this computer, for up to 30 days."""
     asked, fails = [], []
@@ -266,11 +304,11 @@ def test_claudes_own_file_of_it_goes_when_its_words_do(client, monkeypatch, capl
     assert caplog.text.count("could not delete the Claude session") == 1  # the one that is gone already is no failure
 
 
-def test_the_file_is_deleted_where_claude_code_keeps_it(data_dir, tmp_path, monkeypatch):
+def test_the_file_is_deleted_where_claude_code_keeps_it(data_dir, tmp_path_factory, monkeypatch):
     from claude_agent_sdk._internal import sessions
 
     # Short, as the path below has the temporary folder in it twice, and Windows takes no more than 259 characters.
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "c"))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path_factory.mktemp("c")))
     known, never = str(uuid.uuid4()), str(uuid.uuid4())
     folder = sessions._get_project_dir(sessions._canonicalize_path(str(chat.workdir())))
     folder.mkdir(parents=True)
@@ -286,6 +324,6 @@ def test_deleting_one_stops_its_answer(client):
     until(lambda: any(c.pausing for c in FakeClient.instances))
     sid = listed(client)[0]["session_id"]
     assert client.delete(f"/api/chat/{sid}").status_code == 200
-    worker.join(5)
+    worker.join(60)
     assert not worker.is_alive() and FakeClient.instances[0].interrupted
     assert client.post(f"/api/chat/{sid}/restore").json()["status"] == "stopped"

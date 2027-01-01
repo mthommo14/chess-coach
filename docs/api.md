@@ -45,7 +45,7 @@ On the player's own computer nobody signs in, so the server looks at where a req
 
 ## Auth
 
-- If the backend is started with the environment variable `CHESS_COACH_TOKEN` set, every `/api` request must send `Authorization: Bearer <token>`.
+- If the backend is started with the environment variable `CHESS_COACH_TOKEN` set, every `/api` request except `GET /api/health` must send `Authorization: Bearer <token>`.
   A missing or wrong token gets `401` with the error body below.
 - If the variable is unset, no auth is required.
 - On the hosted copy (`CHESS_COACH_HOSTED=1`) everyone has an account of their own, and signs in with a code that is sent to their email address.
@@ -218,7 +218,7 @@ A `Player` plus:
 
 ```json
 {
-  "id": "mine:143211223344:37:missed_chance",
+  "id": "mine:143211223344:17:missed_chance",
   "source": "mine",
   "kind": "tactic",
   "flavour": "missed_chance",
@@ -1200,7 +1200,7 @@ Send an account, or how well they play:
 - `level` is a `name` from [`Level`](#level), or `null` when they have not said: then it goes by the rating, as soon as there is one.
   Without an account it has to be sent, also when it is `null`.
 - With an account, the job `first` has been started and is in `job`.
-  On the hosted copy `rating` is `null` and the level `unknown` until the first games are there, so the app shows what `look-up` said meanwhile.
+  On the hosted copy `rating` is `null` and the `source` of the level `unknown` until the first games are there, so the app shows what `look-up` said meanwhile.
 - An account that `look-up` showed in the last 10 minutes is taken as it was, and the site is not asked again.
 - The errors are those of `look-up`, and `409` with `conflict` when the account is already here.
 - Players are kept in the data folder of this computer, each in a folder of their own.
@@ -1533,7 +1533,8 @@ Deletes the conversation, and stops the answer when one is being written.
 Returns `200 { "ok": true }`, also when it is deleted already, or `404` with `not_found` when there is none.
 
 It is gone from every address at once, and `POST /api/chat/{session_id}/restore` brings it back for 10 minutes.
-After that every word of it is deleted for good, the next time a list of conversations is asked for.
+After that every word of it is deleted for good: the next time a list of conversations is asked for, or within about an hour when nobody asks.
+On the hosted copy the worker does the second, so without one it waits for the list.
 On the player's own computer the file that Claude Code kept of the conversation is deleted with it.
 If that file cannot be deleted, the failure is logged and the list is answered all the same.
 What the coach made in it stays: puzzle sets, lessons, and lessons on the board.
@@ -1768,7 +1769,6 @@ Returns `200 { "ok": true }`.
 
 - An unknown `set_id` gets `404` with `not_found`.
 - A `puzzle_id` that is not in the set gets `400` with `bad_request`, and so does `first_try: true` with a `result` other than `solved`.
-- The app also sends `id`, its own name for this attempt, which stays the same when it sends the attempt again.
 - The app queues attempts it could not post and sends them later; it drops an attempt the backend refused with `404` or `400`, because sending it again cannot succeed.
 
 ### GET /api/lessons
@@ -1789,7 +1789,6 @@ Records one finished drill of one line.
 
 - `id` works as it does for attempts.
 - `mistakes` is how many wrong moves he played in the drill.
-- The app also sends `id`, as with an attempt.
 - `completed` is true when he played the line to its end; the app sends only those, and the backend counts only those in `drills` and `drilled_lines`.
 
 Returns `200 { "ok": true }`.

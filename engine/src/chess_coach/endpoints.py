@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
 from chess_coach import lock
-from chess_coach.config import USER_AGENT, shared_dir, username
+from chess_coach.config import shared_dir, user_agent, username
 
 BASE = "https://api.chess.com/pub"
 LICHESS = "https://lichess.org"
@@ -105,7 +105,7 @@ def _read(url: str, accept: str, at_once: bool, tag: str | None = None) -> tuple
                 raise _slow_down(site)
             time.sleep(left)
         for pause in (*pauses, None):
-            headers = {"User-Agent": USER_AGENT, "Accept": accept} | ({"If-None-Match": tag} if tag else {})
+            headers = {"User-Agent": user_agent(), "Accept": accept} | ({"If-None-Match": tag} if tag else {})
             request = urllib.request.Request(url, headers=headers)
             try:
                 with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:

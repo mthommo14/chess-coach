@@ -638,7 +638,8 @@ export function between(a: Rect, b: Rect, share: number): Rect {
 
 // ---------- before there is an app ----------
 
-/** Up to this height the first visit has a smaller board on a phone, so that all four answers are seen. `first.css` has the same. */
+/** Up to this height the first visit has a smaller board on a phone, so that all four answers are seen, and the last line of
+ * signing in. `first.css` has the same. */
 const FIRST_LOW = 800;
 /** The name over the board, and the line under it. */
 const FIRST_NAME = 44;
@@ -667,7 +668,7 @@ function alonePlan(frame: Frame, typing: number | null): Plan {
   }
   const H = typing ?? full;
   const line = typing !== null || full <= FIRST_LOW ? 8 : FIRST_UNDER;
-  const low = typing !== null ? H - FIRST_TYPED : full <= FIRST_LOW ? Math.max(224, full - 440) : full - 416;
+  const low = typing !== null ? H - FIRST_TYPED : full <= FIRST_LOW ? Math.max(208, full - 440) : full - 416;
   const b = Math.max(96, squares(Math.min(W, low)));
   const y = typing !== null ? 8 : FIRST_NAME;
   const under = y + b + EDGE + line;

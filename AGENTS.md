@@ -28,7 +28,8 @@ Then read the README of the part you are changing: [engine/README.md](engine/REA
 - A change goes into `main` as a pull request that the `no-mistakes` gate has checked ([.no-mistakes.yaml](.no-mistakes.yaml)).
   [docs/REVIEW.md](docs/REVIEW.md) says what a review reports, and that it holds the change against T3 Code's source.
 - Temporary files go in a `.scratch_<name>/` folder at the top of the repository, which git ignores.
-- Leave no server running when you finish: run `scripts/stop.sh`, or `scripts\stop.ps1` on Windows.
+- Leave no server running when you finish.
+  `scripts/stop.sh`, or `scripts\stop.ps1` on Windows, stops what the start script started, and not the server of the `verify` skill.
 
 ## The contract
 

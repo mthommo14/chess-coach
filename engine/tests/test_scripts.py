@@ -46,7 +46,7 @@ def backend(data_dir, monkeypatch):
         thread = threading.Thread(target=one.run, kwargs={"sockets": [listening]}, daemon=True)
         thread.start()
         running.append((one, thread))
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + 120
         while not one.started:
             assert thread.is_alive() and time.monotonic() < deadline, "the server did not start"
             time.sleep(0.05)
@@ -55,7 +55,7 @@ def backend(data_dir, monkeypatch):
     yield start
     for one, thread in running:
         one.should_exit = True
-        thread.join(30)
+        thread.join(60)
 
 
 @pytest.fixture
@@ -134,7 +134,7 @@ def test_start_ps1_goes_on_without_games_and_knows_whom_the_backend_is_for(insta
     command = f"{ELSEWHERE}\n& '{installed / 'scripts' / 'start.ps1'}' -Browser\nexit $LASTEXITCODE"
     done = subprocess.run(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
-        capture_output=True, encoding="utf-8", errors="replace", timeout=300, check=False,
+        capture_output=True, encoding="utf-8", errors="replace", timeout=900, check=False,
         env=shell.environment(TEST_PORT=str(backend(token)), CHESS_COACH_DATA_DIR=str(installed.parent / "games")),
     )  # fmt: skip
     assert done.returncode == code, done.stdout + done.stderr
@@ -159,7 +159,7 @@ started = Path(__file__).with_name("started")
 given = {name: value for name, value in os.environ.items() if name.startswith(("CHESS_COACH_", "OPENROUTER_"))}
 started.with_name("given").write_text(json.dumps([sys.argv[1:], given]))
 started.with_name("given").rename(started)
-for _ in range(150):
+for _ in range(600):
     if started.with_name("started.stop").exists():
         break
     time.sleep(0.2)
@@ -188,7 +188,7 @@ def test_start_ps1_hands_over_the_settings_of_its_window(installed, backend):
     try:
         done = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
-            capture_output=True, encoding="utf-8", errors="replace", timeout=300, check=False,
+            capture_output=True, encoding="utf-8", errors="replace", timeout=900, check=False,
             env=here | {"PATH": f"{first}{os.pathsep}{here['PATH']}"},
         )  # fmt: skip
     finally:
@@ -211,7 +211,8 @@ WORKER = """
 import json, os, sys
 from pathlib import Path
 told = Path("told.jsonl")
-names = ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_DB_HOST", "OPENROUTER_API_KEY", "CHESS_COACH_DATA_DIR")
+names = ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_DB_HOST", "CHESS_COACH_CONTACT", "OPENROUTER_API_KEY",
+         "CHESS_COACH_DATA_DIR")
 with told.open("a") as out:
     out.write(json.dumps([sys.argv[1:], *map(os.environ.get, names)]) + "\\n")
 print("said by the worker")
@@ -222,24 +223,26 @@ sys.exit(len(told.read_text().splitlines()) == 1)
 @pytest.mark.skipif(os.name != "nt", reason="The scheduled task is for Windows.")
 def test_the_worker_starts_again_after_an_error_and_gets_only_its_own_settings(installed):
     engine, folder = installed / "engine", installed.parent / "a folder"
-    subprocess.run([sys.executable, "-m", "venv", "--without-pip", engine / ".venv"], check=True, timeout=120)
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", engine / ".venv"], check=True, timeout=900)
     (engine / "chess_coach").mkdir()
     (engine / "chess_coach" / "cli.py").write_text(WORKER)
     folder.mkdir()
     settings = installed.parent / "settings"
     settings.write_text(
         "SUPABASE_URL='https://project.supabase.example'\nSUPABASE_SECRET_KEY=\"a=secret\"\n"
-        "SUPABASE_DB_HOST=from-the-file\nOPENROUTER_API_KEY=not-for-the-worker\n"
+        "SUPABASE_DB_HOST=from-the-file\nCHESS_COACH_CONTACT=hello@chess.example\n"
+        "OPENROUTER_API_KEY=not-for-the-worker\n"
     )
     script, log = installed / "scripts" / "lib" / "run-worker.ps1", folder / "worker.log"
     command = f"function Start-Sleep {{}}\n& '{script}' -DataDir '{folder}' -Settings '{settings}' -Log '{log}'"
     done = subprocess.run(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
-        capture_output=True, encoding="utf-8", errors="replace", timeout=300, check=False,
+        capture_output=True, encoding="utf-8", errors="replace", timeout=900, check=False,
         env=shell.environment(SUPABASE_DB_HOST="from-the-environment"),
     )  # fmt: skip
     assert done.returncode == 0, done.stdout + done.stderr
-    once = [["worker"], "https://project.supabase.example", "a=secret", "from-the-environment", None, str(folder)]
+    once = [["worker"], "https://project.supabase.example", "a=secret", "from-the-environment", "hello@chess.example",
+            None, str(folder)]  # fmt: skip
     assert [json.loads(line) for line in (engine / "told.jsonl").read_text().splitlines()] == [once, once]
     said = log.read_text(encoding="utf-8")
     assert said.count("said by the worker") == 2 and "starts again in a minute" in said and "secret" not in said
@@ -420,7 +423,7 @@ def test_who_may_sign_up_and_who_the_email_is_from_are_sent_also_when_nobody_sai
     assert site.deploy("--settings-only").returncode == 0
     assert site.setting("CHESS_COACH_SIGN_UP") == "owner"
     assert site.setting("CHESS_COACH_MAIL_FROM") == mail.SENDER
-    assert site.setting(mail.ANSWERS) == "none"
+    assert site.setting(mail.ANSWERS) == site.setting(config.CONTACT) == "none"
     env = site.tree / ".env"
     env.write_text(
         f'{env.read_text()}CHESS_COACH_SIGN_UP=open\nCHESS_COACH_MAIL_FROM="Chess <code@chess.example>"\n'

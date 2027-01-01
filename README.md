@@ -1,6 +1,6 @@
 # ChessBrain
 
-ChessBrain studies your Chess.com games and coaches you.
+ChessBrain studies your games from Chess.com or Lichess and coaches you.
 The repository, the Python package and the command line tool keep their first name, Chess Coach.
 It is a working prototype.
 
@@ -35,7 +35,7 @@ If you want it from anywhere, you can also put a copy online, for you alone or f
 
 ## First-time setup
 
-This needs [Node.js 24](https://nodejs.org) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which brings Python 3.13 by itself.
+This needs [Git](https://git-scm.com), [Node.js 24](https://nodejs.org) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which brings Python 3.13 by itself.
 The commands are the same in PowerShell and in a Linux or macOS shell.
 If PowerShell says that running scripts is disabled, write `npm.cmd` for `npm`.
 
@@ -58,7 +58,7 @@ uv run chess-coach library
 ```
 
 The coach signs in with the Claude Code login on this computer: install Claude Code and run `claude auth login`.
-Without a Claude plan it can run on [OpenRouter](engine/README.md#the-coach-on-openrouter), which costs money for every message.
+Without a Claude plan it can run on [OpenRouter](engine/README.md#the-coach-on-openrouter), which has to be turned on and costs money for every message.
 Everything but the coach's own answers works without either.
 
 Now [start it](#use-it-in-a-browser) and open the page.
@@ -93,6 +93,8 @@ Games of every speed can be reviewed and give puzzles, but the rating and the pr
 
 ## Use it in a browser
 
+From the top of the repository:
+
 ```bash
 ./scripts/start.sh
 ```
@@ -111,7 +113,7 @@ In PowerShell on Windows, the same is:
 ```
 
 It opens nothing to the network: only this computer can reach the app, and no Expo dev server runs.
-The settings that you made in that PowerShell window, such as `$env:CHESS_COACH_AI_GAMES = '0'` or `$env:OPENROUTER_API_KEY`, go along to the backend that `start.ps1` starts.
+The settings that you made in that PowerShell window, such as `$env:CHESS_COACH_AI_GAMES = '0'` or `$env:CHESS_COACH_PROVIDER = 'openrouter'`, go along to the backend that `start.ps1` starts.
 One that runs already keeps those it was started with, so stop it first.
 
 If it runs on another machine, forward the port and open the same address on your own computer:
@@ -197,7 +199,8 @@ Your own computer still fetches and analyses the games, and publishes the result
 
 What is different there:
 
-- It cannot fetch or analyse games, so those buttons are gone. New games appear after you publish.
+- It cannot fetch or analyse games itself, so for your own games those buttons are gone, and new ones appear after you publish.
+  For everybody else [the worker](docs/worker.md) does it, on your computer.
 - It has the part of the puzzle library around your rating, not all 6.2 million puzzles.
   When it is open to others, the part is about as large and has puzzles for every level.
 - It keeps its own puzzle sets, attempts, chats and lessons. They start empty and are not shared with the copy on your computer.
@@ -209,6 +212,7 @@ Make the Resend account with the address you will sign in with: until you have i
 Use a Supabase project that holds nothing else.
 
 On Windows, run these commands in Git Bash.
+`deploy.sh` also needs Python under the name `python3`.
 
 1. Put the settings in `.env` at the top of the repository, which is not committed:
 
@@ -234,7 +238,7 @@ On Windows, run these commands in Git Bash.
 
    ```bash
    vercel project create chessbrain --scope <your Vercel team>
-   ./scripts/deploy.sh --settings
+   ./scripts/deploy.sh --production --settings
    ```
 
    `--settings` sends the settings to Vercel as secrets, and is only needed the first time and when one changes.
@@ -277,7 +281,9 @@ Until you say otherwise, only you can sign in, and anyone else is told that the 
 
    The last one is where an answer to the email goes, and everyone who asks for a code can see it.
    The script does not open the site while one of the two is missing.
+   `CHESS_COACH_CONTACT=<an email address or a web address>` may be added: it tells Chess.com and Lichess whom to write to, and no page of the site shows it.
 3. Run `publish` again, so that the site has puzzles for every level and not only for yours.
+4. Start [the worker](docs/worker.md): without it nobody but you gets any games.
 
 Anyone with an email address can then make an account, with a player of their own.
 Set `CHESS_COACH_SIGN_UP=owner` again to close it: everyone but you is out from the moment that version is live, and everything of theirs is kept.
@@ -302,7 +308,7 @@ cd engine
 uv run chess-coach refresh --days 14
 ```
 
-`refresh` downloads the new games from Chess.com, analyses the new rapid games with Stockfish, and rebuilds the mistakes, clusters, puzzles and cluster titles.
+`refresh` downloads the new games, analyses the rapid ones with Stockfish unless `--time-class` names another kind, and rebuilds the mistakes, clusters, puzzles and cluster titles.
 Analysis takes about a second per position per worker, so keep `--days` to the games you have not analysed yet.
 The next request in the app sees the new data, so nothing needs a restart.
 In the browser, "Look for new games" under "Add games" on the Games page does the same for the last week, and "Look at it now" does one game.
@@ -325,8 +331,8 @@ One game says nothing about which model plays better.
 
 ## Start your history again
 
-Puzzle sets, attempts, chat sessions, board events and the threads of the web app live in `engine\data\state.sqlite`.
-To clear them, for example after testing, run:
+Puzzle sets, attempts, conversations, lessons, practice games, what the coach remembers of you and the threads of the web app live in `engine\data\state.sqlite`.
+To clear all of it, for example after testing, run:
 
 ```powershell
 cd engine

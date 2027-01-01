@@ -31,7 +31,7 @@ import chess
 import duckdb
 
 from chess_coach import config, db
-from chess_coach.config import USER_AGENT, coach_db, games_parquet, parquet_dir, shared_dir
+from chess_coach.config import coach_db, games_parquet, parquet_dir, shared_dir, user_agent
 from chess_coach.lazy import pl, schemas
 
 SOURCE = "https://github.com/lichess-org/chess-openings"
@@ -71,7 +71,7 @@ def download(force: bool = False) -> int:
         path = folder / f"{part}.tsv"
         if path.exists() and not force:
             continue
-        req = urllib.request.Request(RAW_URL.format(part=part), headers={"User-Agent": USER_AGENT})
+        req = urllib.request.Request(RAW_URL.format(part=part), headers={"User-Agent": user_agent()})
         with urllib.request.urlopen(req, timeout=60) as resp:
             body = resp.read()
         tmp = path.with_suffix(".tsv.part")

@@ -40,7 +40,8 @@ Two things are missing until you add them:
 
 ## Change something
 
-- **The web app:** leave `serve.py` running, set `CHESS_COACH_API_TARGET=http://127.0.0.1:8031`, and run `npm run web` in `app/`.
+- **The web app:** leave `serve.py` running, and run `CHESS_COACH_API_TARGET=http://127.0.0.1:8031 npm run web` in `app/`.
+  In PowerShell that is `$env:CHESS_COACH_API_TARGET = 'http://127.0.0.1:8031'; npm.cmd run web`.
   That page has the server behind it and reloads as you save.
   [app/README.md](../app/README.md) has the other commands.
 - **The engine:** start `serve.py` again.
@@ -49,7 +50,7 @@ Two things are missing until you add them:
   It is the contract, and where the code disagrees with it the code is wrong.
 
 Look at it as a player would before you call it done.
-[The `verify` skill](../.claude/skills/verify/SKILL.md) opens every page at six sizes, in light and dark.
+[The `verify` skill](../.claude/skills/verify/SKILL.md) opens every page at six sizes, in light and dark, in the Google Chrome that is installed.
 
 ## Check it
 
@@ -58,8 +59,13 @@ Look at it as a player would before you call it done.
 | `engine/` | `uv run ruff check`, `uv run ruff format --check`, `uv run pytest` |
 | `app/` | `npm run check`: types, lint and tests |
 
-The engine's tests take some minutes.
-`uv run pytest tests/test_puzzles.py` runs one file.
+The engine's tests take some minutes, in four processes at once.
+`uv run pytest tests/test_puzzles.py` runs one file, in one process, and `-n 2` or `PYTEST_XDIST_AUTO_NUM_WORKERS=2` gives all of them two.
+Jest shares the app's tests out to four as well, and `npm test -- --maxWorkers=2` to two.
+
+On Windows a program without a window gets the slow cores [until it asks for the fast ones](../engine/README.md#speed-on-windows).
+The tests, the type check and ESLint ask, for themselves and for what they start, and so does the build of the web app.
+For another program, `uv run python -m chess_coach.fullspeed <its process number>` in `engine/` does it.
 
 ## Bring it into `main`
 

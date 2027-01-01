@@ -7,6 +7,7 @@ overridable with the environment variable CHESS_COACH_DATA_DIR. Nothing else may
 import contextlib
 import json
 import os
+import re
 from collections.abc import Iterator
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -19,7 +20,8 @@ if TYPE_CHECKING:
     from chess_coach.level import Level
 
 ENGINE_ROOT = Path(__file__).resolve().parents[2]  # the engine/ folder: code, package.json, node_modules
-USER_AGENT = "chess-coach (personal use)"
+CONTACT = "CHESS_COACH_CONTACT"
+_CONTACT = re.compile(r"[!-~]+@[!-~]+|https?://[!-~]+")  # what a header can carry. The deploy script sends "none"
 
 DEFAULT_TIME_ZONE = ZoneInfo("Australia/Perth")
 CHESS_COM, LICHESS = "chess.com", "lichess"  # where a player's games come from
@@ -255,6 +257,19 @@ def hosted() -> bool:
 def shared_state() -> bool:
     """Whether the app state is in Postgres (CHESS_COACH_STATE=postgres) and not in state.sqlite."""
     return os.environ.get("CHESS_COACH_STATE") == "postgres"
+
+
+def user_agent() -> str:
+    """What this program calls itself when it asks Chess.com, Lichess or anybody else for something, so that they know
+    who it is and can write to whoever runs it before they shut it out."""
+    about = []
+    if not (hosted() or shared_state()):  # not the site, and not the worker that asks for it
+        about.append("personal use")
+    if hosted() and (host := os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "").strip()):  # Vercel sets it itself
+        about.append(f"https://{host}")
+    if _CONTACT.fullmatch(contact := os.environ.get(CONTACT, "").strip()):
+        about.append(contact)
+    return f"ChessBrain ({'; '.join(about)})" if about else "ChessBrain"
 
 
 def raw_dir() -> Path:

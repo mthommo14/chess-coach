@@ -7,6 +7,7 @@ The owner's own games are not its business: those still go to the site with `che
 ## Start it, stop it, look at it
 
 It needs what the engine needs (`uv sync` and `npm ci` in `engine/`), and these settings, from the environment or from the same settings file as `publish`: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD`, and `CHESS_COACH_BUCKET` if the site has it.
+With `CHESS_COACH_CONTACT` as well, Chess.com and Lichess know whom to write to when something is wrong with its requests.
 
 On Windows, in PowerShell:
 
@@ -26,7 +27,7 @@ Ctrl+C stops it, and so does `chess-coach worker --stop` from another window.
 When it is told to stop, it gives back the job it was at.
 What Stockfish had found by then is kept, and the job goes on from there.
 
-- `engine/data-site/worker.log` says which jobs it took and how long they were, with the ids of the players and nothing else of them.
+- `engine/data-site/worker.log`, or the window when you started it by hand, says which jobs it took and how long they were, with the ids of the players and nothing else of them.
 - `engine/data-site/players/<id>/work.log` has what the work on one player printed, and what went wrong with it.
 - The tables `work`, `shelves` and `workers` in the schema `chess_coach` have the line itself, which version of each player's games is out, and when each worker was last heard of.
 - `chess-coach accounts list` ends with when any worker was last heard of: "The computer that reads games was last heard of 3 minutes ago.", or that it never was.
@@ -55,6 +56,7 @@ It takes one job at a time, so at most one set of Stockfish processes runs, howe
 - It works only for players of accounts, and not for one whose account was stopped or is being deleted.
 - About once an hour, between two jobs, it clears away whatever is still there of people who have no account any more.
   That is only needed when something was cut short, such as the storage being away while an account was deleted.
+- In the same go it erases the conversations that anybody deleted more than ten minutes ago, the owner's too.
 - It never asks Claude or OpenRouter.
   The patterns in a player's mistakes get their fixed titles.
 - While it works it takes all but one of the processor's cores, as a refresh of your own games does.

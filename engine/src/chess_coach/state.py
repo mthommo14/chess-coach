@@ -14,7 +14,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Collection, Iterator, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -455,6 +455,14 @@ def change_chat(session_id: str, **changes) -> None:
             con.execute(sql, (value, session_id))
 
 
+UNDO = timedelta(minutes=10)  # how long a deleted conversation can be brought back
+
+
+def too_late() -> str:
+    """What was deleted before this cannot be brought back any more."""
+    return iso(datetime.now(UTC) - UNDO)
+
+
 def delete_chat(session_id: str) -> bool:
     """Put it away, until `forget_chats` deletes it for good. Whether there is one."""
     with connect() as con:
@@ -477,24 +485,41 @@ def forget_chats(before: str) -> list[str]:
     """Delete every word of the conversations that were put away before then. Returns the Claude sessions they went on
     in: Claude Code keeps a file of each on this computer, which `chat.forget_claudes` deletes."""
     with connect() as con:
-        found = con.execute(
-            "SELECT session_id, sdk_session_id FROM chat_sessions WHERE deleted_at < ?", (before,)
-        ).fetchall()
-        gone = [r[0] for r in found]
-        for table in ("chat_messages", "chat_history", "turn_traces", "board_events", "chat_sessions") if gone else ():
-            con.execute(f"DELETE FROM {table} WHERE session_id IN ({_marks(gone)})", gone)
-        # Code from before the traces deletes a conversation without them.
-        con.execute(
-            "DELETE FROM turn_traces WHERE session_id NOT IN (SELECT session_id FROM chat_sessions) "
-            "AND session_id NOT IN (SELECT session_id FROM chat_history)"
-        )
-    if gone:
+        found = _forget_chats(con, before)
+    if found:
         _forget_report()
-    return [r[1] for r in found if r[1]]
+    return [r["sdk_session_id"] for r in found if r["sdk_session_id"]]
+
+
+def _forget_chats(con, before: str) -> list:
+    sql = "SELECT session_id, sdk_session_id FROM chat_sessions WHERE deleted_at < ?"
+    found = con.execute(sql, (before,)).fetchall()
+    gone = [r["session_id"] for r in found]
+    for table in ("chat_messages", "chat_history", "turn_traces", "board_events", "chat_sessions") if gone else ():
+        con.execute(f"DELETE FROM {table} WHERE session_id IN ({_marks(gone)})", gone)
+    # Code from before the traces deletes a conversation without them.
+    con.execute(
+        "DELETE FROM turn_traces WHERE session_id NOT IN (SELECT session_id FROM chat_sessions) "
+        "AND session_id NOT IN (SELECT session_id FROM chat_history)"
+    )
+    return found
+
+
+def forget_everybodys_chats(before: str) -> int:
+    """The same for every player of the hosted copy, for its worker. Returns how many conversations went. It makes no
+    tables and changes none: those of somebody who was not here since the last step get it when they come back."""
+    from chess_coach import postgres
+
+    count = 0
+    for name in postgres.schemas():
+        with contextlib.suppress(*postgres.NO_TABLE), postgres.inside(name) as con:  # they may be going just now
+            count += len(_forget_chats(con, before))
+    return count
 
 
 def report_file() -> Path:
-    """What `chess-coach heard` writes. It repeats what players said, so it goes when a conversation in it does."""
+    """What `chess-coach heard` writes. It repeats what players said, so it goes when a conversation on this computer
+    does. `heard.py` says what that leaves to do by hand."""
     return shared_dir() / "heard.html"
 
 

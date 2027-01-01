@@ -580,7 +580,7 @@ test.each([
   // All four answers are seen.
   [360, 740, 'phone', 296],
   [390, 664, 'phone', 224],
-  [320, 568, 'phone', 224],
+  [320, 568, 'phone', 208],
   [844, 390, 'side', 352],
 ] as const)('before there is an app, %i by %i has a board and one sheet', (width, height, hold, size) => {
   const plan = planAlone({ width, height });

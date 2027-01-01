@@ -5,7 +5,7 @@ T3's app needs a custom native build, so nothing was copied wholesale.
 Each piece was re-implemented on parts that Expo Go includes, using T3's values (colours, sizes, timings) and behaviour as the reference.
 
 The reference was a sparse, shallow clone of `https://github.com/pingdotgg/t3code` at commit `e798ca5`, read on 2026-12-20.
-No T3 names, logos, wordmarks or icons are used anywhere in the app, as `TRADEMARK.md` requires.
+No T3 names, logos, wordmarks or icons are used anywhere in the app, as T3 Code's `TRADEMARK.md` requires.
 
 ## How to read T3's class names
 

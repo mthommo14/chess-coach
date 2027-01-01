@@ -265,12 +265,12 @@ What the player draws is a question to the coach, so it is drawn as one would on
 - A drawing belongs to its position, and is there again when the player comes back to that.
   After a question about it the next line begins a new drawing, unless it is an arrow that goes on from where one of the old ends.
 - The small board beside the send button has the drawing on it, and so has the question in the talk.
-  With something drawn the first answer to press asks about it, in words that fit what it is: "What do you think of this plan?" for arrows that follow each other, "What about getting rid of this knight?" for a cross (`coach/aboutDrawing.ts`).
+  With something drawn the first answer to press asks about it, in words that fit what it is: "What do you think of this plan?" for arrows from more than one square, "What about getting rid of this knight?" for a cross (`coach/aboutDrawing.ts`).
 - The coach plays a plan out with Stockfish's best replies and says where it goes wrong, and says of a square who looks at it and what is weak there.
   It shows both on the board while it speaks.
   Its arrows and frames take the place of the player's where both are the same, so a plan turns green up to the move that spoils it, which is red.
-- Where there is a move to find it says nothing about the drawing but "try it".
-  The press plays the first move that was drawn there, and there is none for a mark.
+- Where there is a move to find the press says nothing about the drawing but "Play Nf3".
+  It plays the first move that was drawn there, and there is none for a mark.
 
 ## Stockfish
 
@@ -468,6 +468,8 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 - Each answer to the first question has a small board of what it leads to.
   A phone has a piece there instead, so that all four answers are in sight without scrolling.
 - The name of the app stands at the head of the sheet, where a thread will have its own, and on a phone over the board.
+- Where the email address is asked for, the last line says that ChessBrain is not connected with Chess.com or Lichess.
+  The smallest phone has a smaller board for it, so that it is in sight there without scrolling.
 - No step is a dead end: each has a way back that keeps what was typed, and every trouble has words and a way on (`shell/first/visit.ts`).
 - Most people come by a link in a chat, on a phone, in the browser of that chat app.
   So signing in needs one tab and nothing else: the step with the code is still there after a reload or a look at the email (`signin/pending.ts`), the keyboard can offer the code, and the eighth digit sends it.
@@ -796,7 +798,7 @@ What this asks of somebody who changes a component:
 - A new element or attribute that the look depends on has to be in the lists at the head of `early/picture.ts`.
   Without that, the attribute is missing in the picture, and with a new element there is no picture at all.
 - What begins otherwise than it was left, such as something that is open only for a moment, belongs into `PASSES` in `early/keep.ts`.
-- `early/draw.ts` is on its way to everybody before anything else, so it imports nothing that is large, and the build stops when it imports a package.
+- `early/draw.ts` is on its way to everybody before anything else, so it imports nothing that is large, and the build stops when it imports a package other than React, which is empty there.
 - Whatever has no words of its own yet shows a `.skeleton`: that is how the first screen knows that more is coming.
 
 ## When something is missing

@@ -6,7 +6,9 @@ players said about them (`heard_api.py`), and how the coach came to them (`coach
 rules that can be read here, without a model, so nothing leaves the computer.
 
 The page repeats what people wrote. Only this command makes it, the server never imports this module, and no address
-gives the file out. When a conversation is deleted for good, `state.forget_chats` deletes the page with it.
+gives the file out. When a conversation on this computer is deleted for good, `state.forget_chats` deletes the page
+with it. A page made from the hosted copy has to be deleted by hand: what is erased there, by the site or by its
+worker, does not reach this file.
 """
 
 import itertools

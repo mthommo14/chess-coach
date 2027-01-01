@@ -7,7 +7,7 @@ related: computers/this-app
 
 Your own page is the last one in the list, under your name or "You": your account on Chess.com or Lichess, how well you play, another player on this computer, board colours, pieces, light or dark, sounds, what the engine shows and whether the coach speaks up.
 No password is needed for an account, because only public games are read.
-"Games" fetches your new games, takes a game you paste, and goes through any of them.
+"Games" fetches your new games and goes through any of them, and on your own computer it takes a game you paste.
 "Puzzles" has the brilliant moves, puzzles by idea and those that come back; "Lessons" has your path, the first steps, openings and endings; "AI games" lets two AIs play each other; "Encyclopedia" looks things up; "Progress" says how you are doing.
 "Play" begins a new game when you press a king: against Stockfish, from very easy to full strength, or between two people at this board, with a clock when you want one.
 "Your own position" there sets up a position by hand on the big board.

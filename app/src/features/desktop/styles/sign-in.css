@@ -54,6 +54,23 @@
   }
 }
 
+/* On the smallest phone everything is in sight too, down to the last line. */
+@media (max-height: 600px) {
+  .app.first[data-hold='phone'] > .sheet .hello:has(> .help) {
+    padding-block: 10px 4px;
+    & > .about {
+      line-height: 23px;
+    }
+    & > .entry {
+      margin-top: 10px;
+    }
+    & > .help {
+      margin-top: 8px;
+      line-height: 16px;
+    }
+  }
+}
+
 @media (hover: hover) {
   .hello > .help a:hover {
     color: var(--ink);

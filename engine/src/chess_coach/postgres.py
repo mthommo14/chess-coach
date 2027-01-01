@@ -153,6 +153,20 @@ def schema() -> str:
     return f"{SCHEMA_NAME}_{chosen.id}" if chosen else SCHEMA_NAME
 
 
+# A schema that is going just now, or has not had a step yet.
+NO_TABLE = (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn)
+
+
+def schemas() -> list[str]:
+    """Those that are there: the usual player's, and one for each other player who has kept anything."""
+    with inside(SCHEMA_NAME) as con:
+        found = con.execute(
+            "SELECT nspname FROM pg_namespace WHERE nspname = ? OR left(nspname, ?) = ? ORDER BY nspname",
+            (SCHEMA_NAME, len(SCHEMA_NAME) + 1, f"{SCHEMA_NAME}_"),
+        ).fetchall()
+    return [name for (name,) in found]
+
+
 def _connections() -> ConnectionPool:
     global _pool
     with _opening:
