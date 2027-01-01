@@ -923,6 +923,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | M | The scoresheet, and away with it |
 | Ctrl or Cmd Z | Undoes what was just done, as long as the bar offers it, and otherwise the last thing drawn |
 | Ctrl or Cmd J | The board alone, and everything as it was |
+| Shift Enter | On a page, from a row to the buttons under the board that are about it, and back (`shell/Leaf.tsx`) |
 | F2, Delete | On a thread or a hanging board: a new name, and delete or close, once for each press |
 | Shift Left, Shift Right | On a hanging board: hangs it one place on |
 | Escape | One step out of what was entered last: a menu, the search, what is laid over the board, a place inside a page to where it was entered from, and the page (`library/out.ts`) |
@@ -931,12 +932,14 @@ What a key does to the table is there at once, and what a pointer does travels.
 A press with the mouse on a button of the bar leaves the keyboard where it was, so a move can be typed right after "Take back".
 Back from a page, the menu or all the boards the keyboard is where it was before, and whoever was nowhere is at the whole board without a ring, where the arrow keys go along the moves (`backTo` in `shell/Skips.tsx`).
 Only for somebody who goes with Tab does it go on at a square, when what had it is gone.
+A button that is busy is `aria-disabled` and keeps the focus, and after one that goes with its press, such as "Show all", a key goes on at the first row that is new (`showing` in `ui.tsx`).
 The list of threads, the boards on the rail, the moves on the scoresheet, the talk and each tray of pieces are one stop each, with arrow keys inside.
 A small menu that was opened with a key has its first line lit, and one that was opened with a press has none until something points at it.
 The edge of a sheet is a stop too: the arrow keys move it by 16, and Enter gives the best size.
 Every page and every thread has one title of the first rank, also while the coach's sheet with it is put away, and among all boards each thread has one of the second.
 The first two stops lead to the text box and to the board, and are not there among all boards, where neither is.
 What the coach says is read out once it is whole.
+Of work that counts on, only the step is read out, and not each number (`aloud` of `Notice`).
 A board that is turned says which side is at the bottom now (`board/Turned.tsx`).
 The board says its moves by itself, but not while somebody goes along the scoresheet or a page: what has the focus there has said what it is.
 

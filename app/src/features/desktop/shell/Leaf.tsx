@@ -1,7 +1,7 @@
 // A page of the library: one large sheet over the table, with the board on it at the left, what the page says at the right,
 // and the text box at its foot. The board is the one of the table, so it goes to its place here and back again. The sheet
 // grows out of the pill and folds back into it (shell/fold/fold.ts), and each page is a sheet of its own.
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 
 import { useAppearance, wornColor } from '../appearance';
 import { Composer } from '../coach/Composer';
@@ -32,6 +32,25 @@ function LastBoard({ size }: { readonly size: number }) {
   );
 }
 
+/**
+ * The buttons under the board are about the row that was pointed at last, and Tab points at the next list on its way there.
+ * Shift Enter goes to them at once, and back to the row.
+ */
+function useUnder() {
+  const row = useRef<HTMLElement | null>(null);
+  return (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Enter' || !event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+    const at = event.target as HTMLElement;
+    const back = at.closest('.under-board') !== null;
+    if (!back && !at.closest('[data-stop]')) return;
+    const to = back ? row.current : event.currentTarget.querySelector<HTMLElement>('.under-board button:not(:disabled)');
+    if (!to) return;
+    event.preventDefault();
+    if (!back) row.current = at;
+    to.focus();
+  };
+}
+
 /** Keyed by its view. While it folds back it is as it was, so everything that it is laid out by stands on itself. */
 export function Leaf({ view, title, size, boarded, banded, phone, typing, under }: {
   readonly view: LibraryView;
@@ -51,9 +70,10 @@ export function Leaf({ view, title, size, boarded, banded, phone, typing, under 
   const [place, setPlace] = useState<HTMLElement | null>(null);
   /** In a hand, beside the small board. */
   const [band, setBand] = useState<HTMLElement | null>(null);
+  const onKeyDown = useUnder();
   return (
     // It belongs to no thread, so only the boards on it have a colour.
-    <section ref={leafRef} className="leaf" data-thread="plain" data-ground="paper" data-page={view} data-boarded={boarded ? '' : undefined} aria-label={title} inert={under} style={{ '--b': `${size}px` } as CSSProperties}>
+    <section ref={leafRef} className="leaf" data-thread="plain" data-ground="paper" data-page={view} data-boarded={boarded ? '' : undefined} aria-label={title} inert={under} onKeyDown={onKeyDown} style={{ '--b': `${size}px` } as CSSProperties}>
       {banded ? <div ref={setBand} className="band" /> : null}
       <div className="on-leaf">
         <ErrorBoundary>
