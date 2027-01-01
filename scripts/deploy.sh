@@ -109,6 +109,8 @@ find "$staging" -mindepth 1 -maxdepth 1 ! -name .vercel -exec rm -rf {} +
 cp "$root"/hosting/{app.py,trim.py,pyproject.toml,uv.lock,vercel.json} "$staging/"
 mkdir -p "$staging/engine/src" "$staging/stockfish" "$staging/third_party"
 cp -R "$root/engine/src/chess_coach" "$staging/engine/src/"
+# What `build.py` begins the name of this version with.
+git -C "$root" rev-parse HEAD >"$staging/engine/src/chess_coach/commit.txt"
 cp -R "$root/third_party/lichess-puzzler-tagger" "$staging/third_party/"
 cp -R "$root/ai-games" "$staging/"
 # Not under node_modules, which Vercel leaves out of the program it packs.

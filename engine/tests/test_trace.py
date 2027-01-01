@@ -3,7 +3,7 @@
 import json
 import re
 
-from chess_coach import cli, harness, state
+from chess_coach import build, cli, harness, state
 from chess_coach.coach import trace
 from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
@@ -26,7 +26,7 @@ def test_a_turn_on_a_paid_model_is_kept_from_question_to_answer(server):
     (turn,) = trace.of(sid)
     assert (turn["question"], turn["answer"], turn["status"]) == ("How did my last game go?", "You won.", "done")
     (coach,), (tool,), calls = steps(turn, "coach"), steps(turn, "tool"), steps(turn, "model")
-    assert turn["steps"][0] == {"step": "rules", "at": 0.0, "version": harness.version()}
+    assert turn["steps"][0] == {"step": "rules", "at": 0.0, "version": harness.version(), "build": build.current()}
     assert coach["prompt"].startswith("[The Practice board") and coach["prompt"].endswith("How did my last game go?")
     assert tool["name"] == "list_games" and tool["args"] == {"limit": 1} and tool["ok"]
     assert json.loads(tool["result"])["games"]
@@ -93,5 +93,5 @@ def test_the_command_lists_the_last_turns_and_tells_one(server, capsys):
     assert "Which way should I take back" in listed
     cli.main(["traces", str(trace.last(1)[0]["id"])])
     told = capsys.readouterr().out
-    assert f"the mark {harness.version()}" in told
+    assert f"the mark {harness.version()}, by the version {build.current()} of ChessBrain" in told
     assert "The player wrote:" in told and "Not shown to the player:" in told and told.rstrip().endswith("Hello.")

@@ -25,6 +25,7 @@ A test on each side holds its own values against it (`engine/tests/test_about_th
   Only a mate is 100 and 0, everything else stays between 1 and 99, and a game begins at 50 and 50 whatever the first move is worth.
   The formula comes from games of strong players on Lichess, and half of the draws count for each side.
 - Every answer, except one to a request that broke the server (`500`), has the header `X-Chess-Build`, a short text that changes when the server's code or the page it serves does, and `GET /api/health` has the same in `build`.
+  On the hosted copy it begins with 12 letters of the commit that the copy was made from, and a dash.
   The app remembers the first one it gets after the page was loaded, and compares it with that of every later answer, whatever the status.
   When it is another one, the app says once "ChessBrain was updated" and offers to load the page again, because from then on the page and the server may mean different things.
   It means nothing else: there is no newer or older one, and an answer without the header, for example from the dev server's proxy, says nothing.

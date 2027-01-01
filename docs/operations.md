@@ -45,7 +45,8 @@ Nothing in this repository does this by itself yet.
 | What | Where to look |
 |---|---|
 | Is the site up? | `/api/health` answers `"ok": true`. It says that the server runs, and nothing of the database |
-| Which version is live? | "The source code of this copy", at the top of `/notices.txt` |
+| Which version is live? | "The source code of this copy", at the top of `/notices.txt`. `build` in `/api/health` begins with the same commit |
+| Which version gave an answer? | The step "Made by the rules" in `chess-coach traces` and in what `chess-coach heard` opens under a question. On the hosted copy it begins with the commit |
 | What went wrong with a request? | `vercel logs <address>`. Vercel keeps them for a short time on the free plan |
 | Does the worker run? | `chess-coach accounts list` ends with when it was last heard of |
 | What did the worker do? | `engine/data-site/worker.log`, and `players/<id>/work.log` beside it |

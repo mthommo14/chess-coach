@@ -405,11 +405,14 @@ def test_only_what_is_named_is_laid_out_and_nothing_is_sent(site):
     found = {file.relative_to(staged).as_posix() for file in staged.rglob("*") if file.is_file()}
     assert found == {
         "app.py", "trim.py", "pyproject.toml", "uv.lock", "vercel.json", ".vercelignore",
-        "engine/src/chess_coach/server.py", "third_party/lichess-puzzler-tagger/tagger.py", "ai-games/one.json",
+        "engine/src/chess_coach/server.py", "engine/src/chess_coach/commit.txt",
+        "third_party/lichess-puzzler-tagger/tagger.py", "ai-games/one.json",
         "stockfish/stockfish-19-lite-single.js", "stockfish/stockfish-19-lite-single.wasm", "stockfish/Copying.txt",
         "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "commissioner-OFL.txt", "empty.duckdb",
     }  # fmt: skip
     assert (staged / "app.py").read_text() == "hosting/app.py"
+    told = (staged / "engine" / "src" / "chess_coach" / "commit.txt").read_text().strip()
+    assert told == site.git("rev-parse", "HEAD")
     with duckdb.connect(str(staged / "empty.duckdb"), read_only=True) as con:
         assert con.execute("SELECT count(*) FROM games").fetchone() == (0,)
         assert con.execute("SELECT count(*) FROM puzzles").fetchone() == (0,)
