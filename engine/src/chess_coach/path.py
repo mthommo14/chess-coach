@@ -102,13 +102,15 @@ class Record:
 
     @cached_property
     def lessons(self) -> list[dict]:
-        """The lessons on the board that were gone through to the end."""
-        return [
+        """The lessons on the board that were gone through to the end, in the order in which they were."""
+        found = [
             {"note": (made := w["plan"])["note"], "step": made.get("step"),
              "opening": (made["opening"] or {}).get("name"), "asked": len(made["parts"]),
-             "on": self.day(done["at"]), "how": done["how"], "slips": done["slips"]}
+             "at": done["at"], "on": self.day(done["at"]), "how": done["how"], "slips": done["slips"]}
             for w in reversed(state.list_walks()) if (done := w["place"].get("finished"))
         ]  # fmt: skip
+        # `list_walks` goes by the last use, and one that is done can be opened again.
+        return sorted(found, key=lambda x: x["at"])
 
     @cached_property
     def games(self) -> list[dict]:
@@ -203,15 +205,18 @@ def _lesson(note_id: str, record: Record) -> Task:
 
 
 def _boards(one: dict, record: Record) -> Task:
-    """A few positions without help. Right after the lesson they would only show that it was heard."""
-    taught = [x["on"] for x in record.lessons if x["note"] in one["teach"] and x["step"] is None]
-    after = min(taught, default=None)
+    """A few positions without help. Right after the lesson they would only show that it was heard. Who could do them
+    before the lesson knew it already."""
+    taught = [x for x in record.lessons if x["note"] in one["teach"] and x["step"] is None]
     runs = [x for x in record.lessons if x["step"] == one["id"]]
     asked, need = len(one["boards"]), one["right"]
-    fair = [x["asked"] - x["slips"] >= need for x in runs if after is None or x["on"] > after]
+    counting = [x for x in runs if not taught or x["at"] < taught[0]["at"] or x["on"] > taught[0]["on"]]
+    fair = [x["asked"] - x["slips"] >= need for x in counting]
     known = any(fair)
     if runs and not known:
-        says = f"{runs[-1]['asked'] - runs[-1]['slips']} of {asked} boards right at the first try. It takes {need}."
+        right = runs[-1]["asked"] - runs[-1]["slips"]
+        says = f"{right} of {asked} boards right at the first try"
+        says += f". It takes {need}." if right < need else ", on the day of the lesson. Do them again on another day."
     else:
         finished = set(one["teach"]) <= {x["note"] for x in record.lessons}
         says = (
@@ -221,7 +226,7 @@ def _boards(one: dict, record: Record) -> Task:
         )
     return Task("walk", f"{_count(asked, 'board')} without help", {"step": one["id"], "how": "you_play"},
                 begun=bool(runs), known=known, shaky=known and not fair[-1],
-                rests=record.today in {*taught, *(x["on"] for x in runs)}, says=says,
+                rests=record.today in {x["on"] for x in (*taught, *runs)}, says=says,
                 last=max((x["on"] for x in runs), default=None))  # fmt: skip
 
 
@@ -525,7 +530,8 @@ def _is_back(one: Step, record: Record) -> str | None:
 def _why(one: Step, steps: list[Step], record: Record) -> str:
     """One true sentence on why this step is there, from the player's own numbers when there are any."""
     if one.state == "shaky":
-        return one.back or "You knew this, and the last two went wrong."
+        boards = all(t.kind == "walk" for t in one.shaky)
+        return one.back or f"You knew this, and the last {'time on its boards' if boards else 'two'} went wrong."
     newest = record.analysed[:RECENT]
     if hits := _games_with(one, newest):
         said = one.data["shows"]["said"]
@@ -592,8 +598,14 @@ def _moves_the_pieces(steps: list[Step]) -> bool:
     return played and not any(t.known or t.begun for t in lessons)
 
 
-def _through(one: Step, record: Record) -> bool:
-    return one.id in record.skipped or one.state in ("known", "shaky")
+def _left_out(steps: list[Step], record: Record) -> set[str]:
+    """The steps that are not offered: what was skipped, and how the pieces move for who knew that."""
+    return record.skipped.union(PIECES if _moves_the_pieces(steps) else ())
+
+
+def _are_through(steps: list[Step], record: Record) -> bool:
+    left_out = _left_out(steps, record)
+    return all(one.id in left_out or one.state in ("known", "shaky") for one in steps)
 
 
 def current(now: datetime | None = None) -> dict:
@@ -610,7 +622,7 @@ def _current(record: Record) -> dict:
     slipped: list[Step] = []  # of the levels they are through, which come back
     for level in levels[own:]:
         steps = _steps(level, record)
-        if level == levels[-1] or not all(_through(one, record) for one in steps):
+        if level == levels[-1] or not _are_through(steps, record):
             break
         slipped += [one for one in steps if one.state == "shaky" and one.id not in record.skipped]
     steps = slipped + steps
@@ -639,8 +651,8 @@ def _warm_up(one: Step) -> int:
 def _choose(steps: list[Step], record: Record) -> tuple[Step | None, str | None, int]:
     """The step to do now, why when that is not the step's own reason, and the days since they last practised."""
     away = (record.today - record.last_practice).days if record.last_practice else 0
-    left_out = PIECES if _moves_the_pieces(steps) else ()
-    wanted = [one for one in steps if one.id not in record.skipped and one.id not in left_out]
+    left_out = _left_out(steps, record)
+    wanted = [one for one in steps if one.id not in left_out]
     knew = [one for one in wanted if one.state == "known" and one.last]
     if away >= AWAY and knew:
         newest = max(knew, key=lambda one: one.last)

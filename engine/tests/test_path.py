@@ -373,6 +373,26 @@ def test_boards_count_on_another_day_than_the_lesson(life):
     assert alex.later().lesson(step="rook", how="you_play").step("rook")["state"] == "known"
 
 
+def test_boards_that_were_right_before_the_lesson_still_count_after_it(life):
+    alex = life("new").lesson(step="rook", how="you_play")
+    assert alex.step("rook")["state"] == "known"
+    alex.now += timedelta(hours=1)
+    assert alex.lesson(note="first-steps/2-rook").step("rook")["state"] == "known"
+    assert alex.later().step("rook")["state"] == "known"
+
+
+def test_boards_on_the_day_of_the_lesson_are_not_said_to_be_too_few(life):
+    alex = life("new").lesson(note="first-steps/2-rook").lesson(step="rook", how="you_play")
+    says = "3 of 3 boards right at the first try, on the day of the lesson. Do them again on another day."
+    assert alex.step("rook")["progress"] == alex.later().step("rook")["progress"] == says
+
+
+def test_a_slip_on_boards_they_knew_is_not_called_two_wrong_puzzles(life):
+    alex = life("new").lesson(step="rook", how="you_play").later().lesson(step="rook", how="you_play", slips=1)
+    found = alex.step("rook")
+    assert (found["state"], found["why"]) == ("shaky", "You knew this, and the last time on its boards went wrong.")
+
+
 def test_a_lesson_is_not_called_done_before_both_of_its_step_are(life):
     alex = life("new").lesson(note="first-steps/3-bishop")
     assert alex.step("bishop-queen")["progress"] is None
@@ -516,6 +536,16 @@ def test_who_is_through_a_level_goes_on_with_the_next(life):
     found = alex.path()
     assert (found["level"], found["now"]) == ("beginner", "free-pieces")
     assert "through the steps before" in found["says"]
+
+
+def test_who_knew_how_the_pieces_move_gets_through_the_first_level(life):
+    """Their steps are not offered to who played a whole game first, so they cannot be waited for."""
+    alex = life("new").play("whole-game", result="0-1")
+    for one in path.table()["new"]["steps"]:
+        if one["id"] not in (*path.PIECES, "whole-game"):
+            path.skip(one["id"], True)
+    found = alex.later().path()
+    assert found["level"] == "beginner" and found["now"] == ids(found)[0]
 
 
 def test_a_step_that_slips_comes_back_from_the_level_before(life):

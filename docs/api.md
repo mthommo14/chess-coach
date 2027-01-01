@@ -2472,7 +2472,7 @@ A `PathStep`:
 ```
 
 - `can` is what the player can do after it.
-- `state` is `open` (not begun), `going`, `known` (done without help on two different days, or whatever the step asks for) or `shaky` (it was known, and then the last two went wrong or the mistake came back in their games).
+- `state` is `open` (not begun), `going`, `known` (done without help on two different days, or whatever the step asks for) or `shaky` (it was known, and then the last two puzzles or the last time on its boards went wrong, or the mistake came back in their games).
   A shaky step is `known` again after two right in a row.
 - `skipped` steps keep their state and are never `now`.
 - `why` is one sentence on why this step is there, with the player's own numbers when there are any, and `progress` is what they have done and what is missing, or `null` before they begin.
