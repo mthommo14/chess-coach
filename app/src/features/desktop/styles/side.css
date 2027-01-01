@@ -130,6 +130,8 @@
   padding: 0 8px;
   border-radius: var(--r-control);
   background: var(--sheet);
+  /* At the edge of the table the words of a lip have the colour of its piece. */
+  color: var(--ink);
   box-shadow: 0 0 0 1.5px var(--ink-3);
 }
 .cc .rename:focus-visible {
