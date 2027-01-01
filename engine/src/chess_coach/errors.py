@@ -5,7 +5,8 @@ where in the code it was, the version, the page and the number of the account. W
 because it can repeat what it stumbled over: a question, a position, an address, a key. It stays in the server's log.
 
 They are in the usual player's state, whoever they are about. They are deleted with the account they are from, and
-after `DAYS` in any case. Keeping one never fails for whoever asks for it: the log says why it was not kept.
+after `DAYS` in any case. Keeping one of the server never fails for whoever asks for it: the log says why it was not
+kept. A browser is told, so that it can send it again.
 """
 
 import functools
@@ -166,7 +167,10 @@ class ErrorIn(BaseModel):
         return self.build if self.build and _BUILD.fullmatch(self.build) else build.current()
 
 
-@_quietly
+class NotKeptError(Exception):
+    """An error of the browser could not be kept now, whatever room the day still has."""
+
+
 def _keep_from_browser(body: ErrorIn, request: Request) -> str | None:
     from chess_coach.coach.doing import PAGES
 
@@ -179,7 +183,11 @@ def router() -> APIRouter:
 
     @routes.post("/errors")
     def keep_error(body: ErrorIn, request: Request) -> dict:
-        return {"code": _keep_from_browser(body, request)}
+        try:
+            return {"code": _keep_from_browser(body, request)}
+        except Exception as err:
+            log.warning("an error could not be kept: %s", type(err).__name__)
+            raise NotKeptError("This error could not be kept. Try again soon.") from err
 
     return routes
 

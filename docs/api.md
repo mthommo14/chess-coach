@@ -1093,7 +1093,9 @@ It needs no session, because the page that signs in can break too.
 
 Returns `{ "code": "7KQ2MX" }`, which the app shows to the player.
 The same error again, of the same account in the same version, has the same code.
-`code` is `null` when it was not kept: one account can have 20 different ones in a day, all who are not signed in have 20 together, and everybody together 200.
+`code` is `null` when the day is full: one account can have 20 different ones in a day, all who are not signed in have 20 together, and everybody together 200.
+When it could not be kept for another reason, such as a database that does not answer, the answer is `503` with `unavailable`.
+The app shows no code then either, and sends the same error again when it comes again.
 
 With it are kept the time and the number of the account.
 They go after 30 days, and with the account.

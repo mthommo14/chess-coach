@@ -99,8 +99,19 @@ def test_an_error_while_one_is_kept_reaches_nobody(client, monkeypatch):
     reply = client.get("/api/profile")
     assert reply.status_code == 500
     assert reply.json()["error"] == {"code": "internal", "message": "Something went wrong on the server."}
+
+
+def test_a_browser_can_tell_an_error_that_could_not_be_kept_from_a_full_day(client, monkeypatch):
+    with monkeypatch.context() as away:
+        away.setattr(state, "common", breaks)
+        reply = client.post("/api/errors", json=BROKE)
+    assert (reply.status_code, reply.json()["error"]["code"]) == (503, "unavailable")
+    assert not [one for one in PRIVATE if one in reply.text] and errors.read() == []
+    monkeypatch.setattr(errors, "MOST", 0)
     reply = client.post("/api/errors", json=BROKE)
     assert (reply.status_code, reply.json()) == (200, {"code": None})
+    monkeypatch.setattr(errors, "MOST", 1)
+    assert client.post("/api/errors", json=BROKE).json()["code"] == errors.read()[0].code
 
 
 def test_an_answer_that_breaks_says_its_code(client, monkeypatch):

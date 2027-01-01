@@ -62,6 +62,7 @@ REFUSALS: dict[type[Exception], tuple[int, str]] = {
     codes.AddressError: (400, "bad_request"), codes.WrongCodeError: (400, "bad_request"),
     codes.ExpiredError: (400, "expired"), codes.NotSentError: (503, "unavailable"),
     endpoints.SlowDownError: (429, "too_many"), endpoints.SiteError: (503, "unavailable"),
+    errors.NotKeptError: (503, "unavailable"),
     players.PlayerConflictError: (409, "conflict"), players.NotHereError: (503, "unavailable"),
     players.PlayerError: (400, "bad_request"),
     pasted.NoSuchGameError: (404, "not_found"), pasted.NotHereError: (503, "unavailable"),
