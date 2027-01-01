@@ -53,11 +53,12 @@ Supabase makes daily backups of its own on its paid plans, and none on the free 
 3. Put both in `.env`, with your own folder between the single quotes:
 
    ```
-   CHESS_COACH_BACKUP_DIR='D:\backups\chess'
+   CHESS_COACH_BACKUP_DIR='D:/backups/chess'
    CHESS_COACH_BACKUP_KEY='<the key>'
    ```
 
-   Without single quotes `uv` takes the `\` of a Windows path for something else, and can then leave out that line and every line below it.
+   Write `/` in place of each `\` of a Windows path, which Windows takes too.
+   `uv` can take a `\` for something else, and then it leaves out that line and every line below it.
 
 4. Make the first one:
 
@@ -114,6 +115,7 @@ When the live database is lost:
 4. Run `chess-coach publish`, start the worker, and [release](#release) with `--settings`.
 
 Accounts that were deleted after the backup was made are there again, so delete those once more.
+Whoever you shut out or signed out since then can get in again, so do that once more too, before you release: `chess-coach accounts stop <address>` or `chess-coach accounts sign-out <address>`.
 A backup of an older version of ChessBrain can be brought back with a newer one, and not the other way round.
 
 - The files in the bucket are in no backup.

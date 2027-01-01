@@ -440,12 +440,14 @@ def test_a_line_that_the_owner_is_told_to_write_is_read_the_same_by_uv(site):
     [sender] = re.findall("CHESS_COACH_MAIL_FROM=.*", site.deploy("--settings-only").stderr)
     guide = (ROOT / "docs" / "operations.md").read_text(encoding="utf-8")
     folder, key = re.findall("^ *(CHESS_COACH_BACKUP_(?:DIR|KEY)=.*)", guide, re.MULTILINE)
+    # The owner's own folder can end in a slash, and is written with those of the guide.
+    folder = re.sub(r"([/\\])(\w+)'$", r"\1\2\1'", folder)
     # deploy.sh sends no folder, so a setting that it does send is written in the same way.
     bucket = folder.replace("CHESS_COACH_BACKUP_DIR", "CHESS_COACH_BUCKET")
     env = site.tree / ".env"
     env.write_text("\n".join([env.read_text(), sender, folder, key, bucket, ""]))
 
-    windows = r"D:\backups\chess"
+    windows = "D:/backups/chess/"
     meant = {"CHESS_COACH_MAIL_FROM": mail.SENDER, "CHESS_COACH_BACKUP_DIR": windows,
              "CHESS_COACH_BACKUP_KEY": "<the key>", "CHESS_COACH_BUCKET": windows}  # fmt: skip
     says = "import json, os, sys; print(json.dumps({name: os.environ.get(name) for name in sys.argv[1:]}))"
