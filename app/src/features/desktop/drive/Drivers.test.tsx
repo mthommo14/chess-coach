@@ -15,6 +15,7 @@ import { newId, workspace } from '../store/workspace';
 import { toastNow } from '../toast';
 import { walkStep } from '../store/walk';
 import { leaveLibrary, lookAt, openGame, openWalk, pause, playAgain, playOnBoard, resign, startGame, takeBack, visit, write } from './actions';
+import { useBrilliant } from './data';
 import { Drivers } from './Drivers';
 
 const REVIEW = {
@@ -145,5 +146,35 @@ describe('a lesson that plays by itself has asked for its next step', () => {
     await comes();
     doing(() => void jest.advanceTimersByTime(9000));
     expect(asked()).toBe(2);
+  });
+});
+
+describe('a page that stood open overnight', () => {
+  const asked = () => brilliant.mock.calls.length;
+  let brilliant: jest.SpyInstance;
+  let puzzles: Drawn;
+  function Puzzles() {
+    useBrilliant();
+    return null;
+  }
+  beforeEach(async () => {
+    brilliant = jest.spyOn(api, 'brilliant').mockResolvedValue({} as never);
+    puzzles = draw(<Puzzles />);
+    await act(async () => undefined);
+  });
+  afterEach(() => puzzles.end());
+  const looksAgain = (at: string) =>
+    act(async () => {
+      jest.setSystemTime(new Date(at));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+  test('asks for the brilliant move of the new day when it is looked at again, and not before', async () => {
+    await looksAgain('2027-03-01T22:00:00+08:00');
+    const before = asked();
+    await looksAgain('2027-03-01T23:50:00+08:00');
+    expect(asked()).toBe(before);
+    await looksAgain('2027-03-02T07:30:00+08:00');
+    expect(asked()).toBe(before + 1);
   });
 });
