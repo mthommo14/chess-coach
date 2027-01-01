@@ -91,6 +91,7 @@ The steps run when the file is first opened, so a new version needs no command, 
 - `chat_history` (`session_id`, `message`, `board_json`, `status`, `events_json`, `created_at`, `verdict`, `remark`, `heard_at`): every turn as the app was told it, so a chat can be read back after the app was closed.
   The last three are what the player said about the answer: `helped`, `wrong` or `missed`, one line of their own, and when.
   An OpenRouter model's own memory of the conversation is in `chat_messages`, and holds only turns that ended well.
+- `said_wrong` (`id`, `kind`, `words`, `about_json`, `created_at`): what the player said is wrong with a `puzzle`, a `label` or a `pattern`, in one line of their own, with the position, the game and what the app said about it at that moment (`heard_api.py`).
 - `lessons` and `lesson_drills`: the opening lessons and how each line was drilled, with a `write_id` like that of `attempts`.
 - `coach_memory`: goals, sessions and things to check next time.
 - `jobs`: background work and how far it has got.
@@ -122,6 +123,8 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `knowledge [note-id]` | Checks the chess notes, or those whose id starts with `note-id`: their format, and what they claim about every position. With `--endings` it writes `endings.json` again. |
 | `shelf fetch [source]`, `shelf cut [source]`, `shelf build` | Downloads the free chess books that `shelf/sources.json` names, one request at a time; cuts out the passages that `shelf/chosen.json` names, with their moves played through and looked at by Stockfish; and makes the search from them and the notes. The texts stay in `<data>/shelf/` and are never committed. |
 | `heard [--days N]` | Writes `<data>/heard.html`, a private page of what players ask, by subject and level, and where the coach fails them: answers marked down, questions asked again, nothing found, long waits, and where they stopped. Each row opens the whole turn. It goes when a conversation is deleted for good. For what is asked on the hosted copy: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach heard`. |
+| `heard --account WHO [--day YYYY-MM-DD \| --days N]` | Prints what one account asked, oldest first, and writes no file: each question with its board, the steps behind the answer, the answer, and "Did this help?", and what the player said is wrong. `WHO` is the email address of an account on the hosted copy, and on a computer without accounts the id of a player, such as `main`. The day is a day on that player's own clock. It shows nobody else, and nothing that was deleted. |
+| `heard --last [N]` | Prints the last 50 questions, or `N`, of all testers together, and as many of the things they said are wrong. The owner of the hosted copy is not one of them. |
 | `shelf push` | Puts the built shelf into the hosted copy's Postgres (see "The shelf"). |
 | `traces [n] [--last N]` | Lists the coach's last 20 turns, or `--last N` of them, and with the number of one tells step by step how its answer came to be (`coach/trace.py`). |
 | `ai-game [--white MODEL] [--black MODEL] [--effort medium] [--day YYYY-MM-DD]` | Lets two Claude models play each other and keeps the game in `ai-games/` in the repository (see "Games between AIs"). |

@@ -2,11 +2,14 @@
 
 import json
 import re
+import time
+from datetime import date
 
 import pytest
 
-from chess_coach import cli, config, heard, state
+from chess_coach import accounts_store, cli, config, heard, players, postgres, state
 from chess_coach.coach import tools, trace
+from tests.hosted import OWNER, schemas
 from tests.test_apart import _addresses
 
 ONCE = "2026-12-20T10:00:00Z"
@@ -207,3 +210,118 @@ def test_a_whole_turn_is_told_as_the_command_traces_tells_it(kept):
     number = turn("a", "What is a fork?", [coach("club"), search(3)])
     (found,) = heard.read().turns
     assert found.whole == trace.in_words(trace.read(number))
+
+
+# ---------- one account, or all testers ----------
+
+
+@pytest.fixture(params=["sqlite", "postgres"])
+def two(request, friend, monkeypatch) -> dict[str, config.Player | None]:
+    """Two testers, by what the command calls them: two players of this computer, or two accounts of the hosted copy."""
+    if request.param == "sqlite":
+        return {"main": None, "friend": friend}
+    request.getfixturevalue("shared")
+    monkeypatch.setenv("ALLOWED_EMAIL", OWNER)
+    monkeypatch.setenv("CHESS_COACH_SIGN_UP", "open")
+    return {one: an_account(one) for one in ("alex@example.com", "sam@example.com")}
+
+
+def an_account(email: str) -> config.Player:
+    with state.common() as con:
+        accounts_store.sign_in(con, email, time.time())
+    new = accounts_store.new_player_id()
+    data = config.shared_dir() / "players" / new
+    accounts_store.add_player(accounts_store.named(email).id, config.Player(new, "", None, data, added_here=True))
+    return accounts_store.player(new)
+
+
+def test_a_question_is_listed_with_its_board_its_answer_its_steps_and_what_they_said(two):
+    (who, player), _ = two.items()
+    board = {"fen": "8/8/8/8/8/8/8/K6k w - - 0 1", "game": {"game_id": "143", "ply": 12}}
+    puzzle = {"puzzle": {"puzzle_id": "p7", "set_id": "s7", "status": "failed"}}
+    with config.playing_as(player):
+        turn("a", "Why not?", [coach("club"), tool("list_games", {"n": 7})], board=board, says=("missed", "I meant h4"))
+        turn("a", "And now?", [coach("club")], board=puzzle)
+    first, second, counted = heard.of_account(who).split("\n\n\n")
+    assert "On the board: game 143 after 12 moves of either side, 8/8/8/8/8/8/8/K6k w - - 0 1\n" in first
+    assert "The player wrote:\n    Why not?" in first and "The player read:\n    An answer." in first
+    assert "list_games {}" in first and '{"n": 7}' in first
+    assert first.endswith("Did this help? Not what they asked: I meant h4")
+    assert "On the board: puzzle p7 of the set s7, failed\n" in second and second.endswith("They did not say.")
+    assert counted == "2 questions, and 0 things said to be wrong."
+
+
+def test_a_day_is_one_by_the_players_own_clock(two, monkeypatch):
+    (who, player), _ = two.items()
+    times = {"Late": "19T15:59:59Z", "First": "19T16:00:00Z", "Last": "20T15:59:59Z", "Early": "20T16:00:00Z"}
+    with config.playing_as(player):
+        for asked, when in times.items():
+            monkeypatch.setattr(state, "now_iso", lambda when=when: f"2026-12-{when}")
+            turn("a", asked)
+            state.say_wrong("puzzle", f"{asked} too", {})
+    told = heard.of_account(who, date(2026, 12, 20))
+    assert "20 December 2026, 00:00" in told and "First too" in told and "Last too" in told
+    assert "Late" not in told and "Early" not in told and "2 questions, and 2 things" in told
+
+
+def test_one_tester_is_listed_without_the_other_and_nobody_with_what_they_deleted(two):
+    (who, one), (other, second) = two.items()
+    with config.playing_as(one):
+        turn("a", "What is a fork?")
+        turn("b", "A secret wish")
+        state.delete_chat("b")
+    with config.playing_as(second):
+        turn("c", "What is a pin?")
+        state.say_wrong("label", "It was the best move", {"position": "8/8 w", "game": None})
+    mine, theirs = heard.of_account(who), heard.of_account(other)
+    assert "What is a fork?" in mine and "a pin" not in mine and "best move" not in mine and "secret" not in mine
+    assert "What is a pin?" in theirs and "a fork" not in theirs
+    assert "The label of a move: It was the best move\nposition: 8/8 w\n\n\n" in theirs
+    both = heard.newest(50)
+    assert both.index("What is a fork?") < both.index("What is a pin?") and "secret" not in both
+
+
+def test_the_last_ones_are_the_last_of_all_testers_together(two, monkeypatch):
+    for n in range(6):
+        monkeypatch.setattr(state, "now_iso", lambda n=n: f"2026-12-20T10:0{n}:00Z")
+        with config.playing_as(list(two.values())[n % 2]):
+            turn("a", f"Question {n}")
+            state.say_wrong("pattern", f"Wrong {n}", {})
+    told = heard.newest(3)
+    said = re.findall(r"(?:Question|Wrong) \d", told)
+    assert said == ["Question 3", "Wrong 3", "Question 4", "Wrong 4", "Question 5", "Wrong 5"]
+
+
+def test_the_owner_is_no_tester_and_looking_makes_nothing(shared, built, monkeypatch, capsys):
+    monkeypatch.setenv("ALLOWED_EMAIL", OWNER)
+    monkeypatch.setenv("CHESS_COACH_SIGN_UP", "open")
+    with state.common() as con:
+        accounts_store.sign_in(con, OWNER, time.time())
+    an_account("alex@example.com")
+    turn("a", "My own question")
+    cli.main(["heard", "--account", OWNER.upper()])
+    assert "My own question" in capsys.readouterr().out
+    cli.main(["heard", "--last"])
+    assert capsys.readouterr().out == "0 questions, and 0 things said to be wrong.\n"
+    assert schemas() == {postgres.SCHEMA_NAME}
+    with pytest.raises(SystemExit, match="Nobody has an account"):
+        cli.main(["heard", "--account", "sam@example.com"])
+
+
+def test_the_command_lists_and_writes_no_file(friend, capsys):
+    turn("a", "What is a fork?")
+    cli.main(["heard", "--account", players.USUAL, "--days", "1"])
+    assert "What is a fork?" in capsys.readouterr().out
+    cli.main(["heard", "--last", "1"])
+    assert "What is a fork?" in capsys.readouterr().out
+    assert not state.report_file().exists()
+    for wrong, why in ((["--account", "nobody"], "There are: main, friend"), (["--day", "2026-12-20"], "--account"),
+                       (["--last", "--days", "2"], "--days")):  # fmt: skip
+        with pytest.raises(SystemExit, match=why):
+            cli.main(["heard", *wrong])
+
+
+def test_the_page_has_what_is_said_to_be_wrong(kept):
+    state.say_wrong("puzzle", "<b>Nxe5</b> wins too", {"position": "8/8 w", "game": None})
+    section = part(heard.page(heard.read()), "wrong")
+    assert "A puzzle: &lt;b&gt;Nxe5&lt;/b&gt; wins too" in section and "<pre>position: 8/8 w</pre>" in section

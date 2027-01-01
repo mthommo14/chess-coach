@@ -420,6 +420,15 @@ def hear_about_turn(session_id: str, turn_id: int, verdict: str | None, words: s
     return cur.rowcount == 1
 
 
+def say_wrong(kind: str, words: str, about: dict) -> None:
+    """Keep that the player says a puzzle, the label of a move or a pattern is wrong (heard_api.py)."""
+    with adding() as con:
+        con.execute(
+            "INSERT INTO said_wrong (kind, words, about_json, created_at) VALUES (?, ?, ?, ?)",
+            (kind, words, json.dumps(about, ensure_ascii=False), now_iso()),
+        )
+
+
 def _marks(values: Sequence) -> str:
     """The question marks for `IN (...)`. An empty list finds nothing."""
     return ", ".join("?" * len(values)) or "NULL"
@@ -1131,11 +1140,12 @@ def _write_thread(con, thread_id: str, text: str | None, changed_at: float) -> i
 STATE_TABLES = ("puzzle_set_items", "puzzle_sets", "attempts", "chat_sessions", "chat_messages", "chat_history",
                 "model_spend_by", "model_spend", "board_events", "lesson_drills", "lessons", "coach_memory", "jobs",
                 "simulations", "puzzle_mistakes", "player_settings", "walks", "plans", "turn_traces",
-                "threads")  # fmt: skip
+                "threads", "said_wrong")  # fmt: skip
 
 
 # What was said, what it cost, moves that `coach/walks.py` tells better, and what only the app can read.
-NOT_SHOWN = ("chat_messages", "chat_history", "turn_traces", "model_spend", "model_spend_by", "walks", "threads")
+NOT_SHOWN = ("chat_messages", "chat_history", "turn_traces", "model_spend", "model_spend_by", "walks", "threads",
+             "said_wrong")  # fmt: skip
 Shown = dict[str, tuple[list[tuple[str, str]], str]]
 _TYPES = {"TEXT": "VARCHAR", "INTEGER": "BIGINT", "REAL": "DOUBLE"}
 

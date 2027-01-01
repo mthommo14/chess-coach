@@ -229,7 +229,7 @@ export interface MenuItem {
   /** The one that is set now. */
   readonly on?: boolean;
   /** Said after the label, in grey. */
-  readonly more?: string;
+  readonly more?: ReactNode;
   /** The key that does the same. */
   readonly hotkey?: string;
   /** A heading over it, where another group of choices begins. */

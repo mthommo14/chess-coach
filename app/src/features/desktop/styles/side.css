@@ -259,6 +259,15 @@
   color: var(--ink);
 }
 
+.say-wrong {
+  width: min(460px, calc(100vw - 16px));
+  padding: 24px;
+}
+.say-wrong p:not(.problem) {
+  margin: 8px 0 14px;
+  color: var(--ink-2);
+}
+
 /* ---------- the first two stops of the Tab key ---------- */
 
 .skips {

@@ -31,6 +31,7 @@ def fill(key: str, word: str) -> dict:
     later = time.time() + 3600  # its age is told, and stays 0 while the test runs
     state.keep_thread("thread", 0, json.dumps({"name": f"{word} thread"}), later, 1)
     training_plan.keep(f"{word} plan", [word])
+    state.say_wrong("pattern", f"{word} is wrong", {"position": world.FEN})
     job, _ = state.add_job("game", {"game_id": word})
     state.update_job(job["id"], status="done")
     walk = walks.start(plan.of_line(world.START, ["e2e4", "e7e5"], f"{word} walk", "white"), "together", None)

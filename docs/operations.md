@@ -50,6 +50,7 @@ Nothing in this repository does this by itself yet.
 | Does the worker run? | `chess-coach accounts list` ends with when it was last heard of |
 | What did the worker do? | `engine/data-site/worker.log`, and `players/<id>/work.log` beside it |
 | Who uses how much? | `chess-coach accounts list` |
+| What did a tester ask, and what was wrong? | `chess-coach heard --account <their email address> --day <YYYY-MM-DD>`, or `chess-coach heard --last` for everybody's newest, as [engine/README.md](../engine/README.md#commands) says. It is private: it is only printed, so do not copy it into a file or a ticket |
 | Why did the coach say that? | `chess-coach traces` for the copy on your own computer |
 
 Nobody is told by themselves when the worker stops.

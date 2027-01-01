@@ -10,6 +10,7 @@ To reach them, answer the email that brought you your code.
   I read nothing there that is not public, and I never ask for your password.
 - **What I work out from your games:** the moments that decided them, your puzzles and your numbers.
 - **What you tell me and do here:** your name if you give it, the puzzles you try, the lessons, our talks, and the notes I make to remember how to help you.
+- **What you say is wrong** with a puzzle, a move or a pattern, with the position and the game it is about: whoever runs ChessBrain reads it, to put it right.
 
 All of it is there to sign you in and to coach you.
 There is no advertising here, and nothing is sold.

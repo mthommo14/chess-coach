@@ -490,7 +490,7 @@ def _clear_away() -> None:
 
     # Looked at before the players are: each is written down before anything is kept for them.
     stored = {name for name in supabase.names("") if is_theirs(name)}
-    there = stored | _schemas() | _folders()
+    there = stored | schemas() | _folders()
     with state.common() as con:
         linked = {row[0]: bool(row[1]) for row in con.execute("SELECT id, username FROM account_players").fetchall()}
         _count_as_gone(con)
@@ -512,7 +512,7 @@ def _count_as_gone(con) -> None:
         )  # fmt: skip
 
 
-def _schemas() -> set[str]:
+def schemas() -> set[str]:
     """The players from these tables who have a schema."""
     if not config.shared_state():
         return set()

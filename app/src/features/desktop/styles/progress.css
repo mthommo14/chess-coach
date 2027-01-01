@@ -259,6 +259,10 @@
 .progress .more {
   margin-top: 8px;
 }
+/* Its words begin where the text over them does. */
+.progress .not-so {
+  margin: 4px 0 0 calc(-1 * var(--s-3));
+}
 .progress .days-kept {
   margin-top: 28px;
   color: var(--ink-3);

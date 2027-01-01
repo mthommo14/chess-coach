@@ -44,6 +44,7 @@ import { usePageKeys, type KeyActs } from './pageKeys';
 import { Paste } from './Paste';
 import { Pill } from './Pill';
 import { showsOne } from './places';
+import { SayWrong } from './SayWrong';
 import { Search } from './Search';
 import { Skips, useFocusKept } from './Skips';
 import { Grip } from './table/Grip';
@@ -235,6 +236,7 @@ export function Workspace() {
       <ThreadList away={!inSight.list} onSearch={() => menu.open('places')} onNew={begin} onAway={() => (phone ? setListed(false) : putAway('list'))} onGone={() => setListed(false)} />
       {things.gripList ? <Grip of="list" size={things.list!.w} flat={false} /> : null}
       {pasting ? <Paste onPaste={pasteBoard} onClose={() => setPasting(false)} /> : null}
+      <SayWrong />
       <Table />
       <HowMenu />
       <Tip />

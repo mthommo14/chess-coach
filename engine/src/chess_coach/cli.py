@@ -4,6 +4,7 @@ import argparse
 import functools
 import os
 import sys
+from datetime import date
 
 from chess_coach import accounts_cli, config, fullspeed, worker_cli
 
@@ -192,6 +193,16 @@ def _shelf(args: argparse.Namespace) -> None:
 def _heard(args: argparse.Namespace) -> None:
     from chess_coach import heard
 
+    if args.day and not args.account:
+        raise SystemExit("--day goes with --account, which says whose day it is.")
+    if args.last is not None and args.days:
+        raise SystemExit("--last goes by how many there are, and not by --days.")
+    if args.account:
+        print(heard.of_account(args.account, args.day, args.days))
+        return
+    if args.last is not None:
+        print(heard.newest(args.last))
+        return
     path = heard.write(args.days)
     print(f"Wrote {path}\nIt repeats what players wrote, so keep it on this computer.")
 
@@ -244,6 +255,12 @@ def _reset_state(args: argparse.Namespace) -> None:
 
 
 TIME_CLASS = "rapid, blitz, bullet, daily, or all (default rapid)"  # what to analyse
+
+
+def _some(text: str) -> int:
+    if (n := int(text)) < 1:
+        raise argparse.ArgumentTypeError("has to be 1 or more")
+    return n
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -333,8 +350,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("only", nargs="?", default="", help="fetch or cut: only the sources whose id starts with this")
     p.set_defaults(func=_shelf)
 
-    p = sub.add_parser("heard", help="write a private page of what players ask and where the coach fails them")
-    p.add_argument("--days", type=int, metavar="N", help="only the questions of the last N days")
+    p = sub.add_parser(
+        "heard", help="what players ask, what they get and what they say is wrong: a private page, or one account's"
+    )
+    whose = p.add_mutually_exclusive_group()
+    whose.add_argument("--account", metavar="WHO",
+                       help="print what one account asked: its address, or a player's id on this computer")  # fmt: skip
+    whose.add_argument("--last", nargs="?", type=_some, const=50, metavar="N",
+                       help="print the last N questions (default 50) of all testers together")  # fmt: skip
+    when = p.add_mutually_exclusive_group()
+    when.add_argument("--day", type=date.fromisoformat, metavar="YYYY-MM-DD",
+                      help="with --account: only this day, in the player's time zone")  # fmt: skip
+    when.add_argument("--days", type=_some, metavar="N", help="only the questions of the last N days")
     p.set_defaults(func=_heard)
 
     p = sub.add_parser("job", help="run one background job (started by the app and the MCP server)")
