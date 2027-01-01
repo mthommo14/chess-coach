@@ -334,12 +334,13 @@ def _won(m: _Move) -> str | None:
         recapture = m.took_on() == m.move.to_square
         if not m.soon.ply:
             return "Takes back." if recapture else None
-        if net >= 2:
-            if recapture or m.run:
-                return "Takes back, and comes out ahead."
-            return f"Wins {haul}."
-        if net == 1:
-            return "Takes back, and comes out a pawn ahead." if recapture or m.run else "Wins a pawn."
+        if net >= 1 and not (recapture or m.run):
+            return f"Wins {haul if net >= 2 else 'a pawn'}."
+        if net >= 1:
+            # One capture follows another on any square: only on the same one is it taking back.
+            there = "" if m.board.is_en_passant(m.move) else f" on {chess.square_name(m.move.to_square)}"
+            takes = "Takes back" if recapture else f"Takes the {m.taken}{there}"
+            return f"{takes}, and comes out {'ahead' if net >= 2 else 'a pawn ahead'}."
         if recapture:
             return "Takes back."
         if m.soon.first * m.soon.last < 0:

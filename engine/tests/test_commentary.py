@@ -142,6 +142,14 @@ def test_what_is_behind_at_first_and_ahead_later_is_no_even_trade(fen, uci, scor
     assert say(r, None, after(r, best.split(" ", 1)[1]))["comment"] == said
 
 
+def test_a_capture_on_another_square_does_not_take_back():
+    """5.Nxf7 Qxg2: the knight still stands on f7, and the queen took another pawn."""
+    took = row("r1b1kbnr/pppp1ppp/8/4N1q1/2BnP3/8/PPPP1PPP/RNBQK2R w KQkq - 1 5", "e5f7", 0, -300, mine=False)
+    r = row("r1b1kbnr/pppp1Npp/8/6q1/2BnP3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5", "g5g2", 604, 604, "Qxg2 Nc3 Qxh1+", ply=10)
+    told = say(r, took, after(r, "Nc3 Qxh1+ Bf1 Nf3+ Qxf3 Qxf3 Nxh8 d5"))["comment"]
+    assert told == "Takes the pawn on g2, and comes out ahead."
+
+
 def test_not_taking_back_is_named():
     took = row(TRADE, "e4c3", 0, 0, "Nxc3 bxc3", mine=False)
     r = row(AFTER_TRADE, "b2b4", 0, -400, "bxc3 Kd7", ply=22)
