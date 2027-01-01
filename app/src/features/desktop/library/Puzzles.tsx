@@ -1,6 +1,6 @@
 // The page of puzzles. The set the player is in comes first, puzzle by puzzle, then what their own games are good for, the
-// motifs, brilliant moves of every kind, and the sets they have. What is pointed at lies on the board, with a word about it
-// under the board, and can be solved there at once.
+// motifs, the checkmates, brilliant moves of every kind, and the sets they have. What is pointed at lies on the board, with
+// a word about it under the board, and can be solved there at once.
 import { useRef, useState, type ReactNode } from 'react';
 
 import { api } from '@/api/client';
@@ -13,6 +13,7 @@ import { useGames } from '../games';
 import { reload, useResource } from '../resource';
 import { colorName } from '../store/model';
 import { useWorkspace } from '../store/workspace';
+import { MATES, MOTIFS } from '../themes';
 import { Blank, Btn, Failed, Notice } from '../ui';
 import { useArrival } from './arrive';
 import { Boards, Coming, Entries, Filter, Page, Section } from './Page';
@@ -119,11 +120,11 @@ function Choices({ page, starts, again, sets, open }: {
     ? [{ id: 'again', sight: readySight(due), fen: again.first.fen, flip: again.first.orientation === 'black', title: again.due === 1 ? 'One that went wrong' : `${again.due} that went wrong`, detail: again.due === 1 ? 'It comes back until you know it' : 'They come back until you know them', under: { title: `${colorName(again.first.orientation)} to move`, about: againWords(again.due) }, act: { label: again.due === 1 ? 'Try it again' : 'Try them again', run: () => beginPuzzle(due.board()) } }]
     : [];
 
-  // ---------- motifs ----------
-  const motifs = ideasOf(starts, report?.puzzles.themes ?? []).map((idea) => {
+  // ---------- motifs and checkmates ----------
+  const about = (themes: typeof MOTIFS) => ideasOf(themes, starts, report?.puzzles.themes ?? []).map((idea) => {
     const ready = ideaReady(idea, idea.theme);
-    const about = notes?.find(({ id }) => id === idea.note);
-    const picture = about?.board;
+    const note = notes?.find(({ id }) => id === idea.note);
+    const picture = note?.board;
     return {
       id: idea.id,
       // The motif itself where there is a picture of it, and otherwise the puzzle that would begin.
@@ -132,11 +133,12 @@ function Choices({ page, starts, again, sets, open }: {
       flip: (picture ?? idea.start).orientation === 'black',
       title: idea.title,
       detail: idea.end,
-      note: about?.id ?? null,
+      note: note?.id ?? null,
       under: { title: idea.title, about: `${idea.about}.${idea.end ? ` You had ${idea.end} the first time.` : ''}` },
       act: { label: 'Practise it', run: () => beginPuzzle(ready.board()) },
     };
   });
+  const [motifs, mates] = [about(MOTIFS), about(MATES)];
   const { tried = 0, first_try: first = 0, enough = 1 } = report?.puzzles ?? {};
 
   // ---------- brilliant moves ----------
@@ -163,7 +165,7 @@ function Choices({ page, starts, again, sets, open }: {
     return { id: set.id, sight: setSight(set), fen: set.first_fen, flip: set.orientation === 'black', title: set.title, detail: setWords(set), ahead: `set:${set.id}`, under: { title: set.title, about: set.rationale || setWords(set) }, act };
   });
 
-  const things: readonly Thing[] = [...puzzles, ...ofToday, ...back, ...fromGames, ...motifs, ...kinds, ...rows];
+  const things: readonly Thing[] = [...puzzles, ...ofToday, ...back, ...fromGames, ...motifs, ...mates, ...kinds, ...rows];
   const { choices, see, begin, under } = useThings('puzzles', things, puzzles[at] ?? things[0] ?? (counting ? undefined : null));
   const status = open && setStatus(open.summary, open.progress);
   const lead = status ? setLead(open.summary, status.total, status.kind === 'new' ? 0 : status.done, status.kind === 'new' ? 0 : status.firstTry) : leadOf(page, again);
@@ -210,6 +212,11 @@ function Choices({ page, starts, again, sets, open }: {
       {motifs.length > 0 ? (
         <Section title="Motifs" detail={tried >= enough ? `${first} of ${tried} right the first time` : undefined}>
           <Boards label="Motifs" boards={choices(motifs)} onPoint={see} />
+        </Section>
+      ) : null}
+      {mates.length > 0 ? (
+        <Section title="Checkmates">
+          <Boards label="Checkmates" boards={choices(mates)} onPoint={see} />
         </Section>
       ) : null}
       <Brilliant page={page} level={level} onLevel={(next) => { keepLevel(next); setLevel(next); }} error={levelStarts.error}>

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import chess
 
 from chess_coach import knowledge, level, openings, state, training_plan
-from chess_coach.coach import again, doing, explain, first, plan, tools, walks, watch
+from chess_coach.coach import again, doing, explain, first, from_memory, plan, tools, walks, watch
 from chess_coach.coach import board as practice
 
 ID = "app_"  # how the id of a tool call begins that the app made by itself
@@ -246,14 +246,6 @@ def _show_better(args: dict, parsed: practice.BoardState | None, session_id: str
     return {"board": found["board"], "says": found["answer"], "summary": found["summary"]}
 
 
-def _opening_lines(args: dict, _: str) -> dict:
-    """The lines of an opening that are kept to be played from memory, the newest of them."""
-    found = next(x for x in state.list_lessons()
-                 if x["opening"]["name"] == args["opening"] and x["side"] == args["side"])  # fmt: skip
-    says = "Here are its lines. Play each of them from memory, and it comes back to you after some days."
-    return {"lesson": found, "says": says, "summary": f'Opened "{found["title"]}"'}
-
-
 # What only the app does. Everything else is one of the coach's own tools.
 _OWN = {
     "puzzle_clue": _clue,
@@ -265,7 +257,8 @@ _OWN = {
     "opening_puzzles": lambda args, parsed, session: doing.opening_puzzles(args, session),
     "mistake_puzzles": lambda args, parsed, session: _mistake_puzzles(args, session),
     "theme_puzzles": lambda args, parsed, session: _theme_puzzles(args, session),
-    "opening_lines": lambda args, parsed, session: _opening_lines(args, session),
+    "opening_lines": lambda args, parsed, session: from_memory.lines_of(args["opening"], args["side"], session),
+    "make_opening_lines": lambda args, parsed, session: from_memory.lines_of(args["opening"], args["side"], session),
 }
 
 

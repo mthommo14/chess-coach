@@ -8,7 +8,8 @@ of four sources, in this order of preference:
 2. `book`: the named lines of the Lichess chess-openings dataset (`openings.book()`). The line up to and including
    the move is the start of a line in it, and a move of a note that is in it too is called `book`.
 3. `games`: what was played at this position in his own games as the lesson's side, by position, in any move order.
-4. `engine`: Stockfish's best move at depth 18, past the end of the book and where his games say too little.
+4. `engine`: Stockfish's best move at depth 18, past the end of the book and where his games say too little. Where a
+   move of the main line is about as good, he plays that one: what stays the same is easier to remember.
 
 The lines of a lesson part where the opponent has a choice. For a strong player (`level.is_strong`) they
 part where the player has one: the first position with more than one good move, and a line for each of them.
@@ -23,9 +24,11 @@ same opening costs no engine time.
 
 import contextlib
 import itertools
+import math
 import re
 import sqlite3
 import threading
+import time
 from collections import Counter, OrderedDict
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -46,6 +49,7 @@ MIN_PLIES, MAX_PLIES = 8, 16
 EXTEND_TO = 12  # past the book, a line goes on to at least this many plies, ending with a move of his
 AFTER_CHOICE = 8  # and at least this many past the place where he had to choose
 HIS_MAX_LOSS = 5.0  # a move of his is at most 5 points of win chance below Stockfish's best (Chess.com's "Good")
+SAME_PLAN = 2.0  # past the book, a move of the main line is played again when it is this close to Stockfish's best
 THEIR_MAX_LOSS = 10.0  # a reply that gives away more is a mistake, and not what to get ready for first
 ENGINE_FILL = 4  # a lesson with fewer lines from the book and his games gets Stockfish's next replies up to this
 MAX_TRIES = 3  # moves of his that get a line each where he has to choose
@@ -66,6 +70,19 @@ SOURCES = ("note", "book", "games", "engine")
 
 class LessonError(ValueError):
     """Input the coach should read and fix: an unknown opening, a bad note, a draft that is gone."""
+
+
+class TooDeepError(LessonError):
+    """The opening's own moves leave no room for lines that differ."""
+
+
+class TooFewLinesError(LessonError):
+    """An opening with fewer lines worth knowing by heart than a lesson has."""
+
+    def __init__(self, opening: Opening, count: int):
+        self.how_many = f"only {count} line{'' if count == 1 else 's'}" if count else "no line"
+        super().__init__(f"{opening.name} has {self.how_many} worth knowing by heart, and a lesson has at least "
+                         f"{MIN_LINES}. Pick the opening it belongs to, or teach it on the board.")  # fmt: skip
 
 
 # ---------- what our notes show ----------
@@ -205,12 +222,14 @@ class Drafter:
         if side not in ("white", "black"):
             raise LessonError("side is white or black.")
         if len(opening.uci) >= MAX_PLIES:
-            raise LessonError(f"{opening.name} is {len(opening.uci)} plies deep, too deep for a lesson of at most "
-                              f"{MAX_PLIES}. Pick the opening it belongs to.")  # fmt: skip
+            raise TooDeepError(f"{opening.name} is {len(opening.uci)} plies deep, too deep for a lesson of at most "
+                               f"{MAX_PLIES}. Pick the opening it belongs to.")  # fmt: skip
         self.book, self.index, self.ev, self.opening, self.side = book, index, evaluator, opening, side
         self.color, self.notes = color_of(side), notes
         self.root = tuple(opening.uci)
         self._his: dict[str, Choice] = {}
+        self._plan: list[tuple[str, chess.PieceType | None]] = []  # his moves of the main line, and what makes them
+        self._same: set[tuple[str, ...]] = set()  # ways to go on that end where a line of the lesson ends
 
     # --- counts from his games ---
 
@@ -225,8 +244,9 @@ class Drafter:
     def his_move(self, seq: tuple[str, ...], board: chess.Board) -> Choice:
         """His move here: what our notes show, or else a book move (the one he plays himself if he has a habit, else
         the one with the most named lines, and among equals the one Stockfish likes best) that Stockfish rates within
-        HIS_MAX_LOSS of its best; else his own most played move if it passes the same test; else Stockfish's best.
-        The same position always gets the same move."""
+        HIS_MAX_LOSS of its best; else his own most played move if it passes the same test; else a move of the main
+        line that is within SAME_PLAN of Stockfish's best; else Stockfish's best. The same position always gets the
+        same move."""
         k = key(board)
         if k in self._his:
             known = self._his[k]
@@ -258,11 +278,19 @@ class Drafter:
                     choice = Choice(uci, "games")
                     break
         if choice is None:
+            choice = next((Choice(u, "engine") for u in self._planned(board) if best_win - after(u) <= SAME_PLAN), None)
+        if choice is None:
             best = self.ev.eval(board).best
             assert best is not None
             choice = Choice(best, "engine")
         self._his[k] = choice
         return choice
+
+    def _planned(self, board: chess.Board) -> list[str]:
+        """His moves of the main line that the same piece can make here."""
+        return [uci for uci, piece in self._plan
+                if (move := chess.Move.from_uci(uci)) in board.legal_moves
+                and board.piece_type_at(move.from_square) == piece]  # fmt: skip
 
     def _from_notes(self, board: chess.Board, named: Counter, mover: chess.Color, most: float) -> Choice | None:
         """The first move our notes show here that gives away no more than `most`: they show mistakes as well."""
@@ -303,10 +331,12 @@ class Drafter:
     # --- lines ---
 
     def extend(
-        self, seq: tuple[str, ...], sources: list[str], main: bool, to: int = EXTEND_TO
+        self, seq: tuple[str, ...], sources: list[str], main: bool, to: int | None = None
     ) -> tuple[tuple[str, ...], list[str]]:
-        """Continue a line to its end: through the book, then to at least `to` plies, ending with his move."""
+        """Continue a line to its end: through the book, then to at least `to` plies, ending with his move. Without
+        `to` that is far enough to show what comes after the last move of `seq`."""
         seq, sources = tuple(seq), list(sources)
+        to = to or max(EXTEND_TO, len(seq) - 1 + AFTER_CHOICE)
         board = board_after(seq)
         while len(seq) < MAX_PLIES and not board.is_game_over():
             last_his = bool(seq) and board.turn != self.color
@@ -326,7 +356,8 @@ class Drafter:
 
     def alternatives(self, lines: list[tuple[str, ...]]) -> list[tuple[int, int, int, str, tuple[str, ...], str]]:
         """Replies not yet in the lesson, at the opponent's moves after the opening's own moves, ranked by how many
-        of his games played them, then how early they come, then the book. Each is (games, ply, book lines, uci,
+        of his games played them, then by how many named lines go on from them, which is the best sign here of what
+        people play, then by how early they come. Each is (games, ply, book lines, uci,
         prefix, source)."""
         taken: dict[tuple[str, ...], set[str]] = {}
         for line in lines:
@@ -342,26 +373,30 @@ class Drafter:
             book_moves = self.book.continuations(prefix) if self.book.is_book(prefix) else Counter()
             played = self.played_at(board)
             for uci in set(book_moves) | set(played):
-                if uci in taken[prefix]:
+                if uci in taken[prefix] or (*prefix, uci) in self._same:
                     continue
                 games = played.get(uci, 0)
                 if games < MIN_GAMES and not book_moves.get(uci):
                     continue
                 source = "book" if uci in book_moves else "games"
                 out.append((games, len(prefix), book_moves.get(uci, 0), uci, prefix, source))
-        out.sort(key=lambda a: (-a[0], a[1], -a[2], a[3]))
+        out.sort(key=lambda a: (-a[0], -a[2], a[1], a[3]))
         return out
 
     def engine_alternative(self, lines: list[tuple[str, ...]]) -> tuple[tuple[str, ...], str] | None:
-        """Stockfish's next choice for the opponent, at the earliest opponent move after the opening that has one
-        not yet in the lesson, for a lesson that would otherwise have too few lines."""
+        """Stockfish's next choice for the opponent that is no mistake, at the earliest opponent move after the opening
+        that has one not yet in the lesson, for a lesson that would otherwise have too few lines."""
         # Of two equally early, the one in the line that came first, or the same lesson would differ from run to run.
         prefixes = sorted(dict.fromkeys(line[:i] for line in lines for i in range(len(self.root), len(line))), key=len)
         for prefix in prefixes:
-            if board_after(prefix).turn == self.color:
+            board = board_after(prefix)
+            if board.turn == self.color:
                 continue
-            for uci in self._engine_top(board_after(prefix)):
-                if not any(line[: len(prefix) + 1] == (*prefix, uci) for line in lines):
+            for uci in self._engine_top(board):
+                new = (*prefix, uci)
+                if new in self._same or any(line[: len(new)] == new for line in lines):
+                    continue
+                if self._gives(board, uci, board.turn) <= THEIR_MAX_LOSS:
                     return prefix, uci
         return None
 
@@ -401,8 +436,11 @@ class Drafter:
             seq, sources = (*seq, choice.uci), [*sources, choice.source]
         return self.root, self.root_sources(), []
 
-    def draft(self, max_lines: int = DEFAULT_LINES, by_choice: bool = False) -> dict:
-        """`by_choice` gives each of his good moves at the first place where he has several a line of its own."""
+    def draft(self, max_lines: int = DEFAULT_LINES, by_choice: bool = False, seconds: float | None = None) -> dict:
+        """`by_choice` gives each of his good moves at the first place where he has several a line of its own. After
+        `seconds` no more lines are added to a lesson that has enough of them. A line that is over before MIN_PLIES
+        takes no place in the lesson, and with fewer than MIN_LINES others there is none."""
+        ends = time.monotonic() + seconds if seconds else math.inf
         max_lines = max(MIN_LINES, min(max_lines, MAX_LINES))
         lines: list[tuple[tuple[str, ...], list[str], str]] = []
         at, leads, tries = self.crossroads() if by_choice else (self.root, self.root_sources(), [])
@@ -411,26 +449,42 @@ class Drafter:
             lines.append((seq, src, self.side_name(at, one.uci)))
         if not lines:
             lines = [(*self.extend(self.root, self.root_sources(), main=True), "Main line")]
-        while len(lines) < max_lines:
+            board = chess.Board()
+            for uci in lines[0][0]:
+                if board.turn == self.color:
+                    self._plan.append((uci, board.piece_type_at(chess.parse_square(uci[:2]))))
+                board.push_uci(uci)
+        while len(self._long_enough(lines)) < (max_lines if time.monotonic() < ends else MIN_LINES):
             alts = self.alternatives([seq for seq, _, _ in lines])
             if not alts:
                 break
             _, _, _, uci, prefix, source = alts[0]
-            src = [*self._sources_of(lines, prefix), source]
-            seq, src = self.extend((*prefix, uci), src, main=False)
-            lines.append((seq, src, self.side_name(prefix, uci)))
-        while len(lines) < min(ENGINE_FILL, max_lines):
+            self._add(lines, prefix, uci, source)
+        while len(self._long_enough(lines)) < (min(ENGINE_FILL, max_lines) if time.monotonic() < ends else MIN_LINES):
             found = self.engine_alternative([seq for seq, _, _ in lines])
             if found is None:
                 break
             prefix, uci = found
-            src = [*self._sources_of(lines, prefix), "engine"]
-            seq, src = self.extend((*prefix, uci), src, main=False)
-            lines.append((seq, src, self.side_name(prefix, uci)))
+            self._add(lines, prefix, uci, "engine")
+        lines = self._long_enough(lines)
+        if len(lines) < MIN_LINES:
+            raise TooFewLinesError(self.opening, len(lines))
         board = board_after(at)
         cp = {t.uci: self.ev.eval(self._then(board, t.uci)).cp for t in tries}
         choice = {"fen": board.fen(), "moves": list(at), "tries": cp} if tries else None
         return self.render(lines) | {"choice": choice}
+
+    def _add(self, lines: list, prefix: tuple[str, ...], uci: str, source: str) -> None:
+        """One more line, for the reply `uci`, unless it only comes to the end of another line by other moves."""
+        seq, src = self.extend((*prefix, uci), [*self._sources_of(lines, prefix), source], main=False)
+        if key(board_after(seq)) in {key(board_after(one)) for one, _, _ in lines}:
+            self._same.add((*prefix, uci))
+        else:
+            lines.append((seq, src, self.side_name(prefix, uci)))
+
+    @staticmethod
+    def _long_enough(lines: list) -> list:
+        return [one for one in lines if len(one[0]) >= MIN_PLIES]
 
     @staticmethod
     def _sources_of(lines, prefix: tuple[str, ...]) -> list[str]:
@@ -505,11 +559,18 @@ def find_opening(name: str) -> Opening:
     raise LessonError(f'No opening is named "{name}" in the dataset. Use a name from find_openings. Closest: {hint}.')
 
 
-def draft(name: str, side: str, max_lines: int = DEFAULT_LINES, evaluator: Evaluator | None = None) -> dict:
-    """The draft of a lesson for the opening named `name` (as the dataset names it), with him playing `side`."""
+def draft(
+    name: str,
+    side: str,
+    max_lines: int = DEFAULT_LINES,
+    evaluator: Evaluator | None = None,
+    seconds: float | None = None,
+) -> dict:
+    """The draft of a lesson for the opening named `name` (as the dataset names it), with him playing `side`. Raises a
+    LessonError for an opening that can have none."""
     opening = find_opening(name)
     drafter = Drafter(openings.book(), openings.game_index(side), evaluator or Evaluator(), opening, side, in_notes)
-    return drafter.draft(max_lines, by_choice=level.is_strong())
+    return drafter.draft(max_lines, by_choice=level.is_strong(), seconds=seconds)
 
 
 # ---------- his record in a lesson ----------
@@ -796,7 +857,11 @@ def apply_text(found: dict, title: str, intro: str, notes: list[dict], names: di
 def create(found: dict, title: str, intro: str, notes: list[dict], names: dict[str, str],
            session_id: str | None = None) -> dict:  # fmt: skip
     """Store a lesson from a draft with its puzzle set; returns the LessonSummary."""
-    lesson = apply_text(found, title, intro, notes, names)
+    return store(apply_text(found, title, intro, notes, names), session_id)
+
+
+def store(lesson: dict, session_id: str | None = None) -> dict:
+    """Store a lesson that has its words, with its puzzle set; returns the LessonSummary."""
     bad = problems(lesson, openings.book())
     if bad:
         raise LessonError("The lesson failed validation: " + "; ".join(bad[:5]))

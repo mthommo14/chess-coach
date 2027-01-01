@@ -14,7 +14,7 @@ import chess
 
 from chess_coach import exchange, knowledge, level, openings, path, pictures, state, words
 from chess_coach.coach import board as practice
-from chess_coach.coach import engine, facts, first_steps, ideas, plan
+from chess_coach.coach import engine, facts, first_steps, from_memory, ideas, plan
 from chess_coach.coach.plan import Step
 from chess_coach.stockfish import EngineFailedError
 
@@ -724,20 +724,11 @@ def _onward(made: dict) -> tuple[str, str] | None:
 
 
 def _from_memory(made: dict, side: str) -> dict:
-    """The lines of an opening come back after days, and that is what keeps it. The coach makes them where there are
-    none."""
+    """The lines of an opening come back after days, and that is what keeps it. Where there are none they are made,
+    which has a name of its own because it takes longer."""
     name, label = made["opening"]["name"], "Practise its lines from memory"
-    if any(x["opening"]["name"] == name and x["side"] == side for x in state.list_lessons()):
-        return {
-            "label": label,
-            "message": f"{label}.",
-            "do": {"tool": "opening_lines", "args": {"opening": name, "side": side}},
-        }
-    return {
-        "label": label,
-        "message": f"Make me lines of {_the(made['title'])} as {side.title()} to play from memory.",
-        "do": None,
-    }
+    tool = "opening_lines" if from_memory.kept(name, side) else "make_opening_lines"
+    return {"label": label, "message": f"{label}.", "do": {"tool": tool, "args": {"opening": name, "side": side}}}
 
 
 @dataclass(frozen=True)
