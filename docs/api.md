@@ -1349,6 +1349,7 @@ Request:
   A position (FEN) or a game or line (PGN) in it is read and checked before the coach sees it, and the coach is told what it is, who is better, and which move cost each side the most.
   A game ends at the first word that is no move, comment or mark, so a move in the question after it is not played.
   Its positions may then go on the board, which is up to the coach: the message by itself changes nothing there.
+  A FEN or a PGN in it is read by the server, and its positions may then go on the board.
   It is empty only on a turn the app starts by itself because he answered a move the coach asked him to find (`board.answer` is set); any other empty message gets `400`.
 - The app stores the board it sent with the message, so Retry sends the same board again.
 
