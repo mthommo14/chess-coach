@@ -4,7 +4,7 @@ This is the interface between the backend (`engine/`) and the app (`app/`), on t
 Both sides are built against this file.
 If either side needs a change, change this file in the same commit and say so in the report: the other side depends on it.
 
-[`shared.json`](shared.json), beside this file, lists what both sides must name alike: the pages of the library with their names and what else a button of the coach can open (`windows`), every tool of the coach with its label, the ten steps of Stockfish, and the four numbers that a beginner's step plays by.
+[`shared.json`](shared.json), beside this file, lists what both sides must name alike: the pages of the library with their names and what else a button of the coach can open (`windows`), every tool of the coach with its label, the `themes` of Lichess that the page of puzzles offers, the ten steps of Stockfish, and the four numbers that a beginner's step plays by.
 Neither side reads it when it runs.
 A test on each side holds its own values against it (`engine/tests/test_about_the_app.py`, and `coach/messages.test.ts`, `served.test.ts` and `shell/places.test.ts` under `app/src/features/desktop/`), so a change to one of them changes the list and the other side in the same commit.
 
@@ -2208,7 +2208,7 @@ Returns `{ "puzzles": [Puzzle] }` with those after them, and adds one to the set
 
 ### GET /api/training-starts
 
-A position to begin with for each idea and each kind of brilliant move, with `?level=` one of the `levels` of `GET /api/brilliant`, or for the player's own level.
+A position to begin with for each of the `themes` in [`shared.json`](shared.json) and each kind of brilliant move, with `?level=` one of the `levels` of `GET /api/brilliant`, or for the player's own level.
 
 ```json
 {

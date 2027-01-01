@@ -25,6 +25,13 @@
     {"step": 9, "depth": 13, "skill": 16},
     {"step": 10, "depth": 16, "skill": 20}
   ],
+  "themes": [
+    "fork", "pin", "skewer", "discoveredAttack", "hangingPiece",
+    "trappedPiece", "deflection", "defensiveMove", "pawnEndgame", "rookEndgame",
+    "mateIn1", "mateIn2", "mateIn3", "backRankMate", "smotheredMate",
+    "operaMate", "anastasiaMate", "arabianMate", "bodenMate", "hookMate",
+    "dovetailMate", "blindSwineMate"
+  ],
   "tools": {
     "analyse_game": "Analysing the game",
     "analyse_position": "Asking Stockfish",

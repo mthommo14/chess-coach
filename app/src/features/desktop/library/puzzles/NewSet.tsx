@@ -8,7 +8,7 @@ import { colorName, START_FEN } from '../../store/model';
 import { positionBoard } from '../../store/play';
 import { waitingBoard } from '../../store/waiting';
 import { newId } from '../../store/workspace';
-import { THEMES } from '../../themes';
+import { MATES, MOTIFS } from '../../themes';
 import { Btn, Notice, Segment, Select } from '../../ui';
 import { Back } from '../Back';
 import { Page, Setting, UnderBoard } from '../Page';
@@ -78,13 +78,15 @@ export function NewSet() {
           <Setting title="About">
             <Select label="About" value={wish.about} onChange={(about) => change({ about })}>
               <option value="">Anything</option>
-              <optgroup label="Ideas">
-                {THEMES.map((one) => (
-                  <option key={one.theme} value={`theme:${one.theme}`}>
-                    {one.title}
-                  </option>
-                ))}
-              </optgroup>
+              {[['Motifs', MOTIFS] as const, ['Checkmates', MATES] as const].map(([name, themes]) => (
+                <optgroup key={name} label={name}>
+                  {themes.map((one) => (
+                    <option key={one.theme} value={`theme:${one.theme}`}>
+                      {one.title}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
               {kinds.length > 0 ? (
                 <optgroup label="Brilliant moves">
                   <option value="brilliant:any">Any brilliant move</option>

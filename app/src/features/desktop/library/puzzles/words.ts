@@ -4,7 +4,7 @@ import type { BrilliantKind, BrilliantPage, LevelName, ProgressMistake, Progress
 import type { LocalResult } from '@/features/puzzle/setProgress';
 
 import { colorName } from '../../store/model';
-import { THEMES } from '../../themes';
+import type { THEMES } from '../../themes';
 
 export const LEVELS: readonly { readonly level: LevelName; readonly title: string }[] = [
   { level: 'new', title: 'New to it' },
@@ -95,9 +95,9 @@ export const kindsOf = ({ kinds }: Pick<BrilliantPage, 'kinds'>, starts: PuzzleS
     return start ? [{ id: `kind:${kind}`, kind, title, meaning, start }] : [];
   });
 
-/** The motifs, with how many of each were solved the first time they were tried. */
-export const ideasOf = (starts: PuzzleStarts, rates: ProgressReport['puzzles']['themes']): readonly (Idea & { readonly theme: string; readonly about: string; readonly note: string | null; readonly end: string | null })[] =>
-  THEMES.flatMap(({ theme, title, about, note = null }) => {
+/** Those of `themes` that have a puzzle, with how many of each were solved the first time they were tried. */
+export const ideasOf = (themes: typeof THEMES, starts: PuzzleStarts, rates: ProgressReport['puzzles']['themes']): readonly (Idea & { readonly theme: string; readonly about: string; readonly note: string | null; readonly end: string | null })[] =>
+  themes.flatMap(({ theme, title, about, note = null }) => {
     const start = starts.themes[theme];
     const rate = rates.find((one) => one.theme === theme);
     return start ? [{ id: `theme:${theme}`, theme, title, about, note, start, end: rate && rate.tried > 0 ? `${rate.first_try} of ${rate.tried} right` : null }] : [];

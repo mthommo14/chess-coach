@@ -1,5 +1,6 @@
 import type { BrilliantPage, Puzzle, PuzzleSetSummary, PuzzleStart, PuzzleStarts } from '@/api/types';
 
+import { MOTIFS } from '../../themes';
 import { cameOf, howOften, ideasOf, kindsOf, leadOf, levelBelow, missedWords, puzzleName, puzzleWords, setAct, setAtHand, setLead, setsToShow, setWords, tenAround } from './words';
 
 const START: PuzzleStart = { puzzle_id: 'lichess:a', fen: '8/8/8/8/8/8/8/K6k w - - 0 1', orientation: 'white', rating: 1650, last_move: 'h2h1' };
@@ -72,7 +73,7 @@ test('only what has a puzzle to begin with is offered', () => {
   const kinds = [{ kind: 'underpromotion', title: 'Underpromotion', meaning: '', count: 3 }, { kind: 'quiet', title: 'Quiet sacrifice', meaning: '', count: 3 }, { kind: 'queen', title: 'Queen sacrifice', meaning: '', count: 3 }] as BrilliantPage['kinds'];
   expect(kindsOf({ kinds }, starts).map(({ title }) => title)).toEqual(['Queen sacrifice', 'Underpromotion']);
   const rates = [{ theme: 'fork', title: 'Fork', tried: 10, first_try: 7 }] as never;
-  expect(ideasOf(starts, rates).map(({ title, end, note }) => [title, end, note])).toEqual([['Forks', '7 of 10 right', 'tactics/fork'], ['Pins', null, 'tactics/pin']]);
+  expect(ideasOf(MOTIFS, starts, rates).map(({ title, end, note }) => [title, end, note])).toEqual([['Forks', '7 of 10 right', 'tactics/fork'], ['Pins', null, 'tactics/pin']]);
 });
 
 test('of the missed moves the page counts what the set has, and not every one that was missed', () => {

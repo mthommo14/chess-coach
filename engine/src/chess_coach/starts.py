@@ -10,7 +10,8 @@ from functools import lru_cache
 from chess_coach import brilliant, config, library, queries, state, training
 
 THEMES = ("fork", "pin", "skewer", "discoveredAttack", "hangingPiece", "trappedPiece", "deflection", "defensiveMove",
-          "mateIn1", "mateIn2", "backRankMate", "smotheredMate", "pawnEndgame", "rookEndgame")  # fmt: skip
+          "pawnEndgame", "rookEndgame", "mateIn1", "mateIn2", "mateIn3", "backRankMate", "smotheredMate", "operaMate",
+          "anastasiaMate", "arabianMate", "bodenMate", "hookMate", "dovetailMate", "blindSwineMate")  # fmt: skip
 SPARE = 40  # drawn for each, so that there are others once the first ones were tried
 
 
