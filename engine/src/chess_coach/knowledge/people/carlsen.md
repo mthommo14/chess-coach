@@ -14,7 +14,7 @@ Study him for endgames, and for the habit of playing on when others would agree 
 ## Asked
 
 - Why is Magnus Carlsen not world champion any more?
-  He gave the title up himself: in 2023 he chose not to defend it.
+  He gave the title up himself: in 2022 he said that he would not defend it, and the match of 2023 was played without him.
   He never lost a match for it, and he has been number one in the ratings since July 2011.
 - Who is the best player in the world, or ever?
   By rating it is Magnus Carlsen: number one since July 2011, with the highest peak ever, 2882.
