@@ -224,6 +224,7 @@ A game that began from a set-up position had no opening, so nothing is said abou
 
 `get_mistakes` and the Progress screen rank the patterns by how much win chance they cost.
 Below 20 analysed games they say the ranking is a first hint.
+Both can count the last games alone: the page the last 10, 20 or 30, and the coach any number that is asked for.
 
 The clusters below are a second, unsupervised view.
 They need far more games: with a week of them there are none, and the names above carry the coaching.

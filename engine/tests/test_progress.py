@@ -4,7 +4,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from chess_coach import classify, config, db, progress, queries, schemas, state
+from chess_coach import classify, config, db, desktop, progress, queries, review, schemas, state
+from chess_coach.coach import tools
 from chess_coach.lazy import pl
 from tests import games as whole
 
@@ -201,3 +202,61 @@ def test_what_counts_as_a_day(lesson):
     assert state.active_at() == []
     solve("p1", False, result="good")
     assert len(state.active_at()) == 1
+
+
+# ---------- the last few games alone ----------
+
+
+def slips(*patterns: str | None, kind: str = "rapid", hours: int = 24) -> None:
+    """One analysed game after another, the oldest first, each with one mistake of this pattern, or with none."""
+    ends = [START + timedelta(hours=hours * i) for i in range(len(patterns))]
+    ids = [f"g{i:02}" for i in range(len(patterns))]
+    made = [{"event_id": f"{g}:1", "game_id": g, "ply": 1, "end_time": end, "loss": 0.2, "pattern": p, "contexts": []}
+            for g, end, p in zip(ids, ends, patterns, strict=True) if p]  # fmt: skip
+    played = [{"game_id": g, "end_time": end, "time_class": kind} for g, end in zip(ids, ends, strict=True)]
+    config.parquet_dir().mkdir(exist_ok=True)
+    for rows, path, schema in (
+        ([{c: None for c in schemas.GAMES} | p for p in played], config.games_parquet(), schemas.GAMES),
+        ([{c: None for c in schemas.GAME_REPORTS} | p | {"story": "level_draw"} for p in played],
+         config.parquet_dir() / "game_reports.parquet", schemas.GAME_REPORTS),
+        (made, config.parquet_dir() / "mistakes.parquet", schemas.MISTAKES),
+    ):  # fmt: skip
+        pl.DataFrame(rows, schema=schema).write_parquet(path)
+    db.build()
+
+
+def counted(found: dict) -> dict:
+    return {p["pattern"]: (p["count"], p["share_of_loss"]) for p in found["patterns"]}
+
+
+def test_only_the_last_games_are_counted(data_dir):
+    slips(*["missed_mate"] * 5, "missed_tactic", None, "missed_tactic")
+    assert counted(review.mistakes()) == {"missed_mate": (5, 0.714), "missed_tactic": (2, 0.286)}
+    found = review.mistakes(last=4)  # a game without a mistake is one of them
+    assert counted(found) == {"missed_tactic": (2, 0.667), "missed_mate": (1, 0.333)}
+    assert found["analysed_games"] == 4 and sum(s["games"] for s in found["stories"]) == 4
+    assert review.mistakes(last=100)["analysed_games"] == 8
+    assert review.mistakes(time_class="blitz", last=4)["analysed_games"] == 0
+
+
+def test_games_that_ended_at_the_same_time_are_cut_the_same_way_each_time(data_dir):
+    slips("missed_mate", "missed_tactic", "missed_mate", "missed_tactic", hours=0)
+    assert counted(review.mistakes(last=1)) == {"missed_tactic": (1, 1.0)}
+
+
+@pytest.mark.parametrize(("count", "sizes"), [(10, []), (11, [10]), (30, [10, 20]), (31, [10, 20, 30])])
+def test_the_page_counts_the_last_games_only_where_there_are_more(data_dir, count, sizes):
+    slips(*["missed_mate"] * (count - 1), None)
+    found = desktop._lately(count)
+    assert [span["games"] for span in found] == sizes
+    assert all(span["mistakes"][0]["games"] == span["games"] - 1 for span in found)
+
+
+def test_the_coach_says_that_it_is_about_the_last_games(data_dir):
+    slips(*["missed_mate"] * 15, *["missed_tactic"] * 10)
+    said = tools.get_mistakes({"last_games": 10})["answer"]
+    assert said.startswith("You missed a tactic in 10 of your last 10 analysed games, 10 times in all.")
+    assert "what all your mistakes in them cost you" in said and "only 10 games, so a first hint" in said
+    assert "of your 25 analysed games" in tools.get_mistakes({"last_games": 50})["answer"]  # there are no 50
+    caution = tools.get_mistakes({"days": 1, "last_games": 10})["caution"]
+    assert "This is about the last 10 games" in caution

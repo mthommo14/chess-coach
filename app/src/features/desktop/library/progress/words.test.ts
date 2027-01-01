@@ -1,6 +1,6 @@
 import type { ProgressMistake, ProgressReport, PuzzleStarts } from '@/api/types';
 
-import { accuracyWords, costWords, countedOnly, daysWords, factsOf, ideasOf, leadOf, lookWords, lostWords, oftenWords, ratesWords, scoreWords, wonShare } from './words';
+import { accuracyWords, costWords, countedOnly, daysWords, factsOf, ideasOf, latelyWords, leadOf, lookWords, lostWords, mistakesOf, oftenWords, ratesWords, scoreWords, wonShare } from './words';
 
 const mistake = (pattern: string, title: string, set: Partial<ProgressMistake> = {}): ProgressMistake => ({
   pattern,
@@ -130,6 +130,28 @@ describe('openings and phases', () => {
     expect(lostWords(21, 20)).toBe('21 lost games that turned on one move.');
     expect(lostWords(7, 20)).toBe('Only 7 lost games that turned on one move so far, so this can still be luck.');
     expect(lostWords(1, 20)).toBe('Only one lost game that turned on one move so far, so this can still be luck.');
+  });
+});
+
+describe('the mistakes of the last games', () => {
+  const few = { pattern: 'left_piece_hanging', count: 5, games: 4, points_lost: 1.1, share_of_loss: 0.4 };
+  const lately = [{ games: 10, mistakes: [few] }, { games: 20, mistakes: [] }];
+
+  test('have their own numbers and order, and the title and the board of the whole report', () => {
+    expect(mistakesOf(report({ lately }), 10)).toEqual({ mistakes: [{ ...hanging, ...few }], games: 10 });
+    expect(mistakesOf(report({ lately }), 20)).toEqual({ mistakes: [], games: 20 });
+  });
+
+  test('are all of them when nothing is picked, and from an older backend', () => {
+    const all = { mistakes: [tactic, hanging], games: 230 };
+    expect(mistakesOf(report({ lately }), null)).toEqual(all);
+    expect(mistakesOf(report(), 10)).toEqual(all);
+  });
+
+  test('say when there are none, and when the games are too few', () => {
+    expect(latelyWords(0, 10, 20)).toBe('No costly mistake in your last 10 games.');
+    expect(latelyWords(3, 10, 20)).toBe('Only 10 games, so this is a first hint and can still be luck.');
+    expect(latelyWords(3, 20, 20)).toBeNull();
   });
 });
 

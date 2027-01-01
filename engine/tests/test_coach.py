@@ -612,7 +612,7 @@ def test_one_large_kind_of_mistake_is_still_named_first(built, monkeypatch):
 def test_old_games_are_counted_when_the_days_asked_for_have_none(built, monkeypatch):
     """Somebody whose games were from 2021 heard "no mistakes on record", and then about a habit in 2 of 6 blunders."""
     none = {"analysed_games": 0, "mistakes": 0, "enough_games": False, "patterns": []}
-    monkeypatch.setattr(tools.review, "mistakes", lambda days, _: none if days else _patterns(missed_tactic=0.5))
+    monkeypatch.setattr(tools.review, "mistakes", lambda days, *_: none if days else _patterns(missed_tactic=0.5))
     out = tools.get_mistakes({"days": 365})
     assert out["answer"].startswith("You missed a tactic in 5 of your 24") and "last 365 days" in out["caution"]
 

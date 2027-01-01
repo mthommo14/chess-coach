@@ -743,20 +743,23 @@ def _seen_by_looking(patterns: list[dict]) -> dict | None:
     }  # fmt: skip
 
 
-def _how_often(p: dict, analysed: int) -> str:
+def _how_often(p: dict, analysed: int, last: bool = False) -> str:
     """The first sentence about a kind of mistake, with the games it was in, as the page of progress counts it."""
     times = {1: "once", 2: "twice"}.get(p["count"], f"{p['count']} times")
-    return (f"You {p['title'][0].lower()}{p['title'][1:]} in {p['games']} of your {analysed} analysed games, {times} "
-            f"in all. That is {100 * p['share_of_loss']:.0f}% of what all your mistakes cost you.")  # fmt: skip
+    return (f"You {p['title'][0].lower()}{p['title'][1:]} in {p['games']} of your {'last ' if last else ''}{analysed} "
+            f"analysed games, {times} in all. That is {100 * p['share_of_loss']:.0f}% of what all your mistakes "
+            f"{'in them ' if last else ''}cost you.")  # fmt: skip
 
 
 def get_mistakes(args: dict) -> dict:
     """The kind of mistake that costs the most goes first, the same one as on the page of progress."""
-    found = review.mistakes(args.get("days"), args.get("time_class"))
+    last = args.get("last_games")
+    found = review.mistakes(args.get("days"), args.get("time_class"), last)
     if args.get("days") and not found["analysed_games"]:
-        found = review.mistakes(None, args.get("time_class"))
+        found = review.mistakes(None, args.get("time_class"), last)
         if found["patterns"]:
-            found["caution"] = f"No game of the last {args['days']} days is analysed. This is about all: say so."
+            about = f"the last {last} games" if last else "all"
+            found["caution"] = f"No game of the last {args['days']} days is analysed. This is about {about}: say so."
     if found["patterns"]:
         together = _seen_by_looking(found["patterns"])
         first, shown = found["patterns"][0], found["patterns"][: args.get("limit", 5)]
@@ -764,7 +767,8 @@ def get_mistakes(args: dict) -> dict:
         worst = found["patterns"][0]
         often = f" Mostly {worst['mostly_when'][0]}." if worst["mostly_when"] else ""
         few = "" if found["enough_games"] else f" That is from only {found['analysed_games']} games, so a first hint."
-        said = f"{_how_often(first, found['analysed_games'])}{often}{few} {worst['habit']}"
+        how_often = _how_often(first, found["analysed_games"], last=found["analysed_games"] == last)
+        said = f"{how_often}{often}{few} {worst['habit']}"
         if together and together["costs_most"] and worst["title"] not in together["kinds"]:
             said += f" Pieces, mates and tactics given away or missed cost more together: {together['in_numbers']}."
         found = {"answer": said, "work_on": worst["pattern"]} | (
@@ -1762,6 +1766,12 @@ SPECS: list[Spec] = [
             "type": "object",
             "properties": {
                 "days": {"type": "integer", "minimum": 1, "maximum": 3650, "description": "default: every game"},
+                "last_games": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "description": "only the newest so many analysed games, when they ask about their last 10 or 20",
+                },
                 "time_class": {"type": "string", "enum": ["rapid", "blitz", "bullet", "daily"]},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 11, "description": "default 5"},
             },

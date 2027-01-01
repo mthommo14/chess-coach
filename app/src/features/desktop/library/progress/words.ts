@@ -94,6 +94,19 @@ export function costWords(mistake: Pick<ProgressMistake, 'games' | 'share_of_los
   return `${oftenWords(mistake, analysed)}${share >= 1 ? `, ${share}% of what you gave away` : ''}`;
 }
 
+/** The mistakes of the last `last` games alone, the costliest there first, and how many games that is. All of them for null. */
+export function mistakesOf({ mistakes, analysed_games: all, lately = [] }: Pick<ProgressReport, 'mistakes' | 'analysed_games' | 'lately'>, last: number | null) {
+  const few = lately.find(({ games }) => games === last);
+  if (!few) return { mistakes, games: all };
+  return { mistakes: few.mistakes.flatMap((count) => mistakes.filter(({ pattern }) => pattern === count.pattern).map((one) => ({ ...one, ...count }))), games: few.games };
+}
+
+/** Under the mistakes of the last games: when there are none, and when there are too few games to go by. */
+export function latelyWords(mistakes: number, games: number, needed: number): string | null {
+  if (mistakes === 0) return `No costly mistake in your last ${plural(games, 'game')}.`;
+  return games < needed ? `Only ${plural(games, 'game')}, so this is a first hint and can still be luck.` : null;
+}
+
 /** "14 of 20 the first time, and a good move in 2 more" */
 export function ratesWords({ rate, tried, first_try: first, good = 0 }: ProgressReport['puzzles']): string {
   const others = good > 0 ? `, and a good move in ${good} more` : '';
