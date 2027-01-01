@@ -6,6 +6,7 @@ import { keyFor } from '@/api/player';
 import { changePlayer } from '@/features/players/change';
 import { usePlayers } from '@/features/players/usePlayers';
 
+import { backToText } from '../../coach/TextBox';
 import { messageOf } from '../../drive/walks';
 import type { Board } from '../../store/model';
 import { resultOf } from '../../store/play';
@@ -32,6 +33,7 @@ export function AskName({ board }: { readonly board: Board }) {
 
   const close = () => {
     setClosed(true);
+    backToText();
     try {
       window.localStorage.setItem(keyFor(KEY), 'no');
     } catch {
@@ -43,7 +45,11 @@ export function AskName({ board }: { readonly board: Board }) {
     if (given === '' || busy) return;
     setBusy(true);
     changePlayer({ name: given }).then(
-      () => showToast(`Hello, ${given}`),
+      () => {
+        // The question goes, and with it what had the focus.
+        backToText();
+        showToast(`Hello, ${given}`);
+      },
       (error: unknown) => {
         setBusy(false);
         showToast(messageOf(error), { tone: 'error' });
