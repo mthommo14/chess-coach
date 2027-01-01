@@ -128,6 +128,13 @@ test('a game that the coach sets up stands on the board, with the clock that was
   expect(board()).toMatchObject({ opponent: 4, subject: { clock: null } });
 });
 
+test('a question that is half written stays in the box while a button asks another one', async () => {
+  page.run(({ workspace }) => workspace.changeThread((now) => ({ ...now, draft: 'And what if he takes' })));
+  asks('Give me a clue');
+  await wait();
+  expect(thread().draft).toBe('And what if he takes');
+});
+
 describe('a question that is sent while the coach answers', () => {
   const later = (draft: string) =>
     page.run(({ workspace, askLater }) => {
