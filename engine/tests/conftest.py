@@ -12,6 +12,7 @@ import httpx
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 # Where everything is written that asked for no folder of its own, and what a thread writes after its test has ended.
 # Without it that is the player's real data. It is set here, before a fixture can be forgotten.
@@ -27,6 +28,14 @@ from tests import world
 from tests.chat_fakes import FakeClient
 
 the_book = openings.book  # a test may put another one in its place
+WORKERS = 4  # processes that share all the tests out. Each takes about 400 MB
+
+
+def pytest_xdist_auto_num_workers(config):
+    """Some files by themselves are done before four more processes have started, so they stay in this one. `-n 2` has
+    another number, and `-n 0` none, which a debugger needs. So has xdist's own variable."""
+    named = any(".py" in name for name in config.args)
+    return 0 if named else int(os.environ.get("PYTEST_XDIST_AUTO_NUM_WORKERS") or WORKERS)
 
 
 @pytest.fixture(autouse=True)
@@ -211,21 +220,35 @@ def stockfish(built, monkeypatch):
         thread.join()
 
 
-@pytest.fixture
-def shared(monkeypatch):
-    """The app state in Postgres, as the hosted copy keeps it. Name a throwaway database to run these tests:
-    CHESS_COACH_TEST_PG="host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres"."""
+@pytest.fixture(scope="session")
+def throwaway():
+    """How to reach the throwaway database. With `-n` each process gets one of its own beside it, because a test empties
+    the whole of it. What a test writes there need not outlast a power cut, so nothing waits for the disk."""
     where = os.environ.get("CHESS_COACH_TEST_PG")
     if not where:
         pytest.skip("CHESS_COACH_TEST_PG names no Postgres to test against")
-    from psycopg.conninfo import conninfo_to_dict
+    if process := os.environ.get("PYTEST_XDIST_WORKER"):
+        name = f"{conninfo_to_dict(where)['dbname']}_{process}"
+        with psycopg.connect(where, autocommit=True) as con:
+            if not con.execute("SELECT 1 FROM pg_database WHERE datname = %s", (name,)).fetchone():
+                con.execute(f'CREATE DATABASE "{name}"')
+        where = make_conninfo(where, dbname=name)
+    where = make_conninfo(where, options="-c synchronous_commit=off")
+    with pytest.MonkeyPatch.context() as here:
+        here.setenv("CHESS_COACH_TEST_PG", where)  # for the programs that a test starts
+        yield where
 
+
+@pytest.fixture
+def shared(throwaway, monkeypatch):
+    """The app state in Postgres, as the hosted copy keeps it. Name a throwaway database to run these tests:
+    CHESS_COACH_TEST_PG="host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres"."""
     from chess_coach import postgres
 
     monkeypatch.setenv("CHESS_COACH_STATE", "postgres")
-    monkeypatch.setattr(postgres, "settings", lambda: conninfo_to_dict(where))
+    monkeypatch.setattr(postgres, "settings", lambda: conninfo_to_dict(throwaway))
     postgres.close()
-    with psycopg.connect(where, autocommit=True) as con:
+    with psycopg.connect(throwaway, autocommit=True) as con:
         named = "SELECT nspname FROM pg_namespace WHERE nspname LIKE %s"
         for (name,) in con.execute(named, (f"{postgres.SCHEMA_NAME}%",)).fetchall():
             con.execute(f"DROP SCHEMA {name} CASCADE")

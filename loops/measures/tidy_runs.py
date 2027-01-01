@@ -155,7 +155,7 @@ def pytest(folder: Path, names: list[str], told: dict, work: Path, name: str) ->
     _tell(told, work, name)
     command = [places.python(folder), "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "tidy_pytest"]
     command += ["--tb=line", *(["-x"] if not told.get("every") else [])] if told.get("fault") else []
-    env = environment(folder, TIDY=str(work / f"{name}.json"))
+    env = environment(folder, TIDY=str(work / f"{name}.json"), PYTEST_XDIST_AUTO_NUM_WORKERS="0")
     return [*command, *names], folder / "engine", env, work / f"{name}.log"
 
 
