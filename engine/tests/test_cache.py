@@ -143,6 +143,7 @@ def test_a_damaged_file_is_replaced(one, caplog):
 
 
 def test_a_file_another_process_holds_costs_a_search_and_no_error(one, monkeypatch):
+    monkeypatch.setattr(cache, "WAIT", 0.1)
     one.analyse(chess.Board(), DEPTH)
     con = sqlite3.connect(cache.file(), isolation_level=None)
     con.execute("BEGIN IMMEDIATE")
@@ -196,8 +197,7 @@ def test_a_full_file_drops_what_was_unused_the_longest(data_dir, monkeypatch):
     assert cache.find(asked[-1]) and not cache.find(asked[1])
 
 
-def test_several_threads_that_need_the_new_file_at_once_all_keep_theirs(data_dir, caplog, monkeypatch):
-    monkeypatch.setattr(cache, "WAIT", 60)  # a full computer may need more than two seconds for eight writes
+def test_several_threads_that_need_the_new_file_at_once_all_keep_theirs(data_dir, caplog):
     cache.use()
     board = chess.Board()
     score = chess.engine.PovScore(chess.engine.Cp(20), chess.WHITE)
