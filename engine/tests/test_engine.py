@@ -227,6 +227,7 @@ def test_letting_go_ends_a_search_and_starts_nothing_new(program, tmp_path, capl
     worker.start()
     while not (tmp_path / "searching").exists():
         time.sleep(0.05)
+    one._process.timeout = 5.0  # it had a minute to start, and it never answers `quit`
     one.quit()
     worker.join(60)
     assert len(found) == 1 and len(pids()) == 1
