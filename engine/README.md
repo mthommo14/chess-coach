@@ -51,10 +51,13 @@ Rebuilding `coach.duckdb` never touches `state.sqlite`, so puzzle sets, attempts
 A rebuild writes a complete new database next to the old one and renames it into place, so a reader sees the old or the new database, never a half-built one.
 On Windows an open file cannot be replaced: the rebuild retries for 15 seconds and then stops with a clear message, leaving the old database intact, and the command can be run again.
 The API only holds the file for the length of one request, so in practice the swap succeeds while the API is running.
+A `coach.duckdb` that is damaged, or that a newer DuckDB made, is made again from `parquet/` by the next pipeline step or job (`db.bring_up`).
+One that another program has open for writing is not taken for damaged: the step stops and leaves the file as it is.
 
 Every accuracy in `coach.duckdb` goes by today's rule, also in tables that an older version of the program made.
 Whoever reads them or adds a game to them first has all of them worked out again from `moves` (`classify.rescore`), which takes a second or two and asks Stockfish nothing.
 The hosted copy does the same with a file it has fetched, and a file of a game between AIs is left as it is and worked out whenever it is read (`aigame.read`).
+While a job has the tables, a reader waits up to 20 seconds for it and then shows the older numbers, until the next step or job puts them right.
 Reports whose moves are not there, or do not have every column that the rule reads, stay as they are.
 A change to the rule needs a higher `game_accuracy.ACCURACY_RULE` and nothing else.
 
@@ -702,7 +705,7 @@ A new push puts everything in place of the old, and who searches meanwhile finds
   - What a move gave away becomes a cost from 0 to 100 by Lichess's formula, and the accuracy is 100 less 2.34 times the average cost, never under 0.
   - The costs are worked out over the whole game first, and then divided into sides and phases.
     A side without a move has no accuracy, which is not a 0.
-  - A number about several games is an average of the games' own accuracies.
+  - A number about several games is an average of the games' own accuracies, and in the KPI report their median.
   - It comes close to Chess.com's and will not match it.
     In 25 rapid and blitz games that its numbers were not chosen from, it was 1.8 points off on average and 6.5 at the most.
     It is little tested in bullet games and for players rated over 1200, and may be further off there.

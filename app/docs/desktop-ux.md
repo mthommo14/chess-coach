@@ -568,6 +568,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - What rests on fewer than twenty games says so.
 - Above the chart it says that accuracy is now counted more strictly and that nobody got worse, until the player puts that away (`library/progress/told.ts`).
   Whoever comes for the first time is not told, because they have seen no other number.
+  Nobody is told any more after the last day that is set in that file.
 - The hosted copy cannot fetch or look at a game, so without any that were looked at the page speaks of the puzzles, which count there, and leads to them.
 
 ### AI games
@@ -751,6 +752,7 @@ That menu is at the head of the coach's sheet, on a phone too.
 - There the app looks for new games by itself when it is opened and the last look is over an hour ago, and says nothing of it.
 - Signing out sends what only this browser has, of every player who has used it and each as theirs, and clears all of this after it, also what is kept for the window alone (`signin/signOut.ts`).
   How the app looks stays, and so does that a player needs no telling that accuracy is counted more strictly.
+  Deleting the account clears that too, and leaves only how the app looks.
   When something does not go for a reason that may pass, such as no network, nobody is signed out.
   What the server does not take is named before it goes, and so is what is here of a player who was removed.
   When the session has ended already, what was not sent stays in the browser until somebody is in again.
