@@ -77,14 +77,15 @@ describe('a page that is opened at its own address', () => {
     lookAt([]);
     visit('progress', 'missed_mate');
   };
-  const mistake = { pattern: 'missed_mate', title: 'Missed a forced mate', newest: { game_id: 'g1', ply: 3 }, board: { fen: '7k/8/6K1/8/8/8/8/3Q4 b - - 1 1', orientation: 'white', last_move: null } } as unknown as ProgressMistake;
+  const BEFORE = '7k/8/6K1/8/8/8/8/2Q5 w - - 0 1';
+  const mistake = { pattern: 'missed_mate', title: 'Missed a forced mate', newest: { game_id: 'g1', ply: 3, fen: BEFORE } } as unknown as ProgressMistake;
   const position = () => workspace.get().look?.boards[0]?.line.start;
 
-  test('shows the picture of the mistake until the game is here', async () => {
+  test('shows the position of the mistake until the game is here', async () => {
     opens();
     const game = late('the game');
     const shown = showSight('progress', { ...newestSight(mistake)!, boards: game.sight.boards }, always);
-    expect(position()).toBe(mistake.board!.fen);
+    expect(position()).toBe(BEFORE);
     game.come();
     await shown;
     expect(onShow()).toEqual(['board of the game']);
@@ -94,7 +95,7 @@ describe('a page that is opened at its own address', () => {
     opens();
     jest.spyOn(api, 'game').mockRejectedValue(new Error('busy'));
     expect(await showSight('progress', newestSight(mistake)!, always)).toBe(false);
-    expect(position()).toBe(mistake.board!.fen);
+    expect(position()).toBe(BEFORE);
   });
 });
 

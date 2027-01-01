@@ -2339,7 +2339,7 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
       "points_lost": 1.4,
       "share_of_loss": 0.21,
       "often": [{ "context": "while_ahead", "count": 2 }],
-      "newest": { "game_id": "143211223344", "ply": 13 },
+      "newest": { "game_id": "143211223344", "ply": 13, "fen": "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1" },
       "board": Picture
     }
   ],
@@ -2418,7 +2418,8 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
 - `days_in_a_row` counts days in the player's time zone with a finished puzzle, a drill, a practice game or a question to the coach, back from today, or from yesterday when there is nothing today yet.
   It is there to look back on: the app shows it from 2 up, and never warns that it could end.
 - `mistakes` is sorted by `points_lost`, and `games` counts distinct games, so it can be put over `analysed_games`.
-  `newest` is the move with this mistake in the newest game that has one, the costliest of them there, and `board` is the position after it, with that move as `last_move`.
+  `newest` is the move with this mistake in the newest game that has one, the costliest of them there, with the position before it in `fen`, and `board` is the position after it, with that move as `last_move`.
+  The app shows `fen` beside the page of a mistake until the game is there.
 - `trend.recent` and `trend.previous` are `{ "games": 20, "affected": 7 }` for the last 20 games and the 20 before them, and `null` until that many are analysed.
   The app must not claim a change from one group.
 - Below `games_needed` analysed games everything here is a first hint and not a settled pattern, and the app says so.

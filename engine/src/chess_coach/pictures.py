@@ -69,7 +69,8 @@ def _end(pgn: str, orientation: str) -> dict:
 
 
 def of_mistakes() -> dict[str, dict]:
-    """For each pattern the player's newest game with it: which move it was, the costliest there, and its picture."""
+    """For each pattern the player's newest game with it: which move it was, the costliest there, the position before
+    it, and its picture."""
     with db.connect() as con:
         rows = db.fetch_dicts(con.execute(
             "SELECT w.pattern, m.game_id, m.ply, m.fen_before, m.uci, m.color, m.mine FROM mistakes w "
@@ -79,8 +80,12 @@ def of_mistakes() -> dict[str, dict]:
             [config.time_class()],
         ))  # fmt: skip
     return {
-        r["pattern"]: {"newest": {"game_id": r["game_id"], "ply": r["ply"]}, "board": _of_move(r)} for r in rows
-    }  # fmt: skip
+        r["pattern"]: {
+            "newest": {"game_id": r["game_id"], "ply": r["ply"], "fen": r["fen_before"]},
+            "board": _of_move(r),
+        }
+        for r in rows
+    }
 
 
 # ---------- opening lessons ----------
