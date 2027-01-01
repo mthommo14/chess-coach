@@ -98,8 +98,10 @@ def every_search_ends_at_its_depth(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def nobody_loses_patience(monkeypatch):
-    """The coach goes on without a small model that says nothing for some seconds. The stand-ins always answer, but not
-    always within that time when the computer is busy. A test about the waiting sets a time of its own."""
+    """The coach goes on without a small model that says nothing for some seconds, and a search is not kept when
+    somebody else writes for two. The stand-ins always answer and every write ends, but not always within that time
+    when the computer is busy. A test about the waiting sets a time of its own."""
+    monkeypatch.setattr(cache, "WAIT", 60)
     monkeypatch.setattr(known, "PATIENCE", 120.0)
     monkeypatch.setattr(reread, "PATIENCE", 120.0)
 
