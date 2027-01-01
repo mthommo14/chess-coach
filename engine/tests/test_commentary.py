@@ -405,6 +405,12 @@ def test_a_loss_that_the_score_does_not_bear_out_is_said_only_where_the_move_cos
         # The rook left the pawn that falls two moves later.
         ("6k1/8/4p3/8/7R/2r4P/8/K7 w - - 0 1", "h4e4", "Rxh3 Kb2", "Lets them win a pawn, starting with 1...Rxh3: the "
          "rook on h4 was guarding h3."),
+        # The bishop was pinned to the king, so it could not have taken back on h4.
+        ("3q2k1/p4ppp/1p1p4/2b5/7N/2P5/PP1Q1BPP/6K1 w - - 0 1", "f2d4", "Qxh4 Qe3 h6", "Lets them take your knight on "
+         "h4 for nothing with 1...Qxh4."),
+        # The bishop guards the pawn that the queen takes, so the king could not have taken back.
+        ("6k1/8/3b4/8/7q/8/3P2PP/3Q2K1 w - - 0 1", "g1f1", "Qxh2 d3 Kf7", "Lets them win a pawn, starting with "
+         "1...Qxh2. "),
         # The king did nothing for the knight, so there is no reason to give.
         ("4k3/8/8/4p3/8/5N1B/8/4K3 w - - 0 1", "e1d1", "e4 Ke2 exf3+ Kxf3", "Lets them win a knight for "
          "a pawn, starting with 1...e4. "),

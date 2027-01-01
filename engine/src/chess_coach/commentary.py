@@ -703,11 +703,29 @@ def _left_behind(m: _Move, reply: chess.Move) -> str | None:
                 return None
             if i == 0 and left in chess.SquareSet.between(taking.from_square, taking.to_square):
                 return f"{_piece_on(m.board, left)} was in its way"
-            if taking.to_square in m.board.attacks(left) and taking.to_square not in m.after.attacks(m.move.to_square):
+            guards = _could_take_back(m.board, left, taking, b.piece_at(taking.from_square))
+            if guards and taking.to_square not in m.after.attacks(m.move.to_square):
                 return f"{_piece_on(m.board, left)} was guarding {chess.square_name(taking.to_square)}"
             return None
         b.push(taking)
     return None
+
+
+def _could_take_back(board: chess.Board, guard: chess.Square, taking: chess.Move, taker: chess.Piece) -> bool:
+    """Whether the piece on `guard` could take back after `taking`. It looks at the square from there, and that is not
+    enough: a pinned piece may not go, and a king may not take what something else guards. A king may not even take
+    what is only looked at."""
+    if taking.to_square not in board.attacks(guard):
+        return False
+    if taker.piece_type == chess.KING:
+        return True
+    there = board.copy(stack=False)
+    there.remove_piece_at(taking.from_square)
+    there.set_piece_at(taking.to_square, taker)
+    mine = board.color_at(guard)
+    if board.piece_type_at(guard) == chess.KING:
+        return not there.is_attacked_by(not mine, taking.to_square)
+    return taking.to_square in there.pin(mine, guard)
 
 
 def _new_threat(m: _Move) -> str | None:
