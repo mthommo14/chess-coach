@@ -61,7 +61,7 @@ While a job has the tables, a reader waits up to 20 seconds for it and then show
 Reports whose moves are not there, or do not have every column that the rule reads, stay as they are.
 A change to the rule needs a higher `game_accuracy.ACCURACY_RULE` and nothing else.
 
-The coach's SQL tool (`query_data`) runs in a sandbox: `coach.duckdb` and the library opened read-only, a copy of the state without the conversations, the spending and the web app's threads, then all file system access disabled (`enable_external_access = false`) and the configuration locked, so a query cannot read or write any other file, attach anything or install anything.
+The coach's SQL tool (`query_data`) runs in a sandbox: `coach.duckdb` and the library opened read-only, a copy of the state without the conversations, what the player said is wrong, the spending and the web app's threads, then all file system access disabled (`enable_external_access = false`) and the configuration locked, so a query cannot read or write any other file, attach anything or install anything.
 One answer is at most 200 rows and about 40,000 characters, and a value over 2,000 characters is cut short and says so.
 On top of that, only a single `SELECT` statement is accepted, results are capped by a row limit and a watchdog interrupts queries that run too long.
 
@@ -122,7 +122,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `mcp` | Serves the coach's tools to an MCP client over stdio (see "The MCP server"). |
 | `knowledge [note-id]` | Checks the chess notes, or those whose id starts with `note-id`: their format, and what they claim about every position. With `--endings` it writes `endings.json` again. |
 | `shelf fetch [source]`, `shelf cut [source]`, `shelf build` | Downloads the free chess books that `shelf/sources.json` names, one request at a time; cuts out the passages that `shelf/chosen.json` names, with their moves played through and looked at by Stockfish; and makes the search from them and the notes. The texts stay in `<data>/shelf/` and are never committed. |
-| `heard [--days N]` | Writes `<data>/heard.html`, a private page of what players ask, by subject and level, and where the coach fails them: answers marked down, questions asked again, nothing found, long waits, and where they stopped. Each row opens the whole turn. It goes when a conversation is deleted for good. For what is asked on the hosted copy: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach heard`. |
+| `heard [--days N]` | Writes `<data>/heard.html`, a private page of what players ask, by subject and level, and where the coach fails them: answers marked down, questions asked again, nothing found, long waits, and where they stopped. Each row opens the whole turn. It also lists what they said is wrong with a puzzle, the label of a move or a pattern. It goes when a conversation is deleted for good. With the hosted copy's settings (see "The hosted copy") it is about the owner's players there, and the two below are for the other accounts. |
 | `heard --account WHO [--day YYYY-MM-DD \| --days N]` | Prints what one account asked, oldest first, and writes no file: each question with its board, the steps behind the answer, the answer, and "Did this help?", and what the player said is wrong. `WHO` is the email address of an account on the hosted copy, and on a computer without accounts the id of a player, such as `main`. The day is a day on that player's own clock. It shows nobody else, and nothing that was deleted. |
 | `heard --last [N]` | Prints the last 50 questions, or `N`, of all testers together, and as many of the things they said are wrong. The owner of the hosted copy is not one of them. |
 | `shelf push` | Puts the built shelf into the hosted copy's Postgres (see "The shelf"). |
@@ -136,7 +136,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `accounts stop <address>`, `accounts let-in <address>` | Shuts an account out and keeps everything of theirs, or lets it back in. |
 | `accounts delete <address>` | Deletes an account with everything of theirs, for good, after asking. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
-| `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs, practice games, settings, the web app's threads and what the paid models have cost, so the ceiling of the day starts again), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
+| `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs, practice games, settings, the web app's threads, what the player said is wrong and what the paid models have cost, so the ceiling of the day starts again), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
 
 ## What Stockfish has already found
 
@@ -924,7 +924,7 @@ It is the same API with these switched on, and the local copy uses none of it.
   So after each sign-in, and with each `accounts delete`, `accounts_store.finish` finishes what was cut short and clears away every schema and file of a player who is in no account.
   It knows them by their id, `acct_` and ten letters, which nobody else can have, so it never touches the players of the owner, whatever the settings say.
   Another copy of the program that runs at that moment can still have fetched files on its disk: no request reaches them, and they go with that copy.
-- **The owner's commands** need the hosted copy's settings: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach accounts list`.
+- **The owner's commands**, which are `accounts` and, for what is asked there, `heard`, need the hosted copy's settings: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach accounts list`.
 - **What an instance remembers**: a conversation's current position and an unfinished lesson draft are held in memory, as they are locally, so they are lost when Vercel starts another instance.
 - **A slow answer**: Vercel ends a request after 300 seconds, so an answer that is not done after 240 is given up (`HOSTED_SECONDS` in `coach/chat.py`).
   The stream then ends with an `error`, the answer is kept as failed, and the conversation is free for the next question.

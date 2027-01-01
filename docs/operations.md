@@ -51,7 +51,7 @@ Nothing in this repository does this by itself yet.
 | What did the worker do? | `engine/data-site/worker.log`, and `players/<id>/work.log` beside it |
 | Who uses how much? | `chess-coach accounts list` |
 | What did a tester ask, and what was wrong? | `chess-coach heard --account <their email address> --day <YYYY-MM-DD>`, or `chess-coach heard --last` for everybody's newest, as [engine/README.md](../engine/README.md#commands) says. It is private: it is only printed, so do not copy it into a file or a ticket |
-| Why did the coach say that? | `chess-coach traces` for the copy on your own computer |
+| Why did the coach say that? | `chess-coach traces` for the copy on your own computer, and the row above for a tester's answer |
 
 Nobody is told by themselves when the worker stops.
 People who wait see that their games are waiting, and nothing is lost.

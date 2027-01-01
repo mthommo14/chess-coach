@@ -732,7 +732,7 @@ On a puzzle it also has "This puzzle is wrong", and on a move of a review "This 
 The page of a pattern has "This is wrong" under how it is counted.
 Each opens a small window for one line of text (`shell/SayWrong.tsx`), which stays with its words when they could not be sent.
 
-- All three are about what is on the board now, but the game is always the whole game.
+- The game, the position and the picture are about what is on the board now, but the game is always the whole game.
   Its date is the day in the player's time zone.
 - The picture is drawn from what the board is, not from the page: its colours and pieces, the last move with its badge, the arrows and what the player drew, with the last move and who is to move under it.
   Stockfish's arrows are on it for who has them on the board, and what the board keeps from the player is not on it either.
