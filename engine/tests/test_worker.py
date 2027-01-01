@@ -875,6 +875,69 @@ def test_an_account_with_fewer_games_than_they_asked_for(one, playing):
     assert since_of(who) == config.FIRST_DAY.isoformat()  # which says that there is nothing older
 
 
+@pytest.fixture
+def after_variants(playing, sites):
+    """The same as `playing`, with a variant for so many of the newest games."""
+
+    def have(*games: tuple[int, str], variants: int, asked: int | None) -> str:
+        who = playing(*games, asked=asked)
+        for game in sites.chess_com.get("example_friend", [])[:variants]:
+            game["rules"] = "crazyhouse"
+        for game in sites.lichess.get("example_friend", [])[:variants]:
+            game["variant"] = "crazyhouse"
+        return who
+
+    return have
+
+
+@pytest.mark.parametrize("chosen", ["rapid", "bullet"])
+def test_older_games_are_looked_at_when_the_newest_are_all_variants(one, after_variants, on_the_site, chosen):
+    """Also for somebody who has said which kind counts. The others get the kind that they play most."""
+    usual = [(300 + n * 20, "bullet" if n % 4 == 3 else "blitz") for n in range(20)]
+    who = after_variants(*((n * 20, "rapid") for n in range(12)), *usual, variants=12, asked=4)
+    world.change("UPDATE account_players SET time_class = ?", chosen)
+    q.first(who)
+    one.look()
+    kind = "blitz" if chosen == "rapid" else chosen
+    theirs = [12 + n for n, (_, played) in enumerate(usual) if played == kind]
+    first = q.latest(who, 1)[0]
+    assert (first["status"], first["result"], numbers(who)) == ("queued", {"ready": 1}, theirs[:1])
+    work(one)
+    done = q.latest(who, 1)[0]
+    assert (done["status"], done["result"], numbers(who)) == ("done", {"ready": 4}, theirs[:4])
+    assert world.rows("SELECT time_class FROM account_players") == [(kind,)]
+    assert len(on_the_site(who).games) < 32, "no more are fetched than that takes"
+
+
+@pytest.mark.parametrize(("most", "here", "since"), [(5000, [40], "2007-01-01"), (15, range(15, 20), "2026-")])
+def test_an_account_with_nothing_but_variants_is_told_so_at_once(
+    one, after_variants, sites, monkeypatch, most, here, since
+):
+    """Everything is looked through once, and no more than the most that anybody gets."""
+    monkeypatch.setattr(collect, "MOST", most)
+    who = after_variants(*((n * 20, "blitz") for n in range(40)), variants=40, asked=20)
+    q.first(who)
+    one.look()
+    done = q.latest(who, 1)[0]
+    assert (done["status"], done["error"], done["result"]) == ("done", None, {"ready": 0})
+    assert "standard chess" in done["step"] and "variants" in done["step"]
+    with as_the_site(who), db.connect() as con:
+        assert con.execute("SELECT count(*) FROM games").fetchone()[0] in here
+    assert since_of(who).startswith(since)
+    assert len(sites.asked) < 40
+    asked = len(sites.asked)
+    work(one)
+    assert len(sites.asked) == asked and not q.active(who)
+
+
+def test_an_account_without_games_is_told_so_whatever_number_was_asked_for(one, playing):
+    who = playing(asked=20)
+    q.first(who)
+    one.look()
+    done = q.latest(who, 1)[0]
+    assert (done["status"], done["result"]) == ("done", {"ready": 0}) and "no games on this account" in done["step"]
+
+
 def test_another_computer_goes_on_with_the_same_number(one, playing, on_the_site):
     who = playing(*BREAK, asked=8)
     q.first(who)

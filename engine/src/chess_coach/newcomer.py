@@ -74,6 +74,31 @@ def _lacks(here: int) -> bool:
     return who.since is None or (here < who.games_asked and who.since > config.FIRST_DAY.isoformat())
 
 
+def _asked() -> int:
+    """How many games are analysed for the player in all, where there are so many."""
+    who = config.player()
+    return (who and who.games_asked) or sum(PARTS)
+
+
+def _go_back(doing: jobs.Doing, set_since: Callable[[str], None], kind: str | None = None) -> None:
+    """Fetch older games, until there are as many of this kind as the player asked for. Without a kind any of them
+    counts: while there is none to look at, nobody knows which kind is theirs."""
+    doing.tell(step=jobs.fetching(), done=0, total=0)
+    if since := analyse.fetch_older(_asked(), kind):
+        set_since(since)
+
+
+def _why_none() -> str:
+    """Why there is nothing to look at, in words for the player."""
+    who = config.player()
+    if not pl.read_parquet(config.games_parquet()).filter(pl.col("rules") != config.STUDY).is_empty():
+        why = "I only look at standard chess, and the games that came in are variants or ended before the first move."
+        return f"{why} New ones come here once you have played."
+    if who and who.since and not who.games_asked:
+        return "There are no games in that time. New ones come here once you have played."
+    return "There are no games on this account yet. They come here once you have played."
+
+
 def _set_kind(kind: str) -> None:
     who = config.player()
     if who and who.added_here and "time_class" not in config.set_in_app():  # unless they have said already
@@ -97,29 +122,27 @@ def part(n: int, doing: jobs.Doing, set_kind: Callable[[str], None] = _set_kind,
     the player asked for. One that stopped half way carries on where it was, and one whose games are all analysed does
     the next. Returns how many are `ready`, `of` how many, and whether there are `more`.
 
-    The first part makes do with the newest games. The second looks for older ones when those are too few."""
+    The first part makes do with the newest games. The second looks for older ones when those are too few, and the first
+    does when none of them can be looked at."""
     whole = analyse.fetched_whole()
     if n == 0 or not whole:
         none_to_lose = whole or not config.games_parquet().exists()
         _fetch(doing, quickly=n == 0 and none_to_lose)
+        if games_to_look_at().is_empty() and _lacks(0):
+            _go_back(doing, set_since)
+            jobs.show_games()
         if games_to_look_at().is_empty():
-            note = "There are no games on this account yet. They come here once you have played."
-            if collect.starts() is not None:
-                note = "There are no games in that time. New ones come here once you have played."
-            return {"ready": 0, "more": False, "note": note}
+            return {"ready": 0, "more": False, "note": _why_none()}
         settle_kind(set_kind)
     elif collect.unfinished():
         _fetch(doing, quickly=False)
-    who, kind = config.player(), config.time_class()
-    asked = (who and who.games_asked) or sum(PARTS)
+    kind = config.time_class()
     of_kind = games_to_look_at().filter(pl.col("time_class") == kind)
     lacks = _lacks(of_kind.height)
     if lacks and (n > 0 or of_kind.is_empty()):
-        doing.tell(step=jobs.fetching(), done=0, total=0)
-        if since := analyse.fetch_older(asked, kind):
-            set_since(since)
+        _go_back(doing, set_since, kind)
         of_kind, lacks = games_to_look_at().filter(pl.col("time_class") == kind), False
-    chosen = of_kind.head(asked)
+    chosen = of_kind.head(_asked())
     if chosen.is_empty():
         return {"ready": 0, "more": False, "note": f"There are no {kind} games on this account yet."}
     done = set(analysed())

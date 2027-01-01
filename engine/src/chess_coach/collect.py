@@ -131,9 +131,10 @@ def _from_chess_com_since(raw: Path, start: float) -> str:
     return f"{len(months)} monthly archives ({fetched} fetched now)"
 
 
-def look_back(wanted: int, kind: str) -> str | None:
-    """Fetch further back, until so many games of this kind are here or the site has no older ones. Returns the day from
-    which on all games are here by then, `FIRST_DAY` when that is every one, and None when nobody can be asked."""
+def look_back(wanted: int, kind: str | None) -> str | None:
+    """Fetch further back, until so many games of this kind are here, or of any when it is None, or `MOST` in all, or
+    the site has no older ones. Returns the day from which on all games are here by then, `FIRST_DAY` when that is every
+    one, and None when nobody can be asked."""
     raw = raw_dir()
     if offline() or not username():
         return None
@@ -148,15 +149,17 @@ def _all(raw: Path) -> list[dict]:
     return [g for p in (raw / "games").glob("*.json") for g in _month(p)]
 
 
-def _count(games: list[dict], kind: str) -> int:
-    """How many of them are of this kind and can be analysed."""
+def _count(games: list[dict], kind: str | None) -> int:
+    """How many of them are of this kind, or of any when it is None, and can be analysed."""
     return sum(
-        g["time_class"] == kind and g["rules"] == "chess" and re.search(HAS_A_MOVE, g.get("pgn", "")) is not None
+        kind in (None, g["time_class"])
+        and g["rules"] == "chess"
+        and re.search(HAS_A_MOVE, g.get("pgn", "")) is not None
         for g in games
     )
 
 
-def _back_on_chess_com(raw: Path, wanted: int, kind: str) -> bool:
+def _back_on_chess_com(raw: Path, wanted: int, kind: str | None) -> bool:
     """Returns whether all games are here now."""
     here = found = 0
     for path, url in _months_of_chess_com(raw):  # newest first, so that one that is cut short leaves no gap
@@ -171,7 +174,7 @@ def _back_on_chess_com(raw: Path, wanted: int, kind: str) -> bool:
     return True
 
 
-def _back_on_lichess(raw: Path, wanted: int, kind: str) -> bool:
+def _back_on_lichess(raw: Path, wanted: int, kind: str | None) -> bool:
     """The same. They are asked for by when they began, and all that began since the oldest one here ended are here."""
     while True:
         games, until = _all(raw), _reached(raw)

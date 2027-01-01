@@ -150,8 +150,8 @@ export function foundIn(review: Pick<GameReview, 'id' | 'moments' | 'moves' | 'o
 /** After more of them were asked for. */
 export const olderWords = (since: string, today: string): string => `I am bringing in your games since ${shortOf(since, today)}. I will tell you when they are here.`;
 
-/** An account that nobody has played on yet. */
-export const noGamesItem = (): AssistantItem => said(FOUND, 'There are no games there yet, so let us play the first one. Yours come here once you have played.');
+/** An account that nobody has played on yet, or only variants. */
+export const noGamesItem = (): AssistantItem => said(FOUND, 'I have found no games of standard chess there, so let us play one. Yours come here once you have played.');
 export const PLAY_FIRST: Choices = only(begins('Play a game with me', 'Against Stockfish', { kind: 'play', opponent: 1 }));
 
 // ---------- an account that could not be looked up ----------

@@ -144,7 +144,7 @@ def fetch_games(quickly: bool = False) -> pl.DataFrame:
     return _made_whole()
 
 
-def fetch_older(wanted: int, kind: str) -> str | None:
+def fetch_older(wanted: int, kind: str | None) -> str | None:
     """The same with older games, as far back as `collect.look_back` goes. Returns what that does."""
     _whole().unlink(missing_ok=True)
     since = collect.look_back(wanted, kind)

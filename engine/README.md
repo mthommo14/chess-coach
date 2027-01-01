@@ -815,6 +815,8 @@ Adding an account starts the job `first` (`newcomer.py`).
 It analyses their newest game in full, and then the next ones in parts of 3, 10, 10 and 16, and of 16 again, until as many are ready as they asked for (`games_asked`: 20, 40 or 100).
 The first part fetches only the newest games, so that nobody waits for old ones.
 The second goes further back until there are enough of the kind they play most, also over a long break, or until the site has no older ones (`collect.look_back`).
+When none of the newest can be looked at, because they are all variants, the first part goes back already, until there are enough of any kind.
+Nobody gets many more than 5,000 games that way (`collect.MOST`), and the job of somebody who has played only variants ends there and says so.
 The day of the oldest game that is here then becomes their `since`, and every later fetch brings what there is from that day on.
 A player from before there was a number to choose has a `since` and no `games_asked`: for them it is the newest 40 since that day.
 Asking for more later (`PATCH /api/player`) starts the job again, and it analyses only what is missing.

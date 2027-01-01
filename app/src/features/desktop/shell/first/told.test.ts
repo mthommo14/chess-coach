@@ -79,7 +79,7 @@ describe('the reading of somebody’s games', () => {
     expect(AGAIN.options[0]!.begins).toEqual({ kind: 'reading' });
     expect(PUZZLES_MEANWHILE.options[0]!.begins?.kind).toBe('puzzles');
     expect(PLAY_FIRST.options[0]!.begins).toEqual({ kind: 'play', opponent: 1 });
-    expect(textOf(noGamesItem())).toContain('There are no games there yet');
+    expect(textOf(noGamesItem())).toContain('I have found no games of standard chess there');
   });
 });
 

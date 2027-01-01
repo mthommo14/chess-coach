@@ -997,6 +997,8 @@ Long work in the background.
   The review comes first, and the puzzles from the game some time after it.
   Then it does the same for the rest of the newest games they asked for (`games_asked`, or 40), in parts of 3, 10, 10 and 16, and of 16 again until all are ready.
   With a number of games the first part fetches only the newest ones, and the second goes as far back as it takes to have so many of their `time_class`, or to the first game on the site.
+  When none of the newest is a standard game, the first part goes back already.
+  Where there is none further back either, the job is `done` with `ready` at 0, and its `step` says why.
   It also starts when they ask for more games later, and then analyses only those that are missing.
   After each part the screens can be read again: `ready` on the job counts the analysed games that are on them.
 - A `game` has its first moments after some seconds, and `GET /api/games/{id}` shows them as they come.
